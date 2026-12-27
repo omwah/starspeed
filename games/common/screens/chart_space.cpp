@@ -3,11 +3,14 @@
 // cluster are star_map_view.h's; what a journey takes, says and refuses is the chart's own.
 
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/star_map_dots.h"
+#include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <utility>
 
 namespace starspeed::games::screens {
@@ -38,29 +41,172 @@ render::rect starmap_screen::turning_sign() const {
     return {layout_.view.x + layout_.view.width - edge - side, layout_.view.y + edge, side, side};
 }
 
+star_map::vec3 starmap_screen::space_place(int x, int y, int z) const {
+    const auto& look = map_->space.look;
+    return star_map::place_of(x, y, look ? z * look->turn.height_drawn / 100 : z);
+}
+
+void starmap_screen::open_space() {
+    std::vector<star_map::vec3> places;
+    std::vector<std::string> keys;
+    for (const auto system : systems_) {
+        const auto& s = env_.world.get<star_system_info>(system);
+        places.push_back(space_place(s.x, s.y, s.z));
+        keys.push_back(trade::system_key(s.key()));
+    }
+    const auto& space = map_->space;
+    star_map::motion::start start;
+    if (space.look)
+        start = {space.look->turn.seconds, space.look->turn.yaw, space.look->turn.tilt};
+    space_.emplace(space_state{
+        star_map::motion(space_window(), std::move(places), turns_by_itself_, start),
+        std::nullopt,
+        {},
+        {}});
+    using which_lines = supply::star_map_look::which_lines;
+    if (!space.look || space.look->lines.which == which_lines::none)
+        return;
+    // The lines of the list, and with `near` one between every two systems a leg apart: that of the
+    // list where it has one. A system the cluster does not have (a new game leaves out one that is
+    // retired) has no lines.
+    const auto& lines = space.look->lines;
+    const double usual = lines.width.value_or(layout_.view.width / 640.0);
+    std::map<std::pair<std::size_t, std::size_t>, space_state::line> found;
+    if (lines.which == which_lines::near && space.one_leg)
+        for (std::size_t i = 0; i < systems_.size(); ++i)
+            for (std::size_t j = i + 1; j < systems_.size(); ++j)
+                if (space.one_leg(systems_[i], systems_[j]))
+                    found[{i, j}] = {i, j, lines.colour, usual, lines.dashed};
+    for (const auto& line : lines.list) {
+        const auto from = std::ranges::find(keys, line.from), to = std::ranges::find(keys, line.to);
+        if (from == keys.end() || to == keys.end())
+            continue;
+        const auto i = static_cast<std::size_t>(from - keys.begin()),
+                   j = static_cast<std::size_t>(to - keys.begin());
+        found[std::minmax(i, j)] = {i, j, line.colour.value_or(lines.colour),
+                                    line.width.value_or(usual), line.dashed.value_or(lines.dashed)};
+    }
+    for (const auto& [ends, line] : found)
+        space_->lines.push_back(line);
+}
+
+starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) const {
+    using shape = supply::star_map_look::shape;
+    const auto& space = map_->space;
+    const auto& look = *space.look;
+    const auto& common = look.dots;
+    space_dot made;
+    made.key = trade::system_key(s.key()), made.holder = s.species;
+    const auto* own = look.of(made.key);
+    const auto palette = map_->picture->pal.value_or(content::palette{});
+    // Its colour: the one set by hand, else its sun's, its holder's (a colour of its own where the
+    // game gives none), and for a system nobody holds one picked by its name.
+    const auto automatic = [&]() -> content::rgb {
+        std::optional<content::rgb> sun, holder;
+        if (const auto entry = space.sun_colours.find(made.key); entry != space.sun_colours.end())
+            sun = palette.colors[static_cast<std::size_t>(entry->second & 0xFF)];
+        if (s.species != 0) {
+            const std::size_t number = s.species;
+            const int entry =
+                number < space.holder_colours.size() ? space.holder_colours[number] : 0;
+            holder = entry != 0 ? palette.colors[static_cast<std::size_t>(entry)]
+                                : star_map::colour_picked_for("species " + std::to_string(number));
+        }
+        const auto& first = common.holder_first ? holder : sun;
+        const auto& second = common.holder_first ? sun : holder;
+        return first    ? *first
+               : second ? *second
+                        : star_map::colour_picked_for(made.key);
+    };
+    const auto colour = own && own->colour ? *own->colour : automatic();
+    made.colour = colour;
+    const auto usual = layout_.map->dots ? layout_.map->dots->radius * 2.0
+                                         : 8 * layout_.view.width / 640.0;
+    made.radius = (own && own->size ? *own->size : common.size.value_or(usual)) / 2;
+    auto form = own && own->form               ? *own->form
+                : own && !own->picture.empty() ? shape::picture
+                : common.form                  ? *common.form
+                : !common.picture.empty()      ? shape::picture
+                                               : shape::ball;
+    content::image shown;
+    if (form == shape::picture) {
+        const auto& name = own && !own->picture.empty() ? own->picture : common.picture;
+        const auto framed = own && own->framed ? own->framed : common.framed;
+        const auto edge = own && own->frame_colour ? own->frame_colour : common.frame_colour;
+        if (const auto picture = space.picture_of ? space.picture_of(name) : nullptr)
+            shown = star_map::framed_picture(
+                *picture, palette, framed == supply::star_map_look::frame::round, edge);
+        if (shown.pixels.empty())
+            form = shape::ball; // (a picture that is not there: the usual ball stands for it)
+    }
+    if (form == shape::dot)
+        return made;
+    if (form != shape::picture)
+        shown = star_map::dot_picture(form, colour);
+    made.dim_picture = std::make_shared<const content::image>(star_map::dimmed(shown));
+    made.picture = std::make_shared<const content::image>(std::move(shown));
+    return made;
+}
+
+const starmap_screen::space_dot& starmap_screen::dot_of(std::size_t system) const {
+    auto& dots = space_->dots;
+    dots.resize(systems_.size());
+    auto& dot = dots[system];
+    const auto& s = env_.world.get<star_system_info>(systems_[system]);
+    if (dot.holder != s.species || dot.key != trade::system_key(s.key()))
+        dot = make_dot(s);
+    return dot;
+}
+
 std::vector<star_map::system> starmap_screen::space_systems(const screen_context* ctx,
                                                             const chart_overlay& overlay) const {
     const auto& look = *layout_.map;
+    const auto& file = map_->space.look;
     const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
     const render::color_index text = ctx ? ctx->colors.text : render::color_index{15};
+    // (Words are drawn in palette entries alone: the nearest to the colours the look gives.)
+    int name_colour = look.names ? look.names->colour : 0,
+        chosen_colour = look.names ? look.names->chosen_colour : 0;
+    if (ctx && file && file->names.colour)
+        name_colour = render::nearest_entry(ctx->renderer.palette(), *file->names.colour);
+    if (ctx && file && file->names.chosen_colour)
+        chosen_colour = render::nearest_entry(ctx->renderer.palette(), *file->names.chosen_colour);
     std::vector<star_map::system> out;
     out.reserve(systems_.size());
     for (std::size_t i = 0; i < systems_.size(); ++i) {
         const auto& s = env_.world.get<star_system_info>(systems_[i]);
         star_map::system shown;
-        shown.at = star_map::place_of(s.x, s.y, s.z);
+        shown.at = space_place(s.x, s.y, s.z);
         shown.name = s.name;
-        shown.colour = look.dots && look.dots->colour ? entry(*look.dots->colour) : text;
-        shown.radius = look.dots ? look.dots->radius : 4 * layout_.view.width / 640.0;
-        if (look.names) {
-            int colour = i == selected_ ? look.names->chosen_colour : look.names->colour;
-            for (const auto& mark : overlay.marks)
-                if (mark.system == systems_[i] && mark.name_colour >= 0 &&
-                    (i != selected_ || mark.dim))
-                    colour = mark.name_colour;
-            shown.name_colour = entry(colour);
+        const space_dot* dot = file ? &dot_of(i) : nullptr;
+        if (dot) {
+            shown.colour = dot->colour, shown.radius = dot->radius, shown.picture = dot->picture;
+        } else {
+            shown.colour = look.dots && look.dots->colour ? entry(*look.dots->colour) : text;
+            shown.radius = look.dots ? look.dots->radius : 4 * layout_.view.width / 640.0;
         }
-        out.push_back(shown);
+        int colour = i == selected_ ? chosen_colour : name_colour;
+        for (const auto& mark : overlay.marks) {
+            if (mark.system != systems_[i])
+                continue;
+            if (mark.name_colour >= 0 && (i != selected_ || mark.dim))
+                colour = mark.name_colour;
+            if (!mark.text.empty()) {
+                shown.note += (shown.note.empty() ? "" : " ") + mark.text;
+                shown.note_colour = entry(mark.colour);
+            }
+            // (A place gone dark is drawn dull and faint, whatever colour the look gives it.)
+            if (mark.dim && shown.strength == 1 && ctx) {
+                shown.colour = star_map::dimmed(
+                    shown.colour.own ? *shown.colour.own
+                                     : ctx->renderer.palette().colors[shown.colour.entry]);
+                if (dot)
+                    shown.picture = dot->dim_picture;
+                shown.strength = .8;
+            }
+        }
+        shown.name_colour = entry(colour);
+        out.push_back(std::move(shown));
     }
     return out;
 }
@@ -191,7 +337,8 @@ bool starmap_screen::point_in_space(const input::input_state& in) {
     return let_go.goes;
 }
 
-void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overlay) {
+void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overlay,
+                                const std::function<void()>& over_cluster) {
     auto& r = ctx.renderer;
     const auto& l = layout_;
     const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
@@ -203,10 +350,16 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
     p.names = l.map->names.has_value();
     if (p.names)
         p.name_x = l.map->names->offset.x, p.name_y = l.map->names->offset.y;
+    const auto& look = map_->space.look;
+    if (look && look->grid.show)
+        p.level = star_map::grid{look->grid.colour, look->grid.uprights};
+    for (const auto& line : space_->lines)
+        p.links.push_back({p.systems[line.from].at, p.systems[line.to].at, line.colour, line.width,
+                           line.dashed});
     if (!systems_.empty()) {
         p.chosen = selected_;
         const auto st = current_state();
-        const auto ship = star_map::place_of(st.ship[0], st.ship[1], st.ship[2]);
+        const auto ship = space_place(st.ship[0], st.ship[1], st.ship[2]);
         std::size_t here = selected_;
         for (std::size_t i = 0; i < systems_.size(); ++i)
             if (systems_[i] == st.here)
@@ -219,7 +372,10 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
         if (apart(from, ship))
             p.links.push_back({from, ship, entry(l.track_colour), unit});
         if (apart(ship, to))
-            p.links.push_back({ship, to, entry(l.course_colour), 1.5 * unit});
+            p.links.push_back({ship, to,
+                               look && look->course.colour ? render::ink(*look->course.colour)
+                                                           : entry(l.course_colour),
+                               look && look->course.width ? *look->course.width : 1.5 * unit});
         const double half = l.box_half;
         const bool adrift = std::ranges::none_of(
             p.systems, [&](const star_map::system& s) { return !apart(s.at, ship); });
@@ -229,7 +385,15 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
         p.boxes.push_back({from, entry(l.start_box), half});
         p.boxes.push_back({to, entry(l.chosen_box), half});
     }
-    star_map::draw(r, ctx.font, now, p);
+    // The rules' warnings: a box about each such system, over the others.
+    for (const auto& mark : overlay.marks)
+        for (std::size_t i = 0; i < systems_.size(); ++i)
+            if (mark.ring > 0 && mark.system == systems_[i])
+                p.boxes.push_back(
+                    {p.systems[i].at, entry(mark.colour), static_cast<double>(mark.ring)});
+    star_map::draw_cluster(r, now, p);
+    over_cluster();
+    star_map::draw_signs(r, ctx.font, now, p);
     // The sign that stops and starts the turning: two bars while it turns, an arrowhead while it
     // stands.
     const auto sign = turning_sign();

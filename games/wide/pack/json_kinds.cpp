@@ -221,6 +221,10 @@ const written_kind written[] = {
      false, "textures", "", "textures:object"},
     {"particles", "the kinds of particles", "particles.schema.json", "content/particles.json",
      false, "", "", "", true},
+    {"star map", "how the star map looks", "star_map.schema.json", "content/star_map.json", false,
+     "", "",
+     "dots:object lines:object course:object grid:object names:object turn:object "
+     "systems:object"},
     {"fight words", "the fights' words", "fight_words.schema.json", "content/fight_words.json",
      false, "", "",
      "from_the_hail from_the_warning demand surrender fleet_gone fleet_destroyed pod_needs_home "

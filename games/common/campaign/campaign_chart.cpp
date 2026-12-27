@@ -680,6 +680,27 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                     std::fprintf(stderr, "the chart has no dial picture pictures/%s.png\n",
                                  look->dial->sheet.c_str());
             }
+            if (auto file = content_->star_map(); file && mode == chart_mode::space) {
+                map.space.look = std::move(file);
+                for (const auto& [name, place] : content_->cockpit().scenery.models.places)
+                    if (place.sun_radar_colour >= 0)
+                        map.space.sun_colours[name] = place.sun_radar_colour;
+                map.space.holder_colours = species_symbols_;
+                map.space.picture_of = [this](const std::string& name) {
+                    auto picture = content_->picture(name);
+                    if (!picture && missing_pictures_.insert(name).second)
+                        std::fprintf(stderr, "the star map has no picture pictures/%s.png\n",
+                                     name.c_str());
+                    return picture;
+                };
+                map.space.one_leg = [this](entt::entity a, entt::entity b) {
+                    const auto& from = world_.get<star_system_info>(a);
+                    const auto& to = world_.get<star_system_info>(b);
+                    const int far =
+                        system_distance(to.x - from.x, to.y - from.y, to.z - from.z);
+                    return legs_for(far).size() <= 1;
+                };
+            }
             // (A map is drawn only on a palette picture: with any other the list is drawn, which
             // the chart does not say, so it is said here, once for each picture.)
             if (map.picture->format != content::pixel_format::indexed8 &&

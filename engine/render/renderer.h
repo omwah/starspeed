@@ -27,6 +27,21 @@ struct pen {
     color_op op = color_op::replace;
 };
 
+/// What a smoothed shape is drawn in: a palette entry, or a colour of its own. A renderer that draws
+/// in palette entries alone takes the entry nearest that colour.
+struct ink {
+    color_index entry = 0;
+    std::optional<content::rgb> own;
+
+    constexpr ink(color_index of = 0) : entry(of) {}
+    constexpr ink(const content::rgb& colour) : own(colour) {}
+    friend constexpr bool operator==(const ink&, const ink&) = default;
+};
+
+/// The entry of `colours` nearest `wanted`, the first of them where several are as near. Entry 0,
+/// which pictures have for clear, is not taken.
+color_index nearest_entry(const content::palette& colours, const content::rgb& wanted);
+
 /// A drawing window on a page. Coordinates passed to drawing calls are
 /// relative to the origin; sprites and copies are clipped to
 /// `0..max_x`, `0..max_y` (relative to the origin). Points and lines are
@@ -111,16 +126,22 @@ public:
     virtual void plot(const view& v, const pen& p, int x, int y) = 0;
     virtual void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) = 0;
     /// A line `width` units wide between two places told in parts of a unit (a whole number is the
-    /// middle of that unit), cut to the view, in `color` laid over what is there by `strength`
+    /// middle of that unit), cut to the view, in `colour` laid over what is there by `strength`
     /// (0 to 1). A renderer that draws in more than palette entries smooths its edges and draws it
     /// at the picture's own pixels, so that a line that moves slowly moves evenly. The default:
     /// `line` between the nearest units, whatever the strength.
-    virtual void smooth_line(const view& v, color_index color, double x0, double y0, double x1,
+    virtual void smooth_line(const view& v, const ink& colour, double x0, double y0, double x1,
                              double y1, double width, double strength = 1);
     /// A filled dot of `radius` units about a place told in the same way, smoothed likewise. The
     /// default: the units within the radius of the nearest one.
-    virtual void smooth_dot(const view& v, color_index color, double x, double y, double radius,
+    virtual void smooth_dot(const view& v, const ink& colour, double x, double y, double radius,
                             double strength = 1);
+    /// An RGBA picture `w` by `h` units with its middle at a place told in the same way, laid over
+    /// what is there by `strength`, and cut to the view. A renderer that draws in more than palette
+    /// entries samples it smoothly at the picture's own pixels. The default: each unit the
+    /// picture covers at least half of, in the entry nearest its colour, whatever the strength.
+    virtual void smooth_picture(const view& v, const content::image& picture, double x, double y,
+                                double w, double h, double strength = 1);
     /// Fills horizontal spans for rows y0..y1 (`left[y]..right[y]` inclusive)
     /// with the pen colour (always replacing).
     virtual void fill_spans(const view& v, color_index color, int y0, int y1,

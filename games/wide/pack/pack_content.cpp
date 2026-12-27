@@ -23,6 +23,7 @@
 #include "games/wide/supply/flipbook_scene.h"
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/lighting_json.h"
+#include "games/wide/supply/star_map_json.h"
 #include "games/wide/supply/textures_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/pack_palette.h"
@@ -637,6 +638,19 @@ public:
         textured_ = !read->empty();
         return {};
     }
+    /// Reads how the star map in three dimensions looks, `content/star_map.json`, if the pack says
+    /// (judged also where the chart is another).
+    core::result<void> read_star_map() {
+        const std::string path(supply::star_map_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_star_map_json(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        star_map_ = std::make_shared<const supply::star_map_look>(std::move(*read));
+        return {};
+    }
     /// Reads the kinds of particles, `content/particles.json`, if the pack gives any (judged also
     /// where the pack asks for no lighting, as the looks are).
     core::result<void> read_particles() {
@@ -759,6 +773,7 @@ public:
         return cinematic_;
     }
     std::optional<supply::pack_lighting> lighting() const override { return lighting_; }
+    std::shared_ptr<const supply::star_map_look> star_map() const override { return star_map_; }
     bool textured() const override { return textured_; }
     const supply::port_rules* ports() const override { return ports_ ? &*ports_ : nullptr; }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
@@ -1195,6 +1210,7 @@ private:
     std::vector<supply::system_body_layout> body_layouts_;
     std::optional<screens::cinematic_layout> cinematic_;
     std::optional<supply::pack_lighting> lighting_;
+    std::shared_ptr<const supply::star_map_look> star_map_;
     bool textured_ = false;
     std::optional<supply::port_rules> ports_;
     screens::window_pages_layout window_pages_;
@@ -1215,7 +1231,8 @@ read_all(std::unique_ptr<pack_content> content) {
           &pack_content::read_engine_room_layout, &pack_content::read_ending_layout,
           &pack_content::read_system_view_layout, &pack_content::read_cinematic_layout,
           &pack_content::read_ports, &pack_content::read_lighting, &pack_content::read_model_looks,
-          &pack_content::read_textures, &pack_content::read_particles, &pack_content::read_talk_layout,
+          &pack_content::read_textures, &pack_content::read_particles, &pack_content::read_star_map,
+          &pack_content::read_talk_layout,
           &pack_content::read_trade_layout, &pack_content::read_trade_buttons,
           &pack_content::read_window_pages_layout, &pack_content::read_boxes_layout,
           &pack_content::read_pilot, &pack_content::read_place_encounters,

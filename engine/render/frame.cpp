@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace starspeed::render {
 
@@ -561,7 +563,19 @@ std::optional<rect> renderer::draw_sprite_remapped(const view& v, int x, int y, 
     return draw_sprite_scaled(v, x, y, w, h, copy);
 }
 
-void renderer::smooth_line(const view& v, color_index color, double x0, double y0, double x1,
+color_index nearest_entry(const content::palette& colours, const content::rgb& wanted) {
+    std::size_t best = 1;
+    int least = std::numeric_limits<int>::max();
+    for (std::size_t i = 1; i < colours.colors.size(); ++i) {
+        const auto& c = colours.colors[i];
+        const int r = c.r - wanted.r, g = c.g - wanted.g, b = c.b - wanted.b;
+        if (const int off = r * r + g * g + b * b; off < least)
+            least = off, best = i;
+    }
+    return static_cast<color_index>(best);
+}
+
+void renderer::smooth_line(const view& v, const ink& colour, double x0, double y0, double x1,
                            double y1, double, double) {
     if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1))
         return;
@@ -571,10 +585,11 @@ void renderer::smooth_line(const view& v, color_index color, double x0, double y
     };
     view cut = v;
     cut.clip_lines = true;
-    line(cut, {color, color_op::replace}, unit(x0), unit(y0), unit(x1), unit(y1));
+    const auto entry = colour.own ? nearest_entry(palette(), *colour.own) : colour.entry;
+    line(cut, {entry, color_op::replace}, unit(x0), unit(y0), unit(x1), unit(y1));
 }
 
-void renderer::smooth_dot(const view& v, color_index color, double x, double y, double radius,
+void renderer::smooth_dot(const view& v, const ink& colour, double x, double y, double radius,
                           double) {
     if (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 16384 || std::abs(y) > 16384)
         return;
@@ -582,10 +597,41 @@ void renderer::smooth_dot(const view& v, color_index color, double x, double y, 
     const int r = static_cast<int>(std::lround(std::clamp(radius, 0.0, 4096.0)));
     view cut = v;
     cut.clip_lines = true;
+    const auto entry = colour.own ? nearest_entry(palette(), *colour.own) : colour.entry;
     for (int dy = -r; dy <= r; ++dy) {
         const int half = static_cast<int>(std::sqrt(r * r - dy * dy) + .5);
-        line(cut, {color, color_op::replace}, cx - half, cy + dy, cx + half, cy + dy);
+        line(cut, {entry, color_op::replace}, cx - half, cy + dy, cx + half, cy + dy);
     }
+}
+
+void renderer::smooth_picture(const view& v, const content::image& picture, double x, double y,
+                              double w, double h, double) {
+    if (picture.format != content::pixel_format::rgba8 || !picture.valid() || picture.width <= 0 ||
+        picture.height <= 0 || !std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 16384 ||
+        std::abs(y) > 16384 || !(w > 0) || !(h > 0) || w > 8192 || h > 8192)
+        return;
+    view cut = v;
+    cut.clip_lines = true;
+    const double left = x + .5 - w / 2, top = y + .5 - h / 2;
+    // (A shaded ball has few colours: the entries found are kept.)
+    std::vector<std::pair<content::rgb, color_index>> found;
+    for (int row = static_cast<int>(std::floor(top)); row < top + h; ++row)
+        for (int col = static_cast<int>(std::floor(left)); col < left + w; ++col) {
+            const double u = (col + .5 - left) / w, t = (row + .5 - top) / h;
+            if (u < 0 || t < 0 || u >= 1 || t >= 1)
+                continue;
+            const auto* c = &picture.pixels[(static_cast<std::size_t>(t * picture.height) *
+                                                 static_cast<std::size_t>(picture.width) +
+                                             static_cast<std::size_t>(u * picture.width)) *
+                                            4];
+            if (c[3] < 128)
+                continue;
+            const content::rgb wanted{c[0], c[1], c[2]};
+            auto known = std::ranges::find(found, wanted, &std::pair<content::rgb, color_index>::first);
+            if (known == found.end())
+                known = found.insert(found.end(), {wanted, nearest_entry(palette(), wanted)});
+            plot(cut, {known->second, color_op::replace}, col, row);
+        }
 }
 
 void renderer::shift_screen(int width, int height, int dx, int dy) {

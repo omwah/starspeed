@@ -30,6 +30,7 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/boxes_layout_json.cpp supply/body_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_base.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/ports_json.cpp
     supply/lighting_json.cpp
+    supply/star_map_json.cpp
     supply/textures_json.cpp
     supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp

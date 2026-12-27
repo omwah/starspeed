@@ -325,20 +325,20 @@ void two_plane_renderer::line(const view& v, const pen& p, int x0, int y0, int x
                  });
 }
 
-void two_plane_renderer::cover_pixel(page_data& pg, int x, int y, color_index color, double cover) {
+void two_plane_renderer::cover_pixel(page_data& pg, int x, int y, const ink& colour, double cover) {
     const int alpha = static_cast<int>(std::lround(std::clamp(cover, 0.0, 1.0) * 255));
     if (alpha <= 0)
         return;
-    if (alpha >= 255) {
-        put_pixel(pg, x, y, {color, color_op::replace});
+    if (alpha >= 255 && !colour.own) {
+        put_pixel(pg, x, y, {colour.entry, color_op::replace});
         return;
     }
-    const auto shade = palette_.colors[color];
+    const auto shade = colour.own ? *colour.own : palette_.colors[colour.entry];
     const std::uint8_t rgba[4] = {shade.r, shade.g, shade.b, static_cast<std::uint8_t>(alpha)};
     blend_pixel(pg, x, y, rgba);
 }
 
-void two_plane_renderer::smooth_line(const view& given, color_index color, double x0, double y0,
+void two_plane_renderer::smooth_line(const view& given, const ink& colour, double x0, double y0,
                                      double x1, double y1, double width, double strength) {
     if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1))
         return;
@@ -370,16 +370,78 @@ void two_plane_renderer::smooth_line(const view& given, color_index color, doubl
             const double t = along > 0 ? std::clamp((px * dx + py * dy) / along, 0.0, 1.0) : 0.0;
             const double off = std::hypot(px - t * dx, py - t * dy);
             if (off < reach)
-                cover_pixel(pg, static_cast<int>(col), static_cast<int>(row), color,
+                cover_pixel(pg, static_cast<int>(col), static_cast<int>(row), colour,
                             std::min(1.0, reach - off) * strength);
         }
     }
 }
 
-void two_plane_renderer::smooth_dot(const view& v, color_index color, double x, double y,
+void two_plane_renderer::smooth_dot(const view& v, const ink& colour, double x, double y,
                                     double radius, double strength) {
     // (A line of no length with round ends.)
-    smooth_line(v, color, x, y, x, y, radius * 2, strength);
+    smooth_line(v, colour, x, y, x, y, radius * 2, strength);
+}
+
+void two_plane_renderer::smooth_picture(const view& given, const content::image& picture, double x,
+                                        double y, double w, double h, double strength) {
+    if (picture.format != content::pixel_format::rgba8 || !picture.valid() || picture.width <= 0 ||
+        picture.height <= 0 || !std::isfinite(x) || !std::isfinite(y) || !(w > 0) || !(h > 0))
+        return;
+    const view v = fine(sized(given));
+    auto& pg = page(given.page);
+    // (Where the picture's corner falls, in pixels, a whole number being the edge of one.)
+    const double wide = w * k_, high = h * k_;
+    const double left = (x + .5) * k_ + v.origin_x - wide / 2,
+                 top = (y + .5) * k_ + v.origin_y - high / 2;
+    const auto from = [](double low, int edge) {
+        return static_cast<int>(std::max<double>(std::max(0, edge), std::floor(low)));
+    };
+    const auto to = [](double high_edge, int size, int origin, int most) {
+        return static_cast<int>(std::min<double>(std::min(size - 1, origin + most), high_edge));
+    };
+    const int x0 = from(left, v.origin_x), y0 = from(top, v.origin_y),
+              x1 = to(std::ceil(left + wide), pg.width, v.origin_x, v.max_x),
+              y1 = to(std::ceil(top + high), pg.height, v.origin_y, v.max_y);
+    // Several places in each pixel are looked up, as many as the picture is drawn smaller by: a
+    // place outside the picture is clear, so its edges are smooth too.
+    const double across = picture.width / wide, down = picture.height / high;
+    const int looks = std::clamp(static_cast<int>(std::ceil(std::max(across, down))), 2, 4);
+    const auto texel = [&](int px, int py) -> const std::uint8_t* {
+        return &picture.pixels[at(std::clamp(px, 0, picture.width - 1),
+                                  std::clamp(py, 0, picture.height - 1), picture.width) *
+                               4];
+    };
+    for (int row = y0; row <= y1; ++row)
+        for (int col = x0; col <= x1; ++col) {
+            double sum[4] = {}; // (each colour by how much of it covers)
+            for (int j = 0; j < looks; ++j)
+                for (int i = 0; i < looks; ++i) {
+                    const double u = (col + (i + .5) / looks - left) * across,
+                                 t = (row + (j + .5) / looks - top) * down;
+                    if (u < 0 || t < 0 || u >= picture.width || t >= picture.height)
+                        continue;
+                    // (Between the middles of the four texels about the place.)
+                    const double fu = std::floor(u - .5), ft = std::floor(t - .5);
+                    const double pu = u - .5 - fu, pt = t - .5 - ft;
+                    const int iu = static_cast<int>(fu), it = static_cast<int>(ft);
+                    for (int n = 0; n < 4; ++n) {
+                        const auto* c = texel(iu + (n & 1), it + (n >> 1));
+                        const double part = ((n & 1) != 0 ? pu : 1 - pu) *
+                                            ((n >> 1) != 0 ? pt : 1 - pt) * c[3];
+                        for (int k = 0; k < 3; ++k)
+                            sum[k] += part * c[k];
+                        sum[3] += part;
+                    }
+                }
+            const double cover = sum[3] / (255.0 * looks * looks) * std::clamp(strength, 0.0, 1.0);
+            if (sum[3] <= 0)
+                continue;
+            const auto part = [&](int k) {
+                return static_cast<std::uint8_t>(
+                    std::lround(std::clamp(sum[k] / sum[3], 0.0, 255.0)));
+            };
+            cover_pixel(pg, col, row, content::rgb{part(0), part(1), part(2)}, cover);
+        }
 }
 
 void two_plane_renderer::fill_spans(const view& v, color_index color, int y0, int y1,

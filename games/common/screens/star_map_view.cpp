@@ -1,9 +1,8 @@
 #include "games/common/screens/star_map_view.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <numeric>
+#include <ranges>
 
 namespace starspeed::games::screens::star_map {
 
@@ -164,32 +163,117 @@ std::optional<std::size_t> under(const view& v, std::span<const system> systems,
     return on ? on : near;
 }
 
-void draw(render::renderer& r, const content::font& font, const view& v, const picture& p) {
-    const auto& in = v.in();
+namespace {
+
+render::view cut_to(const window& in) {
     render::view cut;
     cut.origin_x = in.x, cut.origin_y = in.y;
     cut.max_x = in.width - 1, cut.max_y = in.height - 1;
-    const double thin = in.scale();
-    for (const auto& l : p.links)
-        if (const auto ends = v.line(l.from, l.to))
-            r.smooth_line(cut, l.colour, ends->first.x, ends->first.y, ends->second.x,
-                          ends->second.y, l.width);
+    return cut;
+}
+
+/// Where each system falls, and which of them do, the nearest first.
+struct falls {
     std::vector<std::optional<seen>> places;
-    places.reserve(p.systems.size());
-    for (const auto& s : p.systems)
-        places.push_back(v.at(s.at));
-    std::vector<std::size_t> nearest(p.systems.size());
-    std::iota(nearest.begin(), nearest.end(), std::size_t{0});
-    std::erase_if(nearest, [&](std::size_t i) { return !places[i]; });
-    std::ranges::stable_sort(nearest, {}, [&](std::size_t i) { return places[i]->depth; });
+    std::vector<std::size_t> nearest;
+
+    falls(const view& v, std::span<const system> systems) {
+        for (std::size_t i = 0; i < systems.size(); ++i)
+            if (places.push_back(v.at(systems[i].at)); places.back())
+                nearest.push_back(i);
+        std::ranges::stable_sort(nearest, {}, [&](std::size_t i) { return places[i]->depth; });
+    }
+};
+
+/// A round number near `wanted`: 1, 2 or 5 and noughts.
+double round_step(double wanted) {
+    const double ten = std::pow(10, std::floor(std::log10(std::max(wanted, 1e-3))));
+    for (const double step : {1.0, 2.0, 5.0})
+        if (wanted <= step * ten * 1.5)
+            return step * ten;
+    return 10 * ten;
+}
+
+/// The grid: squares of a round number of the cluster's units, under all the systems.
+void draw_grid(render::renderer& r, const render::view& cut, const view& v, const picture& p) {
+    if (!p.level || p.systems.empty())
+        return;
+    vec3 low = p.systems.front().at, high = low;
+    for (const auto& s : p.systems) {
+        low = {std::min(low.x, s.at.x), std::min(low.y, s.at.y), std::min(low.z, s.at.z)};
+        high = {std::max(high.x, s.at.x), std::max(high.y, s.at.y), std::max(high.z, s.at.z)};
+    }
+    const double thin = v.in().scale();
+    const double step = round_step(std::max({high.x - low.x, high.y - low.y, 10.0}) / 8);
+    const auto line = [&](const vec3& from, const vec3& to, double width, double strength) {
+        if (const auto ends = v.line(from, to))
+            r.smooth_line(cut, p.level->colour, ends->first.x, ends->first.y, ends->second.x,
+                          ends->second.y, width, strength);
+    };
+    // (Told by whole steps, so that the lines stand where a round number of the cluster does.)
+    const auto before = [&](double at) { return static_cast<long>(std::floor(at / step)) - 1; };
+    const auto after = [&](double at) { return static_cast<long>(std::ceil(at / step)) + 1; };
+    const long x0 = before(low.x), x1 = after(high.x), y0 = before(low.y), y1 = after(high.y);
+    for (long x = x0; x <= x1; ++x)
+        line({x * step, y0 * step, low.z}, {x * step, y1 * step, low.z}, .75 * thin, .8);
+    for (long y = y0; y <= y1; ++y)
+        line({x0 * step, y * step, low.z}, {x1 * step, y * step, low.z}, .75 * thin, .8);
+    if (!p.level->uprights)
+        return;
+    for (const auto& s : p.systems) {
+        const vec3 foot{s.at.x, s.at.y, low.z};
+        if (s.at.z - low.z > 1e-6)
+            line(s.at, foot, thin, 1);
+        if (const auto at = v.at(foot))
+            r.smooth_dot(cut, p.level->colour, at->x, at->y, 1.5 * thin * at->size);
+    }
+}
+
+} // namespace
+
+void draw_cluster(render::renderer& r, const view& v, const picture& p) {
+    const auto cut = cut_to(v.in());
+    draw_grid(r, cut, v, p);
+    for (const auto& l : p.links) {
+        const auto part = [&](double from, double to) {
+            const auto way = l.to - l.from;
+            if (const auto ends = v.line(l.from + way * from, l.from + way * to))
+                r.smooth_line(cut, l.colour, ends->first.x, ends->first.y, ends->second.x,
+                              ends->second.y, l.width);
+        };
+        if (!l.dashed) {
+            part(0, 1);
+            continue;
+        }
+        // (Dashes as long as the gaps, told in the cluster: they do not run along the line as the
+        // map turns.)
+        const double dash = std::max(p.reach, 1.0) * .04;
+        const int dashes = std::clamp(
+            static_cast<int>(std::lround(orbit_view::length(l.to - l.from) / (2 * dash))), 2, 64);
+        for (int i = 0; i < dashes; ++i)
+            part(2.0 * i / (2 * dashes - 1), (2.0 * i + 1) / (2 * dashes - 1));
+    }
+    const falls seen_now(v, p.systems);
     // What is at the back of the cluster is drawn half as strong as what is at its front.
     const double front = v.from().distance - p.reach;
-    for (auto i = nearest.rbegin(); i != nearest.rend(); ++i) {
-        const auto& s = *places[*i];
+    for (const auto i : seen_now.nearest | std::views::reverse) {
+        const auto& s = *seen_now.places[i];
+        const auto& system = p.systems[i];
         const double back = std::clamp((s.depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
-        r.smooth_dot(cut, p.systems[*i].colour, s.x, s.y, p.systems[*i].radius * s.size,
-                     1 - back / 2);
+        const double strength = (1 - back / 2) * system.strength, radius = system.radius * s.size;
+        if (const auto& shown = system.picture; shown && shown->width > 0)
+            r.smooth_picture(cut, *shown, s.x, s.y, 2 * radius,
+                             2 * radius * shown->height / shown->width, strength);
+        else
+            r.smooth_dot(cut, system.colour, s.x, s.y, radius, strength);
     }
+}
+
+void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p) {
+    const auto& in = v.in();
+    const auto cut = cut_to(in);
+    const double thin = in.scale();
+    auto [places, nearest] = falls(v, p.systems);
     for (const auto& b : p.boxes) {
         const auto s = v.at(b.at);
         if (!s)
@@ -212,39 +296,57 @@ void draw(render::renderer& r, const content::font& font, const view& v, const p
         line(h, h, -h, h);
         line(-h, h, -h, -h);
     }
-    if (!p.names)
-        return;
-    // The chosen system's name first, then the nearest's: one that would lie over another is left
-    // out.
+    // The chosen system's name first, then those with a note, then the nearest's: one that would lie
+    // over another is left out.
+    std::ranges::stable_partition(nearest,
+                                  [&](std::size_t i) { return !p.systems[i].note.empty(); });
     if (p.chosen)
         if (const auto c = std::ranges::find(nearest, *p.chosen); c != nearest.end())
             std::rotate(nearest.begin(), c, c + 1);
     std::vector<name_place> taken;
-    const int high = font.units(font.rows());
+    const int high = font.units(font.rows()), step = high + 2;
     for (const auto i : nearest) {
         const auto& s = *places[i];
-        if (!inside(in, s.x, s.y))
-            continue;
         const auto& system = p.systems[i];
-        const int w = r.text_width(font, system.name);
+        const bool noted = !system.note.empty();
+        if (!inside(in, s.x, s.y) || (!p.names && !noted))
+            continue;
+        const int name_w = p.names ? r.text_width(font, system.name) : 0,
+                  note_w = noted ? r.text_width(font, system.note) : 0;
+        const int w = std::max(name_w, note_w);
         // (Kept inside the window at its edges.)
-        const int x = std::clamp(static_cast<int>(std::lround(s.x)) + p.name_x - w / 2, 0,
-                                 std::max(0, in.width - w));
-        const int y = std::clamp(static_cast<int>(std::lround(s.y)) + p.name_y, 0,
-                                 std::max(0, in.height - high));
-        const name_place at{x - 2 * thin, y - thin, x + w + 2 * thin, y + high + thin};
+        const int middle = std::clamp(static_cast<int>(std::lround(s.x)) + (p.names ? p.name_x : 0),
+                                      w / 2, std::max(w / 2, in.width - (w - w / 2)));
+        const int lines = noted ? 2 : 1;
+        const int y = std::clamp(static_cast<int>(std::lround(s.y)) + (p.names ? p.name_y : 0), 0,
+                                 std::max(0, in.height - high - (lines - 1) * step));
+        const double left = middle - w / 2.0, top = p.names ? y : y + step;
+        const name_place at{left - 2 * thin, top - thin, left + w + 2 * thin,
+                            y + (lines - 1) * step + high + thin};
         if (std::ranges::any_of(taken, [&](const name_place& t) { return t.meets(at); }))
             continue;
         taken.push_back(at);
         render::text_style style;
-        style.fg = system.name_colour;
-        r.draw_text({}, font, style, in.x + x, in.y + y, system.name);
+        if (p.names) {
+            style.fg = system.name_colour;
+            r.draw_text({}, font, style, in.x + middle - name_w / 2, in.y + y, system.name);
+        }
+        if (noted) {
+            style.fg = system.note_colour;
+            r.draw_text(cut, font, style, middle - note_w / 2, y + step, system.note);
+        }
     }
 }
 
-motion::motion(const window& in, std::vector<vec3> places, bool turning)
-    : window_(in), places_(std::move(places)), extent_(extent_of(places_)), turning_(turning) {
-    eye_ = {extent_.middle, first_turn, first_tilt, 1};
+void draw(render::renderer& r, const content::font& font, const view& v, const picture& p) {
+    draw_cluster(r, v, p);
+    draw_signs(r, font, v, p);
+}
+
+motion::motion(const window& in, std::vector<vec3> places, bool turning, const start& from)
+    : window_(in), places_(std::move(places)), extent_(extent_of(places_)),
+      seconds_round_(from.seconds_round), turning_(turning) {
+    eye_ = {extent_.middle, from.turn, from.tilt, 1};
     fitted_ = eye_.distance = distance_to_fit(window_, eye_, places_, true);
 }
 
@@ -264,7 +366,7 @@ void motion::tick() {
         return;
     }
     if (turning_ && !above())
-        eye_.turn = std::fmod(eye_.turn + 360 / (seconds_round * ticks_a_second), 360.0);
+        eye_.turn = std::fmod(eye_.turn + 360 / (seconds_round_ * ticks_a_second), 360.0);
 }
 
 void motion::wait() {

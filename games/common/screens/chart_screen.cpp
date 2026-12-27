@@ -130,15 +130,8 @@ void starmap_screen::set_map(map_assets map) {
         map.picture->format != content::pixel_format::indexed8)
         return;
     map_ = std::move(map);
-    if (space) {
-        std::vector<star_map::vec3> places;
-        for (const auto system : systems_) {
-            const auto& s = env_.world.get<star_system_info>(system);
-            places.push_back(star_map::place_of(s.x, s.y, s.z));
-        }
-        space_.emplace(space_state{
-            star_map::motion(space_window(), std::move(places), turns_by_itself_), std::nullopt});
-    }
+    if (space)
+        open_space();
 }
 
 void starmap_screen::set_assets(assets a) {
@@ -567,7 +560,14 @@ void starmap_screen::draw_pointer(screen_context& ctx) {
     if (hover_) {
         // A ring of four corners round the system the pointer is over.
         const auto at = *shown_at(systems_[*hover_]);
-        const int x = layout_.view.x + at.x, y = layout_.view.y + at.y, h = layout_.box_half + 8;
+        const int x = layout_.view.x + at.x, y = layout_.view.y + at.y;
+        int h = layout_.box_half + 8;
+        // (On the star map in three dimensions about its dot, however large that is drawn.)
+        if (is_space()) {
+            const auto shown = space_systems(nullptr, {})[*hover_];
+            if (const auto seen = space_->motion.seen_now().at(shown.at))
+                h = std::max(h, static_cast<int>(std::lround(shown.radius * seen->size)) + 5);
+        }
         for (const auto& [x0, y0, x1, y1] :
              {std::array{x - h, y - h, x + h, y - h}, std::array{x + h, y - h, x + h, y + h},
               std::array{x + h, y + h, x - h, y + h}, std::array{x - h, y + h, x - h, y - h}})
@@ -720,7 +720,7 @@ std::optional<chart::point> starmap_screen::shown_at(entt::entity system) const 
         if (!env_.world.valid(system) || !env_.world.all_of<star_system_info>(system))
             return std::nullopt;
         const auto& s = env_.world.get<star_system_info>(system);
-        const auto at = space_->motion.seen_now().at(star_map::place_of(s.x, s.y, s.z));
+        const auto at = space_->motion.seen_now().at(space_place(s.x, s.y, s.z));
         if (!at)
             return chart::point{};
         return chart::point{static_cast<int>(std::lround(at->x)),
@@ -970,16 +970,12 @@ void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overla
     render::view v;
     v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
     v.max_y = l.view.height - 1;
-    // (A star map moved about has systems outside its view: what is by them stays out of the page.)
-    v.clip_lines = is_space();
     const int line = ctx.font.units(ctx.font.rows()) + 2;
     for (const auto& mark : overlay.marks) {
         const auto shown = shown_at(mark.system);
         if (!shown || !shown->visible)
             continue;
         const auto& at = *shown;
-        if (is_space() && !star_map::inside(space_window(), at.x, at.y))
-            continue;
         const auto colour = static_cast<render::color_index>(mark.colour);
         if (mark.ring > 0) {
             const int h = mark.ring;
@@ -997,13 +993,6 @@ void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overla
             render::text_style style;
             style.fg = colour;
             const int w = r.text_width(ctx.font, mark.text);
-            if (is_space()) {
-                // (Kept inside the view at its sides, as the names are, and cut at its lower edge.)
-                r.draw_text(v, ctx.font, style,
-                            std::clamp(where.x - w / 2, 0, std::max(0, l.view.width - w)),
-                            std::max(where.y, 0) + line, mark.text);
-                continue;
-            }
             r.draw_text({}, ctx.font, style, l.view.x + where.x - w / 2, l.view.y + where.y + line,
                         mark.text);
         }
@@ -1034,11 +1023,12 @@ void starmap_screen::draw_map(screen_context& ctx) {
     if (!is_space())
         draw_dim(ctx, *m.math, overlay);
     // The tide goes over them, under the marks and the names.
-    draw_tide(ctx, overlay.tide);
-    // The systems as dots where the layout asks for them, under the marks.
     if (is_space())
-        draw_space(ctx, overlay);
-    else if (look.dots) {
+        draw_space(ctx, overlay, [&] { draw_tide(ctx, overlay.tide); });
+    else
+        draw_tide(ctx, overlay.tide);
+    // The systems as dots where the layout asks for them, under the marks.
+    if (look.dots && !is_space()) {
         render::view v;
         v.origin_x = l.view.x, v.origin_y = l.view.y, v.max_x = l.view.width - 1,
         v.max_y = l.view.height - 1;
@@ -1057,9 +1047,10 @@ void starmap_screen::draw_map(screen_context& ctx) {
         }
     }
     // The marks, and each system's name by its place (the chosen one's in its own colour).
-    if (!is_space())
+    if (!is_space()) {
         draw_view(ctx, *m.math, false);
-    draw_marks(ctx, overlay);
+        draw_marks(ctx, overlay);
+    }
     if (look.names && !is_space())
         for (std::size_t i = 0; i < systems_.size(); ++i) {
             const auto& s = env_.world.get<star_system_info>(systems_[i]);

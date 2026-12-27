@@ -7,11 +7,13 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/star_map_view.h"
+#include "games/common/supply/star_map_look.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <array>
 #include <entt/entt.hpp>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -80,6 +82,20 @@ public:
         std::shared_ptr<const content::image> dim_picture;
         /// The sheet of needle frames of the layout's `map.dial` (null: no needle is drawn).
         std::shared_ptr<const content::image> dial_sheet;
+        /// How the star map in three dimensions looks (null: plain dots, as the layout says), and
+        /// what its automatic colours, its pictures and its lines are found by.
+        struct space_look {
+            std::shared_ptr<const supply::star_map_look> look;
+            /// The palette entry of a system's sun, by what the game's files call the system in
+            /// small letters.
+            std::map<std::string, int, std::less<>> sun_colours;
+            /// The palette entry of each species' systems, by its number (0 or none: not given).
+            std::vector<std::uint8_t> holder_colours;
+            /// The game's picture of that name (null: there is none).
+            std::function<std::shared_ptr<const content::image>(const std::string&)> picture_of;
+            /// Whether a journey between two systems is one leg.
+            std::function<bool(entt::entity, entt::entity)> one_leg;
+        } space;
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
     /// picture and the angle arithmetic are there).
@@ -223,8 +239,24 @@ private:
     /// The systems with their places, colours and names, as they are drawn and pointed at.
     std::vector<star_map::system> space_systems(const screen_context* ctx,
                                                 const chart_overlay& overlay) const;
-    void draw_space(screen_context& ctx, const chart_overlay& overlay);
+    /// Draws it; `over_cluster` draws what goes over its systems and under their names.
+    void draw_space(screen_context& ctx, const chart_overlay& overlay,
+                    const std::function<void()>& over_cluster);
     star_map::window space_window() const;
+    /// Makes the map ready: its places, its lines, and how it begins.
+    void open_space();
+    /// A place of the cluster as the map has it (a look may draw the heights larger or smaller).
+    star_map::vec3 space_place(int x, int y, int z) const;
+    /// How the look file has a system drawn, made anew when it changes hands or its name.
+    struct space_dot {
+        std::string key;
+        int holder = -1;
+        render::ink colour = 15;
+        double radius = 0;
+        std::shared_ptr<const content::image> picture, dim_picture;
+    };
+    const space_dot& dot_of(std::size_t system) const;
+    space_dot make_dot(const star_system_info& s) const;
     /// Chooses the system of that index.
     void choose_system(std::size_t index);
     /// The chart is left: closed, or what its `leave` makes takes its place.
@@ -300,6 +332,15 @@ private:
             std::optional<std::size_t> system;
         };
         std::optional<press> held;
+        /// The lines between systems, and how each system is drawn (filled as they are asked for).
+        struct line {
+            std::size_t from = 0, to = 0;
+            render::ink colour = 15;
+            double width = 1;
+            bool dashed = false;
+        };
+        std::vector<line> lines;
+        mutable std::vector<space_dot> dots;
     };
     std::optional<space_state> space_;
     bool turns_by_itself_ = true;

@@ -11,8 +11,10 @@
 #include "render/renderer.h"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -93,15 +95,26 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
 struct system {
     vec3 at;
     std::string_view name;
-    render::color_index colour = 15;      ///< its dot's
+    render::ink colour = 15;              ///< its dot's
     double radius = 4;                    ///< its dot's, at the place looked at
     render::color_index name_colour = 15; ///< its name's
+    /// The RGBA picture drawn for its dot, twice the radius wide (none: a dot in `colour`).
+    std::shared_ptr<const content::image> picture = nullptr;
+    double strength = 1; ///< how strongly it is drawn (less than 1: dimmed)
+    std::string note{};  ///< words under its name (a warning)
+    render::color_index note_colour = 15;
 };
 /// A line between two places, `width` units wide.
 struct link {
     vec3 from, to;
-    render::color_index colour = 15;
+    render::ink colour = 15;
     double width = 1;
+    bool dashed = false;
+};
+/// A level grid under the systems, at the height of the lowest.
+struct grid {
+    render::ink colour = 15;
+    bool uprights = true; ///< a thin line from each system down to it
 };
 /// A box round a place, at least `half` units each way from it.
 struct box {
@@ -113,6 +126,7 @@ struct box {
 /// All that is drawn of a cluster.
 struct picture {
     std::vector<system> systems;
+    std::optional<grid> level;
     std::vector<link> links;
     std::vector<box> boxes;
     std::optional<std::size_t> chosen; ///< its name is shown whatever other name it lies over
@@ -131,18 +145,27 @@ bool inside(const window& in, double x, double y);
 std::optional<std::size_t> under(const view& v, std::span<const system> systems, double x, double y,
                                  double reach);
 
-/// Draws the lines, the systems (the far ones first, smaller and fainter), the boxes and the names.
-/// No name is drawn over another: the chosen system's is, and then the nearest's.
+/// Draws the grid, the lines and the systems (the far ones first, smaller and fainter).
+void draw_cluster(render::renderer& r, const view& v, const picture& p);
+/// Draws the signs over them: the boxes, the names and the notes under the names. No name is drawn
+/// over another: the chosen system's is there, then those with a note, then the nearest's.
+void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p);
+/// Draws both.
 void draw(render::renderer& r, const content::font& font, const view& v, const picture& p);
 
 /// How the map moves: slowly round by itself, and as the player pushes it.
 class motion {
 public:
-    static constexpr double seconds_round = 40; ///< a full turn by itself
-    static constexpr double first_turn = 25, first_tilt = 30;
     static constexpr double least_tilt = 4, most_tilt = 90;
 
-    motion(const window& in, std::vector<vec3> places, bool turning);
+    /// How it begins, and how long a full turn by itself takes.
+    struct start {
+        double seconds_round = 40, turn = 25, tilt = 30;
+    };
+
+    motion(const window& in, std::vector<vec3> places, bool turning)
+        : motion(in, std::move(places), turning, start{}) {}
+    motion(const window& in, std::vector<vec3> places, bool turning, const start& from);
     const camera& eye() const { return eye_; }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }
@@ -176,6 +199,7 @@ private:
     extent extent_;
     camera eye_;
     double fitted_ = 1; ///< the distance the map starts from
+    double seconds_round_ = 40;
     bool turning_ = true;
     int waits_ = 0;                ///< ticks before it turns by itself again
     std::optional<camera> before_; ///< where the view from above goes back to
