@@ -46,6 +46,10 @@ namespace starspeed::settings {
 ///     antialias = 0          # the edges of the 3D scenes of a pack game smoothed: 0 (off), or 4
 ///                            # or 8 samples a pixel (--antialias and STARSPEED_ANTIALIAS override
 ///                            # it); written only when not 0; only a game with 3D scenes offers it
+///     lights = "auto"       # lighting and particles in a pack game that asks for them: "auto"
+///                            # (medium with a graphics card, off without), "off", "medium" or
+///                            # "high" (--lights overrides it); nothing is drawn by it yet;
+///                            # written only when not "auto"
 ///     detail = 3            # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
@@ -127,6 +131,25 @@ std::string scaling_word(scaling_choice choice);
 /// The choice a word names (one of those four, in any case); none for any other word.
 std::optional<scaling_choice> scaling_of(std::string_view word);
 
+/// The lighting and particles asked for (`[video] lights`): as the player who never chose
+/// (`automatic`, see `lights_drawn`), none, or the middle or the full amount.
+enum class lights_choice { automatic, off, medium, high };
+
+/// The word of a choice in the settings file and on the command line: "auto", "off", "medium" or
+/// "high".
+std::string lights_word(lights_choice choice);
+
+/// The choice a word names (one of those four, in any case); none for any other word.
+std::optional<lights_choice> lights_of(std::string_view word);
+
+/// What is drawn for `choice` where there is a graphics `card` to draw with or there is none: never
+/// `automatic`. Automatic is medium with a card and off without one.
+constexpr lights_choice lights_drawn(lights_choice choice, bool card) {
+    if (choice != lights_choice::automatic)
+        return choice;
+    return card ? lights_choice::medium : lights_choice::off;
+}
+
 /// What `[video] antialias` may be: off, and the samples a pixel.
 inline constexpr std::array<int, 3> antialias_choices{0, 4, 8};
 
@@ -166,6 +189,8 @@ struct settings {
         /// The samples a pixel the 3D scenes of a pack are drawn with, to smooth their edges: 4 or
         /// 8, or 0: not smoothed (`antialias_choices`).
         int antialias = 0;
+        /// The lighting and particles of a pack that asks for them. (Nothing is drawn by it yet.)
+        lights_choice lights = lights_choice::automatic;
     } video;
     struct {
         double volume = 0.8;

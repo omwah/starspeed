@@ -207,6 +207,9 @@ const written_kind written[] = {
      "content/cockpit.json", false, "", "",
      "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "
      "system_names glow_shades scenery"},
+    {"lighting", "the lighting", "lighting.schema.json", "content/lighting.json", false, "", "",
+     "sun:integer shade:integer lamps:integer shine:integer particles:integer "
+     "shadow_edge:integer"},
     {"fight words", "the fights' words", "fight_words.schema.json", "content/fight_words.json",
      false, "", "",
      "from_the_hail from_the_warning demand surrender fleet_gone fleet_destroyed pod_needs_home "

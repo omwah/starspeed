@@ -15,6 +15,7 @@ namespace starspeed::formats {
 /// The triangles of one primitive of a model, with its node's place applied.
 struct gltf_mesh {
     std::string name;
+    std::string material; ///< the material's name, or empty
     std::vector<std::array<float, 3>> positions;
     std::vector<std::array<float, 3>> normals;  ///< empty, or one for each position
     std::vector<std::array<float, 2>> uvs;      ///< empty, or one for each position

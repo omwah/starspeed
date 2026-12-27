@@ -1,7 +1,8 @@
 #version 450
 // The mesh painter's fragment shader: the picture's colour times the base colour, lit (at most
 // fully); or, for a draw with a colour run, the run's entry for how far the face is turned to the
-// light, as it stands.
+// light, as it stands. The order (the light amount, then the colour or the run's step) is that of
+// engine/render/surface.h, which the software painter follows.
 
 layout(location = 0) in vec2 uv;
 layout(location = 1) in float shade;

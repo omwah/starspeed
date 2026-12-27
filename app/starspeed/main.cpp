@@ -144,6 +144,9 @@ struct options {
     // --antialias off|4|8: the edges of a pack's 3D scenes smoothed, over the settings (also
     // STARSPEED_ANTIALIAS)
     std::optional<int> antialias;
+    // --lights auto|off|medium|high: the lighting and particles, over the settings (not in the
+    // usage text while nothing is drawn by it)
+    std::optional<settings::lights_choice> lights;
     std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
     std::string scene3d_args;            // --args JSON: what the scene's script is given
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
@@ -447,6 +450,15 @@ bool parse_args(int argc, char** argv, options& o) {
             o.interpolation = games::present::interpolation_choice(v);
             if (!o.interpolation)
                 return false;
+        } else if (a == "--lights" && (v = value())) {
+            o.lights = settings::lights_of(v);
+            if (!o.lights) {
+                std::fprintf(stderr,
+                             "starspeed: --lights %s is not accepted. Give auto, off, medium or "
+                             "high, for example --lights medium.\n",
+                             v);
+                return false;
+            }
         } else if (a == "--antialias" && (v = value())) {
             o.antialias = games::present::antialias_choice(v);
             if (!o.antialias)
@@ -978,6 +990,8 @@ int launch(int argc, char** argv) {
             o.antialias ? o.antialias
                         : games::present::antialias_choice(std::getenv("STARSPEED_ANTIALIAS")))
         prefs.video.antialias = *asked;
+    if (o.lights)
+        prefs.video.lights = *o.lights;
     // (And the original games' models drawn by the GPU: the environment's word.)
     const auto models_asked =
         games::present::original_models_asked(std::getenv("STARSPEED_GPU_MODELS"));

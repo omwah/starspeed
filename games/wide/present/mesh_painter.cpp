@@ -43,7 +43,7 @@ constexpr double near_depth = 65536.0;
 /// unit across).
 constexpr double glow_clearance = 1.0, steepest_lamp = 8.0;
 /// The light every face has, and the part that comes from facing the light.
-constexpr float ambient = 0.35f, diffuse = 0.65f;
+constexpr float ambient = render::ambient_light, diffuse = render::diffuse_light;
 
 /// `a * b` in Q15 as the original's renderer rounds it.
 i16 q15(i16 a, i16 b) {
@@ -216,15 +216,7 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
 
 namespace {
 
-/// The entry of a colour run of `steps` (at least 1) that a face shows which is turned `towards`
-/// the light (1: straight at it; 0 or under: away from it).
-std::size_t run_entry(std::size_t steps, double towards) {
-    if (steps < 2 || !(towards > 0))
-        return 0;
-    const auto step =
-        static_cast<std::size_t>(std::floor(towards * static_cast<double>(steps - 1)));
-    return 1 + std::min(steps - 2, step);
-}
+using render::run_entry;
 
 /// Whether a part can be drawn: whole triangles, each index one of its points. Both painters
 /// leave out a part that is not.
@@ -487,9 +479,9 @@ void part_triangles(const mesh_model::part& part, const mesh_placement& place, b
         }
         if (!ahead)
             continue; // (a triangle wholly nearer than the original draws is left out)
-        float shade = 1.0f;
-        const bool stepped = lit && !part.lamp && !part.run.empty();
-        std::size_t entry = 0;
+        // (The light amount: how far the face is turned to the light. Its colour follows from
+        // that: see `render::surface`.)
+        std::optional<double> towards;
         if (lit && !part.lamp) {
             auto normal =
                 cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
@@ -500,23 +492,12 @@ void part_triangles(const mesh_model::part& part, const mesh_placement& place, b
                 // (Turned to face the way its points' normals do.)
                 const double sense =
                     normal[0] * facing[0] + normal[1] * facing[1] + normal[2] * facing[2];
-                const double towards =
-                    (normal[0] * place.light[0] + normal[1] * place.light[1] +
-                     normal[2] * place.light[2]) /
-                    length * (sense < 0 ? -1 : 1);
-                shade = std::min(
-                    1.0f, ambient + diffuse * static_cast<float>(std::max(0.0, towards)));
-                if (stepped)
-                    entry = run_entry(std::min<std::size_t>(part.run.size(), 8), towards);
+                towards = (normal[0] * place.light[0] + normal[1] * place.light[1] +
+                           normal[2] * place.light[2]) /
+                          length * (sense < 0 ? -1 : 1);
             }
         }
-        std::array<std::uint8_t, 3> colour{};
-        if (stepped)
-            colour = part.run[entry]; // (a colour run's entry is written as it stands)
-        else
-            for (std::size_t ch = 0; ch < 3; ++ch)
-                colour[ch] = static_cast<std::uint8_t>(
-                    std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
+        const std::array<std::uint8_t, 3> colour = render::face_colour(part, lit, towards);
         // (A triangle reaching nearer than the original draws is cut at that depth, so that
         // what is in front of it is still drawn.)
         std::array<std::array<double, 3>, 4> poly{cam[0], cam[1], cam[2]};
@@ -1567,7 +1548,7 @@ private:
             }
             d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
             d.colour = part.colour;
-            if (lit && !part.lamp && !part.run.empty()) {
+            if (part.stepped(lit)) {
                 // (A colour run: the shader is given the way to the light as it is, and picks.)
                 d.light = {place.light[0], place.light[1], place.light[2], 0};
                 d.steps = static_cast<int>(std::min<std::size_t>(part.run.size(), 8));
@@ -1957,6 +1938,7 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
     for (const auto& mesh : model.meshes) {
         mesh_model::part part;
         part.colour = mesh.colour;
+        part.material = mesh.material;
         part.lamp = mesh.emissive[0] > 0 || mesh.emissive[1] > 0 || mesh.emissive[2] > 0;
         part.glow = mesh.emissive;
         part.run = mesh.run;
@@ -2413,11 +2395,9 @@ std::size_t raise_decals(mesh_model& model, double gap) {
         }
         for (const auto& [raised, firsts] : by_layer) {
             mesh_model::part made;
-            made.colour = part.colour;
+            static_cast<render::surface&>(made) = part;
             made.texture = part.texture;
-            made.lamp = part.lamp;
             made.glow = part.glow;
-            made.run = part.run;
             made.raised = raised;
             std::map<std::uint32_t, std::uint32_t> kept;
             std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now

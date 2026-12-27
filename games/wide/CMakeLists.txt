@@ -28,6 +28,7 @@ add_library(starspeed_game_wide_layouts STATIC
     supply/pack_palette.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
     supply/boxes_layout_json.cpp supply/body_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_base.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/ports_json.cpp
+    supply/lighting_json.cpp
     supply/chart_layout_json.cpp screens/cockpit_layout_json.cpp
     pack/pack_manifest.cpp pack/json_kinds.cpp pack/window_layout_json.cpp pack/font_atlas.cpp
     pack/pilot_json.cpp)

@@ -87,6 +87,31 @@ std::optional<renderer_choice> renderer_of(std::string_view word) {
     return std::nullopt;
 }
 
+std::string lights_word(lights_choice choice) {
+    switch (choice) {
+    case lights_choice::off:
+        return "off";
+    case lights_choice::medium:
+        return "medium";
+    case lights_choice::high:
+        return "high";
+    case lights_choice::automatic:
+        break;
+    }
+    return "auto";
+}
+
+std::optional<lights_choice> lights_of(std::string_view word) {
+    std::string lower(word);
+    for (auto& ch : lower)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    for (const auto choice :
+         {lights_choice::automatic, lights_choice::off, lights_choice::medium, lights_choice::high})
+        if (lower == lights_word(choice))
+            return choice;
+    return std::nullopt;
+}
+
 std::string scaling_word(scaling_choice choice) {
     switch (choice) {
     case scaling_choice::nearest:
@@ -136,6 +161,18 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "antialias", s.video.antialias)))
         return std::unexpected(r.error());
+    {
+        std::string way = "auto";
+        if (!(r = read(t, "video", "lights", way)))
+            return std::unexpected(r.error());
+        const auto lights = lights_of(way);
+        if (!lights)
+            return fail(errc::invalid,
+                        "settings: [video] lights is \"" + way +
+                            "\", which is not accepted. Give \"auto\", \"off\", \"medium\" or "
+                            "\"high\", for example lights = \"medium\".");
+        s.video.lights = *lights;
+    }
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
@@ -334,6 +371,9 @@ std::string to_toml(const settings& s) {
     // (And the smoothing of the 3D scenes, written only where asked for.)
     if (s.video.antialias != 0)
         video.insert("antialias", s.video.antialias);
+    // (And the lighting, likewise only where the player chose.)
+    if (s.video.lights != lights_choice::automatic)
+        video.insert("lights", lights_word(s.video.lights));
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

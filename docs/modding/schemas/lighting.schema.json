@@ -1,0 +1,16 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Lighting",
+    "description":
+        "A pack's content/lighting.json: the pack asks for lighting, and says how strong it is. {} is the usual look. Nothing is drawn by it yet. A pack with the file needs format = 8 in its game.toml. Experimental.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "sun": {"description": "The light of the sun, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shade": {"description": "How dark it is where the sun does not reach, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "lamps": {"description": "The light of lamps, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shine": {"description": "How much smooth surfaces catch the light, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "particles": {"description": "How many particles there are, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "shadow_edge": {"description": "How soft the edges of shadows are, per cent.", "type": "integer", "minimum": 0, "maximum": 200}
+    }
+}

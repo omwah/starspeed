@@ -346,6 +346,36 @@ TEST(settings, the_scenes_are_not_smoothed_unless_asked_for_and_written_only_the
     EXPECT_EQ(parse_settings(*again)->video.antialias, 0);
 }
 
+TEST(settings, the_lighting_is_automatic_unless_chosen_and_written_only_then) {
+    using starspeed::settings::lights_choice;
+    using starspeed::settings::lights_drawn;
+    EXPECT_EQ(parse_settings("")->video.lights, lights_choice::automatic);
+    EXPECT_EQ(parse_settings("[video]\nlights = \"High\"")->video.lights, lights_choice::high);
+    for (const char* refused : {"\"low\"", "1", "true"})
+        EXPECT_FALSE(parse_settings(std::string("[video]\nlights = ") + refused)) << refused;
+    settings s;
+    EXPECT_EQ(to_toml(s).find("lights"), std::string::npos) << "the usual file is as it was";
+    for (const auto choice : {lights_choice::off, lights_choice::medium, lights_choice::high}) {
+        s.video.lights = choice;
+        const auto back = parse_settings(to_toml(s));
+        ASSERT_TRUE(back) << back.error().message;
+        EXPECT_EQ(back->video.lights, choice);
+        EXPECT_EQ(lights_drawn(choice, true), choice);
+        EXPECT_EQ(lights_drawn(choice, false), choice);
+    }
+    EXPECT_EQ(lights_drawn(lights_choice::automatic, true), lights_choice::medium);
+    EXPECT_EQ(lights_drawn(lights_choice::automatic, false), lights_choice::off);
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before);
+    auto on = *before;
+    on.video.lights = lights_choice::off;
+    const auto made = edit_settings(text, *before, on);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(parse_settings(*made)->video.lights, lights_choice::off);
+    EXPECT_EQ(parse_settings(*made)->video.scale, 4);
+}
+
 TEST(settings, the_original_models_on_the_gpu_are_off_unless_asked_for_and_written_only_then) {
     EXPECT_FALSE(parse_settings("")->video.gpu_models);
     EXPECT_TRUE(parse_settings("[video]\ngpu_models = true")->video.gpu_models);

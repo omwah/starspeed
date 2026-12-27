@@ -193,6 +193,8 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                      world[2] * x + world[6] * y + world[10] * z};
             }
             if (prim.material) {
+                if (prim.material->name)
+                    mesh.material = prim.material->name;
                 std::copy(std::begin(prim.material->emissive_factor),
                           std::end(prim.material->emissive_factor), mesh.emissive.begin());
                 mesh.run = colour_run(prim.material->extras.data);

@@ -6,6 +6,7 @@
 
 #include "games/common/present/presentation.h"
 #include "render/gpu_surface.h"
+#include "render/surface.h"
 #include "wide/formats/gltf_read.h"
 
 #include <array>
@@ -29,22 +30,14 @@ struct mesh_model {
         /// of them shows its colour (the middle of its box may lie off it: an arc, a ring, an L).
         std::array<std::array<float, 3>, 4> sights{};
     };
-    struct part {
+    /// One surface of the model and the triangles that have it.
+    struct part : render::surface {
         std::vector<render::gpu_vertex> points;
         std::vector<std::uint32_t> indices; ///< three a triangle
-        std::array<float, 4> colour{1, 1, 1, 1};
-        int texture = -1; ///< in `textures`, or -1
-        /// A lamp: the material is emissive, and the painters give it a soft glow of its own
-        /// colour (the emissive factor's, or the base colour where that is black and white).
-        bool lamp = false;
+        int texture = -1;                   ///< in `textures`, or -1
+        /// A lamp's glow colour (the emissive factor's, or the base colour where that is black
+        /// and white).
         std::array<float, 3> glow{0, 0, 0};
-        /// A colour run (none, or one to eight colours of red, green and blue): where the view is
-        /// lit the part's faces show one of these as it stands and not the base colour times the
-        /// light: the first turned from the light (and for a run of one, always), else the entry
-        /// `1 + min(N - 2, floor(t * (N - 1)))` for `t`, how far the face is turned to the light.
-        /// So a face has a night colour of its own, and a lamp on a night side is a bright first
-        /// entry. Not used by a lamp, nor where the view is not lit.
-        std::vector<std::array<std::uint8_t, 3>> run;
         /// How many layers the part's faces lie over others of the model (0: none, at most
         /// `most_raised`): each layer is tested `raised_depth` nearer in the depth both painters
         /// keep, so that a face lying a little over another (a window on a hull) is not lost in

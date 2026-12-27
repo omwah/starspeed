@@ -1,0 +1,82 @@
+#pragma once
+/// What a surface of a mesh is made of, as both painters take it, and the order its colour is
+/// worked out in. The GPU painter's `mesh.frag` follows the same order:
+///
+///   1. the light amount: how far the face is turned to the light;
+///   2. the colour: the base colour lit by that amount, or the step of the colour run it picks.
+///
+/// (A lamp's glow is laid over the finished picture afterwards.) What is added later has its place
+/// in this order: shadows and lamps in the light amount, then a pattern and a marking over the
+/// colour, then shine, then the glows.
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::render {
+
+/// The light every face has, and the part that comes from facing the light.
+inline constexpr float ambient_light = 0.35f, diffuse_light = 0.65f;
+
+/// The most colours a colour run has.
+inline constexpr std::size_t most_run_steps = 8;
+
+struct surface {
+    std::array<float, 4> colour{1, 1, 1, 1}; ///< the base colour
+    /// A colour run (none, or one to eight colours of red, green and blue): where the view is
+    /// lit the face shows one of these as it stands and not the base colour times the light: the
+    /// first turned from the light (and for a run of one, always), else the entry
+    /// `1 + min(N - 2, floor(t * (N - 1)))` for `t`, how far the face is turned to the light.
+    /// So a face has a night colour of its own, and a lamp on a night side is a bright first
+    /// entry. Not used by a lamp, nor where the view is not lit.
+    std::vector<std::array<std::uint8_t, 3>> run;
+    /// A lamp: drawn at full brightness, and given a soft glow by the painters.
+    bool lamp = false;
+    /// It gives light itself (a sun), so that nothing shades it. No painter reads it yet.
+    bool gives_light = false;
+    /// How much it catches the light, 0 (dull) to 1. No painter reads it yet.
+    float shine = 0;
+    /// The model's name for the material (empty: none), by which a pack can say which part of a
+    /// model it means.
+    std::string material;
+
+    /// Whether the light picks its colour from the run, where the view is `lit`.
+    bool stepped(bool lit) const { return lit && !lamp && !run.empty(); }
+};
+
+/// The entry of a colour run of `steps` (at least 1) that a face shows which is turned `towards`
+/// the light (1: straight at it; 0 or under: away from it).
+inline std::size_t run_entry(std::size_t steps, double towards) {
+    if (steps < 2 || !(towards > 0))
+        return 0;
+    const auto step =
+        static_cast<std::size_t>(std::floor(towards * static_cast<double>(steps - 1)));
+    return 1 + std::min(steps - 2, step);
+}
+
+/// The colour (red, green, blue) of a flat face of `of`, where the view is `lit` and the face is
+/// turned `towards` the light (none: it has no facing, as a triangle with no area, and is taken at
+/// full light, or at the first entry of its run). `towards` is not used for a lamp nor where the
+/// view is not lit.
+inline std::array<std::uint8_t, 3> face_colour(const surface& of, bool lit,
+                                               std::optional<double> towards) {
+    const bool shaded = lit && !of.lamp && towards.has_value();
+    if (of.stepped(lit)) // (a colour run's entry is written as it stands)
+        return of.run[shaded ? run_entry(std::min(of.run.size(), most_run_steps), *towards) : 0];
+    const float light =
+        shaded ? std::min(1.0f, ambient_light +
+                                    diffuse_light * static_cast<float>(std::max(0.0, *towards)))
+               : 1.0f;
+    std::array<std::uint8_t, 3> colour{};
+    for (std::size_t ch = 0; ch < 3; ++ch)
+        colour[ch] = static_cast<std::uint8_t>(
+            std::lround(std::clamp(of.colour[ch] * light, 0.0f, 1.0f) * 255.0f));
+    return colour;
+}
+
+} // namespace starspeed::render

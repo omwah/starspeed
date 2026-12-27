@@ -51,6 +51,7 @@
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/encounter_base.h"
+#include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
@@ -148,6 +149,7 @@ public:
             check_game_files();
             check_encounters();
             check_body_layouts();
+            check_lighting_format();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1023,6 +1025,20 @@ private:
         return static_cast<double>(body.radius) * static_cast<double>(units) /
                    static_cast<double>(radius) >
                static_cast<double>(1LL << 40);
+    }
+
+    /// A pack that asks for lighting says the format that brought it.
+    void check_lighting_format() {
+        const std::string own(games::supply::lighting_path);
+        if (!files_.exists(own) || !manifest_ || manifest_->format >= gp::lighting_format)
+            return;
+        add(std::string(gp::manifest_file), "format",
+            "This pack has " + own + ", which needs pack format " +
+                std::to_string(gp::lighting_format) +
+                ", but game.toml asks for an earlier format or for none. Set format = " +
+                std::to_string(gp::lighting_format) +
+                ", so that an earlier starspeed says that it needs a newer one and does not leave "
+                "the file unread.");
     }
 
     /// A pack that puts bodies somewhere says the format that brought that.

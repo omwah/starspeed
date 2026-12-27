@@ -19,6 +19,7 @@
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/supply/opening_content.h"
 #include "games/common/supply/place_encounter.h"
 #include "games/common/supply/ports.h"
@@ -188,6 +189,8 @@ public:
     virtual std::optional<screens::cinematic_layout> cinematic_layout() const {
         return std::nullopt;
     }
+    /// The lighting the game asks for (`content/lighting.json`); none if it asks for none.
+    virtual std::optional<supply::pack_lighting> lighting() const { return std::nullopt; }
     /// The docking ports' rules (`rules/ports.json`); null where the game gives no file (the
     /// original games', and every pack's without it).
     virtual const port_rules* ports() const { return nullptr; }
