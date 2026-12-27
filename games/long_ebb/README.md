@@ -245,15 +245,15 @@ Change that one number to try another (250 or 300). The speeds below are the fil
 cockpit follows: the speed slider's top stands for 414 (207 at 100), and the flight path marker is hidden under 8.
 
 The tug is built to pull ships: a high top speed and slow acceleration. In the cockpit a speed unit is about an
-eleventh of a metre a second, and the game runs 15 frames a second. The numbers, all in `rules/fight_world.json` unless
+eleventh of a metre a second, and a fight runs 17.5 frames a second. The numbers, all in `rules/fight_world.json` unless
 another file is named:
 
 | Key | Now | What it does |
 |---|---|---|
 | `player_speed_percent` | 125 | **Top speed**: this percent of the tug's power (36 for each working cell stack, `numbers.power_per_cell` of `rules/ship.json`). Two stacks, as a new tug has: 90; three: 135; four: 180. The speed slider follows by itself (it stands at the true speed). |
-| `thrust_accel` | 64 | **Acceleration**: the most the engines change the velocity in a frame, 32 being a speed of 1. At 64, 0 to 90 takes about 48 frames (3.2 s). It also bends the tug's path in a turn and burns off the drift of a ram. |
+| `thrust_accel` | 64 | **Acceleration**: the most the engines change the velocity in a frame, 32 being a speed of 1. At 64, 0 to 90 takes about 48 frames (2.7 s). It also bends the tug's path in a turn and burns off the drift of a ram. |
 | `throttle_spool` | 6 | Frames over which the thrust builds up when more speed is asked. |
-| `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (6 s). |
+| `throttle_catch_up` | 32 | **Braking** with the flight assist on: the most speed taken off in a frame (32 is a speed of 1), and never more than the thrust. At 32, 90 to rest takes 90 frames (5.1 s). |
 | `thrust_power_ref` | 72 | The power at which the engines have the whole thrust; with less the thrust is less in proportion. Leave it at two stacks' power. |
 | `thruster_sway`, `thruster_heave`, `thruster_surge`, `thruster_top` | 12288, 12288, 12288, 20 | The maneuvering thrusters (WASD, QE, R and F) and the most speed they give. The numbers above do not change them. |
 
@@ -269,11 +269,11 @@ tug's top speed, thrust and retro catch-up, each enemy ship's `top_speed` and `a
 `rules/fleet_ships.json` (the script reads the percent as `fight.ship_speed`), the launched craft's speed, top
 speed and acceleration in `rules/fight_shape.json`, and the speeds the recall and the Wingman fly
 them at. Each ship takes the same time to its top speed and to stop from it, over that many times
-the distance (the tug takes three seconds to its top and six to stop at any setting). The shots,
+the distance (the tug takes about three seconds to its top and five to stop at any setting). The shots,
 the probe, the turns, the maneuvering thrusters, the sights, the leash and every distance are as
 they are, so the ships keep their proportions to each other and the shots do not. As shipped, at
 100, the farthest base is passed in about five minutes from rest. At the fast setting, 1150, the tug
-tops at 2,069 speed units (about 161 m/s), the farthest base is passed in about 31 seconds and a stop
+tops at 2,069 speed units (about 189 m/s), the farthest base is passed in about 31 seconds and a stop
 at it takes three seconds more; the game does not ship with it, because the fights were never
 rebalanced for ships 11.5 times as fast (owner decision of 2026-12-11), and it stays as an option for
 a later design with two speeds: `tools/speed_report.md` says how to turn it on and which tests then
