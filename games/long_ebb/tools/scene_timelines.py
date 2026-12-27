@@ -181,7 +181,8 @@ def first_departure():
         "set": {"seed": 2, "system": {"at": "Harbour"}, "sky": {"stars": True, "dust": False},
                 "bodies": [tug({"dock": DOCK, "turn": "dock"}),
                            # (Where it turns to and goes: a body that is not shown.)
-                           body("out", "ships:tug", {"of": ARK, "at": [90000, 30000, 12000]}, shown=False)],
+                           body("out", "ships:tug", {"of": ARK, "at": [90000, 30000, 12000]}, shown=False),
+                           ark_lamps()],
                 "cameras": {"airlock": {"of": ARK, "at": [4600, 9000, 3200], "look_at": [3600, 600, 0], "fov": 55},
                             "behind": {"of": "tug", "at": [900, 3600, 700], "look_at": [0, 0, 0], "fov": 60}},
                 "cockpits": SEAT},
@@ -189,6 +190,10 @@ def first_departure():
             cut(0, "airlock", "The airlock"),
             sound(0, "cockpit.ship_engines_start"),
             glow(0, 20),
+            # (The flood that lit it goes out once it is clear, and the airlock's lamps go down behind it.)
+            *sidelights(40),
+            light(420, "flood", 0, 105, "ark_lamps"),
+            light(420, "airlock", 30, 140, "ark_lamps"),
             # Off the airlock, then turned out, away from her.
             move(35, 210, "tug", "move_to", "Off the airlock", to={"dock": DOCK, "offset": [2400, 0, 500]},
                  ease="in_out"),
@@ -199,6 +204,7 @@ def first_departure():
             move(350, 840, "tug", "move_to", "Away", to=out, ease="in", nose=True),
             instruments(560, speed=40, throttle=166,
                         compass={"from_arg": "to", "bearing": 0, "elevation": 0, "in_sight": True}),
+            clip("values", 560, body="ark_lamps", values={"shown": False}),
             wheelhouse(560),
         ],
     }

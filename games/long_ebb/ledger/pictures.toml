@@ -1185,7 +1185,7 @@ path = "scenes/3d/first_departure.json"
 generator = "tools/scene_timelines.py"
 command = "python3 tools/scene_timelines.py"
 inputs = []
-sha256 = "ad32acd015a94e46ff303ee9bed71a150c1ddff23e49ced5f6c822a1567db4df"
+sha256 = "50befbccbc90b62e210fbd71639431109cffabf1316bd44753b676d04398230a"
 licence = "CC0-1.0"
 
 [[file]]
