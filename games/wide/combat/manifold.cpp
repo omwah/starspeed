@@ -278,13 +278,16 @@ vec patch_point(const manifold& m, const vec& normal, const vec& target) {
         return plane_point{dot30(d, uw), dot30(d, vw)};
     };
     std::array<plane_point, manifold_most> pts{};
-    for (int i = 0; i < m.count; ++i)
-        pts[static_cast<std::size_t>(i)] = flat(widen(m.points[static_cast<std::size_t>(i)]));
-    const std::size_t count = static_cast<std::size_t>(m.count);
-    std::sort(pts.begin(), pts.begin() + static_cast<std::ptrdiff_t>(count),
-              [](const plane_point& a, const plane_point& b) {
-                  return a.u != b.u ? a.u < b.u : a.v < b.v;
-              });
+    const std::size_t count = std::min(static_cast<std::size_t>(m.count), pts.size());
+    // Sorted by u, then v, each put in its place as it comes: there are no more than eight, and
+    // std::sort here draws a false warning of reading past the array from an optimized GCC build.
+    for (std::size_t i = 0; i < count; ++i) {
+        const plane_point p = flat(widen(m.points[i]));
+        std::size_t at = i;
+        for (; at > 0 && (p.u != pts[at - 1].u ? p.u < pts[at - 1].u : p.v < pts[at - 1].v); --at)
+            pts[at] = pts[at - 1];
+        pts[at] = p;
+    }
     // The convex hull, counter-clockwise (monotone chain).
     std::array<plane_point, 2 * manifold_most> hull{};
     std::size_t h = 0;
