@@ -12,6 +12,7 @@
 #include <cmath>
 #include <imgui_internal.h>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace starspeed::studio {
@@ -100,10 +101,14 @@ void ship_view::let_go() {
 void ship_view::choose(std::size_t at) {
     if (at >= all_.size() || at == at_)
         return;
+    const auto wanted = all_[at];
     put_moved(); // (a move by the keys is done, not dropped)
     let_go();
-    if (at >= all_.size())
-        return; // (the pack was read again)
+    // (The pack may have been read again, with other ships in the list.)
+    const auto found = std::ranges::find(all_, wanted);
+    if (found == all_.end())
+        return;
+    at = static_cast<std::size_t>(found - all_.begin());
     at_ = at;
     // (A ship placed in a fleet is one like it, until another kind is chosen there.)
     if (all_[at].what == of::people && !all_[at].name.empty())
@@ -121,7 +126,9 @@ void ship_view::choose(std::size_t at) {
 
 void ship_view::read() {
     const auto was = shown() ? std::optional(all_[at_]) : std::nullopt;
+    const auto fleet_was = std::tuple(fleet_people_, fleet_, plain_fleet());
     ++reads_;
+    mesh_names_.clear();
     trouble_.clear();
     all_.clear();
     fields_.clear();
@@ -140,6 +147,7 @@ void ship_view::read() {
     auto game = read_game(on_.pack);
     if (!game) {
         trouble_ = game.error().message;
+        in_fleet_ = -1;
         return;
     }
     game_ = std::move(*game);
@@ -195,9 +203,10 @@ void ship_view::read() {
     }
     if (const auto* const people = people_shown()) {
         fleet_ = std::min(fleet_, (*people)["fleets"].size() - 1);
-        if (in_fleet_ > static_cast<int>(fleet_ships().size()))
-            in_fleet_ = -1;
     }
+    // (A ship is known by its number alone: in another fleet the number is another ship's.)
+    if (std::tuple(fleet_people_, fleet_, plain_fleet()) != fleet_was)
+        in_fleet_ = -1;
     // (The layout draws each kind with the model it had when the game was loaded there.)
     std::string models;
     for (const auto& [name, people] : fleets_)
@@ -297,6 +306,14 @@ bool ship_view::change(const std::string& command, const json& args) {
     owner_.room_changed();
     read();
     return true;
+}
+
+void ship_view::changed_elsewhere() {
+    ++opened_; // (what is being typed was meant for what was shown)
+    let_go();
+    owner_.room_changed();
+    read();
+    owner_.tell(tr("ships.changed_elsewhere"));
 }
 
 bool ship_view::set(const std::string& value, json now) {
@@ -554,10 +571,17 @@ void ship_view::compare_panel() {
 
 // ---- the model ---------------------------------------------------------------------------------
 
+const ship_view::meshes& ship_view::meshes_of(const std::string& set) const {
+    const auto found = mesh_names_.find(set);
+    return found != mesh_names_.end()
+               ? found->second
+               : mesh_names_.emplace(set, game_->content->mesh_names(set)).first->second;
+}
+
 std::string ship_view::model_id(const std::string& set, int number) const {
     if (!game_ || set.empty() || number < 0)
         return {};
-    const auto names = game_->content->mesh_names(set);
+    const auto& names = meshes_of(set);
     return static_cast<std::size_t>(number) < names.size()
                ? "model:" + set + ":" + names[static_cast<std::size_t>(number)].first
                : std::string();
@@ -727,7 +751,8 @@ void ship_view::try_it() {
         return;
     }
     // (A move by the keys is part of what is tried.)
-    put_moved();
+    if (!put_moved())
+        return;
     json args;
     std::string name = try_name_;
     if (try_encounter_) {

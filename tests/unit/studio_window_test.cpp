@@ -3432,6 +3432,108 @@ TEST(StudioShipsWindow, ArrowKeysMoveAShipAsOneChangePutBeforeThePointerTakesAno
     EXPECT_EQ(now[0]["place_as_flown"][0].get<int>(), was[0]["place_as_flown"][0].get<int>() + 100);
 }
 
+/// Changes a file of the pack on disk, as another program would.
+void change_outside(studio::studio_session& on, const std::string& file, const std::string& from,
+                    const std::string& to) {
+    auto text = bytes_of(on.pack.dir() / file);
+    const auto at = text.find(from);
+    ASSERT_NE(at, std::string::npos) << from;
+    std::ofstream(on.pack.dir() / file, std::ios::binary) << text.replace(at, from.size(), to);
+}
+
+TEST(StudioShipsWindow, WhatSomethingElseChangedIsNotWrittenOverByAWholeListReadBefore) {
+    auto on = on_pack(fresh("studio_ships_outside"), "games/long_ebb", STARSPEED_LAUNCHER);
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "orrow/spark");
+    const json was = small_fleet(on, "orrow");
+    const auto at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    // The other ship of the fleet is moved in the file, and then the first one here.
+    change_outside(on, "rules/fleet_ships.json", "[2600, 7000, -750]", "[2700, 7100, -700]");
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_RightArrow);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    json now = small_fleet(on, "orrow");
+    EXPECT_EQ(now[0], was[0]);
+    EXPECT_EQ(now[1]["place"], json({2700, 7100, -700}));
+    EXPECT_FALSE(on.pack.unsaved()) << "nothing is written";
+    EXPECT_NE(window.panels->hint().find("something else changed"), std::string::npos)
+        << window.panels->hint();
+    // (It is shown as it is now, and the change can be made again.)
+    const auto again = ship_at(window, grip::move, 1);
+    window.rest();
+    window.drag(again, ImVec2(again.x + 30, again.y));
+    now = small_fleet(on, "orrow");
+    EXPECT_GT(now[0]["place"][0], was[0]["place"][0]);
+    EXPECT_EQ(now[1]["place"], json({2700, 7100, -700}));
+
+    // The same for the sockets of a bay.
+    const auto fitted = [&](std::size_t socket) {
+        const json ship = answer(on, "ship.show");
+        for (const auto& bay : ship["bays"])
+            if (bay["bay"] == "power")
+                return bay["sockets"][socket]["new_ship"];
+        return json();
+    };
+    window.panels->open_ships("player");
+    settle(window);
+    ASSERT_TRUE(fitted(2).is_null());
+    ASSERT_TRUE(fitted(3).is_null());
+    const auto ship = json::parse(bytes_of(on.pack.dir() / "rules/ship.json"));
+    auto other = ship;
+    other["new_ship"]["fitted"]["power"] = {"cell_stack", "cell_stack", "cell_stack", nullptr};
+    std::ofstream(on.pack.dir() / "rules/ship.json") << other.dump(1);
+    EXPECT_FALSE(shown.fit("power", 3, "cell_stack"));
+    EXPECT_NE(window.panels->hint().find("something else changed"), std::string::npos);
+    EXPECT_EQ(fitted(2), "cell_stack");
+    EXPECT_TRUE(fitted(3).is_null());
+    EXPECT_TRUE(shown.fit("power", 3, "cell_stack")) << window.panels->hint();
+    EXPECT_EQ(fitted(2), "cell_stack");
+    EXPECT_EQ(fitted(3), "cell_stack");
+}
+
+TEST(StudioShipsWindow, TheShipChosenInAFleetIsLetGoWhereAnUndoMakesItAnotherFleet) {
+    auto on = laid_out("studio_ships_chosen");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "orrow/spark");
+    shown.choose_in_fleet(1);
+    settle(window);
+    const auto at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    type_key(window, ImGuiKey_Delete);
+    settle(window);
+    ASSERT_EQ(small_fleet(on, "orrow").size(), 1u);
+    // (The first is what was the second.)
+    shown.choose_in_fleet(1);
+    settle(window);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(shown.in_fleet(), -1) << "after the undo";
+    shown.choose_in_fleet(1);
+    window.panels->redo();
+    settle(window);
+    EXPECT_EQ(shown.in_fleet(), -1) << "after the redo";
+    // The pack read again with the same fleet keeps the choice, and with another lets it go.
+    shown.choose_in_fleet(1);
+    window.panels->reload();
+    settle(window);
+    EXPECT_EQ(shown.in_fleet(), 1);
+    window.panels->undo();
+    settle(window);
+    shown.choose_in_fleet(1);
+    answer(on, "fleet.set_ships",
+           {{"people", "orrow"},
+            {"size", "small"},
+            {"ships", {{{"kind", "spark"}, {"place", {0, 8000, 0}}}}}});
+    window.panels->reload();
+    settle(window);
+    EXPECT_EQ(shown.in_fleet(), -1) << "after a reload";
+}
+
 TEST(StudioShipsWindow, AChangeThatBreaksSavedGamesIsAskedAboutFirst) {
     auto on = laid_out("studio_ships_saves");
     panels_alone window(on, 1600, 900);

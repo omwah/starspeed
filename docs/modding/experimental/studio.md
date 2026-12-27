@@ -386,12 +386,14 @@ starspeed-studio my-pack ship.try against=raiders size=small
 ```
 
 Speeds are given in the game's own units and in metres a second. A metre is 24 units, a speed of 8 is one unit a frame,
-and a fight has 17.5 frames a second. Pushes such as a ram's or a world's pull are not counted. A ship without
+and a fight has 15 frames a second. Pushes such as a ram's or a world's pull are not counted. A ship without
 `seconds_to_top_speed` does not fly by thrust.
 
 `ship.try` plays a temporary copy of the pack with the changes held, so nothing has to be saved first. The fight has saved
-games of its own, and the copy is deleted when the game is closed. On the command line the command waits until then. In a
-studio that stays open it answers at once, one fight can be open at a time, and closing the studio ends the game.
+games of its own, and the copy is deleted when the game is closed. On the command line the command waits until then, and
+Ctrl+C ends the game and deletes the copy. The copy is made in the system's temporary folder, which `TMPDIR` (on Windows,
+`TMP`) names and which must not be inside the pack. In a studio that stays open it answers at once, one fight can be
+open at a time, and closing the studio ends the game.
 
 ## Any value of a data file
 

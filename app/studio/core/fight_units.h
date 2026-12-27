@@ -1,11 +1,19 @@
 #pragma once
 // The numbers of a fight in units a person knows, by the clock of the game's fights.
 
+#include "games/wide/screens/render_clock.h"
+
 namespace starspeed::studio {
 
 inline constexpr double units_to_a_metre = 24;
-/// A fight's frame is four of the seventy ticks the game's clock has in a second.
-inline constexpr double fight_frames_a_second = 17.5;
+/// The game's clock has seventy ticks a second. A fight's clock misses one in seven and runs a
+/// frame every four of the others: fifteen frames a second, and sixty ticks for what waits in
+/// ticks.
+inline constexpr double game_ticks_a_second = 70;
+inline constexpr double fight_frames_a_second = game_ticks_a_second *
+                                                games::screens::render_clock::fight_frames /
+                                                games::screens::render_clock::fight_ticks;
+inline constexpr double fight_ticks_a_frame = 4;
 /// A speed of 1 is an eighth of a unit a frame, and 32 of the fine units of a thrust.
 inline constexpr double speeds_to_a_unit = 8, fine_units_to_a_speed = 32;
 
@@ -17,6 +25,9 @@ constexpr double metres_a_second(double speed) {
 }
 constexpr double seconds_of_frames(double frames) {
     return frames / fight_frames_a_second;
+}
+constexpr double seconds_of_ticks(double ticks) {
+    return seconds_of_frames(ticks / fight_ticks_a_frame);
 }
 /// What a turn rate comes to in degrees a second: a frame turns a fifteenth of it at most.
 constexpr double degrees_a_second(double turn_rate) {

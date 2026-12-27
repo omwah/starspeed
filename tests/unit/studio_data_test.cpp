@@ -10,13 +10,18 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <chrono>
+#include <csignal>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -1143,22 +1148,28 @@ TEST(StudioShips, AllShipsAreComparedAsTheyFly) {
     auto on = opened("starspeed_studio_ships_compare");
     const json before = run(on, "ship.compare");
     const json player = entry_of(before["ships"], "ship", "player");
-    // (24 units a metre, 8 speed units a unit a frame, 17.5 frames a second.)
+    // (24 units a metre, 8 speed units a unit a frame, 15 frames a second.)
     EXPECT_EQ(player["top_speed"], 180);
-    EXPECT_EQ(player["metres_a_second"], 16.4);
-    EXPECT_EQ(player["seconds_to_top_speed"], 2.6);
+    EXPECT_EQ(player["metres_a_second"], 14.1);
+    EXPECT_EQ(player["seconds_to_top_speed"], 3);
     const json hammer = entry_of(before["ships"], "ship", "hammer");
     EXPECT_EQ(hammer["of"], "people");
     EXPECT_EQ(hammer["people"], "orrow");
     EXPECT_EQ(hammer["top_speed"], 240);
-    EXPECT_EQ(hammer["metres_a_second"], 21.9);
-    EXPECT_EQ(hammer["degrees_a_second"], 13.1);
-    EXPECT_EQ(entry_of(before["ships"], "ship", "gnat")["of"], "craft");
+    EXPECT_EQ(hammer["metres_a_second"], 18.8);
+    EXPECT_EQ(hammer["degrees_a_second"], 11.3);
+    // (The gun waits in ticks of the fight's clock, sixty a second.)
+    EXPECT_EQ(player["weapons"][0]["seconds_between_shots"], 0.4);
+    // A craft that hits has a hull of its own (`armed_missile_hull`), another that of its size.
+    const json gnat = entry_of(before["ships"], "ship", "gnat");
+    EXPECT_EQ(gnat["of"], "craft");
+    EXPECT_EQ(gnat["gone_after_damage"], 2);
+    EXPECT_EQ(entry_of(before["ships"], "ship", "maul")["gone_after_damage"], 2);
+    EXPECT_EQ(entry_of(before["ships"], "ship", "hornet")["gone_after_damage"], 50);
     // A change held is in it, and the comparison changes nothing.
     run(on, "fleet.set",
         {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"top_speed", 60}}}});
-    EXPECT_EQ(entry_of(run(on, "ship.compare")["ships"], "ship", "hammer")["metres_a_second"],
-              10.9);
+    EXPECT_EQ(entry_of(run(on, "ship.compare")["ships"], "ship", "hammer")["metres_a_second"], 9.4);
     run(on, "undo");
     EXPECT_EQ(run(on, "ship.compare"), before);
 }
@@ -1214,6 +1225,56 @@ TEST(StudioShips, AFightIsTriedOnACopyThatGoesWhenTheGameEnds) {
     const auto why = refused(on, "ship.try", {{"against", "orrow"}});
     EXPECT_TRUE(has(why, "stopped because of an error")) << why;
     EXPECT_TRUE(has(why, "no such thing")) << why;
+}
+TEST(StudioShips, AskedToEndWhileAFightIsTriedTheGameEndsAndTheCopyGoes) {
+    auto on = opened("starspeed_studio_ships_ended");
+    const fs::path work = on.pack.dir().parent_path();
+    // (A game that stays until it is told to end.)
+    spill(work / "game", "#!/bin/sh\nprintf '%s' \"$2\" > '" + work.string() + "/part'\nmv '" +
+                             work.string() + "/part' '" + work.string() +
+                             "/told'\nexec sleep 60\n");
+    fs::permissions(work / "game", fs::perms::owner_all);
+    on.game = work / "game";
+    std::thread asks([&] {
+        for (int i = 0; i < 1500 && !fs::exists(work / "told"); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::raise(SIGTERM);
+    });
+    const auto began = std::chrono::steady_clock::now();
+    const auto why = refused(on, "ship.try", {{"against", "orrow"}});
+    asks.join();
+    EXPECT_LT(std::chrono::steady_clock::now() - began, std::chrono::seconds(30));
+    EXPECT_TRUE(has(why, "was stopped before the game was closed")) << why;
+    const auto copy = slurp(work / "told");
+    EXPECT_FALSE(copy.empty());
+    EXPECT_FALSE(fs::exists(copy)) << "the copy is left behind";
+}
+
+TEST(StudioShips, ATemporaryFolderThatIsNotThereOrInThePackIsRefused) {
+    auto on = opened("starspeed_studio_ships_tmpdir");
+    const char* const held = std::getenv("TMPDIR");
+    const auto was = held ? std::optional<std::string>(held) : std::nullopt;
+    const auto files = on.pack.files();
+    const auto why_with = [&](const fs::path& named) {
+        ::setenv("TMPDIR", named.c_str(), 1);
+        return refused(on, "ship.try", {{"against", "orrow"}});
+    };
+    const auto none = why_with(on.pack.dir() / "nowhere");
+    const auto inside = why_with(on.pack.dir());
+    const auto deeper = why_with(on.pack.dir() / "rules");
+    // (Checking a pack with changes held makes a copy too.)
+    EXPECT_TRUE(run(on, "ship.set", {{"values", {{"player_speed_percent", 150}}}}).is_object());
+    const auto checked = refused(on, "check", json::object());
+    if (was)
+        ::setenv("TMPDIR", was->c_str(), 1);
+    else
+        ::unsetenv("TMPDIR");
+    EXPECT_TRUE(has(none, "is not there, or is not a folder")) << none;
+    EXPECT_TRUE(has(none, "TMPDIR=/tmp")) << none;
+    EXPECT_TRUE(has(inside, "is inside the pack")) << inside;
+    EXPECT_TRUE(has(deeper, "is inside the pack")) << deeper;
+    EXPECT_TRUE(has(checked, "is inside the pack")) << checked;
+    EXPECT_EQ(on.pack.files(), files);
 }
 #endif
 

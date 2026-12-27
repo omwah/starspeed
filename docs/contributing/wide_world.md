@@ -25,8 +25,8 @@ A body's velocity is its nose times its speed plus its `drift`:
 - A bump changes only the drift (and the spin). The nose and the speed are the engines' business.
 - While a body **thrusts** (its `speed` is not 0, or it is asked for one with `want_speed`) its drift
   is cancelled by `thrust_cancel` fine units a frame, straight toward 0, so that its velocity comes
-  round to its nose times its speed. 800 is about 40 metres a second each second at 24 units to the
-  metre and 17.5 frames a second: a ram that throws the tug back at 75 metres a second is cancelled in
+  round to its nose times its speed. 800 is about 29 metres a second each second at 24 units to the
+  metre and 15 frames a second: a ram that throws the tug back at 64 metres a second is cancelled in
   about two seconds if the throttle is open.
 - While it does **not** thrust, its drift stays. It shrinks only by `drift_decay` fine units a frame,
   and 0 (the default) means it never does: a struck ship that is left alone drifts for ever.
@@ -38,7 +38,7 @@ A body's velocity is its nose times its speed plus its `drift`:
 So the tug that is rammed and then closes the throttle keeps going the way it was thrown until the
 player thrusts. The numbers are `fight_world::thrust_cancel`, `fight_world::drift_decay` and
 `fight_world::unpowered_drift_decay` (`fight_world.h`). `thrust_cancel` is a rate in fine units a frame each frame: 3500 would be nearly
-175 metres a second each second at the units above, which cancels a ram's throw in under half a second
+130 metres a second each second at the units above, which cancels a ram's throw in about half a second
 and is not the thruster the model means.
 The tests are `a_struck_ship_drifts_on_until_it_thrusts` and
 `thrust_cancels_the_drift_toward_the_nose_and_the_pack_can_make_it_decay` and
@@ -225,7 +225,7 @@ The wide frame is dominated by contacts. A profile (sampling the benchmark under
 in the box test of the pair (`sat`, `touch`, `run_contacts`) and the rotations under it (`mul30`,
 `rotate`, `unrotate`), then `resolve`/`bump`; the cost grows with the number of pairs that overlap (each
 frame is cut into parts, and a pair that overlaps is tested and pushed apart after each part, up to four
-passes). A fight of a few ships costs 4 to 6 microseconds a frame (a frame is 57,000 microseconds at 17.5
+passes). A fight of a few ships costs 4 to 6 microseconds a frame (a frame is 67,000 microseconds at 15
 frames a second); a 64-body pile-up in one place costs about a millisecond; the pair sweep (below) is the
 worst case, an extra 4 milliseconds at most for a frame in the crowd. No change was made for speed.
 

@@ -10,7 +10,7 @@ add_library(starspeed_studio_core STATIC
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
     core/system_mentions.cpp core/price_commands.cpp core/people_commands.cpp
     core/fight_values.cpp core/ship_commands.cpp core/fleet_commands.cpp
-    core/ship_tool_commands.cpp core/trial.cpp
+    core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)

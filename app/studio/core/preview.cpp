@@ -31,11 +31,8 @@ std::string utf8(const fs::path& path) {
 /// that the same scene gives the same picture.
 core::result<std::vector<std::string>> arguments(const project& pack, const scratch& room,
                                                  const preview_of& what, bool own_settings = true) {
-    if (room.dir().empty())
-        return core::fail(core::errc::io,
-                          "The studio could not make a temporary folder, so it cannot run the game "
-                          "for a preview. Check that the system's temporary folder can be "
-                          "written to.");
+    if (!room.made())
+        return std::unexpected(room.made().error());
     fs::path data = pack.dir();
     if (pack.unsaved() || what.no_particles) {
         data = room.dir() / "pack";
@@ -106,7 +103,7 @@ std::string last_words(const std::string& printed) {
 core::result<std::string> render(const project& pack, const fs::path& game, const preview_of& what,
                                  const std::vector<std::pair<std::int64_t, fs::path>>& ticks,
                                  const std::string& size) {
-    const scratch room;
+    const scratch room(pack.dir());
     const auto given = arguments(pack, room, what);
     if (!given)
         return std::unexpected(given.error());
@@ -148,6 +145,8 @@ core::result<std::string> render(const project& pack, const fs::path& game, cons
 }
 
 struct video_job::state {
+    explicit state(const fs::path& pack) : room(pack) {}
+
     scratch room;
     fs::path game, out;
     std::vector<std::string> args;
@@ -208,7 +207,7 @@ video_job::prepare(const project& pack, const fs::path& game, const preview_of& 
                    const std::string& size, int fps, const fs::path& out) {
     if (auto ok = may_film(pack, out); !ok)
         return std::unexpected(ok.error());
-    auto held = std::make_unique<state>();
+    auto held = std::make_unique<state>(pack.dir());
     auto args = arguments(pack, held->room, what, false);
     if (!args)
         return std::unexpected(args.error());
@@ -253,7 +252,7 @@ int video_job::seconds_made() const {
 
 core::result<std::vector<std::string>> timeline(const project& pack, const fs::path& game,
                                                 const preview_of& what, std::int64_t most_ticks) {
-    const scratch room;
+    const scratch room(pack.dir());
     auto args = arguments(pack, room, what);
     if (!args)
         return std::unexpected(args.error());

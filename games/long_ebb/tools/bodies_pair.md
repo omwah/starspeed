@@ -388,7 +388,7 @@ is nothing there to mine. So the world is modest and bare, and everything about 
    the window she is to the left of the sun, which is to the left of the world, and covers neither. (She was first
    placed before the world's night limb, a little right of and below the line from the ship to the world; at
    thirty times the length she would cover the world there.) Why that far: nearer she does not fit beside the sun,
-   and the owner's limit for the flight is 40,000 units; it is four minutes at the tug's top speed.
+   and the owner's limit for the flight is 40,000 units; it is some five minutes at the tug's top speed.
 2. Her model's unit is 17,000 units (`body_radius`), which makes her 31,050 long, thirty of the tug's 1,040: the
    owner's decision of 2026-12-05. The story gives her no size, only her look and that her people mean to wait
    out a hundred years in her.
@@ -528,7 +528,7 @@ half). Her radius (17,000) is not scaled.
 | `place` | `[-56000, -5000, -1200]` | halved: 28,000 to the left of the world's place, 2,500 below it and 600 beyond it |
 | Her middle, from where the tug arrives | 38,021 units: 19,496 to the left, 32,456 ahead, 3,478 below | 31 degrees to the left of the tug's heading and 5 below it |
 | In the window on arrival (832 across) | her middle 250 to the left of the window's middle and 45 below it; she is some 190 wide and 245 high | whole in the window, to the left of the sun (61 left of the middle) and of the world (123 right of it), covering neither |
-| The flight to her | 38,000 units: 4.0 minutes at the tug's top speed (9 units a frame, 17.5 frames a second); her bow is 14,000 nearer | the owner's limit is 40,000 |
+| The flight to her | 38,000 units: 4.7 minutes at the tug's top speed (9 units a frame, 15 frames a second); her bow is 14,000 nearer | the owner's limit is 40,000 |
 | `body_mass` | 5,650,000 | her pull on the tug where it arrives is what it was, 0.0020 fine units a frame a frame (she pulled that with 400,000 from 10,115 off) |
 
 Why there: a hull of 31,050 units no nearer than the 40,000 allowed is at least 39 degrees long seen from abeam, and

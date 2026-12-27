@@ -81,6 +81,8 @@ public:
     /// Runs a command that changes the pack and reads the pack again. Its answer is kept, to be
     /// told in the panel What changed; a refusal for the sake of saved games is asked about.
     bool change(const std::string& command, const nlohmann::ordered_json& args);
+    /// Fits `part` (null: none) in a socket of a new game's ship, as the choice for it does.
+    bool fit(const std::string& bay, std::size_t socket, nlohmann::ordered_json part);
     /// Whether it is asked if a change that breaks saved games is to be made, and the answer.
     bool asking() const { return question_.has_value(); }
     void answer(bool make_it);
@@ -110,6 +112,8 @@ private:
     void choose(std::size_t at);
     /// Drops what was being typed, dragged or chosen for the ship shown.
     void let_go();
+    /// Says that something else changed what a change was made from, and shows it as it is now.
+    void changed_elsewhere();
     void list_panel();
     void compare_panel();
     void model_panel();
@@ -123,6 +127,9 @@ private:
     const json* compared(const entry& one) const;
     /// The model `number` of the list `set`, as the Browser calls it (empty: there is none).
     std::string model_id(const std::string& set, int number) const;
+    /// The names of a list of models, read from the pack once until the pack is read again.
+    using meshes = std::vector<std::pair<std::string, int>>;
+    const meshes& meshes_of(const std::string& set) const;
     std::string model_of(const entry& one) const;
 
     // ship_form.cpp
@@ -139,9 +146,12 @@ private:
     void fleet_bar();
     void fleet_keys();
     void fleet_form();
-    void put_moved();
+    /// False where there was a move to put and it could not be.
+    bool put_moved();
     /// The ships of the fleet shown, as `fleet.show` tells them (none: an empty list).
     json fleet_ships() const;
+    /// The same as the file is to have it.
+    json plain_fleet() const;
     const json* people_shown() const;
     int pace() const;
     /// A place as the file has it, from one as it is flown.
@@ -157,6 +167,7 @@ private:
 
     std::optional<held_game> game_;
     std::string trouble_;
+    mutable std::map<std::string, meshes> mesh_names_; ///< see `meshes_of`
     std::vector<entry> all_;
     std::size_t at_ = 0;
     json own_, craft_, compared_, peoples_; ///< as the commands tell them (null: refused)

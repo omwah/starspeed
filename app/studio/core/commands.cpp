@@ -11,6 +11,7 @@
 #include "studio/core/looks.h"
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
+#include "studio/core/scratch.h"
 #include "studio/core/talk.h"
 #include "studio/core/talk_commands.h"
 #include "studio/core/timeline_script.h"
@@ -18,7 +19,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <map>
@@ -584,19 +584,13 @@ result show(const project& pack, const std::string& name, bool room) {
 result check(const project& pack) {
     if (!pack.unsaved())
         return json{{"problems", problems_of(tools::pack::check_pack(pack.dir()))}};
-    std::error_code error;
-    const fs::path to =
-        fs::temp_directory_path(error) /
-        ("starspeed-studio-check-" +
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    const auto copied = pack.copy_to(to);
-    json out;
-    if (copied)
-        out = json{{"problems", problems_of(tools::pack::check_pack(to))}};
-    fs::remove_all(to, error);
-    if (!copied)
-        return std::unexpected(copied.error());
-    return out;
+    const scratch room(pack.dir());
+    if (!room.made())
+        return std::unexpected(room.made().error());
+    const fs::path to = room.dir() / "pack";
+    if (auto ok = pack.copy_to(to); !ok)
+        return std::unexpected(ok.error());
+    return json{{"problems", problems_of(tools::pack::check_pack(to))}};
 }
 
 // ---- previews ------------------------------------------------------------------------------

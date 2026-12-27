@@ -2438,7 +2438,7 @@ TEST(long_ebb_cockpit, the_pack_places_harbours_ark_as_the_cockpit_records_secon
     EXPECT_NEAR(std::atan2(double(body.at.x), double(body.at.y)) * 180.0 / std::numbers::pi, -31.0,
                 0.1);
     EXPECT_LT(cosine_between(body.at, {300, 1000, -40}), 0.7) << "she is well clear of the world";
-    // (A flight of four minutes at the tug's nine units a frame, 17.5 frames a second.)
+    // (A flight of under five minutes at the tug's nine units a frame, 15 frames a second.)
     EXPECT_LE(units_away(body.at), 40000.0);
     // The tug's own boxes are far outside hers where it arrives.
     EXPECT_GT(units_away(body.at), 1.8265 / 2 * ark_radius + 10000.0);
@@ -3329,7 +3329,7 @@ void check_harbours_pull(bool sky) {
     }
     const double law = std::sqrt(want[0] * want[0] + want[1] * want[1] + want[2] * want[2]);
     // Frames of the fight, run here directly (so that they are counted): a hundred and seventy
-    // five of them are ten seconds at 17.5 frames a second.
+    // five of them are nearly twelve seconds at 15 frames a second.
     constexpr int frames = 175;
     for (int f = 0; f < frames; ++f) {
         games::combat::frame_input in;
@@ -3344,7 +3344,7 @@ void check_harbours_pull(bool sky) {
         EXPECT_NEAR(v[k], want[k] * frames, 0.01 * law * frames + 0.01) << "axis " << k;
     const double gained = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     std::printf("harbour arrival (%s): law %.4f fine/frame^2, measured %.4f, %.3f fine/s^2\n",
-                sky ? "sky" : "flat", law, gained / frames, gained * 17.5 / (frames / 17.5));
+                sky ? "sky" : "flat", law, gained / frames, gained * 15 / (frames / 15.0));
     // Toward the world, whose place is the first of the sky's or of the scenery's (the ark and
     // the sun pull it a little aside).
     const double dx = sky ? double(world.sky_body(0).at[0]) * 256 - start.x

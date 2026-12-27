@@ -162,7 +162,7 @@ cockpit's window (which is 45 degrees to each side of the tug's heading and 22 a
 bodies are drawn), clear of the system's world and sun, with its right side, where the boom and the bay are,
 turned toward the tug in part. A station's size is its distance times about 0.64 to 0.92 of the ark's ratio (the ark is
 31,050 long at 38,021 off), so each stays whole in the window; the three are 100,000 units off. The tug's top speed is 9
-units a frame and 17.5 frames a second (157 units a second) at a pace of 100, so a flight to the middle is about 11
+units a frame and 15 frames a second (135 units a second) at a pace of 100, so a flight to the middle is about 12
 minutes (it was 26 to 30); the game's pace of 200 makes it about five minutes, and the fast setting
 (`ship_speed_percent` 1150, not shipped) 27.5 seconds (`speed_report.md`); the hull's near corner is 55,000 to 80,000
 units off.

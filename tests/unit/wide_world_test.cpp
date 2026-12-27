@@ -603,9 +603,9 @@ TEST(wide_world, a_bump_kicks_the_spin_within_the_cap_and_it_dies_away) {
     EXPECT_GT(biggest, 0) << "an off-centre bump turns the ship";
     const i64 cap = static_cast<i64>(fight_world{}.spin_cap) << 16;
     EXPECT_LE(biggest, cap) << "within the pack's cap";
-    // The cap is about 15 degrees a second at 17.5 frames a second.
-    const double degrees_a_second = static_cast<double>(cap) / 4294967296.0 * 360.0 * 17.5;
-    EXPECT_NEAR(degrees_a_second, 15.0, 1.0);
+    // The cap is about 13 degrees a second at 15 frames a second.
+    const double degrees_a_second = static_cast<double>(cap) / 4294967296.0 * 360.0 * 15;
+    EXPECT_NEAR(degrees_a_second, 13.2, 0.1);
     // It dies away: after enough frames and no more bumps it is gone.
     w->bodies[static_cast<std::size_t>(ship)].speed = 0;
     w->bodies[static_cast<std::size_t>(ship)].at = {900000, 900000, 0};

@@ -52,9 +52,7 @@ json player_row(const held_game& game, const json& ship) {
               comes_to.value("thrust", 0LL) / fine_units_to_a_speed);
     row["degrees_a_second"] = tenths(degrees_a_second(comes_to.value("turn_rate", 0LL)));
     json gun = weapon("gun", comes_to.value("gun_damage", 0));
-    // (The game's clock has seventy ticks a second, four of them in a frame.)
-    gun["seconds_between_shots"] =
-        tenths(seconds_of_frames(comes_to.value("gun_wait_ticks", 0) / 4.0));
+    gun["seconds_between_shots"] = tenths(seconds_of_ticks(comes_to.value("gun_wait_ticks", 0)));
     row["weapons"] = json::array({std::move(gun)});
     return row;
 }
@@ -65,7 +63,10 @@ json craft_rows(const held_game& game, const json& shown) {
     for (std::size_t i = 0; i < fight.shape.launch_types.size(); ++i) {
         const auto& craft = fight.shape.launch_types[i];
         json row{{"ship", shown["craft"][i]["craft"]}, {"of", "craft"}};
-        row["gone_after_damage"] = fight.numbers.missile_radius * fight.numbers.damage_per_hull;
+        // (One that does damage by its hit has a hull of its own, another its radius.)
+        row["gone_after_damage"] =
+            (craft.damage != 0 ? fight.numbers.armed_missile_hull : fight.numbers.missile_radius) *
+            fight.numbers.damage_per_hull;
         row["radius_metres"] = tenths(metres(fight.numbers.missile_radius));
         // (In thousandths of the ships' unit.)
         row["mass"] = tenths(
@@ -80,7 +81,7 @@ json craft_rows(const held_game& game, const json& shown) {
         if (craft.parts > 0) {
             json blasters = weapon("blasters", fight.numbers.blaster_damage);
             blasters["seconds_between_shots"] =
-                tenths(seconds_of_frames(fight.numbers.blaster_delay / 4.0));
+                tenths(seconds_of_ticks(fight.numbers.blaster_delay));
             row["weapons"].push_back(std::move(blasters));
         }
         rows.push_back(std::move(row));
@@ -170,20 +171,21 @@ result try_fight(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(what.error());
     if (!on.trials)
         on.trials = std::make_shared<trials>();
-    if (auto ok = on.trials->start(on.pack, on.game, *what); !ok)
+    const bool waits = !on.stays || args.value("wait", false);
+    if (auto ok = waits ? on.trials->play(on.pack, on.game, *what)
+                        : on.trials->start(on.pack, on.game, *what);
+        !ok)
         return std::unexpected(ok.error());
     json out{{"fight", what->encounter.empty()
                            ? json{{"against", args["against"]}, {"size", what->size}}
                            : json{{"encounter", what->encounter}}},
              {"state", "started"}};
-    if (on.stays && !args.value("wait", false)) {
+    if (!waits) {
         out["says"] = json::array(
             {"The game plays a copy of the pack, with the changes held. The copy and its saved "
              "games are thrown away when the game ends, and the game ends with the studio."});
         return out;
     }
-    if (auto ok = on.trials->wait(); !ok)
-        return std::unexpected(ok.error());
     out["state"] = "ended";
     out["says"] = json::array({"The fight was played on a copy of the pack, which is thrown away. "
                                "Nothing in the pack was changed."});

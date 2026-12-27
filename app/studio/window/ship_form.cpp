@@ -178,6 +178,22 @@ void ship_view::in_a_fight() {
             wrapped(tr("ships.comes_to." + std::string(name), {comes_to[name].dump()}));
 }
 
+bool ship_view::fit(const std::string& bay, std::size_t socket, json part) {
+    // (The whole bay is written: what something else fitted in it since it was read stays.)
+    const auto now = read_game(on_.pack);
+    const auto held = now ? player_ship_shown(*now) : std::unexpected(now.error());
+    if (!held || (*held)["bays"] != own_["bays"]) {
+        changed_elsewhere();
+        return false;
+    }
+    json parts = json::array();
+    for (const auto& one : own_["bays"])
+        if (one["bay"] == bay)
+            for (const auto& each : one["sockets"])
+                parts.push_back(parts.size() == socket ? part : each["new_ship"]);
+    return change("ship.fit", {{"bay", bay}, {"parts", std::move(parts)}});
+}
+
 /// The parts of a new game's ship, a choice for each socket.
 void ship_view::sockets() {
     heading(tr("ships.fitted"));
@@ -196,10 +212,7 @@ void ship_view::sockets() {
             if (!choice(with_a_capital(plain_words(name)) + " " + std::to_string(s + 1), fitted,
                         parts))
                 continue;
-            json all = json::array();
-            for (std::size_t i = 0; i < bay["sockets"].size(); ++i)
-                all.push_back(i == s ? fitted : bay["sockets"][i]["new_ship"]);
-            change("ship.fit", {{"bay", name}, {"parts", all}});
+            fit(name, s, fitted);
             ImGui::PopID();
             return;
         }
@@ -346,7 +359,7 @@ bool ship_view::model_field(const form_field& one) {
     const int first = of_fleet ? 256 : 0;
     const std::string set_name = of_fleet ? fleet_model_set(*game_, ship.people) : "ships";
     std::vector<std::pair<json, std::string>> models;
-    for (const auto& [mesh, radius] : game_->content->mesh_names(set_name))
+    for (const auto& [mesh, radius] : meshes_of(set_name))
         models.emplace_back(first + static_cast<int>(models.size()), plain_words(mesh));
     json now = one.field->value;
     if (models.empty()) {
@@ -357,7 +370,7 @@ bool ship_view::model_field(const form_field& one) {
     const bool changed = choice(words_of(name), now, models);
     std::optional<int> taken;
     const auto number_of = [set_name, first, this](const std::string& model) -> std::optional<int> {
-        const auto names = game_->content->mesh_names(set_name);
+        const auto& names = meshes_of(set_name);
         for (std::size_t i = 0; i < names.size(); ++i)
             if (model == set_name + ":" + names[i].first)
                 return first + static_cast<int>(i);

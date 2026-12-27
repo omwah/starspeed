@@ -30,8 +30,10 @@ public:
     /// and the player's settings. Refused while the game of the last trial is still open.
     core::result<void> start(const project& pack, const std::filesystem::path& game,
                              const trial_of& what);
-    /// Waits until the game has ended.
-    core::result<void> wait();
+    /// The same, and waits until the game has ended. If the program is asked to end meanwhile
+    /// (Ctrl+C), the game is ended and the copy deleted, and that is the error.
+    core::result<void> play(const project& pack, const std::filesystem::path& game,
+                            const trial_of& what);
     bool playing() const;
     /// Why the last game ended with an error; told once (none: it did not).
     std::optional<std::string> take_trouble();

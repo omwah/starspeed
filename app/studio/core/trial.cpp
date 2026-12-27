@@ -3,8 +3,10 @@
 #include "studio/core/run_program.h"
 #include "studio/core/scratch.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <csignal>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -23,10 +25,47 @@ std::string utf8(const fs::path& path) {
     return {text.begin(), text.end()};
 }
 
+/// Whether the program was asked to end (Ctrl+C, or a signal to end) while it holds `end_signals`.
+volatile std::sig_atomic_t end_asked = 0;
+
+void note_end(int) {
+    end_asked = 1;
+}
+
+/// Has a request to end noted and not followed at once, for as long as it is there.
+class end_signals {
+public:
+    end_signals() {
+        end_asked = 0;
+        for (std::size_t i = 0; i < before_.size(); ++i) {
+            before_[i] = std::signal(numbers[i], note_end);
+            if (before_[i] == SIG_IGN) // (what is not to end the program goes on not ending it)
+                std::signal(numbers[i], SIG_IGN);
+        }
+    }
+    ~end_signals() {
+        for (std::size_t i = 0; i < before_.size(); ++i)
+            if (before_[i] != SIG_ERR)
+                std::signal(numbers[i], before_[i]);
+    }
+    end_signals(const end_signals&) = delete;
+    end_signals& operator=(const end_signals&) = delete;
+
+private:
+#ifdef SIGHUP
+    static constexpr std::array numbers{SIGINT, SIGTERM, SIGHUP};
+#else
+    static constexpr std::array numbers{SIGINT, SIGTERM};
+#endif
+    std::array<void (*)(int), numbers.size()> before_{};
+};
+
 } // namespace
 
 struct trials::one {
-    std::unique_ptr<scratch> room = std::make_unique<scratch>();
+    explicit one(const fs::path& pack) : room(std::make_unique<scratch>(pack)) {}
+
+    std::unique_ptr<scratch> room;
     std::atomic<bool> stop{false}, done{false};
     std::string trouble; ///< the thread's, read once `done`
     std::thread thread;
@@ -50,12 +89,9 @@ core::result<void> trials::start(const project& pack, const fs::path& game, cons
                           "The game of the last fight is still open. Close it before you try "
                           "another fight.");
     last_.reset();
-    auto made = std::make_unique<one>();
-    if (made->room->dir().empty())
-        return core::fail(core::errc::io,
-                          "The studio could not make a temporary folder for a copy of the pack, "
-                          "so the fight was not started. Check that the system's temporary folder "
-                          "can be written to.");
+    auto made = std::make_unique<one>(pack.dir());
+    if (const auto& room = made->room->made(); !room)
+        return room;
     const auto dir = made->room->dir();
     if (auto ok = pack.copy_to(dir / "pack"); !ok)
         return ok;
@@ -86,10 +122,23 @@ core::result<void> trials::start(const project& pack, const fs::path& game, cons
     return {};
 }
 
-core::result<void> trials::wait() {
-    if (last_)
-        last_->end();
-    if (auto why = take_trouble())
+core::result<void> trials::play(const project& pack, const fs::path& game, const trial_of& what) {
+    // (Asked to end meanwhile, the program first ends the game and takes the copy away.)
+    const end_signals told;
+    if (auto ok = start(pack, game, what); !ok)
+        return ok;
+    while (playing() && !end_asked)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const bool stopped = playing();
+    if (stopped)
+        last_->stop = true;
+    last_->end();
+    auto why = take_trouble();
+    if (stopped || end_asked)
+        return core::fail(core::errc::invalid,
+                          "The fight was stopped before the game was closed. The copy of the pack "
+                          "is deleted.");
+    if (why)
         return core::fail(core::errc::invalid, std::move(*why));
     return {};
 }

@@ -10,8 +10,10 @@ the face and not like far-off things in space. This note records the causes and 
 
 The units: 24 to the metre. Positions were 16-bit (the field was some 32000 units, 1360 m, each way; the game's fights are now flown in the wide
 world, below). A ship moving at speed
-`s` goes `s / 8` units a frame; a frame is four ticks and there are 17.5 frames a second, so `s` is about `2.19 s` units
-a second or `0.091 s` metres a second.
+`s` goes `s / 8` units a frame; a frame is four of the ticks the fight's clock counts and there are 15 frames a second, so `s` is `1.875 s` units
+a second or about `0.078 s` metres a second. (The metres and degrees a second of the bumps and rams below were worked out
+for 17.5 frames a second, which leaves out that the clock misses one tick in seven: each is six sevenths of the number
+given, and each of their times in seconds is seven sixths of it. The table of the ships' own flight is right.)
 
 ## The fishbowl (the view)
 
@@ -89,7 +91,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   512 (`player_mass`), a kite 400, a spark 25, a skiff 40, a hammer 3200. A mass unit is read as a tonne.
 - A bump is that of two rigid bodies (`rigid_contacts` 1): the contact point's velocity with the spin, the effective mass
   with the rotational terms, the inertia of each ship's boxes about its centre of mass, and the impulse applied as a change
-  of drift and of spin (`spin_scale` is then not read; `rigid_spin_cap` 400, about 38 degrees a second about an axis, holds the spin of one bump and of a body: `spin_cap` 160 is the cap of a bump that is not rigid). A head-on
+  of drift and of spin (`spin_scale` is then not read; `rigid_spin_cap` 400, about 38 degrees a second about an axis by that older reckoning, holds the spin of one bump and of a body: `spin_cap` 160 is the cap of a bump that is not rigid). A head-on
   ram through the centres costs, throws and shakes as before; a glance turns the tug. A ship ends a tumble by its own steering
   (the attitude hold, `hold_torque` 40 sixteenths of an angle unit a frame for a ship of mass `hold_mass_ref` 1100 and
   `hold_torque * 1100 / mass` for the others, the mass being the ship's `hold_mass` where its script gives one (the kite

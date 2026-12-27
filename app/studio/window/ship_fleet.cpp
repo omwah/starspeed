@@ -74,32 +74,53 @@ void ship_view::show_fleet(std::size_t fleet) {
     const auto* const people = people_shown();
     if (!people || fleet >= (*people)["fleets"].size() || fleet == fleet_)
         return;
-    put_moved();
+    if (!put_moved())
+        return;
     layout_->cancel();
     fleet_ = fleet;
     in_fleet_ = -1;
     layout_->fit();
 }
 
-bool ship_view::put_fleet(json ships, std::size_t fleet) {
-    for (auto& one : ships)
-        one = plain_ship(one);
-    return change("fleet.set_ships",
-                  {{"people", fleet_people_}, {"size", fleet + 1}, {"ships", std::move(ships)}});
+json ship_view::plain_fleet() const {
+    json out = json::array();
+    for (const auto& one : fleet_ships())
+        out.push_back(plain_ship(one));
+    return out;
 }
 
-void ship_view::put_moved() {
+bool ship_view::put_fleet(json ships, std::size_t fleet) {
+    // (The whole fleet is written: what something else made of it since it was read stays.)
+    const auto now = read_game(on_.pack);
+    const auto held = now ? fleet_shown(*now, fleet_people_) : std::unexpected(now.error());
+    const auto* const people = people_shown();
+    if (!held || !people || (*held)["fleets"] != (*people)["fleets"]) {
+        changed_elsewhere();
+        return false;
+    }
+    for (auto& one : ships)
+        one = plain_ship(one);
+    const int chosen = in_fleet_;
+    if (!change("fleet.set_ships",
+                {{"people", fleet_people_}, {"size", fleet + 1}, {"ships", std::move(ships)}}))
+        return false;
+    // (The fleet is another now, by a change of the chosen ship's own.)
+    in_fleet_ = chosen <= static_cast<int>(fleet_ships().size()) ? chosen : -1;
+    return true;
+}
+
+bool ship_view::put_moved() {
     const auto by = std::exchange(moved_, std::nullopt);
     auto ships = fleet_ships();
     if (!by || *by == std::array<int, 3>{} || in_fleet_ < 1 ||
         in_fleet_ > static_cast<int>(ships.size()))
-        return;
+        return true;
     auto& ship = ships[static_cast<std::size_t>(in_fleet_) - 1];
     std::array<long long, 3> to{};
     for (std::size_t k = 0; k < 3; ++k)
         to[k] = ship["place_as_flown"][k].get<long long>() + (*by)[k];
     ship["place"] = written(to);
-    put_fleet(std::move(ships), fleet_);
+    return put_fleet(std::move(ships), fleet_);
 }
 
 void ship_view::add_ship(int across, int ahead) {
@@ -151,7 +172,6 @@ void ship_view::fleet_bar() {
                 // (Its first ship is the one shown: the list and the fleets go together.)
                 for (std::size_t i = 0; i < all_.size(); ++i)
                     if (all_[i].what == of::people && all_[i].people == name) {
-                        put_moved();
                         choose(i);
                         break;
                     }
@@ -172,16 +192,17 @@ void ship_view::fleet_bar() {
     if (count < most_fleets) {
         same_line_if_fits(button_width(tr("ships.fleet.larger").c_str()));
         if (ImGui::Button(tr("ships.fleet.larger").c_str())) {
-            put_moved();
             // (It begins as the largest there is.)
-            json ships = (*people_shown())["fleets"][count - 1]["ships"];
-            if (put_fleet(std::move(ships), count))
+            if (put_moved() && put_fleet((*people_shown())["fleets"][count - 1]["ships"], count))
                 show_fleet(count);
         }
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", tr("ships.fleet.larger_tip").c_str());
     }
-    const auto& kinds = (*people_shown())["ships"];
+    const auto* const there = people_shown(); // (read again by a change)
+    if (!there)
+        return;
+    const auto& kinds = (*there)["ships"];
     if (!kinds.contains(new_kind_))
         new_kind_ = kinds.begin().key();
     same_line_if_fits(px(110) + button_width(tr("encounter.add_ship").c_str()), px(14));
@@ -194,9 +215,9 @@ void ship_view::fleet_bar() {
     }
     same_line_if_fits(button_width(tr("encounter.add_ship").c_str()));
     if (ImGui::Button(tr("encounter.add_ship").c_str())) {
-        put_moved();
         // (Ahead of the player, each further along the row than the last.)
-        add_ship(static_cast<int>(fleet_ships().size()) * 1600, 6000);
+        if (put_moved())
+            add_ship(static_cast<int>(fleet_ships().size()) * 1600, 6000);
     }
 }
 
@@ -215,8 +236,8 @@ void ship_view::fleet_keys() {
         return;
     const int count = static_cast<int>(fleet_ships().size());
     if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && in_fleet_ >= 1) {
-        put_moved();
-        remove_ship();
+        if (put_moved())
+            remove_ship();
         return;
     }
     const int across = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) -
@@ -259,7 +280,12 @@ void ship_view::fleet_panel() {
         return;
     }
     fleet_keys();
-    fleet_bar();
+    if (people_shown())
+        fleet_bar();
+    if (!people_shown()) { // (something else took them out of the pack)
+        ImGui::End();
+        return;
+    }
     const auto ships = fleet_ships();
     std::vector<layout_item> items(1);
     items[0].label = tr("encounter.your_ship");
@@ -340,8 +366,8 @@ void ship_view::fleet_form() {
                                plain_words(ships[i]["kind"].get<std::string>()) + "##ship")
                                   .c_str(),
                               in_fleet_ == who, 0, row_size())) {
-            put_moved();
-            in_fleet_ = who;
+            if (put_moved())
+                in_fleet_ = who;
             return;
         }
     }

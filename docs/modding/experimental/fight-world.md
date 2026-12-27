@@ -48,7 +48,7 @@ A wide pack is also refused at start, naming the file, when:
 | angle (`spin_cap`, `want_yaw`, `turn_rate`) | 16-bit units of a turn: 65536 to the turn, as the species' scripts count them |
 | `restitution`, `friction`, `spin_scale` | per mille (300 is 0.3) |
 | mass | whole numbers from 1 to 65535; a ship that gives none has its hull for a mass |
-| time | frames (about 17.5 to the second) |
+| time | frames (15 to the second) |
 
 Everything is whole numbers, so a fight comes out the same on every machine.
 
@@ -77,7 +77,7 @@ Rigid bumps (see "Rigid bumps" below):
 | Key | Meaning | Range | Default |
 |---|---|---|---|
 | `rigid_contacts` | 1: a bump is that of two rigid bodies; `spin_scale` is then ignored. 0: the scaled kick above | 0 to 1 | 0 |
-| `rigid_spin_cap` | with `rigid_contacts`, in place of `spin_cap`: the most a bump turns a body about one axis, and the most a body's spin about one axis can be, in 16-bit angle units a frame (400 is about 2.2 degrees a frame, 38 degrees a second at 17.5 frames a second). A bump that would turn a body by more is worked out again with that body's inertia raised until it turns by this much (see below). 0: `spin_cap` | 0 to 32767 | 0 |
+| `rigid_spin_cap` | with `rigid_contacts`, in place of `spin_cap`: the most a bump turns a body about one axis, and the most a body's spin about one axis can be, in 16-bit angle units a frame (400 is about 2.2 degrees a frame, 33 degrees a second at 15 frames a second). A bump that would turn a body by more is worked out again with that body's inertia raised until it turns by this much (see below). 0: `spin_cap` | 0 to 32767 | 0 |
 | `spin_about_centre` | where a body's attitude pivots: 0 about its origin; 1 its spin pivots it about its centre of mass and a turn it is asked for about its origin; 2 every turn about its centre of mass (see "Where a body turns") | 0 to 2 | 0 |
 | `hold_torque` | the attitude hold (see "Attitude hold"): the most a ship's flight assist changes its spin about one axis in a frame, in sixteenths of a 16-bit angle unit (16 is one unit, as `spin_cap` counts). 0: no hold, a spin goes only by `spin_decay_frames` | 0 to 1000000 | 0 |
 | `hold_mass_ref` | with `hold_torque`: the mass at which a ship has the whole torque; a ship of mass `m` has `hold_torque * hold_mass_ref / m`. 0: every ship has the whole torque | 0 to 65535 | 0 |
@@ -721,7 +721,7 @@ and to leave its speed. 100: nothing is changed.
 ## How fast it is
 
 A fight of a few ships costs a few microseconds a frame, and a pile-up of 64 bodies about a millisecond; a
-frame is 57,000 microseconds at 17.5 frames a second. Measured on a 12th Gen Intel Core i7-12700K (one thread,
+frame is 67,000 microseconds at 15 frames a second. Measured on a 12th Gen Intel Core i7-12700K (one thread,
 gcc 15, release build), 2,000 frames each; the original games' world is the "flat" column:
 
 | Fight | flat, us a frame | wide, us a frame | wide, frames a second | wide, worst frame |
@@ -785,7 +785,7 @@ craft once its engines are gone), could never cancel its drift that way. It shri
 when that is more than `drift_decay`, so that a pack can bring such a body to a stop in a few seconds and still leave
 true inertia to every ship that can thrust. 0 (the default) leaves it like any other body.
 
-800 fine units a frame is about 40 metres a second each second at 24 units to the metre and 17.5 frames a second.
+800 fine units a frame is about 29 metres a second each second at 24 units to the metre and 15 frames a second.
 
 ## What the pilot sees
 

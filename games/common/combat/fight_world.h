@@ -30,7 +30,7 @@ struct fight_world {
     int scrape_speed = 90; ///< sliding faster than this (speed units) scrapes
     int spin_scale = 250;  ///< how much a bump off the centre turns a body
     /// The most a bump turns a body about one axis, in 16-bit angle units a frame: 160 is about
-    /// 0.88 degrees a frame, 15 degrees a second at 17.5 frames a second. 0: bumps give no spin.
+    /// 0.88 degrees a frame, 13 degrees a second at 15 frames a second. 0: bumps give no spin.
     int spin_cap = 0x00A0;
     /// A spin dies away with this time constant, in frames. 0: it never does (a body keeps its
     /// angular rate and its axis until something bumps it).
@@ -39,8 +39,8 @@ struct fight_world {
     // Inertia (see `wide_world.h` for the model): drift is the part of a body's velocity that is
     // not along its nose. It starts from bumps and lasts until the body thrusts.
     /// While a body thrusts (it has a speed or is asked for one) its drift is cancelled by this
-    /// much each frame, in fine units a frame: 800 is about 40 metres a second each second at 24
-    /// units to the metre and 17.5 frames a second.
+    /// much each frame, in fine units a frame: 800 is about 29 metres a second each second at 24
+    /// units to the metre and 15 frames a second.
     int thrust_cancel = 800;
     /// While a body does not thrust, its drift shrinks by this much each frame (fine units a
     /// frame). 0: it never does (true inertia).
