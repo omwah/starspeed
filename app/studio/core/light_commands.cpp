@@ -634,10 +634,18 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
         done = made_ready(on, *game, edit, looks_file, "{\"parts\": {}}\n");
     if (done && shine != 0)
         done = edit.set(looks_file, under + "/" + place_part(part) + "/shine", shine);
-    else if (done && has != looks->parts.end() && has->second.contains(part))
-        // (A dull part is one the file does not name, and a model with none is not named.)
-        done = edit.remove(looks_file,
-                           has->second.size() == 1 ? under : under + "/" + place_part(part));
+    else if (done && has != looks->parts.end() && has->second.contains(part)) {
+        const auto at = under + "/" + place_part(part);
+        if (has->second.at(part).texture) {
+            // (The part wears a texture, which stays: its shine alone goes, where it has one.)
+            const auto text = text_of(on.pack, looks_file);
+            if (text && json_at(*text, at + "/shine"))
+                done = edit.remove(looks_file, at + "/shine");
+        } else {
+            // (A dull part is one the file does not name, and a model with none is not named.)
+            done = edit.remove(looks_file, has->second.size() == 1 ? under : at);
+        }
+    }
     if (!done)
         return std::unexpected(done.error());
     say_who_has_it(edit, on.pack, *model, "The shine of a part");

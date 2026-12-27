@@ -70,7 +70,9 @@ pattern_value sample_round(const pattern& p, float x, float y, float z, float le
 
 /// How the pattern of a surface is laid: on its flat faces, or by the direction from the model's
 /// middle; and that on a body that gives light itself (a sun), where it fades towards the edge.
-enum class pattern_lay : std::uint8_t { faces, round, sun };
+/// `whole` is `round` with no fading towards the night, which a device is told in a view that is
+/// not lit (no surface has it). The shaders know these by their numbers (pattern.glsl).
+enum class pattern_lay : std::uint8_t { faces, round, sun, whole };
 
 /// The lowest place on the run of `of` that a pattern may darken a lit face to: its night colour,
 /// where that is no brighter than the entry above it (a lamp lit at night is not brought out by day).

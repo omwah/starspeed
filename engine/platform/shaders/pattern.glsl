@@ -10,7 +10,7 @@ layout(set = 2, binding = PATTERN_BINDING + 1) uniform samplerCube pattern_round
 layout(set = 3, binding = 1) uniform laid {
     vec4 seen_from;   // xyz: the eye in model space
     int pattern_kind; // 0: none, 1: greys that make the colour lighter or darker, 2: a picture
-    int pattern_lay;  // 0: on the faces, 1: by direction, 2: that on a sun
+    int pattern_lay;  // 0: on the faces, 1: by direction, 2: that on a sun, 3: by direction, unfaded
     int marked;       // 1: `picture` is a marking (its colour times its alpha), looked up at uv
     float strength;
     float mark_share;

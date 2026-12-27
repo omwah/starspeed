@@ -170,6 +170,7 @@ core::result<pattern> make_pattern(const content::image& rgba, pattern::kind wha
         level.height = first.height * faces;
         level.format =
             channels == 1 ? content::pixel_format::indexed8 : content::pixel_format::rgba8;
+        level.pixels.reserve(first.values.size() * squares.size());
         for (const auto& s : squares)
             for (const float v : s.values)
                 level.pixels.push_back(channels == 1 && last ? std::uint8_t{middle_grey}

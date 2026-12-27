@@ -2090,9 +2090,11 @@ int launch(int argc, char** argv) {
             software_why = "picture too large";
             gpu.reset();
             drawing->use_gpu(nullptr);
+            preferences->set_card(false);
         }
         if (gpu && !gpu_loss_told && gpu->lost()) {
             gpu_loss_told = true;
+            preferences->set_card(false);
             std::fprintf(stderr, "graphics: the GPU was lost; drawing with the software painter\n");
             if (on_gpu_executor)
                 std::fprintf(stderr, "graphics: %s; %s\n", (*plat)->executor_trouble().c_str(),

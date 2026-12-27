@@ -397,6 +397,116 @@ TEST(textures, two_markings_on_one_face_are_both_drawn_and_leave_no_gap) {
     EXPECT_NEAR(left, right, left / 10);
 }
 
+TEST(textures, a_marking_and_an_area_leave_the_faces_in_the_files_order) {
+    // A plate: a side to the eye, and the other in the same place.
+    auto plate = test::square(40, {0.5f, 0.5f, 0.5f, 1});
+    auto& part = plate.parts[0];
+    part.material = "hull";
+    for (auto& p : part.points)
+        p.nz = 1;
+    const auto points = part.points.size(), indices = part.indices.size();
+    for (std::size_t n = 0; n < points; ++n) {
+        auto p = part.points[n];
+        p.nz = -1;
+        part.points.push_back(p);
+    }
+    for (std::size_t n = 0; n < indices; n += 3)
+        for (const std::size_t k : {0u, 2u, 1u})
+            part.indices.push_back(part.indices[n + k] + static_cast<std::uint32_t>(points));
+    const auto corners = [](const present::mesh_model& m) {
+        std::vector<std::array<float, 4>> out;
+        for (const auto& of : m.parts)
+            for (const auto i : of.indices)
+                out.push_back({of.points[i].x, of.points[i].y, of.points[i].z, of.points[i].nz});
+        return out;
+    };
+    auto model = plate;
+    present::model_dress dress;
+    dress.marks.push_back({"m", {0, 0, 0}, {0, -1, 0}, {40, 40}, 0, {}});
+    present::dress_model(model, dress, 1, one(half_mark({255, 0, 0})));
+    ASSERT_EQ(model.parts.size(), 2u);
+    EXPECT_GE(model.parts[0].mark, 0);
+    EXPECT_EQ(corners(model), corners(plate));
+    using present::surface_detail;
+    EXPECT_EQ(drawn(model, 200, surface_detail::off).rgba,
+              drawn(plate, 200, surface_detail::off).rgba);
+    EXPECT_GT(pixels_apart(drawn(model, 200), drawn(plate, 200)), 500) << "the marking is seen";
+    // And a cube with a marking on its last faces, and an area of its first.
+    const auto cube = faced_cube(40);
+    model = cube;
+    dress.marks[0].at = {0, -40, 0};
+    supply::model_area area;
+    area.part = "hull", area.min = {-50, -50, -50}, area.max = {50, 0, 50};
+    dress.areas.push_back(area);
+    present::dress_model(model, dress, 1, one(half_mark({255, 0, 0})));
+    EXPECT_GT(model.parts.size(), 1u);
+    EXPECT_EQ(corners(model), corners(cube));
+}
+
+TEST(textures, a_pattern_laid_as_the_file_has_it_keeps_the_files_places_under_a_marking) {
+    auto model = faced_cube(40);
+    for (auto& p : model.parts[0].points)
+        p.u = p.x / 10 + 3, p.v = p.y / 10 - 7;
+    auto dress = all_of("p");
+    dress.parts.begin()->second.lay = supply::texture_look::way::file;
+    for (const float x : {-20.0f, 20.0f}) // (two, so that faces are cut)
+        dress.marks.push_back({"m", {x, -40, 0}, {0, -1, 0}, {16, 16}, 0, {}});
+    present::dress_model(model, dress, 1, [](const std::string& name) {
+        return present::found_texture{name == "m" ? half_mark({255, 0, 0}) : chequer(28, 228), 1};
+    });
+    int marked = 0;
+    for (const auto& part : model.parts) {
+        EXPECT_GE(part.pattern, 0);
+        marked += part.mark >= 0;
+        for (const auto& p : part.points) {
+            EXPECT_NEAR(p.s, p.x / 10 + 3, 1e-4);
+            EXPECT_NEAR(p.t, p.y / 10 - 7, 1e-4);
+        }
+    }
+    EXPECT_GT(marked, 1);
+}
+
+TEST(textures, markings_over_each_other_cut_no_face_and_touching_ones_few) {
+    const auto faces = [](const present::mesh_model& m) {
+        std::size_t n = 0;
+        for (const auto& part : m.parts)
+            n += part.indices.size() / 3;
+        return n;
+    };
+    const auto plain = faced_cube(40);
+    auto model = plain;
+    present::model_dress dress;
+    for (const float x : {-4.0f, 0.0f, 4.0f})
+        dress.marks.push_back({"m", {x, -40, 0}, {0, -1, 0}, {16, 16}, 0, {}});
+    auto done = present::dress_model(model, dress, 1, one(half_mark({255, 0, 0})));
+    EXPECT_EQ(faces(model), faces(plain));
+    EXPECT_GT(done.shown[0], 0u);
+    EXPECT_GT(done.marked[1], 0u);
+    EXPECT_EQ(done.shown[1], 0u) << "hidden by the first";
+    // (Edge to edge they are cut apart as far as is worth it.)
+    model = plain;
+    dress.marks.clear();
+    for (const float x : {-8.0f, 8.0f})
+        dress.marks.push_back({"m", {x, -40, 0}, {0, -1, 0}, {16, 16}, 0, {}});
+    done = present::dress_model(model, dress, 1, one(half_mark({255, 0, 0})));
+    EXPECT_GT(done.shown[0], 0u);
+    EXPECT_GT(done.shown[1], 0u);
+    EXPECT_LT(faces(model), 300u);
+    // (However many there are, a bound is kept to.)
+    model = plain;
+    dress.marks.clear();
+    for (int n = 0; n < 16; ++n)
+        dress.marks.push_back(
+            {"m",
+             {static_cast<float>(n % 4) * 2 - 3, -40, static_cast<float>(n / 4) * 2 - 3},
+             {0, -1, 0},
+             {2, 2},
+             0,
+             {}});
+    present::dress_model(model, dress, 1, one(half_mark({255, 0, 0})));
+    EXPECT_LE(faces(model), faces(plain) + 1026);
+}
+
 TEST(textures, an_area_has_faces_of_a_part_look_otherwise) {
     auto model = faced_cube(4);
     auto dress = all_of("p");
@@ -472,6 +582,12 @@ TEST(textures, a_ball_wears_a_round_pattern_on_its_lit_side_alone) {
             ASSERT_EQ(a.rgba[i + 1], 0);
         }
     }
+    // A sun's fades towards its edge and not towards a night.
+    auto look = all_of("p", 100);
+    look.parts.begin()->second.lay = supply::texture_look::way::sun;
+    auto sun = *ball;
+    present::dress_model(sun, look, 1, one(chequer(28, 228, 8, 6)));
+    EXPECT_GT(pixels_apart(drawn(sun), a), 1000);
     // One laid on faces is not a ball's.
     auto other = *ball;
     present::dress_model(other, all_of("p", 100), 1, one(chequer(28, 228)));

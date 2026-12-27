@@ -1183,6 +1183,50 @@ TEST_F(gpu, draws_patterns_and_markings_as_the_software_painter_does) {
     EXPECT_FALSE(device->lost());
 }
 
+TEST_F(gpu, draws_round_patterns_as_the_software_painter_does_lit_or_not) {
+    const auto plain = test::cube(45, {0.5f, 0.5f, 0.5f, 1});
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    using way = games::supply::texture_look::way;
+    const auto pattern = waves(render::pattern::kind::detail, 6);
+    for (const auto* model : {&plain, &*ball})
+        for (const auto lay : {way::round, way::sun})
+            for (const bool shaded : {true, false}) {
+                SCOPED_TRACE(std::string(model->ball ? "ball" : "cube") +
+                             (lay == way::sun ? ", a sun" : "") + (shaded ? ", lit" : ", not lit"));
+                auto view = test::straight_view(160, 100);
+                view.shaded = shaded;
+                view.light = {300, 200, 1000};
+                auto worn = *model;
+                present::model_dress dress;
+                games::supply::texture_look look;
+                look.texture = "waves", look.strength = 100, look.lay = lay;
+                dress.parts.emplace(games::supply::all_parts, look);
+                present::dress_model(worn, dress, 1, [&](const std::string&) {
+                    return present::found_texture{pattern, 1};
+                });
+                ASSERT_GE(worn.parts[0].pattern, 0);
+                const auto choice =
+                    std::make_shared<const present::surface_detail>(present::surface_detail::on);
+                const auto draw = [&](const present::mesh_model& m, bool software) {
+                    const present::mesh_model* shown = &m;
+                    auto painter = software ? present::make_software_painter(always(shown), choice)
+                                            : present::make_gpu_painter(always(shown), device);
+                    rgba_canvas canvas(160, 100, 3);
+                    painter->begin(view, canvas.target());
+                    painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+                    painter->end();
+                    return canvas;
+                };
+                const auto hard = draw(worn, false), soft = draw(worn, true),
+                           bare = draw(*model, false);
+                EXPECT_GT(apart(hard, bare).first, 1) << "it is drawn";
+                EXPECT_LT(apart(hard, soft).first, apart(hard, bare).first / 4)
+                    << "and as the processor draws it";
+            }
+    EXPECT_FALSE(device->lost());
+}
+
 TEST_F(gpu, a_body_in_the_sun_keeps_its_pattern) {
     auto view = test::straight_view(160, 100);
     view.shaded = true;
@@ -1216,6 +1260,37 @@ TEST_F(gpu, a_body_in_the_sun_keeps_its_pattern) {
     EXPECT_LT(middle[1], 20);
     EXPECT_EQ(draw(worn, surface_detail::off).rgba, bare.rgba) << "off, it is as it was";
     EXPECT_FALSE(device->lost());
+}
+
+TEST_F(gpu, a_lost_device_leaves_out_the_patterns_nobody_asked_for) {
+    device.reset(); // (the platform opens its own)
+    platform::platform_config config;
+    config.gpu = true;
+    config.sound = false;
+    auto window = platform::sdl_platform::create(config);
+    ASSERT_TRUE(window) << window.error().message;
+    auto had = (*window)->gpu();
+    ASSERT_NE(had, nullptr);
+    const auto model = test::square(20.3f, {1, 0, 0, 1});
+    const auto worn = dressed(model, 10, 60, false);
+    const auto draw = [&](const present::mesh_model& m) {
+        const present::mesh_model* shown = &m;
+        auto painter = present::make_gpu_painter(always(shown), had);
+        rgba_canvas canvas(320, 200, 1);
+        painter->begin(test::straight_view(320, 200), canvas.target());
+        painter->draw(test::object_at(0, 60, 0, test::identity_q15()));
+        painter->end();
+        return canvas;
+    };
+    EXPECT_NE(draw(worn).rgba, draw(model).rgba);
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE((*window)->poll(events));
+    ASSERT_TRUE(had->lost());
+    // (The processor draws from here on.)
+    EXPECT_EQ(draw(worn).rgba, draw(model).rgba);
 }
 
 TEST_F(gpu, a_turning_ship_far_off_flickers_no_more_for_its_pattern) {

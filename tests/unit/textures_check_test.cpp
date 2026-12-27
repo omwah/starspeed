@@ -110,6 +110,12 @@ TEST(textures_check, a_marking_that_falls_on_nothing_is_told_with_where_the_mode
     const auto found = mark("[90000, 0, 0]", "right");
     EXPECT_TRUE(told(found, "the marking 'seven' falls on no face of ships:courier"));
     EXPECT_TRUE(told(found, "The model reaches from ["));
+    // (Two in one place: the second is under the first wherever it falls.)
+    const std::string there =
+        R"({"texture": "seven", "at": [1.6, 3.9, 0], "facing": "right", "size": [1.6, 1.6]})";
+    const auto twice = pack.looks(R"({"marks": {"courier": [)" + there + "," + there + "]}}");
+    EXPECT_TRUE(told(twice, "entry 2: the marking 'seven' is not seen", true));
+    EXPECT_FALSE(told(twice, "entry 1: the marking", true));
     EXPECT_TRUE(told(pack.looks(R"({"areas": {"courier": [{"part": "hull", "min": [9000, 0, 0],
                                     "max": [9001, 1, 1], "texture": null}]}})"),
                      "no face of the part has its middle in this box", true));

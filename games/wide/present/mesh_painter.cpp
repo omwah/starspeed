@@ -396,7 +396,7 @@ std::uint64_t shape_of(const mesh_model& model) {
              {std::size_t{0}, part.points.size() / 2, part.points.size() - 1})
             if (at < part.points.size()) {
                 const auto& v = part.points[at];
-                for (const float f : {v.x, v.y, v.z, v.u, v.v})
+                for (const float f : {v.x, v.y, v.z, v.u, v.v, v.s, v.t})
                     mix_float(f);
             }
         for (const std::size_t at :
@@ -502,6 +502,12 @@ float lit_share(double towards) {
     return static_cast<float>(std::clamp(towards * 4, 0.0, 1.0));
 }
 
+/// And of a sun's where it is turned to the eye by the cosine `turned`: less and less towards its
+/// edge.
+float sun_share(double turned) {
+    return static_cast<float>(std::clamp(turned * 2 - 0.2, 0.0, 1.0));
+}
+
 /// The level of a ball's picture to draw it from, placed so: the smallest with two pixels of a
 /// side to each pixel of the ball's radius on the picture (about one of the picture's to one of its
 /// own at its middle), else the largest.
@@ -551,6 +557,7 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
     for (std::size_t k = 0; k < 3; ++k)
         across[k] = of[0][k] * step;
     const auto* const pattern = pattern_of(model, model.parts.front());
+    const bool sun = model.parts.front().lay == render::pattern_lay::sun;
     const float strength =
         pattern ? model.parts.front().strength * static_cast<float>(place.patterned) : 0;
     for (int y = cut.y; y < cut.y + cut.h; ++y) {
@@ -601,16 +608,15 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
             if (strength > 0 && tone > 0) {
                 // (A pixel's way along the ball, in pixels of the pattern: longer where the ball
                 // turns away.)
-                const double leans =
-                    std::max(0.05, -dot(at, ray) / (radius * std::sqrt(length)));
-                const double texels = t * std::sqrt(dot(across, across)) / radius / leans *
-                                      pattern->width() * 0.5;
+                const double leans = -dot(at, ray) / (radius * std::sqrt(length));
+                const double texels = t * std::sqrt(dot(across, across)) / radius /
+                                      std::max(0.05, leans) * pattern->width() * 0.5;
                 const float detail =
                     render::sample_round(*pattern, static_cast<float>(at[0]),
                                          static_cast<float>(at[1]), static_cast<float>(at[2]),
-                                         texels > 1 ? about_log2(static_cast<float>(texels)) : 0)
-                        [0] *
-                    strength * lit_share(facing);
+                                         texels > 1 ? about_log2(static_cast<float>(texels))
+                                                    : 0)[0] *
+                    strength * (sun ? sun_share(leans) : lit_share(facing));
                 const float along = std::clamp(static_cast<float>(tone) + detail, 1.0f,
                                                static_cast<float>(ball_tones - 1));
                 const auto low = static_cast<std::size_t>(along);
@@ -654,7 +660,7 @@ float edge_share(const std::array<double, 3>& eye,
         turned += middle * way, out2 += middle * middle, away2 += way * way;
     }
     const double lengths = std::sqrt(out2 * away2);
-    return lengths > 0 ? static_cast<float>(std::clamp(turned / lengths * 2 - 0.2, 0.0, 1.0)) : 0;
+    return lengths > 0 ? sun_share(turned / lengths) : 0;
 }
 
 /// Calls `fill(a, b, c, colour, laid)` for each triangle to be filled of the triangles `first` to
@@ -1703,7 +1709,8 @@ public:
         for (std::size_t s = 0; s < samples_.size(); ++s) {
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
-            show_details(*model, samples_[s].placed.back().second, details_shown(choice_, true));
+            show_details(*model, samples_[s].placed.back().second,
+                         details_shown(choice_, !gpu_->lost()));
         }
         const auto* kept = upload(*model);
         if (!kept)
@@ -2355,7 +2362,10 @@ private:
             d.laid.pattern = device_pattern(model.patterns[static_cast<std::size_t>(part.pattern)]);
         if (mark_of(model, part) && place.patterned > 0 && !model.ball)
             d.laid.mark = device_pattern(model.patterns[static_cast<std::size_t>(part.mark)]);
-        d.laid.lay = part.lay;
+        // (In a view that is not lit no side of a world is its night.)
+        const bool lit = place.light != std::array<float, 3>{};
+        d.laid.lay =
+            part.lay == render::pattern_lay::round && !lit ? render::pattern_lay::whole : part.lay;
         d.laid.strength = detail ? part.strength * static_cast<float>(place.patterned) : 0;
         d.laid.mark_share = static_cast<float>(place.patterned);
         d.laid.lowest = render::lowest_on_run(part);

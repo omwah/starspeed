@@ -32,6 +32,7 @@ using texture_source = std::function<found_texture(const std::string& name)>;
 /// What came of dressing a model.
 struct dressed {
     std::vector<std::size_t> marked; ///< how many faces each marking fell on
+    std::vector<std::size_t> shown;  ///< and how many of those show it (not one before it)
     std::vector<std::size_t> areas;  ///< how many faces were in each area
 };
 
@@ -42,9 +43,10 @@ struct dressed {
 /// so that seams run on round the hull from face to face, and the other across the face; on a face
 /// that looks nearly ahead or astern they are across and up. A marking falls on the faces turned to
 /// within 60 degrees of its way whose planes pass within its longer side of its place, and not on
-/// a part that has a picture of the model file's own. Where two markings fall on one face the
-/// model's faces are cut in half there (with every face that shares the edge) until each has one
-/// alone; of two that lie over each other the first is drawn.
+/// a part that has a picture of the model file's own. Where two markings fall on one face beside
+/// each other the model's faces are cut in half there (with every face that shares the edge) until
+/// each has one alone, or some hundreds of faces have been added; of two that lie over each other
+/// on a face the first is drawn, and the face is not cut for them. The faces keep the file's order.
 dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
                     const texture_source& find);
 

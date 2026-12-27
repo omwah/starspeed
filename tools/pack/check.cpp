@@ -1487,6 +1487,13 @@ private:
                         short_of(-hi[0]) + ", " + short_of(lo[2]) + ", " + short_of(lo[1]) +
                         "] to [" + short_of(-lo[0]) + ", " + short_of(hi[2]) + ", " +
                         short_of(hi[1]) + "] (right, ahead, up).");
+            else if (done.marked[n] && !done.shown[n])
+                add_warning(file, "marks",
+                            whose + "entry " + std::to_string(n + 1) + ": the marking '" +
+                                dress.marks[n].texture +
+                                "' is not seen, because a marking before it in the list lies over "
+                                "it on every face it falls on. Move one of them, or make one "
+                                "smaller, so that they lie side by side.");
         for (std::size_t n = 0; n < done.areas.size(); ++n)
             if (!done.areas[n])
                 add_warning(file, "areas",

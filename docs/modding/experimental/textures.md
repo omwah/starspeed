@@ -87,6 +87,10 @@ that looks up or down has its top ahead. It falls on the faces that are turned t
 its place, and runs on over an edge from face to face. `parts` keeps it to some parts of the model. It never falls on a
 lamp, nor on a part that has a picture of the model file's own. A model has at most 16.
 
+Markings may lie side by side on one face. Where two lie over each other on a face, even in part, that face shows only
+the one that comes first in the list. Of the two sides of a flat plate that lie in the same place, the game draws the one
+that comes first in the model file, so a marking on the other is not seen.
+
 A marking is lit as its surface is, and the pattern under it shows through, as in worn paint.
 
 ## From afar
@@ -105,5 +109,5 @@ picture and patterns cost it time. A picture made without a window (`--shot`, `-
 
 `starspeed-pack check` reports a texture whose picture is missing or of the wrong size, a `detail` texture that has
 colours or is too light or too dark on the whole, a name that is no texture, no model or no part, a texture on a lamp,
-one of the wrong kind, and a marking that falls on no face. It warns of edges that do not join, a repeat so small that it
+one of the wrong kind, and a marking that falls on no face. It warns of a marking hidden by another, edges that do not join, a repeat so small that it
 is only noise, an area with no face in it, and a texture nothing wears.

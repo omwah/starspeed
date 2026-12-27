@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <queue>
 #include <tuple>
 #include <utility>
 
@@ -76,6 +77,18 @@ face face_of(const mesh_model::part& part, std::size_t first) {
 bool well_formed(const mesh_model::part& part) {
     return !part.indices.empty() && part.indices.size() % 3 == 0 &&
            std::ranges::all_of(part.indices, [&](auto i) { return i < part.points.size(); });
+}
+
+/// Triangles of a part that follow each other in it and are of one kind: their first indices.
+struct face_run {
+    int kind = 0;
+    std::vector<std::size_t> firsts;
+};
+/// Adds the triangle at `first` to `runs`: to the last of them where that is of its kind.
+void add_to(std::vector<face_run>& runs, int kind, std::size_t first) {
+    if (runs.empty() || runs.back().kind != kind)
+        runs.push_back({kind, {}});
+    runs.back().firsts.push_back(first);
 }
 
 /// The triangles of `from` whose first indices are `firsts`, as a part of its own.
@@ -150,36 +163,193 @@ struct placed_mark {
     }
 };
 
-/// Cuts each triangle of `parts` that has the edge between the places `a` and `b` in half at its
-/// middle, so that no corner is left against the middle of another's edge.
-void cut_edge(std::vector<mesh_model::part>& parts, const std::array<float, 3>& a,
-              const std::array<float, 3>& b) {
-    const auto at = [](const render::gpu_vertex& v) { return std::array{v.x, v.y, v.z}; };
-    for (auto& part : parts) {
-        if (part.lamp || !well_formed(part))
-            continue;
-        const std::size_t end = part.indices.size();
-        for (std::size_t t = 0; t < end; t += 3)
+/// The part of the flat shape `of` where `value`, even across it, is not below nothing.
+template <class Value> std::vector<vec3> cut_where(const std::vector<vec3>& of, Value&& value) {
+    std::vector<vec3> kept;
+    for (std::size_t n = 0; n < of.size(); ++n) {
+        const auto &from = of[n], &to = of[(n + 1) % of.size()];
+        const double a = value(from), b = value(to);
+        if (a >= 0)
+            kept.push_back(from);
+        if ((a >= 0) != (b >= 0)) {
+            const double k = a / (a - b);
+            vec3 between{};
+            for (std::size_t c = 0; c < 3; ++c)
+                between[c] = from[c] + k * (to[c] - from[c]);
+            kept.push_back(between);
+        }
+    }
+    return kept;
+}
+
+/// Whether the squares of two markings lie over each other on the face `f`, by more than an edge.
+bool lie_over_each_other(const placed_mark& a, const placed_mark& b, const face& f) {
+    std::vector<vec3> left(f.p.begin(), f.p.end());
+    // (Pulled in a little, so that two side by side do not.)
+    constexpr double edge = 1e-4;
+    for (const auto* mark : {&a, &b})
+        for (std::size_t k = 0; k < 2; ++k) {
+            left = cut_where(left, [&](const vec3& p) { return mark->on(p)[k] - edge; });
+            left = cut_where(left, [&](const vec3& p) { return 1 - edge - mark->on(p)[k]; });
+        }
+    return left.size() > 2;
+}
+
+/// Cuts the faces that several markings fall on beside each other, until each has one alone. A cut
+/// halves an edge of the model and with it every triangle that has it, so that no corner is left
+/// against the middle of another's edge; the second half of a triangle comes right after the first
+/// in its part, so the faces keep their order.
+class face_cutter {
+public:
+    face_cutter(std::vector<mesh_model::part>& parts, const std::vector<placed_mark>& marks)
+        : parts_(parts), marks_(marks) {}
+
+    void run() {
+        for (std::size_t p = 0; p < parts_.size(); ++p)
+            if (!parts_[p].lamp && well_formed(parts_[p]))
+                for (std::size_t t = 0; t < parts_[p].indices.size(); t += 3)
+                    look_at({p, t});
+        if (waiting_.empty())
+            return;
+        after_.resize(parts_.size());
+        for (std::size_t p = 0; p < parts_.size(); ++p) {
+            if (parts_[p].lamp || !well_formed(parts_[p]))
+                continue;
+            for (std::size_t t = 0; t < parts_[p].indices.size(); t += 3) {
+                after_[p].push_back(t + 3);
+                for (std::size_t n = 0; n < 3; ++n)
+                    with_[edge_of({p, t}, n)].push_back({p, t});
+            }
+        }
+        while (!waiting_.empty() && added_ < most_added) {
+            const auto next = waiting_.top();
+            waiting_.pop();
+            // (It may have been cut since, from another's edge.)
+            if (const auto n = to_cut(next.of); n && length_of(next.of, *n) == next.length)
+                cut(edge_of(next.of, *n));
+        }
+        in_order();
+    }
+
+private:
+    using place = std::array<float, 3>;
+    using edge = std::array<place, 2>;
+    struct triangle {
+        std::size_t part = 0, first = 0; ///< the first of its indices
+    };
+    struct wait {
+        double length = 0;
+        triangle of;
+        bool operator<(const wait& o) const {
+            // (The longest edge first; of two as long, the first in the model.)
+            return std::tuple(length, o.of.part, o.of.first) <
+                   std::tuple(o.length, of.part, of.first);
+        }
+    };
+    /// The most triangles a model is given more than its file has, and how small a piece of a
+    /// marking's longer side an edge is still cut (markings that touch are never quite apart).
+    static constexpr int most_added = 1024;
+    static constexpr double least_edge = 1.0 / 16;
+
+    const render::gpu_vertex& corner(triangle t, std::size_t n) const {
+        const auto& part = parts_[t.part];
+        return part.points[part.indices[t.first + n % 3]];
+    }
+    edge edge_of(triangle t, std::size_t n) const {
+        const auto &p = corner(t, n), &q = corner(t, n + 1);
+        const place a{p.x, p.y, p.z}, b{q.x, q.y, q.z};
+        return a < b ? edge{a, b} : edge{b, a};
+    }
+    double length_of(triangle t, std::size_t n) const {
+        const auto way = minus(place_of(corner(t, n + 1)), place_of(corner(t, n)));
+        return std::sqrt(dot(way, way));
+    }
+
+    /// The longest edge of a face with two markings that a cut can part (none: it needs no cut).
+    std::optional<std::size_t> to_cut(triangle t) const {
+        const auto& part = parts_[t.part];
+        const auto f = face_of(part, t.first);
+        double least = 0;
+        std::vector<const placed_mark*> on;
+        for (const auto& mark : marks_) {
+            if (!mark.takes(part) || !mark.falls_on(f))
+                continue;
+            for (const auto* other : on)
+                if (!lie_over_each_other(*other, mark, f)) {
+                    const double small = std::min(other->reach, mark.reach) * least_edge;
+                    least = least > 0 ? std::min(least, small) : small;
+                }
+            on.push_back(&mark);
+        }
+        if (!(least > 0))
+            return {};
+        std::size_t longest = 0;
+        for (std::size_t n = 1; n < 3; ++n)
+            if (length_of(t, n) > length_of(t, longest))
+                longest = n;
+        return length_of(t, longest) > least ? std::optional(longest) : std::nullopt;
+    }
+    void look_at(triangle t) {
+        if (const auto n = to_cut(t))
+            waiting_.push({length_of(t, *n), t});
+    }
+
+    void cut(const edge& at) {
+        // (Taken out: no triangle has it once it is cut.)
+        const auto had = with_.extract(at);
+        if (had.empty())
+            return;
+        for (const auto t : had.mapped())
             for (std::size_t n = 0; n < 3; ++n) {
-                const auto i = part.indices[t + n], j = part.indices[t + (n + 1) % 3];
-                const auto from = at(part.points[i]), to = at(part.points[j]);
-                if (!(from == a && to == b) && !(from == b && to == a))
+                if (edge_of(t, n) != at)
                     continue;
-                const auto &p = part.points[i], &q = part.points[j];
+                auto& part = parts_[t.part];
+                const auto p = corner(t, n), q = corner(t, n + 1);
                 const auto half = [](float x, float y) { return (x + y) / 2; };
-                const render::gpu_vertex middle{
-                    half(p.x, q.x),   half(p.y, q.y),   half(p.z, q.z), half(p.nx, q.nx),
-                    half(p.ny, q.ny), half(p.nz, q.nz), half(p.u, q.u), half(p.v, q.v),
-                    half(p.s, q.s),   half(p.t, q.t)};
                 const auto m = static_cast<std::uint32_t>(part.points.size());
-                const auto k = part.indices[t + (n + 2) % 3];
-                part.points.push_back(middle);
-                part.indices[t + (n + 1) % 3] = m;
+                part.points.push_back({half(p.x, q.x), half(p.y, q.y), half(p.z, q.z),
+                                       half(p.nx, q.nx), half(p.ny, q.ny), half(p.nz, q.nz),
+                                       half(p.u, q.u), half(p.v, q.v), half(p.s, q.s),
+                                       half(p.t, q.t)});
+                const auto j = part.indices[t.first + (n + 1) % 3];
+                const auto k = part.indices[t.first + (n + 2) % 3];
+                const triangle second{t.part, part.indices.size()};
+                part.indices[t.first + (n + 1) % 3] = m;
                 part.indices.insert(part.indices.end(), {m, j, k});
+                auto& after = after_[t.part];
+                after.push_back(after[t.first / 3]);
+                after[t.first / 3] = second.first;
+                for (const auto piece : {t, second}) {
+                    for (std::size_t side = 0; side < 3; ++side)
+                        with_[edge_of(piece, side)].push_back(piece);
+                    look_at(piece);
+                }
+                ++added_;
                 break;
             }
     }
-}
+
+    /// Puts each part's triangles in their order.
+    void in_order() {
+        for (std::size_t p = 0; p < parts_.size(); ++p) {
+            auto& had = parts_[p].indices;
+            if (after_[p].empty() || added_ == 0)
+                continue;
+            std::vector<std::uint32_t> now;
+            now.reserve(had.size());
+            for (std::size_t t = 0; now.size() < had.size(); t = after_[p][t / 3])
+                now.insert(now.end(), {had[t], had[t + 1], had[t + 2]});
+            had = std::move(now);
+        }
+    }
+
+    std::vector<mesh_model::part>& parts_;
+    const std::vector<placed_mark>& marks_;
+    std::priority_queue<wait> waiting_;
+    std::map<edge, std::vector<triangle>> with_;  ///< the triangles with an edge (or that had it)
+    std::vector<std::vector<std::size_t>> after_; ///< by a part's triangle, the one after it
+    int added_ = 0;
+};
 
 /// The model's patterns, each once.
 int pattern_number(mesh_model& model, const std::shared_ptr<const render::pattern>& p) {
@@ -253,11 +423,8 @@ void lay(mesh_model& model, mesh_model::part& part, const supply::texture_look& 
         part.gives_light = lay == way::sun;
         return;
     }
-    if (lay == way::file) {
-        for (auto& p : part.points)
-            p.s = p.u, p.t = p.v;
-        return;
-    }
+    if (lay == way::file)
+        return; // (the points have the file's places: see `dress_model`)
     lay_on_faces(part, look, std::max(1e-6, static_cast<double>(look.size.value_or(found.size)) * scale));
 }
 
@@ -267,6 +434,7 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
                     const texture_source& find) {
     dressed out;
     out.marked.assign(dress.marks.size(), 0);
+    out.shown.assign(dress.marks.size(), 0);
     out.areas.assign(dress.areas.size(), 0);
     if (dress.empty())
         return out;
@@ -283,12 +451,18 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
                 lay(model, part, *look, scale, find);
         return out;
     }
-    // The pieces of parts that look otherwise.
+    // (Where the file has each point on a texture, kept for a pattern laid so: a marking takes the
+    // place of `u` and `v`.)
+    for (auto& part : model.parts)
+        for (auto& p : part.points)
+            p.s = p.u, p.t = p.v;
+    // The pieces of parts that look otherwise. (The faces keep the file's order, here and below: of
+    // two in one place, as the sides of a plate are, the first is the one seen.)
     std::vector<mesh_model::part> parts;
     std::vector<const supply::texture_look*> looks;
     for (auto& part : model.parts) {
         const auto* usual = part.lamp ? nullptr : look_of(part.material);
-        std::map<std::size_t, std::vector<std::size_t>> in_area; // (its number and 1; 0: in none)
+        std::vector<face_run> in_area; // (the kind: its number and 1; 0: in none)
         if (!part.lamp && well_formed(part))
             for (std::size_t t = 0; t < part.indices.size(); t += 3) {
                 const auto m = face_of(part, t).middle();
@@ -304,16 +478,16 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
                     if (inside)
                         in = a + 1, ++out.areas[a];
                 }
-                in_area[in].push_back(t);
+                add_to(in_area, static_cast<int>(in), t);
             }
-        if (in_area.size() <= 1 && (in_area.empty() || in_area.begin()->first == 0)) {
+        if (in_area.size() <= 1 && (in_area.empty() || in_area.front().kind == 0)) {
             parts.push_back(std::move(part));
             looks.push_back(usual);
             continue;
         }
         for (const auto& [area, firsts] : in_area) {
             parts.push_back(taken(part, firsts));
-            looks.push_back(area ? &dress.areas[area - 1].look : usual);
+            looks.push_back(area ? &dress.areas[static_cast<std::size_t>(area) - 1].look : usual);
         }
     }
     // The markings, placed.
@@ -348,52 +522,27 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
         marks.push_back(p);
         number.push_back(m);
     }
-    // (The markings on a face; more than one: it is cut along its longest edge.)
-    const auto fallen = [&](const mesh_model::part& part, const face& f) {
-        std::vector<std::size_t> on;
-        for (std::size_t m = 0; m < marks.size(); ++m)
-            if (marks[m].takes(part) && marks[m].falls_on(f))
-                on.push_back(m);
-        return on;
-    };
-    constexpr int most_cuts = 256;
-    for (int cuts = 0; marks.size() > 1 && cuts < most_cuts; ++cuts) {
-        std::optional<std::array<std::array<float, 3>, 2>> longest;
-        double length = 0;
-        for (const auto& part : parts) {
-            if (!well_formed(part))
-                continue;
-            for (std::size_t t = 0; t < part.indices.size(); t += 3) {
-                const auto f = face_of(part, t);
-                if (fallen(part, f).size() < 2)
-                    continue;
-                for (std::size_t n = 0; n < 3; ++n) {
-                    const auto edge = minus(f.p[(n + 1) % 3], f.p[n]);
-                    if (dot(edge, edge) <= length)
-                        continue;
-                    length = dot(edge, edge);
-                    const auto& a = part.points[part.indices[t + n]];
-                    const auto& b = part.points[part.indices[t + (n + 1) % 3]];
-                    longest = {{{a.x, a.y, a.z}, {b.x, b.y, b.z}}};
-                }
-            }
-        }
-        if (!longest)
-            break;
-        cut_edge(parts, (*longest)[0], (*longest)[1]);
-    }
-    // The faces with a marking, a part for each.
+    if (marks.size() > 1)
+        face_cutter(parts, marks).run();
+    // The faces with a marking, a part for each that follow each other.
     model.parts.clear();
     std::vector<const supply::texture_look*> worn;
     for (std::size_t p = 0; p < parts.size(); ++p) {
         auto& part = parts[p];
-        std::map<int, std::vector<std::size_t>> by_mark; // (-1: none)
+        std::vector<face_run> by_mark; // (the kind: the marking's number, -1: none)
         if (!marks.empty() && well_formed(part))
             for (std::size_t t = 0; t < part.indices.size(); t += 3) {
-                const auto on = fallen(part, face_of(part, t));
-                by_mark[on.empty() ? -1 : static_cast<int>(on.front())].push_back(t);
+                const auto f = face_of(part, t);
+                int first = -1;
+                for (std::size_t m = 0; m < marks.size(); ++m)
+                    if (marks[m].takes(part) && marks[m].falls_on(f)) {
+                        ++out.marked[number[m]];
+                        if (first < 0)
+                            first = static_cast<int>(m), ++out.shown[number[m]];
+                    }
+                add_to(by_mark, first, t);
             }
-        if (by_mark.empty() || (by_mark.size() == 1 && by_mark.begin()->first < 0)) {
+        if (by_mark.empty() || (by_mark.size() == 1 && by_mark.front().kind < 0)) {
             model.parts.push_back(std::move(part));
             worn.push_back(looks[p]);
             continue;
@@ -402,7 +551,6 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
             auto made = taken(part, firsts);
             if (m >= 0) {
                 const auto& mark = marks[static_cast<std::size_t>(m)];
-                out.marked[number[static_cast<std::size_t>(m)]] += firsts.size();
                 made.mark = mark.pattern;
                 for (auto& v : made.points) {
                     const auto on = mark.on(place_of(v));
