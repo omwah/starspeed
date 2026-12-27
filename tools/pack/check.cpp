@@ -772,6 +772,9 @@ private:
                     if (fs::exists(mod_dir / std::string(file), error))
                         any = true;
                 }
+        // (A module of the program may put its own copy where the pack has no such file.)
+        if (gp::module_of(*manifest_) != std::string(gp::pack_module_id))
+            any = true;
         if (!any)
             return;
         modules_told_ = true; // (what goes wrong from here on is told here)
@@ -834,6 +837,9 @@ private:
         fight_world_ = known.fight_world;
         for (const auto& traits : known.species_list)
             species_named_.insert(traits.name);
+        for (const auto& file : known.program_files)
+            add_warning(file, "(file)",
+                        "the pack has no such file, so the program's own copy of it is used");
         check_system_prices(known);
         if (known.species_list.empty())
             return;

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <optional>
 
 namespace starspeed::studio {
@@ -27,13 +28,6 @@ constexpr std::array<const char*, 2> side_names{"sells", "buys"};
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
-}
-
-core::result<held_game> read_game(studio_session& on) {
-    auto game = read_held_game(on.pack);
-    if (!game)
-        return refuse("The game cannot read the pack as it is: " + game.error().message);
-    return game;
 }
 
 int price_at(const trade::price_row& row, bool sells, int item) {
@@ -99,6 +93,7 @@ json show_people(const held_game& game, int number) {
              {"called", people_words(game, number)},
              {"file", prices_file},
              {"hold_at", held_by(game, number)}};
+    tell_source(out, game, prices_file);
     const auto row = game.data().prices.find(name);
     out["prices"] = row == game.data().prices.end() ? json::array() : lines_of(game, row->second);
     json changed = json::array();
@@ -116,6 +111,7 @@ json show_system(const held_game& game, const system_place& place, int people) {
              {"people", name},
              {"called", people_words(game, people)},
              {"file", prices_file}};
+    tell_source(out, game, prices_file);
     json lines = json::array();
     const auto here = row_at(game, name, system.name);
     const auto change = game.data().system_prices.find(trade::system_key(system.name));
@@ -146,7 +142,7 @@ json show_system(const held_game& game, const system_place& place, int people) {
 }
 
 result show(studio_session& on, const std::string&, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     std::optional<int> people;
@@ -170,10 +166,12 @@ result show(studio_session& on, const std::string&, const json& args) {
                                   : "The pack has no table named " + name +
                                         ". Its tables are: " + listed(known) + ".");
         }
-        return json{{"table", name},
-                    {"file", tables_file},
-                    {"one_table", game->data().one_table_offers.contains(name)},
-                    {"prices", lines_of(*game, found->second)}};
+        json out{{"table", name},
+                 {"file", tables_file},
+                 {"one_table", game->data().one_table_offers.contains(name)},
+                 {"prices", lines_of(*game, found->second)}};
+        tell_source(out, *game, tables_file);
+        return out;
     }
     if (args.contains("system")) {
         const auto place = system_called(*game, args["system"].get<std::string>());
@@ -236,8 +234,7 @@ core::result<std::optional<int>> number_of(const json& given, const std::string&
         value = json::parse(value.get<std::string>().substr(1), nullptr, false);
     if (value.is_null())
         return std::optional<int>();
-    if (!value.is_number_integer() || value.get<long long>() < least ||
-        value.get<long long>() > most)
+    if (!whole_from(value, least, most))
         return refuse("The value of " + name + " must be a whole number from " +
                       std::to_string(least) + " to " + std::to_string(most) + ", for example " +
                       name + "=2, or null, which " + null_words + ".");
@@ -245,7 +242,7 @@ core::result<std::optional<int>> number_of(const json& given, const std::string&
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     if (args.contains("people") == args.contains("table"))
@@ -267,7 +264,9 @@ result set(studio_session& on, const std::string& command, const json& args) {
     if (args.contains("table")) {
         const auto name = args["table"].get<std::string>();
         file = tables_file;
-        row = "tables/" + name;
+        row = "tables/" + place_part(name);
+        if (from_program(*game, file))
+            return refuse(copy_it_first(*game, file));
         if (!edit.value(file, row).is_object())
             return core::fail(core::errc::not_found,
                               "The pack's talk_prices.json has no table named " + name +
@@ -282,30 +281,40 @@ result set(studio_session& on, const std::string& command, const json& args) {
         people = *found;
         row = "species/" + game->species_name(people);
     }
+    if (from_program(*game, file))
+        return refuse(copy_it_first(*game, file));
     if (!edit.text(file))
         return refuse("The pack has no " + file +
                       ", so there are no prices to change. Make the file with the text "
                       "{\"species\": {}} in it, and run the command again.");
-    // (A people that traded nothing gets a list with both sides, as the game asks for.)
-    if (people != 0 && edit.value(file, row).is_null())
+    std::map<std::string, int> prices;
+    for (const char* const side : side_names)
+        if (args.contains(side)) {
+            const auto price =
+                number_of(args[side], side, 0, trade::largest_price, "stops the trade in it");
+            if (!price)
+                return std::unexpected(price.error());
+            prices[side] = price->value_or(0);
+        }
+    // (A people that traded nothing gets a list with both sides, as the game asks for: but only
+    // for a price, not to stop a trade there is none of.)
+    const bool none = std::ranges::all_of(prices, [](const auto& one) { return one.second == 0; });
+    if (people != 0 && !none && edit.value(file, row).is_null())
         if (auto ok = edit.set(file, row, {{"sells", json::object()}, {"buys", json::object()}});
             !ok)
             return std::unexpected(ok.error());
     for (const char* const side : side_names) {
-        if (!args.contains(side))
+        if (!prices.contains(side))
             continue;
-        const auto price =
-            number_of(args[side], side, 0, trade::largest_price, "stops the trade in it");
-        if (!price)
-            return std::unexpected(price.error());
+        const int price = prices[side];
         const auto list = edit.value(file, row + "/" + side);
         core::result<void> ok;
         if (list.is_array())
-            ok = edit.set(file, row + "/" + side + "/" + std::to_string(*item), price->value_or(0));
-        else if (price->value_or(0) == 0)
+            ok = edit.set(file, row + "/" + side + "/" + std::to_string(*item), price);
+        else if (price == 0)
             ok = edit.remove(file, row + "/" + side + "/" + id);
         else
-            ok = edit.set(file, row + "/" + side + "/" + id, **price);
+            ok = edit.set(file, row + "/" + side + "/" + id, price);
         if (!ok)
             return std::unexpected(ok.error());
     }
@@ -333,7 +342,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
 }
 
 result adjust(studio_session& on, const std::string& command, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     const auto place = system_called(*game, args["system"].get<std::string>());
@@ -349,14 +358,16 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
     const auto& id = game->data().items->at(*item).id;
     const bool outright = args.value("outright", false);
     data_edit edit(on);
+    if (from_program(*game, prices_file))
+        return refuse(copy_it_first(*game, prices_file));
     if (!edit.text(prices_file))
         return refuse("The pack has no prices.json, so there are no prices to change.");
     // (The system as the file spells it, where it is there already.)
-    std::string row = "systems/" + name;
+    std::string row = "systems/" + place_part(name);
     if (const auto systems = edit.value(prices_file, "systems"); systems.is_object())
         for (const auto& [key, given] : systems.items())
             if (trade::system_key(key) == trade::system_key(name))
-                row = "systems/" + key;
+                row = "systems/" + place_part(key);
     for (const char* const side : side_names) {
         if (!args.contains(side))
             continue;

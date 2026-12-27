@@ -53,7 +53,7 @@ json shown(const data_field& field) {
     json out{{"at", field.at}, {"value", field.value}, {"there", field.there}};
     if (!field.meaning.empty())
         out["meaning"] = field.meaning;
-    out["kind"] = field.kind;
+    out["kind"] = field.kind + (field.or_null ? " or null" : "");
     if (field.least)
         out["least"] = number(*field.least);
     if (field.most)
@@ -72,20 +72,31 @@ std::optional<std::string> only_read(const std::vector<maker>& makers, const std
     return written_by_a_tool(makers, file, "{}", "{}");
 }
 
-core::result<std::pair<std::string, json>> data_file(studio_session& on, const json& args) {
+/// A data file as a command read it.
+struct read_file {
+    std::string path, text;
+    json doc;
+};
+
+core::result<read_file> data_file(studio_session& on, const json& args) {
     const auto file = args["file"].get<std::string>();
     if (!is_data_file(file) || !data_schema(file))
         return refuse(file + " is not a data file the studio knows. The command data.fields "
                              "without arguments lists the data files, for example "
                              "rules/fight.json.");
     const auto text = text_of(on.pack, file);
-    if (!text)
+    if (!text) {
+        // (The game may have the values all the same.)
+        if (text.error().code == core::errc::not_found)
+            if (const auto game = read_held_game(on.pack); game && from_program(*game, file))
+                return refuse(copy_it_first(*game, file));
         return std::unexpected(text.error());
+    }
     auto doc = parse_json(*text);
     if (!doc)
         return refuse("The studio cannot read " + file + ", because it " + doc.error().message +
                       ".");
-    return std::pair{file, std::move(*doc)};
+    return read_file{file, *text, std::move(*doc)};
 }
 
 result fields(studio_session& on, const std::string&, const json& args) {
@@ -105,25 +116,35 @@ result fields(studio_session& on, const std::string&, const json& args) {
                 one["why"] = "The studio only reads it, because " + *why + ".";
             files.push_back(std::move(one));
         }
-        return json{{"files", files}};
+        json out{{"files", files}};
+        if (const auto game = read_game(on.pack)) {
+            for (const auto& path : game->data().program_files)
+                out["files"].push_back({{"file", path},
+                                        {"from_program", true},
+                                        {"editable", false},
+                                        {"why", copy_it_first(*game, path)}});
+        } else {
+            out["says"] = json::array({game.error().message});
+        }
+        return out;
     }
     const auto read = data_file(on, args);
     if (!read)
         return std::unexpected(read.error());
     const auto under = args.value("at", std::string());
-    auto found = data_fields(read->first, read->second, under);
+    auto found = data_fields(read->path, read->doc, under);
     if (found.empty())
-        return core::fail(core::errc::not_found, read->first + " has no value at '" + under +
+        return core::fail(core::errc::not_found, read->path + " has no value at '" + under +
                                                      "'. Leave out 'at' to list them all.");
     json list = json::array();
     for (auto& one : found) {
         if (list.size() == most_listed)
             break;
-        narrow(on.pack, read->first, one);
+        narrow(on.pack, read->path, one);
         list.push_back(shown(one));
     }
-    json out{{"file", read->first}, {"fields", list}};
-    if (const auto why = only_read(*makers, read->first))
+    json out{{"file", read->path}, {"fields", list}};
+    if (const auto why = only_read(*makers, read->path))
         out["why_not_editable"] = "The studio only reads it, because " + *why + ".";
     if (found.size() > most_listed)
         out["says"] =
@@ -139,21 +160,20 @@ result get(studio_session& on, const std::string&, const json& args) {
     if (!read)
         return std::unexpected(read.error());
     const auto at = args["at"].get<std::string>();
-    auto field = data_field_at(read->first, read->second, at);
+    auto field = data_field_at(read->path, read->doc, at);
     if (field) {
-        narrow(on.pack, read->first, *field);
-        json out{{"file", read->first}};
+        narrow(on.pack, read->path, *field);
+        json out{{"file", read->path}};
         out.update(shown(*field));
         return out;
     }
-    const auto text = text_of(on.pack, read->first);
-    const auto value = text ? json_at(*text, at) : core::result<json>(json(nullptr));
+    const auto value = json_at(read->text, at);
     if (!value)
-        return core::fail(core::errc::not_found, read->first + " has no value at '" + at +
+        return core::fail(core::errc::not_found, read->path + " has no value at '" + at +
                                                      "'. The command data.fields "
                                                      "file=" +
-                                                     read->first + " lists its values.");
-    return json{{"file", read->first}, {"at", at}, {"value", *value}, {"there", true}};
+                                                     read->path + " lists its values.");
+    return json{{"file", read->path}, {"at", at}, {"value", *value}, {"there", true}};
 }
 
 /// What a value may be, in words.
@@ -167,6 +187,8 @@ std::string range_words(const data_field& field) {
     }
     const std::string kind = field.kind == "list" ? "a list" : "a " + field.kind;
     std::string out = field.kind == "true or false" ? "true or false" : kind;
+    if (field.kind == "null")
+        return "null";
     if (field.least && field.most)
         out += (field.kind == "list" ? " of numbers from " : " from ") +
                one_line(number(*field.least)) + " to " + one_line(number(*field.most));
@@ -178,6 +200,8 @@ std::string range_words(const data_field& field) {
 }
 
 bool may_be(const data_field& field, const json& value) {
+    if (value.is_null())
+        return field.or_null || field.kind == "null";
     if (!field.one_of.empty())
         return std::ranges::find(field.one_of, value) != field.one_of.end();
     const auto in_range = [&](const json& one) {
@@ -199,7 +223,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
     const auto read = data_file(on, args);
     if (!read)
         return std::unexpected(read.error());
-    const auto& [file, doc] = *read;
+    const auto& [file, text, doc] = *read;
     const auto at = args["at"].get<std::string>();
     auto field = data_field_at(file, doc, at);
     if (!field)
@@ -212,20 +236,24 @@ result set(studio_session& on, const std::string& command, const json& args) {
     if (file.starts_with("clusters/") && field->at.ends_with("/name"))
         return refuse("The studio does not rename a system, because other files find it by its "
                       "name. Nothing was written.");
-    if (value.is_null() ? field->needed : !may_be(*field, value))
+    // (Null takes a value out of the file, except where the file must have one and it may be null,
+    // as in a list.)
+    const bool taken_out = value.is_null() && !field->needed;
+    if (!taken_out && !may_be(*field, value))
         return refuse(
             "The value at " + field->at + " of " + file + " must be " + range_words(*field) +
             (field->needed
-                 ? "."
+                 ? (field->or_null ? ", or null." : ".")
                  : ", or null, which takes it out of the file" +
                        (field->usual.is_null() ? std::string(".")
                                                : " (it is then " + one_line(field->usual) + ").")));
-    const auto game = read_held_game(on.pack);
+    const auto game = read_game(on.pack);
     if (!game)
-        return refuse("The game cannot read the pack as it is: " + game.error().message);
+        return std::unexpected(game.error());
     data_edit edit(on);
+    edit.made_from(file, text);
     const auto ok =
-        value.is_null() ? edit.remove(file, field->at, true) : edit.set(file, field->at, value);
+        taken_out ? edit.remove(file, field->at, true) : edit.set(file, field->at, value);
     if (!ok)
         return std::unexpected(ok.error());
     return edit.finish(command, args, *game);

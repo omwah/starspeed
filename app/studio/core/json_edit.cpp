@@ -112,20 +112,6 @@ core::result<node> scan(std::string_view text) {
     return scanner(text).value(0);
 }
 
-std::vector<std::string> parts_of(std::string_view at) {
-    std::vector<std::string> out;
-    while (!at.empty()) {
-        const auto slash = at.find('/');
-        const auto part = at.substr(0, slash);
-        if (!part.empty())
-            out.emplace_back(part);
-        if (slash == std::string_view::npos)
-            break;
-        at.remove_prefix(slash + 1);
-    }
-    return out;
-}
-
 /// The index in `list` that `part` names: a number, or the `id` or `name` of one of its objects.
 std::optional<std::size_t> element_of(std::string_view text, const node& list,
                                       const std::string& part) {
@@ -183,7 +169,58 @@ std::optional<std::string> indent_of(std::string_view text, std::size_t at) {
     return std::string(text.substr(from, at - from));
 }
 
+/// How the lines end where `at` is: as the line before it does.
+std::string line_end(std::string_view text, std::size_t at) {
+    const auto end = text.substr(0, at).rfind('\n');
+    return end != std::string_view::npos && end > 0 && text[end - 1] == '\r' ? "\r\n" : "\n";
+}
+
 } // namespace
+
+std::vector<std::string> place_parts(std::string_view at) {
+    std::vector<std::string> out;
+    while (!at.empty()) {
+        const auto slash = at.find('/');
+        const auto part = at.substr(0, slash);
+        std::string key;
+        for (std::size_t i = 0; i < part.size(); ++i) {
+            const char next = part[i] == '~' && i + 1 < part.size() ? part[i + 1] : ' ';
+            if (next == '0' || next == '1') {
+                key += next == '1' ? '/' : '~';
+                ++i;
+            } else {
+                key += part[i];
+            }
+        }
+        if (!key.empty())
+            out.push_back(std::move(key));
+        if (slash == std::string_view::npos)
+            break;
+        at.remove_prefix(slash + 1);
+    }
+    return out;
+}
+
+std::string place_part(std::string_view key) {
+    std::string out;
+    for (std::size_t i = 0; i < key.size(); ++i) {
+        const char next = i + 1 < key.size() ? key[i + 1] : ' ';
+        if (key[i] == '/')
+            out += "~1";
+        else if (key[i] == '~' && (next == '0' || next == '1'))
+            out += "~0";
+        else
+            out += key[i];
+    }
+    return out;
+}
+
+std::string place_of_parts(const std::vector<std::string>& parts, std::size_t count) {
+    std::string out;
+    for (std::size_t i = 0; i < count; ++i)
+        out += (i ? "/" : "") + place_part(parts[i]);
+    return out;
+}
 
 bool nests_too_deep(std::string_view text) {
     int depth = 0;
@@ -237,7 +274,7 @@ core::result<json> json_at(std::string_view text, std::string_view at) {
     const auto root = scan(text);
     if (!root)
         return std::unexpected(root.error());
-    const auto parts = parts_of(at);
+    const auto parts = place_parts(at);
     const node* const found = walk(text, *root, parts, parts.size());
     if (!found)
         return std::unexpected(no_place(at));
@@ -248,7 +285,7 @@ core::result<std::string> json_set(std::string_view text, std::string_view at, c
     const auto root = scan(text);
     if (!root)
         return std::unexpected(root.error());
-    const auto parts = parts_of(at);
+    const auto parts = place_parts(at);
     if (parts.empty())
         return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
     const node* const parent = walk(text, *root, parts, parts.size() - 1);
@@ -273,7 +310,9 @@ core::result<std::string> json_set(std::string_view text, std::string_view at, c
     }
     const auto& before = parent->children.back();
     const auto indent = indent_of(text, before.member);
-    out.insert(before.end, (indent ? ",\n" + *indent : std::string(", ")) + added);
+    out.insert(before.end,
+               (indent ? "," + line_end(text, before.member) + *indent : std::string(", ")) +
+                   added);
     return out;
 }
 
@@ -281,7 +320,7 @@ core::result<std::string> json_remove(std::string_view text, std::string_view at
     const auto root = scan(text);
     if (!root)
         return std::unexpected(root.error());
-    const auto parts = parts_of(at);
+    const auto parts = place_parts(at);
     if (parts.empty())
         return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
     const node* const parent = walk(text, *root, parts, parts.size() - 1);

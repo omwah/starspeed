@@ -17,8 +17,11 @@ class data_edit {
 public:
     explicit data_edit(studio_session& on) : on_(on) {}
 
-    /// The text of the pack's file with the changes made so far; an error where it has none.
+    /// The text of the pack's file with the changes made so far; an error where it has none. The
+    /// file is read once: a change something else makes to it later refuses the edit.
     core::result<std::string> text(const std::string& file) const;
+    /// Takes `text` as what the file held when the command read it.
+    void made_from(const std::string& file, std::string text) { read_[file] = std::move(text); }
     /// The value at a place, or null where there is none.
     nlohmann::ordered_json value(const std::string& file, const std::string& at) const;
 
@@ -46,7 +49,8 @@ private:
         nlohmann::ordered_json was, now;
     };
     studio_session& on_;
-    std::map<std::string, std::string> texts_; ///< the files changed, as they are to be
+    mutable std::map<std::string, std::string> read_; ///< the files, as they were first read
+    std::map<std::string, std::string> texts_;        ///< the files changed, as they are to be
     std::vector<change> changes_;
     std::vector<std::string> says_;
 
@@ -63,6 +67,13 @@ std::string people_words(const held_game& game, int number);
 
 /// The names, with commas between.
 std::string listed(const std::vector<std::string>& names);
+
+/// Whether `value` is a whole number from `least` to `most` (one too large for the program is not).
+bool whole_from(const nlohmann::ordered_json& value, long long least, long long most);
+
+/// Says in the answer `out`, which tells values of `file`, that they are the program's where they
+/// are.
+void tell_source(nlohmann::ordered_json& out, const held_game& game, const std::string& file);
 
 std::string in_small_letters(std::string_view text);
 

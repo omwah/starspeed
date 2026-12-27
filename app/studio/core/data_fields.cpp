@@ -2,6 +2,7 @@
 
 #include "data_schemas.h"
 #include "games/wide/pack/json_kinds.h"
+#include "studio/core/json_edit.h"
 
 #include <algorithm>
 #include <charconv>
@@ -13,18 +14,8 @@ using json = nlohmann::ordered_json;
 
 namespace {
 
-std::vector<std::string> parts_of(std::string_view at) {
-    std::vector<std::string> out;
-    while (!at.empty()) {
-        const auto slash = at.find('/');
-        if (slash != 0)
-            out.emplace_back(at.substr(0, slash));
-        if (slash == std::string_view::npos)
-            break;
-        at.remove_prefix(slash + 1);
-    }
-    return out;
-}
+/// Set in a part of a schema by `plain`: the value may be null too.
+constexpr const char* null_too = "x-or-null";
 
 /// Whether `value` is of the kind the part of a schema asks for (its outermost kind only).
 bool fits(const json& part, const json& value) {
@@ -32,6 +23,12 @@ bool fits(const json& part, const json& value) {
         return part["const"] == value;
     if (part.contains("enum"))
         return std::ranges::find(part["enum"], value) != part["enum"].end();
+    if (part.contains("type") && part["type"].is_array())
+        return std::ranges::any_of(part["type"], [&](const json& type) {
+            json one = part;
+            one["type"] = type;
+            return fits(one, value);
+        });
     const auto type = part.value("type", std::string());
     if (type == "object" && value.is_object() && part.contains("required"))
         return std::ranges::all_of(part["required"], [&](const json& key) {
@@ -44,12 +41,27 @@ bool fits(const json& part, const json& value) {
            (type == "null" && value.is_null());
 }
 
+/// Of several forms (by place in the list), the one `value` has: the first where it is not there,
+/// and where it is null the first that is not null's, as null is told by `null_too`.
+std::size_t form_of(const std::vector<json>& forms, const json* value) {
+    const auto is_null = [](const json& form) { return form.value("type", json()) == "null"; };
+    std::size_t first = 0;
+    while (first + 1 < forms.size() && is_null(forms[first]))
+        ++first;
+    if (value && !value->is_null())
+        for (std::size_t i = 0; i < forms.size(); ++i)
+            if (fits(forms[i], *value))
+                return i;
+    return first;
+}
+
 /// The part of a schema that says what `value` (null: not there) is: a reference followed, and of
-/// several forms the one the value has, with the words of what is around it.
+/// several forms or types the one the value has, with the words of what is around it.
 json plain(const json& root, const json& part, const json* value) {
     json out = part;
     for (int depth = 0; depth < 8; ++depth) {
         json next;
+        bool or_null = out.value(null_too, false);
         if (out.contains("$ref")) {
             const auto name = out["$ref"].get<std::string>();
             const auto slash = name.rfind('/');
@@ -57,15 +69,24 @@ json plain(const json& root, const json& part, const json* value) {
                 !root["$defs"].contains(name.substr(slash + 1)))
                 return out;
             next = root["$defs"][name.substr(slash + 1)];
-        } else if (out.contains("oneOf") || out.contains("anyOf")) {
-            const auto& forms = out.contains("oneOf") ? out["oneOf"] : out["anyOf"];
-            next = forms.at(0);
-            if (value)
+        } else if (out.contains("oneOf") || out.contains("anyOf") ||
+                   (out.contains("type") && out["type"].is_array())) {
+            std::vector<json> forms, seen;
+            if (out.contains("type") && out["type"].is_array()) {
+                for (const auto& type : out["type"]) {
+                    forms.push_back(out);
+                    forms.back()["type"] = type;
+                }
+                seen = forms;
+            } else {
+                forms =
+                    (out.contains("oneOf") ? out["oneOf"] : out["anyOf"]).get<std::vector<json>>();
                 for (const auto& form : forms)
-                    if (fits(plain(root, form, value), *value)) {
-                        next = form;
-                        break;
-                    }
+                    seen.push_back(plain(root, form, value));
+            }
+            for (const auto& form : seen)
+                or_null = or_null || form.value("type", json()) == "null";
+            next = forms[form_of(seen, value)];
         } else {
             return out;
         }
@@ -73,6 +94,8 @@ json plain(const json& root, const json& part, const json* value) {
             if (out.contains(key) && (key == std::string_view("default") || !next.contains(key) ||
                                       !out.contains("$ref")))
                 next[key] = out[key];
+        if (or_null)
+            next[null_too] = true;
         out = std::move(next);
     }
     return out;
@@ -104,7 +127,7 @@ bool simple_list(const json& root, const json& part, const json* value) {
     return type != "object" && type != "array";
 }
 
-data_field described(const json& part, const std::string& at, const json* value,
+data_field described(const json& root, const json& part, const std::string& at, const json* value,
                      const std::string& meaning, bool needed) {
     data_field out;
     out.at = at;
@@ -118,9 +141,9 @@ data_field described(const json& part, const std::string& at, const json* value,
                : type == "object"  ? "object"
                                    : "text";
     // (Of a list, the bounds are those of what is in it.)
-    const json& bounded = type == "array" && part.contains("items") && part["items"].is_object()
-                              ? part["items"]
-                              : part;
+    const json bounded = type == "array" && part.contains("items") && part["items"].is_object()
+                             ? plain(root, part["items"], nullptr)
+                             : part;
     if (bounded.contains("minimum"))
         out.least = bounded["minimum"].get<double>();
     if (bounded.contains("maximum"))
@@ -134,6 +157,7 @@ data_field described(const json& part, const std::string& at, const json* value,
         out.one_of = {part["const"]};
     if (part.contains("default"))
         out.usual = part["default"];
+    out.or_null = part.value(null_too, false) && out.kind != "null";
     out.there = value != nullptr;
     if (value)
         out.value = *value;
@@ -155,7 +179,7 @@ struct walker {
                 const bool asked =
                     part.contains("required") &&
                     std::ranges::find(part["required"], json(key)) != part["required"].end();
-                walk(member, at.empty() ? key : at + "/" + key, held, said, asked,
+                walk(member, (at.empty() ? "" : at + "/") + place_part(key), held, said, asked,
                      held ? 0 : absent + 1);
             };
             if (part.contains("properties") && absent < 2)
@@ -174,7 +198,7 @@ struct walker {
                     walk(part["items"], at + "/" + std::to_string(i), &(*value)[i], said, false, 0);
             return;
         }
-        out.push_back(described(part, at, value, meaning, needed));
+        out.push_back(described(root, part, at, value, meaning, needed));
     }
 };
 
@@ -201,9 +225,8 @@ std::vector<data_field> data_fields(std::string_view path, const json& doc,
         return out;
     walker{*root, out}.walk(*root, "", &doc, "", false, 0);
     if (!under.empty()) {
-        std::string from;
-        for (const auto& part : parts_of(under))
-            from += (from.empty() ? "" : "/") + part;
+        const auto parts = place_parts(under);
+        const std::string from = place_of_parts(parts, parts.size());
         std::erase_if(out, [&](const data_field& one) {
             return one.at != from && !one.at.starts_with(from + "/");
         });
@@ -214,7 +237,7 @@ std::vector<data_field> data_fields(std::string_view path, const json& doc,
 std::optional<data_field> data_field_at(std::string_view path, const json& doc,
                                         std::string_view at) {
     const json* const root = data_schema(path);
-    const auto parts = parts_of(at);
+    const auto parts = place_parts(at);
     if (!root || parts.empty())
         return std::nullopt;
     const json* value = &doc;
@@ -244,7 +267,7 @@ std::optional<data_field> data_field_at(std::string_view path, const json& doc,
             needed = part.contains("required") &&
                      std::ranges::find(part["required"], json(name)) != part["required"].end();
         }
-        joined += (joined.empty() ? "" : "/") + name;
+        joined += (joined.empty() ? "" : "/") + place_part(name);
         meaning = part.value("description", meaning);
         value = held;
         part = plain(*root, next, value);
@@ -252,7 +275,7 @@ std::optional<data_field> data_field_at(std::string_view path, const json& doc,
     const auto type = part.value("type", std::string());
     if (type == "object" || (type == "array" && !simple_list(*root, part, value)))
         return std::nullopt;
-    return described(part, joined, value, meaning, needed);
+    return described(*root, part, joined, value, meaning, needed);
 }
 
 } // namespace starspeed::studio

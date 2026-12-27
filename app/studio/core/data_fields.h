@@ -21,7 +21,8 @@ struct data_field {
     nlohmann::ordered_json usual;               ///< what it is where it is left out; null: not told
     nlohmann::ordered_json value;               ///< null where the file does not give it
     bool there = false;
-    bool needed = false; ///< the file must give it
+    bool needed = false;  ///< the file must give it
+    bool or_null = false; ///< it may be null too, which is a value of its own
 };
 
 /// The schema of the data file `path`, or null where there is none.

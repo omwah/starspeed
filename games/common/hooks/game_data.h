@@ -193,6 +193,8 @@ struct game_data {
     /// The data files of the game's own that were read from the pack itself, by name
     /// (`prices.json`): a module of the program puts its own copy only where the pack has none.
     std::set<std::string, std::less<>> pack_files;
+    /// Those the pack has not, for which the module's own copy stands in.
+    std::set<std::string, std::less<>> program_files;
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

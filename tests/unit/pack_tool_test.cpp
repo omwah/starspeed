@@ -1517,3 +1517,20 @@ TEST(pack_tool, the_data_files_of_a_pack_on_a_module_of_the_program_are_judged) 
         return !p.warning && p.file == "encounters.json";
     })) << all_of(found);
 }
+
+TEST(pack_tool, a_file_the_programs_own_copy_stands_in_for_is_told) {
+    const fs::path pack = starspeed::test_files::temp_root() / "module_stand_in_check";
+    fs::remove_all(pack);
+    fs::copy(source / "games/long_ebb", pack, fs::copy_options::recursive);
+    const char* const words = "the program's own copy of it is used";
+    EXPECT_FALSE(has_warning(check_pack(pack), "prices.json", "(file)", words));
+    fs::remove(pack / "prices.json");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_warning(found, "prices.json", "(file)", words)) << all_of(found);
+    // (With none of them in the pack too.)
+    for (const char* file :
+         {"species.json", "clusters.json", "encounters.json", "talk_prices.json", "game.json"})
+        fs::remove(pack / file);
+    const auto none = check_pack(pack);
+    EXPECT_TRUE(has_warning(none, "species.json", "(file)", words)) << all_of(none);
+}

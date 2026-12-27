@@ -154,7 +154,7 @@ the game loads.
 **A pack that names a module of the program** (`module = "starspeed.long_ebb"`, say) is read the same way: the files it
 has are the game's data. A module may ship a copy of such a file of its own; it stands in only where the pack has no
 file of that name, and the launcher then says so (`the pack has no prices.json, so the program's own copy of that file is
-used`). A file that is there and is wrong always stops the launcher with its name: the module's copy never takes its
+used`), as does `starspeed-pack check`. A file that is there and is wrong always stops the launcher with its name: the module's copy never takes its
 place. So a changed price or a changed chance of an attack takes effect the next time the game is started, with no new
 build of the program.
 

@@ -4,6 +4,7 @@
 
 #include "studio/core/commands.h"
 
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,9 +35,10 @@ struct command {
 core::result<std::string> text_of(const project& pack, const std::string& path);
 
 /// Holds the change of the files of `after` (path, text) as one step of `command`, and says which
-/// files it changed.
+/// files it changed. `made_from` is as `project::stage` takes it.
 core::result<nlohmann::ordered_json> hold(studio_session& on, const std::string& command,
-                                          std::vector<std::pair<std::string, std::string>> after);
+                                          std::vector<std::pair<std::string, std::string>> after,
+                                          const std::map<std::string, std::string>& made_from = {});
 
 /// Adds the commands of timelines (timeline_commands.cpp).
 void add_timeline_commands(std::vector<command>& all);

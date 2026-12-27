@@ -34,6 +34,8 @@ struct held_game {
     std::map<int, content::cluster> clusters;
     /// The files the game asked for while it was read, as paths in small letters.
     std::set<std::string> asked;
+    /// The text of each of the pack's files as it was read, by its path.
+    std::shared_ptr<std::map<std::string, std::string>> texts;
 
     const games::hooks::game_data& data() const { return host->data(); }
     /// What a species is called in the game's files; "nobody" and "the player's people" for 0
@@ -44,12 +46,24 @@ struct held_game {
 };
 
 /// Reads the game of `pack` with the changes held, and with `with` (files by path) in place of
-/// those files.
+/// those files. Refused with `errc::unsupported` where a file the game reads is a link: the program
+/// follows it and the studio does not, so what is judged here would not be what is played.
 core::result<held_game> read_held_game(const project& pack,
                                        const std::map<std::string, std::string>& with = {});
 
-/// What would keep a game saved in `before` from being loaded in `after`, as the program itself
-/// would say it, one line each; empty where such a game loads.
+/// `read_held_game`, with an error a person is to read.
+core::result<held_game> read_game(const project& pack);
+
+/// Whether the game has its values of `file` (`prices.json`) from the program, as the pack has no
+/// such file.
+bool from_program(const held_game& game, const std::string& file);
+
+/// Why the studio cannot change a file the pack has not (see `from_program`), and what to do.
+std::string copy_it_first(const held_game& game, const std::string& file);
+
+/// What would keep a game saved in `before` from being loaded in `after`, one line each: what the
+/// two say of their items, systems, peoples and ship, where a saved game goes on, and what lets an
+/// earlier game be read. Empty where such a game loads.
 std::vector<std::string> what_saves_lack(const held_game& before, const held_game& after);
 
 } // namespace starspeed::studio

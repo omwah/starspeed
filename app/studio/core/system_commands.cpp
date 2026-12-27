@@ -70,15 +70,25 @@ bool has_number(std::string_view text, int number) {
     return false;
 }
 
+/// The systems of other clusters whose pages have the same line, by name: the lines go by a
+/// system's place in its own cluster's list.
+std::vector<std::string> same_line(const held_game& game, const system_place& place) {
+    std::vector<std::string> out;
+    for (const auto& one : systems_of(game))
+        if (one.index == place.index && one.cluster != place.cluster)
+            out.push_back(one.in(game).name);
+    return out;
+}
+
 struct about {
     held_game game;
     system_place place;
 };
 
 core::result<about> read_system(studio_session& on, const json& args) {
-    auto game = read_held_game(on.pack);
+    auto game = read_game(on.pack);
     if (!game)
-        return refuse("The game cannot read the pack as it is: " + game.error().message);
+        return std::unexpected(game.error());
     auto place = system_called(*game, args["system"].get<std::string>());
     if (!place)
         return std::unexpected(place.error());
@@ -86,9 +96,9 @@ core::result<about> read_system(studio_session& on, const json& args) {
 }
 
 result list(studio_session& on, const std::string&, const json&) {
-    const auto game = read_held_game(on.pack);
+    const auto game = read_game(on.pack);
     if (!game)
-        return refuse("The game cannot read the pack as it is: " + game.error().message);
+        return std::unexpected(game.error());
     json out = json::array();
     for (const auto& one : systems_of(*game)) {
         const auto& system = one.in(*game);
@@ -143,7 +153,7 @@ result show(studio_session& on, const std::string&, const json& args) {
     for (const auto& field : game.data().systems.fields) {
         const auto held = system.fields.find(field.name);
         auto one = told(held != system.fields.end() ? json(held->second) : json(nullptr),
-                        place.file, at + "fields/" + field.name, "system.set");
+                        place.file, at + "fields/" + place_part(field.name), "system.set");
         one["least"] = field.least;
         one["most"] = field.most;
         values[field.name] = std::move(one);
@@ -161,6 +171,8 @@ result show(studio_session& on, const std::string&, const json& args) {
     if (const auto second = on.pack.read(second_words_file);
         second && *second && is_system_words_file(second_words_file, **second))
         values["words"]["also_in"] = second_words_file;
+    if (const auto others = same_line(game, place); !others.empty())
+        values["words"]["also_of"] = others;
     out["values"] = std::move(values);
 
     // What is sold and bought there.
@@ -169,6 +181,7 @@ result show(studio_session& on, const std::string&, const json& args) {
     trade["traded"] = game.data().prices.contains(people);
     const auto own = game.data().system_prices.find(games::trade::system_key(system.name));
     trade["own_prices"] = own != game.data().system_prices.end();
+    tell_source(trade, game, "prices.json");
     trade["see"] = "price.show system=" + system.name;
     out["trade"] = std::move(trade);
 
@@ -256,10 +269,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
         core::result<void> ok;
         if (name == "position") {
             if (!value.is_array() || value.size() != 3 ||
-                !std::ranges::all_of(value, [](const json& v) {
-                    return v.is_number_integer() && v.get<long long>() >= -32768 &&
-                           v.get<long long>() <= 32767;
-                }))
+                !std::ranges::all_of(value,
+                                     [](const json& v) { return whole_from(v, -32768, 32767); }))
                 return refuse("The position must be three whole numbers from -32768 to 32767, "
                               "across, down and up on the chart, for example [95, 70, 10].");
             // (Only the numbers that change are written.)
@@ -283,12 +294,11 @@ result set(studio_session& on, const std::string& command, const json& args) {
             if (value.get<bool>() != (system.trailer[byte] != 0))
                 ok = edit.set(place.file, place.at() + "/" + name, value);
         } else if (const auto* const field = layout.field(name)) {
-            if (!value.is_number_integer() || value.get<long long>() < field->least ||
-                value.get<long long>() > field->most)
+            if (!whole_from(value, field->least, field->most))
                 return refuse("The value of " + name + " must be a whole number from " +
                               std::to_string(field->least) + " to " + std::to_string(field->most) +
                               ", as rules/systems.json says.");
-            ok = edit.set(place.file, place.at() + "/fields/" + name, value);
+            ok = edit.set(place.file, place.at() + "/fields/" + place_part(name), value);
             const auto was = system.fields.find(name);
             if (was != system.fields.end())
                 say_old_numbers(edit, system.name, page_line(game, place.index), name, was->second,
@@ -360,8 +370,7 @@ result set_deposits(studio_session& on, const std::string& command, const json& 
         }
         const bool known = layout.declared
                                ? type.is_string() && layout.kind_named(type.get<std::string>()) >= 0
-                               : type.is_number_integer() && type.get<long long>() >= 0 &&
-                                     type.get<long long>() <= 4;
+                               : whole_from(type, 0, 4);
         if (!known)
             return refuse(one_line(type) + " is not a kind of deposit. " + how);
         made.push_back({{"type", type}, {"mined", mined}});
@@ -419,6 +428,10 @@ result set_words(studio_session& on, const std::string& command, const json& arg
             if (ok = edit.set(second_words_file, at, line); !ok)
                 return std::unexpected(ok.error());
     }
+    if (const auto others = same_line(game, place); !others.empty())
+        edit.say("The same line is on the page of " + listed(others) +
+                 " too, because a line goes by the system's place in its cluster's file. The "
+                 "change shows there as well.");
     return edit.finish(command, args, game);
 }
 

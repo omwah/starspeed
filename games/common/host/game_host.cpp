@@ -96,6 +96,7 @@ public:
             return {};
         notices_.push_back("the pack has no " + std::string(file) +
                            ", so the program's own copy of that file is used");
+        data_.program_files.emplace(file);
         return add_data(file, json_text);
     }
 

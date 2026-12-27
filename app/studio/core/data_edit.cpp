@@ -10,30 +10,6 @@ namespace starspeed::studio {
 
 using json = nlohmann::ordered_json;
 
-namespace {
-
-std::vector<std::string> split(std::string_view at) {
-    std::vector<std::string> out;
-    while (!at.empty()) {
-        const auto slash = at.find('/');
-        if (slash != 0)
-            out.emplace_back(at.substr(0, slash));
-        if (slash == std::string_view::npos)
-            break;
-        at.remove_prefix(slash + 1);
-    }
-    return out;
-}
-
-std::string joined(const std::vector<std::string>& parts, std::size_t count) {
-    std::string out;
-    for (std::size_t i = 0; i < count; ++i)
-        out += (i ? "/" : "") + parts[i];
-    return out;
-}
-
-} // namespace
-
 std::string in_small_letters(std::string_view text) {
     std::string out(text);
     for (auto& c : out)
@@ -56,6 +32,23 @@ std::string people_words(const held_game& game, int number) {
     return game.species_name(number);
 }
 
+bool whole_from(const json& value, long long least, long long most) {
+    if (value.is_number_unsigned())
+        return value.get<unsigned long long>() <=
+                   static_cast<unsigned long long>(std::max(most, 0LL)) &&
+               static_cast<long long>(value.get<unsigned long long>()) >= least && most >= 0;
+    return value.is_number_integer() && value.get<long long>() >= least &&
+           value.get<long long>() <= most;
+}
+
+void tell_source(json& out, const held_game& game, const std::string& file) {
+    if (!from_program(game, file))
+        return;
+    out["from_program"] = true;
+    out["note"] = "The pack has no " + file +
+                  ", so these values are those of the program's own copy of that file.";
+}
+
 std::vector<argument> with_data_arguments(std::vector<argument> takes) {
     takes.push_back(
         {"preview", type::flag, false, "true: only tell what would change, and change nothing"});
@@ -68,7 +61,12 @@ std::vector<argument> with_data_arguments(std::vector<argument> takes) {
 core::result<std::string> data_edit::text(const std::string& file) const {
     if (const auto found = texts_.find(file); found != texts_.end())
         return found->second;
-    return text_of(on_.pack, file);
+    if (const auto found = read_.find(file); found != read_.end())
+        return found->second;
+    auto now = text_of(on_.pack, file);
+    if (now)
+        read_.emplace(file, *now);
+    return now;
 }
 
 json data_edit::value(const std::string& file, const std::string& at) const {
@@ -96,9 +94,9 @@ core::result<void> data_edit::set(const std::string& file, const std::string& at
     const auto old = json_at(*now, at);
     if (old && *old == value)
         return {};
-    const auto parts = split(at);
+    const auto parts = place_parts(at);
     for (std::size_t count = 1; count < parts.size(); ++count)
-        if (const auto parent = joined(parts, count); !json_at(*now, parent)) {
+        if (const auto parent = place_of_parts(parts, count); !json_at(*now, parent)) {
             auto made = json_set(*now, parent, json::object());
             if (!made)
                 return core::fail(made.error().code, file + ": " + made.error().message + ".");
@@ -119,11 +117,11 @@ core::result<void> data_edit::remove(const std::string& file, const std::string&
     const auto old = json_at(*now, at);
     if (!old)
         return {};
-    auto parts = split(at);
+    auto parts = place_parts(at);
     auto made = json_remove(*now, at);
     while (made && emptied && parts.size() > 1) {
         parts.pop_back();
-        const auto parent = joined(parts, parts.size());
+        const auto parent = place_of_parts(parts, parts.size());
         const auto left = json_at(*made, parent);
         if (!left || !left->is_object() || !left->empty())
             break;
@@ -143,7 +141,7 @@ void data_edit::say(const std::string& sentence) {
 
 void data_edit::say_who_gets_it(const held_game& before) {
     for (const auto& one : changes_) {
-        const auto parts = split(one.at);
+        const auto parts = place_parts(one.at);
         const auto starts = [&](std::string_view with) { return one.at.starts_with(with); };
         if (one.file.starts_with("clusters/") && parts.size() > 1) {
             const auto name = value(one.file, parts[0] + "/" + parts[1] + "/name");
@@ -188,10 +186,12 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     if (!makers)
         return std::unexpected(makers.error());
     for (const auto& [file, now] : texts_) {
-        const auto was = text_of(on_.pack, file);
-        if (!was)
-            return std::unexpected(was.error());
-        if (const auto why = written_by_a_tool(*makers, file, *was, now))
+        const auto& was = read_.at(file);
+        // (The values the command went by are those the game had as it was read.)
+        if (const auto seen = before.texts->find(file);
+            seen != before.texts->end() && seen->second != was)
+            return refuse(file + " was changed by something else while the command ran.");
+        if (const auto why = written_by_a_tool(*makers, file, was, now))
             return refuse("of " + file + ": " + *why + ".");
     }
     const auto after = read_held_game(on_.pack, texts_);
@@ -201,7 +201,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
             return refuse("the game does not read " + file + ", so the change would do nothing.");
     if (const auto lacks = what_saves_lack(before, *after); !lacks.empty()) {
-        const std::string why = "games saved before it will no longer load (" + listed(lacks) + ")";
+        std::string told_lacks;
+        for (const auto& one : lacks)
+            told_lacks += (told_lacks.empty() ? "" : "; ") + one;
+        const std::string why = "games saved before it will no longer load (" + told_lacks + ")";
         if (!args.value("breaks_saves", false))
             return refuse(why +
                           ". To make it all the same, give breaks_saves=true. An AI agent must "
@@ -233,9 +236,11 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
                 say("ASSETS.toml keeps a checksum of " + file +
                     ", which must be brought up to date.");
     out["says"] = says_;
+    if (!after->host->notices().empty())
+        out["notices"] = after->host->notices();
     if (preview)
         return out;
-    auto held = hold(on_, command, {texts_.begin(), texts_.end()});
+    auto held = hold(on_, command, {texts_.begin(), texts_.end()}, read_);
     if (!held)
         return std::unexpected(held.error());
     out["changed"] = held->at("changed");

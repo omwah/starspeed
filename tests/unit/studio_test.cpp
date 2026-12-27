@@ -119,6 +119,23 @@ TEST(StudioJson, AChangeLeavesTheRestAsItWas) {
     EXPECT_EQ(studio::json_set("{}", "a", 1), "{\"a\": 1}");
 }
 
+TEST(StudioJson, AKeyWithASlashHasAPlace) {
+    const std::string text = "{\"a/b\": {\"c~1\": 1, \"~\": 2}}";
+    EXPECT_EQ(studio::place_part("a/b"), "a~1b");
+    EXPECT_EQ(studio::place_part("c~1"), "c~01");
+    EXPECT_EQ(studio::place_part("~"), "~");
+    EXPECT_EQ(studio::json_at(text, "a~1b/c~01"), json(1));
+    EXPECT_EQ(studio::json_at(text, "a~1b/~"), json(2));
+    EXPECT_EQ(studio::json_set(text, "a~1b/c~01", 3), "{\"a/b\": {\"c~1\": 3, \"~\": 2}}");
+    EXPECT_FALSE(studio::json_at(text, "a/b"));
+}
+
+TEST(StudioJson, AnAddedKeyEndsItsLineAsTheFileDoes) {
+    EXPECT_EQ(studio::json_set("{\r\n  \"a\": 1\r\n}\r\n", "b", 2),
+              "{\r\n  \"a\": 1,\r\n  \"b\": 2\r\n}\r\n");
+    EXPECT_EQ(studio::json_set("{\n  \"a\": 1\n}\n", "b", 2), "{\n  \"a\": 1,\n  \"b\": 2\n}\n");
+}
+
 TEST(StudioJson, WhatCannotBeReadIsRefused) {
     EXPECT_FALSE(studio::parse_json("{\"a\": 1, \"a\": 2}"));
     EXPECT_FALSE(studio::parse_json("{\"a\": 1,}"));

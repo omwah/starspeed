@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -60,8 +61,9 @@ public:
     std::vector<std::string> files() const;
 
     /// Holds a change: each file's `after` is what it is to hold, its `before` is filled in here.
-    /// Refused as said above; then nothing of the change is held.
-    core::result<void> stage(step change);
+    /// Refused as said above; then nothing of the change is held. `made_from` gives, for files of
+    /// it, the text the change was made from: where a file holds another by now, it is refused.
+    core::result<void> stage(step change, const std::map<std::string, std::string>& made_from = {});
 
     bool unsaved() const { return !staged_.empty(); }
 

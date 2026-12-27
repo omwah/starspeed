@@ -25,8 +25,9 @@ using nlohmann::json;
 /// The files of a pack with the changes held.
 class held_source final : public vfs::file_source {
 public:
-    held_source(const project& pack, std::map<std::string, std::string> with)
-        : pack_(pack), with_(std::move(with)) {
+    held_source(const project& pack, std::map<std::string, std::string> with,
+                std::shared_ptr<std::map<std::string, std::string>> texts)
+        : pack_(pack), with_(std::move(with)), texts_(std::move(texts)) {
         for (const auto& path : pack.files())
             files_.emplace(vfs::normalise_path(path), path);
         for (const auto& [path, text] : with_)
@@ -44,6 +45,7 @@ public:
             return std::unexpected(text.error());
         if (!*text)
             return core::fail(core::errc::not_found, "there is no " + path);
+        texts_->emplace(found->second, **text);
         return vfs::bytes((*text)->begin(), (*text)->end());
     }
     std::vector<std::string> list() const override {
@@ -56,6 +58,7 @@ public:
 private:
     const project& pack_;
     std::map<std::string, std::string> with_;
+    std::shared_ptr<std::map<std::string, std::string>> texts_;
     std::map<std::string, std::string> files_; ///< by the path the game asks for
 };
 
@@ -71,6 +74,23 @@ int cluster_number(std::string_view path) {
     return read.ec == std::errc() && read.ptr == digits.data() + digits.size() && number > 0
                ? number
                : -1;
+}
+
+/// The files of the pack that are links to a file, which the program reads and the studio does not.
+std::vector<std::string> linked_files(const std::filesystem::path& dir) {
+    namespace fs = std::filesystem;
+    std::vector<std::string> out;
+    std::error_code error;
+    for (auto it = fs::recursive_directory_iterator(
+             dir, fs::directory_options::skip_permission_denied, error);
+         !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
+        std::error_code ignored;
+        if (it->is_symlink(ignored) && it->is_regular_file(ignored)) {
+            const auto name = it->path().lexically_relative(dir).generic_u8string();
+            out.emplace_back(name.begin(), name.end());
+        }
+    }
+    return out;
 }
 
 } // namespace
@@ -113,12 +133,15 @@ std::vector<int> held_game::legs(int number, int distance) const {
         distance, met ? met->leg_length : games::common::encounter_table{}.leg_length);
 }
 
-core::result<held_game> read_held_game(const project& pack,
-                                       const std::map<std::string, std::string>& with) {
+namespace {
+
+core::result<held_game> read_game_of(const project& pack,
+                                     const std::map<std::string, std::string>& with,
+                                     std::vector<vfs::file_read>& asked) {
     held_game out;
     out.files = std::make_unique<vfs::vfs>();
-    out.files->mount("pack", std::make_unique<held_source>(pack, with));
-    std::vector<vfs::file_read> asked;
+    out.texts = std::make_shared<std::map<std::string, std::string>>();
+    out.files->mount("pack", std::make_unique<held_source>(pack, with, out.texts));
     out.files->log_reads(&asked);
     std::vector<std::string_view> modules;
     for (const auto& module : games::builtin_modules())
@@ -198,12 +221,97 @@ core::result<held_game> read_held_game(const project& pack,
     return out;
 }
 
+} // namespace
+
+core::result<held_game> read_held_game(const project& pack,
+                                       const std::map<std::string, std::string>& with) {
+    std::vector<vfs::file_read> asked;
+    auto out = read_game_of(pack, with, asked);
+    for (const auto& link : linked_files(pack.dir())) {
+        const auto path = vfs::normalise_path(link);
+        if (is_data_file(path) || path.starts_with("dialog/") ||
+            std::ranges::any_of(asked, [&](const auto& one) { return one.path == path; }))
+            return core::fail(core::errc::unsupported,
+                              "The studio cannot judge the pack's game, because " + link +
+                                  " is a link. The game reads the file the link points to, and "
+                                  "the studio follows no links. Put the file itself in the place "
+                                  "of the link, and run the command again.");
+    }
+    return out;
+}
+
+core::result<held_game> read_game(const project& pack) {
+    auto game = read_held_game(pack);
+    if (!game && game.error().code != core::errc::unsupported)
+        return core::fail(core::errc::invalid,
+                          "The game cannot read the pack as it is: " + game.error().message);
+    return game;
+}
+
+bool from_program(const held_game& game, const std::string& file) {
+    return game.data().program_files.contains(file);
+}
+
+std::string copy_it_first(const held_game& game, const std::string& file) {
+    return "The pack has no " + file +
+           ", so the game uses the program's own copy of that file, and the studio changes only "
+           "the pack's files. Copy " +
+           file + " from the game whose module the pack runs on (" + game.host->game_module() +
+           ") into the pack's folder, and run the command again.";
+}
+
 std::vector<std::string> what_saves_lack(const held_game& before, const held_game& after) {
     using namespace games::common;
     json was = without_subsystems(describe_game(before.data(), {}));
     json is = without_subsystems(describe_game(after.data(), {}));
     accept_earlier(was, is, after.data());
-    return description_differences(was, is);
+    auto out = description_differences(was, is);
+    const auto &old = before.data(), &now = after.data();
+
+    // Where a saved game goes on.
+    if (old.saving.declared) {
+        const auto goes_on = [&](const std::string& screen) {
+            return now.saving.declared && now.saving.is_checkpoint(screen);
+        };
+        for (const auto& screen : old.saving.checkpoints)
+            if (!goes_on(screen))
+                out.push_back("rules/saving.json: a game saved at '" + screen +
+                              "' goes on there, and it is no checkpoint any more");
+        // (A room is entered again over the checkpoint it is inside, or over a system's page.)
+        std::set<std::string> under;
+        if (old.saving.allows("room")) {
+            under.insert(old.saving.resume_for("room"));
+            if (old.saving.is_checkpoint("system_view"))
+                under.insert("system_view");
+        }
+        for (const auto& screen : under)
+            if (goes_on(screen) &&
+                (!now.saving.allows("room") ||
+                 (screen != "system_view" && now.saving.resume_for("room") != screen)))
+                out.push_back("rules/saving.json: a game saved in a room goes on in it over '" +
+                              screen + "', and a room is not inside that checkpoint any more");
+    }
+
+    // What lets a game saved before an earlier change of the pack be read.
+    if (old.items && now.items)
+        for (const auto& item : old.items->items()) {
+            const int at = now.items->find(item.id);
+            if (at < 0)
+                continue; // (told above)
+            const auto& is_now = now.items->at(at);
+            if (item.added_later && !is_now.added_later)
+                out.push_back("rules/items.json: a game saved before '" + item.id +
+                              "' was added does not know it, and added_later is not true any more");
+            for (const auto& former : item.formerly)
+                if (std::ranges::find(is_now.formerly, former) == is_now.formerly.end())
+                    out.push_back("rules/items.json: a game saved when '" + item.id +
+                                  "' was named '" + former +
+                                  "' has that name, and formerly does not give it any more");
+        }
+    if (old.ship.complete() && old.ship.refit_saved && now.ship.complete() && !now.ship.refit_saved)
+        out.push_back("rules/ship.json: a game saved with a ship of other sockets is not refitted, "
+                      "as refit_saved_ships is not true any more");
+    return out;
 }
 
 } // namespace starspeed::studio

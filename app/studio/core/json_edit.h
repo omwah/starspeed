@@ -4,15 +4,26 @@
 // its numbers' spelling.
 //
 // A place is a path of parts with `/` between, as `bodies/tug/at` or `/sky/stars`: a key of an
-// object; in a list, an index from 0, or the `id` (else the `name`) of one of its objects.
+// object; in a list, an index from 0, or the `id` (else the `name`) of one of its objects. A `/` in
+// a key is written `~1`, and `~0` stands for a `~` that a `0` or a `1` follows.
 
 #include "core/error.h"
 
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::studio {
+
+/// The parts of a place, each as the key it names.
+std::vector<std::string> place_parts(std::string_view at);
+
+/// A key as a part of a place.
+std::string place_part(std::string_view key);
+
+/// The place the first `count` parts lead to.
+std::string place_of_parts(const std::vector<std::string>& parts, std::size_t count);
 
 /// `value` on one line, with a space after each comma and colon.
 std::string one_line(const nlohmann::ordered_json& value);

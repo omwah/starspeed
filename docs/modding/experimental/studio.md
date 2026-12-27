@@ -80,7 +80,9 @@ video is made with the player's own settings, so that it sounds as the game does
 - A script the studio wrote says so in its first line, with a checksum. Changed by hand, it is only read from then on.
 - A data file is changed by one value at a time, and the whole game is read with the change first. What the game would
   not read is not written.
-- A change after which saved games would no longer load is refused, unless it is given `breaks_saves=true`.
+- A change after which saved games would no longer load is refused, unless it is given `breaks_saves=true`. So is one
+  that takes away a checkpoint, or what lets earlier games be read (`added_later` and `formerly` of an item,
+  `refit_saved_ships`).
 - A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)).
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
@@ -261,6 +263,14 @@ The data files are `species.json`, `clusters.json`, `encounters.json`, `prices.j
 starspeed-studio my-pack data.fields file=rules/fight_world.json
 starspeed-studio my-pack data.set file=rules/fight.json at=gun_speed value=900
 ```
+
+A place is written with `/` between its parts. A `/` in a key itself is written `~1` (and `~0` is a `~` that a `0` or
+a `1` follows), as `data.fields` lists it: `systems/Ash~1gate/change/buys/scrap`.
+
+Where the pack has no such file and the game has the values from the program's own copy of it (see
+[packs](packs.md#the-games-own-data-files)), the answers say `from_program`, and nothing can be changed until the file is
+copied into the pack. A pack in which a file the game reads is a link is not judged, because the studio follows no
+links.
 
 ### Files that a tool writes
 

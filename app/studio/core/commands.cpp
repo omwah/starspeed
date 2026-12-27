@@ -216,7 +216,8 @@ core::result<void> keeps_names(const project& pack, const file_change& file, con
 } // namespace
 
 result hold(studio_session& on, const std::string& command,
-            std::vector<std::pair<std::string, std::string>> after) {
+            std::vector<std::pair<std::string, std::string>> after,
+            const std::map<std::string, std::string>& made_from) {
     step change{command, on.author, {}};
     for (auto& [path, text] : after)
         change.changes.push_back({path, std::nullopt, std::move(text)});
@@ -231,7 +232,7 @@ result hold(studio_session& on, const std::string& command,
         if (*before != file.after)
             changed.push_back(file.path);
     }
-    if (auto ok = on.pack.stage(std::move(change)); !ok)
+    if (auto ok = on.pack.stage(std::move(change), made_from); !ok)
         return std::unexpected(ok.error());
     return json{{"changed", changed}};
 }

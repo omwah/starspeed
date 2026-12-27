@@ -26,13 +26,6 @@ std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
 }
 
-core::result<held_game> read_game(studio_session& on) {
-    auto game = read_held_game(on.pack);
-    if (!game)
-        return refuse("The game cannot read the pack as it is: " + game.error().message);
-    return game;
-}
-
 /// A rule of attack in words.
 std::string rule_words(const attack_rule& rule, const games::hooks::species_layout& layout) {
     std::string chance;
@@ -82,11 +75,25 @@ std::vector<int> clusters_of(const held_game& game) {
     return out;
 }
 
+/// The cluster the argument `cluster` names, one of the pack's.
+core::result<int> cluster_named(const held_game& game, const json& args) {
+    std::vector<std::string> known;
+    for (const int number : clusters_of(game)) {
+        if (whole_from(args["cluster"], number, number))
+            return number;
+        known.push_back(std::to_string(number));
+    }
+    return core::fail(core::errc::not_found, "The pack has no cluster " +
+                                                 one_line(args["cluster"]) +
+                                                 ". Its clusters are: " + listed(known) + ".");
+}
+
 json shown_people(const held_game& game, const games::hooks::species_traits& people) {
     json out{{"people", people.name},
              {"called", people_words(game, people.number)},
              {"number", people.number},
              {"file", species_file}};
+    tell_source(out, game, species_file);
     json attacks = json::object();
     for (const int cluster : clusters_of(game))
         attacks[std::to_string(cluster)] =
@@ -115,7 +122,7 @@ json shown_people(const held_game& game, const games::hooks::species_traits& peo
 }
 
 result show_people(studio_session& on, const std::string&, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     if (!args.contains("people")) {
@@ -139,7 +146,7 @@ result show_people(studio_session& on, const std::string&, const json& args) {
 }
 
 result set_people(studio_session& on, const std::string& command, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     const auto number = people_called(*game, args["people"]);
@@ -149,8 +156,17 @@ result set_people(studio_session& on, const std::string& command, const json& ar
     if (!people)
         return refuse("Nobody and the player are not peoples of species.json, so there is nothing "
                       "to change.");
+    std::optional<int> named;
+    if (args.contains("cluster")) {
+        const auto found = cluster_named(*game, args);
+        if (!found)
+            return std::unexpected(found.error());
+        named = *found;
+    }
     data_edit edit(on);
     const auto place = place_of(edit, *number);
+    if (from_program(*game, species_file))
+        return refuse(copy_it_first(*game, species_file));
     if (!place)
         return refuse("The pack has no species.json with the " + people_words(*game, *number) +
                       " in it, so the studio cannot change them.");
@@ -182,9 +198,7 @@ result set_people(studio_session& on, const std::string& command, const json& ar
                          : ", or values={\"attacks\": {\"what\": \"standing\", "
                            "\"field\": \"" +
                                fields.front() + "\", \"test\": \"at_least\", \"value\": 10}}."));
-            std::vector<int> clusters = clusters_of(*game);
-            if (args.contains("cluster"))
-                clusters = {static_cast<int>(args["cluster"].get<std::int64_t>())};
+            const auto clusters = named ? std::vector<int>{*named} : clusters_of(*game);
             for (const int cluster : clusters)
                 if (ok)
                     ok = edit.set(species_file, *place + "/attacks/" + std::to_string(cluster),
@@ -199,12 +213,11 @@ result set_people(studio_session& on, const std::string& command, const json& ar
             if (value.get<bool>() != is)
                 ok = edit.set(species_file, *place + "/" + name, value);
         } else if (const auto* const field = layout.field(name)) {
-            if (!value.is_number_integer() || value.get<long long>() < field->least ||
-                value.get<long long>() > field->most)
+            if (!whole_from(value, field->least, field->most))
                 return refuse("The value of " + name + " must be a whole number from " +
                               std::to_string(field->least) + " to " + std::to_string(field->most) +
                               ", as rules/species_fields.json says.");
-            ok = edit.set(species_file, *place + "/starting_record/" + name, value);
+            ok = edit.set(species_file, *place + "/starting_record/" + place_part(name), value);
         } else {
             return refuse("The studio changes no value named " + name +
                           " of a people here. The values are: " + takes +
@@ -237,12 +250,13 @@ std::vector<std::string> scripts_with_a_rule(const project& pack) {
 }
 
 result show_journeys(studio_session& on, const std::string&, const json&) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     json clusters = json::array();
     for (const auto& [number, cluster] : game->clusters) {
         json one{{"cluster", number}, {"file", encounters_file}};
+        tell_source(one, *game, encounters_file);
         if (const auto* const table = game->data().encounters_of(number)) {
             if (table->meet_percent > 0)
                 one["meet_percent"] = table->meet_percent;
@@ -303,12 +317,18 @@ result show_journeys(studio_session& on, const std::string&, const json&) {
 }
 
 result set_journeys(studio_session& on, const std::string& command, const json& args) {
-    const auto game = read_game(on);
+    const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
     int cluster = game->clusters.empty() ? 1 : game->clusters.begin()->first;
-    if (args.contains("cluster"))
-        cluster = static_cast<int>(args["cluster"].get<std::int64_t>());
+    if (args.contains("cluster")) {
+        const auto named = cluster_named(*game, args);
+        if (!named)
+            return std::unexpected(named.error());
+        cluster = *named;
+    }
+    if (from_program(*game, encounters_file))
+        return refuse(copy_it_first(*game, encounters_file));
     data_edit edit(on);
     const std::string table = "clusters/" + std::to_string(cluster);
     if (!edit.value(encounters_file, table).is_object())
@@ -337,8 +357,7 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
             std::ranges::find_if(numbers, [&](const number& one) { return name == one.name; });
         core::result<void> ok;
         if (found != numbers.end()) {
-            if (!value.is_number_integer() || value.get<long long>() < found->least ||
-                value.get<long long>() > found->most)
+            if (!whole_from(value, found->least, found->most))
                 return refuse("The value of " + name + " must be a whole number from " +
                               std::to_string(found->least) + " to " + std::to_string(found->most) +
                               ".");

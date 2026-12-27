@@ -515,13 +515,20 @@ core::result<void> judge_data(const project& pack, const step& change) {
 
 } // namespace
 
-core::result<void> project::stage(step change) {
+core::result<void> project::stage(step change,
+                                  const std::map<std::string, std::string>& made_from) {
     for (auto& file : change.changes) {
         if (const auto at = place_of(file.path); !at)
             return std::unexpected(at.error());
         auto before = read(file.path);
         if (!before)
             return std::unexpected(before.error());
+        if (const auto from = made_from.find(file.path);
+            from != made_from.end() && *before != from->second)
+            return core::fail(core::errc::invalid,
+                              "The studio did not change " + file.path +
+                                  ", because it was changed by something else while the command "
+                                  "ran. Nothing was written. Run the command again.");
         file.before = std::move(*before);
     }
     std::erase_if(change.changes, [](const file_change& f) { return f.before == f.after; });
