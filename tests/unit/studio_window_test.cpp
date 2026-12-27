@@ -1579,6 +1579,9 @@ std::int64_t sound_clip(const json& timeline) {
 }
 
 TEST(StudioBrowser, AFileNameThatIsNoTextIsShownAndTheWindowGoesOn) {
+#ifdef _WIN32
+    GTEST_SKIP() << "A file name here is always text: a stray byte is read as a letter of it.";
+#endif
     auto on = small_flying("studio_browser_not_utf8");
     std::error_code error;
     fs::copy_file(on.pack.dir() / "pictures/title.png", on.pack.dir() / "pictures/caf\xe9.png",

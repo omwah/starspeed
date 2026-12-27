@@ -180,6 +180,9 @@ TEST(StudioResources, LookingAtOneKeepsAStarGivenMeanwhile) {
 }
 
 TEST(StudioResources, AFileNameThatIsNoTextIsListedAndNotMarked) {
+#ifdef _WIN32
+    GTEST_SKIP() << "A file name here is always text: a stray byte is read as a letter of it.";
+#endif
     auto on = opened("resources_not_utf8");
     std::error_code error;
     fs::copy_file(on.pack.dir() / "pictures" / "title.png",
