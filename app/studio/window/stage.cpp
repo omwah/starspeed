@@ -15,6 +15,7 @@
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
+#include "games/wide/pack/pack_game.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_set.h"
@@ -27,6 +28,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <random>
 #include <system_error>
@@ -40,10 +42,47 @@ namespace {
 /// The seed `render` draws with (core/preview.cpp).
 constexpr std::uint32_t seed = 1;
 
+/// Puts the pack's scripts, as the project has them, in the folder `into`, and has the game run
+/// them from there: it reads its own scripts from a folder, not through the mounted files, so a
+/// timeline not yet saved would not be seen.
+core::result<void> run_held_scripts(const project& pack, const vfs::vfs& files,
+                                    const fs::path& into, ext::player_mods& mods) {
+    std::error_code error;
+    fs::create_directories(into, error);
+    for (const auto& path : pack.files()) {
+        if (!path.ends_with(".lua"))
+            continue;
+        const auto text = pack.read(path);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            continue;
+        const fs::path file = into / fs::path(std::u8string(path.begin(), path.end()));
+        fs::create_directories(file.parent_path(), error);
+        std::ofstream out(file, std::ios::binary);
+        out << **text;
+        if (!out.flush())
+            return core::fail(core::errc::io, tr("error.no_temporary_folder"));
+    }
+    std::vector<std::string_view> modules;
+    for (const auto& module : games::builtin_modules())
+        if (module.for_packs)
+            modules.push_back(module.id);
+    const auto manifest = games::pack::read_manifest(files, modules);
+    if (!manifest)
+        return std::unexpected(manifest.error());
+    auto script = games::pack::own_script_mod(into, *manifest);
+    if (!script)
+        return std::unexpected(script.error());
+    std::erase_if(mods.mods, [](const ext::found_mod& mod) { return mod.own_script; });
+    return games::pack::add_own_script(mods, std::move(*script));
+}
+
 } // namespace
 
 struct stage::state {
-    fs::path own; ///< a folder for the saved games the game may write, taken away at the end
+    fs::path own; ///< a folder for the saved games the game may write and for the scripts as the
+                  ///< project has them, taken away at the end
     vfs::vfs files;
     std::shared_ptr<games::preferences> preferences;
     std::unique_ptr<games::host::game_host> host;
@@ -219,6 +258,8 @@ core::result<void> stage::state::load(const project& pack, std::shared_ptr<rende
         return std::unexpected(mods.error());
     if (auto ok = policy->mods_found(*mods); !ok)
         return std::unexpected(ok.error());
+    if (auto ok = run_held_scripts(pack, files, own / "scripts", *mods); !ok)
+        return ok;
     if (const auto mounted = ext::mount_player_mods(files, *mods); !mounted)
         return std::unexpected(mounted.error());
     if (const auto ok = policy->mods_mounted(files); !ok)

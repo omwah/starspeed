@@ -407,6 +407,33 @@ TEST(StudioStage, ATimelineIsDrawnAsTheGameDrawsItAndIsHeard) {
     EXPECT_GT(tune, 0);
 }
 
+TEST(StudioStage, AClipNotYetSavedIsPlayed) {
+    auto on = opened(fresh("studio_stage_held_clip"));
+    const auto run = [&](const std::string& command, const json& args) {
+        const auto done = studio::run_command(on, command, args);
+        EXPECT_TRUE(done) << command << ": " << done.error().message;
+    };
+    const auto drawn = [&] {
+        auto stage = studio::stage::open(on.pack, nullptr);
+        EXPECT_TRUE(stage) << stage.error().message;
+        const auto played = (*stage)->play("fly_by", R"({"system": 0})");
+        EXPECT_TRUE(played) << played.error().message;
+        return pixels_at(**stage, 20);
+    };
+    // A scene that is not saved yet is played, and so is a change of one that is.
+    run("timeline.new", {{"scene", "fly_by"}, {"from", "ashgate_hail"}});
+    ASSERT_TRUE(on.pack.unsaved());
+    const auto behind = drawn();
+    run("save", json::object());
+    EXPECT_EQ(drawn(), behind);
+    run("clip.set", {{"scene", "fly_by"}, {"id", 1}, {"values", {{"camera", "both"}}}});
+    ASSERT_TRUE(on.pack.unsaved());
+    const auto both = drawn();
+    EXPECT_NE(both, behind);
+    run("save", json::object());
+    EXPECT_EQ(drawn(), both);
+}
+
 TEST(StudioPanels, AClipIsShownChosenAndDeletedByItsKey) {
     auto on = flying(fresh("studio_panels_clip"));
     panels_alone window(on);
