@@ -5,10 +5,10 @@ starspeed-input 1
 # the raiders: the courier stays in the drive while they run alongside, then the ambush drops it out of warp into the
 # fight, the raiders ahead. The pilot taps the fire key (Return) every 30 ticks, one tap a shot, and the lance, which
 # goes straight ahead, destroys the raiders one by one (a bolt each, about every 110 frames): they hold their stand-off
-# on that line. With the fight won N opens the chart and S sets out again for Gaunt, where the ship comes out of the
+# on that line. With the fight won N opens the chart and Return sets out again for Gaunt, where the ship comes out of the
 # drive into the cockpit (a system of another people is met in the cockpit; the page of a system comes only on arriving
-# at one's own). N opens the chart, H chooses the home base, S sets out for Haven: the same ambush, the same taps, N and
-# S again, and the run ends on Haven's system page.
+# at one's own). N opens the chart, H chooses the home base, Return sets out for Haven: the same ambush, the same taps, N and
+# Return again, and the run ends on Haven's system page.
 # Replay: starspeed --data <pack> --replay <this file>
 seed 3
 intro 0
@@ -100,14 +100,14 @@ intro 0
 2071 up key:return
 2200 down key:n
 2201 up key:n
-2300 down key:s
-2301 up key:s
+2300 down key:return
+2301 up key:return
 3400 down key:n
 3401 up key:n
 3450 down key:h
 3451 up key:h
-3500 down key:s
-3501 up key:s
+3500 down key:return
+3501 up key:return
 4340 down key:return
 4341 up key:return
 4370 down key:return
@@ -190,6 +190,6 @@ intro 0
 5511 up key:return
 5700 down key:n
 5701 up key:n
-5800 down key:s
-5801 up key:s
+5800 down key:return
+5801 up key:return
 6300 end

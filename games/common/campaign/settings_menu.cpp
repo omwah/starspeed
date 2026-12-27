@@ -730,7 +730,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  {},
                  1,
-                 toggle_of("Star map turns by itself",
+                 toggle_of("Star map turns",
                            [](const settings::settings& s) { return s.video.star_map_turns; }),
                  [](settings::settings& s, int value) { s.video.star_map_turns = value != 0; }});
         // (Only a run with a window has pictures to pace. It is the last line, so that the others

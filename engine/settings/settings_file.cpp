@@ -204,6 +204,7 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("video", "cinematic_auto", before.video.cinematic_auto, after.video.cinematic_auto);
     compare("video", "free_camera", before.video.free_camera, after.video.free_camera);
     compare("video", "talks_as_menus", before.video.talks_as_menus, after.video.talks_as_menus);
+    compare("video", "star_map_turns", before.video.star_map_turns, after.video.star_map_turns);
     compare("video", "renderer", renderer_word(before.video.renderer),
             renderer_word(after.video.renderer));
     compare("video", "scaling", scaling_word(before.video.scaling),

@@ -312,7 +312,7 @@ layout](modding/experimental/layouts-chart.md)). The map turns slowly by itself.
 - **Gamepad:** the direction pad chooses, South goes and East leaves. The right stick turns and tips the map, and the
   triggers go nearer and farther away.
 - **Stopping it:** Space, the gamepad's North button or a click on the sign in the corner stops the turning, or starts
-  it, until the map is left. "Star map turns by itself" (Settings, Display; `[video] star_map_turns = false`) says
+  it, until the map is left. "Star map turns" (Settings, Display; `[video] star_map_turns = false`) says
   whether it turns when it opens. A drag or a turning key holds it for a moment.
 - S does not set out here, as it does on the other charts: it tips the map. Over a fight Alt with S or Return is
   still the emergency spindrive.

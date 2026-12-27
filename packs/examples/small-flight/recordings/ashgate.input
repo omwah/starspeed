@@ -2,7 +2,7 @@ starspeed-input 1
 # expect-screen: talk
 # Small Flight: to Ashgate, and the 3D scene there. New game; on the chart Down three times chooses Ashgate and Return
 # sets out. The lane is long: the raiders drop the courier out of warp twice on the way, and each time the pilot taps
-# the fire key (Return) every 30 ticks until they are gone, then N and S go on. As the courier comes out of the drive at
+# the fire key (Return) every 30 ticks until they are gone, then N and Return go on. As the courier comes out of the drive at
 # Ashgate the scene `ashgate_hail` plays in place of the cockpit's showing it (scripts/ashgate.lua): a warden hails it,
 # and the choice comes up with its third answer offered, as a fight has been won. Down and Return take the second
 # answer, "Put me through to the post"; Return goes on from the warden's reply, and as the scene ends the talk with the
@@ -102,8 +102,8 @@ intro 0
 2071 up key:return
 2200 down key:n
 2201 up key:n
-2300 down key:s
-2301 up key:s
+2300 down key:return
+2301 up key:return
 3300 down key:return
 3301 up key:return
 3330 down key:return
@@ -198,8 +198,8 @@ intro 0
 4651 up key:return
 4750 down key:n
 4751 up key:n
-4850 down key:s
-4851 up key:s
+4850 down key:return
+4851 up key:return
 5600 down key:down
 5601 up key:down
 5620 down key:return

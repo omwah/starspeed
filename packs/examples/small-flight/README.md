@@ -67,7 +67,7 @@ ends on, which the test of this pack (`tests/unit/example_pack_test.cpp`) checks
 | `chart.input` | the chart | New game; chooses Gaunt on the map |
 | `fight.input` | the cockpit | sets out for Gaunt, is ambushed, taps the fire key: three bolts, three raiders destroyed |
 | `engine_room.input` | the engine room | the same, but stops firing with a raider still up, then E: a lance emitter the raiders knocked out shows its mark |
-| `flight.input` | a system's page | as `fight.input`, then N and S: the journey goes on to Gaunt, which is met in the cockpit; then back to Haven (N, H, S), the same ambush, and Haven's page |
+| `flight.input` | a system's page | as `fight.input`, then N and Return: the journey goes on to Gaunt, which is met in the cockpit; then back to Haven (N, H, Return), the same ambush, and Haven's page |
 | `ashgate.input` | the talk | sets out for Ashgate, wins the two ambushes on the way; the scene at Ashgate plays, and the second answer, Down and Return, puts the courier through to the wardens, whose talk opens as the scene ends |
 
 A held key does not repeat in a recording: a turn or a shot is one press of the key, so a recording taps. The raiders

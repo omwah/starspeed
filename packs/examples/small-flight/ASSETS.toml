@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "13afa78db388dbfbc0b518ffc036cb6840710eef915bc51c915b1c6a3f169893"
+sha256 = "97dc882caac888cfcab74bd7bcc93885bf8f87043ec71dd2beb0bcf4ef6533ef"
 licence = "CC0-1.0"
 
 [[file]]
@@ -347,7 +347,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/ashgate.input"
 generator = "hand-written"
-sha256 = "cc01bb0230a1fc25d0aa8d11c19bdddc24ae164385257584903fdb8744d4bded"
+sha256 = "d40f487bd8f81083d10a94bb86524582798c5af718d30556c06b5c79e8606536"
 licence = "CC0-1.0"
 
 [[file]]
@@ -377,7 +377,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/flight.input"
 generator = "hand-written"
-sha256 = "edb50361686526f2cae9272c741acc80ed8a8047c2ecaa24635176ceeccfeb44"
+sha256 = "cb8be26edfd3a508e3a7ccbb276009469be94625ebd93ff009a70e03b7766932"
 licence = "CC0-1.0"
 
 [[file]]

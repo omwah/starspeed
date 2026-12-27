@@ -633,16 +633,28 @@ TEST(settings_file, turning_the_hit_effects_off_is_written_into_the_file_and_bac
 }
 
 TEST(settings, the_star_maps_turning_is_on_read_checked_and_written_only_when_off) {
-    settings::settings s;
+    settings s;
     EXPECT_TRUE(s.video.star_map_turns);
     EXPECT_EQ(to_toml(s).find("star_map_turns"), std::string::npos);
     s.video.star_map_turns = false;
     const auto text = to_toml(s);
     EXPECT_NE(text.find("star_map_turns = false"), std::string::npos) << text;
-    const auto back = settings::parse(text, "s.toml");
+    const auto back = parse_settings(text);
     ASSERT_TRUE(back) << back.error().message;
     EXPECT_FALSE(back->video.star_map_turns);
-    const auto bad = settings::parse("[video]\nstar_map_turns = 3\n", "s.toml");
+    // (And into a player's own file, which keeps what else it says.)
+    const std::string own = "[video]\nscale = 4\n";
+    const auto before = parse_settings(own);
+    ASSERT_TRUE(before) << before.error().message;
+    auto changed = *before;
+    changed.video.star_map_turns = false;
+    const auto made = edit_settings(own, *before, changed);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto again = parse_settings(*made);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_FALSE(again->video.star_map_turns) << *made;
+    EXPECT_EQ(again->video.scale, 4);
+    const auto bad = parse_settings("[video]\nstar_map_turns = \"yes\"\n");
     ASSERT_FALSE(bad);
     EXPECT_NE(bad.error().message.find("star_map_turns"), std::string::npos) << bad.error().message;
 }

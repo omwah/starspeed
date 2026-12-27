@@ -21,6 +21,14 @@ TEST(pad_button_name, every_gamepad_button_bound_by_default_is_one_the_platform_
     for (int n = 0; n < 32; ++n)
         if (const auto name = platform::pad_button_name(n); !name.empty())
             produced.insert(platform::make_code("pad", name));
+    // (And the pushes of the right stick and the triggers.)
+    platform::axis_pushes held;
+    std::vector<input::input_event> pushes;
+    for (const int axis : {2, 3, 4, 5})
+        for (const int value : {-32768, 32767})
+            platform::axis_events(held, axis, value, pushes);
+    for (const auto& e : pushes)
+        produced.insert(e.code);
     EXPECT_EQ(platform::make_code("pad", platform::pad_button_name(0)), "pad:south");
     const auto defaults = games::ui::default_bindings();
     int bound = 0;
@@ -169,7 +177,7 @@ TEST(axis_events,
         platform::axis_events(held, axis, value, out);
         std::string said;
         for (const auto& e : out)
-            said += (e.down ? "+" : "-") + e.code + " ";
+            said += (e.pressed ? "+" : "-") + e.code + " ";
         return said;
     };
     EXPECT_EQ(push(2, -9000), "");

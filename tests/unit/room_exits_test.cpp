@@ -1335,7 +1335,7 @@ TEST(room_exits, settings_have_the_star_maps_line_and_keys_only_in_a_game_whose_
                 keys->items(), [&](const auto& item) { return item.label.starts_with(start); });
         };
         EXPECT_TRUE(names("Turn left"));
-        EXPECT_TRUE(names("Stop or start"));
+        EXPECT_TRUE(names("Stop/start"));
         EXPECT_FALSE(names("Spindrive")) << "the other charts' keys";
     }
     const auto saves = test_files::temp_root() / "room_exits_no_star_map";
