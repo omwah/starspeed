@@ -80,7 +80,8 @@ if(TARGET starspeed::platform)
               window/camera_path.cpp window/camera_view.cpp window/light_view.cpp
               window/particle_view.cpp window/path_model.cpp
               window/video_panel.cpp window/resource_panel.cpp
-              window/layout_view.cpp window/layout_panel.cpp)
+              window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
+              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

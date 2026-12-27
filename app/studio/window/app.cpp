@@ -6,6 +6,7 @@
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 
 #include <algorithm>
@@ -160,6 +161,14 @@ void app::open_encounter(const std::string& name, const std::string& select) {
     encounters_->open(name);
     if (!select.empty())
         encounters_->select(select);
+}
+
+void app::open_system(const std::string& name) {
+    leave_scene();
+    space_ = workspace::system;
+    if (!systems_)
+        systems_ = std::make_unique<system_view>(*this, on_, renderer_);
+    systems_->open(name);
 }
 
 void app::room_changed() {
@@ -317,6 +326,8 @@ void app::changed() {
             talk_->reload();
         else if (space_ == workspace::encounter)
             encounters_->open({});
+        else if (space_ == workspace::system)
+            systems_->open({});
         else
             room_->open({});
         return;
@@ -361,6 +372,8 @@ void app::reload() {
     on_.encounters.reset(); // (the species' scripts may have changed)
     if (encounters_)
         encounters_->forget_layout();
+    if (systems_)
+        systems_->forget_layout();
     changed();
 }
 
@@ -634,6 +647,8 @@ void app::frame() {
         room_->frame();
     } else if (space_ == workspace::encounter) {
         encounters_->frame();
+    } else if (space_ == workspace::system) {
+        systems_->frame();
     } else {
         if (scene_stale_)
             changed();

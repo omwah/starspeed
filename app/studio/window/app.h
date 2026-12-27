@@ -36,11 +36,12 @@ inline constexpr double ticks_a_second = 70.0;
 
 class talk_view;
 class encounter_view;
+class system_view;
 class resource_panel;
 class particle_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk, room, encounter };
+enum class workspace { scene, talk, room, encounter, system };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -171,6 +172,8 @@ public:
     std::shared_ptr<render::gpu_surface> gpu() const { return gpu_; }
     /// The Encounter view (null: not opened yet).
     encounter_view* encounters() { return encounters_.get(); }
+    /// The Systems view (null: not opened yet).
+    system_view* systems() { return systems_.get(); }
     /// The Room view (null: not opened yet).
     room_view* rooms() { return room_.get(); }
     /// The browser of everything the pack has.
@@ -199,11 +202,14 @@ public:
     /// Turns to the Room workspace, with the room `name` (empty: the pack's first) and the thing
     /// `select` of it.
     void open_room(const std::string& name, const std::string& select = {});
-    /// After a change to a room, or to an encounter.
+    /// After a change to a room, an encounter or a star system.
     void room_changed();
     /// Turns to the Encounter workspace, with the encounter `name` (empty: the pack's first) and
     /// `select` of it (`player`, `ship:<number>`).
     void open_encounter(const std::string& name, const std::string& select = {});
+    /// Turns to the Systems workspace, with the star system that files call `name` (empty: the one
+    /// it showed, else the pack's first).
+    void open_system(const std::string& name);
 
     // ---- the interface's size ---------------------------------------------------------------
     /// The size the window starts at: the style is at `percent` already, `display` is the size of
@@ -395,6 +401,7 @@ private:
     video_panel video_;
     std::unique_ptr<room_view> room_;
     std::unique_ptr<encounter_view> encounters_;
+    std::unique_ptr<system_view> systems_;
     texture picture_;
     std::unique_ptr<resource_panel> resources_;
     std::unique_ptr<particle_view> particles_;
@@ -435,7 +442,7 @@ private:
     std::filesystem::path size_kept_in_;
     std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
-    std::array<ImGuiID, 4> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
+    std::array<ImGuiID, 5> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };
 
 } // namespace starspeed::studio

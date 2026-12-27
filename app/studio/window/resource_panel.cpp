@@ -7,6 +7,7 @@
 #include "studio/window/encounter_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
 #include "wide/formats/png_read.h"
@@ -222,6 +223,8 @@ std::string resource_panel::shown_here() const {
         return "conversation:" + app_.talk_->name();
     case workspace::room:
         return "room:" + (app_.room_ ? app_.room_->room() : std::string());
+    case workspace::system:
+        return "system:" + (app_.systems_ ? app_.systems_->system() : std::string());
     case workspace::encounter:
         break;
     }
@@ -230,7 +233,8 @@ std::string resource_panel::shown_here() const {
 
 std::string resource_panel::window_name(workspace which) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
-    constexpr const char* ids[] = {"Browser", "Browser talk", "Browser room", "Browser encounter"};
+    constexpr const char* ids[] = {"Browser", "Browser talk", "Browser room", "Browser encounter",
+                                   "Browser system"};
     return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
 }
 
@@ -723,8 +727,8 @@ void resource_panel::open(const std::string& id) {
     } else if (one.kind == "encounter") {
         app_.open_encounter(one.name);
     } else if (one.kind == "system") {
-        app_.open_encounter({});
-        app_.encounters_->open_system(one.name);
+        // (By what files call it, which stays its own through a new name.)
+        app_.open_system(one.name);
     } else {
         choose(id);
         app_.say(tr("assets.no_editor", {tr("assets.one." + one.kind)}));

@@ -4,6 +4,7 @@
 #include "studio/window/encounter_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 
 #include <algorithm>
@@ -143,13 +144,16 @@ void app::menu_and_transport() {
                             space_ == workspace::encounter) &&
             space_ != workspace::encounter)
             open_encounter({});
+        if (ImGui::MenuItem(tr("workspace.system").c_str(), nullptr, space_ == workspace::system) &&
+            space_ != workspace::system)
+            open_system({});
         std::string where = pack_name_;
         if (space_ == workspace::talk && !talk_->chosen().empty())
             where += "   dialog/" + talk_->chosen();
         else if (space_ == workspace::room && !room_->room().empty())
             where += "   rooms/" + room_->room();
-        else if (space_ == workspace::encounter && !encounters_->system().empty())
-            where += "   " + encounters_->system();
+        else if (space_ == workspace::system && !systems_->shown_name().empty())
+            where += "   " + systems_->shown_name();
         else if (space_ == workspace::encounter && !encounters_->encounter().empty())
             where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
@@ -364,11 +368,11 @@ std::string app::why_not_played() const {
             return tr("play.no_room");
         break;
     case workspace::encounter:
-        if (!encounters_->system().empty())
-            return tr("play.a_system");
         if (encounters_->encounter().empty())
             return tr("play.no_encounter");
         break;
+    case workspace::system:
+        return tr("play.a_system");
     default:
         if (scene_.empty())
             return tr("play.no_scene");
@@ -381,10 +385,11 @@ void app::hint_bar() {
     std::string hint = hint_;
     std::replace(hint.begin(), hint.end(), '\n', ' ');
     if (hint.empty())
-        hint = tr(space_ == workspace::talk   ? "talk.hint.start"
-                  : space_ == workspace::room ? "rooms.hint"
-                  : space_ == workspace::encounter
-                      ? (encounters_->system().empty() ? "encounter.hint" : "layout.system_hint")
+        hint = tr(space_ == workspace::talk        ? "talk.hint.start"
+                  : space_ == workspace::room      ? "rooms.hint"
+                  : space_ == workspace::encounter ? "encounter.hint"
+                  : space_ == workspace::system
+                      ? (systems_->showing_bodies() ? "layout.system_hint" : "systems.hint")
                       : "hint.start");
     std::string command = last_command_;
     if (command.size() > 90)
@@ -462,7 +467,7 @@ namespace {
 
 /// The dockspaces' names, in the order of `workspace`.
 constexpr const char* dock_names[] = {"dock_scene_2", "dock_talk_2", "dock_room_2",
-                                      "dock_encounter_2"};
+                                      "dock_encounter_2", "dock_system_2"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -498,7 +503,8 @@ void app::dock() {
     ImGui::PopStyleVar();
     // (In the order of `workspace`.)
     const ImGuiID spaces[] = {ImGui::GetID(dock_names[0]), ImGui::GetID(dock_names[1]),
-                              ImGui::GetID(dock_names[2]), ImGui::GetID(dock_names[3])};
+                              ImGui::GetID(dock_names[2]), ImGui::GetID(dock_names[3]),
+                              ImGui::GetID(dock_names[4])};
     std::ranges::copy(spaces, dock_spaces_.begin());
     const ImGuiID space = spaces[static_cast<int>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
@@ -518,6 +524,8 @@ void app::dock() {
             room_view::arrange(space, size);
         else if (space_ == workspace::encounter)
             encounter_view::arrange(space, size);
+        else if (space_ == workspace::system)
+            system_view::arrange(space, size);
         else
             arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);

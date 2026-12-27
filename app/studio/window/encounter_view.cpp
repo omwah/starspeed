@@ -1,6 +1,7 @@
 #include "studio/window/encounter_view.h"
 
 #include "studio/window/app.h"
+#include "studio/window/body_panel.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
@@ -111,8 +112,9 @@ bool number(const char* label, int& value, json& held, int low, int high, float 
 
 encounter_view::encounter_view(app& owner, studio_session& on, SDL_Renderer* renderer)
     : owner_(owner), on_(on), renderer_(renderer),
-      layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())) {
-    layout_->set_bodies(listed_bodies(*this));
+      layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())),
+      bodies_(std::make_unique<body_panel>(owner, *layout_, "encounter", [this] { read(); })) {
+    layout_->set_bodies(listed_bodies(*bodies_));
 }
 
 encounter_view::~encounter_view() {
@@ -126,19 +128,13 @@ void encounter_view::open(const std::string& name) {
     if (const auto list = owner_.run("pack.list", {{"kind", "encounters"}}, false))
         for (const auto& one : list->value("encounters", json::array()))
             names_.push_back(one.get<std::string>());
-    if (!name.empty() && !system_.empty()) {
-        system_.clear();
-        body_.clear();
-        layout_->lock(true);
-        layout_->fit();
-    }
     std::string wanted = !name.empty() ? name : name_;
     if (std::ranges::find(names_, wanted) == names_.end() && name.empty())
         wanted = names_.empty() ? std::string() : names_.front();
     if (wanted != name_) {
         name_ = wanted;
         chosen_ = the_encounter;
-        body_.clear();
+        bodies_->choose({});
         layout_->lock(true);
         layout_->fit();
         draw_picture_ = true;
@@ -170,9 +166,12 @@ void encounter_view::read() {
     layout_->cancel();
     editable_ = false;
     picture_old_ = picture_ != nullptr;
-    read_bodies();
-    layout_->fix_ships(!system_.empty());
-    if (name_.empty() || !system_.empty())
+    // (What is wrong with the encounter is told by itself.)
+    const std::string said = owner_.hint();
+    bodies_->about(name_.empty() ? json() : json{{"encounter", name_}});
+    if (!bodies_->read() && !name_.empty())
+        owner_.say(said);
+    if (name_.empty())
         return;
     const auto made = owner_.run("encounter.show", {{"name", name_}}, false);
     if (!made) {
@@ -290,7 +289,7 @@ void encounter_view::add_ship(int x, int y) {
 }
 
 void encounter_view::try_it() {
-    if (name_.empty() || !system_.empty())
+    if (name_.empty())
         return;
     if (on_.pack.unsaved()) {
         owner_.tell(tr("encounter.save_first"));
@@ -336,7 +335,7 @@ void encounter_view::frame() {
 void encounter_view::list_panel() {
     ImGui::Begin(panel("encounters").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     for (const auto& one : names_)
-        if (ImGui::Selectable(one.c_str(), system_.empty() && one == name_))
+        if (ImGui::Selectable(one.c_str(), one == name_))
             open(one);
     if (names_.empty())
         dim(tr("encounter.none"));
@@ -348,7 +347,7 @@ void encounter_view::list_panel() {
     ImGui::BeginDisabled(new_name_.empty() || systems.empty());
     if (ImGui::Button(tr("encounter.make").c_str(), ImVec2(-1, 0))) {
         const auto name = new_name_;
-        const auto at = doc_.value("at", system_.empty() ? systems[0]["name"] : json(system_));
+        const auto at = doc_.value("at", systems[0]["name"]);
         if (owner_.run("encounter.new", {{"name", name}, {"at", at}})) {
             owner_.room_changed();
             new_name_.clear();
@@ -372,13 +371,6 @@ void encounter_view::list_panel() {
             }
         }
         ImGui::EndDisabled();
-    }
-    // The star systems' own layouts.
-    heading(tr("layout.systems"));
-    for (const auto& one : options_.value("systems", json::array())) {
-        const auto system = one["name"].get<std::string>();
-        if (ImGui::Selectable((system + "##system").c_str(), system == system_))
-            open_system(system);
     }
     ImGui::End();
 }
@@ -444,19 +436,6 @@ void encounter_view::inspector_panel() {
         ImGui::End();
         return;
     }
-    if (!system_.empty()) {
-        ImGui::TextUnformatted(system_.c_str());
-        dim(tr("layout.system_words"));
-        const json file = bodies_.is_object() ? bodies_.value("layout", json()) : json();
-        if (file.is_object() && !file.value("editable", true))
-            coloured(colour::amber,
-                     tr("layout.system_by_hand", {file.value("file", std::string())}));
-        body_rows();
-        ImGui::Separator();
-        body_inspector();
-        ImGui::End();
-        return;
-    }
     if (info_.is_null()) {
         ImGui::End();
         return;
@@ -465,23 +444,23 @@ void encounter_view::inspector_panel() {
         coloured(colour::amber,
                  tr(info_["owner"] == "changed by hand" ? "encounter.changed_by_hand"
                                                         : "encounter.written_by_hand"));
-    const bool body = !body_.empty();
+    const bool body = !bodies_->chosen().empty();
     if (ImGui::Selectable(name_.c_str(), !body && chosen_ == the_encounter))
-        chosen_ = the_encounter, body_.clear();
+        chosen_ = the_encounter, bodies_->choose({});
     if (ImGui::Selectable(tr("encounter.your_ship").c_str(), !body && chosen_ == the_player))
-        chosen_ = the_player, body_.clear();
+        chosen_ = the_player, bodies_->choose({});
     for (std::size_t i = 0; i < ships(); ++i) {
         const auto& ship = doc_["ships"][i];
         const std::string words = std::to_string(i + 1) + "  " +
                                   ship.value("species", std::string()) + " " +
                                   ship.value("kind", std::string());
         if (ImGui::Selectable(words.c_str(), !body && chosen_ == static_cast<int>(i + 1)))
-            chosen_ = static_cast<int>(i + 1), body_.clear();
+            chosen_ = static_cast<int>(i + 1), bodies_->choose({});
     }
-    body_rows();
+    bodies_->rows();
     ImGui::Separator();
-    if (!body_.empty()) {
-        body_inspector();
+    if (!bodies_->chosen().empty()) {
+        bodies_->inspector();
         ImGui::End();
         return;
     }
@@ -806,22 +785,6 @@ void encounter_view::encounter_inspector() {
 
 void encounter_view::happens_panel() {
     ImGui::Begin(panel("happens").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
-    if (!system_.empty()) {
-        const json found =
-            bodies_.is_object() ? bodies_.value("problems", json::array()) : json::array();
-        if (!found.empty())
-            heading(tr("encounter.problems"));
-        for (const auto& one : found) {
-            const bool warning = one["warning"].get<bool>();
-            coloured(warning ? colour::amber : colour::bad,
-                     tr(warning ? "encounter.warning" : "encounter.wrong",
-                        {one["place"].get<std::string>(), one["what"].get<std::string>()}));
-        }
-        heading(tr("layout.stays_behind"));
-        dim(tr("layout.stays_behind_words"));
-        ImGui::End();
-        return;
-    }
     if (info_.is_null()) {
         ImGui::End();
         return;

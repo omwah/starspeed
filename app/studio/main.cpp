@@ -55,6 +55,7 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
     "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
     "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
+    "       starspeed-studio [options] <pack dir> window system=NAME\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
@@ -165,6 +166,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.room = value;
         else if (key == "encounter")
             options.encounter = value;
+        else if (key == "system")
+            options.system = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")

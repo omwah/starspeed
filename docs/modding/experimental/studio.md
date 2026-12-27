@@ -5,7 +5,7 @@ New to it? [The guide](studio-guide.md) makes a first scene and a first encounte
 The editor of packs' scenes. It works on a pack's own files and has no format of its own. What there is of it so far
 is its core and its command line: it looks at a pack, changes the set files of 3D scenes and rooms, edits conversations, takes a change
 back, copies a 3D scene, checks the pack and draws a moment of a scene or a room to a picture. It edits encounters too. It has a first window for
-3D scenes, conversations, rooms and encounters, described [below](#the-window).
+3D scenes, conversations, rooms, encounters and star systems, described [below](#the-window).
 
 ```
 starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
@@ -630,22 +630,23 @@ starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
 starspeed-studio [options] my-pack window talk=NAME [state=NAME]
 starspeed-studio [options] my-pack window room=NAME [select=ID]
 starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
+starspeed-studio [options] my-pack window system=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms and encounters, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters and star systems, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
 
-- Type to search (`room:bridge` finds the room and not its pictures), choose one kind, or choose **Used here** (what the scene, conversation, room or encounter shown
+- Type to search (`room:bridge` finds the room and not its pictures), choose one kind, or choose **Used here** (what the scene, conversation, room, encounter or system shown
   uses), **Starred** or **Recent**. **Large pictures** shows a grid. The small pictures are drawn by the game, a few at a
   time while nothing else is going on, and are kept beside the undo histories, not in the pack.
 - A click shows a thing in the Inspector: its picture, its files and what uses it. A model turns (drag it, and use the
   wheel to come nearer), a sprite, a scene and a movement play, and a sound or a tune is heard. **Back**, or a click in
   another panel, brings back what the Inspector had.
-- A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter or
-  a star system in Encounter. The other kinds have no such screen yet.
+- A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter in
+  Encounter, a star system in Systems. The other kinds have no such screen yet.
 - Drag a sound, a tune, a movement, a model or particles onto the Playlist of a timeline scene. The rows that can take it light up
   and a line shows the beat. A movement goes on the row of the ship it moves, and
   particles on the row of a body with an emitter of them. Let go on the hull of the body chosen, or on the picture of a
@@ -718,21 +719,45 @@ view to the other.
   above (or the grid) to place one more.
 - The sun and worlds are shown with how far they are from your ship, at a map's edge when they are off it; **Show sun
   and worlds** draws the map to take them in. **Lock sun and worlds** is ticked, so that placing ships cannot disturb
-  them; opening another encounter or system ticks it again. Unticked, they can be dragged: in an encounter that moves
+  them; opening another encounter ticks it again. Unticked, they can be dragged: in an encounter that moves
   them only while it lasts. On the flat maps and in the 3D view each stands at its
   [place](system-bodies.md), and the picture draws it that way from the middle.
 - Choose the sun or a world in the inspector's list (or take hold of it) to type its distance from the middle, its
   degrees round from ahead (to the right is above 0) and its degrees above level, for what is too far off to drag
   finely. **Put it back** takes the move away.
 
-Under **Star systems**, at the left, each system's own layout has the same views, with your ship where ships arrive: what
-you move there is kept in `bodies/` and holds in every flight at that system. A layout written by hand is only shown.
+Where the sun and worlds stand in every flight at a system is changed in the Systems workspace, with the same views.
 
 The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
 you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
 game) starts the game on the encounter, once it is saved. The [body commands](#where-a-systems-bodies-stand) do what
 the views do with the sun and worlds.
+
+**Systems** (at the top) shows the pack's star systems. Choose one in the list at the left, on the chart, or with the
+arrow keys while the chart has them. Every change is one step of the undo, and **What changed**, below, names its files with
+the old and the new value and says whether games already begun take it. The [system](#star-systems) and price commands do the same.
+
+- **Chart** shows the cluster from above, and under it from the side, which gives each system's height. The numbers on
+  the lines are the legs of the journeys from the system chosen. Drag a system to move it: the numbers follow, and those
+  that change are marked. Drag it in the side view to raise or lower it. Shift with the arrow keys, Page Up
+  and Page Down moves it by 1, as one change once Shift is let go. The wheel comes nearer, right-drag slides, and
+  **Show all** comes back. Days and fuel are not shown: the pack's scripts and the ship decide them.
+- **Goods** has every item, with what each people charge and pay, and first what is charged and paid at the system
+  chosen. Click a price to change it above the table. A people's price holds at every system they hold, which are named
+  there. A price at one system is as elsewhere, more or less than elsewhere by a number, or a price of its own (0: not
+  traded there), and is marked `*`. The arrow keys go from price to price, `+` and `-` change one by 1, Enter types one,
+  and Delete ends the trade, or takes away what is the system's own.
+- **Sun and worlds** has the layout views of the Encounter workspace, with your ship where ships arrive: what you move
+  there is kept in `bodies/` and holds in every flight at that system. A layout written by hand is only shown.
+- The inspector has the system's name, place, holder and kind, what a new game begins with, the game's own facts, its
+  deposits and the line on its page; then the encounters that happen there (a click opens one), its docking places, its
+  picture and its journeys.
+- **A new system**, under the list: type a name, choose one it is to look like, and click the chart where it is to be.
+- A new name leaves what files call the system as it is. The words that still say the old name are listed below.
+- **See what mentions it**, at the end of the inspector, lists every place in the pack that names the system or gives
+  its number, and has the button that takes it out of new games. The button waits until nothing names the system. Where only numbers are
+  left, tick that you have read those lines. A system taken out stays in the list, with **Bring it back**.
 
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
@@ -757,8 +782,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 
 `window shot=FILE.png` draws the window once into a picture with none shown (also `select=camera:ID`,
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
-`talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, and with
-`encounter=NAME [select=ship:N]` the Encounter workspace.
+`talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
+`encounter=NAME [select=ship:N]` the Encounter workspace, and with `system=NAME` the Systems workspace.
 
 ### Words
 

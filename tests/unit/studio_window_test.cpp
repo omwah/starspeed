@@ -10,6 +10,7 @@
 #include "studio/core/run_program.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
+#include "studio/window/body_panel.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/particle_picture.h"
@@ -19,6 +20,7 @@
 #include "studio/window/room_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
@@ -237,7 +239,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles)\\.[a-z_]+"
+        "particles|systems|goods)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -253,12 +255,18 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const auto kind : studio::resource_kinds)
         for (const char* key : {"assets.one.", "assets.many."})
             EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
-    for (const char* panel : {"browser", "contents", "preview", "inspector", "playlist", "talks",
-                              "graph", "words", "call", "line", "things", "room", "room_inspector"})
+    for (const char* panel :
+         {"browser",        "contents",       "preview",         "inspector",
+          "playlist",       "talks",          "graph",           "words",
+          "call",           "line",           "things",          "room",
+          "room_inspector", "systems",        "chart",           "goods",
+          "system_bodies",  "system_changes", "system_mentions", "system_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
     EXPECT_TRUE(studio::has_words("clip.particles"));
+    for (const char* fact : {"surveyed", "visited", "taken"})
+        EXPECT_TRUE(studio::has_words(std::string("systems.begins.") + fact)) << fact;
 }
 
 TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
@@ -1444,6 +1452,13 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
             window.panels->open_encounter({});
             settle(window);
             EXPECT_EQ(cut_off(), "") << "encounter";
+            window.panels->open_system({});
+            for (const auto tab : {studio::system_view::tab::chart, studio::system_view::tab::goods,
+                                   studio::system_view::tab::bodies}) {
+                window.panels->systems()->show(tab);
+                settle(window);
+                EXPECT_EQ(cut_off(), "") << "systems, tab " << static_cast<int>(tab);
+            }
         }
     }
 }
@@ -1678,7 +1693,7 @@ TEST(StudioBrowser, OneClickShowsAResourceAndTwoOpenItInItsWorkspace) {
         {"conversation:warden", studio::workspace::talk},
         {"room:bridge", studio::workspace::room},
         {"encounter:last_copies", studio::workspace::encounter},
-        {"system:Margin", studio::workspace::encounter},
+        {"system:Margin", studio::workspace::system},
         {"scene:home_with_loan", studio::workspace::scene}};
     for (const auto& [id, where] : opened_in) {
         SCOPED_TRACE(id);
@@ -1707,7 +1722,7 @@ TEST(StudioBrowser, OneClickShowsAResourceAndTwoOpenItInItsWorkspace) {
         settle(window);
     }
     EXPECT_EQ(window.panels->scene_shown(), "home_with_loan");
-    EXPECT_EQ(window.panels->encounters()->system(), "Margin");
+    EXPECT_EQ(window.panels->systems()->system(), "Margin");
     EXPECT_FALSE(on.pack.unsaved());
 }
 
@@ -2583,36 +2598,38 @@ TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
 TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     auto on = laid_out("studio_layout_bodies");
     panels_alone window(on);
-    window.panels->open_encounter("layout");
-    window.frame();
-    window.frame();
-    auto& shown = *window.panels->encounters();
-    auto& view = shown.layout();
-    view.set_mode(studio::layout_view::mode::maps);
-    window.frame();
-    const auto world = [&] {
-        for (const auto& one : shown.body_list()["bodies"])
+    const auto world_of = [](studio::body_panel& bodies) {
+        for (const auto& one : bodies.list()["bodies"])
             if (one["id"] == "sys.world")
                 return one;
         return nlohmann::ordered_json();
     };
-    ASSERT_EQ(world()["from"], "scenery");
+    const auto drag_world = [&](studio::layout_view& view) {
+        view.lock(false);
+        window.frame();
+        const auto at = view.handle(grip::body, 0, true);
+        ASSERT_TRUE(at);
+        window.drag(*at, ImVec2(at->x + 30, at->y));
+        window.frame();
+    };
+    window.panels->open_encounter("layout");
+    window.frame();
+    window.frame();
+    auto& shown = *window.panels->encounters();
+    shown.layout().set_mode(studio::layout_view::mode::maps);
+    window.frame();
+    ASSERT_EQ(world_of(shown.bodies())["from"], "scenery");
     // (The scenery's world is off a map that shows the ships: it is brought among them first.)
     std::string why;
-    ASSERT_TRUE(shown.move_body("sys.world", {1000, 7000, 0}, why)) << why;
+    ASSERT_TRUE(shown.bodies().move("sys.world", {1000, 7000, 0}, why)) << why;
     shown.read();
     window.frame();
     window.frame();
-    const auto drag_world = [&] {
-        view.lock(false);
-        const ImVec2 at = held(window, grip::body, 0, true);
-        window.drag(at, ImVec2(at.x + 30, at.y));
-        window.frame();
-    };
-    drag_world();
-    EXPECT_EQ(world()["from"], "encounter");
-    EXPECT_GT(world()["place"][0], 1000);
-    EXPECT_EQ(laid(on)["bodies"]["sys.world"]["place"], world()["place"]);
+    drag_world(shown.layout());
+    const auto kept = world_of(shown.bodies());
+    EXPECT_EQ(kept["from"], "encounter");
+    EXPECT_GT(kept["place"][0], 1000);
+    EXPECT_EQ(laid(on)["bodies"]["sys.world"]["place"], kept["place"]);
 
     // Its pull is set apart from its place.
     const auto set = studio::run_command(
@@ -2621,25 +2638,38 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     ASSERT_TRUE(set) << set.error().message;
     EXPECT_TRUE(laid(on)["bodies"]["sys.world"].contains("place"));
 
-    // The system's own layout: the same views, locked again.
-    shown.open_system("Harbour");
-    window.frame();
-    window.frame();
+    // The system's own layout, in the Systems workspace: views of its own, locked as they open.
+    window.panels->open_system("Harbour");
+    auto& systems = *window.panels->systems();
+    systems.show(studio::system_view::tab::bodies);
+    settle(window);
+    auto& view = systems.layout();
+    view.set_mode(studio::layout_view::mode::maps);
+    settle(window);
     EXPECT_TRUE(view.locked());
-    EXPECT_EQ(shown.system(), "Harbour");
-    ASSERT_EQ(world()["from"], "scenery");
-    ASSERT_TRUE(shown.move_body("sys.world", {-9000, 30000, -2000}, why)) << why;
-    shown.read();
-    window.frame();
-    EXPECT_EQ(world()["from"], "layout");
-    ASSERT_NE(view.scene(), nullptr);
-    EXPECT_EQ(view.scene()->trouble(), "");
-    drag_world();
-    EXPECT_NE(world()["place"], (nlohmann::ordered_json{-9000, 30000, -2000}));
+    EXPECT_TRUE(systems.showing_bodies());
+    ASSERT_EQ(world_of(systems.bodies())["from"], "scenery");
+    ASSERT_TRUE(systems.bodies().move("sys.world", {-9000, 30000, -2000}, why)) << why;
+    systems.read();
+    settle(window);
+    EXPECT_EQ(world_of(systems.bodies())["from"], "layout");
+    drag_world(view);
+    const auto dragged = world_of(systems.bodies());
+    EXPECT_EQ(dragged["from"], "layout");
+    EXPECT_NE(dragged["place"], (nlohmann::ordered_json{-9000, 30000, -2000}));
+    // (One undo takes back the drag alone, and the panel shows it.)
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(world_of(systems.bodies())["place"], (nlohmann::ordered_json{-9000, 30000, -2000}));
+
+    // Another system's are locked again, and the encounter still shows its own.
+    view.lock(false);
+    systems.open("Margin");
+    settle(window);
+    EXPECT_TRUE(view.locked());
     window.panels->open_encounter("layout");
     window.frame();
-    EXPECT_EQ(shown.system(), "");
-    EXPECT_TRUE(view.locked());
+    EXPECT_EQ(world_of(shown.bodies())["place"], kept["place"]);
 }
 
 /// Pictures of the layout, saved where STARSPEED_STUDIO_STILLS names a folder.
@@ -2671,12 +2701,13 @@ TEST(StudioLayout, IsPicturedForApproval) {
     window.click(440, 141); // (the upper map's button that shows the sun and worlds)
     window.save(out / "3d_7_sun_and_worlds.png");
     view.set_mode(studio::layout_view::mode::both);
-    auto& shown = *window.panels->encounters();
-    shown.open_system("Harbour");
-    view.lock(false);
-    shown.select_body("sys.world");
-    window.frame();
-    window.frame();
+    window.panels->open_system("Harbour");
+    auto& shown = *window.panels->systems();
+    shown.show(studio::system_view::tab::bodies);
+    settle(window);
+    shown.layout().lock(false);
+    shown.bodies().choose("sys.world");
+    settle(window);
     window.save(out / "3d_9_a_systems_layout.png");
 }
 
@@ -2689,4 +2720,307 @@ TEST(StudioLayout, IsPicturedSideBySideForApproval) {
     window.paint();
     window.panels->open_encounter("layout", "ship:3");
     window.save(fs::path(into) / "3d_8_side_by_side.png");
+}
+
+// ---- the Systems workspace ----------------------------------------------------------------------
+
+using system_tab = studio::system_view::tab;
+
+/// What a command answers, which must not refuse.
+json answer(studio::studio_session& on, const std::string& command,
+            const json& args = json::object()) {
+    const auto done = studio::run_command(on, command, args);
+    EXPECT_TRUE(done) << command << ": " << done.error().message;
+    return done ? *done : json();
+}
+
+json position_of(studio::studio_session& on, const std::string& system) {
+    return answer(on, "system.show", {{"system", system}})["values"]["position"]["value"];
+}
+
+/// Presses `key` alone, or with Shift held.
+void type_key(panels_alone& window, ImGuiKey key) {
+    ImGui::GetIO().AddKeyEvent(key, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(key, false);
+    window.frame();
+}
+
+ImVec2 on_the_chart(panels_alone& window, const std::string& system, bool side = false) {
+    settle(window);
+    const auto at = window.panels->systems()->chart_place(system, side);
+    EXPECT_TRUE(at) << system << " is not on the chart";
+    return at.value_or(ImVec2(0, 0));
+}
+
+TEST(StudioSystemsWindow, ASystemIsDraggedOnTheChartAndTheSideViewGivesItsHeight) {
+    auto on = laid_out("studio_systems_drag");
+    panels_alone window(on);
+    window.panels->open_system("Harbour");
+    const json was = position_of(on, "Margin");
+    const auto at = on_the_chart(window, "Margin");
+    window.rest();
+    window.click(at.x, at.y);
+    EXPECT_EQ(window.panels->systems()->system(), "Margin");
+    EXPECT_EQ(position_of(on, "Margin"), was) << "a click alone moved it";
+
+    window.drag(at, ImVec2(at.x + 40, at.y + 25));
+    const json moved = position_of(on, "Margin");
+    EXPECT_GT(moved[0], was[0]);
+    EXPECT_GT(moved[1], was[1]);
+    EXPECT_EQ(moved[2], was[2]);
+    const auto now = on_the_chart(window, "Margin");
+    EXPECT_NEAR(now.x, at.x + 40, 4);
+    EXPECT_NEAR(now.y, at.y + 25, 4);
+
+    const auto side = on_the_chart(window, "Margin", true);
+    window.drag(side, ImVec2(side.x + 30, side.y - 20));
+    const json raised = position_of(on, "Margin");
+    EXPECT_EQ(raised[0], moved[0]);
+    EXPECT_EQ(raised[1], moved[1]);
+    EXPECT_GT(raised[2], moved[2]);
+
+    // Each was one step.
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Margin"), moved);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Margin"), was);
+    EXPECT_NEAR(on_the_chart(window, "Margin").x, at.x, 1);
+}
+
+TEST(StudioSystemsWindow, TheArrowKeysChooseASystemAndWithShiftMoveItAsOneChange) {
+    auto on = laid_out("studio_systems_keys");
+    panels_alone window(on);
+    window.panels->open_system("Harbour");
+    auto& shown = *window.panels->systems();
+    const auto at = on_the_chart(window, "Harbour");
+    window.rest();
+    window.click(at.x, at.y);
+    std::set<std::string> reached;
+    for (const auto key : {ImGuiKey_RightArrow, ImGuiKey_DownArrow, ImGuiKey_LeftArrow,
+                           ImGuiKey_UpArrow, ImGuiKey_RightArrow, ImGuiKey_RightArrow}) {
+        type_key(window, key);
+        reached.insert(shown.system());
+    }
+    EXPECT_GT(reached.size(), 2u);
+    EXPECT_FALSE(answer(on, "system.show", {{"system", "Harbour"}}).empty());
+
+    shown.open("Margin");
+    settle(window);
+    const json was = position_of(on, "Margin");
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_UpArrow);
+    type_key(window, ImGuiKey_PageUp);
+    EXPECT_EQ(position_of(on, "Margin"), was) << "it moved before Shift was let go";
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    EXPECT_EQ(shown.system(), "Margin");
+    EXPECT_EQ(position_of(on, "Margin"),
+              (json{was[0].get<int>() + 2, was[1].get<int>() - 1, was[2].get<int>() + 1}));
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Margin"), was);
+}
+
+/// The price of `item` that is charged at `system`, and what its people charge elsewhere.
+std::pair<json, json> charged(studio::studio_session& on, const std::string& system,
+                              const std::string& item) {
+    const json found = answer(on, "price.show", {{"system", system}});
+    for (const auto& one : found["prices"])
+        if (one["item"] == item)
+            return {one["sells"]["here"], one["sells"]["people"]};
+    return {};
+}
+
+TEST(StudioSystemsWindow, APriceIsChangedForAPeopleOrAtOneSystemAlone) {
+    auto on = laid_out("studio_systems_goods");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_system("Margin");
+    auto& shown = *window.panels->systems();
+    shown.show(system_tab::goods);
+    settle(window);
+    ASSERT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(6), json(6)));
+    const auto press_price = [&](const std::string& people) {
+        const auto at = shown.price_place(people, "fore_screen", true);
+        ASSERT_TRUE(at);
+        window.rest();
+        window.click(at->x, at->y);
+    };
+    // At Margin alone: 1 more than elsewhere, which follows what the people charge.
+    press_price("");
+    type_key(window, ImGuiKey_KeypadAdd);
+    settle(window);
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(7), json(6)));
+    EXPECT_EQ(charged(on, "Lectern", "fore_screen"), std::pair(json(6), json(6)));
+    press_price("vellid");
+    type_key(window, ImGuiKey_KeypadAdd);
+    type_key(window, ImGuiKey_KeypadAdd);
+    settle(window);
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(9), json(8)));
+    EXPECT_EQ(charged(on, "Lectern", "fore_screen"), std::pair(json(8), json(8)));
+    // Delete takes away what is Margin's own.
+    press_price("");
+    type_key(window, ImGuiKey_Delete);
+    settle(window);
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(8), json(8)));
+    for (int i = 0; i < 4; ++i) {
+        window.panels->undo();
+        settle(window);
+    }
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(6), json(6)));
+    // Enter types a price.
+    press_price("vellid");
+    type_key(window, ImGuiKey_Enter);
+    settle(window);
+    ASSERT_TRUE(ImGui::GetIO().WantTextInput);
+    press(window, ImGuiKey_A);
+    ImGui::GetIO().AddInputCharactersUTF8("11");
+    window.frame();
+    type_key(window, ImGuiKey_Enter);
+    settle(window);
+    EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(11), json(11)));
+}
+
+TEST(StudioSystemsWindow, ASystemIsAddedNamedAnewTakenOutAndBroughtBack) {
+    auto on = laid_out("studio_systems_add");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_system("Harbour");
+    auto& shown = *window.panels->systems();
+    const auto margin = on_the_chart(window, "Margin");
+    const auto listed = answer(on, "system.list")["systems"].size();
+    window.rest();
+    shown.place_new("Ebbgate", "Lectern");
+    settle(window);
+    window.click(margin.x + 60, margin.y + 40);
+    settle(window);
+    EXPECT_EQ(shown.system(), "Ebbgate");
+    ASSERT_EQ(answer(on, "system.list")["systems"].size(), listed + 1);
+    const auto put = on_the_chart(window, "Ebbgate");
+    EXPECT_NEAR(put.x, margin.x + 60, 4);
+    EXPECT_NEAR(put.y, margin.y + 40, 4);
+
+    // Another name: what files call it stays.
+    const auto form = studio::panel("system_inspector");
+    const auto* const inspector = ImGui::FindWindowByName(form.c_str());
+    ASSERT_NE(inspector, nullptr);
+    ImGuiID field = inspector->ID;
+    for (const char* part : {"1/Ebbgate", "Name", "##v"})
+        field = ImHashStr(part, 0, field);
+    ImGui::ActivateItemByID(field);
+    settle(window);
+    ASSERT_TRUE(ImGui::GetIO().WantTextInput);
+    press(window, ImGuiKey_A);
+    ImGui::GetIO().AddInputCharactersUTF8("Sluice");
+    window.frame();
+    type_key(window, ImGuiKey_Enter);
+    settle(window);
+    EXPECT_EQ(shown.system(), "Ebbgate");
+    EXPECT_EQ(shown.shown_name(), "Sluice");
+
+    // A script gives its number: it is taken out only once someone has read that line.
+    const auto scenes = on.pack.dir() / "scripts/scenes.lua";
+    const auto script = bytes_of(scenes);
+    std::ofstream(scenes, std::ios::binary)
+        << script << "\nlocal function there() return ss.system() == " << listed << " end\n";
+    shown.ask_removal();
+    settle(window);
+    const auto lines = studio::panel("system_mentions");
+    const std::string take = studio::tr("systems.take_it_out", {"Sluice"});
+    const auto retired = [&] {
+        return answer(on, "system.show", {{"system", "Ebbgate"}}).contains("retired");
+    };
+    press_button(window, lines, take.c_str());
+    settle(window);
+    EXPECT_FALSE(retired());
+    press_button(window, lines, studio::tr("systems.numbers_checked", {"Sluice"}).c_str());
+    press_button(window, lines, take.c_str());
+    settle(window);
+    EXPECT_TRUE(retired()) << window.panels->hint();
+    EXPECT_EQ(shown.shown_name(), "Sluice");
+    press_button(window, form, studio::tr("systems.restore").c_str(), "1/Ebbgate");
+    settle(window);
+    EXPECT_FALSE(retired());
+    // One undo for each: brought back, taken out, renamed, added.
+    for (int i = 0; i < 4; ++i)
+        window.panels->undo();
+    settle(window);
+    EXPECT_EQ(answer(on, "system.list")["systems"].size(), listed);
+}
+
+TEST(StudioSystemsWindow, TheGameIsNotStartedFromASystemAndTheButtonSaysWhy) {
+    auto on = laid_out("studio_systems_play");
+    panels_alone window(on);
+    window.panels->open_system("Margin");
+    settle(window);
+    EXPECT_EQ(window.panels->why_not_played(), studio::tr("play.a_system"));
+    window.panels->show_talk("orrow");
+    settle(window);
+    EXPECT_NE(window.panels->why_not_played(), studio::tr("play.a_system"));
+}
+
+/// Pictures of the Systems workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioSystemsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_systems_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_system("Margin");
+    auto& shown = *window.panels->systems();
+    settle(window);
+    window.save(out / "1_chart_and_form.png");
+    ImGuiIO& io = ImGui::GetIO();
+    const auto at = on_the_chart(window, "Margin");
+    window.rest();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        io.AddMousePosEvent(at.x + static_cast<float>(i) * 11, at.y + static_cast<float>(i) * 8);
+        window.frame();
+    }
+    window.save(out / "2_a_system_being_dragged.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    window.save(out / "3_what_the_move_changed.png");
+    shown.place_new("Ebbgate", "Lectern");
+    settle(window);
+    io.AddMousePosEvent(at.x + 60, at.y - 60);
+    window.frame();
+    window.save(out / "4_placing_a_new_system.png");
+    window.click(at.x + 60, at.y - 60);
+    settle(window);
+    window.save(out / "5_the_new_system.png");
+    shown.open("Lowwater");
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "6_what_mentions_a_system.png");
+    shown.open("Margin");
+    shown.show(system_tab::goods);
+    settle(window);
+    const auto price = shown.price_place("", "fore_screen", true);
+    ASSERT_TRUE(price);
+    window.rest();
+    window.click(price->x, price->y);
+    type_key(window, ImGuiKey_KeypadAdd);
+    settle(window);
+    window.save(out / "7_goods_a_price_at_one_system.png");
+    const auto people = shown.price_place("vellid", "fore_screen", true);
+    ASSERT_TRUE(people);
+    window.rest();
+    window.click(people->x, people->y);
+    window.save(out / "8_goods_a_peoples_price.png");
+    shown.show(system_tab::bodies);
+    settle(window);
+    shown.bodies().choose("sys.world");
+    shown.layout().lock(false);
+    shown.layout().set_mode(studio::layout_view::mode::both);
+    window.save(out / "9_sun_and_worlds.png");
 }
