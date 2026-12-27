@@ -75,6 +75,12 @@ const world::entry* world::at_slot(int slot) const {
     return const_cast<world*>(this)->at_slot(slot);
 }
 
+const std::string& world::model_of(int slot) const {
+    static const std::string none;
+    const auto* const e = at_slot(slot);
+    return e ? e->model : none;
+}
+
 core::result<int> world::add(const body_record& b, const model_finder& find, std::int64_t now) {
     if (ids_.contains(b.id))
         return core::fail(core::errc::invalid, "there is a body \"" + b.id + "\" already");
@@ -97,6 +103,7 @@ core::result<int> world::add(const body_record& b, const model_finder& find, std
                               " bodies already (a technical ceiling)");
     entry e;
     e.id = b.id;
+    e.model = b.set + ":" + b.entry;
     e.kind = b.kind;
     const std::int32_t radius = static_cast<std::int32_t>(b.radius ? *b.radius : model->radius);
     if (hulls_)

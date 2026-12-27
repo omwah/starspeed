@@ -61,6 +61,12 @@ public:
     /// own command buffer.
     void record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, int width, int height,
                       const render::rect& scissor, std::span<const render::gpu_draw> draws) const;
+    /// Records the shadow maps of the sun that `draws` are lit by, in passes of their own:
+    /// before the render pass that `record_draws` draws them in. (Nothing where none of them is lit
+    /// by a sun, or the maps hold that sun's already in `cmd`.) Where the device cannot draw
+    /// shadow maps the draws are drawn lit by the same way, without them.
+    void record_shadows(SDL_GPUCommandBuffer* cmd,
+                        std::span<const render::gpu_draw> draws) const;
 
 private:
     struct mesh_buffers {
@@ -87,8 +93,24 @@ private:
     /// device goes on.
     static core::error refused(const char* what);
     void release_layer();
+    /// Makes the pipelines of the faces lit by a sun; where one cannot be had, none is kept and
+    /// no shadows are drawn.
+    void make_sunlit();
+    void release_sunlit();
 
     SDL_GPUDevice* device_ = nullptr;
+    SDL_GPUGraphicsPipeline* sunlit_ = nullptr; ///< the three of `pipeline_` for a face in the sun
+    SDL_GPUGraphicsPipeline* sunlit_kept_ = nullptr;
+    SDL_GPUGraphicsPipeline* sunlit_mirrored_ = nullptr;
+    SDL_GPUGraphicsPipeline* shadow_ = nullptr; ///< a mesh drawn into a shadow map
+    SDL_GPUSampler* shadow_sampler_ = nullptr;
+    SDL_GPUTextureFormat shadow_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+    /// The shadow maps, of `shadow_size_` pixels each way, made when first drawn, and which
+    /// sun's they hold in which command buffer.
+    mutable SDL_GPUTexture* shadow_maps_[render::sun_maps] = {};
+    mutable int shadow_size_ = 0;
+    mutable std::uint64_t shadows_of_ = 0;
+    mutable SDL_GPUCommandBuffer* shadows_in_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_kept_ = nullptr;     ///< `gpu_draw::cull` of 1
     SDL_GPUGraphicsPipeline* pipeline_mirrored_ = nullptr; ///< and of -1

@@ -72,6 +72,10 @@ struct wide_view_assets {
 
     /// The catalogue a body of `model` is drawn from (null where the table has none there).
     const formats::model_catalog* catalog_of(std::uint16_t model) const;
+    /// Where the view has a sun (`view3d::sun`): how much of it reaches a thing seen, 0 to 1, or
+    /// none where the thing keeps its own light. Asked of the ships and of the scenery's second
+    /// body; never of a world or a sun. Empty: every thing keeps its own light.
+    std::function<std::optional<float>(const seen_wide&)> sunlit;
 };
 
 /// What the view of an eye holds in a frame: the things in view (farthest first), the beams, and a
@@ -169,6 +173,9 @@ public:
     const std::vector<seen_wide>& drawn_things() const { return drawn_things_; }
 
 private:
+    /// Marks `drawn` as lit by the view's sun where the assets say `item` is.
+    void light_by_sun(const seen_wide& item, present::draw_object& drawn) const;
+
     present::model_painter* painter_;
     cockpit_compositor* compositor_;
     wide_view_assets assets_;

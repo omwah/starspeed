@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Lighting",
     "description":
-        "A pack's content/lighting.json: the pack asks for lighting, and says how strong it is. {} is the usual look. Nothing is drawn by it yet. A pack with the file needs format = 8 in its game.toml. Experimental.",
+        "A pack's content/lighting.json: the pack asks for lighting, and says how strong it is. {} is the usual look. A pack with the file needs format = 8 in its game.toml. Experimental.",
     "type": "object",
     "additionalProperties": false,
     "properties": {
@@ -11,6 +11,8 @@
         "lamps": {"description": "The light of lamps, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "shine": {"description": "How much smooth surfaces catch the light, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "particles": {"description": "How many particles there are, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
-        "shadow_edge": {"description": "How soft the edges of shadows are, per cent.", "type": "integer", "minimum": 0, "maximum": 200}
+        "shadow_edge": {"description": "How soft the edges of shadows are, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "sun_from": {"description": "The way to the sun where the system shows none, as three whole numbers along the world's axes (x right, y ahead, z up), not all zero.", "type": "array", "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
+        "own_light": {"description": "Models, each as <set>:<mesh>, that keep their own light: the sun neither lights them nor has them throw shadows. For a world or a sun that stands in a scene as a body.", "type": "array", "items": {"type": "string", "pattern": "^[^:]+:.+$"}}
     }
 }

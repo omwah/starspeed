@@ -150,6 +150,7 @@ public:
             check_encounters();
             check_body_layouts();
             check_lighting_format();
+            check_own_light();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1025,6 +1026,31 @@ private:
         return static_cast<double>(body.radius) * static_cast<double>(units) /
                    static_cast<double>(radius) >
                static_cast<double>(1LL << 40);
+    }
+
+    /// The models a pack's lighting keeps in their own light are models of the game's.
+    void check_own_light() {
+        const auto lighting = game_content().lighting();
+        if (!lighting)
+            return;
+        const auto& c = game_content();
+        games::scene3d::model_table models(games::scene3d::model_table::source{
+            [&c](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
+                return c.has_models(name) ? c.model_set(name) : nullptr;
+            },
+            [&c](std::string_view name) { return c.mesh_names(name); }});
+        for (const auto& name : lighting->own_light) {
+            const auto colon = name.find(':');
+            const std::string set = name.substr(0, colon), entry = name.substr(colon + 1);
+            const std::string file(games::supply::lighting_path);
+            if (!c.has_models(set))
+                add(file, "own_light",
+                    "'" + name + "' names the set '" + set + "', which the game has not (models/" +
+                        set + ".json, or a fleet of its species). Name a model as <set>:<mesh>, "
+                              "for example ships:far_world.");
+            else if (const auto found = models.find(set, entry); !found)
+                add(file, "own_light", "'" + name + "': " + found.error().message);
+        }
     }
 
     /// A pack that asks for lighting says the format that brought it.

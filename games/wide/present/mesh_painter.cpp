@@ -10,6 +10,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -1398,6 +1399,7 @@ public:
         target_ = target;
         samples_.assign(samples_of(target), {});
         detail_.begin();
+        sunlit_.clear();
     }
 
     void draw(const draw_object& object) override {
@@ -1422,12 +1424,22 @@ public:
                 triangles += model->parts[p].indices.size() / 3;
             }
         core::count_body(parts, triangles);
+        std::optional<std::size_t> body;
+        // (A lit view only: an object given no light of its own to be drawn by stays so.)
+        if (view_.sun && view_.shaded && object.sunlit && !model->ball && model->box &&
+            !samples_.empty() &&
+            samples_.front().placed.back().second.light != std::array<float, 3>{}) {
+            body = sunlit_.size();
+            sunlit_.push_back(sunlit_of(*model, *kept, object,
+                                        samples_.front().placed.back().second));
+        }
         for (auto& sample : samples_)
-            add_draws(*model, *kept, sample.placed.back().second, sample);
+            add_draws(*model, *kept, sample.placed.back().second, sample, body);
     }
 
     void end() override {
         const auto cut = window_pixels(view_, target_);
+        light_by_sun();
         for (std::size_t s = 0; target_.rgba && s < samples_.size(); ++s) {
             auto& sample = samples_[s];
             if (sample.placed.empty())
@@ -1466,6 +1478,7 @@ public:
                     return drawn.has_value();
                 });
         samples_.clear();
+        sunlit_.clear();
         target_ = {};
     }
 
@@ -1490,11 +1503,198 @@ private:
         std::vector<render::gpu_draw> draws;
         std::vector<render::gpu_glow> glows; ///< for the layer's pass, where there is a layer
         placed_meshes placed;
+        /// The draws the sun lights, each with its body in `sunlit_`.
+        std::vector<std::pair<std::size_t, std::size_t>> in_sun;
     };
+
+    /// A body the sun lights, placed as the maps take it: `turn`'s row r is the model's axis r
+    /// times its size, in the axes places are given in, and `from` the model's origin from the
+    /// eye.
+    struct sunlit_body {
+        std::array<std::array<double, 3>, 3> turn{};
+        std::array<double, 3> from{};
+        double size = 1;
+        std::array<float, 3> lo{}, hi{}; ///< the model's box
+        std::vector<int> meshes;
+        float share = 1;
+        bool on_screen = false;
+    };
+
+    sunlit_body sunlit_of(const mesh_model& model, const kept_model& kept,
+                          const draw_object& object, const mesh_placement& place) const {
+        sunlit_body out;
+        const auto o =
+            object.real_orientation ? *object.real_orientation : real_of(object.orientation);
+        out.size = static_cast<double>(object.size);
+        for (std::size_t r = 0; r < 3; ++r)
+            for (std::size_t c = 0; c < 3; ++c)
+                out.turn[r][c] = o[r][c] * out.size;
+        out.from = {object.x + static_cast<double>(object.part[0]),
+                    object.y + static_cast<double>(object.part[1]),
+                    object.z + static_cast<double>(object.part[2])};
+        out.lo = model.box->lo;
+        out.hi = model.box->hi;
+        for (const int mesh : kept.meshes)
+            if (mesh >= 0)
+                out.meshes.push_back(mesh);
+        out.share = std::clamp(object.sun_share, 0.0f, 1.0f);
+        out.on_screen = !wholly_outside(model, place, window_pixels(view_, target_));
+        return out;
+    }
+
+    /// Fits the shadow maps to the bodies gathered and gives their draws the sun.
+    void light_by_sun() {
+        if (!view_.sun || sunlit_.empty())
+            return;
+        const auto& sun = *view_.sun;
+        using v3 = std::array<double, 3>;
+        const auto dot = [](const v3& a, const v3& b) {
+            return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        };
+        const auto unit = [&](v3 a) {
+            const double length = std::sqrt(dot(a, a));
+            if (length > 0)
+                for (auto& part : a)
+                    part /= length;
+            return a;
+        };
+        // The maps' axes: across and up as seen from the sun, and the way to it.
+        const v3 to = unit(sun.toward);
+        const v3 across = unit(cross(std::abs(to[1]) < 0.9 ? v3{0, 1, 0} : v3{0, 0, 1}, to));
+        const std::array<v3, 3> axes{across, cross(to, across), to};
+        // The box about everything as the sun sees it; and the small craft the camera looks at:
+        // the nearest of those in the picture.
+        v3 lo{}, hi{};
+        v3 craft{};
+        double craft_radius = 0, craft_away = 0;
+        for (std::size_t b = 0; b < sunlit_.size(); ++b) {
+            const auto& body = sunlit_[b];
+            const auto at = [&](const v3& p) {
+                v3 out = body.from;
+                for (std::size_t r = 0; r < 3; ++r)
+                    for (std::size_t c = 0; c < 3; ++c)
+                        out[c] += p[r] * body.turn[r][c];
+                return out;
+            };
+            for (int corner = 0; corner < 8; ++corner) {
+                const v3 p{(corner & 1) ? body.hi[0] : body.lo[0],
+                           (corner & 2) ? body.hi[1] : body.lo[1],
+                           (corner & 4) ? body.hi[2] : body.lo[2]};
+                const auto world = at(p);
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const double along = dot(world, axes[k]);
+                    lo[k] = b || corner ? std::min(lo[k], along) : along;
+                    hi[k] = b || corner ? std::max(hi[k], along) : along;
+                }
+            }
+            if (!body.on_screen)
+                continue;
+            v3 middle{};
+            double radius = 0;
+            for (std::size_t k = 0; k < 3; ++k) {
+                middle[k] = (body.lo[k] + static_cast<double>(body.hi[k])) / 2;
+                const double half = (body.hi[k] - static_cast<double>(body.lo[k])) / 2;
+                radius += half * half;
+            }
+            radius = std::sqrt(radius) * body.size;
+            const v3 centre = at(middle);
+            const double away = std::sqrt(dot(centre, centre));
+            if (radius <= largest_craft && (craft_radius == 0 || away < craft_away)) {
+                craft = centre;
+                craft_radius = radius;
+                craft_away = away;
+            }
+        }
+        // A map's middle and half width: held to steps of a quarter of a doubling, its middle to
+        // whole texels in the world, so that the edges of shadows do not crawl.
+        struct map {
+            double u = 0, v = 0, half = 1;
+        };
+        const int size = std::clamp(sun.map_size, 16, 4096);
+        const auto fitted = [&](double u, double v, double half) {
+            map m;
+            m.half = std::exp2(std::ceil(std::log2(std::max(half, 1.0) * 1.02) * 4) / 4);
+            const double texel = 2 * m.half / size;
+            const double eu = dot(sun.eye, axes[0]), ev = dot(sun.eye, axes[1]);
+            m.u = std::floor((u + eu) / texel + 0.5) * texel - eu;
+            m.v = std::floor((v + ev) / texel + 0.5) * texel - ev;
+            return m;
+        };
+        std::array<map, render::sun_maps> maps;
+        // (All of it.)
+        maps[2] = fitted((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2,
+                         std::max(hi[0] - lo[0], hi[1] - lo[1]) / 2);
+        // (What lies ahead of the eye, a quarter as wide: a large hull seen close.)
+        maps[1] = maps[2];
+        if (const double half = std::max(maps[2].half / 4, least_ahead); half < maps[2].half) {
+            const auto view = real_view_matrix(view_);
+            const v3 ahead = unit({view[0][2], view[1][2], view[2][2]});
+            const v3 middle{ahead[0] * half * 0.8, ahead[1] * half * 0.8, ahead[2] * half * 0.8};
+            maps[1] = fitted(dot(middle, axes[0]), dot(middle, axes[1]), half);
+        }
+        maps[0] = maps[1];
+        if (craft_radius > 0)
+            if (const auto tight =
+                    fitted(dot(craft, axes[0]), dot(craft, axes[1]), craft_radius * 1.25);
+                tight.half < maps[1].half)
+                maps[0] = tight;
+        const double margin = (hi[2] - lo[2]) * 0.01 + 16;
+        const double lowest = lo[2] - margin, range = hi[2] + margin - lowest;
+
+        auto pass = std::make_shared<render::sun_pass>();
+        static std::atomic<std::uint64_t> passes{0};
+        pass->number = ++passes;
+        pass->map_size = size;
+        pass->diffuse = sun.diffuse;
+        pass->turned = sun.turned;
+        pass->soft = sun.soft;
+        std::array<double, render::sun_maps> texel{};
+        for (std::size_t m = 0; m < maps.size(); ++m) {
+            texel[m] = 2 * maps[m].half / size;
+            pass->bias[m] = static_cast<float>(texel[m] / range);
+        }
+        const auto matrix = [&](const sunlit_body& body, const map& m) {
+            std::array<float, 16> out{};
+            for (std::size_t r = 0; r < 3; ++r) {
+                out[r * 4] = static_cast<float>(dot(body.turn[r], axes[0]) / m.half);
+                out[r * 4 + 1] = static_cast<float>(dot(body.turn[r], axes[1]) / m.half);
+                out[r * 4 + 2] = static_cast<float>(dot(body.turn[r], axes[2]) / range);
+            }
+            out[12] = static_cast<float>((dot(body.from, axes[0]) - m.u) / m.half);
+            out[13] = static_cast<float>((dot(body.from, axes[1]) - m.v) / m.half);
+            out[14] = static_cast<float>((dot(body.from, axes[2]) - lowest) / range);
+            out[15] = 1;
+            return out;
+        };
+        std::vector<std::array<std::array<float, 16>, render::sun_maps>> placed;
+        for (const auto& body : sunlit_) {
+            auto& in = placed.emplace_back();
+            for (std::size_t m = 0; m < maps.size(); ++m)
+                in[m] = matrix(body, maps[m]);
+            for (const int mesh : body.meshes)
+                pass->casters.push_back({mesh, in});
+        }
+        for (auto& sample : samples_)
+            for (const auto& [draw, b] : sample.in_sun) {
+                const auto& body = sunlit_[b];
+                auto& d = sample.draws[draw];
+                d.sun = pass;
+                d.in_map = placed[b];
+                const double grown = body.size > 0 ? body.size : 1;
+                for (std::size_t m = 0; m < maps.size(); ++m)
+                    d.sun_offset[m] = static_cast<float>(1.5 * texel[m] / grown);
+                d.sun_share = body.share;
+                // (The way to the sun in the model's own axes.)
+                std::array<float, 4> light{0, 0, 0, sun.ambient};
+                for (std::size_t r = 0; r < 3; ++r)
+                    light[r] = static_cast<float>(dot(body.turn[r], to) / grown);
+                d.light = light;
+            }
+    }
 
     /// Adds the draws and the glows of `model`, on the device as `kept`, placed so, to `sample`.
     void add_draws(const mesh_model& model, const kept_model& kept, const mesh_placement& place,
-                   sample_draws& sample) const {
+                   sample_draws& sample, const std::optional<std::size_t>& sun_body) const {
         if (wholly_outside(model, place, window_pixels(view_, target_)))
             return;
         std::array<float, 4> light{0, 0, 0, 1};
@@ -1556,6 +1756,9 @@ private:
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
             }
+            // (A lamp is never shaded.)
+            if (sun_body && !part.lamp)
+                sample.in_sun.emplace_back(sample.draws.size(), *sun_body);
             sample.draws.push_back(d);
         }
         // (The lamps' glows of a model the GPU draws, for a GPU that draws the layer's pass.)
@@ -1629,6 +1832,10 @@ private:
     view3d view_{};
     paint_target target_{};
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
+    std::vector<sunlit_body> sunlit_;
+    /// A body of a radius up to this is a craft the sharpest shadow map may be fitted to; the
+    /// map of what lies ahead is at least `least_ahead` each side of its middle.
+    static constexpr double largest_craft = 3000, least_ahead = 2000;
     detail_memory detail_;
     std::map<const mesh_model*, kept_model> uploaded_;
 };

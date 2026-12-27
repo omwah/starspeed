@@ -46,7 +46,182 @@ struct paint_block {
 };
 static_assert(sizeof(paint_block) == 160);
 
+/// What the vertex shader of a face lit by a sun is given with each draw.
+struct sunlit_block {
+    float clip[16];
+    float light[4];
+    float raised[4];
+    float in_map[render::sun_maps][16];
+    float offset[4];
+};
+static_assert(sizeof(sunlit_block) == 304);
+
+/// And its fragment shader.
+struct sunlit_paint_block {
+    float colour[4];
+    float run[8][4];
+    std::int32_t steps;
+    float ambient, diffuse, turned;
+    float share, soft;
+    std::int32_t unused[2];
+    float bias[4];
+};
+static_assert(sizeof(sunlit_paint_block) == 192);
+
 } // namespace
+
+void sdl_gpu_surface::make_sunlit() {
+    for (const auto format : {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D16_UNORM})
+        if (SDL_GPUTextureSupportsFormat(device_, format, SDL_GPU_TEXTURETYPE_2D,
+                                         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                                             SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+            shadow_format_ = format;
+            break;
+        }
+    if (shadow_format_ == SDL_GPU_TEXTUREFORMAT_INVALID)
+        return;
+    SDL_GPUVertexBufferDescription buffer{};
+    buffer.slot = 0;
+    buffer.pitch = sizeof(render::gpu_vertex);
+    buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    SDL_GPUVertexAttribute attributes[3]{};
+    attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(render::gpu_vertex, x)};
+    attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(render::gpu_vertex, nx)};
+    attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(render::gpu_vertex, u)};
+    SDL_GPUColorTargetDescription target{};
+    target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUGraphicsPipelineCreateInfo pipe{};
+    pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
+    pipe.vertex_input_state.num_vertex_buffers = 1;
+    pipe.vertex_input_state.vertex_attributes = attributes;
+    pipe.vertex_input_state.num_vertex_attributes = 3;
+    pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    pipe.depth_stencil_state.enable_depth_test = true;
+    pipe.depth_stencil_state.enable_depth_write = true;
+    pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
+    pipe.target_info.has_depth_stencil_target = true;
+    const auto made = [&](SDL_GPUShader* vertex, SDL_GPUShader* fragment) {
+        pipe.vertex_shader = vertex;
+        pipe.fragment_shader = fragment;
+        return vertex && fragment ? SDL_CreateGPUGraphicsPipeline(device_, &pipe) : nullptr;
+    };
+    const auto release = [&](SDL_GPUShader* vertex, SDL_GPUShader* fragment) {
+        if (vertex)
+            SDL_ReleaseGPUShader(device_, vertex);
+        if (fragment)
+            SDL_ReleaseGPUShader(device_, fragment);
+    };
+    // (The maps are depth alone.)
+    auto* vertex =
+        make_shader(device_, shaders::shadow_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    auto* fragment =
+        make_shader(device_, shaders::shadow_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+    pipe.target_info.depth_stencil_format = shadow_format_;
+    shadow_ = made(vertex, fragment);
+    release(vertex, fragment);
+    vertex = make_shader(device_, shaders::sunlit_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    fragment = make_shader(device_, shaders::sunlit_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1 + render::sun_maps, 1);
+    pipe.target_info.depth_stencil_format = depth_format_;
+    pipe.target_info.color_target_descriptions = &target;
+    pipe.target_info.num_color_targets = 1;
+    sunlit_ = made(vertex, fragment);
+    pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+    sunlit_kept_ = made(vertex, fragment);
+    pipe.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+    sunlit_mirrored_ = made(vertex, fragment);
+    release(vertex, fragment);
+    SDL_GPUSamplerCreateInfo sampler{};
+    sampler.min_filter = SDL_GPU_FILTER_NEAREST;
+    sampler.mag_filter = SDL_GPU_FILTER_NEAREST;
+    sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    sampler.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    sampler.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    shadow_sampler_ = SDL_CreateGPUSampler(device_, &sampler);
+    if (!shadow_ || !sunlit_ || !sunlit_kept_ || !sunlit_mirrored_ || !shadow_sampler_) {
+        std::fprintf(stderr, "graphics: the gpu cannot draw shadows (%s); the sun lights without "
+                             "them\n",
+                     SDL_GetError());
+        release_sunlit();
+    }
+}
+
+void sdl_gpu_surface::release_sunlit() {
+    for (auto** pipeline : {&sunlit_, &sunlit_kept_, &sunlit_mirrored_, &shadow_}) {
+        if (*pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device_, *pipeline);
+        *pipeline = nullptr;
+    }
+    if (shadow_sampler_)
+        SDL_ReleaseGPUSampler(device_, shadow_sampler_);
+    shadow_sampler_ = nullptr;
+    for (auto*& map : shadow_maps_) {
+        if (map)
+            SDL_ReleaseGPUTexture(device_, map);
+        map = nullptr;
+    }
+    shadow_size_ = 0;
+    shadows_of_ = 0;
+    shadows_in_ = nullptr;
+}
+
+void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
+                                     std::span<const render::gpu_draw> draws) const {
+    const auto lit = std::ranges::find_if(
+        draws, [](const render::gpu_draw& d) { return d.sun != nullptr; });
+    if (lit == draws.end() || !shadow_)
+        return;
+    const auto& sun = *lit->sun;
+    if (shadows_of_ == sun.number && shadows_in_ == cmd && shadow_size_ == sun.map_size)
+        return;
+    shadows_of_ = 0;
+    if (shadow_size_ != sun.map_size) {
+        for (auto*& map : shadow_maps_) {
+            if (map)
+                SDL_ReleaseGPUTexture(device_, map);
+            map = make_texture(device_, shadow_format_,
+                               SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                                   SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                               sun.map_size, sun.map_size);
+        }
+        shadow_size_ = std::ranges::all_of(shadow_maps_, [](auto* m) { return m != nullptr; })
+                           ? sun.map_size
+                           : 0;
+        if (shadow_size_ == 0)
+            return;
+    }
+    for (int n = 0; n < render::sun_maps; ++n) {
+        SDL_GPUDepthStencilTargetInfo depth{};
+        depth.texture = shadow_maps_[n];
+        depth.clear_depth = 0.0f;
+        depth.load_op = SDL_GPU_LOADOP_CLEAR;
+        depth.store_op = SDL_GPU_STOREOP_STORE;
+        depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+        depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &depth);
+        if (!pass)
+            return;
+        SDL_BindGPUGraphicsPipeline(pass, shadow_);
+        for (const auto& caster : sun.casters) {
+            const auto mesh = meshes_.find(caster.mesh);
+            if (mesh == meshes_.end())
+                continue;
+            const auto& to_map = caster.in_map[static_cast<std::size_t>(n)];
+            SDL_PushGPUVertexUniformData(cmd, 0, to_map.data(), sizeof to_map);
+            SDL_GPUBufferBinding points{mesh->second.points, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &points, 1);
+            SDL_GPUBufferBinding indices{mesh->second.indices, 0};
+            SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
+        }
+        SDL_EndGPURenderPass(pass);
+    }
+    shadows_of_ = sun.number;
+    shadows_in_ = cmd;
+}
 
 core::error sdl_gpu_surface::device_failed(const char* what) {
     lost_ = true;
@@ -166,6 +341,7 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
         return std::unexpected(plain.error());
     s->white_ = s->textures_[*plain];
     s->textures_.erase(*plain);
+    s->make_sunlit();
     return s;
 }
 
@@ -185,6 +361,7 @@ void sdl_gpu_surface::shut_down() {
     for (auto& [id, t] : textures_)
         SDL_ReleaseGPUTexture(device_, t);
     release_layer();
+    release_sunlit();
     samples_.reset();
     if (samples_back_)
         SDL_ReleaseGPUTransferBuffer(device_, samples_back_);
@@ -440,9 +617,14 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         if (mesh == meshes_.end() || cut.w == 0 || cut.h == 0)
             continue;
         const bool ball = d.ball > 0;
-        auto* const wanted = d.cull > 0   ? (ball ? ball_kept_ : pipeline_kept_)
+        auto* wanted = d.cull > 0   ? (ball ? ball_kept_ : pipeline_kept_)
                              : d.cull < 0 ? (ball ? ball_mirrored_ : pipeline_mirrored_)
                                           : (ball ? ball_ : pipeline_);
+        // (A face in the sun is drawn with the shadow maps where they hold that sun's.)
+        const bool sunlit =
+            !ball && d.sun && sunlit_ && shadows_in_ == cmd && shadows_of_ == d.sun->number;
+        if (sunlit)
+            wanted = d.cull > 0 ? sunlit_kept_ : d.cull < 0 ? sunlit_mirrored_ : sunlit_;
         if (wanted != bound)
             SDL_BindGPUGraphicsPipeline(pass, bound = wanted);
         const auto texture = textures_.find(d.texture);
@@ -453,11 +635,44 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         SDL_GPUTextureSamplerBinding picture{texture == textures_.end() ? white_ : texture->second,
                                              sampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
+        if (sunlit) {
+            sunlit_block block{};
+            std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
+            std::memcpy(block.light, d.light.data(), sizeof block.light);
+            std::memcpy(block.raised, d.eye.data(), 3 * sizeof(float));
+            block.raised[3] = d.raise;
+            std::memcpy(block.in_map, d.in_map.data(), sizeof block.in_map);
+            std::memcpy(block.offset, d.sun_offset.data(), sizeof d.sun_offset);
+            SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
+            SDL_GPUTextureSamplerBinding maps[render::sun_maps];
+            for (int n = 0; n < render::sun_maps; ++n)
+                maps[n] = {shadow_maps_[n], shadow_sampler_};
+            SDL_BindGPUFragmentSamplers(pass, 1, maps, render::sun_maps);
+            sunlit_paint_block paint{};
+            std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
+            std::memcpy(paint.run, d.run.data(), sizeof paint.run);
+            paint.steps = std::clamp(d.steps, 0, 8);
+            paint.ambient = d.light[3];
+            paint.diffuse = d.sun->diffuse;
+            paint.turned = d.sun->turned;
+            paint.share = d.sun_share;
+            std::memcpy(paint.bias, d.sun->bias.data(), sizeof d.sun->bias);
+            paint.soft = d.sun->soft;
+            SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
+            SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
+            continue;
+        }
         draw_block block{};
         std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
         std::memcpy(block.light, d.light.data(), sizeof block.light);
         std::memcpy(block.raised, d.eye.data(), 3 * sizeof(float));
         block.raised[3] = d.raise;
+        // (A face of the sun's where there are no shadow maps: lit by the same way, without them.)
+        if (!ball && d.sun) {
+            const float along = d.steps > 0 ? d.sun->turned : d.sun->diffuse * d.sun_share;
+            for (int k = 0; k < 3; ++k)
+                block.light[k] *= along;
+        }
         SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
         if (ball) {
             ball_block look{};
@@ -488,6 +703,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd)
         return std::unexpected(device_failed("a command buffer"));
+    record_shadows(cmd, draws);
     SDL_GPUColorTargetInfo colour{};
     colour.texture = colour_;
     colour.clear_color = {0, 0, 0, 0};

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -60,6 +61,27 @@ TEST(lighting, what_is_wrong_with_the_file_is_refused_saying_what_is_accepted) {
     for (const char* refused : {"201", "-1", "50.5", "\"100\"", "true"})
         EXPECT_NE(failure(std::string(R"({"sun": )") + refused + "}")
                       .find("a whole number from 0 to 200"),
+                  std::string::npos)
+            << refused;
+}
+
+TEST(lighting, own_light_and_sun_from_are_read_and_what_is_wrong_with_them_is_refused) {
+    const auto read = supply::read_lighting_json(
+        R"({"own_light": ["ships:far_world"], "sun_from": [-600, 0, 650]})",
+        "content/lighting.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->own_light, std::vector<std::string>{"ships:far_world"});
+    EXPECT_EQ(read->sun_from, (std::array<int, 3>{-600, 0, 650}));
+    const auto failure = [](const std::string& text) {
+        const auto result = supply::read_lighting_json(text, "content/lighting.json");
+        return result ? std::string() : result.error().message;
+    };
+    for (const char* refused : {"[0, 0, 0]", "[1, 2]", "[1, 2, 1000001]", "[1.5, 0, 0]", "\"up\""})
+        EXPECT_NE(failure(std::string(R"({"sun_from": )") + refused + "}").find("sun_from"),
+                  std::string::npos)
+            << refused;
+    for (const char* refused : {"\"ships:far_world\"", "[1]", "[\"far_world\"]"})
+        EXPECT_NE(failure(std::string(R"({"own_light": )") + refused + "}").find("own_light"),
                   std::string::npos)
             << refused;
 }

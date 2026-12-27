@@ -393,6 +393,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     a.presentation = &self->presentation_service();
     a.trig = ship->trig;
     a.antialias = self->antialias_;
+    a.lights = self->lights_;
+    a.lighting = self->content_->lighting();
     if (auto views = self->content_->cinematic_layout()) {
         a.views = std::make_shared<const screens::cinematic_layout>(std::move(*views));
         a.camera_choice = self->cinematic_choice_;

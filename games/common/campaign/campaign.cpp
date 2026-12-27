@@ -640,6 +640,7 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
         *detail_ = s.video.detail;
         *hit_effects_ = s.video.hit_effects;
         *antialias_ = s.video.antialias;
+        *lights_ = s.video.lights;
         *view_label_ = s.video.view_label;
         using way = screens::cinematic_choice::way;
         cinematic_choice_->views = s.video.cinematic == settings::cinematic_way::steer  ? way::steer

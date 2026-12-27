@@ -3,6 +3,7 @@
 /// original games' presentation (320x200 pictures of palette indices, and their software renderer)
 /// is in original_presentation.h, the truecolour one of the packs in mesh_painter.h.
 
+#include "render/sun.h"
 #include "core/layout.h"
 #include "formats/original/model.h"
 #include "games/common/space3d/real_matrix.h"
@@ -52,6 +53,10 @@ struct view3d {
     /// where given, the painters of meshes take it in place of `camera`. The original's painters
     /// take `camera` always.
     std::optional<space3d::real_mat3> real_camera;
+    /// A sun that lights the objects marked `draw_object::sunlit` and has them throw shadows on
+    /// each other (none: every object is lit by `light`, as ever). Only a painter on a GPU draws
+    /// by it.
+    std::optional<render::sun_light> sun;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
@@ -102,6 +107,11 @@ struct draw_object {
     /// view's camera does not turn it (a mesh only; none: the view's). A zero direction draws the
     /// mesh unlit: each face in its own colour as it stands.
     std::optional<space3d::vec3> light;
+    /// Lit by the view's sun where it has one (`view3d::sun`), throwing its shadow on the others
+    /// so marked and taking theirs (a mesh only).
+    bool sunlit = false;
+    /// How much of the sun reaches it, 0 to 1 (less behind a world).
+    float sun_share = 1.0f;
     /// A mesh the program made itself, drawn by the painters of meshes in place of the one `model`
     /// names (null: that one). It is the caller's, and is to stay where it is while a painter that
     /// drew it lives, as a game's own meshes do (one changed in place is drawn anew). The

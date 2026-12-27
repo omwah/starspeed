@@ -67,6 +67,11 @@ public:
         renderer_started_ = started;
     }
 
+    /// Whether this run has a graphics card to draw with (told with the graphics path): what
+    /// the lighting's "auto" goes by.
+    bool card() const { return card_; }
+    void set_card(bool card) { card_ = card; }
+
     /// Whether the settings menu offers the picture's scaling (a run with a window), and the
     /// correction of the aspect too (a window whose game's picture is 320x200).
     bool scaling_offered() const { return scaling_offered_; }
@@ -96,6 +101,7 @@ private:
     std::function<bool()> gpu_models_likely_;
     bool gpu_models_offered_ = false;
     bool gpu_models_failed_ = false;
+    bool card_ = false;
     bool scaling_offered_ = false;
     bool aspect_offered_ = false;
     std::optional<settings::renderer_choice> renderer_started_;

@@ -1,4 +1,5 @@
 // The screen of a 3D scene (see the header).
+#include "render/surface.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/free_input.h"
@@ -1354,6 +1355,98 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
                     screens::view_label_y(layout));
 }
 
+std::optional<render::sun_light> screen::sun_of(int eye,
+                                                std::span<const screens::seen_wide> seen) {
+    worlds_.clear();
+    const auto choice = assets_.lights ? *assets_.lights : settings::lights_choice::automatic;
+    // (Where there is no card the painter draws by no sun, whatever is asked.)
+    const auto level = settings::lights_drawn(choice, true);
+    const auto* const system = assets_.scene->system_look();
+    if (!assets_.lighting || level == settings::lights_choice::off)
+        return std::nullopt;
+    const auto& bodies = assets_.scene->bodies();
+    // The sun where the system's map has it, seen from the map's middle: one way for everything.
+    std::optional<std::array<int, 3>> at;
+    const auto look_for = [&at](const auto& items, const std::vector<int>& shown) {
+        for (std::size_t k = 0; k < items.size() && k < shown.size(); ++k)
+            if (items[k].id == "sys.sun" && shown[k] >= 0)
+                at = items[k].map_at;
+    };
+    if (system) {
+        look_for(system->bodies.items, bodies.scenery_shown());
+        look_for(system->sky.items, bodies.sky_index());
+    }
+    if (!at || *at == std::array<int, 3>{})
+        at = assets_.lighting->sun_from;
+    if (*at == std::array<int, 3>{})
+        return std::nullopt;
+    const double length = std::hypot((*at)[0], (*at)[1], (*at)[2]);
+    for (std::size_t k = 0; k < 3; ++k)
+        sun_way_[k] = (*at)[k] / length;
+    // The worlds, as large as they are and where they are: a sky body is drawn nearer and as
+    // much smaller.
+    for (const auto& item : seen) {
+        const bool world = [&] {
+            if (!system)
+                return false;
+            if (item.sky)
+                return item.index >= 0 &&
+                       static_cast<std::size_t>(item.index) < system->sky.items.size() &&
+                       system->sky.items[static_cast<std::size_t>(item.index)].id == "sys.world";
+            const auto& shown = bodies.scenery_shown();
+            for (std::size_t k = 0; k < shown.size() && k < system->bodies.items.size(); ++k)
+                if (item.scenery && shown[k] == item.index)
+                    return system->bodies.items[k].id == "sys.world";
+            return false;
+        }();
+        if (!world)
+            continue;
+        const double grown = item.sky && item.drawn_away > 0
+                                 ? static_cast<double>(item.away) /
+                                       static_cast<double>(item.drawn_away)
+                                 : 1.0;
+        worlds_.push_back({item.x * grown, item.y * grown, item.z * grown, item.radius * grown});
+    }
+    const auto& lighting = *assets_.lighting;
+    render::sun_light sun;
+    // (The painter's axes: the world's z up is its y, and the world's y its -z.)
+    sun.toward = {sun_way_[0], sun_way_[2], -sun_way_[1]};
+    const auto from = assets_.scene->bodies().fight().world_ref().view_eye_at(eye);
+    sun.eye = {from.x / 256.0, from.z / 256.0, -from.y / 256.0};
+    // (At 100: shade at 12% where the usual light has 35, and a face turned to the sun full.)
+    sun.ambient = std::clamp(render::ambient_light - 0.23f * lighting.shade / 100.0f, 0.0f, 1.0f);
+    sun.diffuse = 0.88f * lighting.sun / 100.0f;
+    sun.turned = lighting.sun / 100.0f;
+    const bool high = level == settings::lights_choice::high;
+    sun.map_size = high ? 2048 : 1024;
+    // (In texels: a little at Medium too, whose maps show their steps without.)
+    sun.soft = (high ? 1.0f : 0.5f) * lighting.shadow_edge / 100.0f;
+    return sun;
+}
+
+std::optional<float> screen::sun_reaching(const screens::seen_wide& item) const {
+    if (!assets_.lighting)
+        return std::nullopt;
+    if (!item.scenery) {
+        const auto& model = assets_.scene->bodies().model_of(item.index);
+        if (!model.empty() && std::ranges::find(assets_.lighting->own_light, model) !=
+                                  assets_.lighting->own_light.end())
+            return std::nullopt;
+    }
+    float share = 1;
+    for (const auto& world : worlds_) {
+        const std::array<double, 3> to{world[0] - item.x, world[1] - item.y, world[2] - item.z};
+        const double along = to[0] * sun_way_[0] + to[1] * sun_way_[1] + to[2] * sun_way_[2];
+        if (along <= 0 || world[3] <= 0)
+            continue;
+        const double past = std::hypot(to[0] - along * sun_way_[0], to[1] - along * sun_way_[1],
+                                       to[2] - along * sun_way_[2]);
+        // (A soft edge of a hundredth of the radius each side.)
+        share *= static_cast<float>(std::clamp((past / world[3] - 0.99) * 50, 0.0, 1.0));
+    }
+    return share;
+}
+
 void screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     auto& scene = *assets_.scene;
@@ -1414,6 +1507,7 @@ void screen::draw(ui::screen_context& ctx) {
         const auto& boxes = d->bodies().boxes(index);
         return boxes.empty() ? nullptr : &boxes;
     };
+    view.sunlit = [this](const screens::seen_wide& item) { return sun_reaching(item); };
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
     if (panel) {
@@ -1548,6 +1642,8 @@ void screen::draw(ui::screen_context& ctx) {
                     (item.model & 0xFF));
         view3d.camera = fight.view_camera(from);
         view3d.real_camera = screens::real_view_camera(fight, from);
+        if (layered)
+            view3d.sun = sun_of(from, seen.seen);
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
             const int per_unit = mesh_per_unit();
@@ -1591,6 +1687,7 @@ void screen::draw(ui::screen_context& ctx) {
                 burn.lit = false;
                 burn.plain = false;
                 burn.light = space3d::vec3{0, 0, 0}; // (unlit: the flame's own colours)
+                burn.sunlit = false;
                 painter.draw(burn);
             };
         }

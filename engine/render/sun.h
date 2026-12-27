@@ -1,0 +1,45 @@
+#pragma once
+/// A view lit by one sun, with shadows: what a screen tells a painter of meshes (`sun_light`), and
+/// what that painter tells the GPU (`sun_pass`). Only a GPU draws by it; a painter that works in
+/// software keeps the view's own light. Nothing of it is read back into a game.
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace starspeed::render {
+
+/// The sun of a view. Its axes are those the places of the objects drawn are given in.
+struct sun_light {
+    std::array<double, 3> toward{}; ///< the way to the sun, of length 1
+    /// Where the eye is (the objects are placed from it): by it the shadows' texels are held still
+    /// in the world as the eye moves.
+    std::array<double, 3> eye{};
+    float ambient = 0.12f; ///< the light where the sun does not reach
+    float diffuse = 0.88f; ///< what facing the sun adds
+    float turned = 1.0f;   ///< how far a face of a colour run is taken along it, facing the sun
+    int map_size = 1024;   ///< the pixels of each side of a shadow map
+    float soft = 0.0f;     ///< texels the edges of shadows are spread over (0: sharp)
+};
+
+/// The shadow maps of a picture, the sharpest first: one tight round the small craft nearest in
+/// the picture, one round what lies ahead of the eye, one round everything that throws a shadow.
+inline constexpr int sun_maps = 3;
+
+/// A mesh that throws a shadow: where it lies in each of the shadow maps.
+struct sun_caster {
+    int mesh = -1;
+    /// Model to the map's clip space, column-major: x and y across the map, z 1 nearest the sun.
+    std::array<std::array<float, 16>, sun_maps> in_map{};
+};
+
+/// What the draws of one picture lit by a sun share: the shadow maps' contents.
+struct sun_pass {
+    std::uint64_t number = 0; ///< no two passes of a run have the same (0: never used)
+    int map_size = 1024;
+    float diffuse = 0.88f, turned = 1.0f, soft = 0.0f;
+    std::array<float, sun_maps> bias{}; ///< of each map, in its depth
+    std::vector<sun_caster> casters;
+};
+
+} // namespace starspeed::render

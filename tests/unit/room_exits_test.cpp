@@ -1082,7 +1082,6 @@ TEST(room_exits, no_save_is_made_in_a_room_over_a_cockpit_that_holds_a_fight) {
     fs::remove_all(pack);
     fs::create_directories(pack.parent_path());
     fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
-    replace_in(pack / "game.toml", "format = 4\n", "format = 6\n");
     {
         std::ofstream out(pack / "scripts/raiders.lua", std::ios::binary | std::ios::app);
         out << "\nstarspeed.room(\"hold\", { set = false }, function(r, args) end)\n";
@@ -1231,6 +1230,54 @@ TEST(room_exits, the_new_display_page_stands_the_same_with_a_window_and_without)
         ASSERT_GE(lines.size(), without.size());
         for (std::size_t i = 0; i < without.size(); ++i)
             EXPECT_EQ(lines[i], without[i]) << i;
+    }
+}
+
+TEST(room_exits, the_display_page_offers_the_lights_of_a_game_that_asks_for_them) {
+    for (const bool card : {false, true}) {
+        const auto saves = test_files::temp_root() / "room_exits_lights";
+        fs::remove_all(saves);
+        long_ebb_tests::long_ebb_run run(saves,
+                                         (fs::path(STARSPEED_SOURCE_DIR) /
+                                          "packs/examples/small-flight")
+                                             .string());
+        run.request.intro = 0;
+        ASSERT_TRUE(run.start());
+        run.preferences->set_renderer_started(settings::renderer_choice::automatic);
+        run.preferences->set_card(card);
+        headless_run walk(*run.session);
+        ASSERT_TRUE(walk.run_ticks(3));
+        const auto top = [&] {
+            return dynamic_cast<const screens::cockpit_menu_screen*>(run.session->screens().top());
+        };
+        const auto open = [&](const std::string& name) {
+            const auto* const menu = top();
+            ASSERT_NE(menu, nullptr);
+            std::size_t at = 0;
+            while (at < menu->items().size() && !menu->items()[at].label.starts_with(name))
+                ++at;
+            ASSERT_LT(at, menu->items().size()) << name;
+            for (std::size_t i = 0; i < at; ++i)
+                ASSERT_TRUE(long_ebb_tests::press(walk, "key:down"));
+            ASSERT_TRUE(long_ebb_tests::press(walk, "key:return"));
+            ASSERT_TRUE(walk.run_ticks(3));
+        };
+        // (small-flight's first page is one it draws itself: the choosing starts below New game.)
+        for (const char* key : {"key:down", "key:return"})
+            ASSERT_TRUE(long_ebb_tests::press(walk, key));
+        ASSERT_TRUE(walk.run_ticks(3));
+        ASSERT_EQ(walk.screen_name(), "settings");
+        open("Display");
+        const auto shown = [&](const std::string& label) {
+            const auto* const menu = top();
+            if (!menu)
+                return false;
+            for (const auto& item : menu->items())
+                if (item.label == label)
+                    return true;
+            return false;
+        };
+        EXPECT_TRUE(shown(card ? "Lights and particles: Medium" : "Lights and particles: Off"));
     }
 }
 

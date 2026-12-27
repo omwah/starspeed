@@ -149,8 +149,7 @@ struct options {
     // --antialias off|4|8: the edges of a pack's 3D scenes smoothed, over the settings (also
     // STARSPEED_ANTIALIAS)
     std::optional<int> antialias;
-    // --lights auto|off|medium|high: the lighting and particles, over the settings (not in the
-    // usage text while nothing is drawn by it)
+    // --lights auto|off|medium|high: the lighting and particles, over the settings
     std::optional<settings::lights_choice> lights;
     std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
     std::string scene3d_args;            // --args JSON: what the scene's script is given
@@ -222,6 +221,8 @@ int usage() {
         "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
         "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
         "display's rate, or each at its last tick; also STARSPEED_INTERPOLATION; over the "
+        "settings)\n"
+        "                 [--lights auto|off|medium|high] (the lighting of a pack game that asks for it, over the "
         "settings)\n"
         "                 [--antialias off|4|8]    (a pack game's 3D scenes with their edges "
         "smoothed, by so many samples a pixel; also STARSPEED_ANTIALIAS; over the settings)\n"
@@ -1083,6 +1084,7 @@ int launch(int argc, char** argv) {
         prefs.video.renderer = settings::renderer_choice::software;
         prefs.video.antialias = job->antialias;
         prefs.video.interpolation = job->interpolation;
+        prefs.video.lights = settings::lights_choice::off;
     }
     // (A video has its sound whatever the player's switches say, and the edges of its bodies
     // smoothed. Which sound device plays it is the player's own.)
@@ -1133,6 +1135,8 @@ int launch(int argc, char** argv) {
         }
         prefs.audio.sound = prefs.audio.music = prefs.audio.effects = true;
         prefs.video.antialias = 4;
+        // (And its lighting as a player who never chose has it, unless the run asks.)
+        prefs.video.lights = o.lights.value_or(settings::lights_choice::automatic);
     }
     // The camera a video of a recording is seen through.
     games::screens::camera_path camera;
@@ -1789,6 +1793,7 @@ int launch(int argc, char** argv) {
     // next start.)
     if (drawing->wants_gpu())
         preferences->set_renderer_started(renderer.choice);
+    preferences->set_card(gpu != nullptr);
     if (sized_by_game)
         preferences->set_largest_percent((*plat)->largest_percent());
     // (The scaling is offered in every run with a window; the aspect where the game's picture is

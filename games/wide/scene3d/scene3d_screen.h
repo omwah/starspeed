@@ -11,6 +11,8 @@
 // stopped is stopped. It takes no page and no request, and is no place to save from: what a
 // script asks to be opened waits until it has gone.
 
+#include "settings/settings.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/screens/cinematic_layout.h"
 #include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/view_banner.h"
@@ -89,6 +91,12 @@ public:
         /// The samples a pixel the meshes are drawn with, to smooth their edges, read at each
         /// picture (null, or 0 or 1 there: not smoothed). See `render::mesh_layer`.
         std::shared_ptr<const int> antialias;
+        /// The lighting the pack asks for (none: it asks for none), and the player's choice of
+        /// it, read at each picture (null: the choice of one who never chose). With both, on a
+        /// graphics card, the ships and the scenery's second body are lit from the sun shown and
+        /// throw shadows on each other.
+        std::optional<supply::pack_lighting> lighting;
+        std::shared_ptr<const settings::lights_choice> lights;
         /// The colours of the bodies' models (entries 0 to 239; none: those the screen finds).
         std::optional<content::palette> palette;
         /// A picture of the game's by name (null: none).
@@ -400,6 +408,16 @@ private:
     /// picture: for a presentation that draws no meshes (with meshes the glows are the drive's
     /// burns, drawn with the bodies: see `burn_of`).
     void draw_glows(render::renderer& r, int eye, const space3d::view_window& window);
+    /// Works out the sun this picture, seen from `eye`, is lit by (none where the lighting is off
+    /// or the system shows no sun), and takes the worlds among `seen` that may hide it.
+    std::optional<render::sun_light> sun_of(int eye,
+                                            std::span<const screens::seen_wide> seen);
+    /// How much of the sun reaches `item` (none: it keeps its own light).
+    std::optional<float> sun_reaching(const screens::seen_wide& item) const;
+    /// The way to the sun of this picture, along the world's axes, and the worlds: their middles
+    /// from the eye and their radii, whole units.
+    std::array<double, 3> sun_way_{};
+    std::vector<std::array<double, 4>> worlds_;
     /// The burn of the glows at `level` and flicker `phase`, in the colours `palette` has for them.
     const present::mesh_model* burn_of(int level, int phase, const content::palette& palette);
 };

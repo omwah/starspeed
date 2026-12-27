@@ -1,4 +1,5 @@
 #pragma once
+#include "settings/settings.h"
 #include "content/cluster.h"
 #include "content/content.h"
 #include "content/tables.h"
@@ -1306,6 +1307,9 @@ private:
         std::make_shared<bool>(true);                        ///< show what a blow does (Settings)
     std::shared_ptr<int> antialias_ = std::make_shared<int>(
         0); ///< the samples a pixel of the 3D scenes (Settings; 0: not smoothed)
+    /// The lighting of the 3D scenes of a pack that asks for it (Settings).
+    std::shared_ptr<settings::lights_choice> lights_ =
+        std::make_shared<settings::lights_choice>(settings::lights_choice::automatic);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::shared_ptr<int> field_of_view_ =
         std::make_shared<int>(0); ///< the field of view chosen in the settings (0: the game's)

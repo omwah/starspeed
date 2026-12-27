@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "71f6ad5bd802d78a4600daed3728493083afb39cb7b0ac606365c7ff7204a480"
+sha256 = "6d362edb0cf2b0a3fc136f73f57a9d8156d2dcd7d86657a9eb53b62a83c7f714"
 licence = "CC0-1.0"
 
 [[file]]
@@ -52,6 +52,12 @@ path = "content/hit_boxes.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
 sha256 = "876448a43050190dee7e3e6ba4bcf0bfdc26e90d27f5f22760c5192e38c0d7f2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/lighting.json"
+generator = "hand-written"
+sha256 = "496c1047fd63118bf1b7c58d9b8739dd177d9a01dd3cd60c00546d93758ff503"
 licence = "CC0-1.0"
 
 [[file]]
@@ -120,7 +126,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "5052d5a927e8bcbafa4bacd914dead7bba5ef82716cefdc966c68d2540329d51"
+sha256 = "9ac1496b71ea13a3d3d7a17054980efc489d0441aac4cdcfe6b6f4b969ea1a60"
 licence = "CC0-1.0"
 
 [[file]]

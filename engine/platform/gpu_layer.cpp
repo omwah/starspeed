@@ -295,6 +295,8 @@ core::result<void> gpu_layer_drawer::record_sample(SDL_GPUCommandBuffer* cmd,
             rings_from += rings;
             continue;
         }
+        if (!none)
+            meshes_->record_shadows(cmd, passes[n].draws);
         SDL_GPUColorTargetInfo colour{};
         colour.texture = layer_;
         colour.clear_color = {0, 0, 0, 0};

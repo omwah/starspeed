@@ -188,6 +188,7 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
         model.real_orientation = real_orientation_of(item.facing);
         model.animation = animation;
         model.lit = item.lit, model.plain = plain;
+        light_by_sun(item, model);
         painter_->draw(model);
         if (after && *after)
             (*after)(item, model, *painter_);
@@ -203,6 +204,15 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
     if (seen.glare)
         for (int y = 0; y <= max_y; ++y)
             std::fill_n(corner + y * target.pitch, max_x + 1, assets_.layout->glare_colour);
+}
+
+void wide_view_painter::light_by_sun(const seen_wide& item, present::draw_object& drawn) const {
+    if (!assets_.sunlit)
+        return;
+    if (const auto share = assets_.sunlit(item)) {
+        drawn.sunlit = true;
+        drawn.sun_share = *share;
+    }
 }
 
 /// A body of scenery as a mesh in the ships' own pass, so that a ship in front of it is in front
@@ -258,6 +268,8 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
     o.size = static_cast<float>(item.radius * k / std::max(1, body.list_radius));
     o.nearer = k;
     o.light = light_of_body(body.eye_lit ? std::nullopt : std::optional(body.light), camera);
+    if (body.id == "sys.second")
+        light_by_sun(item, o);
     painter_->draw(o);
 }
 

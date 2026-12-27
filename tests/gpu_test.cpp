@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace starspeed;
@@ -265,6 +266,45 @@ TEST_F(gpu, gpu_and_software_agree_on_a_colour_run) {
     rgba_canvas none(64, 40, 1);
     paint(none, model, view, 0, 300, 0);
     EXPECT_NEAR(none.at(32, 20)[0], 0.35 * 255, 1.5);
+}
+
+TEST_F(gpu, the_sun_throws_a_near_plates_shadow_on_a_far_one) {
+    // A small plate in front of a large one, the sun beyond the eye's right shoulder: the small
+    // one's shadow falls to the left of it on the large one, which is lit on the other side.
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    const auto plate = [](float half) {
+        auto model = test::square(half, {1, 1, 1, 1});
+        model.box = {{-half, -half, -1}, {half, half, 1}};
+        return model;
+    };
+    const auto near = plate(20), far = plate(90);
+    const present::mesh_model* shown = &near;
+    const auto draw = [&](rgba_canvas& canvas) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        for (const auto& [model, distance] : {std::pair{&near, 200}, std::pair{&far, 260}}) {
+            shown = model;
+            auto object = test::object_at(0, static_cast<std::int16_t>(distance), 0,
+                                          test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+        }
+        painter->end();
+    };
+    rgba_canvas unlit(320, 200, 1);
+    draw(unlit);
+    EXPECT_EQ(unlit.at(132, 100), unlit.at(188, 100)) << "no sun: nothing is shaded";
+    EXPECT_GT(unlit.at(132, 100)[0], 150);
+    render::sun_light sun;
+    sun.toward = {0.7071, 0.0, 0.7071};
+    view.sun = sun;
+    rgba_canvas lit(320, 200, 1);
+    draw(lit);
+    EXPECT_FALSE(device->lost());
+    EXPECT_NEAR(lit.at(132, 100)[0], sun.ambient * 255, 3) << "in the near plate's shadow";
+    EXPECT_GT(lit.at(188, 100)[0], 150) << "facing the sun";
 }
 
 namespace {

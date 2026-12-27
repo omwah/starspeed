@@ -862,6 +862,30 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                      s.video.antialias =
                          settings::antialias_choices[static_cast<std::size_t>(value)];
                  }});
+        // (The lighting, in a run with a window of a game that asks for it. Taken at the next
+        // picture.)
+        if (preferences_->renderer_started() && content_->lighting()) {
+            const bool card = preferences_->card();
+            // (Off, Medium or High: what "auto" draws here is what the line shows.)
+            const auto shown = [card](const settings::settings& s) {
+                return static_cast<int>(settings::lights_drawn(s.video.lights, card)) - 1;
+            };
+            const auto take = [](settings::settings& s, int value) {
+                s.video.lights = static_cast<settings::lights_choice>(value + 1);
+            };
+            lines.push_back(
+                {[shown](const settings::settings& s) {
+                     constexpr const char* names[] = {"Off", "Medium", "High"};
+                     return std::string("Lights and particles: ") + names[shown(s)];
+                 },
+                 [shown, take](settings::settings& s, int way) {
+                     take(s, round_about(shown(s), way, 3));
+                 },
+                 {},
+                 1,
+                 choice_of("Lights and particles", names_of({"Off", "Medium", "High"}), shown),
+                 take});
+        }
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

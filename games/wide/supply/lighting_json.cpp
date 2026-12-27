@@ -29,6 +29,36 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
          {"particles", &out.particles},
          {"shadow_edge", &out.shadow_edge}}};
     for (const auto& [key, value] : in.items()) {
+        if (key == "own_light") {
+            const std::string names = "Give a list of models, each as <set>:<mesh>, for example "
+                                      "{\"own_light\": [\"ships:far_world\"]}.";
+            if (!value.is_array())
+                return bad("'own_light': The value " + value.dump() + " is not accepted. " + names);
+            for (const auto& name : value) {
+                const auto* const text_of = name.get_ptr<const std::string*>();
+                const auto colon = text_of ? text_of->find(':') : std::string::npos;
+                if (colon == std::string::npos || colon == 0 || colon + 1 == text_of->size())
+                    return bad("'own_light': The model " + name.dump() + " is not accepted. " +
+                               names);
+                out.own_light.push_back(*text_of);
+            }
+            continue;
+        }
+        if (key == "sun_from") {
+            const bool three = value.is_array() && value.size() == 3;
+            bool whole = three;
+            for (std::size_t k = 0; whole && k < 3; ++k)
+                whole = value[k].is_number_integer() && value[k].get<long long>() >= -1000000 &&
+                        value[k].get<long long>() <= 1000000;
+            if (whole)
+                for (std::size_t k = 0; k < 3; ++k)
+                    out.sun_from[k] = value[k].get<int>();
+            if (!whole || out.sun_from == std::array<int, 3>{})
+                return bad("'sun_from': The value " + value.dump() +
+                           " is not accepted. Give the way to the sun as three whole numbers, not "
+                           "all zero, for example {\"sun_from\": [-600, -500, 600]}.");
+            continue;
+        }
         int* to = nullptr;
         for (const auto& [name, at] : strengths)
             if (name == key)
@@ -36,7 +66,7 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
         if (!to)
             return bad("The key '" + key +
                        "' is not known here. The file may give 'sun', 'shade', 'lamps', 'shine', "
-                       "'particles' and 'shadow_edge', " +
+                       "'particles', 'shadow_edge', 'own_light' and 'sun_from', " +
                        form + ".");
         // (A negative number is not an unsigned one, so it is refused here too.)
         if (!value.is_number_unsigned() || value.get<unsigned long long>() > 200)

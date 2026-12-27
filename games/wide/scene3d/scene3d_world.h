@@ -95,6 +95,9 @@ public:
     /// Where a pilot's eye is in the body, from its centre along its own axes, whole units (none:
     /// its record gave none, or no body is there).
     std::optional<std::array<std::int32_t, 3>> eye(int slot) const;
+    /// The `<set>:<mesh>` the body in `slot` was made of (empty: none there, or one of the star
+    /// system's, a blast or a shot).
+    const std::string& model_of(int slot) const;
     /// The id of the body in `slot` (empty: none there).
     const std::string& id_of(int slot) const;
     /// How many bodies are in it.
@@ -202,6 +205,7 @@ public:
 private:
     struct entry {
         std::string id;
+        std::string model;       ///< its record's `<set>:<mesh>` (empty: a body of the system)
         std::uint16_t state = 0; ///< as shown (category and owner)
         bool shown = true;
         /// A body of the star system: placed and turned by the world's own scenery, never by a

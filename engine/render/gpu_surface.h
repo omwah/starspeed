@@ -6,12 +6,14 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "render/renderer.h"
+#include "render/sun.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -53,6 +55,15 @@ struct gpu_draw {
     /// (which is then of length 1; w is not used).
     std::array<std::array<float, 4>, 8> run{};
     int steps = 0;
+    /// Lit by a sun (null: not): then `light`'s x, y, z are the way to the sun in model space, of
+    /// length 1, and w the light where it does not reach. A device that cannot draw the shadows
+    /// draws the face lit by the same way, without them.
+    std::shared_ptr<const sun_pass> sun;
+    std::array<std::array<float, 16>, sun_maps> in_map{}; ///< model to each map's clip space
+    /// How far along its normal (model units) a point is moved before it is looked up in each map,
+    /// so that a face does not shade itself.
+    std::array<float, sun_maps> sun_offset{};
+    float sun_share = 1; ///< how much of the sun reaches the whole body (a world may hide it)
 };
 
 /// How a lamp's glow is drawn: three discs about the lamp's middle, outermost first, each laying
