@@ -1549,6 +1549,46 @@ TEST(StudioTalkPlay, APressStartsTheGameInTheConversationAndAReasonIsShownWhereI
 }
 #endif
 
+TEST(StudioTalkPlay, AConversationThatEndsAtOnceIsNotOfferedUntilAValueOpensIt) {
+    const auto work = fresh("studio_talk_ends");
+    auto on = on_pack(work, "packs/examples/small-trade", STARSPEED_LAUNCHER);
+    // (Its one start rule holds in no new game.)
+    const auto file = work / "pack/dialog/wickers.json";
+    auto graph = json::parse(bytes_of(file));
+    graph["start"] = json::parse(
+        R"([{"when": [{"var": "species.3.met", "op": "==", "value": 1}], "state": "hub"}])");
+    std::ofstream(file) << graph.dump(1);
+    panels_alone window(on);
+    window.panels->show_talk("wickers");
+    settle(window);
+    EXPECT_NE(window.panels->why_not_played().find("ends before anything is said"),
+              std::string::npos)
+        << window.panels->why_not_played();
+    // The value that opens it, typed in its field; taken away again, it is not offered.
+    const auto type = [&](const char* text) {
+        ImGuiWindow* const panel = ImGui::FindWindowByName(studio::panel("talks").c_str());
+        ASSERT_NE(panel, nullptr);
+        const ImGuiID row = ImHashStr("species.3.met", 0, panel->ID);
+        ImGui::ActivateItemByID(ImHashStr("##v", 0, row));
+        settle(window);
+        press(window, ImGuiKey_A);
+        if (*text)
+            ImGui::GetIO().AddInputCharactersUTF8(text);
+        else
+            ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+        window.frame();
+        ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+        ImGui::GetIO().AddKeyEvent(ImGuiKey_Enter, true);
+        window.frame();
+        ImGui::GetIO().AddKeyEvent(ImGuiKey_Enter, false);
+        settle(window);
+    };
+    type("1");
+    EXPECT_EQ(window.panels->why_not_played(), "");
+    type("");
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
 TEST(StudioTalkPlay, TheGameHoldsAConversationByItsOption) {
     const auto work = fresh("studio_talk_option");
     const auto shot = work / "talk.png";
@@ -1567,6 +1607,20 @@ TEST(StudioTalkPlay, TheGameHoldsAConversationByItsOption) {
     EXPECT_TRUE(fs::exists(shot));
     const auto bad = run({"nobody", "--shot", shot.string()});
     ASSERT_TRUE(bad) << bad.error().message;
+    // (No name is no conversation and no encounter, and does not start the ordinary game.)
+    for (const char* option : {"--talk", "--encounter"}) {
+        const auto nameless =
+            studio::run_program(STARSPEED_LAUNCHER,
+                                {"--data", pack.string(), "--save-dir", work.string(), option, "",
+                                 "--shot", (work / "none.png").string()},
+                                work / "printed.txt", std::chrono::seconds(120));
+        ASSERT_TRUE(nameless) << nameless.error().message;
+        EXPECT_NE(nameless->status, 0) << option;
+        EXPECT_NE(nameless->printed.find(std::string(option) + " was given an empty name"),
+                  std::string::npos)
+            << nameless->printed;
+        EXPECT_FALSE(fs::exists(work / "none.png")) << option;
+    }
     EXPECT_NE(bad->status, 0);
     EXPECT_NE(bad->printed.find("Its conversations are: "), std::string::npos) << bad->printed;
 }

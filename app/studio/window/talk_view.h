@@ -81,6 +81,7 @@ private:
     // the preview
     std::unique_ptr<stage> stage_;
     std::string stage_trouble_;
+    bool at_opening_ = false; ///< the state shown is the opening, and follows the values set
     std::optional<std::string> judged_; ///< the values `unplayable_` was found with
     std::string unplayable_; ///< why the game would not open the talk with the values set
     texture picture_;
@@ -92,6 +93,11 @@ private:
     std::optional<std::filesystem::file_time_type> graph_time_, words_time_;
 
     json values() const;
+    /// Chooses the state the conversation opens at with the values set (none: it ends at once).
+    void to_opening();
+    /// Asks the game whether it would open the conversation with the values set, where that is not
+    /// known. False where the game cannot be loaded.
+    bool judge();
     std::string given() const; ///< the values set, as the game is given them (empty: none)
     void play();
 };

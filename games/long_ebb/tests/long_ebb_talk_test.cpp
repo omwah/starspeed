@@ -1240,3 +1240,82 @@ TEST(long_ebb_talk, a_ship_terrain_needs_a_terrain_and_the_size_of_it) {
     });
     EXPECT_NE(odd.find("is not the size of its 'terrain'"), std::string::npos) << odd;
 }
+
+namespace {
+
+/// The first system of the world in the order of the cluster's file.
+const games::star_system_info* first_system(games::common::campaign& game) {
+    for (const auto [e, info] : game.world().view<const games::star_system_info>().each())
+        if (info.index == 0)
+            return &info;
+    return nullptr;
+}
+
+/// Opens a try of a talk alone on the session, and gives it a few ticks.
+games::screens::conversation_screen* tried(long_ebb_run& run, const std::string& name,
+                                           const std::string& given) {
+    std::string why;
+    auto made = run.game->try_talk(name, given, why);
+    EXPECT_TRUE(made) << why;
+    auto* const talk = dynamic_cast<games::screens::conversation_screen*>(made.get());
+    if (!talk)
+        return nullptr;
+    auto& stack = run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(made));
+    run.host->requests()->drop_openings(); // (as the launcher does: no scene is played over it)
+    for (int i = 0; i < 20; ++i)
+        run.session->tick();
+    return talk;
+}
+
+} // namespace
+
+TEST(long_ebb_talk, a_system_given_to_a_tried_talk_stays_as_given_after_an_answer) {
+    long_ebb_run run(fresh_dir("starspeed_ebb_tried_system_test"));
+    ASSERT_TRUE(run.start());
+    auto* const talk = tried(run, "orrow", R"({"system.0.surveyed": 7, "species.3.met": 0})");
+    ASSERT_NE(talk, nullptr);
+    ASSERT_NE(first_system(*run.game), nullptr);
+    EXPECT_EQ(first_system(*run.game)->trailer[2], 7);
+    ASSERT_NE(talk->runner().current(), nullptr);
+    const auto opening = talk->runner().current()->id;
+    run.session->tap("key:return");
+    for (int i = 0; i < 40; ++i)
+        run.session->tick();
+    ASSERT_NE(talk->runner().current(), nullptr);
+    EXPECT_NE(talk->runner().current()->id, opening); // (the answer was taken)
+    EXPECT_EQ(first_system(*run.game)->trailer[2], 7);
+}
+
+TEST(long_ebb_talk, what_the_ship_carries_is_as_given_to_a_tried_talk_that_carries_it) {
+    games::hooks::game_data carrying; // (the game reads it until it goes)
+    // (A talk with no action as it opens: nothing else would give the values again.)
+    long_ebb_run run(fresh_dir("starspeed_ebb_tried_stores_test"),
+                     std::string(STARSPEED_SOURCE_DIR) + "/packs/examples/small-trade");
+    ASSERT_TRUE(run.start());
+    carrying = run.host->data();
+    carrying.program.talks_carry_ship_stores = true;
+    run.game->use_game_data(carrying);
+    auto* const talk = tried(run, "wickers", R"({"hs_missile_chassis": 9})");
+    ASSERT_NE(talk, nullptr);
+    auto& world = run.game->world();
+    for (const auto player : world.view<games::player_tag>()) {
+        EXPECT_EQ(world.get<games::variables>(player).get("hs_missile_chassis"), 9);
+        EXPECT_EQ(world.get<games::trade::ship_cargo>(player).missiles, 9);
+    }
+}
+
+TEST(long_ebb_talk, nothing_of_a_tried_talk_is_saved_in_either_form) {
+    const auto saves = fresh_dir("starspeed_ebb_tried_saves_test");
+    long_ebb_run run(saves);
+    ASSERT_TRUE(run.start());
+    ASSERT_NE(tried(run, "orrow", {}), nullptr);
+    const auto kept = run.game->save_to(saves / "tried.json");
+    const auto exported = run.game->export_original_save(saves / "TRIED.SAV");
+    ASSERT_FALSE(kept);
+    ASSERT_FALSE(exported);
+    EXPECT_EQ(exported.error().message, kept.error().message);
+    EXPECT_NE(exported.error().message.find("nothing of it is saved"), std::string::npos);
+}

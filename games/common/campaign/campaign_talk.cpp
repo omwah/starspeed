@@ -266,7 +266,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             std::map<std::string, std::int64_t> kept;
             if (tried)
                 for (const auto& given : tried->values)
-                    kept[given.first] = values[given.first];
+                    // (One the talk no longer has, a system's that was applied, is not made again.)
+                    if (const auto held = values.find(given.first); held != values.end())
+                        kept.insert(*held);
             auto seen = view();
             talk_service().refresh(seen, values);
             for (const auto& [name, value] : kept)
@@ -330,8 +332,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         for (const auto& [name, value] : tried_talk_->texts)
             held.texts[name] = value;
     };
-    give_tried();
+    // (After what the ship carries is read: what was given of it goes into the ship as a change the
+    // talk makes.)
     sync(false);
+    give_tried();
     const auto name = screens::species_name(strings_, species);
     const auto at = world_.get<location>(player).system;
     const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;

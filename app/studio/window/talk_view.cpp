@@ -155,12 +155,8 @@ void talk_view::reload() {
         if (one.contains("text"))
             captions_[one.value("name", std::string())] =
                 talk::captions_of(app_.on_.pack, *talk_, one.value("text", std::string()));
-    if (!state(state_)) {
-        state_.clear();
-        const auto played = talk::play(*talk_, {{}, values(), {}});
-        if (played && !(*played)["steps"].empty())
-            state_ = (*played)["steps"][0].value("state", std::string());
-    }
+    if (at_opening_ || !state(state_))
+        to_opening();
     std::error_code error;
     if (const auto at = fs::last_write_time(app_.on_.pack.dir() / talk_->at.graph_file, error);
         !error)
@@ -169,6 +165,15 @@ void talk_view::reload() {
         !error)
         words_time_ = at;
     play();
+}
+
+void talk_view::to_opening() {
+    state_.clear();
+    at_opening_ = true;
+    const auto played = talk::play(*talk_, {{}, values(), {}});
+    if (played && !(*played)["steps"].empty())
+        state_ = (*played)["steps"][0].value("state", std::string());
+    caption_ = -1;
 }
 
 void talk_view::watch_files() {
@@ -196,6 +201,7 @@ void talk_view::open(const std::string& name, const std::string& state) {
         scroll_ = {24, 24};
     }
     state_ = state;
+    at_opening_ = false; // (a state named is kept; with none, the opening is found)
     caption_ = -1;
     frame_state_ = !state.empty();
     reload();
@@ -205,6 +211,7 @@ void talk_view::select(const std::string& name) {
     if (!state(name))
         return;
     state_ = name;
+    at_opening_ = false;
     caption_ = -1;
     picture_stale_ = true;
     play();
@@ -363,6 +370,8 @@ void talk_view::browser() {
         changed = true;
     }
     if (changed) {
+        if (at_opening_)
+            to_opening();
         play();
         picture_stale_ = true;
     }
@@ -443,30 +452,43 @@ void talk_view::lines() {
     ImGui::End();
 }
 
-void talk_view::refresh_picture() {
-    if (!picture_stale_ || !talk_ || state_.empty())
-        return;
-    // (Typing a value would draw at every key: it is drawn once the key is let go.)
-    if (ImGui::GetIO().WantTextInput)
-        return;
-    picture_stale_ = false;
-    stage_trouble_.clear();
+bool talk_view::judge() {
     if (!stage_) {
         auto made = stage::open(app_.on_.pack, app_.gpu_);
         if (!made) {
             stage_trouble_ = unplayable_ = made.error().message;
-            return;
+            judged_ = given();
+            return false;
         }
         stage_ = std::move(*made);
+        judged_.reset();
     }
-    // (Whether the game would open the talk is asked of the game itself, as Play in the game has
-    // it opened, once for the values set.)
     if (const auto set = given(); judged_ != set) {
         judged_ = set;
         unplayable_.clear();
-        const auto opened = try_talk(*stage_, name_, set);
-        if (!opened)
+        if (const auto opened = try_talk(*stage_, name_, set); !opened)
             unplayable_ = opened.error().message;
+        picture_stale_ = true; // (the stage has shown the talk's opening)
+    }
+    return true;
+}
+
+void talk_view::refresh_picture() {
+    if (!talk_ || !picture_stale_)
+        return;
+    // (Typing a value would draw at every key: it is drawn once the key is let go. A conversation
+    // just shown is judged at once.)
+    if (ImGui::GetIO().WantTextInput && judged_)
+        return;
+    stage_trouble_.clear();
+    const bool loaded = judge();
+    picture_stale_ = false;
+    if (!loaded)
+        return;
+    if (state_.empty()) { // (nothing is said: there is no picture, and why is told in its place)
+        showing_ = {};
+        stage_trouble_ = unplayable_.empty() ? tr("talk.no_state") : unplayable_;
+        return;
     }
     const auto done = show_talk(*stage_, app_.on_.pack, {talk_->at, state_, values(), caption_});
     if (!done) {
@@ -480,7 +502,7 @@ void talk_view::refresh_picture() {
 
 std::string talk_view::given() const {
     const json set = values();
-    return set.empty() ? std::string() : set.dump(-1, ' ', false, json::error_handler_t::replace);
+    return set.empty() ? std::string() : set.dump(-1, ' ', true, json::error_handler_t::replace);
 }
 
 const std::string& talk_view::why_not_played() const {
@@ -490,8 +512,13 @@ const std::string& talk_view::why_not_played() const {
 }
 
 void talk_view::play_in_game() {
-    if (!why_not_played().empty())
+    // (A value typed as the button is pressed may not have been judged yet.)
+    if (talk_)
+        judge();
+    if (!why_not_played().empty()) {
+        app_.tell(why_not_played());
         return;
+    }
     const auto data = utf8(app_.on_.pack.dir());
     const auto game = utf8(app_.on_.game);
     const auto set = given();

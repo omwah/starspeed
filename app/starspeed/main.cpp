@@ -373,6 +373,17 @@ struct sound_devices {
     }
 };
 
+/// The argument `index`, given as `v`, in UTF-8. (On Windows, letters outside the code page are in
+/// the wide command line alone.)
+std::string argument_text(int index, const char* v) {
+#ifdef STARSPEED_HAVE_SDL
+    return platform::argument_utf8(index, v);
+#else
+    static_cast<void>(index);
+    return v;
+#endif
+}
+
 bool parse_args(int argc, char** argv, options& o) {
     // (A comparison takes its two files and nothing else.)
     if (argc > 1 && std::string_view(argv[1]) == "--benchmark-compare") {
@@ -386,6 +397,15 @@ bool parse_args(int argc, char** argv, options& o) {
         const std::string a = argv[i];
         auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
         const char* v = nullptr;
+        // (An empty name is no name: the ordinary game is not started in its place.)
+        if ((a == "--talk" || a == "--encounter") && i + 1 < argc && *argv[i + 1] == '\0') {
+            std::fprintf(stderr,
+                         "starspeed: %s was given an empty name. Give the name of %s of the game, "
+                         "for example %s.\n",
+                         a.c_str(), a == "--talk" ? "a conversation" : "an encounter",
+                         a == "--talk" ? "--talk wickers" : "--encounter ambush");
+            return false;
+        }
         if (a == "--data" && (v = value()))
             o.data = v;
         else if (a == "--save-dir" && (v = value()))
@@ -513,7 +533,7 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--encounter" && (v = value()))
             o.encounter = v;
         else if (a == "--talk" && (v = value()))
-            o.talk = v;
+            o.talk = argument_text(i, v);
         else if (a == "--entry" && (v = value()))
             o.room_entry = v;
         else if (a == "--clicks" && (v = value())) {
@@ -535,7 +555,7 @@ bool parse_args(int argc, char** argv, options& o) {
             if (o.clicks.empty())
                 return false;
         } else if (a == "--args" && (v = value()))
-            o.scene3d_args = v;
+            o.scene3d_args = argument_text(i, v);
         else if (a == "--log")
             o.log = true;
         else if (a == "--answers" && (v = value())) {
