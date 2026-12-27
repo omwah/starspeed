@@ -626,6 +626,56 @@ const char* const craft_line = "You cannot leave the helm while a craft or a pro
 
 } // namespace
 
+TEST(long_ebb_hoist, the_rooms_dust_and_steam_change_nothing_of_the_game) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The same keys at each choice of lights and particles: a new game on the bridge, the Warden's
+    // talk, and below deck by the hoist. The game's state and the rooms' are the same at every
+    // look, and only the pictures are not.
+    using choice = settings::lights_choice;
+    struct told {
+        std::vector<std::uint64_t> states;
+        std::vector<std::string> rooms;
+        content::image bridge, below;
+    };
+    std::vector<told> runs;
+    for (const auto level : {choice::off, choice::medium, choice::high}) {
+        by_the_hoist a("starspeed_long_ebb_hoist_particles");
+        auto& t = runs.emplace_back();
+        ASSERT_TRUE(a.game.run.start());
+        a.game.run.preferences->change([&](settings::settings& s) {
+            s.video.cinematic_auto = false;
+            s.video.lights = level;
+        });
+        a.game.walk = std::make_unique<games::headless_run>(*a.game.run.session);
+        const auto look = [&](int ticks) {
+            for (int n = 0; n < ticks; n += 35) {
+                a.game.walk->run_ticks(35);
+                static_cast<void>(a.game.run.session->draw());
+                t.states.push_back(a.game.run.game->state_hash());
+                ASSERT_NE(a.room(), nullptr);
+                t.rooms.push_back(a.room()->kept().dump());
+                EXPECT_EQ(a.room()->particles_drawn() > 0, level != choice::off);
+            }
+        };
+        ASSERT_TRUE(through_the_title(*a.game.walk));
+        ASSERT_TRUE(new_game(*a.game.walk));
+        ASSERT_EQ(a.shown(), "room.bridge");
+        look(280);
+        t.bridge = a.game.run.session->draw();
+        ASSERT_TRUE(leave_the_talk(*a.game.walk, *a.game.run.session));
+        a.game.walk->run_ticks(10);
+        ASSERT_TRUE(a.go_below());
+        look(280);
+        t.below = a.game.run.session->draw();
+    }
+    for (std::size_t i = 1; i < runs.size(); ++i) {
+        EXPECT_EQ(runs[i].states, runs[0].states);
+        EXPECT_EQ(runs[i].rooms, runs[0].rooms);
+        EXPECT_NE(runs[i].bridge.pixels, runs[0].bridge.pixels);
+        EXPECT_NE(runs[i].below.pixels, runs[0].below.pixels);
+    }
+}
+
 TEST(long_ebb_hoist, the_free_pointer_of_a_docked_cockpit_gets_up_goes_below_and_comes_back) {
     SKIP_WITHOUT_LARGE_FILES();
     by_the_hoist a("starspeed_long_ebb_hoist_docked");
