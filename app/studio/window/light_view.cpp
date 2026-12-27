@@ -284,7 +284,7 @@ void app::strengths_inspector() {
         lights_.whole_pack = true;
     const json strengths = lights_.told.value("strengths", json::object());
     std::optional<std::pair<std::string, json>> change;
-    for (const char* key : {"sun", "shade", "lamps", "shine", "shadow_edge"}) {
+    for (const char* key : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"}) {
         if (!strengths.contains(key))
             continue;
         const json& one = strengths[key];

@@ -994,7 +994,8 @@ void app::clip_inspector() {
                 values["fade_out"] = json();
         }
     }
-    if (kind == "words" || kind == "glow" || kind == "values" || kind == "drive") {
+    if (kind == "words" || kind == "glow" || kind == "particles" || kind == "values" ||
+        kind == "drive") {
         bool over_time = clip.contains("beats");
         if (ImGui::Checkbox(tr(kind == "words" ? "clip.has_end" : "clip.over_time").c_str(),
                             &over_time))
@@ -1367,6 +1368,8 @@ void app::other_clip_fields(const json& clip, json& values) const {
             values["values"] = held;
     } else if (kind == "glow") {
         pick("body", "clip.body", ids("bodies"), "", false);
+        whole("level", "clip.level", 100);
+    } else if (kind == "particles") {
         whole("level", "clip.level", 100);
     } else if (kind == "light") {
         std::vector<std::pair<std::string, std::string>> bodies, lights;

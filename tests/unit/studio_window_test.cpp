@@ -240,6 +240,9 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const char* panel : {"browser", "preview", "inspector", "playlist", "talks", "graph",
                               "words", "call", "line", "things", "room", "room_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
+    for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
+        EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
+    EXPECT_TRUE(studio::has_words("clip.particles"));
 }
 
 TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
