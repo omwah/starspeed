@@ -342,14 +342,16 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
                 out.numbers.push_back({file, one.line, shortened(bare_line(lines, one.line))});
             if (one.number)
                 continue;
-            // (By the name shown nothing finds it once it has an id, unless the two are alike.)
+            // (By the name shown nothing finds it once it has an id, unless the two are alike.
+            // Words may say either: the id is most often the name it had.)
             const bool capital = one.text.starts_with(system.key()) || one.text == system.name;
             const bool found =
                 finds(one.text, key) &&
                 (script || own || one.text.size() > key.size() || !of_something_else(one, capital));
-            const bool said = !one.key && (has_word(one.text, system.name) ||
-                                           (one.text.size() == called.size() && called != key &&
-                                            in_small_letters(one.text) == called));
+            const bool said =
+                !one.key && (has_word(one.text, system.name) || has_word(one.text, system.key()) ||
+                             (one.text.size() == called.size() && called != key &&
+                              in_small_letters(one.text) == called));
             if (!found && !said)
                 continue;
             out.named.push_back({file, one.line, shortened(one.text),

@@ -783,6 +783,9 @@ TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
     EXPECT_EQ(answer["changed"], json({cluster}));
     EXPECT_TRUE(says(answer, "Games already begun keep the name Harbour."));
     EXPECT_FALSE(answer["still_say"].empty());
+    // (The words that say the old name still count as saying the system.)
+    EXPECT_EQ(run(on, "system.mentions", {{"system", "Haven"}})["said_in_words"].size() + 1,
+              answer["still_say"].size());
     const json first = run(on, "system.list")["systems"][0];
     EXPECT_EQ(first["system"], "Haven");
     EXPECT_EQ(first["id"], "Harbour");

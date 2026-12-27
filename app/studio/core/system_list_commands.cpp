@@ -341,8 +341,8 @@ result rename(studio_session& on, const std::string& command, const json& args) 
             to.say("The pack's files and scripts still find the system as " + now.key() +
                    ", so nothing else in them has to change.");
         if (!prose.empty())
-            to.say("The words listed under still_say still have the name " + system.name +
-                   ". They were not changed.");
+            to.say(
+                "The words listed under still_say still have the old name. They were not changed.");
     });
     if (out && name != system.name)
         (*out)["still_say"] = told(prose);
