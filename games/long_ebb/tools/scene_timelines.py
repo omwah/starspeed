@@ -136,9 +136,10 @@ def ark_at_harbour():
     return {
         "ticks": end,
         "set": {"seed": 1, "system": {"at": "Harbour"}, "sky": {"stars": True, "dust": False},
+                "light": {"shade": 200},
                 # The Marrow starts 30,000 units astern of the airlock and 18,000 off it, already turned as she
                 # docks: her line passes outside the ark's drive block and her ring.
-                "bodies": [tug({"dock": DOCK, "offset": [18000, -30000, -4010], "turn": "dock"})],
+                "bodies": [tug({"dock": DOCK, "offset": [18000, -30000, -4010], "turn": "dock"}), ark_lamps()],
                 # (Its cameras are the movements below: a new set's own camera is taken out.)
                 "cameras": {}},
         "clips": [
@@ -151,6 +152,14 @@ def ark_at_harbour():
             # One move from the first tick to the last, slowing all the way (50 units a tick at first, 30 at the cut
             # to her flank, 12 at the cut to the airlock), so that nothing jumps or changes pace at the cuts.
             move(0, end, "tug", "move_to", to={"dock": DOCK, "turn": "dock"}, ease="out"),
+            # (She lies dark but for a lamp in her wound, until the airlock's come up as the Marrow nears. Its own
+            # green is most of what shows of it against her; the red, on its far side, would only light her wall.)
+            light(0, "port", 0),
+            light(airlock, "starboard", 40),
+            light(0, "airlock", 25, who="ark_lamps"),
+            light(0, "flood", 0, who="ark_lamps"),
+            light(700, "airlock", 100, 140, "ark_lamps"),
+            light(airlock, "flood", 100, 70, "ark_lamps"),
             glow(0, 40),
             glow(airlock, 10),
             glow(dark, 0),

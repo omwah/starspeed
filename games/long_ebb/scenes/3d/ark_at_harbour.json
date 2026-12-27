@@ -1,8 +1,9 @@
 {
   "format": 1,
   "sky": {"stars": true, "dust": false},
-  "bodies": [{"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": {"dock": "sys.second.dock", "offset": [18000, -30000, -4010], "turn": "dock"}}],
+  "bodies": [{"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": {"dock": "sys.second.dock", "offset": [18000, -30000, -4010], "turn": "dock"}}, {"id": "ark_lamps", "model": "ships:ark", "kind": "ship", "owner": "none", "at": {"dock": "sys.second.dock", "offset": [-2529, -496, 16], "turn": "dock"}}],
   "cameras": {},
   "seed": 1,
-  "system": {"at": "Harbour"}
+  "system": {"at": "Harbour"},
+  "light": {"shade": 200}
 }
