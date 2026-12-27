@@ -1491,3 +1491,29 @@ TEST(pack_tool, stand_ins_that_are_not_there_are_told_by_their_place) {
         << all_of(found);
     EXPECT_TRUE(has_problem(found, file, "models.no_model", "'no_mesh'")) << all_of(found);
 }
+
+TEST(pack_tool, a_price_change_of_a_system_that_comes_out_otherwise_is_warned_of) {
+    const auto pack = copy_of_example("small-flight", "system_prices_check");
+    write(pack / "prices.json",
+          R"({"species": {"wardens": {"sells": {"fuel": 2, "cell": 6}, "buys": {"scrap": 5}}},
+              "systems": {"Ashgate": {"change": {"sells": {"fuel": -2, "scrap": 1}, "buys": {"scrap": 1}}}}})");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_warning(found, "prices.json", "systems.Ashgate.change.sells.fuel", "held to 1"))
+        << all_of(found);
+    EXPECT_TRUE(has_warning(found, "prices.json", "systems.Ashgate.change.sells.scrap",
+                            "do not trade 'scrap'"))
+        << all_of(found);
+    EXPECT_FALSE(has_warning(found, "prices.json", "buys.scrap", "")) << all_of(found);
+}
+
+TEST(pack_tool, the_data_files_of_a_pack_on_a_module_of_the_program_are_judged) {
+    // (A pack with no more than what is asked about: its other files are not judged here.)
+    const fs::path pack = starspeed::test_files::temp_root() / "module_data_check";
+    fs::remove_all(pack);
+    fs::copy(source / "games/long_ebb", pack, fs::copy_options::recursive);
+    write(pack / "encounters.json", R"({"clusters": {"1": {"meet": 1}}})");
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(std::ranges::any_of(found, [](const problem& p) {
+        return !p.warning && p.file == "encounters.json";
+    })) << all_of(found);
+}

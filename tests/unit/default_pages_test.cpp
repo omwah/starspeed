@@ -173,7 +173,7 @@ struct loaded {
         EXPECT_TRUE(pack::read_pack_numbers(files, host->data_to_set()));
         EXPECT_TRUE(pack::read_pack_species_fields(files, host->data_to_set()));
         EXPECT_TRUE(pack::read_pack_systems(files, host->data_to_set()));
-        const auto given = pack::read_pack_game_data(files, host->data_to_set(), *manifest);
+        const auto given = pack::read_pack_game_data(files, host->data_to_set());
         EXPECT_TRUE(given) << (given ? "" : given.error().message);
         const builtin_module table[] = {{common_module_id, load_common_module},
                                         {pack::pack_module_id, pack::load_module}};

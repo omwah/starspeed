@@ -71,9 +71,9 @@ public:
             return fields;
         if (auto systems = pack::read_pack_systems(files, host.data_to_set()); !systems)
             return systems;
-        // (A pack on the pack module brings its species, clusters, encounters, prices and rules
-        // itself; they are read after the items and fields above, before any mod's.)
-        return pack::read_pack_game_data(files, host.data_to_set(), manifest_);
+        // (A pack brings its species, clusters, encounters, prices and rules itself, whichever
+        // module it runs on; they are read after the items and fields above, before any mod's.)
+        return pack::read_pack_game_data(files, host.data_to_set());
     }
     // (What the game says of how it is drawn: its own presentation, if it names one.)
     void after_modules(game_host& host, const vfs::vfs& files) const override {

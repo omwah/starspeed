@@ -105,6 +105,8 @@ public:
 private:
     game_host(const vfs::vfs& files, std::string game_module, hooks::game_kind kind)
         : files_(files), game_module_(std::move(game_module)), kind_(kind) {}
+    /// Whether each system `prices.json` gives prices of its own is one of the game's clusters'.
+    core::result<void> check_price_systems() const;
     core::result<void> add_data_of(const ext::found_mod& mod);
     /// Whether every trade table that a conversation (`dialog/*.json`) opens by name
     /// (`trade_special:<name>`) is one the game gives in `talk_prices.json`.

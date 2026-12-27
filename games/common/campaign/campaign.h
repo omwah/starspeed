@@ -1225,6 +1225,9 @@ private:
     void fit_ship_to_game();
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
+    /// The price row `row` as it stands where the ship is: the people's, with what the system the
+    /// ship is at changes in it (the `systems` of `prices.json`).
+    trade::price_row prices_here(int row);
     /// `table` names the special table `special` is, for a saved game to open the page again at it.
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {},
                                            bool one_table = false, std::string table = {});

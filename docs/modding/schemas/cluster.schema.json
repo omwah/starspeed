@@ -20,10 +20,12 @@
         ],
         "properties": {
           "name": {
+            "description": "The system's name, which other files find it by.",
             "type": "string",
             "minLength": 1
           },
           "position": {
+            "description": "Its place on the chart: across, down and up, in units.",
             "type": "array",
             "items": {
               "type": "integer",
@@ -34,25 +36,35 @@
             "maxItems": 3
           },
           "species": {
+            "description": "The number of the species that holds it (0: no one, 1: the player's people).",
             "type": "integer",
             "minimum": 0,
-            "maximum": 255
+            "maximum": 255,
+            "default": 0
           },
           "kind": {
+            "description": "What it is to the species that holds it.",
             "enum": [
               "home",
               "colony",
               "empty"
-            ]
+            ],
+            "default": "empty"
           },
           "surveyed": {
-            "type": "boolean"
+            "description": "Whether a new game begins with it scanned.",
+            "type": "boolean",
+            "default": false
           },
           "visited": {
-            "type": "boolean"
+            "description": "Whether a new game begins with it visited.",
+            "type": "boolean",
+            "default": false
           },
           "taken": {
-            "type": "boolean"
+            "description": "Whether a new game begins with it taken.",
+            "type": "boolean",
+            "default": false
           },
           "deposits": {
             "description": "The originals' form (a game without rules/systems.json): eleven places, each null or a deposit of a kind by number. A game with rules/systems.json gives a list of at most its `places`, each a deposit of a kind by name.",
@@ -117,7 +129,8 @@
             }
           }
         }
-      }
+      },
+      "description": "The systems, in the order the game numbers them."
     }
   }
 }

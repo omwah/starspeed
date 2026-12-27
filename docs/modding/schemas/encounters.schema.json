@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "encounters.json",
+  "description": "Who is met on a journey, by cluster. Experimental.",
+  "type": "object",
+  "required": [
+    "clusters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "clusters": {
+      "description": "Each cluster's table, by the cluster's number.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "Who is met in one cluster. A table gives meet_one_in or meet_percent, not both.",
+        "type": "object",
+        "required": [
+          "pick_modulus",
+          "ranges",
+          "near_from",
+          "near_radius"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "meet_one_in": {
+            "description": "A leg of a journey meets someone one time in this many.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767,
+            "default": 4
+          },
+          "meet_percent": {
+            "description": "A leg of a journey meets someone this many times in a hundred (in place of meet_one_in).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "pick_modulus": {
+            "description": "The pick that decides who is met is a random number from 0 up to, but not, this.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767
+          },
+          "ranges": {
+            "description": "Which picks meet which species. A later range goes over an earlier one, and a pick in none of them meets no one.",
+            "type": "array",
+            "items": {
+              "description": "One range of picks and whom they meet.",
+              "type": "object",
+              "required": [
+                "low",
+                "high",
+                "species"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "description": "The lowest pick of the range.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 32767
+                },
+                "high": {
+                  "description": "The pick the range ends before.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32767
+                },
+                "species": {
+                  "description": "The number of the species met, as species.json numbers it.",
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 1000000
+                },
+                "when": {
+                  "$ref": "#/$defs/rule"
+                }
+              }
+            }
+          },
+          "near_from": {
+            "description": "A pick of this or more meets the species of the nearest system instead.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "near_radius": {
+            "description": "How near that system must be, in units of the chart.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "systems_looked_at": {
+            "description": "How many systems of the cluster's file are looked at for the nearest.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256,
+            "default": 19
+          },
+          "default_species": {
+            "description": "Whom a pick meets that no range holds.",
+            "type": "object",
+            "required": [
+              "from",
+              "species"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "description": "Picks of this or more.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              },
+              "species": {
+                "description": "The number of the species met.",
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 1000000
+              }
+            }
+          },
+          "leg_length": {
+            "description": "With the rule journey_meetings: how long a leg of a journey is at the most, in units of the chart. The legs of a journey are equal.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767,
+            "default": 60
+          },
+          "meeting_seconds": {
+            "description": "With the rule journey_meetings: how long a meeting lasts, in seconds.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600,
+            "default": 10
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "description": "When a species attacks, or is met: always, never, by chance, or by what it thinks of the player.",
+      "type": "object",
+      "required": [
+        "what"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "description": "What the rule goes by.",
+          "enum": [
+            "always",
+            "never",
+            "chance",
+            "standing"
+          ]
+        },
+        "field": {
+          "description": "For a rule of standing: the field of the species it looks at, as rules/species_fields.json names it.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "For a rule of standing in a game of the original games' records: the byte of the record it looks at.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28
+        },
+        "test": {
+          "description": "For a rule of standing: how the field is compared with the value.",
+          "enum": [
+            "at_least",
+            "above",
+            "equals",
+            "not_equals"
+          ],
+          "default": "at_least"
+        },
+        "value": {
+          "description": "For a rule of standing: what the field is compared with.",
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": 32767
+        },
+        "chance": {
+          "description": "How likely it is, besides what the rule asks.",
+          "oneOf": [
+            {
+              "description": "A chance in a hundred.",
+              "type": "object",
+              "required": [
+                "percent"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "percent": {
+                  "description": "How many times in a hundred.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            },
+            {
+              "description": "A random number of 15 bits, of which the bits of the mask are kept, must be one of a list.",
+              "type": "object",
+              "required": [
+                "mask",
+                "accept"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "mask": {
+                  "description": "The bits of the random number that are kept: 1 leaves 0 or 1, 3 leaves 0 to 3.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 32767
+                },
+                "accept": {
+                  "description": "The numbers that pass.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

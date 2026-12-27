@@ -210,9 +210,7 @@ struct long_ebb_run {
         // (Another pack on the pack module brings its species, clusters, prices and rules itself,
         // as the launcher reads them.)
         if (dir_ != game_dir)
-            if (auto given =
-                    games::pack::read_pack_game_data(files, host->data_to_set(), *manifest);
-                !given)
+            if (auto given = games::pack::read_pack_game_data(files, host->data_to_set()); !given)
                 return ::testing::AssertionFailure() << given.error().message;
         if (auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded)
             return ::testing::AssertionFailure() << loaded.error().message;

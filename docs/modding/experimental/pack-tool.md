@@ -47,13 +47,14 @@ is clean has none. It reads and judges:
   `words.items`, `words.about`) and the trading page's items that are on the wrong table or on none: each kind is
   reported together, with the number found and the number the game has.
 - **The game's own data files** (`species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json` and
-  `game.json`, for a pack that names the common module or none; see [the game's own data
+  `game.json`, whichever module the pack runs on; see [the game's own data
   files](packs.md#the-games-own-data-files)): read by the readers the launcher uses, in its order and after the numbers,
   the items, the species' fields and the systems, with the game's modules loaded over them, so a fault is told with the
   file and the key as the game would tell it, and a name the data gives that the program does not know is told as well.
   Every species a system of `clusters/<n>.json` names must be one of `species.json` (0 is no one, 1 the player's
-  people), and a price names an item of the pack's list. A pack that names a module of the program has its data from
-  that module, and these files are not judged. The data files of the mods the game bundles (`mods` in `game.toml`) are
+  people), and a price names an item of the pack's list. What a single system changes in the prices (`systems` of
+  `prices.json`) is a warning where it does not come out as written: a `change` to an item the people there do not trade,
+  or one that would take a price below 1 or above 127. The data files of the mods the game bundles (`mods` in `game.toml`) are
   judged as well, laid over the pack's as the launcher does, and a fault is told with the mod's file
   (`mods/extra/species.json`), even when the pack gives none of these files itself.
 - **Screens the game cannot make**: the talk, the trading page, the ending, the engine room, the cockpit and the system

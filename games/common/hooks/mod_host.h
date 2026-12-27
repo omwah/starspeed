@@ -78,6 +78,14 @@ public:
     /// before. A file that cannot be read stops the loading of the modules.
     virtual core::result<void> add_data(std::string_view file, std::string_view json_text) = 0;
 
+    /// Adds the program's own copy of a data file of a game made of files, where that game's pack
+    /// brings none of that name (which is then told at the launch). Where the pack has the file,
+    /// what the pack says is the game's, and this copy is not used.
+    virtual core::result<void> add_data_the_pack_lacks(std::string_view file,
+                                                       std::string_view json_text) {
+        return add_data(file, json_text);
+    }
+
     /// Whether the game has its own rules: every rule of the original games that the common module
     /// provides then stops the program if it is reached, so the game's modules must replace each
     /// one.

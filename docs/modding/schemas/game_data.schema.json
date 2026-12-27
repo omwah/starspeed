@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "game.json",
+  "description": "The rules and options of a game made of files. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "rules": {
+      "description": "The rules turned on or off.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parts_score_nothing": {
+          "description": "A fight's destroyed parts add nothing to the score.",
+          "type": "boolean",
+          "default": false
+        },
+        "one_probe_at_a_time": {
+          "description": "Only one probe flies at a time.",
+          "type": "boolean",
+          "default": false
+        },
+        "turned_cannon_bolts": {
+          "description": "The cannon's bolts are drawn turned to their flight.",
+          "type": "boolean",
+          "default": false
+        },
+        "heavy_cannon_from_fitting": {
+          "description": "The heavy cannon goes by what is fitted.",
+          "type": "boolean",
+          "default": false
+        },
+        "later_rounding": {
+          "description": "Numbers are rounded as the later of the original games does.",
+          "type": "boolean",
+          "default": false
+        },
+        "contact_makes_colony": {
+          "description": "A first contact marks the system as a colony of the species.",
+          "type": "boolean",
+          "default": true
+        },
+        "warning_first_refusals": {
+          "description": "The approach's lines begin at the warning, with a second refusal.",
+          "type": "boolean",
+          "default": false
+        },
+        "taken_worlds_keep_their_mark": {
+          "description": "A world that was taken is shown as no species', visited or not.",
+          "type": "boolean",
+          "default": false
+        },
+        "refusal_halts_throttle": {
+          "description": "A refused shot also brings the throttle to nothing.",
+          "type": "boolean",
+          "default": true
+        },
+        "new_name_for_taken_worlds": {
+          "description": "A taken world's name can be replaced by a new one.",
+          "type": "boolean",
+          "default": true
+        },
+        "status_words_rotated": {
+          "description": "The status page has two more lines before its rating.",
+          "type": "boolean",
+          "default": false
+        },
+        "resource_goals_by_cluster": {
+          "description": "What a cluster asks of each resource is the program's table.",
+          "type": "boolean",
+          "default": false
+        },
+        "signed_ending_colours": {
+          "description": "The ending's colours round a falling step toward nothing.",
+          "type": "boolean",
+          "default": false
+        },
+        "fleets_stay_gone": {
+          "description": "A fleet beaten at a system stays gone until the ship's next arrival.",
+          "type": "boolean",
+          "default": false
+        },
+        "journeys_must_be_paid": {
+          "description": "A journey whose fuel the tank does not hold is refused, and the chart shows the fuel of every leg together.",
+          "type": "boolean",
+          "default": false
+        },
+        "meetings_warn_first": {
+          "description": "A fleet met on a journey is warned of while the ship flies on.",
+          "type": "boolean",
+          "default": false
+        },
+        "warning_probe_spends": {
+          "description": "The probe fired in such a warning spends a probe from the hold.",
+          "type": "boolean",
+          "default": false
+        },
+        "probes_always_spend": {
+          "description": "Every launch of the probe spends one from the hold.",
+          "type": "boolean",
+          "default": false
+        },
+        "arrivals_wait_for_the_drive": {
+          "description": "What an arrival does to the ship is done as the drive ends.",
+          "type": "boolean",
+          "default": false
+        },
+        "notices_follow_each_other": {
+          "description": "A cockpit says one notice after another until there is none.",
+          "type": "boolean",
+          "default": false
+        },
+        "meetings_show_the_fleet": {
+          "description": "A meeting on a journey shows the fleet's ships from the first moment.",
+          "type": "boolean",
+          "default": false
+        },
+        "meetings_never_block": {
+          "description": "A fleet met on a journey never holds the ship.",
+          "type": "boolean",
+          "default": false
+        },
+        "meeting_scanner_off": {
+          "description": "The target's display shows no ship while a fleet is met in the drive.",
+          "type": "boolean",
+          "default": false
+        },
+        "journey_meetings": {
+          "description": "Fleets are met by the program's own flow: legs of leg_length, a hail by radio, an ambush. A pack on the common module has it on where it says nothing.",
+          "type": "boolean",
+          "default": false
+        },
+        "view_label": {
+          "description": "A fight names the view it shows. A pack on the common module has it on where it says nothing.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "talk": {
+      "description": "What the conversations' rules are told.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "panels_mended_var": {
+          "description": "The variable a conversation reads once the panels have been mended.",
+          "type": "string",
+          "default": "panels_mended"
+        }
+      }
+    },
+    "fights": {
+      "description": "The fights the game sets up of its own accord.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cockpit": {
+          "description": "The species whose ships the empty cockpit is made with.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "opening": {
+          "description": "The fight a new game begins in.",
+          "type": "object",
+          "required": [
+            "species",
+            "level"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "species": {
+              "description": "The species, by name.",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "level": {
+              "description": "How large its fleet is.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 3
+            }
+          }
+        },
+        "development": {
+          "description": "The species of the development title's fights.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "front": {
+      "description": "How the game's screens differ in what they show.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "own_door_colours": {
+          "description": "The doors of the bay bring their own colours.",
+          "type": "boolean",
+          "default": false
+        },
+        "silent_viewer_end": {
+          "description": "The ship viewer is left without its closing sound.",
+          "type": "boolean",
+          "default": false
+        },
+        "menu_star_rush": {
+          "description": "The stars rush past as a game is started from the first menu.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "program": {
+      "description": "How the program reads the game's own files. Rarely of use to a pack.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conversations": {
+          "description": "The list of the species' conversations.",
+          "type": "string",
+          "default": "species"
+        },
+        "hit_box_table": {
+          "description": "Where the collision boxes' table is in the original games' files.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 2184
+        },
+        "save_layout": {
+          "description": "Which layout the original game's saved games have (0: none).",
+          "enum": [
+            0,
+            1,
+            3
+          ],
+          "default": 1
+        },
+        "talks_carry_ship_stores": {
+          "description": "The conversations read and change what the ship carries, as variables.",
+          "type": "boolean",
+          "default": false
+        },
+        "stock_taken_everywhere": {
+          "description": "A conversation's call to take stock is answered in every cluster.",
+          "type": "boolean",
+          "default": false
+        },
+        "fight_counts_in_rows": {
+          "description": "What is counted of a species' fights is kept in its record.",
+          "type": "boolean",
+          "default": false
+        },
+        "saved_variables": {
+          "description": "The names of the variables that the original games' saved games keep in fields of their own.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

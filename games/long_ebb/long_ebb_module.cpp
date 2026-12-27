@@ -16,7 +16,8 @@ namespace {
 
 /// The data files the program is given as the module loads, each the game's own: who the species
 /// are and what they do, which systems have a cluster's rules, who is met on a journey, and what
-/// each species charges. They are read in this order (a price names the game's items, which the
+/// each species charges. The pack's own files are the game's; these copies stand in for a file the
+/// pack does not have. They are read in this order (a price names the game's items, which the
 /// launcher read from `rules/items.json` before the modules load).
 constexpr std::array<std::string_view, 6> data_files{"species.json",     "clusters.json",
                                                      "encounters.json",  "prices.json",
@@ -70,7 +71,7 @@ void load_module(hooks::mod_host& host) {
         if (text.empty())
             throw std::runtime_error("the game's own data file " + std::string(file) +
                                      " is not in the program");
-        if (const auto added = host.add_data(file, text); !added)
+        if (const auto added = host.add_data_the_pack_lacks(file, text); !added)
             throw std::runtime_error(added.error().message);
     }
 }

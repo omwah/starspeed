@@ -29,20 +29,22 @@ struct written_kind {
 
 // (Where two kinds share a key, the value says which it is where it can: a sequence's `steps` is a
 // list, the chart's an object. The keys and values of a kind with a schema are its schema's
-// (`json_kinds_test` holds them to it); the others are their readers': the game data files in
-// game_data_files.cpp, cues.json in cue_map.cpp, the terrain in flipbook_scene.cpp, the graph of
+// (`json_kinds_test` holds them to it); the others are their readers':
+// cues.json in cue_map.cpp, the terrain in flipbook_scene.cpp, the graph of
 // nodes in dialog.cpp, the trading page's buttons in trade_page_record.cpp, the sound drivers' in
 // sound_data.cpp. The 3D scene's set file is the scripted scenes' plan's:
 // the static keys of a scene, its timeline being the script's.)
 const written_kind written[] = {
-    {"game data", "the game's data (game.json)", "", "game.json", false, "",
+    {"game data", "the game's data (game.json)", "game_data.schema.json", "game.json", false, "",
      "rules talk fights front program", "rules talk fights front program"},
-    {"species", "the species", "", "species.json", false, "species", "", "species:objects"},
-    {"prices", "the species' prices", "", "prices.json", false, "species", "", "species:object"},
-    {"clusters' data", "the clusters' data", "", "clusters.json", false, "clusters", "",
-     "clusters:objects"},
-    {"encounters", "the encounters", "", "encounters.json", false, "clusters", "",
-     "clusters:object"},
+    {"species", "the species", "species.schema.json", "species.json", false, "species", "",
+     "species:objects"},
+    {"prices", "the species' prices", "prices.schema.json", "prices.json", false, "species", "",
+     "species:object systems:object"},
+    {"clusters' data", "the clusters' data", "clusters.schema.json", "clusters.json", false,
+     "clusters", "", "clusters:objects"},
+    {"encounters", "the encounters", "encounters.schema.json", "encounters.json", false, "clusters",
+     "", "clusters:object"},
     {"talk prices", "the talks' prices", "talk_prices.schema.json", "talk_prices.json", false,
      "tables", "", "tables:object"},
     {"sounds", "the sounds (cues.json)", "", "cues.json", false, "cues", "",

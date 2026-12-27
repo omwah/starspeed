@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
+#include "games/common/trade/trade.h"
 #ifdef STARSPEED_HAVE_LUA
 #include "games/common/script/lua_mod_loader.h"
 #endif
@@ -10,6 +11,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <nlohmann/json.hpp>
+#include <set>
 #include <system_error>
 
 namespace starspeed::games::host {
@@ -23,10 +26,11 @@ public:
                 controls::flight_layer_catalog& flight_layers,
                 std::shared_ptr<combat::species_makers> species_makers,
                 std::shared_ptr<hooks::species_handlers> handlers, ui::action_registry& actions,
-                hooks::game_data& data, core::result<void>& data_read)
+                hooks::game_data& data, core::result<void>& data_read,
+                std::vector<std::string>& notices)
         : kind_(kind), context_(context), flight_layers_(flight_layers),
           species_makers_(std::move(species_makers)), handlers_(std::move(handlers)),
-          actions_(actions), data_(data), data_read_(data_read) {}
+          actions_(actions), data_(data), data_read_(data_read), notices_(notices) {}
     std::string_view id() const override { return context_.current_mod(); }
     hooks::game_kind kind() const override { return kind_; }
     ext::context& context() override { return context_; }
@@ -86,6 +90,14 @@ public:
             data_read_ = added;
         return added;
     }
+    core::result<void> add_data_the_pack_lacks(std::string_view file,
+                                               std::string_view json_text) override {
+        if (data_.pack_files.contains(file))
+            return {};
+        notices_.push_back("the pack has no " + std::string(file) +
+                           ", so the program's own copy of that file is used");
+        return add_data(file, json_text);
+    }
 
 private:
     hooks::game_kind kind_;
@@ -96,6 +108,7 @@ private:
     ui::action_registry& actions_;
     hooks::game_data& data_;
     core::result<void>& data_read_;
+    std::vector<std::string>& notices_;
 };
 
 } // namespace
@@ -159,12 +172,48 @@ core::result<void> game_host::check_talk_tables() const {
     return {};
 }
 
+core::result<void> game_host::check_price_systems() const {
+    if (data_.system_prices.empty())
+        return {};
+    const std::string file(common::prices_file);
+    if (kind_ != hooks::game_kind::pack)
+        return core::fail(core::errc::invalid,
+                          file + ": \"systems\" (the prices of a single system) is only for a game "
+                                 "made of files, and this is one of the original games. Take it "
+                                 "out of the file.");
+    std::set<std::string> known;
+    std::string named;
+    for (const auto& path : files_.list()) {
+        if (!path.starts_with("clusters/") || !path.ends_with(".json"))
+            continue;
+        const auto text = files_.read(path);
+        const auto in = text ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
+                             : nlohmann::json();
+        if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array())
+            return {}; // (what is wrong with the cluster is told as it is read)
+        for (const auto& system : in.at("systems"))
+            if (system.is_object() && system.contains("name") && system.at("name").is_string()) {
+                const auto name = system.at("name").get<std::string>();
+                if (known.insert(trade::system_key(name)).second)
+                    named += (named.empty() ? "" : ", ") + name;
+            }
+    }
+    for (const auto& [system, prices] : data_.system_prices)
+        if (!known.contains(system))
+            return core::fail(core::errc::invalid,
+                              file + ": \"systems\" gives prices for '" + system +
+                                  "', and no cluster has a system of that name. The game's systems "
+                                  "are: " +
+                                  named + ".");
+    return {};
+}
+
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](
                                                              ext::context& context) {
             module_host host(kind_, context, flight_layers_, species_makers_, handlers_, *actions_,
-                             data_, data_read_);
+                             data_, data_read_, notices_);
             try {
                 load(host);
             } catch (const ext::registry_error& e) { // (named while the loader still knows which module it is)
@@ -176,7 +225,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.stream = random_;
     sources.make_host = [this](ext::context& context) -> std::unique_ptr<hooks::mod_host> {
         return std::make_unique<module_host>(kind_, context, flight_layers_, species_makers_,
-                                             handlers_, *actions_, data_, data_read_);
+                                             handlers_, *actions_, data_, data_read_, notices_);
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
     sources.texts = [this] { return campaign_ ? campaign_->mod_texts() : nullptr; };
@@ -275,6 +324,8 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     if (data_.program.own_rules || game_module_ == pack_module_id)
         if (auto named = check_talk_tables(); !named)
             return named;
+    if (auto named = check_price_systems(); !named)
+        return named;
 #ifdef STARSPEED_HAVE_LUA
     lua->finish(); // (`ss.game` now shows the data as the data mods leave it)
     // (The 3D scenes the scripts registered, which the game plays by name.)

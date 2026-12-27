@@ -874,6 +874,25 @@ void campaign::tell_trade_shown(ui::screen& page, int species) {
         page.tell_when_closed([this, species] { publish(hooks::trade_closed{species}); });
 }
 
+trade::price_row campaign::prices_here(int row) {
+    const auto& prices = trading().prices()[static_cast<std::size_t>(row)];
+    // (A fleet met between the systems trades at its people's own row.)
+    if (data().system_prices.empty() ||
+        (has_subsystem(subsystem_names::travel) &&
+         (travelling().journey().active || travelling().ship_adrift())))
+        return prices;
+    for (const auto player : world_.view<player_tag, location>()) {
+        const auto at = world_.get<location>(player).system;
+        if (!world_.valid(at) || !world_.all_of<star_system_info>(at))
+            continue;
+        const auto found =
+            data().system_prices.find(trade::system_key(world_.get<star_system_info>(at).name));
+        if (found != data().system_prices.end())
+            return trade::at_system(prices, found->second);
+    }
+    return prices;
+}
+
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special,
                                                  bool one_table, std::string table_name) {
     // (A game without trade has no trade page, whatever prices its data files give.)
@@ -883,9 +902,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
         return nullptr;
-    auto prices = trade::with_special_prices(
-        trade_service().prices(species, trading().prices()[static_cast<std::size_t>(row)]),
-        special);
+    // (The people's row as the system the ship is at has it, then the game's rule, then a talk's
+    // offer.)
+    const auto standard = prices_here(row);
+    auto prices = trade::with_special_prices(trade_service().prices(species, standard), special);
     // (Parts an encounter lends are not the player's to sell: while they are aboard, nothing of
     // their kind is bought.)
     if (encounter_ && encounter_->own && data().items)
@@ -940,16 +960,18 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         // the page opens), and those a conversation has told it of.
         constexpr unsigned values_known = 12; // the byte of a species' record that says so
         world_.get<variables>(player).values[species_field(species, values_known)] = 1;
-        auto known = [this, player]() {
+        auto known = [this, player, row, standard]() {
             std::vector<screens::original_trade_screen::known_species> out;
             const auto& vars = world_.get<variables>(player).values;
             for (std::size_t i = 0; i < trading().prices().size(); ++i) {
                 const auto at = vars.find(species_field(static_cast<int>(i) + 2, values_known));
                 if (at != vars.end() && at->second != 0)
-                    out.push_back(
-                        {static_cast<int>(i),
-                         screens::species_name(strings_, static_cast<int>(i) + 2),
-                         trade_service().prices(static_cast<int>(i) + 2, trading().prices()[i])});
+                    out.push_back({static_cast<int>(i),
+                                   screens::species_name(strings_, static_cast<int>(i) + 2),
+                                   trade_service().prices(static_cast<int>(i) + 2,
+                                                          static_cast<int>(i) == row
+                                                              ? standard
+                                                              : trading().prices()[i])});
             }
             return out;
         };

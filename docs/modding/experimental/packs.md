@@ -123,15 +123,15 @@ and the launcher says so.
 
 ## The game's own data files
 
-*Experimental.* A pack that names the common module (or no module) brings its own species, clusters, who is met, prices
-and rules as files at its top, so a game of files alone needs no code and no change to the program:
+*Experimental.* A pack brings its own species, clusters, who is met, prices and rules as files at its top, whichever
+module it runs on, so a game of files alone needs no code and no change to the program:
 
 | File | What it gives |
 |---|---|
 | `species.json` | the game's species: a species' `number` (from 2; 1 is the player's people), its `name` and its traits, as [a mod's `species.json`](README.md) gives the fields of a species (here the file gives them whole, since the game has none before it) |
 | `clusters.json` | the clusters' own data (their events, the rule for a species a cluster does not list, their names on the menus), by `number`; the clusters' systems are in `clusters/<n>.json` |
 | `encounters.json` | who is met on a journey, by cluster |
-| `prices.json` | what each species charges and pays, by the species' `name` in `species.json`; a price names an item of the game's [list of items](items.md) |
+| `prices.json` | what each species charges and pays, by the species' `name` in `species.json`; a price names an item of the game's [list of items](items.md). Its `systems` changes prices at [single systems](#prices-of-a-single-system) |
 | `talk_prices.json` | the special rows a conversation's offer opens the trade page with ([the schema](../schemas/talk_prices.schema.json)) |
 | `game.json` | the rules, talk and front options of the game (`rules`, `talk`, `fights`, `front`, `program`) |
 
@@ -140,7 +140,10 @@ pack on the common module, the launcher otherwise stops, naming the conversation
 
 The launcher reads them with the pack's other data, in this order and after `rules/numbers.json`, `rules/items.json`,
 `rules/species_fields.json` and `rules/systems.json` (the species and the prices name what those give): `species.json`,
-`clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`. Each goes through the reader a mod's
+`clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`. Their keys and
+ranges are in the schemas ([species](../schemas/species.schema.json), [clusters](../schemas/clusters.schema.json),
+[encounters](../schemas/encounters.schema.json), [prices](../schemas/prices.schema.json),
+[talk prices](../schemas/talk_prices.schema.json), [rules](../schemas/game_data.schema.json)). Each goes through the reader a mod's
 file does, so a fault stops the launcher with a message that names the file and the key (`prices.json: "sells" has no
 item 'pepper'`). A file the pack leaves out changes nothing: a game without `prices.json` trades at the program's
 prices, and one without `game.json` keeps the program's rules. The files of the pack itself count, not a mod's copy over
@@ -148,11 +151,39 @@ them. The pack's own script and the mods it bundles, and the player's mods, chan
 any game's. The names the data gives (a species' fight or handler, say) must be known to the program, which is told as
 the game loads.
 
-**A pack that names a module of the program** (`module = "starspeed.long_ebb"`, say) has the data that module ships. Its
-copies of these six files, where it has them, are not read: the module's data is the game's, whatever lies in the
-directory (and `starspeed-pack check` does not judge them either). A pack that wants its own data names the common module
-or none. (Refusing the files would stop a game that keeps a copy of the module's data beside it, as The Long Ebb does;
-reading them over the module's would make the game's data depend on a copy, and so this page says: not read.)
+**A pack that names a module of the program** (`module = "starspeed.long_ebb"`, say) is read the same way: the files it
+has are the game's data. A module may ship a copy of such a file of its own; it stands in only where the pack has no
+file of that name, and the launcher then says so (`the pack has no prices.json, so the program's own copy of that file is
+used`). A file that is there and is wrong always stops the launcher with its name: the module's copy never takes its
+place. So a changed price or a changed chance of an attack takes effect the next time the game is started, with no new
+build of the program.
+
+### Prices of a single system
+
+`prices.json` may say under `systems` what single systems change in the prices of the people who trade there:
+
+```json
+{
+  "species": {"wardens": {"sells": {"fuel": 2, "cell": 6}, "buys": {"scrap": 5}}},
+  "systems": {
+    "Ashgate": {"change": {"buys": {"scrap": 1}}, "price": {"sells": {"probe": 3}}}
+  }
+}
+```
+
+- `change` is added to the people's price (a number below 0 lowers it), so it stays right when the people's list is
+  changed. The price comes out as 1 at the least and 127 at the most. It does nothing to an item the people do not trade
+  on that side.
+- `price` is the price itself, from 0 to 127. With 0 the item is not traded at this system, and with a price a system
+  can sell or buy what its people do not trade elsewhere.
+- One item has a `change` or a `price` on one side, not both.
+- A system is named as its cluster file names it; capital letters do not count. A name no system has is refused.
+
+The order is: the people's list (with what a conversation has changed in it), then the system's changes, then the game's
+own price rule or script, then the special table a conversation opens. The changes hold for whoever trades there while
+the ship is at the system. A fleet met on a journey trades at its people's list. The changes are not kept in saved games:
+they are worked out as the trading page opens, so they reach games already begun. A mod's `prices.json` may give
+`systems` too: what it gives for a system stands in place of what the pack gives for that system.
 
 `starspeed-pack check` reads and judges these files as the launcher does, loads the game's modules over them, and tells
 besides when a system of `clusters/<n>.json` names a species that `species.json` lacks (0 is no one, 1 the player's

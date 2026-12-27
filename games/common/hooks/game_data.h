@@ -190,8 +190,16 @@ struct game_data {
     /// is the original games').
     std::shared_ptr<const combat::ship_layout> ship_layout;
 
+    /// The data files of the game's own that were read from the pack itself, by name
+    /// (`prices.json`): a module of the program puts its own copy only where the pack has none.
+    std::set<std::string, std::less<>> pack_files;
+
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;
+
+    /// What single systems change in the prices of whoever trades there (the `systems` of
+    /// `prices.json`), by `trade::system_key` of the system's name.
+    std::map<std::string, trade::system_prices> system_prices;
 
     /// The price rows a conversation's offer may open the trade page with, by the offer's name
     /// (`talk_prices.json`).

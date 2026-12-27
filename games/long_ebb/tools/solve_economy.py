@@ -2,7 +2,7 @@
 """Solves The Long Ebb's economy by search, from the game's own rule files.
 
 It reads what the game says and nothing else: the items (rules/items.json), the prices
-(prices.json), the talk offers (talk_prices.json), the ship and its new fit (rules/ship.json), the
+(prices.json, with what single systems change in them), the talk offers (talk_prices.json), the ship and its new fit (rules/ship.json), the
 starting goods (content/starting_goods.json), the numbers (rules/numbers.json), the systems
 (clusters/1.json) and the numbers its scripts share (numbers.lua: the length of a leg, the days a leg
 takes, the deadline, the fuel a leg burns and how far a deal may be over the request).
@@ -89,7 +89,8 @@ class game:
         self.start_pods = self.stores.pop("scoop_pod", 0)
         species = read_json(root, "species.json")["species"]
         self.name_of = {s["number"]: s["name"] for s in species}
-        self.rows = {n: self._row(r) for n, r in read_json(root, "prices.json")["species"].items()}
+        prices = read_json(root, "prices.json")
+        self.rows = {n: self._row(r) for n, r in prices["species"].items()}
         offers = read_json(root, "talk_prices.json")["tables"]
         self.offers = {n: (self._row({k: v for k, v in r.items() if k != "one_table"}),
                            bool(r.get("one_table"))) for n, r in offers.items()}
@@ -97,6 +98,9 @@ class game:
         self.offer_of = {n: n.split("_")[0] for n in offers}
         self.offers = {n: o for n, o in self.offers.items() if not n.endswith("_second")}
         self.systems = read_json(root, "clusters/1.json")["systems"]
+        # The row each system's people trade at there (None: nobody trades there).
+        changes = {n.lower(): c for n, c in prices.get("systems", {}).items()}
+        self.rows_at = [self._row_at(s, changes.get(s["name"].lower(), {})) for s in self.systems]
         self.loans = ["tide_chart", "keel_weld", "wake_line"]
 
     def _row(self, row):
@@ -107,6 +111,23 @@ class game:
                 return {self.ids[n]: p for n, p in enumerate(prices) if p}
             return dict(prices)
         return (named(row["sells"]), named(row["buys"]))
+
+    def _row_at(self, system, changes):
+        """The row of the people who hold a system, with what the system changes in it: a `change`
+        leaves a price from 1 to 127 and does nothing to an item that is not traded; a `price` is
+        the price (0: not traded there)."""
+        row = self.rows.get(self.name_of.get(system.get("species", 0)))
+        if row is None:
+            return None
+        out = []
+        for side, prices in zip(("sells", "buys"), row):
+            here = {i: p for i, p in prices.items() if p}
+            for item, by in changes.get("change", {}).get(side, {}).items():
+                if item in here:
+                    here[item] = min(127, max(1, here[item] + by))
+            here.update(changes.get("price", {}).get(side, {}))
+            out.append({i: p for i, p in here.items() if p})
+        return tuple(out)
 
     def distance(self, a, b):
         """The distance between two systems, a whole number of units."""
@@ -153,11 +174,13 @@ def multisets(buys, have, low, high, places):
     return found
 
 
-def payments(g, species, loan):
-    """The ways `loan` is bought from `species`: (ice, parts as {part: count}, offer name or None)."""
+def payments(g, at, loan):
+    """The ways `loan` is bought at the system `at`, from the people who hold it: (ice, parts as
+    {part: count}, offer name or None)."""
     margin = g.numbers["deal_margin"]
     out = []
-    sells, buys = g.rows[species]
+    species = g.name_of[g.systems[at]["species"]]
+    sells, buys = g.rows_at[at]
     if loan in sells:
         # (At the ordinary row a resource is paid with resources: the ice the species buys.)
         ice = "ballast_ice"
@@ -218,15 +241,17 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
     deposits = tuple(len(s.get("deposits", [])) for s in g.systems)
     store_names = sorted(g.stores)
     part_names = g.part_ids
-    pods_price = {sp: r[0]["scoop_pod"] for sp, r in g.rows.items() if "scoop_pod" in r[0]}
-    fuel_price = {sp: r[0][g.tank_item] for sp, r in g.rows.items() if g.tank_item in r[0]}
-    options = {}
+    traded = [n for n, r in enumerate(g.rows_at) if r is not None]
+    holder = {n: g.name_of[g.systems[n]["species"]] for n in traded}
+    pods_price = {n: g.rows_at[n][0]["scoop_pod"] for n in traded if "scoop_pod" in g.rows_at[n][0]}
+    fuel_price = {n: g.rows_at[n][0][g.tank_item] for n in traded if g.tank_item in g.rows_at[n][0]}
+    options = {}  # by the loan and the system it is bought at
     for loan in g.loans:
-        for sp in g.rows:
-            found = payments(g, sp, loan) if with_offers else [
-                p for p in payments(g, sp, loan) if p[2] is None]
+        for n in traded:
+            found = payments(g, n, loan) if with_offers else [
+                p for p in payments(g, n, loan) if p[2] is None]
             if found:
-                options[(loan, sp)] = found
+                options[(loan, n)] = found
     # State: (system, day, fuel, loans mask, pods, ice, deposits, stores, parts, flags)
     stores0 = tuple(g.stores[n] for n in store_names)
     parts0 = tuple(g.start_parts[n] for n in part_names)
@@ -272,9 +297,9 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
             need = 0
             for li, loan in enumerate(g.loans):
                 if not new[3] >> li & 1:
-                    need += min((o[0] for sp2 in g.rows for o in options.get((loan, sp2), [])
+                    need += min((o[0] for n in traded for o in options.get((loan, n), [])
                                  if sum(o[1].values()) <= budget - given
-                                 and not (loan == "keel_weld" and sp2 == "sesh" and not stolen_ok)),
+                                 and not (loan == "keel_weld" and holder[n] == "sesh" and not stolen_ok)),
                                 default=99)
             open_ice = sum(c for i, c in enumerate(new[6])
                            if not (drowns[i] and new[1] >= drowns[i])
@@ -301,19 +326,18 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
                 new_left = left[:at] + (mined[2],) + left[at + 1:]
                 push((at, day, fuel, loans, mined[0], mined[1], new_left, stores, parts,
                       flags | (2 if is_slag else 0)), f"mine {names[at]}")
-        number = g.systems[at].get("species", 0)
-        sp = g.name_of.get(number)
-        if sp not in g.rows:
+        if at not in holder:
             continue
+        sp = holder[at]
         if drowns[at] and day >= drowns[at] and g.systems[at]["kind"] == "colony":
             continue
-        buys = g.rows[sp][1]
+        buys = g.rows_at[at][1]
         # Pods and fuel: one unit of a store the row buys at a price the rule allows.
         for what, price_of in (("scoop_pod", pods_price), ("fuel", fuel_price)):
-            if sp not in price_of or (what == "fuel" and fuel >= g.tank):
+            if at not in price_of or (what == "fuel" and fuel >= g.tank):
                 continue
             have = {n: stores[store_names.index(n)] for n in store_names}
-            for item in single_unit(buys, price_of[sp], margin, have):
+            for item in single_unit(buys, price_of[at], margin, have):
                 new_stores, new_parts = list(stores), list(parts)
                 if item in store_names:
                     new_stores[store_names.index(item)] -= 1
@@ -326,11 +350,11 @@ def search(g, target, with_offers, stolen_ok, slag_ok, goal, budget):
                      f"at {names[at]}: {what} for 1 {item}")
         # Loans.
         for li, loan in enumerate(g.loans):
-            if loans >> li & 1 or (loan, sp) not in options:
+            if loans >> li & 1 or (loan, at) not in options:
                 continue
             if loan == "keel_weld" and sp == "sesh" and not stolen_ok:
                 continue
-            for n_ice, give, offer in options[(loan, sp)]:
+            for n_ice, give, offer in options[(loan, at)]:
                 if n_ice > ice or any(parts[part_names.index(p)] < c for p, c in give.items()):
                     continue
                 if offer and flags >> (2 + sorted(g.offers).index(offer)) & 1:

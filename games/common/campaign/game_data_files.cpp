@@ -11,6 +11,7 @@
 #include <iterator>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -411,6 +412,44 @@ trade::price_row read_price_row(const json& entry, const trade::item_table& item
             (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 127));
     }
     return row;
+}
+
+/// What a system changes in the prices of whoever trades there: `change` and `price`, each with
+/// `sells` and `buys` by an item's id.
+trade::system_prices read_system_prices(const json& entry, const std::string& system,
+                                        const trade::item_table& items) {
+    const std::string where = "the prices of the system \"" + system + "\"";
+    fields_of(entry, where.c_str(), {}, {"change", "price"});
+    if (entry.empty())
+        throw std::runtime_error(where + " give nothing: give \"change\" (added to the people's "
+                                         "price) or \"price\" (the price itself), for example "
+                                         "{\"change\": {\"buys\": {\"fuel\": 1}}}");
+    trade::system_prices out;
+    for (const auto& [kind, sides] : entry.items()) {
+        const bool change = kind == "change";
+        const std::string at = where + ", \"" + kind + "\"";
+        fields_of(sides, at.c_str(), {}, {"sells", "buys"});
+        for (const auto& [side, list] : sides.items()) {
+            auto& into = side == "sells" ? out.sells : out.buys;
+            const std::string of = at + ", \"" + side + "\"";
+            if (!list.is_object())
+                throw std::runtime_error(of + " must give a number for each item by its id, for "
+                                              "example {\"fuel\": 1}");
+            for (const auto& [id, number] : list.items()) {
+                const int item = items.find(id);
+                if (item < 0)
+                    throw std::runtime_error(of + " has no item '" + id + "'");
+                (change ? into.change : into.price)[item] =
+                    whole(number, id, change ? -trade::largest_price : 0, trade::largest_price);
+            }
+        }
+    }
+    for (const auto* const side : {&out.sells, &out.buys})
+        for (const auto& [item, by] : side->change)
+            if (side->price.contains(item))
+                throw std::runtime_error(where + " give both a \"change\" and a \"price\" for '" +
+                                         items.at(item).id + "' on one side: give one of them");
+    return out;
 }
 
 /// The list of items the object gives (`rules/items.json`).
@@ -1763,11 +1802,24 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 changed.encounters[cluster] = std::move(table);
             }
         } else if (file == "prices.json") {
-            fields_of(parsed, "the file", {"species"});
+            fields_of(parsed, "the file", {"species"}, {"systems"});
             if (!parsed.at("species").is_object())
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row, *changed.items);
+            if (parsed.contains("systems")) {
+                if (!parsed.at("systems").is_object())
+                    throw std::runtime_error("\"systems\" must be an object of systems by name");
+                std::set<std::string> given;
+                for (const auto& [name, prices] : parsed.at("systems").items()) {
+                    const auto key = trade::system_key(name);
+                    if (!given.insert(key).second)
+                        throw std::runtime_error("the system \"" + name +
+                                                 "\" is given twice (large and small letters count "
+                                                 "the same)");
+                    changed.system_prices[key] = read_system_prices(prices, name, *changed.items);
+                }
+            }
         } else if (file == talk_prices_file) {
             fields_of(parsed, "the file", {"tables"});
             if (!parsed.at("tables").is_object())

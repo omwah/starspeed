@@ -707,14 +707,56 @@ private:
                 "the pack has no cluster, and a game needs one to start");
     }
 
-    /// The game's own data files (`species.json`, `clusters.json`, `encounters.json`, `prices.json`,
-    /// `talk_prices.json`, `game.json`) of a pack on the pack module, read as the launcher reads
-    /// them, and the game's modules loaded over them (which finds a name the data gives that
-    /// nothing in the program answers to). A pack on a module of the program has the data that
-    /// module ships; its copies of these files are not read, so they are not judged.
-    void check_game_files() {
-        if (gp::module_of(*manifest_) != std::string(games::pack::pack_module_id))
+    /// What single systems change in the prices (`systems` of `prices.json`) that does not come out
+    /// as written with the people who hold the system.
+    void check_system_prices(const games::hooks::game_data& known) {
+        namespace trade = games::trade;
+        if (known.system_prices.empty())
             return;
+        for (const int n : cluster_numbers_) {
+            const auto cluster = lazy_->cluster(n);
+            if (!cluster || !*cluster)
+                continue;
+            for (const auto& system : (*cluster)->systems) {
+                const auto found = known.system_prices.find(trade::system_key(system.name));
+                const auto* const people = known.traits(static_cast<int>(system.species));
+                if (found == known.system_prices.end() || !people)
+                    continue;
+                const auto row = known.prices.find(people->name);
+                if (row == known.prices.end())
+                    continue;
+                for (const auto& [side, change, prices] :
+                     {std::tuple{"sells", &found->second.sells.change, &row->second.sells},
+                      std::tuple{"buys", &found->second.buys.change, &row->second.buys}})
+                    for (const auto& [item, by] : *change) {
+                        const int price = prices->at(static_cast<std::size_t>(item));
+                        const auto& id = known.items->at(item).id;
+                        const std::string at =
+                            "systems." + system.name + ".change." + std::string(side) + "." + id;
+                        if (price == 0)
+                            add_warning("prices.json", at,
+                                        "does nothing, because the " + people->name +
+                                            " do not trade '" + id +
+                                            "' on that side; give it a "
+                                            "price under \"price\" to have it traded here");
+                        else if (price + by < 1 || price + by > trade::largest_price)
+                            add_warning(
+                                "prices.json", at,
+                                "would make the price " + std::to_string(price + by) +
+                                    ", and a price is from 1 to " +
+                                    std::to_string(trade::largest_price) + ", so it is held to " +
+                                    (price + by < 1 ? std::string("1")
+                                                    : std::to_string(trade::largest_price)));
+                    }
+            }
+        }
+    }
+
+    /// The game's own data files (`species.json`, `clusters.json`, `encounters.json`,
+    /// `prices.json`, `talk_prices.json`, `game.json`), read as the launcher reads them, and the
+    /// game's modules loaded over them (which finds a name the data gives that nothing in the
+    /// program answers to).
+    void check_game_files() {
         constexpr std::array<std::string_view, 6> data_files{
             "species.json",  "clusters.json",     "encounters.json",
             "prices.json",   "talk_prices.json",  "game.json"};
@@ -780,7 +822,7 @@ private:
             !step(gp::read_pack_numbers(files, data)) ||
             !step(gp::read_pack_species_fields(files, data)) ||
             !step(gp::read_pack_systems(files, data)) ||
-            !step(gp::read_pack_game_data(files, data, *manifest_)))
+            !step(gp::read_pack_game_data(files, data)))
             return;
         if (const auto loaded = host->load_modules(games::builtin_modules(), mods); !loaded) {
             add_module_error(loaded.error());
@@ -792,6 +834,7 @@ private:
         fight_world_ = known.fight_world;
         for (const auto& traits : known.species_list)
             species_named_.insert(traits.name);
+        check_system_prices(known);
         if (known.species_list.empty())
             return;
         for (const int n : cluster_numbers_) {
@@ -3498,7 +3541,7 @@ private:
             !gp::read_pack_numbers(*game_files_, data) ||
             !gp::read_pack_species_fields(*game_files_, data) ||
             !gp::read_pack_systems(*game_files_, data) ||
-            !gp::read_pack_game_data(*game_files_, data, *manifest_))
+            !gp::read_pack_game_data(*game_files_, data))
             return nullptr;
         if (const auto loaded = host->load_modules(games::builtin_modules(), game_mods_); !loaded) {
             if (!modules_told_)

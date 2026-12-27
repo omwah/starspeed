@@ -1,9 +1,10 @@
-// A pack that names no module of the program brings its own species, clusters, who is met, prices,
-// a talk's prices and rules, as files at its top; a pack on a module of the program does not.
+// A pack brings its own species, clusters, who is met, prices, a talk's prices and rules, as files
+// at its top, whichever module it runs on; a module's own copy stands in for a file it lacks.
 #include "games/builtin_modules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
+#include "games/common/trade/trade.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
 #include "temp_root.h"
@@ -14,7 +15,10 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::common {
 void load_module(hooks::mod_host& host);
@@ -57,6 +61,21 @@ void replace_in(const fs::path& file, const std::string& from, const std::string
 
 void no_module(games::hooks::mod_host&) {}
 
+/// A module that ships prices of its own, as one of the program's does.
+void brings_prices(games::hooks::mod_host& host) {
+    if (auto added = host.add_data_the_pack_lacks(
+            "prices.json", R"({"species": {"sedge": {"sells": {}, "buys": {"kelp": 1}}}})");
+        !added)
+        throw std::runtime_error(added.error().message);
+}
+
+/// Gives the pack's prices.json the prices of single systems.
+void write_systems(const fs::path& pack, const std::string& systems) {
+    auto text = text_of(pack / "prices.json");
+    const auto at = text.find('{');
+    write(pack / "prices.json", text.insert(at + 1, "\"systems\": " + systems + ", "));
+}
+
 /// A pack read as the launcher reads it, up to the modules: its manifest, its options, the numbers
 /// and items, the fields of the species and the systems, the game's own data files, and then the
 /// modules (the common one, the pack's, and `other` for a pack that names a module of its own).
@@ -65,7 +84,7 @@ struct pack_data {
     std::unique_ptr<games::host::game_host> host;
     std::string failure; ///< what stopped it (empty: nothing)
 
-    explicit pack_data(const fs::path& dir) {
+    explicit pack_data(const fs::path& dir, void (*other)(games::hooks::mod_host&) = no_module) {
         auto source_dir = vfs::directory_source::open(dir.string());
         if (!source_dir) {
             failure = source_dir.error().message;
@@ -88,14 +107,14 @@ struct pack_data {
         const games::builtin_module table[] = {
             {games::common_module_id, games::load_common_module},
             {games::pack::pack_module_id, games::pack::load_module},
-            {"starspeed.other", no_module, true}};
+            {"starspeed.other", other, true}};
         std::vector<std::string> warnings;
         if (first(games::pack::apply_pack_options(data, *manifest)) &&
             first(games::pack::read_pack_cues(files, data, warnings)) &&
             first(games::pack::read_pack_numbers(files, data)) &&
             first(games::pack::read_pack_species_fields(files, data)) &&
             first(games::pack::read_pack_systems(files, data)) &&
-            first(games::pack::read_pack_game_data(files, data, *manifest)))
+            first(games::pack::read_pack_game_data(files, data)))
             first(host->load_modules(table));
     }
     const games::hooks::game_data& data() const { return host->data(); }
@@ -218,17 +237,96 @@ TEST(pack_own_data, the_files_are_read_in_order_so_prices_need_the_items_read_fi
     EXPECT_NE(run.failure.find("prices.json"), std::string::npos) << run.failure;
 }
 
-TEST(pack_own_data, a_pack_on_a_module_of_the_program_keeps_that_modules_data) {
-    // (A game of the program ships its own data; the files in its directory are not read, so they
-    // can neither change it nor stop it.)
+TEST(pack_own_data, a_pack_on_a_module_of_the_program_is_read_like_any_other) {
     const auto pack = copy_of(own_data, "on_a_module");
     replace_in(pack / "game.toml", "api = 1", "api = 1\nmodule = \"starspeed.other\"");
-    replace_in(pack / "species.json", "\"hailable\": true", "\"hailing\": true"); // (would be refused)
     const pack_data run(pack);
     ASSERT_TRUE(run.failure.empty()) << run.failure;
-    EXPECT_TRUE(run.data().species_list.empty());
-    EXPECT_TRUE(run.data().prices.empty());
-    EXPECT_FALSE(run.data().rules.journeys_must_be_paid);
+    EXPECT_EQ(run.data().species_list.size(), 2u);
+    EXPECT_EQ(run.data().prices.size(), 2u);
+    EXPECT_TRUE(run.data().rules.journeys_must_be_paid);
+    // (And a fault in one stops it by name.)
+    replace_in(pack / "species.json", "\"hailable\": true", "\"hailing\": true");
+    const pack_data bad(pack);
+    EXPECT_NE(bad.failure.find("species.json"), std::string::npos) << bad.failure;
+    EXPECT_NE(bad.failure.find("hailing"), std::string::npos) << bad.failure;
+}
+
+TEST(pack_own_data, a_modules_own_copy_stands_in_only_for_a_file_the_pack_lacks) {
+    const auto pack = copy_of(own_data, "stands_in");
+    replace_in(pack / "game.toml", "api = 1", "api = 1\nmodule = \"starspeed.other\"");
+    const auto notices_of = [](const pack_data& run) {
+        std::string all;
+        for (const auto& line : run.host->notices())
+            all += line + "\n";
+        return all;
+    };
+    const pack_data has(pack, brings_prices);
+    ASSERT_TRUE(has.failure.empty()) << has.failure;
+    const int kelp = has.data().items->find("kelp");
+    EXPECT_EQ(has.data().prices.at("sedge").buys.at(kelp), 7);
+    EXPECT_EQ(notices_of(has).find("prices.json"), std::string::npos);
+    fs::remove(pack / "prices.json");
+    const pack_data lacks(pack, brings_prices);
+    ASSERT_TRUE(lacks.failure.empty()) << lacks.failure;
+    EXPECT_EQ(lacks.data().prices.at("sedge").buys.at(kelp), 1);
+    EXPECT_NE(notices_of(lacks).find("the pack has no prices.json, so the program's own copy of "
+                                     "that file is used"),
+              std::string::npos)
+        << notices_of(lacks);
+    // (A file that is there and is no JSON is never passed over.)
+    write(pack / "prices.json", "{\"species\": ");
+    const pack_data bad(pack, brings_prices);
+    EXPECT_NE(bad.failure.find("prices.json"), std::string::npos) << bad.failure;
+}
+
+TEST(pack_own_data, the_prices_of_a_single_system_are_read) {
+    const auto pack = copy_of(own_data, "system_prices");
+    write_systems(
+        pack, R"({"BRINE": {"change": {"buys": {"kelp": -2}}, "price": {"sells": {"salt": 0}}}})");
+    const pack_data run(pack);
+    ASSERT_TRUE(run.failure.empty()) << run.failure;
+    const auto& data = run.data();
+    ASSERT_TRUE(data.system_prices.contains("brine"));
+    const int kelp = data.items->find("kelp"), salt = data.items->find("salt"),
+              fuel = data.items->find("fuel");
+    const auto row =
+        games::trade::at_system(data.prices.at("sedge"), data.system_prices.at("brine"));
+    EXPECT_EQ(row.buys.at(kelp), 5);
+    EXPECT_EQ(row.sells.at(salt), 0);
+    EXPECT_EQ(row.sells.at(fuel), 2);
+}
+
+TEST(pack_own_data, a_change_stays_a_price_and_leaves_what_is_not_traded) {
+    games::trade::price_row row(3);
+    row.sells = {5, 0, 120};
+    games::trade::system_prices here;
+    here.sells.change = {{0, -9}, {1, 4}, {2, 30}};
+    here.buys.price = {{1, 6}};
+    const auto out = games::trade::at_system(row, here);
+    EXPECT_EQ(out.sells, (std::vector<std::uint8_t>{1, 0, 127}));
+    EXPECT_EQ(out.buys, (std::vector<std::uint8_t>{0, 6, 0}));
+}
+
+TEST(pack_own_data, faults_in_the_prices_of_a_system_are_refused_with_plain_words) {
+    const auto pack = copy_of(own_data, "bad_system_prices");
+    for (
+        const auto& [systems, words] :
+        {std::pair{R"({"Nowhere": {"change": {"buys": {"kelp": 1}}}})", "no cluster has a system"},
+         {R"({"Brine": {"change": {"buys": {"pepper": 1}}}})", "pepper"},
+         {R"({"Brine": {}})", "give nothing"},
+         {R"({"Brine": {"price": {"buys": {"kelp": 128}}}})", "from 0 to 127"},
+         {R"({"Brine": {"change": {"buys": {"kelp": 1}}, "price": {"buys": {"kelp": 3}}}})",
+          "give one of them"},
+         {R"({"Brine": {"change": {"buys": {"kelp": 1}}}, "brine": {"change": {"buys": {"salt": 1}}}})",
+          "brine"}}) {
+        write_systems(pack, systems);
+        const pack_data run(pack);
+        EXPECT_NE(run.failure.find("prices.json"), std::string::npos) << systems << run.failure;
+        EXPECT_NE(run.failure.find(words), std::string::npos) << systems << run.failure;
+        fs::copy_file(source / own_data / "prices.json", pack / "prices.json",
+                      fs::copy_options::overwrite_existing);
+    }
 }
 
 namespace {

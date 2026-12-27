@@ -8,9 +8,11 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -63,6 +65,24 @@ struct price_row {
     static core::result<price_row> from_bytes(std::span<const std::uint8_t> row,
                                               const item_table& items = *item_table::original());
 };
+
+/// What one star system changes in the prices of whoever trades there: by item, for each side a
+/// change of the price, or the price itself (which wins; 0 is not traded there).
+struct system_prices {
+    struct side {
+        std::map<int, int> change, price;
+        friend bool operator==(const side&, const side&) = default;
+    };
+    side sells, buys;
+    friend bool operator==(const system_prices&, const system_prices&) = default;
+};
+/// The most a price may be: a deal adds prices as signed bytes, as the original does.
+inline constexpr int largest_price = 127;
+/// `row` as the system has it. A change leaves a price from 1 to `largest_price`, and does nothing
+/// to an item that is not traded.
+price_row at_system(price_row row, const system_prices& system);
+/// A system's name as its prices are looked up: in lower case.
+std::string system_key(std::string_view name);
 
 /// A talk's special offer: the species' row with its first bytes (the sell prices, or the whole row) replaced.
 price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes);

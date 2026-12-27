@@ -833,7 +833,7 @@ std::string launcher_says_of_a_bundled_species_file(const std::string& species_j
                              games::pack::read_pack_numbers(files, data),
                              games::pack::read_pack_species_fields(files, data),
                              games::pack::read_pack_systems(files, data),
-                             games::pack::read_pack_game_data(files, data, *manifest)})
+                             games::pack::read_pack_game_data(files, data)})
         if (!done)
             return done.error().message;
     ext::found_mod mod;

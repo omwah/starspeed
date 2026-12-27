@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "prices.json",
+  "description": "What each species charges and pays for each item, and what single systems change in it. Experimental.",
+  "type": "object",
+  "required": [
+    "species"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "species": {
+      "description": "The prices of each species, by its name in species.json: a price for each item by its id (an item left out is not traded), or a list with one price for each item of the game.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "One species' prices.",
+        "type": "object",
+        "required": [
+          "sells",
+          "buys"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sells": {
+            "description": "What the player is charged.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "description": "The price of the item (0: not traded).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "description": "The price of the item at this place of the list of items (0: not traded).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              }
+            ]
+          },
+          "buys": {
+            "description": "What the player is paid.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "description": "The price of the item (0: not traded).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "description": "The price of the item at this place of the list of items (0: not traded).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "systems": {
+      "description": "Only in a pack: what single systems change in the prices of whoever trades there, by the system's name (capital letters do not count).",
+      "type": "object",
+      "additionalProperties": {
+        "description": "One system's changes. One item has a change or a price on one side, not both.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "description": "Added to the people's price.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sells": {
+                "description": "What the player is charged.",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "What is added to the people's price of the item; it comes out as 1 to 127, and an item they do not trade stays so.",
+                  "type": "integer",
+                  "minimum": -127,
+                  "maximum": 127
+                }
+              },
+              "buys": {
+                "description": "What the player is paid.",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "What is added to the people's price of the item; it comes out as 1 to 127, and an item they do not trade stays so.",
+                  "type": "integer",
+                  "minimum": -127,
+                  "maximum": 127
+                }
+              }
+            }
+          },
+          "price": {
+            "description": "The price itself, in place of the people's.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sells": {
+                "description": "What the player is charged.",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "The price of the item at this system (0: not traded here).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              },
+              "buys": {
+                "description": "What the player is paid.",
+                "type": "object",
+                "additionalProperties": {
+                  "description": "The price of the item at this system (0: not traded here).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                }
+              }
+            }
+          }
+        },
+        "minProperties": 1
+      }
+    }
+  }
+}

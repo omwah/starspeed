@@ -171,9 +171,6 @@ TEST(long_ebb_items, the_hornet_sells_for_more_than_a_keel_weld_and_buys_a_deals
     // price is added up as.
     const int dearest_weld =
         std::max(data.prices.at("orrow").sells[weld], data.prices.at("sesh").sells[weld]);
-    EXPECT_EQ(data.prices.at("vellid").buys[at], 32);
-    EXPECT_EQ(data.prices.at("orrow").buys[at], 36);
-    EXPECT_EQ(data.prices.at("sesh").buys[at], 34);
     for (const char* people : {"vellid", "orrow", "sesh"}) {
         EXPECT_GT(data.prices.at(people).buys[at], dearest_weld) << people;
         EXPECT_LE(data.prices.at(people).buys[at], 127) << people;

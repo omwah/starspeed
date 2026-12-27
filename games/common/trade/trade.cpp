@@ -26,6 +26,26 @@ price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes
     return row;
 }
 
+price_row at_system(price_row row, const system_prices& system) {
+    for (const auto& [from, into] :
+         {std::pair{&system.sells, &row.sells}, std::pair{&system.buys, &row.buys}}) {
+        for (const auto& [item, by] : from->change)
+            if (auto& price = into->at(static_cast<std::size_t>(item)); price != 0)
+                price = static_cast<std::uint8_t>(std::clamp(price + by, 1, largest_price));
+        for (const auto& [item, price] : from->price)
+            into->at(static_cast<std::size_t>(item)) = static_cast<std::uint8_t>(price);
+    }
+    return row;
+}
+
+std::string system_key(std::string_view name) {
+    std::string out(name);
+    for (auto& c : out)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    return out;
+}
+
 bool allows_another_reshuffle(int row, std::span<const int> received) {
     return row == reshuffled_row &&
            std::any_of(received.begin(), received.end(), [](int item) { return item >= 0 && item < component_count; });

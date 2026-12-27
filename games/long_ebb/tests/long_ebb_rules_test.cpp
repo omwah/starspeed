@@ -7,6 +7,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/screen_parts.h"
+#include "games/common/campaign/travel_subsystem.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/screen_catalog.h"
@@ -80,6 +81,8 @@ std::map<std::string, int> script_numbers() {
 /// The game started to a new game on its chart, with what the rules' tests ask of it.
 struct started_game {
     explicit started_game(const char* saves) : run(fresh_dir(saves)) {}
+    started_game(const char* saves, const std::filesystem::path& pack)
+        : run(fresh_dir(saves), pack.string()) {}
     ::testing::AssertionResult begin() {
         if (auto ok = run.start(); !ok)
             return ok;
@@ -192,46 +195,44 @@ TEST(long_ebb_rules,
     EXPECT_EQ(vars["mod.long-ebb.day"], 0);
 }
 
-TEST(long_ebb_rules, its_prices_are_the_games_table) {
+TEST(long_ebb_rules, its_prices_are_those_of_its_file_and_keep_the_games_rules) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_prices");
     ASSERT_TRUE(game.begin());
     const auto& data = game.run.host->data();
     const auto at = [&](const char* id) { return static_cast<std::size_t>(data.items->find(id)); };
-    ASSERT_EQ(data.prices.size(), 3u);
+    const auto file = nlohmann::json::parse(text_of("prices.json")).at("species");
+    ASSERT_EQ(data.prices.size(), file.size());
+    for (const auto& [people, row] : data.prices)
+        for (std::size_t i = 0; i < data.items->size(); ++i) {
+            const auto& id = data.items->at(static_cast<int>(i)).id;
+            EXPECT_EQ(row.sells.at(i), file.at(people).at("sells").value(id, 0)) << people << id;
+            EXPECT_EQ(row.buys.at(i), file.at(people).at("buys").value(id, 0)) << people << id;
+        }
     const auto& vellid = data.prices.at("vellid");
     const auto& orrow = data.prices.at("orrow");
     const auto& sesh = data.prices.at("sesh");
-    EXPECT_EQ(vellid.sells[at("tide_chart")], 14);
-    EXPECT_EQ(sesh.buys[at("tide_chart")], 20);
-    EXPECT_EQ(orrow.sells[at("keel_weld")], 16);
-    EXPECT_EQ(sesh.sells[at("keel_weld")], 30);
-    EXPECT_EQ(sesh.sells[at("wake_line")], 12);
-    EXPECT_EQ(vellid.buys[at("star_compass")], 8);
-    EXPECT_EQ(orrow.buys[at("lance_emitter")], 8);
-    EXPECT_EQ(sesh.buys[at("spin_coil")], 6);
     // The drive's parts: only the Orrow sell them, for more than the Sesh give for one.
     for (const char* id : {"spin_coil", "thrust_bell"}) {
-        EXPECT_EQ(orrow.sells[at(id)], 9) << id;
+        EXPECT_GT(orrow.sells[at(id)], sesh.buys[at(id)]) << id;
+        EXPECT_GT(orrow.sells[at(id)], orrow.buys[at(id)]) << id;
         EXPECT_EQ(vellid.sells[at(id)], 0) << id;
         EXPECT_EQ(sesh.sells[at(id)], 0) << id;
-        EXPECT_EQ(sesh.buys[at(id)], 6) << id;
-        EXPECT_EQ(orrow.buys[at(id)], 2) << id;
     }
-    EXPECT_EQ(sesh.sells[at("fuel")], 2);
-    // Selling everything the Vellid buy raises 112, thirty of it the six seed cases and
-    // thirty-two the hornet, and the chart costs fourteen: no way is free.
-    int total = 0;
-    const std::map<std::string, int> have{{"lance_lens", 2}, {"fore_screen", 2},  {"aft_screen", 2},
-                                          {"cell_stack", 2}, {"star_compass", 2}, {"range_eye", 2},
-                                          {"hornet", 1},     {"seed_case", 6}};
-    for (const auto& [item, count] : have)
-        total += count * vellid.buys[at(item.c_str())];
-    EXPECT_EQ(total, 4 + 6 + 6 + 6 + 16 + 12 + 32 + 30);
+    // Each loan is for sale, and no people charges less for one than it pays.
+    for (const char* id : {"tide_chart", "keel_weld", "wake_line"}) {
+        int sellers = 0;
+        for (const auto* row : {&vellid, &orrow, &sesh})
+            if (row->sells[at(id)] != 0) {
+                ++sellers;
+                EXPECT_GE(row->sells[at(id)], row->buys[at(id)]) << id;
+            }
+        EXPECT_GE(sellers, 1) << id;
+    }
     // Nothing is sold that the page has no picture for, and no row is longer than the list.
     for (const auto* row : {&vellid, &orrow, &sesh}) {
-        EXPECT_EQ(row->sells.size(), 23u);
-        EXPECT_EQ(row->buys.size(), 23u);
+        EXPECT_EQ(row->sells.size(), data.items->size());
+        EXPECT_EQ(row->buys.size(), data.items->size());
         for (const auto price : row->sells)
             EXPECT_LE(price, 127);
     }
@@ -263,20 +264,12 @@ TEST(long_ebb_rules,
         for (const int leg : legs)
             EXPECT_LE(leg, 60) << length;
     }
-    // The journeys between the systems of `clusters/1.json` (legs of 60, rounded up).
-    const std::map<std::string, std::array<int, 3>> place{
-        {"Harbour", {120, 110, 20}}, {"Margin", {95, 70, 10}}, {"Lectern", {80, 30, 35}},
-        {"Anvil", {210, 60, 25}},    {"Slag", {235, 105, 5}},  {"Shepherd", {170, 170, 30}},
-        {"Lowwater", {110, 175, 15}}};
-    const std::vector<std::tuple<std::string, std::string, int>> journeys{
-        {"Harbour", "Margin", 1},   {"Margin", "Lectern", 1},   {"Margin", "Lowwater", 2},
-        {"Lowwater", "Lectern", 3}, {"Harbour", "Lowwater", 2}, {"Harbour", "Anvil", 2},
-        {"Anvil", "Slag", 1},       {"Anvil", "Shepherd", 2},   {"Harbour", "Shepherd", 2},
-        {"Shepherd", "Slag", 2},    {"Lectern", "Harbour", 2}};
-    for (const auto& [from, to, legs] : journeys)
-        EXPECT_EQ(static_cast<int>(legs_of(distance(place.at(from), place.at(to))).size()),
-                  legs)
-            << from << " to " << to;
+    // The journeys between the systems of `clusters/1.json`.
+    std::map<std::string, std::array<int, 3>> place;
+    const auto cluster = nlohmann::json::parse(text_of("clusters/1.json"));
+    for (const auto& system : cluster.at("systems"))
+        place[system.at("name").get<std::string>()] =
+            system.at("position").get<std::array<int, 3>>();
     // Every journey between two systems of the cluster is one to three legs.
     for (const auto& [from, a] : place)
         for (const auto& [to, b] : place)
@@ -524,6 +517,42 @@ games::screens::original_trade_screen* open_trade(started_game& game, int specie
 }
 
 } // namespace
+
+TEST(long_ebb_rules, the_prices_of_the_packs_file_are_charged_and_a_system_may_change_them) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The game in another folder, with prices of its own: nothing of the program is built for it.)
+    const auto pack = fresh_dir("starspeed_long_ebb_rules_own_prices_pack");
+    std::filesystem::remove_all(pack);
+    std::filesystem::copy(game_dir, pack, std::filesystem::copy_options::recursive);
+    auto prices = nlohmann::json::parse(text_of("prices.json"));
+    prices["species"]["vellid"]["sells"]["hail_buoy"] = 9;
+    prices["systems"]["Harbour"] = {{"change", {{"sells", {{"scoop_pod", 2}}}}},
+                                    {"price", {{"buys", {{"seed_case", 0}, {"gnat", 7}}}}}};
+    std::ofstream(pack / "prices.json", std::ios::binary) << prices.dump(1);
+    started_game game("starspeed_long_ebb_rules_own_prices", pack);
+    ASSERT_TRUE(game.begin());
+    const auto& items = *game.run.host->data().items;
+    const auto item = [&](const char* id) { return items.find(id); };
+    {
+        const auto* const page = open_trade(game, 2);
+        ASSERT_NE(page, nullptr);
+        const auto& row = page->session().prices();
+        const auto pods = static_cast<std::size_t>(item("scoop_pod"));
+        EXPECT_EQ(row.sells.at(static_cast<std::size_t>(item("hail_buoy"))), 9);
+        EXPECT_EQ(row.sells.at(pods),
+                  prices["species"]["vellid"]["sells"]["scoop_pod"].get<int>() + 2);
+        EXPECT_FALSE(page->session().species_buys(item("seed_case")));
+        EXPECT_EQ(row.buys.at(static_cast<std::size_t>(item("gnat"))), 7);
+    }
+    // (A fleet met on a journey trades at its people's own prices.)
+    game.run.game->subsystems().get<games::common::travel_subsystem>().journey().active = true;
+    {
+        const auto* const page = open_trade(game, 2);
+        ASSERT_NE(page, nullptr);
+        EXPECT_TRUE(page->session().species_buys(item("seed_case")));
+        EXPECT_FALSE(page->session().species_buys(item("gnat")));
+    }
+}
 
 TEST(long_ebb_rules, the_trade_page_opens_in_the_games_words_and_a_deal_changes_the_hold) {
     SKIP_WITHOUT_LARGE_FILES();

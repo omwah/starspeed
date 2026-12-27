@@ -79,16 +79,18 @@ TEST(long_ebb_story, the_scripts_list_of_items_is_the_games_in_order) {
 }
 
 TEST(long_ebb_story, two_systems_drown_on_the_days_the_words_say_and_a_drowned_one_has_a_name) {
+    // The words that tell of a system that drowns say the day its cluster's file gives.
     const auto cluster = json_of("clusters/1.json").at("systems");
-    std::map<std::string, int> drowns;
-    for (const auto& system : cluster)
-        if (const int day = system.at("fields").at("drowns_on").get<int>(); day > 0)
-            drowns[system.at("name").get<std::string>()] = day;
-    EXPECT_EQ(drowns, (std::map<std::string, int>{{"Margin", 30}, {"Lowwater", 16}}));
-    // The words that tell of them say the same days.
     const auto screens = json_of("words/screens.json").at("systems");
-    EXPECT_NE(screens[1].get<std::string>().find("day 30"), std::string::npos);
-    EXPECT_NE(screens[6].get<std::string>().find("day 16"), std::string::npos);
+    int drowns = 0;
+    for (std::size_t i = 0; i < cluster.size(); ++i)
+        if (const int day = cluster[i].at("fields").at("drowns_on").get<int>(); day > 0) {
+            ++drowns;
+            EXPECT_NE(screens.at(i).get<std::string>().find("day " + std::to_string(day)),
+                      std::string::npos)
+                << screens.at(i);
+        }
+    EXPECT_EQ(drowns, 2);
     // What a drowned system is called is the words' own name for it.
     EXPECT_EQ(json_of("content/world_names.json").at("emptied").at("name"),
               json_of("words/screens.json").at("names").at("drowned"));

@@ -1140,3 +1140,33 @@ TEST(game_host, the_first_games_cockpit_tells_its_frames) {
 TEST(game_host, the_second_games_cockpit_tells_its_frames) {
     tells_its_frames("HYPER.EXE");
 }
+
+namespace {
+
+/// An original game whose data gives a system prices of its own.
+void refuses_prices_of_a_system(const char* marker) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    auto& data = (*host)->data_to_set();
+    data.system_prices["terra"].sells.change[0] = 1;
+    const auto modules = (*host)->load_modules(games::builtin_modules(), ext::player_mods{});
+    ASSERT_FALSE(modules);
+    EXPECT_NE(modules.error().message.find("this is one of the original games"), std::string::npos)
+        << modules.error().message;
+}
+
+} // namespace
+
+TEST(game_host, the_first_game_refuses_the_prices_of_a_single_system) {
+    refuses_prices_of_a_system("lightspd.exe");
+}
+TEST(game_host, the_second_game_refuses_the_prices_of_a_single_system) {
+    refuses_prices_of_a_system("HYPER.EXE");
+}

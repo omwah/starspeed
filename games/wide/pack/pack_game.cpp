@@ -594,12 +594,7 @@ core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& da
     return {};
 }
 
-core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& data,
-                                       const pack_manifest& manifest) {
-    // (A game on a module of the program has the data that module ships: its own copies are not
-    // read, so that what the program gives that game is the same whatever lies in its directory.)
-    if (module_of(manifest) != pack_module_id)
-        return {};
+core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& data) {
     // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs, and
     // goes over what is read here, as it loads.)
     const auto manifests = files.read_layers(manifest_file);
@@ -611,14 +606,20 @@ core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& 
     for (const std::string_view file :
          {std::string_view("species.json"), std::string_view("clusters.json"),
           std::string_view("encounters.json"), common::prices_file, common::talk_prices_file,
-          std::string_view("game.json")})
-        if (const auto layers = files.read_layers(std::string(file)); layers)
-            for (const auto& layer : *layers)
-                if (layer.origin == pack) {
-                    const std::string text(layer.data.begin(), layer.data.end());
-                    if (auto added = common::add_game_data(data, file, text); !added)
-                        return added;
-                }
+          std::string_view("game.json")}) {
+        const auto layers = files.read_layers(std::string(file));
+        // (A file that is there and cannot be read stops the game: nothing stands in for it.)
+        if (!layers)
+            return core::fail(layers.error().code,
+                              std::string(file) + ": " + layers.error().message);
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, file, text); !added)
+                    return added;
+                data.pack_files.emplace(file);
+            }
+    }
     return {};
 }
 

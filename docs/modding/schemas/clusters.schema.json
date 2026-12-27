@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "clusters.json",
+  "description": "The clusters' own data. Their systems are in clusters/<n>.json. Experimental.",
+  "type": "object",
+  "required": [
+    "clusters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "clusters": {
+      "description": "The clusters of the game.",
+      "type": "array",
+      "items": {
+        "description": "One cluster.",
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "The cluster's number.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "events": {
+            "description": "The names of the cluster's events the program knows.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          "unlisted_attacks": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "description": "When a species attacks, or is met: always, never, by chance, or by what it thinks of the player.",
+      "type": "object",
+      "required": [
+        "what"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "description": "What the rule goes by.",
+          "enum": [
+            "always",
+            "never",
+            "chance",
+            "standing"
+          ]
+        },
+        "field": {
+          "description": "For a rule of standing: the field of the species it looks at, as rules/species_fields.json names it.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "For a rule of standing in a game of the original games' records: the byte of the record it looks at.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28
+        },
+        "test": {
+          "description": "For a rule of standing: how the field is compared with the value.",
+          "enum": [
+            "at_least",
+            "above",
+            "equals",
+            "not_equals"
+          ],
+          "default": "at_least"
+        },
+        "value": {
+          "description": "For a rule of standing: what the field is compared with.",
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": 32767
+        },
+        "chance": {
+          "description": "How likely it is, besides what the rule asks.",
+          "oneOf": [
+            {
+              "description": "A chance in a hundred.",
+              "type": "object",
+              "required": [
+                "percent"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "percent": {
+                  "description": "How many times in a hundred.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            },
+            {
+              "description": "A random number of 15 bits, of which the bits of the mask are kept, must be one of a list.",
+              "type": "object",
+              "required": [
+                "mask",
+                "accept"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "mask": {
+                  "description": "The bits of the random number that are kept: 1 leaves 0 or 1, 3 leaves 0 to 3.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 32767
+                },
+                "accept": {
+                  "description": "The numbers that pass.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

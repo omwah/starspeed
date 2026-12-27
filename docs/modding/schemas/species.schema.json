@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "species.json",
+  "description": "The game's species and their traits. Experimental.",
+  "type": "object",
+  "required": [
+    "species"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "species": {
+      "description": "The species of the game.",
+      "type": "array",
+      "items": {
+        "description": "One species.",
+        "type": "object",
+        "required": [
+          "number",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "The species' number (1 is the player's people).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1000000
+          },
+          "name": {
+            "description": "The species' name in the game's files.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "clusters": {
+            "description": "The clusters it lives in.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "fight": {
+            "description": "The fight its ships are flown by, as the program or the pack's script names it.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "stats": {
+            "description": "The table of its ships' numbers, as the program names it.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "hailable": {
+            "description": "Whether its fleets may be talked to.",
+            "type": "boolean",
+            "default": false
+          },
+          "warrior": {
+            "description": "Whether it is one of the warrior species of the rules.",
+            "type": "boolean",
+            "default": false
+          },
+          "never_met_on_journeys": {
+            "description": "Whether its fleets are never met on a journey.",
+            "type": "boolean",
+            "default": false
+          },
+          "refuses_combat": {
+            "description": "Whether an attack on it is refused: no, every time (forbids), or from the second time (forbids_second).",
+            "enum": [
+              "no",
+              "forbids",
+              "forbids_second"
+            ],
+            "default": "no"
+          },
+          "hits": {
+            "description": "What its hits do besides damage: knock things out (breaks), or turn controls over (upsets).",
+            "enum": [
+              "breaks",
+              "upsets"
+            ]
+          },
+          "holds_target": {
+            "description": "Whether the player's choice of target stays where it is in a fight with it.",
+            "type": "boolean",
+            "default": false
+          },
+          "fought_unseen": {
+            "description": "Whether choosing a weapon starts the fight with no ship picked out.",
+            "type": "boolean",
+            "default": false
+          },
+          "fading_ships_hold_target": {
+            "description": "Whether the choice of target stays while the target is one of its fading ships.",
+            "type": "boolean",
+            "default": false
+          },
+          "view_tipped": {
+            "description": "How far the view is tipped in a fight with it, in 65536ths of a turn.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "revised_ai": {
+            "description": "Whether its ships think by the later of the two original games' rules.",
+            "type": "boolean",
+            "default": false
+          },
+          "takes_no_system": {
+            "description": "Whether it never takes a system.",
+            "type": "boolean",
+            "default": false
+          },
+          "attacks": {
+            "description": "When it attacks, by the cluster's number.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/rule"
+            }
+          },
+          "starting_record": {
+            "description": "What a new game's record of the species begins with, by the name of the field (rules/species_fields.json).",
+            "type": "object",
+            "additionalProperties": {
+              "description": "The value a new game begins with.",
+              "type": "integer",
+              "minimum": -32768,
+              "maximum": 32767
+            }
+          },
+          "rating": {
+            "description": "What the species counts for in the player's rating, by the cluster's number.",
+            "type": "object",
+            "additionalProperties": {
+              "description": "Its weights.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "destroyed": {
+                  "description": "For each of its ships destroyed.",
+                  "type": "integer",
+                  "minimum": -200,
+                  "maximum": 200
+                },
+                "treaty": {
+                  "description": "For a treaty with it.",
+                  "type": "integer",
+                  "minimum": -200,
+                  "maximum": 200
+                }
+              }
+            }
+          },
+          "outcomes": {
+            "description": "What the way a fight with it ends does.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "won": {
+                "description": "When the player wins.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "standing": {
+                    "description": "Added to what the species thinks of the player.",
+                    "type": "integer",
+                    "minimum": -24,
+                    "maximum": 24
+                  },
+                  "add": {
+                    "description": "Added to variables, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  },
+                  "set": {
+                    "description": "What variables are set to, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  }
+                }
+              },
+              "lost": {
+                "description": "When the player loses.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "standing": {
+                    "description": "Added to what the species thinks of the player.",
+                    "type": "integer",
+                    "minimum": -24,
+                    "maximum": 24
+                  },
+                  "add": {
+                    "description": "Added to variables, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  },
+                  "set": {
+                    "description": "What variables are set to, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  }
+                }
+              },
+              "paid": {
+                "description": "When the player pays.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "standing": {
+                    "description": "Added to what the species thinks of the player.",
+                    "type": "integer",
+                    "minimum": -24,
+                    "maximum": 24
+                  },
+                  "add": {
+                    "description": "Added to variables, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  },
+                  "set": {
+                    "description": "What variables are set to, by name.",
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": -32768,
+                      "maximum": 32767
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "flagless_in_clusters": {
+            "description": "The clusters where its conversation always offers a fight.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "spared_base": {
+            "description": "The name of what spares its home (empty: nothing).",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*)?$"
+          },
+          "aftermath": {
+            "description": "The name of what follows a fight with it (empty: nothing).",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*)?$"
+          },
+          "talk_insert": {
+            "description": "The name of what puts words into its conversations.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "contact_count": {
+            "description": "The name of what counts the first contact with it.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "stock": {
+            "description": "The name of what fills its store of goods (empty: nothing).",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*)?$"
+          },
+          "presentation": {
+            "description": "How it is shown.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fleet_files": {
+                "description": "The names of its fleets' sets of models (models/fleet.<name>.json).",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              },
+              "models_file": {
+                "description": "The file of its models.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "cloak_palette": {
+                "description": "The palette its cloaked ships are drawn in.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "centred_translator": {
+                "description": "Whether its picture stands in the middle of the translator.",
+                "type": "boolean"
+              },
+              "translator_shows_standing": {
+                "description": "Whether the translator shows what it thinks of the player.",
+                "type": "boolean"
+              },
+              "talk_tune": {
+                "description": "The number of the tune its talks play.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "viewer_pitch": {
+                "description": "How the ship viewer tips its ships, in 65536ths of a turn.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "viewer_lights": {
+                "description": "The lights of its ships in the ship viewer.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "viewer_model_lights": {
+                "description": "The lights of single models in the ship viewer, by the model's number.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                }
+              },
+              "viewer_models": {
+                "description": "The numbers of its models in the ship viewer.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "description": "When a species attacks, or is met: always, never, by chance, or by what it thinks of the player.",
+      "type": "object",
+      "required": [
+        "what"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "description": "What the rule goes by.",
+          "enum": [
+            "always",
+            "never",
+            "chance",
+            "standing"
+          ]
+        },
+        "field": {
+          "description": "For a rule of standing: the field of the species it looks at, as rules/species_fields.json names it.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "For a rule of standing in a game of the original games' records: the byte of the record it looks at.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28
+        },
+        "test": {
+          "description": "For a rule of standing: how the field is compared with the value.",
+          "enum": [
+            "at_least",
+            "above",
+            "equals",
+            "not_equals"
+          ],
+          "default": "at_least"
+        },
+        "value": {
+          "description": "For a rule of standing: what the field is compared with.",
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": 32767
+        },
+        "chance": {
+          "description": "How likely it is, besides what the rule asks.",
+          "oneOf": [
+            {
+              "description": "A chance in a hundred.",
+              "type": "object",
+              "required": [
+                "percent"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "percent": {
+                  "description": "How many times in a hundred.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            },
+            {
+              "description": "A random number of 15 bits, of which the bits of the mask are kept, must be one of a list.",
+              "type": "object",
+              "required": [
+                "mask",
+                "accept"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "mask": {
+                  "description": "The bits of the random number that are kept: 1 leaves 0 or 1, 3 leaves 0 to 3.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 32767
+                },
+                "accept": {
+                  "description": "The numbers that pass.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
