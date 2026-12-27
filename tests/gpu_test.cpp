@@ -5,8 +5,11 @@
 // VK_ICD_FILENAMES is not set already, on lavapipe where it is installed; on Windows on the
 // `windows` driver (it has no headless surface).
 #include "platform/gpu.h"
+#include "platform/gpu_layer.h"
+#include "platform/sdl_gpu.h"
 #include "platform/sdl_platform.h"
 #include "games/wide/present/surface_looks.h"
+#include "gpu_frame_check.h"
 #include "render/pattern.h"
 #include "unit/mesh_scenes.h"
 
@@ -744,22 +747,33 @@ TEST_F(gpu, the_lamps_shadows_are_as_soft_without_a_sun_as_with_one) {
     EXPECT_NEAR(edge(), soft, 1);
 }
 
-TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
-    // A wall, and particles of each shape before it, behind it and beside it over nothing: on the
-    // GPU and in software alike, with one sample a pixel and with four.
-    auto view = test::straight_view(64, 40);
-    const auto wall = test::square(6, {0, 0, 1, 1});
-    for (int i = 0; i < 24; ++i) {
-        present::view_particle p;
-        p.at = p.tail = {-20.0 + i * 1.7, -9.0 + (i * 7) % 18, i % 3 == 0 ? -150.0 : -80.0};
-        p.shape = static_cast<render::particle_shape>(i % 3);
-        if (p.shape == render::particle_shape::streak)
-            p.tail[0] -= 4, p.tail[1] += 2;
-        p.radius = 0.5f + 0.2f * static_cast<float>(i % 7);
-        p.rgba = {255, static_cast<std::uint8_t>(i * 10), 0, static_cast<std::uint8_t>(80 + i * 7)};
-        view.particles.push_back(p);
+namespace {
+
+/// A wall, and particles of each shape before it, behind it and beside it over nothing, with a second
+/// pass in a corner whose depths are its own.
+struct walled_particles {
+    enum class part { all, no_particles, no_meshes, first_pass, second_pass };
+
+    present::view3d view = test::straight_view(64, 40);
+    present::mesh_model wall = test::square(6, {0, 0, 1, 1});
+
+    walled_particles() {
+        for (int i = 0; i < 24; ++i) {
+            present::view_particle p;
+            p.at = p.tail = {-20.0 + i * 1.7, -9.0 + (i * 7) % 18, i % 3 == 0 ? -150.0 : -80.0};
+            p.shape = static_cast<render::particle_shape>(i % 3);
+            if (p.shape == render::particle_shape::streak)
+                p.tail[0] -= 4, p.tail[1] += 2;
+            p.radius = 0.5f + 0.2f * static_cast<float>(i % 7);
+            p.rgba = {255, static_cast<std::uint8_t>(i * 10), 0,
+                      static_cast<std::uint8_t>(80 + i * 7)};
+            view.particles.push_back(p);
+        }
     }
-    const auto draw = [&](bool software, int samples) {
+
+    /// The layer's picture, drawn by `device`, or by the software painter where it is null.
+    content::image draw(const std::shared_ptr<render::gpu_surface>& device, int samples,
+                        part drawn = part::all) const {
         render::mesh_layer layer;
         layer.start(64 * 4, 40 * 4, samples);
         rgba_canvas canvas(64, 40, 4);
@@ -767,38 +781,191 @@ TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
         target.rgba = layer.pixels();
         target.layer = &layer;
         const present::mesh_model* shown = &wall;
-        auto painter = software ? present::make_software_painter(always(shown))
-                                : present::make_gpu_painter(always(shown), device);
-        painter->begin(view, target);
-        painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+        auto painter = device ? present::make_gpu_painter(always(shown), device)
+                              : present::make_software_painter(always(shown));
+        const auto object = test::object_at(0, 100, 0, test::identity_q15());
+        auto first = view;
+        if (drawn == part::no_particles || drawn == part::second_pass)
+            first.particles.clear();
+        painter->begin(first, target);
+        if (drawn != part::no_meshes && drawn != part::second_pass)
+            painter->draw(object);
         painter->end();
-        // (A second pass, in a corner, whose depths are its own.)
         auto corner = test::straight_view(64, 40);
         corner.window = {0, 30, 9, 39, 5, 35};
         painter->begin(corner, target);
-        painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+        if (drawn != part::no_meshes && drawn != part::first_pass)
+            painter->draw(object);
         painter->end();
-        return layer.picture().pixels;
+        return layer.picture();
+    }
+};
+
+/// An edge pixel may round to the other side: a layer with fewer channels off than this is right.
+constexpr std::size_t channels_allowed = 30;
+
+/// How many channels of the pixel `at` differ. (Colours are told by what they come to over black: a
+/// nearly clear one's own rounds.)
+std::size_t channels_off(const content::image& drawn, const content::image& truth, std::size_t at) {
+    const auto* a = &drawn.pixels[at * 4];
+    const auto* b = &truth.pixels[at * 4];
+    std::size_t off = std::abs(a[3] - b[3]) > 4;
+    for (std::size_t c = 0; c < 3; ++c)
+        off += std::abs(a[c] * a[3] - b[c] * b[3]) > 5 * 255;
+    return off;
+}
+
+std::size_t channels_off(const content::image& drawn, const content::image& truth) {
+    std::size_t off = 0;
+    for (std::size_t at = 0; at < truth.pixels.size() / 4; ++at)
+        off += channels_off(drawn, truth, at);
+    return off;
+}
+
+/// What is told where `drawn`, the last layer `device` drew of `scene`, is not the software painter's
+/// `truth`: where the wrong pixels are, how many of them hold what the layer has without one of its
+/// parts, and which step is at fault. The layer is read again undrawn (right then: the read back was
+/// wrong, not the drawing), its particles' own picture is compared with that of the layer drawn again
+/// (the same then: they were laid over wrongly, or the meshes were wrong), and it is drawn again on
+/// this device and on another, and by the software painter (other than `truth` then: that was wrong).
+std::string told_of_layer(const walled_particles& scene, int samples,
+                          const std::shared_ptr<render::gpu_surface>& device,
+                          const content::image& drawn, const content::image& truth) {
+    using part = walled_particles::part;
+    const int linked = SDL_GetVersion();
+    std::string out = "on " + device->name() + ", " + device->driver_version() + ", SDL " +
+                      std::to_string(SDL_VERSIONNUM_MAJOR(linked)) + "." +
+                      std::to_string(SDL_VERSIONNUM_MINOR(linked)) + "." +
+                      std::to_string(SDL_VERSIONNUM_MICRO(linked)) +
+                      (device->lost() ? ", the device lost" : "") + "\n  " +
+                      test::told_difference(drawn, truth);
+    std::vector<std::size_t> wrong;
+    for (std::size_t at = 0; at < truth.pixels.size() / 4; ++at)
+        if (channels_off(drawn, truth, at) > 0)
+            wrong.push_back(at);
+    out += "\n  of " + std::to_string(wrong.size()) + " pixels wrong beyond rounding, as many hold";
+    const auto count = [&](const char* what, const content::image& other) {
+        const auto held = std::ranges::count_if(
+            wrong, [&](std::size_t at) { return channels_off(drawn, other, at) == 0; });
+        out += std::string(" ") + what + ": " + std::to_string(held) + ";";
     };
+    auto nothing = truth;
+    std::ranges::fill(nothing.pixels, std::uint8_t{0});
+    count("nothing", nothing);
+    count("the layer without its particles", scene.draw(nullptr, samples, part::no_particles));
+    count("without its meshes", scene.draw(nullptr, samples, part::no_meshes));
+    count("the first pass alone", scene.draw(nullptr, samples, part::first_pass));
+    count("the second pass alone", scene.draw(nullptr, samples, part::second_pass));
+    // (A mark for each square of eight by eight pixels.)
+    constexpr int side = 8;
+    const int across = truth.width / side, down = truth.height / side;
+    std::vector<int> squares(static_cast<std::size_t>(across * down));
+    for (const auto at : wrong) {
+        const int x = static_cast<int>(at) % truth.width, y = static_cast<int>(at) / truth.width;
+        ++squares[static_cast<std::size_t>(y / side * across + x / side)];
+    }
+    out += "\n  where (a square is 8 x 8 pixels; . none wrong, 1 to 9 tenths of it, # all):";
+    for (std::size_t n = 0; n < squares.size(); ++n) {
+        if (n % static_cast<std::size_t>(across) == 0)
+            out += "\n    ";
+        const int tenths = std::clamp(squares[n] * 10 / (side * side), 1, 9);
+        out += squares[n] == 0             ? '.'
+               : squares[n] == side * side ? '#'
+                                           : static_cast<char>('0' + tenths);
+    }
+    auto* surface = platform::sdl_surface_of(*device);
+    std::string error;
+    const auto held = [&](bool particles) {
+        const auto* with = surface ? surface->layers_drawn_with() : nullptr;
+        auto* cmd = with ? SDL_AcquireGPUCommandBuffer(surface->device()) : nullptr;
+        return cmd ? test::read_texture(surface->device(), cmd,
+                                        particles ? with->particles() : with->texture(),
+                                        truth.width, truth.height, error)
+                   : content::image{};
+    };
+    const auto told = [&](const content::image& p) {
+        if (p.pixels.size() != truth.pixels.size())
+            return "no picture (" + error + ")";
+        const auto off = channels_off(p, truth);
+        return off < channels_allowed     ? std::string("right")
+               : p.pixels == drawn.pixels ? "the same wrong picture"
+                                          : std::to_string(off) + " channels off";
+    };
+    out += "\n  read again: " + told(held(false));
+    const auto particles = held(true);
+    out += "\n  drawn again: " + told(scene.draw(device, samples));
+    out += "\n  the particles' own picture, against that of the layer drawn again: " +
+           test::told_difference(particles, held(true));
+    if (auto other = platform::open_gpu())
+        out += "\n  drawn by the device opened anew: " + told(scene.draw(*other, samples));
+    else
+        out += "\n  the device could not be opened anew: " + other.error().message;
+    out += "\n  painted in software again: " +
+           test::told_difference(scene.draw(nullptr, samples), truth);
+    return out;
+}
+
+} // namespace
+
+TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
+    // On the GPU and in software alike, with one sample a pixel and with four.
+    const walled_particles scene;
     for (const int samples : {1, 4}) {
         SCOPED_TRACE(samples);
-        const auto drawn = draw(false, samples), truth = draw(true, samples);
+        const auto drawn = scene.draw(device, samples), truth = scene.draw(nullptr, samples);
         EXPECT_FALSE(device->lost());
-        ASSERT_EQ(drawn.size(), truth.size());
-        std::size_t covered = 0, partly = 0, off = 0;
-        for (std::size_t i = 0; i < truth.size(); i += 4) {
-            covered += truth[i] > 0;
-            partly += truth[i + 3] > 0 && truth[i + 3] < 255;
-            // (Colours are told by what they come to over black: a nearly clear one's own rounds.)
-            for (std::size_t c = 0; c < 3; ++c)
-                off +=
-                    std::abs(drawn[i + c] * drawn[i + 3] - truth[i + c] * truth[i + 3]) > 5 * 255;
-            off += std::abs(drawn[i + 3] - truth[i + 3]) > 4;
+        ASSERT_EQ(drawn.pixels.size(), truth.pixels.size());
+        std::size_t covered = 0, partly = 0;
+        for (std::size_t i = 0; i < truth.pixels.size(); i += 4) {
+            covered += truth.pixels[i] > 0;
+            partly += truth.pixels[i + 3] > 0 && truth.pixels[i + 3] < 255;
         }
         EXPECT_GT(covered, 1000u);
         EXPECT_GT(partly, 500u);
-        EXPECT_LT(off, 30u) << "(an edge pixel may round to the other side)";
+        EXPECT_LT(channels_off(drawn, truth), channels_allowed)
+            << told_of_layer(scene, samples, device, drawn, truth);
     }
+}
+
+TEST_F(gpu, a_layer_drawn_wrongly_is_told_with_the_step_that_went_wrong) {
+    // What the test above says, for faults made here: a picture wrong only as it was read, a layer
+    // spoilt on the device after it was drawn, and a picture of the software painter's that is wrong.
+    using part = walled_particles::part;
+    const walled_particles scene;
+    const auto truth = scene.draw(nullptr, 1);
+    const auto has = [](const std::string& text, const char* some) {
+        return text.find(some) != std::string::npos;
+    };
+    ASSERT_LT(channels_off(scene.draw(device, 1), truth), channels_allowed);
+    const auto bare = scene.draw(nullptr, 1, part::no_particles);
+    std::size_t wrong = 0;
+    for (std::size_t at = 0; at < truth.pixels.size() / 4; ++at)
+        wrong += channels_off(bare, truth, at) > 0;
+    const auto read_wrong = told_of_layer(scene, 1, device, bare, truth);
+    EXPECT_TRUE(has(read_wrong, ("without its particles: " + std::to_string(wrong) + ";").c_str()))
+        << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "read again: right\n  drawn again: right\n")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "of the layer drawn again: the same\n")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "painted in software again: the same")) << read_wrong;
+
+    auto* surface = platform::sdl_surface_of(*device);
+    ASSERT_NE(surface, nullptr);
+    ASSERT_NE(surface->layers_drawn_with(), nullptr);
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(surface->device());
+    ASSERT_NE(cmd, nullptr) << SDL_GetError();
+    SDL_GPUColorTargetInfo clear{};
+    clear.texture = surface->layers_drawn_with()->texture();
+    clear.load_op = SDL_GPU_LOADOP_CLEAR;
+    clear.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_EndGPURenderPass(SDL_BeginGPURenderPass(cmd, &clear, 1, nullptr));
+    ASSERT_TRUE(SDL_SubmitGPUCommandBuffer(cmd)) << SDL_GetError();
+    auto nothing = truth;
+    std::ranges::fill(nothing.pixels, std::uint8_t{0});
+    const auto spoilt = told_of_layer(scene, 1, device, nothing, truth);
+    EXPECT_TRUE(has(spoilt, "read again: the same wrong picture\n  drawn again: right\n")) << spoilt;
+
+    const auto painted_wrong = told_of_layer(scene, 1, device, truth, bare);
+    EXPECT_FALSE(has(painted_wrong, "painted in software again: the same")) << painted_wrong;
 }
 
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {

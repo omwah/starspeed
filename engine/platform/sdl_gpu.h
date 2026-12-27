@@ -54,6 +54,10 @@ public:
                                        std::uint8_t* target) override;
     core::result<void> draw_samples(const render::mesh_layer& layer, std::uint8_t* rgba) override;
 
+    /// What `draw_samples` draws layers with, and holds the last of them still, for a test to read
+    /// again (null: it has drawn none).
+    const gpu_layer_drawer* layers_drawn_with() const { return samples_.get(); }
+
     /// The format of the depth a layer's draws are drawn with (D32 where the device can draw it,
     /// else D16).
     SDL_GPUTextureFormat depth_format() const { return depth_format_; }

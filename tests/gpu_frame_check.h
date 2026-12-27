@@ -319,6 +319,54 @@ inline brush_light light_over(const content::image& made, const content::image& 
     return l;
 }
 
+/// Adds the download of `texture` to `cmd`, submits it, waits, and returns the pixels (none where it
+/// fails, with `error` saying why).
+inline content::image read_texture(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd,
+                                   SDL_GPUTexture* texture, int width, int height,
+                                   std::string& error) {
+    const auto bytes = static_cast<std::uint32_t>(width) * static_cast<std::uint32_t>(height) * 4;
+    SDL_GPUTransferBufferCreateInfo info{};
+    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    info.size = bytes;
+    SDL_GPUTransferBuffer* back = SDL_CreateGPUTransferBuffer(device, &info);
+    SDL_GPUCopyPass* copy = back ? SDL_BeginGPUCopyPass(cmd) : nullptr;
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        if (back)
+            SDL_ReleaseGPUTransferBuffer(device, back);
+        error = SDL_GetError();
+        return {};
+    }
+    SDL_GPUTextureRegion from{};
+    from.texture = texture;
+    from.w = static_cast<std::uint32_t>(width);
+    from.h = static_cast<std::uint32_t>(height);
+    from.d = 1;
+    SDL_GPUTextureTransferInfo to{};
+    to.transfer_buffer = back;
+    SDL_DownloadFromGPUTexture(copy, &from, &to);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    const bool done = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    if (fence)
+        SDL_ReleaseGPUFence(device, fence);
+    content::image out;
+    if (done) {
+        if (const auto* p = static_cast<const std::uint8_t*>(
+                SDL_MapGPUTransferBuffer(device, back, false))) {
+            out.width = width;
+            out.height = height;
+            out.format = content::pixel_format::rgba8;
+            out.pixels.assign(p, p + bytes);
+            SDL_UnmapGPUTransferBuffer(device, back);
+        }
+    }
+    if (out.pixels.empty())
+        error = SDL_GetError();
+    SDL_ReleaseGPUTransferBuffer(device, back);
+    return out;
+}
+
 /// The device, the executor, and a way to read what they made.
 class gpu_frames {
 public:
@@ -523,50 +571,8 @@ public:
 private:
     gpu_frames() = default;
 
-    /// Adds the download of `texture` to `cmd`, submits it, waits, and returns the pixels.
     content::image read(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* texture, int width, int height) {
-        SDL_GPUDevice* device = gpu_->device();
-        const auto bytes = static_cast<std::uint32_t>(width) * static_cast<std::uint32_t>(height) * 4;
-        SDL_GPUTransferBufferCreateInfo info{};
-        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-        info.size = bytes;
-        SDL_GPUTransferBuffer* back = SDL_CreateGPUTransferBuffer(device, &info);
-        SDL_GPUCopyPass* copy = back ? SDL_BeginGPUCopyPass(cmd) : nullptr;
-        if (!copy) {
-            SDL_CancelGPUCommandBuffer(cmd);
-            if (back)
-                SDL_ReleaseGPUTransferBuffer(device, back);
-            error = SDL_GetError();
-            return {};
-        }
-        SDL_GPUTextureRegion from{};
-        from.texture = texture;
-        from.w = static_cast<std::uint32_t>(width);
-        from.h = static_cast<std::uint32_t>(height);
-        from.d = 1;
-        SDL_GPUTextureTransferInfo to{};
-        to.transfer_buffer = back;
-        SDL_DownloadFromGPUTexture(copy, &from, &to);
-        SDL_EndGPUCopyPass(copy);
-        SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-        const bool done = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
-        if (fence)
-            SDL_ReleaseGPUFence(device, fence);
-        content::image out;
-        if (done) {
-            if (const auto* p = static_cast<const std::uint8_t*>(
-                    SDL_MapGPUTransferBuffer(device, back, false))) {
-                out.width = width;
-                out.height = height;
-                out.format = content::pixel_format::rgba8;
-                out.pixels.assign(p, p + bytes);
-                SDL_UnmapGPUTransferBuffer(device, back);
-            }
-        }
-        if (out.pixels.empty())
-            error = SDL_GetError();
-        SDL_ReleaseGPUTransferBuffer(device, back);
-        return out;
+        return read_texture(gpu_->device(), cmd, texture, width, height, error);
     }
 
     std::unique_ptr<platform::sdl_gpu_surface> gpu_;
