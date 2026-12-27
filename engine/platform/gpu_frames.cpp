@@ -689,6 +689,12 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
             forget();
             return made;
         }
+    // (Before anything is recorded: what it makes could undo what is, see gpu_layer.h.)
+    if (drawn_here)
+        if (auto made = layer_->ready(*f.meshes, false); !made) {
+            forget();
+            return made;
+        }
     if (stroke_bytes > 0)
         if (auto made = ensure_stroke_buffer(static_cast<std::uint32_t>(stroke_bytes)); !made) {
             forget();
@@ -797,7 +803,7 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
 
     if (drawn_here) {
         const core::stage_scope drawing(core::stage::frame_meshes);
-        if (auto drawn = layer_->record(cmd, *f.meshes, false); !drawn) {
+        if (auto drawn = layer_->record(cmd, *f.meshes); !drawn) {
             forget();
             return drawn;
         }

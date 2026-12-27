@@ -1235,7 +1235,12 @@ TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_w
         }
         EXPECT_GT(changed, 300u);
         EXPECT_LT(off, 20u);
-        EXPECT_EQ(off_read, 0u);
+        // (Right the second time: something was lost while the painters' GPU made what it draws
+        // particles with, at the first layer that has any.)
+        EXPECT_EQ(off_read, 0u) << "on " << g->gpu().name() << ", " << g->gpu().driver_version()
+                                << "\n  read back: " << test::told_difference(read, made)
+                                << "\n  drawn and read back again: "
+                                << test::told_difference(frame_of(*painter, false), made);
         const auto over_square = pixel(made, w * k / 2, h * k / 2);
         EXPECT_NEAR(over_square[0], 252, 4);
         EXPECT_NEAR(over_square[1], 120, 4);
@@ -1255,6 +1260,76 @@ TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_w
                 seen = true;
             }
         EXPECT_TRUE(seen);
+    }
+}
+
+TEST(gpu_layer, the_first_particles_keep_the_layer_wherever_the_device_puts_what_they_need) {
+    // SDL's Vulkan device moves its textures together in memory when it needs more of it and has
+    // holes in what it has, at the next submission, one of its own included; with a layer half
+    // recorded, what was drawn of it was lost with SDL before 3.4.24. So: the memory filled a
+    // texture further each time, holes left in it, and a layer with particles drawn for the first
+    // time and again: twice the same picture, wherever the memory runs out.
+    test::choose_gpu_drivers();
+    mesh_scene scene;
+    scene.models.resize(1);
+    const int w = 64, h = 40, k = 16;
+    auto view = test::straight_view(w, h);
+    games::present::view_particle speck;
+    speck.at = speck.tail = {0, 0, -200};
+    speck.radius = 3;
+    speck.rgba = {250, 240, 10, 128};
+    view.particles.push_back(speck);
+    // (SDL takes 64 MB at a time for textures of this size: it runs out at some number of these.)
+    for (int filled = 10; filled < 27; ++filled) {
+        auto gpu = platform::open_gpu();
+        if (!gpu) {
+            if (test::gpu_required())
+                FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << gpu.error().message;
+            GTEST_SKIP() << "no GPU (" << gpu.error().message << ")";
+        }
+        SDL_GPUDevice* const device = platform::sdl_surface_of(**gpu)->device();
+        std::vector<SDL_GPUTexture*> held;
+        const auto hold = [&](int width, int height) {
+            SDL_GPUTextureCreateInfo info{};
+            info.type = SDL_GPU_TEXTURETYPE_2D;
+            info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            info.width = static_cast<std::uint32_t>(width);
+            info.height = static_cast<std::uint32_t>(height);
+            info.layer_count_or_depth = 1;
+            info.num_levels = 1;
+            held.push_back(SDL_CreateGPUTexture(device, &info));
+        };
+        // (Two holes too small for a picture of the layer, of 2.5 MB, with textures kept between.)
+        for (int n = 0; n < 4; ++n)
+            hold(w * k, 544);
+        for (int n = 0; n < filled; ++n)
+            hold(w * k, h * k);
+        SDL_WaitForGPUIdle(device);
+        for (const std::size_t n : {0u, 2u})
+            SDL_ReleaseGPUTexture(device, std::exchange(held[n], nullptr));
+        const auto drawn = [&] {
+            auto painter = games::present::make_gpu_painter(scene.source(), *gpu);
+            mesh_layer layer;
+            layer.start(w * k, h * k);
+            std::vector<std::uint8_t> indexed(static_cast<std::size_t>(w) * h, 0);
+            games::present::paint_target t;
+            t.pixels = indexed.data();
+            t.pitch = w;
+            t.rgba = layer.pixels();
+            t.width = w * k, t.height = h * k, t.per_unit = k;
+            t.layer = &layer;
+            painter->begin(view, t);
+            painter->draw(placed(0, 0, 400, 0));
+            painter->end();
+            return layer.picture();
+        };
+        const auto first = drawn(), again = drawn();
+        EXPECT_EQ(test::told_difference(first, again), "the same")
+            << "with " << filled << " textures of the layer's size in the device's memory";
+        for (auto* texture : held)
+            if (texture)
+                SDL_ReleaseGPUTexture(device, texture);
     }
 }
 

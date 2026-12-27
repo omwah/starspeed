@@ -61,6 +61,9 @@ public:
     /// own command buffer.
     void record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, int width, int height,
                       const render::rect& scissor, std::span<const render::gpu_draw> draws) const;
+    /// Makes what `record_shadows` of `draws` draws with, where it is not made yet: before anything
+    /// is recorded in the command buffer that is for (see `gpu_layer_drawer::ready`).
+    void ready_shadows(std::span<const render::gpu_draw> draws) const;
     /// Records the shadow maps of the sun that `draws` are lit by, in passes of their own:
     /// before the render pass that `record_draws` draws them in. (Nothing where none of them is lit
     /// by a sun, or the maps hold that sun's already in `cmd`.) Where the device cannot draw

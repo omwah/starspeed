@@ -388,9 +388,11 @@ several threads, and each drawing of the meshes, with one sample or many, is sha
 sample is drawn on the layer's target, added to a target of half floats (add.frag), and the sums divided (average.frag,
 the same arithmetic), for the executor in the frame's command buffer, and for a layer read back (below) by
 `gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows
-have the pass's depth to be hidden by. A device that cannot blend on half floats has each sample of several read back
-and the mean made on the processor, and there, as where a layer has a pass the processor draws, the glows are laid with
-no look at the depth.
+have the pass's depth to be hidden by. Everything a layer needs is made on the device before any of it is recorded
+(`gpu_layer_drawer::ready`): making a texture submits a command buffer of SDL's own, at which SDL may move textures in
+memory, and before SDL 3.4.24 what an open command buffer had drawn on one so moved was lost. A device that
+cannot blend on half floats has each sample of several read back and the mean made on the processor, and there, as where
+a layer has a pass the processor draws, the glows are laid with no look at the depth.
 
 The layer of meshes is drawn by the executor itself where its passes allow it: every pass is the GPU painter's (each
 holds the draws a GPU takes and its lamps' glows, `mesh_layer::pass::on_gpu`) and nothing was drawn on the layer's

@@ -341,7 +341,7 @@ void gpu_layer_drawer::release_particles() {
     particles_w_ = particles_h_ = 0;
 }
 
-bool gpu_layer_drawer::ready_particles(int width, int height) {
+bool gpu_layer_drawer::ready_particles(int width, int height, bool laid_here) {
     if (no_particles_)
         return false;
     if (!particle_) {
@@ -369,10 +369,8 @@ bool gpu_layer_drawer::ready_particles(int width, int height) {
         particles_w_ = width;
         particles_h_ = height;
     }
-    return true;
-}
-
-core::result<void> gpu_layer_drawer::lay_particles(SDL_GPUCommandBuffer* cmd) {
+    if (!laid_here)
+        return true;
     if (!lay_) {
         auto* vertex = make_shader(device_, shaders::frame_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         auto* fragment =
@@ -388,8 +386,10 @@ core::result<void> gpu_layer_drawer::lay_particles(SDL_GPUCommandBuffer* cmd) {
         laid_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                              SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, particles_w_, particles_h_);
     no_particles_ = !lay_ || !laid_;
-    if (no_particles_)
-        return {};
+    return !no_particles_;
+}
+
+core::result<void> gpu_layer_drawer::lay_particles(SDL_GPUCommandBuffer* cmd) {
     // Made on a picture of its own, since a pass cannot read what it draws on, and copied back.
     SDL_GPUColorTargetInfo target{};
     target.texture = laid_;
@@ -579,13 +579,16 @@ core::result<void> gpu_layer_drawer::fill(SDL_GPUCommandBuffer* cmd,
     return {};
 }
 
-core::result<void> gpu_layer_drawer::record(SDL_GPUCommandBuffer* cmd,
-                                            const render::mesh_layer& layer, bool lay_particles) {
+core::result<void> gpu_layer_drawer::ready(const render::mesh_layer& layer, bool lay_particles) {
     const int width = layer.width(), height = layer.height();
     if (auto sized = size_layer(width, height); !sized)
         return sized;
-    averaged_ = false;
-    particles_clear_ = true;
+    if (layer.samples() > 1)
+        if (auto sized = size_sums(width, height); !sized)
+            return sized;
+    for (const auto& p : layer.passes())
+        meshes_->ready_shadows(p.draws);
+    lay_here_ = lay_particles;
     box_ = {};
     for (const auto& p : layer.passes()) {
         const auto cut = held_to(p.scissor, width, height);
@@ -602,24 +605,28 @@ core::result<void> gpu_layer_drawer::record(SDL_GPUCommandBuffer* cmd,
     }
     if (box_.w > 0) {
         without_ = 0;
-        if (!ready_particles(width, height))
+        if (!ready_particles(width, height, lay_particles))
             box_ = {};
     } else if (particles_ && ++without_ > layers_kept) {
         release_particles();
     }
+    return {};
+}
+
+core::result<void> gpu_layer_drawer::record(SDL_GPUCommandBuffer* cmd,
+                                            const render::mesh_layer& layer) {
+    averaged_ = false;
+    particles_clear_ = true;
     if (auto drawn = layer.samples() <= 1 ? record_sample(cmd, layer, 0) : record_mean(cmd, layer);
         !drawn)
         return drawn;
-    if (!lay_particles || box_.w <= 0)
+    if (!lay_here_ || box_.w <= 0)
         return {};
-    return this->lay_particles(cmd);
+    return lay_particles(cmd);
 }
 
 core::result<void> gpu_layer_drawer::record_mean(SDL_GPUCommandBuffer* cmd,
                                                  const render::mesh_layer& layer) {
-    const int width = layer.width(), height = layer.height();
-    if (auto sized = size_sums(width, height); !sized)
-        return sized;
     for (int s = 0; s < layer.samples(); ++s) {
         if (auto drawn = record_sample(cmd, layer, s); !drawn)
             return drawn;

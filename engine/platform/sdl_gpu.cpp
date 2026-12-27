@@ -239,14 +239,29 @@ bool sdl_gpu_surface::size_shadow_maps(int size) const {
     return false;
 }
 
-void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
-                                     std::span<const render::gpu_draw> draws) const {
+void sdl_gpu_surface::ready_shadows(std::span<const render::gpu_draw> draws) const {
     const auto lit = std::ranges::find_if(
         draws, [](const render::gpu_draw& d) { return d.sun != nullptr; });
     if (lit == draws.end())
         return;
     if (!sunlit_tried_)
         make_sunlit();
+    const auto& sun = *lit->sun;
+    if (!shadow_ || sun.casters.empty())
+        return;
+    if (sun.sun_shadows)
+        size_shadow_maps(sun.map_size);
+    if (sun.lamp_shadows > 0)
+        have_lamp_maps();
+}
+
+void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
+                                     std::span<const render::gpu_draw> draws) const {
+    const auto lit = std::ranges::find_if(
+        draws, [](const render::gpu_draw& d) { return d.sun != nullptr; });
+    if (lit == draws.end())
+        return;
+    ready_shadows(draws);
     if (!shadow_)
         return;
     const auto& sun = *lit->sun;
@@ -933,10 +948,12 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
         if (auto sent = upload(instances.data(), size, samples_->instances()); !sent)
             return sent;
     }
+    if (auto made = samples_->ready(layer, true); !made)
+        return made;
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd)
         return std::unexpected(device_failed("a command buffer"));
-    if (auto recorded = samples_->record(cmd, layer, true); !recorded) {
+    if (auto recorded = samples_->record(cmd, layer); !recorded) {
         SDL_CancelGPUCommandBuffer(cmd);
         shadows_dropped();
         return recorded;

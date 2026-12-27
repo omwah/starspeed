@@ -56,14 +56,22 @@ public:
     core::result<void> size_instances(std::uint32_t bytes);
     SDL_GPUBuffer* instances() const { return instances_; }
 
-    /// Records `layer` (one it `draws`) drawn on `texture()`: each pass's draws with a depth of the
-    /// pass's own, then its glows. Of a layer of several samples, that for each of them, each then
-    /// added to the sums of them, and the mean of the sums at the end. Particles are drawn on a
-    /// picture of their own, `particles()`, against the depths of their pass: for compose.frag to
-    /// lay over the layer, or, `lay_particles`, laid over it here last of all. A device that
-    /// cannot draw them has them left out.
-    core::result<void> record(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer,
-                              bool lay_particles);
+    /// Makes all that `layer` (one it `draws`) is drawn with, for the `record` that follows; with
+    /// `lay_particles`, that is to lay its particles over it too. Nothing may be recorded yet in
+    /// the command buffer it is to be recorded in: SDL submits a command buffer of its own for each
+    /// texture it makes, and a submission may move other textures in the device's memory, as they
+    /// are at that moment. What an open command buffer has drawn on a texture so moved is lost (SDL
+    /// before 3.4.24, on Vulkan, with no window on the device).
+    core::result<void> ready(const render::mesh_layer& layer, bool lay_particles);
+
+    /// Records `layer`, the one `ready` was last called for, drawn on `texture()`: each pass's
+    /// draws with a depth of the pass's own, then its glows. Of a layer of several samples, that
+    /// for each of them, each then added to the sums of them, and the mean of the sums at the end.
+    /// Particles are drawn on a picture of their own, `particles()`, against the depths of their
+    /// pass: for compose.frag to lay over the layer, or, where `ready` was told so, laid over it
+    /// here last of all. A device that cannot draw them has them left out. It makes nothing on the
+    /// device (see `ready`).
+    core::result<void> record(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
 
     /// What the last layer recorded is on (at least 1 x 1): R8G8B8A8_UNORM, of the layer's size; of
     /// a layer of several samples, the mean, its alpha the share of the samples that drew.
@@ -80,8 +88,9 @@ private:
     gpu_layer_drawer() = default;
     core::result<void> size_layer(int width, int height);
     core::result<void> size_sums(int width, int height);
-    /// Has what particles are drawn with, and their picture, ready: false where the device cannot.
-    bool ready_particles(int width, int height);
+    /// Has what particles are drawn with, and their picture, ready, and with `laid_here` what they
+    /// are laid over the layer with: false where the device cannot.
+    bool ready_particles(int width, int height, bool laid_here);
     void release_particles();
     /// Lays the last layer's particles over it, inside their box.
     core::result<void> lay_particles(SDL_GPUCommandBuffer* cmd);
@@ -126,6 +135,7 @@ private:
     SDL_GPUTexture* particles_ = nullptr;
     SDL_GPUTexture* laid_ = nullptr;
     int particles_w_ = 0, particles_h_ = 0;
+    bool lay_here_ = false;       ///< the layer's particles are to be laid over it here
     int without_ = 0;             ///< layers drawn since the last with particles
     bool particles_clear_ = true; ///< no particle of this layer is recorded yet
     render::rect box_{};          ///< round all the last layer's particles
