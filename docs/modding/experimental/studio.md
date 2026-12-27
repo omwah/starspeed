@@ -452,7 +452,7 @@ scene's set file.
 
 ```
 starspeed-studio my-pack lighting.set values={}
-starspeed-studio my-pack light.add model=tug light='{"id": "work", "at": [0, 548, 60], "reach": 900, "cone": 40, "facing": [0, 1, 0]}'
+starspeed-studio my-pack light.add model=tug light='{"id": "work", "at": [0, 526, 9], "reach": 900, "cone": 40, "facing": [0, 1, 0]}'
 starspeed-studio my-pack lighting.set scene=fly_by values='{"shade": 140}'
 starspeed-studio my-pack render scene=fly_by tick=60 lights=high out=lit.png
 ```

@@ -50,8 +50,8 @@ their mesh's name (`tug`), or `<set>:<mesh>` (`ships:tug`):
 
 ```json
 {"lamps": {"tug": {"lights": [
-  {"id": "work", "at": [0, 548, 60], "colour": [255, 236, 200], "reach": 2400, "cone": 40, "facing": [0, 1, -0.25], "halo": 9},
-  {"id": "port", "at": [-240, 120, 30], "colour": [255, 50, 40], "reach": 460, "halo": 7}
+  {"id": "work", "at": [0, 526, 9], "colour": [255, 236, 200], "reach": 2400, "cone": 40, "facing": [0, 1, -0.25], "halo": 9},
+  {"id": "port", "at": [-197, 370, 67], "colour": [255, 50, 40], "reach": 460, "halo": 7}
 ]}}}
 ```
 

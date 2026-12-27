@@ -4843,6 +4843,39 @@ std::array<double, 3> cross3(const std::array<double, 3>& a, const std::array<do
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
 
+/// The tug's mesh, a triangle at a time, from the glTF file itself; and the colours of its meshes.
+std::vector<tug_triangle> tug_triangles(std::vector<std::array<float, 4>>* colours = nullptr) {
+    const auto bytes = text_of("models/tug.glb");
+    const auto model =
+        formats::decode_gltf({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    std::vector<tug_triangle> all;
+    EXPECT_TRUE(model);
+    if (!model)
+        return all;
+    for (std::size_t m = 0; m < model->meshes.size(); ++m) {
+        const auto& mesh = model->meshes[m];
+        if (colours)
+            colours->push_back(mesh.colour);
+        EXPECT_EQ(mesh.normals.size(), mesh.positions.size()) << "the tug's faces have normals";
+        for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+            tug_triangle t;
+            t.mesh = m;
+            for (std::size_t c = 0; c < 3; ++c)
+                for (std::size_t k = 0; k < 3; ++k) {
+                    t.p[c][k] = mesh.positions[mesh.indices[i + c]][k];
+                    t.n[k] += mesh.normals[mesh.indices[i + c]][k];
+                }
+            const double length = std::sqrt(dot3(t.n, t.n));
+            if (length <= 0)
+                continue;
+            for (auto& x : t.n)
+                x /= length;
+            all.push_back(t);
+        }
+    }
+    return all;
+}
+
 /// Whether the ray from `from` along `way` meets the triangle (Moller and Trumbore).
 bool ray_meets(const std::array<double, 3>& from, const std::array<double, 3>& way,
                const tug_triangle& t) {
@@ -4881,30 +4914,8 @@ TEST(long_ebb_cockpit, no_two_materials_of_the_tug_lie_on_one_another_where_they
     // as the tug turns (the engine house's lit ports lay in the plane of a rust patch once). Each
     // such place is looked for, and where one is in sight (a point a few millimetres off it sees
     // out past the whole mesh one way or another) it is reported.
-    const auto bytes = text_of("models/tug.glb");
-    const auto model =
-        formats::decode_gltf({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    ASSERT_TRUE(model);
-    std::vector<tug_triangle> all;
-    for (std::size_t m = 0; m < model->meshes.size(); ++m) {
-        const auto& mesh = model->meshes[m];
-        ASSERT_EQ(mesh.normals.size(), mesh.positions.size()) << "the tug's faces have normals";
-        for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-            tug_triangle t;
-            t.mesh = m;
-            for (std::size_t c = 0; c < 3; ++c)
-                for (std::size_t k = 0; k < 3; ++k) {
-                    t.p[c][k] = mesh.positions[mesh.indices[i + c]][k];
-                    t.n[k] += mesh.normals[mesh.indices[i + c]][k];
-                }
-            const double length = std::sqrt(dot3(t.n, t.n));
-            if (length <= 0)
-                continue;
-            for (auto& x : t.n)
-                x /= length;
-            all.push_back(t);
-        }
-    }
+    std::vector<std::array<float, 4>> colours;
+    const auto all = tug_triangles(&colours);
     ASSERT_GT(all.size(), 1000u);
     // (The ways out a point can see: the 26 ways to the cube's faces, edges and corners, turned a
     // little off the axes so that none runs along a face.)
@@ -4963,7 +4974,7 @@ TEST(long_ebb_cockpit, no_two_materials_of_the_tug_lie_on_one_another_where_they
                         continue;
                     seen = true;
                     const auto colour = [&](std::size_t m) {
-                        const auto& c = model->meshes[m].colour;
+                        const auto& c = colours[m];
                         return "(" + std::to_string(c[0]) + ", " + std::to_string(c[1]) + ", " +
                                std::to_string(c[2]) + ")";
                     };
@@ -4977,6 +4988,57 @@ TEST(long_ebb_cockpit, no_two_materials_of_the_tug_lie_on_one_another_where_they
     for (const auto& f : fights)
         told += f + "\n";
     EXPECT_TRUE(fights.empty()) << told;
+}
+
+TEST(long_ebb_cockpit, the_tugs_lamps_sit_on_its_hull_and_are_hidden_from_the_far_side) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The lamps are places in a file of their own (content/model_looks.json) and nothing ties them
+    // to the mesh: off the hull, a lamp's bead hangs in space beside the tug.
+    const auto all = tug_triangles();
+    ASSERT_GT(all.size(), 1000u);
+    constexpr double scale = 24; // the fight's units a metre
+    const auto looks = json::parse(text_of("content/model_looks.json"));
+    const auto& lights = looks.at("lamps").at("tug").at("lights");
+    // The way each looks out, in the model's axes (x to port, y up, z ahead).
+    const std::map<std::string, std::array<double, 3>> out{
+        {"work", {0, 0, 1}}, {"port", {1, 0, 0}}, {"starboard", {-1, 0, 0}}, {"stern", {0, 0, -1}}};
+    ASSERT_EQ(lights.size(), out.size());
+    for (const auto& light : lights) {
+        const auto id = light.at("id").get<std::string>();
+        SCOPED_TRACE(id);
+        ASSERT_TRUE(out.contains(id));
+        const auto& at = light.at("at");
+        // (The file has x to starboard, then ahead, then up.)
+        const std::array<double, 3> place{-at.at(0).get<double>() / scale,
+                                          at.at(2).get<double>() / scale,
+                                          at.at(1).get<double>() / scale};
+        const double bead = light.at("halo").get<double>() / scale;
+        // Whether the hull is met along `way` from `from` metres off the lamp's middle on.
+        const auto met = [&](const std::array<double, 3>& way, double from, double most) {
+            std::array<double, 3> start{}, reach{};
+            for (std::size_t k = 0; k < 3; ++k)
+                start[k] = place[k] + way[k] * from, reach[k] = way[k] * most;
+            return std::ranges::any_of(all, [&](const tug_triangle& t) {
+                // (Past the triangle from the far end too: it lies between the two.)
+                std::array<double, 3> end{}, back{};
+                for (std::size_t k = 0; k < 3; ++k)
+                    end[k] = start[k] + reach[k], back[k] = -reach[k];
+                return ray_meets(start, reach, t) && ray_meets(end, back, t);
+            });
+        };
+        const auto& way = out.at(id);
+        const std::array<double, 3> behind{-way[0], -way[1], -way[2]};
+        bool touches = false;
+        for (std::size_t k = 0; k < 3; ++k)
+            for (const double sign : {1.0, -1.0}) {
+                std::array<double, 3> side{};
+                side[k] = sign;
+                touches = touches || met(side, 0, bead);
+            }
+        EXPECT_TRUE(touches) << "its bead does not touch the hull";
+        EXPECT_FALSE(met(way, bead, 100)) << "the hull hides it from its own side";
+        EXPECT_TRUE(met(behind, bead, 100)) << "it is seen through from the far side";
+    }
 }
 
 TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_says_which) {
