@@ -76,7 +76,8 @@ static_assert(sizeof(sunlit_paint_block) == 592);
 
 } // namespace
 
-void sdl_gpu_surface::make_sunlit() {
+void sdl_gpu_surface::make_sunlit() const {
+    sunlit_tried_ = true;
     for (const auto format : {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D16_UNORM})
         if (SDL_GPUTextureSupportsFormat(device_, format, SDL_GPU_TEXTURETYPE_2D,
                                          SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
@@ -155,7 +156,7 @@ void sdl_gpu_surface::make_sunlit() {
     }
 }
 
-void sdl_gpu_surface::release_sunlit() {
+void sdl_gpu_surface::release_sunlit() const {
     for (auto** pipeline : {&sunlit_, &sunlit_kept_, &sunlit_mirrored_, &shadow_}) {
         if (*pipeline)
             SDL_ReleaseGPUGraphicsPipeline(device_, *pipeline);
@@ -174,32 +175,67 @@ void sdl_gpu_surface::release_sunlit() {
     shadows_in_ = nullptr;
 }
 
+void sdl_gpu_surface::refuse_shadow_maps(int size) {
+    shadow_size_refused_ = size;
+    for (auto*& map : shadow_maps_) {
+        if (map)
+            SDL_ReleaseGPUTexture(device_, map);
+        map = nullptr;
+    }
+    shadow_size_ = 0;
+    shadows_of_ = 0;
+}
+
+bool sdl_gpu_surface::size_shadow_maps(int size) const {
+    if (size >= shadow_size_refused_)
+        return false;
+    if (shadow_size_ == size)
+        return true;
+    for (auto*& map : shadow_maps_) {
+        if (map)
+            SDL_ReleaseGPUTexture(device_, map);
+        map = make_texture(device_, shadow_format_,
+                           SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                               SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                           size, size);
+    }
+    if (std::ranges::all_of(shadow_maps_, [](auto* m) { return m != nullptr; })) {
+        shadow_size_ = size;
+        return true;
+    }
+    std::fprintf(stderr,
+                 "graphics: the gpu cannot make shadow maps of %d by %d pixels (%s); ships are "
+                 "lit without shadows\n",
+                 size, size, SDL_GetError());
+    for (auto*& map : shadow_maps_) {
+        if (map)
+            SDL_ReleaseGPUTexture(device_, map);
+        map = nullptr;
+    }
+    shadow_size_ = 0;
+    shadow_size_refused_ = size;
+    return false;
+}
+
 void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
                                      std::span<const render::gpu_draw> draws) const {
     const auto lit = std::ranges::find_if(
         draws, [](const render::gpu_draw& d) { return d.sun != nullptr; });
-    if (lit == draws.end() || !shadow_)
+    if (lit == draws.end())
+        return;
+    if (!sunlit_tried_)
+        make_sunlit();
+    if (!shadow_)
         return;
     const auto& sun = *lit->sun;
-    if (shadows_of_ == sun.number && shadows_in_ == cmd && shadow_size_ == sun.map_size)
+    // (Drawn once a picture: also where each sample of it has a command buffer of its own.)
+    if (shadows_of_ == sun.number && (!shadows_in_ || shadows_in_ == cmd))
         return;
     shadows_of_ = 0;
-    if (shadow_size_ != sun.map_size) {
-        for (auto*& map : shadow_maps_) {
-            if (map)
-                SDL_ReleaseGPUTexture(device_, map);
-            map = make_texture(device_, shadow_format_,
-                               SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
-                                   SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                               sun.map_size, sun.map_size);
-        }
-        shadow_size_ = std::ranges::all_of(shadow_maps_, [](auto* m) { return m != nullptr; })
-                           ? sun.map_size
-                           : 0;
-        if (shadow_size_ == 0)
-            return;
-    }
-    for (int n = 0; n < render::sun_maps; ++n) {
+    shadows_none_ = sun.casters.empty() || !size_shadow_maps(sun.map_size);
+    for (int n = 0; n < render::sun_maps && !shadows_none_; ++n) {
+        if (sun.map_of[static_cast<std::size_t>(n)] != n)
+            continue;
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = shadow_maps_[n];
         depth.clear_depth = 0.0f;
@@ -210,10 +246,11 @@ void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &depth);
         if (!pass)
             return;
+        ++shadow_work_.maps;
         SDL_BindGPUGraphicsPipeline(pass, shadow_);
         for (const auto& caster : sun.casters) {
             const auto mesh = meshes_.find(caster.mesh);
-            if (mesh == meshes_.end())
+            if (mesh == meshes_.end() || !(caster.maps >> n & 1u))
                 continue;
             const auto& to_map = caster.in_map[static_cast<std::size_t>(n)];
             SDL_PushGPUVertexUniformData(cmd, 0, to_map.data(), sizeof to_map);
@@ -222,6 +259,7 @@ void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
             SDL_GPUBufferBinding indices{mesh->second.indices, 0};
             SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
             SDL_DrawGPUIndexedPrimitives(pass, mesh->second.index_count, 1, 0, 0, 0);
+            ++shadow_work_.casters;
         }
         SDL_EndGPURenderPass(pass);
     }
@@ -347,7 +385,12 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
         return std::unexpected(plain.error());
     s->white_ = s->textures_[*plain];
     s->textures_.erase(*plain);
-    s->make_sunlit();
+    white.pixels = {0, 0, 0, 0};
+    auto nothing = s->upload_texture(white);
+    if (!nothing)
+        return std::unexpected(nothing.error());
+    s->black_ = s->textures_[*nothing];
+    s->textures_.erase(*nothing);
     return s;
 }
 
@@ -375,6 +418,8 @@ void sdl_gpu_surface::shut_down() {
     samples_back_size_ = 0;
     if (white_)
         SDL_ReleaseGPUTexture(device_, white_);
+    if (black_)
+        SDL_ReleaseGPUTexture(device_, black_);
     if (sampler_)
         SDL_ReleaseGPUSampler(device_, sampler_);
     for (auto* pipeline :
@@ -385,6 +430,7 @@ void sdl_gpu_surface::shut_down() {
     meshes_.clear();
     textures_.clear();
     white_ = nullptr;
+    black_ = nullptr;
     sampler_ = nullptr;
     pipeline_ = pipeline_kept_ = pipeline_mirrored_ = nullptr;
     ball_ = ball_kept_ = ball_mirrored_ = nullptr;
@@ -627,8 +673,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
                              : d.cull < 0 ? (ball ? ball_mirrored_ : pipeline_mirrored_)
                                           : (ball ? ball_ : pipeline_);
         // (A face in the sun is drawn with the shadow maps where they hold that sun's.)
-        const bool sunlit =
-            !ball && d.sun && sunlit_ && shadows_in_ == cmd && shadows_of_ == d.sun->number;
+        const bool sunlit = !ball && d.sun && sunlit_ && shadows_of_ == d.sun->number &&
+                            (!shadows_in_ || shadows_in_ == cmd);
         if (sunlit)
             wanted = d.cull > 0 ? sunlit_kept_ : d.cull < 0 ? sunlit_mirrored_ : sunlit_;
         if (wanted != bound)
@@ -652,7 +698,9 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
             SDL_GPUTextureSamplerBinding maps[render::sun_maps];
             for (int n = 0; n < render::sun_maps; ++n)
-                maps[n] = {shadow_maps_[n], shadow_sampler_};
+                maps[n] = {shadows_none_ ? black_
+                                         : shadow_maps_[d.sun->map_of[static_cast<std::size_t>(n)]],
+                           shadow_sampler_};
             SDL_BindGPUFragmentSamplers(pass, 1, maps, render::sun_maps);
             sunlit_paint_block paint{};
             std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
@@ -734,6 +782,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &colour, 1, &depth);
     if (!pass) {
         SDL_CancelGPUCommandBuffer(cmd);
+        shadows_dropped();
         return std::unexpected(refused("a render pass"));
     }
     record_draws(cmd, pass, width, height, scissor, draws);
@@ -741,6 +790,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
         SDL_CancelGPUCommandBuffer(cmd);
+        shadows_dropped();
         return std::unexpected(refused("a copy pass"));
     }
     SDL_GPUTextureRegion from{};
@@ -753,6 +803,7 @@ core::result<const std::uint8_t*> sdl_gpu_surface::draw_and_map(
     SDL_DownloadFromGPUTexture(copy, &from, &to);
     SDL_EndGPUCopyPass(copy);
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    fence ? shadows_submitted() : shadows_dropped();
     core::stage_scope waiting(core::stage::mesh_wait);
     const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
     waiting.end();
@@ -840,11 +891,13 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
         return std::unexpected(device_failed("a command buffer"));
     if (auto recorded = samples_->record(cmd, layer); !recorded) {
         SDL_CancelGPUCommandBuffer(cmd);
+        shadows_dropped();
         return recorded;
     }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
         SDL_CancelGPUCommandBuffer(cmd);
+        shadows_dropped();
         return std::unexpected(refused("a copy pass"));
     }
     SDL_GPUTextureRegion from{};
@@ -857,6 +910,7 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
     SDL_DownloadFromGPUTexture(copy, &from, &to);
     SDL_EndGPUCopyPass(copy);
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    fence ? shadows_submitted() : shadows_dropped();
     core::stage_scope waiting(core::stage::mesh_wait);
     const bool done = fence && SDL_WaitForGPUFences(device_, true, &fence, 1);
     waiting.end();
@@ -890,6 +944,8 @@ public:
     std::string driver_version() const override { return gpu_->driver_version(); }
     int depth_bits() const override { return gpu_->depth_bits(); }
     bool lost() const override { return gpu_->lost(); }
+    render::shadow_work shadows_drawn() const override { return gpu_->shadows_drawn(); }
+    void refuse_shadow_maps(int size) override { gpu_->refuse_shadow_maps(size); }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override {
         return gpu_->upload_mesh(points, indices);

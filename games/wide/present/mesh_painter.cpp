@@ -1687,7 +1687,7 @@ private:
             radius = std::sqrt(radius) * body.size;
             const v3 centre = at(middle);
             const double away = std::sqrt(dot(centre, centre));
-            if (radius <= largest_craft && (craft_radius == 0 || away < craft_away)) {
+            if (radius >= least_craft && radius <= largest_craft && (craft_radius == 0 || away < craft_away)) {
                 craft = centre;
                 craft_radius = radius;
                 craft_away = away;
@@ -1736,6 +1736,10 @@ private:
         pass->turned = sun.turned;
         pass->soft = sun.soft;
         pass->fill = sun.fill;
+        for (std::size_t m = 1; m < maps.size(); ++m)
+            if (maps[m].u == maps[m - 1].u && maps[m].v == maps[m - 1].v &&
+                maps[m].half == maps[m - 1].half)
+                pass->map_of[m] = pass->map_of[m - 1];
         std::array<double, render::sun_maps> texel{};
         for (std::size_t m = 0; m < maps.size(); ++m) {
             texel[m] = 2 * maps[m].half / size;
@@ -1759,8 +1763,14 @@ private:
             auto& in = placed.emplace_back();
             for (std::size_t m = 0; m < maps.size(); ++m)
                 in[m] = matrix(body, maps[m]);
+            // (A body wholly off a map to one side throws nothing into it.)
+            unsigned falls_in = 0;
+            for (std::size_t m = 0; m < maps.size(); ++m)
+                if (pass->map_of[m] == static_cast<int>(m) && over_map(body, in[m]))
+                    falls_in |= 1u << m;
             for (const int mesh : body.meshes)
-                pass->casters.push_back({mesh, in});
+                if (falls_in)
+                    pass->casters.push_back({mesh, in, falls_in});
         }
         for (auto& sample : samples_)
             for (const auto& [draw, b] : sample.in_sun) {
@@ -1781,15 +1791,28 @@ private:
             }
     }
 
+    /// Whether any of `body`'s box, taken by `to_map`, lies over the map.
+    static bool over_map(const sunlit_body& body, const std::array<float, 16>& to_map) {
+        for (std::size_t across = 0; across < 2; ++across) {
+            float low = to_map[12 + across], high = low;
+            for (std::size_t r = 0; r < 3; ++r) {
+                const float a = body.lo[r] * to_map[r * 4 + across];
+                const float b = body.hi[r] * to_map[r * 4 + across];
+                low += std::min(a, b);
+                high += std::max(a, b);
+            }
+            if (low > 1 || high < -1)
+                return false;
+        }
+        return true;
+    }
+
     /// Without a sun: the bodies a lamp reaches are lit as they are without lighting (the same way
     /// and strengths, no shadows), and by the lamps.
     void light_by_lamps() {
         auto pass = std::make_shared<render::sun_pass>();
         pass->number = next_pass();
-        pass->map_size = 16;
         pass->diffuse = diffuse;
-        // (A depth nothing in an empty map is nearer than: nothing is shaded.)
-        pass->bias.fill(10);
         for (auto& sample : samples_)
             for (const auto& [draw, b] : sample.in_sun) {
                 const auto& body = sunlit_[b];
@@ -1949,9 +1972,9 @@ private:
     paint_target target_{};
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
     std::vector<sunlit_body> sunlit_;
-    /// A body of a radius up to this is a craft the sharpest shadow map may be fitted to; the
-    /// map of what lies ahead is at least `least_ahead` each side of its middle.
-    static constexpr double largest_craft = 3000, least_ahead = 2000;
+    /// A body of a radius from `least_craft` up to `largest_craft` is a craft the sharpest
+    /// shadow map may be fitted to (a smaller one is a piece of something); the map of what lies ahead is at least `least_ahead` each side of its middle.
+    static constexpr double least_craft = 64, largest_craft = 3000, least_ahead = 2000;
     detail_memory detail_;
     std::map<const mesh_model*, kept_model> uploaded_;
 };

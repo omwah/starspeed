@@ -1460,55 +1460,46 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     return out;
 }
 
-const present::mesh_model* screen::beads_of(int slot) {
+std::vector<const present::mesh_model*> screen::beads_of(int slot) {
+    std::vector<const present::mesh_model*> out;
     auto& scene = *assets_.scene;
     const auto* const lamps = scene.lamps_of(slot);
     if (!lamps)
-        return nullptr;
-    std::vector<int> levels;
-    bool any = false;
+        return out;
     for (const auto& l : *lamps) {
-        levels.push_back(l.halo > 0 && l.strength > 0 ? scene.light_of(slot, l.id) : 0);
-        any = any || levels.back() > 0;
-    }
-    if (!any)
-        return nullptr;
-    auto& made = beads_[slot];
-    if (made.mesh && made.lamps == lamps && made.levels == levels)
-        return made.mesh.get();
-    if (!made.mesh)
-        made.mesh = std::make_unique<present::mesh_model>();
-    // (Made again in its place: a painter that drew it before sees that it changed.)
-    *made.mesh = {};
-    made.lamps = lamps;
-    made.levels = levels;
-    for (std::size_t n = 0; n < lamps->size(); ++n) {
-        const auto& l = (*lamps)[n];
-        if (levels[n] <= 0)
+        const int level = l.halo > 0 && l.strength > 0 ? scene.light_of(slot, l.id) : 0;
+        if (level <= 0)
             continue;
-        present::mesh_model::part part;
-        // An eight-sided bead about the lamp, in the model's space (x right, y up, z astern).
-        const std::array<float, 3> at{l.at[0], l.at[2], -l.at[1]};
-        for (int side = 0; side < 6; ++side) {
-            render::gpu_vertex v;
-            std::array<float, 3> out{};
-            out[static_cast<std::size_t>(side / 2)] = side % 2 ? -1.0f : 1.0f;
-            v.x = at[0] + out[0] * l.halo, v.y = at[1] + out[1] * l.halo;
-            v.z = at[2] + out[2] * l.halo;
-            v.nx = out[0], v.ny = out[1], v.nz = out[2];
-            part.points.push_back(v);
+        // (Its brightness in steps: a lamp fading goes through meshes already on the device.)
+        const int step = (std::min(level, 100) * bead_steps + 99) / 100;
+        auto& made = beads_[{&l, step}];
+        if (!made) {
+            made = std::make_unique<present::mesh_model>();
+            present::mesh_model::part part;
+            // An eight-sided bead about the lamp, in the model's space (x right, y up, z astern).
+            const std::array<float, 3> at{l.at[0], l.at[2], -l.at[1]};
+            for (int side = 0; side < 6; ++side) {
+                render::gpu_vertex v;
+                std::array<float, 3> way{};
+                way[static_cast<std::size_t>(side / 2)] = side % 2 ? -1.0f : 1.0f;
+                v.x = at[0] + way[0] * l.halo, v.y = at[1] + way[1] * l.halo;
+                v.z = at[2] + way[2] * l.halo;
+                v.nx = way[0], v.ny = way[1], v.nz = way[2];
+                part.points.push_back(v);
+            }
+            part.indices = {0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+            // (Dimmer as the lamp is turned down.)
+            const float share = 0.35f + 0.65f * static_cast<float>(step) / bead_steps;
+            for (std::size_t k = 0; k < 3; ++k)
+                part.colour[k] = l.colour[k] / 255.0f * share;
+            part.colour[3] = 1;
+            part.lamp = true;
+            made->parts.push_back(std::move(part));
+            present::glow_each_lamp(*made);
         }
-        part.indices = {0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
-        // (Dimmer as the lamp is turned down.)
-        const float share = 0.35f + 0.65f * static_cast<float>(levels[n]) / 100.0f;
-        for (std::size_t k = 0; k < 3; ++k)
-            part.colour[k] = l.colour[k] / 255.0f * share;
-        part.colour[3] = 1;
-        part.lamp = true;
-        made.mesh->parts.push_back(std::move(part));
+        out.push_back(made.get());
     }
-    present::glow_each_lamp(*made.mesh);
-    return made.mesh.get();
+    return out;
 }
 
 std::optional<render::sun_light> screen::sun_of(int eye,
@@ -1576,8 +1567,9 @@ std::optional<render::sun_light> screen::sun_of(int eye,
     sun.turned = lighting.sun / 100.0f;
     const bool high = level == settings::lights_choice::high;
     sun.map_size = high ? 2048 : 1024;
-    // (In texels: a little at Medium too, whose maps show their steps without.)
-    sun.soft = (high ? 1.0f : 0.5f) * lighting.shadow_edge / 100.0f;
+    // (In texels. Sharp at Medium, which reads a map four texels a pixel; soft at High, nine
+    // times that.)
+    sun.soft = high ? lighting.shadow_edge / 100.0f : 0.0f;
     return sun;
 }
 
@@ -1585,6 +1577,10 @@ std::optional<float> screen::sun_reaching(const screens::seen_wide& item) const 
     if (!assets_.lighting)
         return std::nullopt;
     if (!item.scenery) {
+        // (A shot and a blast are light themselves: no shadow falls on them or from them.)
+        if (item.how == screens::seen_object::as::explosion ||
+            assets_.scene->bodies().shot(item.index))
+            return std::nullopt;
         const auto& model = assets_.scene->bodies().model_of(item.index);
         if (!model.empty() && std::ranges::find(assets_.lighting->own_light, model) !=
                                   assets_.lighting->own_light.end())
@@ -1857,7 +1853,8 @@ void screen::draw(ui::screen_context& ctx) {
                     level > 0 && !scene.setup().glows.empty())
                     with(burn_of(level, phase, palette));
                 if (beads)
-                    with(beads_of(slot));
+                    for (const auto* bead : beads_of(slot))
+                        with(bead);
             };
         }
         view_.draw_objects(fight, from, view3d, target,

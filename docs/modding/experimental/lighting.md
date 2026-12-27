@@ -57,8 +57,9 @@ player chose Medium or High.
 ## The player's choice
 
 Settings, Display, **Lights and particles**: Off, Medium or High (`[video] lights`, or `--lights`). A player who never
-chose has Medium with a graphics card. Off is the picture without lighting. High has finer shadow maps with slightly
-soft edges.
+chose has Medium with a graphics card. Off is the picture without lighting. Shadows have sharp edges at Medium; High has
+finer shadow maps with slightly soft edges (`shadow_edge` says how soft). Shots and blasts are light themselves: they
+throw no shadow and none falls on them.
 
 Nothing of the lighting is read back into the game, so a recording plays the same at every setting. A picture made
 without a window by `--shot` is drawn by the processor and shows no lighting; `--video name.png` draws one picture with

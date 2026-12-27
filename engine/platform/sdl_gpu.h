@@ -67,6 +67,8 @@ public:
     /// shadow maps the draws are drawn lit by the same way, without them.
     void record_shadows(SDL_GPUCommandBuffer* cmd,
                         std::span<const render::gpu_draw> draws) const;
+    render::shadow_work shadows_drawn() const override { return shadow_work_; }
+    void refuse_shadow_maps(int size) override;
 
 private:
     struct mesh_buffers {
@@ -93,24 +95,37 @@ private:
     /// device goes on.
     static core::error refused(const char* what);
     void release_layer();
-    /// Makes the pipelines of the faces lit by a sun; where one cannot be had, none is kept and
-    /// no shadows are drawn.
-    void make_sunlit();
-    void release_sunlit();
+    /// Makes the pipelines of the faces lit by a sun or lamps, at the first draw that has one;
+    /// where one cannot be had, none is kept and the faces are lit without shadows or lamps.
+    void make_sunlit() const;
+    void release_sunlit() const;
+    /// Has the shadow maps at `size` pixels a side. False where they cannot be had, which is said
+    /// once and remembered: that size is not asked for again.
+    bool size_shadow_maps(int size) const;
+    /// What was recorded of the shadow maps was submitted: the maps hold it for later command
+    /// buffers too. Or it was not: they hold nothing.
+    void shadows_submitted() const { shadows_in_ = nullptr; }
+    void shadows_dropped() const { shadows_of_ = 0; }
 
     SDL_GPUDevice* device_ = nullptr;
-    SDL_GPUGraphicsPipeline* sunlit_ = nullptr; ///< the three of `pipeline_` for a face in the sun
-    SDL_GPUGraphicsPipeline* sunlit_kept_ = nullptr;
-    SDL_GPUGraphicsPipeline* sunlit_mirrored_ = nullptr;
-    SDL_GPUGraphicsPipeline* shadow_ = nullptr; ///< a mesh drawn into a shadow map
-    SDL_GPUSampler* shadow_sampler_ = nullptr;
-    SDL_GPUTextureFormat shadow_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
-    /// The shadow maps, of `shadow_size_` pixels each way, made when first drawn, and which
-    /// sun's they hold in which command buffer.
+    mutable bool sunlit_tried_ = false;
+    mutable SDL_GPUGraphicsPipeline* sunlit_ = nullptr; ///< the three of `pipeline_`, sunlit
+    mutable SDL_GPUGraphicsPipeline* sunlit_kept_ = nullptr;
+    mutable SDL_GPUGraphicsPipeline* sunlit_mirrored_ = nullptr;
+    mutable SDL_GPUGraphicsPipeline* shadow_ = nullptr; ///< a mesh drawn into a shadow map
+    mutable SDL_GPUSampler* shadow_sampler_ = nullptr;
+    mutable SDL_GPUTextureFormat shadow_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+    /// The shadow maps, of `shadow_size_` pixels each way, made when first drawn; the sun's pass
+    /// they hold (`shadows_none_`: that pass has no shadows), and the command buffer it was
+    /// recorded in while that is not yet submitted.
     mutable SDL_GPUTexture* shadow_maps_[render::sun_maps] = {};
     mutable int shadow_size_ = 0;
+    mutable int shadow_size_refused_ = 1 << 30;
     mutable std::uint64_t shadows_of_ = 0;
+    mutable bool shadows_none_ = false;
     mutable SDL_GPUCommandBuffer* shadows_in_ = nullptr;
+    mutable render::shadow_work shadow_work_;
+    SDL_GPUTexture* black_ = nullptr; ///< bound for a map where there is none: nothing is shaded
     SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeline_kept_ = nullptr;     ///< `gpu_draw::cull` of 1
     SDL_GPUGraphicsPipeline* pipeline_mirrored_ = nullptr; ///< and of -1

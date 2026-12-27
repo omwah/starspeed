@@ -32,6 +32,7 @@ struct sun_caster {
     int mesh = -1;
     /// Model to the map's clip space, column-major: x and y across the map, z 1 nearest the sun.
     std::array<std::array<float, 16>, sun_maps> in_map{};
+    unsigned maps = (1u << sun_maps) - 1; ///< bit n: it falls inside map n, and is drawn there
 };
 
 /// What the draws of one picture lit by a sun share: the shadow maps' contents.
@@ -40,7 +41,10 @@ struct sun_pass {
     int map_size = 1024;
     float diffuse = 0.88f, turned = 1.0f, soft = 0.0f, fill = 0.0f;
     std::array<float, sun_maps> bias{}; ///< of each map, in its depth
-    std::vector<sun_caster> casters;
+    /// The map that serves as map n: itself, or an earlier one that covers the same, which is
+    /// then drawn once for both.
+    std::array<int, sun_maps> map_of{0, 1, 2};
+    std::vector<sun_caster> casters; ///< none: there are no shadows, and no map is drawn
 };
 
 /// A lamp that lights the bodies near it, in the axes the places of the objects drawn are given in

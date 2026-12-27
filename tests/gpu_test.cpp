@@ -307,6 +307,153 @@ TEST_F(gpu, the_sun_throws_a_near_plates_shadow_on_a_far_one) {
     EXPECT_GT(lit.at(188, 100)[0], 150) << "facing the sun";
 }
 
+namespace {
+
+/// The device, passed through, keeping the draws of the last layer laid over a target.
+class capturing final : public render::gpu_surface {
+public:
+    explicit capturing(std::shared_ptr<render::gpu_surface> d) : d_(std::move(d)) {}
+    std::string name() const override { return d_->name(); }
+    bool lost() const override { return d_->lost(); }
+    core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
+                                  std::span<const std::uint32_t> indices) override {
+        return d_->upload_mesh(points, indices);
+    }
+    core::result<int> upload_texture(const content::image& rgba) override {
+        return d_->upload_texture(rgba);
+    }
+    void release_mesh(int mesh) override { d_->release_mesh(mesh); }
+    void release_texture(int texture) override { d_->release_texture(texture); }
+    core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
+                                            std::span<const render::gpu_draw> draws) override {
+        return d_->draw_layer(width, height, scissor, draws);
+    }
+    core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
+                                       std::span<const render::gpu_draw> draws,
+                                       std::uint8_t* target) override {
+        draws_.assign(draws.begin(), draws.end());
+        cut_ = scissor;
+        return d_->draw_layer_over(width, height, scissor, draws, target);
+    }
+    std::vector<render::gpu_draw> draws_;
+    render::rect cut_{};
+
+private:
+    std::shared_ptr<render::gpu_surface> d_;
+};
+
+} // namespace
+
+TEST_F(gpu, a_narrow_cone_lights_what_it_points_at_as_fully_as_a_lamp_all_round) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(90, {0.4f, 0.4f, 0.4f, 1});
+    plate.box = {{-90, -90, -1}, {90, 90, 1}};
+    for (auto& point : plate.parts[0].points)
+        point.nz = 1;
+    const present::mesh_model* shown = &plate;
+    const auto draw = [&](rgba_canvas& canvas) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+    };
+    // (Far enough off the plate that half a pixel is a small part of the cone.)
+    render::lamp white;
+    white.at = {0, 0, -160};
+    white.reach = 300;
+    view.lamps = {white};
+    rgba_canvas round(320, 200, 1);
+    draw(round);
+    view.lamps[0].facing = {0, 0, -1};
+    view.lamps[0].cone_cos = 0.9848f; // 10 degrees
+    rgba_canvas narrow(320, 200, 1);
+    draw(narrow);
+    EXPECT_NEAR(narrow.at(160, 100)[0], round.at(160, 100)[0], 3) << "on the cone's axis";
+    EXPECT_LT(narrow.at(132, 100)[0], round.at(132, 100)[0]) << "outside the cone";
+}
+
+TEST_F(gpu, shadow_maps_are_drawn_once_a_picture_and_hold_only_what_falls_on_them) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(90, {1, 1, 1, 1});
+    plate.box = {{-90, -90, -1}, {90, 90, 1}};
+    const present::mesh_model* shown = &plate;
+    render::sun_light sun;
+    sun.toward = {0.0, 0.0, 1.0};
+    view.sun = sun;
+    auto through = std::make_shared<capturing>(device);
+    rgba_canvas canvas(320, 200, 1);
+    auto painter = present::make_gpu_painter(always(shown), through);
+    painter->begin(view, canvas.target());
+    // Two plates far apart, one of them out of the picture: it falls in the map of everything
+    // and not in that of the craft looked at.
+    for (const std::int16_t across : {0, 30000}) {
+        auto object = test::object_at(across, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+    }
+    const auto before = device->shadows_drawn();
+    painter->end();
+    const auto once = device->shadows_drawn();
+    ASSERT_FALSE(through->draws_.empty());
+    const auto pass = through->draws_.front().sun;
+    ASSERT_TRUE(pass);
+    ASSERT_EQ(pass->casters.size(), 2u);
+    EXPECT_NE(pass->casters[1].maps, pass->casters[0].maps);
+    const auto maps = once.maps - before.maps;
+    EXPECT_GE(maps, 1u);
+    EXPECT_LT(once.casters - before.casters, 2 * maps) << "the far plate is left out of a map";
+    // The same picture drawn again, in a command buffer of its own (as each sample of it is
+    // where the layer is not drawn whole): the maps are not drawn again.
+    ASSERT_TRUE(device->draw_layer(320, 200, through->cut_, through->draws_));
+    EXPECT_EQ(device->shadows_drawn().maps, once.maps);
+}
+
+TEST_F(gpu, without_room_for_shadow_maps_the_lamps_and_the_sun_still_light) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(90, {0.4f, 0.4f, 0.4f, 1});
+    plate.box = {{-90, -90, -1}, {90, 90, 1}};
+    for (auto& point : plate.parts[0].points)
+        point.nz = 1;
+    const present::mesh_model* shown = &plate;
+    render::sun_light sun;
+    sun.toward = {0.7071, 0.0, 0.7071};
+    view.sun = sun;
+    render::lamp red;
+    red.at = {-60, 0, -230};
+    red.colour = {1, 0, 0};
+    red.reach = 80;
+    view.lamps = {red};
+    const auto draw = [&](rgba_canvas& canvas) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        painter->draw(object);
+        painter->end();
+    };
+    rgba_canvas with(320, 200, 1);
+    draw(with);
+    device->refuse_shadow_maps(1);
+    const auto before = device->shadows_drawn();
+    rgba_canvas without(320, 200, 1);
+    draw(without);
+    draw(without);
+    EXPECT_FALSE(device->lost());
+    EXPECT_EQ(device->shadows_drawn().maps, before.maps);
+    // (A lone plate throws no shadow on itself: lit the same with maps and without.)
+    for (const int x : {132, 188})
+        EXPECT_NEAR(without.at(x, 100)[0], with.at(x, 100)[0], 3) << x;
+    EXPECT_GT(without.at(132, 100)[0], without.at(188, 100)[0] + 20) << "the lamp";
+}
+
 TEST_F(gpu, a_lamp_lights_the_side_turned_to_it_up_to_its_reach_without_a_sun) {
     auto view = test::straight_view(320, 200);
     view.shaded = true;
@@ -344,43 +491,6 @@ TEST_F(gpu, a_lamp_lights_the_side_turned_to_it_up_to_its_reach_without_a_sun) {
     draw(behind);
     EXPECT_EQ(behind.at(132, 100), unlit.at(132, 100));
 }
-
-namespace {
-
-/// The device, passed through, keeping the draws of the last layer laid over a target.
-class capturing final : public render::gpu_surface {
-public:
-    explicit capturing(std::shared_ptr<render::gpu_surface> d) : d_(std::move(d)) {}
-    std::string name() const override { return d_->name(); }
-    bool lost() const override { return d_->lost(); }
-    core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
-                                  std::span<const std::uint32_t> indices) override {
-        return d_->upload_mesh(points, indices);
-    }
-    core::result<int> upload_texture(const content::image& rgba) override {
-        return d_->upload_texture(rgba);
-    }
-    void release_mesh(int mesh) override { d_->release_mesh(mesh); }
-    void release_texture(int texture) override { d_->release_texture(texture); }
-    core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
-                                            std::span<const render::gpu_draw> draws) override {
-        return d_->draw_layer(width, height, scissor, draws);
-    }
-    core::result<void> draw_layer_over(int width, int height, const render::rect& scissor,
-                                       std::span<const render::gpu_draw> draws,
-                                       std::uint8_t* target) override {
-        draws_.assign(draws.begin(), draws.end());
-        cut_ = scissor;
-        return d_->draw_layer_over(width, height, scissor, draws, target);
-    }
-    std::vector<render::gpu_draw> draws_;
-    render::rect cut_{};
-
-private:
-    std::shared_ptr<render::gpu_surface> d_;
-};
-
-} // namespace
 
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
     // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit

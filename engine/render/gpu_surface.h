@@ -120,6 +120,12 @@ struct gpu_glow {
 
 class mesh_layer;
 
+/// The work a device has done on shadow maps since it was opened.
+struct shadow_work {
+    std::uint64_t maps = 0;    ///< maps drawn
+    std::uint64_t casters = 0; ///< meshes drawn into them
+};
+
 /// A GPU the painters draw with.
 class gpu_surface {
 public:
@@ -138,6 +144,10 @@ public:
     /// The bits of its depth: 32 (a float), or 16 where the device has no 32-bit depth (then a
     /// raised face, `present::raised_depth`, is not raised).
     virtual int depth_bits() const { return 32; }
+    virtual shadow_work shadows_drawn() const { return {}; }
+    /// For tests: shadow maps of `size` pixels a side or more are from now on not to be had, as
+    /// where the device has no memory for them. Faces are then lit without shadows.
+    virtual void refuse_shadow_maps(int size) { (void)size; }
     /// Whether the device has gone (it failed, or was lost): nothing more can be drawn with it.
     virtual bool lost() const = 0;
 
