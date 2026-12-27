@@ -695,8 +695,9 @@ TEST(StudioData, TheRangesToldAreThoseOfTheReaders) {
     using starspeed::games::hooks::game_data;
     const fs::path source = STARSPEED_SOURCE_DIR;
     int tried = 0;
-    for (const char* const file : {"rules/fight.json", "rules/fight_world.json", "game.json",
-                                   "encounters.json", "rules/numbers.json"}) {
+    for (const char* const file :
+         {"rules/fight.json", "rules/fight_world.json", "game.json", "encounters.json",
+          "rules/numbers.json", "rules/fleet_ships.json"}) {
         const json doc = json::parse(slurp(source / "games/long_ebb" / file));
         const auto reads = [&](const json& changed) {
             game_data data;
@@ -1055,4 +1056,172 @@ TEST(StudioSystems, AddingOneSaysWhereThePackIsAtFaultWithoutItsPicture) {
     EXPECT_TRUE(says(run(on, "system.add", args),
                      "Until it is saved as pictures/systems/far_reach.png, the pack "
                      "check says that the pack is at fault."));
+}
+
+TEST(StudioShips, AChangeSavedAndUndoneGivesEveryByteBack) {
+    auto on = opened("starspeed_studio_ships_bytes");
+    const std::string fleets = "rules/fleet_ships.json", ship = "rules/ship.json",
+                      world = "rules/fight_world.json", fight = "rules/fight.json",
+                      craft = "rules/fight_shape.json", stores = "rules/numbers.json";
+    EXPECT_EQ(there_and_back(
+                  on, "fleet.set",
+                  {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"heavy.damage", 90}}}},
+                  {fleets}),
+              1);
+    EXPECT_EQ(there_and_back(on, "fleet.set",
+                             {{"people", "Sesh"},
+                              {"kind", "skiff"},
+                              {"values", {{"hull", 1300}, {"dart.cooldown", 8}}}},
+                             {fleets}),
+              2);
+    // (One ship moved leaves the lines of the others.)
+    const json two = json::parse(R"([{"kind": "kite", "place": [-2250, 5400, 600]},
+                                     {"kind": "kite", "place": [2250, 7000, -500]}])");
+    there_and_back(on, "fleet.set_ships", {{"people", "vellid"}, {"size", "small"}, {"ships", two}},
+                   {fleets});
+    json three = two;
+    three.push_back({{"kind", "kite"}, {"place", {0, 9000, 0}}, {"heading", 0}});
+    there_and_back(on, "fleet.set_ships", {{"people", "vellid"}, {"size", 2}, {"ships", three}},
+                   {fleets});
+    there_and_back(
+        on, "ship.set",
+        {{"values",
+          {{"player_mass", 600}, {"gun_speed", 900}, {"tank", 400}, {"power_per_cell", 40}}}},
+        {world, fight, stores, ship});
+    there_and_back(on, "ship.fit",
+                   {{"bay", "power"}, {"parts", {"cell_stack", "cell_stack", "cell_stack"}}},
+                   {ship});
+    EXPECT_EQ(there_and_back(on, "craft.set",
+                             {{"craft", "gnat"}, {"values", {{"damage", 250}, {"accel", 50}}}},
+                             {craft}),
+              1);
+    auto flight = opened("starspeed_studio_ships_bytes_sf", small_flight);
+    there_and_back(flight, "fleet.set",
+                   {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"mass", 200}}}},
+                   {fleets});
+    there_and_back(flight, "craft.set", {{"craft", 1}, {"values", {{"damage", 300}}}}, {craft});
+}
+
+TEST(StudioShips, TheShipIsShownWithWhatItsPartsComeTo) {
+    auto on = opened("starspeed_studio_ships_show");
+    const json ship = run(on, "ship.show");
+    // (Two cell stacks at the pace of the fights: 180, as the README of the pack says.)
+    EXPECT_EQ(ship["comes_to"]["top_speed"], 180);
+    EXPECT_EQ(ship["comes_to"]["thrust"], 128);
+    EXPECT_EQ(ship["comes_to"]["power"], 72);
+    EXPECT_EQ(ship["comes_to"]["gun_damage"], 150);
+    EXPECT_EQ(ship["pace"]["pace_percent"], 200);
+    EXPECT_EQ(ship["values"]["flight"]["thrust_accel"]["value"], 64);
+    EXPECT_EQ(ship["values"]["flight"]["thrust_accel"]["file"], "rules/fight_world.json");
+    EXPECT_EQ(ship["values"]["parts"]["power_per_cell"]["value"], 36);
+    EXPECT_EQ(ship["values"]["hull"]["hull_low"]["value"], 30);
+    const json power = entry_of(ship["bays"], "bay", "power");
+    EXPECT_EQ(power["sockets"].size(), 4u);
+    EXPECT_EQ(power["sockets"][1]["new_ship"], "cell_stack");
+    EXPECT_TRUE(power["sockets"][2]["new_ship"].is_null());
+
+    const json fitted = run(
+        on, "ship.fit",
+        {{"bay", "power"}, {"parts", {"cell_stack", "cell_stack", "cell_stack", "cell_stack"}}});
+    EXPECT_TRUE(says(fitted, "top speed as flown of a new game's ship is now 360. It was 180."));
+    EXPECT_TRUE(says(fitted, "The change reaches new games only."));
+    EXPECT_EQ(run(on, "ship.show")["comes_to"]["top_speed"], 360);
+    const json faster = run(on, "ship.set", {{"values", {{"player_speed_percent", 150}}}});
+    EXPECT_TRUE(says(faster, "Games already begun take the change too."));
+    EXPECT_TRUE(says(faster, "It was 360."));
+
+    // A pack with no program of its own: the plain rules, and values its files leave out.
+    auto flight = opened("starspeed_studio_ships_show_sf", small_flight);
+    const json courier = run(flight, "ship.show");
+    EXPECT_EQ(courier["comes_to"]["gun_damage"], 350);
+    EXPECT_EQ(courier["values"]["body"]["player_radius"]["value"], 256);
+    EXPECT_FALSE(courier["values"]["body"]["player_mass"]["there"].get<bool>());
+    EXPECT_EQ(courier["values"]["body"]["player_mass"]["value"], 512);
+}
+
+TEST(StudioShips, FleetsAreShownAsWrittenAndAsFlown) {
+    auto on = opened("starspeed_studio_ships_fleets");
+    const json list = run(on, "fleet.list")["peoples"];
+    const json orrow = entry_of(list, "people", "orrow");
+    EXPECT_EQ(orrow["fleets"][1]["ships"], json({{"hammer", 1}, {"spark", 2}}));
+    EXPECT_FALSE(entry_of(list, "people", "warden")["editable"].get<bool>());
+    const json shown = run(on, "fleet.show", {{"people", "orrow"}});
+    const json hammer = shown["ships"]["hammer"];
+    EXPECT_EQ(hammer["top_speed"], 120);
+    EXPECT_EQ(hammer["as_flown"]["top_speed"], 240);
+    EXPECT_EQ(hammer["as_flown"]["frames_to_top_speed"], 120);
+    EXPECT_EQ(hammer["weapons"]["heavy"]["as_flown"]["reach"], 8000);
+    EXPECT_EQ(shown["most_in_a_fleet"], json({{"hammer", 1}}));
+    EXPECT_EQ(shown["fleets"][1]["ships"][0]["place_as_flown"], json({0, 18000, 0}));
+    // (The kites' numbers are flown as they are written.)
+    const json kites = run(on, "fleet.show", {{"people", "vellid"}});
+    EXPECT_EQ(kites["fleets"][0]["ships"][0]["place_as_flown"], json({-2250, 5400, 600}));
+    EXPECT_TRUE(has(refused(on, "fleet.show", {{"people", "warden"}}),
+                    "are not in rules/fleet_ships.json"));
+}
+
+TEST(StudioShips, AChangeOfAShipSaysWhatItDoes) {
+    auto on = opened("starspeed_studio_ships_says");
+    const json turns = run(on, "fleet.set",
+                           {{"people", "orrow"},
+                            {"kind", "hammer"},
+                            {"values", {{"turn_rate", 14000}, {"top_speed", 300}}}});
+    EXPECT_TRUE(says(turns, "A hammer now turns faster than a skiff."));
+    EXPECT_TRUE(says(turns, "A hammer now flies faster than a spark."));
+    EXPECT_TRUE(says(turns, "The top speed of the hammer is 300, which is 600 at the pace"));
+    EXPECT_TRUE(says(turns, "Games already begun take the change too."));
+    EXPECT_TRUE(says(run(on, "fleet.set",
+                         {{"people", "orrow"}, {"kind", "hammer"}, {"values", {{"hold_mass", 9}}}}),
+                     "The file did not give hold_mass for the hammer before."));
+    const json inside = json::parse(R"([{"kind": "skiff", "place": [0, 4000, 0]},
+                                        {"kind": "skiff", "place": [100, 4000, 0]}])");
+    const json moved =
+        run(on, "fleet.set_ships", {{"people", "sesh"}, {"size", "full"}, {"ships", inside}});
+    EXPECT_TRUE(says(moved, "ship 2 (skiff) starts inside ship 1 (skiff)"));
+    EXPECT_TRUE(says(moved, "of size 2 or larger"));
+}
+
+TEST(StudioShips, WhatTheGameWouldNotTakeIsRefusedInWords) {
+    auto on = opened("starspeed_studio_ships_refused");
+    const auto fleet = [&](const char* people, const json& size, const json& ships) {
+        return refused(on, "fleet.set_ships",
+                       {{"people", people}, {"size", size}, {"ships", ships}});
+    };
+    const json hammer{{"kind", "hammer"}, {"place", {0, 9000, 0}}};
+    EXPECT_TRUE(has(fleet("orrow", "full", {hammer, hammer}),
+                    "Fleet 2 has 2 ships of the kind hammer, and the script of this people takes "
+                    "at most 1 of it."));
+    EXPECT_TRUE(has(fleet("sesh", 1, json::array({hammer})), "have no ship of the kind hammer"));
+    EXPECT_TRUE(has(fleet("sesh", 4, json::array({hammer})), "a whole number from 1 to 3"));
+    EXPECT_TRUE(has(fleet("orrow", 1, json::array()), "A fleet has 1 to 16 ships."));
+    EXPECT_TRUE(has(fleet("orrow", 1, json::array({{{"kind", "spark"}}})),
+                    "Each ship needs kind and place"));
+    const auto set = [&](const char* kind, const json& values) {
+        return refused(on, "fleet.set", {{"people", "orrow"}, {"kind", kind}, {"values", values}});
+    };
+    EXPECT_TRUE(has(set("skiff", {{"hull", 9}}), "Their kinds are: hammer, spark."));
+    EXPECT_TRUE(has(set("spark", {{"hull", 0}}), "a whole number from 1 to 32767"));
+    EXPECT_TRUE(has(set("spark", {{"colour", 1}}), "Its values are: hull, radius,"));
+    EXPECT_TRUE(has(set("spark", json::object()), "Give at least one value"));
+    // (The script aims by the speed of the shot, and says so.)
+    EXPECT_TRUE(has(set("spark", {{"light.speed", 0}}), "needs a speed of its own"));
+    const auto ship = [&](const json& values) {
+        return refused(on, "ship.set", {{"values", values}});
+    };
+    EXPECT_TRUE(has(ship({{"player_top_speed", 90}}), "player_speed_percent, which is 125 now"));
+    EXPECT_TRUE(has(ship({{"colour", 1}}), "The ship has no value named colour."));
+    EXPECT_TRUE(has(ship({{"player_mass", 0}}), "must be a whole number from 1 to 65535"));
+    EXPECT_TRUE(has(refused(on, "ship.fit", {{"bay", "power"}, {"parts", {"spin_coil"}}}),
+                    "Socket 1 of the bay power takes cell_stack"));
+    EXPECT_TRUE(has(refused(on, "ship.fit", {{"bay", "cellar"}, {"parts", json::array()}}),
+                    "Its bays are: drive, lance, screens, power, eyes."));
+    EXPECT_TRUE(has(refused(on, "craft.set", {{"craft", "bee"}, {"values", {{"damage", 1}}}}),
+                    "Its craft are: maul, gnat, hornet"));
+    EXPECT_FALSE(on.pack.unsaved());
+    // A preview changes nothing.
+    const json preview = run(
+        on, "fleet.set",
+        {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"hull", 1000}}}, {"preview", true}});
+    EXPECT_EQ(preview["changes"][0]["was"], 1100);
+    EXPECT_FALSE(on.pack.unsaved());
 }

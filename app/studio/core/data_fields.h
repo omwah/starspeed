@@ -38,4 +38,13 @@ std::vector<data_field> data_fields(std::string_view path, const nlohmann::order
 std::optional<data_field> data_field_at(std::string_view path, const nlohmann::ordered_json& doc,
                                         std::string_view at);
 
+/// A number as JSON writes it: a whole one without a point.
+nlohmann::ordered_json whole_or_not(double value);
+
+/// What the value may be, in words: "a whole number from 1 to 100".
+std::string range_words(const data_field& field);
+
+/// Whether the field may have `value`.
+bool may_be(const data_field& field, const nlohmann::ordered_json& value);
+
 } // namespace starspeed::studio

@@ -62,6 +62,8 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `system.list`, `system.show` and the others | the [star systems](#star-systems) |
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
+| `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
+| `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
@@ -316,6 +318,55 @@ starspeed-studio my-pack journey.set values='{"meet_one_in": 4, "leg_length": 60
 
 A script of the pack may have a rule of its own for who is met (`travel.roll_encounter`). The studio does not change
 it, and says so.
+
+## The player's ship
+
+The numbers of the player's ship lie in four files: `rules/ship.json`, `rules/fight.json`, `rules/fight_world.json` and
+`rules/numbers.json`. Those of the craft it launches are in `rules/fight_shape.json`. These commands call each by one name,
+whichever file it lies in.
+
+| Command | What it does |
+|---|---|
+| `ship.show` | the bays, what each socket takes and what a new game's ship has in it; `comes_to`, what those parts give, worked out by the game's own rules; where hits land; and every number, with its file, what it means and what it may be |
+| `ship.set values={...}` | changes numbers, by the names `ship.show` gives |
+| `ship.fit bay=B parts=[...]` | the parts a new game's ship has in one bay: an item's id for each socket in order, `null` for an empty one |
+| `craft.show` | each kind of launched craft, with its speeds as written and as flown |
+| `craft.set craft=C values={...}` | changes one; `C` is the craft's item, or its number from 1 |
+
+```
+starspeed-studio my-pack ship.set values='{"player_mass": 600, "thrust_accel": 72}'
+starspeed-studio my-pack ship.fit bay=cells parts='["cell", "cell", "cell", "cell"]'
+starspeed-studio my-pack craft.set craft=1 values='{"damage": 300}'
+```
+
+The answer to a change says what the ship's parts then come to, where that is something else than before: its top speed,
+its thrust, the damage of its gun. `comes_to` gives speeds at the [pace of the fights](fight-world.md#the-pace-of-a-fight).
+`player_top_speed` of `rules/fight.json` cannot be changed here, because it does not set how fast the ship flies:
+`player_speed_percent` and the ship's power do.
+
+A change of `ship.fit` reaches new games only, as does `starting_pods`. The others reach games already begun too.
+
+## Other ships and their fleets
+
+The ships of the peoples a game fights, their weapons and their fleets are in
+[`rules/fleet_ships.json`](packs.md#the-ships-of-other-peoples). Where a pack has them in its script and not in that file,
+the studio says so and does not change them.
+
+| Command | What it does |
+|---|---|
+| `fleet.list` | the peoples, their kinds of ship, and how many of each come in a fleet of each size |
+| `fleet.show people=P` | every number of the ships and their weapons, as written and as flown (`as_flown`), and each fleet's ships with their places |
+| `fleet.set people=P kind=K values={...}` | changes a kind of ship: `hull`, `radius`, `top_speed`, `accel`, `turn_rate`, `model`, `mass`, `hold_mass`, and a weapon's `damage`, `reach`, `cooldown`, `speed`, `life` and `model` with the weapon's name before it, as `heavy.damage` |
+| `fleet.set_ships people=P size=N ships=[...]` | the ships of one fleet: `size` is `small`, `full` or a number from 1, and one more than there are adds a larger fleet. Each ship has `kind` and `place`, and may have `heading` and `pitch` |
+
+```
+starspeed-studio my-pack fleet.set people=raiders kind=raider values='{"hull": 150, "bolt.damage": 25}'
+starspeed-studio my-pack fleet.set_ships people=raiders size=small ships='[{"kind": "raider", "place": [0, 3000, 0]}]'
+```
+
+The answer says how fast a changed speed is flown, and which ship now flies or turns faster than which. It warns of ships
+that start inside each other. A fleet with more of a kind than the pack's script can set up is refused. Games already
+begun take these changes too, at their next fight.
 
 ## Any value of a data file
 

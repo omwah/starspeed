@@ -1,0 +1,525 @@
+// The studio's commands for the ships of the peoples a game fights and for their fleets, all named
+// `fleet.`: rules/fleet_ships.json. See commands.h.
+
+#include "games/common/combat/fight_pace.h"
+#include "games/common/combat/placed_ship.h"
+#include "games/common/hooks/fight_rules.h"
+#include "games/wide/combat/wide_species.h"
+#include "studio/core/data_edit.h"
+#include "studio/core/fight_values.h"
+#include "studio/core/json_edit.h"
+#include "studio/core/system_file.h"
+
+#include <algorithm>
+#include <array>
+#include <optional>
+
+namespace starspeed::studio {
+
+using json = nlohmann::ordered_json;
+using result = core::result<json>;
+
+namespace {
+
+using games::combat::at_pace;
+using games::combat::fleet_people;
+using games::combat::fleet_ship_kind;
+using games::combat::fleet_start;
+using games::combat::fleet_weapon;
+
+constexpr const char* ships_file = "rules/fleet_ships.json";
+constexpr int fastest = 32767;
+constexpr int most_fleets = 4;
+
+std::unexpected<core::error> refuse(std::string why) {
+    return core::fail(core::errc::invalid, std::move(why));
+}
+
+/// How a people's numbers are flown.
+struct pace_of_people {
+    int ships = 100, pace = 100;
+
+    pace_of_people(const held_game& game, const fleet_people& people) {
+        if (!people.paced)
+            return;
+        ships = game.data().fight_world.ship_speed_percent;
+        pace = game.data().fight_world.pace_percent;
+    }
+    int ship_speed(int value) const {
+        return std::min(at_pace(at_pace(value, ships), pace), fastest);
+    }
+    int distance(int value) const { return at_pace(value, pace); }
+    /// How fast a weapon's shot flies: its own speed, or the fights'.
+    int shot_speed(const held_game& game, const fleet_weapon& weapon) const {
+        if (weapon.speed > 0)
+            return std::min(distance(weapon.speed), fastest);
+        return flown(game).numbers.bolt_speed;
+    }
+};
+
+/// The people the argument `people` names, with its ships in the file.
+struct people_asked {
+    int number = 0;
+    std::string name;
+    const fleet_people* ships = nullptr;
+};
+
+std::string not_in_file(const held_game& game, int number) {
+    return "The ships of the " + people_words(game, number) + " are not in " + ships_file +
+           ", so they are set by a script or by the program, and the studio does not change them.";
+}
+
+core::result<people_asked> asked_for(const held_game& game, const json& name) {
+    const auto number = people_called(game, name);
+    if (!number)
+        return std::unexpected(number.error());
+    const auto* const traits = game.data().traits(*number);
+    if (!traits)
+        return refuse("Nobody and the player are not peoples of species.json, so they have no "
+                      "fleets. The player's ship is told by ship.show.");
+    const auto& peoples = game.data().fleet_ships.peoples;
+    const auto found = peoples.find(traits->name);
+    if (found == peoples.end())
+        return refuse(not_in_file(game, *number));
+    return people_asked{*number, traits->name, &found->second};
+}
+
+/// The kinds of ship the people's script says it can set up (empty: it does not say).
+std::vector<games::combat::fleet_kind> kinds_of_script(const held_game& game, int number) {
+    auto& services = game.host->services();
+    if (!services.has<games::hooks::fight_rules>())
+        return {};
+    const auto rules = ext::service_ref<games::hooks::fight_rules>(services);
+    const std::map<std::string, core::byte_vector> no_files;
+    const auto made = rules->species(
+        number, {game.host->species_maker_catalog().stats(), no_files,
+                 [&game](games::hooks::species_number n) { return game.data().traits(n); }});
+    const auto* const wide = made ? made->wide() : nullptr;
+    if (!wide || !wide->places())
+        return {};
+    const auto kinds = wide->kinds();
+    return {kinds.begin(), kinds.end()};
+}
+
+json shown_weapon(const held_game& game, const pace_of_people& pace, const fleet_weapon& weapon) {
+    return {{"damage", weapon.damage},
+            {"reach", weapon.reach},
+            {"cooldown", weapon.cooldown},
+            {"speed", weapon.speed},
+            {"life", weapon.life},
+            {"model", weapon.model},
+            {"as_flown",
+             {{"reach", pace.distance(weapon.reach)}, {"speed", pace.shot_speed(game, weapon)}}}};
+}
+
+json shown_ship(const held_game& game, const fleet_people& people, const fleet_ship_kind& ship) {
+    const pace_of_people pace(game, people);
+    const int top = pace.ship_speed(ship.top_speed), accel = pace.ship_speed(ship.accel);
+    json as_flown{{"top_speed", top}, {"accel", accel}};
+    if (accel > 0)
+        as_flown["frames_to_top_speed"] = (top + accel - 1) / accel;
+    json weapons = json::object();
+    for (const auto& [name, weapon] : ship.weapons)
+        weapons[name] = shown_weapon(game, pace, weapon);
+    return {{"hull", ship.hull},
+            {"gone_after_damage", ship.hull * game.data().fight_numbers.damage_per_hull},
+            {"radius", ship.radius},
+            {"top_speed", ship.top_speed},
+            {"accel", ship.accel},
+            {"turn_rate", ship.turn_rate},
+            {"model", ship.model},
+            {"mass", ship.mass},
+            {"hold_mass", ship.hold_mass},
+            {"as_flown", std::move(as_flown)},
+            {"weapons", std::move(weapons)}};
+}
+
+json shown_fleet(const held_game& game, const fleet_people& people, std::size_t index) {
+    const pace_of_people pace(game, people);
+    json ships = json::array();
+    for (const auto& one : people.fleets[index])
+        ships.push_back({{"kind", one.kind},
+                         {"place", one.place},
+                         {"heading", one.heading},
+                         {"pitch", one.pitch},
+                         {"place_as_flown",
+                          {pace.distance(one.place[0]), pace.distance(one.place[1]),
+                           pace.distance(one.place[2])}}});
+    return {{"size", index + 1}, {"ships", std::move(ships)}};
+}
+
+/// "2 sparks and 1 hammer" as `{"spark": 2, "hammer": 1}`.
+json counted(const std::vector<fleet_start>& fleet) {
+    json out = json::object();
+    for (const auto& one : fleet)
+        out[one.kind] = out.value(one.kind, 0) + 1;
+    return out;
+}
+
+result list_fleets(studio_session& on, const std::string&, const json&) {
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    json all = json::array();
+    for (const auto& traits : game->data().species_list) {
+        json one{{"people", traits.name}, {"called", people_words(*game, traits.number)}};
+        const auto found = game->data().fleet_ships.peoples.find(traits.name);
+        if (found == game->data().fleet_ships.peoples.end()) {
+            one["editable"] = false;
+            one["why"] = traits.fight.empty() ? "The " + people_words(*game, traits.number) +
+                                                    " have no ships that fight."
+                                              : not_in_file(*game, traits.number);
+        } else {
+            one["editable"] = true;
+            json kinds = json::array(), fleets = json::array();
+            for (const auto& [kind, ship] : found->second.ships)
+                kinds.push_back(kind);
+            for (const auto& fleet : found->second.fleets)
+                fleets.push_back({{"size", fleets.size() + 1}, {"ships", counted(fleet)}});
+            one["kinds"] = std::move(kinds);
+            one["fleets"] = std::move(fleets);
+        }
+        all.push_back(std::move(one));
+    }
+    return json{{"file", ships_file}, {"pace", pace_shown(*game)}, {"peoples", std::move(all)}};
+}
+
+result show_fleet(studio_session& on, const std::string&, const json& args) {
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    const auto people = asked_for(*game, args["people"]);
+    if (!people)
+        return std::unexpected(people.error());
+    json ships = json::object(), fleets = json::array(), most = json::object();
+    for (const auto& [kind, ship] : people->ships->ships)
+        ships[kind] = shown_ship(*game, *people->ships, ship);
+    for (std::size_t i = 0; i < people->ships->fleets.size(); ++i)
+        fleets.push_back(shown_fleet(*game, *people->ships, i));
+    for (const auto& kind : kinds_of_script(*game, people->number))
+        if (kind.most > 0)
+            most[kind.name] = kind.most;
+    json out{{"people", people->name},
+             {"called", people_words(*game, people->number)},
+             {"file", ships_file},
+             {"pace", pace_shown(*game)},
+             {"paced", people->ships->paced},
+             {"ships", std::move(ships)},
+             {"fleets", std::move(fleets)}};
+    if (!most.empty())
+        out["most_in_a_fleet"] = std::move(most);
+    out["says"] = json::array(
+        {people->ships->paced
+             ? "The script takes speeds, distances and starting places at the pace of the fights. "
+               "as_flown gives them as they are in a fight."
+             : "The script takes speeds, distances and starting places as they are written, "
+               "whatever the pace of the fights is.",
+         "A fight larger than the last fleet has the ships of the last fleet."});
+    return out;
+}
+
+/// The values of a ship and of its weapons that the file gives or may give, by plain name: `hull`,
+/// `heavy.damage`.
+std::vector<named_value> values_of(const people_asked& people, const std::string& kind) {
+    const std::string place = "peoples/" + place_part(people.name) + "/ships/" + place_part(kind);
+    std::vector<named_value> out;
+    for (const char* const name :
+         {"hull", "radius", "top_speed", "accel", "turn_rate", "model", "mass", "hold_mass"})
+        out.push_back({name, ships_file, place + "/" + name});
+    for (const auto& [called, weapon] : people.ships->ships.at(kind).weapons)
+        for (const char* const name : {"damage", "reach", "cooldown", "speed", "life", "model"})
+            out.push_back({called + "." + name, ships_file,
+                           place + "/weapons/" + place_part(called) + "/" + name});
+    return out;
+}
+
+/// Says which ships now fly or turn faster than which, where that was the other way before.
+void say_who_is_faster(data_edit& to, const held_game& before, const held_game& after,
+                       const std::string& people, const std::string& kind) {
+    struct measure {
+        const char* words;
+        int (*of)(const held_game&, const fleet_people&, const fleet_ship_kind&);
+    };
+    constexpr std::array<measure, 2> measures{
+        {{"flies faster than",
+          [](const held_game& game, const fleet_people& p, const fleet_ship_kind& ship) {
+              return pace_of_people(game, p).ship_speed(ship.top_speed);
+          }},
+         {"turns faster than", [](const held_game&, const fleet_people&,
+                                  const fleet_ship_kind& ship) { return ship.turn_rate; }}}};
+    const auto& was = before.data().fleet_ships.peoples;
+    const auto& is = after.data().fleet_ships.peoples;
+    for (const auto& [name, its] : is)
+        for (const auto& [other, ship] : its.ships) {
+            if (name == people && other == kind)
+                continue;
+            for (const auto& measure : measures) {
+                const auto of = [&](const held_game& game, const auto& peoples,
+                                    const std::string& who, const std::string& what) {
+                    const auto& found = peoples.at(who);
+                    return measure.of(game, found, found.ships.at(what));
+                };
+                const int mine_was = of(before, was, people, kind),
+                          mine_is = of(after, is, people, kind),
+                          its_was = of(before, was, name, other),
+                          its_is = of(after, is, name, other);
+                if (mine_is > its_is && mine_was <= its_was)
+                    to.say(with_article(kind, true) + " now " + measure.words + " " +
+                           with_article(other) + ".");
+                else if (mine_is < its_is && mine_was >= its_was)
+                    to.say(with_article(other, true) + " now " + measure.words + " " +
+                           with_article(kind) + ".");
+            }
+        }
+}
+
+result set_fleet_ship(studio_session& on, const std::string& command, const json& args) {
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    const auto people = asked_for(*game, args["people"]);
+    if (!people)
+        return std::unexpected(people.error());
+    const auto kind = args["kind"].get<std::string>();
+    if (!people->ships->ships.contains(kind)) {
+        std::vector<std::string> kinds;
+        for (const auto& [name, ship] : people->ships->ships)
+            kinds.push_back(name);
+        return core::fail(core::errc::not_found, "The " + people_words(*game, people->number) +
+                                                     " have no ship of the kind " + kind +
+                                                     ". Their kinds are: " + listed(kinds) + ".");
+    }
+    const auto values = values_of(*people, kind);
+    if (args["values"].empty())
+        return refuse("Give at least one value, for example values={\"hull\": 900}. The values "
+                      "are: " +
+                      listed(value_names(values)) + ".");
+    data_edit edit(on);
+    std::vector<std::string> added;
+    for (const auto& [name, now] : args["values"].items()) {
+        const auto found = std::ranges::find(values, name, &named_value::name);
+        if (found == values.end())
+            return refuse("The " + kind + " has no value named " + name +
+                          ". Its values are: " + listed(value_names(values)) + ".");
+        if (edit.value(ships_file, found->at).is_null() && !now.is_null())
+            added.push_back(name);
+        if (const auto ok = set_named(edit, *game, *found, now); !ok)
+            return std::unexpected(ok.error());
+    }
+    return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
+        const auto& its = after.data().fleet_ships.peoples.at(people->name);
+        const auto& ship = its.ships.at(kind);
+        const pace_of_people pace(after, its);
+        const auto flown_as = [&](const std::string& what, int written, int flies) {
+            if (written != flies)
+                to.say("The " + what + " of the " + kind + " is " + std::to_string(written) +
+                       ", which is " + std::to_string(flies) + " at the pace of the fights.");
+        };
+        const auto& given = args["values"];
+        if (given.contains("top_speed"))
+            flown_as("top speed", ship.top_speed, pace.ship_speed(ship.top_speed));
+        if (given.contains("accel"))
+            flown_as("acceleration", ship.accel, pace.ship_speed(ship.accel));
+        for (const auto& [called, weapon] : ship.weapons) {
+            if (given.contains(called + ".reach"))
+                flown_as("reach of the weapon " + called, weapon.reach,
+                         pace.distance(weapon.reach));
+            if (given.contains(called + ".speed") && weapon.speed > 0)
+                flown_as("speed of the weapon " + called, weapon.speed,
+                         pace.shot_speed(after, weapon));
+        }
+        say_who_is_faster(to, *game, after, people->name, kind);
+        for (const auto& name : added)
+            to.say("The file did not give " + name + " for the " + kind +
+                   " before. It counts only if the pack's script reads it, so try a fight.");
+        if (given.contains("radius"))
+            to.say("The boxes that shots hit are not changed by radius. They are in "
+                   "content/hit_boxes.json.");
+    });
+}
+
+/// The fleet that the argument `size` names, from 0; one more than there are is a new one.
+core::result<std::size_t> size_asked(const held_game& game, const people_asked& people,
+                                     const json& size) {
+    const auto count = people.ships->fleets.size();
+    const auto most = std::min<std::size_t>(count + 1, most_fleets);
+    if (size == "small")
+        return std::size_t{0};
+    if (size == "full" && count > 1)
+        return count - 1;
+    if (whole_from(size, 1, static_cast<long long>(most)))
+        return size.get<std::size_t>() - 1;
+    std::string how = "The size must be small, " + std::string(count > 1 ? "full, " : "") +
+                      "or a whole number from 1 to " + std::to_string(most) + ". The " +
+                      people_words(game, people.number) + " have " + std::to_string(count) +
+                      (count == 1 ? " fleet" : " fleets, the smallest first");
+    if (most > count)
+        how += ", and " + std::to_string(most) + " adds one";
+    return refuse(how + ".");
+}
+
+/// Says which ships of the fleet start inside each other or inside the player's ship.
+void say_overlaps(data_edit& to, const held_game& game, const fleet_people& people,
+                  const std::vector<fleet_start>& fleet) {
+    const pace_of_people pace(game, people);
+    struct body {
+        std::array<long long, 3> at{};
+        long long radius = 0;
+        std::string words;
+    };
+    std::vector<body> bodies{{{}, game.data().fight_numbers.player_radius, "the player's ship"}};
+    for (const auto& one : fleet)
+        bodies.push_back({{pace.distance(one.place[0]), pace.distance(one.place[1]),
+                           pace.distance(one.place[2])},
+                          people.ships.at(one.kind).radius,
+                          "ship " + std::to_string(bodies.size()) + " (" + one.kind + ")"});
+    for (std::size_t i = 1; i < bodies.size(); ++i)
+        for (std::size_t j = 0; j < i; ++j) {
+            long long apart = 0;
+            for (std::size_t axis = 0; axis < 3; ++axis) {
+                const auto d = bodies[i].at[axis] - bodies[j].at[axis];
+                apart += d * d;
+            }
+            const auto room = bodies[i].radius + bodies[j].radius;
+            if (apart < room * room)
+                to.say("In this fleet " + bodies[i].words + " starts inside " + bodies[j].words +
+                       ". Move one of them.");
+        }
+}
+
+result set_fleet_ships(studio_session& on, const std::string& command, const json& args) {
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    const auto people = asked_for(*game, args["people"]);
+    if (!people)
+        return std::unexpected(people.error());
+    const auto index = size_asked(*game, *people, args["size"]);
+    if (!index)
+        return std::unexpected(index.error());
+    const auto& first = people->ships->ships.begin()->first;
+    const std::string how = "Each ship needs kind and place (across, ahead and up from the "
+                            "player's ship), and may have heading and pitch, for example "
+                            "ships=[{\"kind\": \"" +
+                            first + "\", \"place\": [0, 9000, 0], \"heading\": 32768}].";
+    const auto& ships = args["ships"];
+    if (ships.empty() || ships.size() > games::combat::most_placed_ships)
+        return refuse("A fleet has 1 to " + std::to_string(games::combat::most_placed_ships) +
+                      " ships. " + how);
+    fleet_people asked;
+    auto& fleet = asked.fleets.emplace_back();
+    json written = json::array();
+    for (const auto& one : ships) {
+        if (!one.is_object() || !one.contains("kind") || !one["kind"].is_string() ||
+            !one.contains("place") || !one["place"].is_array() || one["place"].size() != 3)
+            return refuse(how);
+        const auto kind = one["kind"].get<std::string>();
+        if (!people->ships->ships.contains(kind)) {
+            std::vector<std::string> kinds;
+            for (const auto& [name, ship] : people->ships->ships)
+                kinds.push_back(name);
+            return refuse("The " + people_words(*game, people->number) +
+                          " have no ship of the kind " + kind +
+                          ". Their kinds are: " + listed(kinds) + ".");
+        }
+        fleet.push_back({kind, {}, 0, 0});
+        json ship = json::object();
+        for (const auto& [name, value] : one.items())
+            if (name != "place_as_flown") // (as fleet.show tells it)
+                ship[name] = value;
+        written.push_back(std::move(ship));
+    }
+    if (const auto kinds = kinds_of_script(*game, people->number); !kinds.empty())
+        if (auto wrong = games::combat::fleets_beyond(asked, kinds); !wrong.empty()) {
+            // (The one fleet asked for is told by its own number.)
+            auto why = wrong.front();
+            why.replace(0, std::string_view("Fleet 1").size(),
+                        "Fleet " + std::to_string(*index + 1));
+            return refuse(why + " Nothing was written.");
+        }
+    data_edit edit(on);
+    const std::string list = "peoples/" + place_part(people->name) + "/fleets";
+    const bool added = *index == people->ships->fleets.size();
+    // (A ship that is as the file has it keeps the words it is written in.)
+    core::result<void> ok;
+    const auto held = edit.value(ships_file, list + "/" + std::to_string(*index));
+    if (added)
+        ok = edit.append(ships_file, list, written);
+    else if (held.is_array() && held.size() == written.size())
+        for (std::size_t i = 0; i < written.size() && ok; ++i) {
+            const auto& was = people->ships->fleets[*index][i];
+            const json whole{{"kind", was.kind},
+                             {"place", was.place},
+                             {"heading", was.heading},
+                             {"pitch", was.pitch}};
+            json now = whole;
+            now["heading"] = 0x8000;
+            now["pitch"] = 0;
+            now.update(written[i]);
+            if (now != whole)
+                ok = edit.set(ships_file,
+                              list + "/" + std::to_string(*index) + "/" + std::to_string(i),
+                              written[i]);
+        }
+    else
+        ok = edit.set(ships_file, list + "/" + std::to_string(*index), written);
+    if (!ok)
+        return std::unexpected(ok.error());
+    return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
+        const auto& its = after.data().fleet_ships.peoples.at(people->name);
+        if (its.fleets.size() == 1)
+            to.say("The " + people_words(after, people->number) +
+                   " have one fleet, so every fight with them has these ships.");
+        else if (*index + 1 == its.fleets.size())
+            to.say("Every fight with the " + people_words(after, people->number) + " of size " +
+                   std::to_string(*index + 1) + " or larger has these ships.");
+        if (its.paced && after.data().fight_world.pace_percent != 100)
+            to.say("The places are taken at the pace of the fights, " +
+                   std::to_string(after.data().fight_world.pace_percent) +
+                   " percent of what is written.");
+        say_overlaps(to, after, its, its.fleets[*index]);
+    });
+}
+
+} // namespace
+
+void add_fleet_commands(std::vector<command>& all) {
+    static const argument people{"people", type::text, true, "the people's name"};
+    all.push_back({"fleet.list",
+                   false,
+                   "the peoples the game fights, their kinds of ship and how many come in a fleet "
+                   "of each size",
+                   {},
+                   list_fleets});
+    all.push_back({"fleet.show",
+                   false,
+                   "one people's ships and weapons, as written and as flown, and which ships each "
+                   "fleet has and where they start",
+                   {people},
+                   show_fleet});
+    all.push_back(
+        {"fleet.set", true,
+         "changes the numbers of one kind of ship of a people, or of its weapons",
+         with_data_arguments(
+             {people,
+              {"kind", type::text, true, "the kind of ship, as fleet.list tells it"},
+              {"values", type::object, true,
+               "the values to change: hull, radius, top_speed, accel, turn_rate, model, mass, "
+               "hold_mass, and those of a weapon with its name before them, as heavy.damage: "
+               "damage, reach, cooldown, speed, life, model"}}),
+         set_fleet_ship});
+    all.push_back(
+        {"fleet.set_ships", true,
+         "says which ships come in a people's fleet of one size, and where they start",
+         with_data_arguments(
+             {people,
+              {"size", type::any, true,
+               "small, full, or the fleet's number from 1. One more than there are adds a larger "
+               "fleet"},
+              {"ships", type::list, true,
+               "every ship of the fleet: kind, place (across, ahead and up from the player's "
+               "ship), and heading and pitch where they are not 32768 (facing the player) and 0"}}),
+         set_fleet_ships});
+}
+
+} // namespace starspeed::studio

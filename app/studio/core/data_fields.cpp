@@ -2,10 +2,12 @@
 
 #include "data_schemas.h"
 #include "games/wide/pack/json_kinds.h"
+#include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <map>
 
 namespace starspeed::studio {
@@ -277,6 +279,54 @@ std::optional<data_field> data_field_at(std::string_view path, const json& doc,
     if (type == "object" || (type == "array" && !simple_list(*root, part, value)))
         return std::nullopt;
     return described(*root, part, joined, value, meaning, needed);
+}
+
+json whole_or_not(double value) {
+    if (value == std::floor(value) && std::abs(value) < 1e15)
+        return static_cast<long long>(value);
+    return value;
+}
+
+std::string range_words(const data_field& field) {
+    if (!field.one_of.empty()) {
+        std::string all;
+        for (const auto& one : field.one_of)
+            all += (all.empty() ? "" : ", ") +
+                   (one.is_string() ? one.get<std::string>() : one_line(one));
+        return "one of these: " + all;
+    }
+    const std::string kind = field.kind == "list" ? "a list" : "a " + field.kind;
+    std::string out = field.kind == "true or false" ? "true or false" : kind;
+    if (field.kind == "null")
+        return "null";
+    if (field.least && field.most)
+        out += (field.kind == "list" ? " of numbers from " : " from ") +
+               one_line(whole_or_not(*field.least)) + " to " + one_line(whole_or_not(*field.most));
+    else if (field.least)
+        out += " of " + one_line(whole_or_not(*field.least)) + " or more";
+    else if (field.most)
+        out += " of " + one_line(whole_or_not(*field.most)) + " or less";
+    return out;
+}
+
+bool may_be(const data_field& field, const json& value) {
+    if (value.is_null())
+        return field.or_null || field.kind == "null";
+    if (!field.one_of.empty())
+        return std::ranges::find(field.one_of, value) != field.one_of.end();
+    const auto in_range = [&](const json& one) {
+        return !one.is_number() || ((!field.least || one.get<double>() >= *field.least) &&
+                                    (!field.most || one.get<double>() <= *field.most));
+    };
+    if (field.kind == "whole number")
+        return value.is_number_integer() && in_range(value);
+    if (field.kind == "number")
+        return value.is_number() && in_range(value);
+    if (field.kind == "true or false")
+        return value.is_boolean();
+    if (field.kind == "text")
+        return value.is_string();
+    return value.is_array() && std::ranges::all_of(value, in_range);
 }
 
 } // namespace starspeed::studio

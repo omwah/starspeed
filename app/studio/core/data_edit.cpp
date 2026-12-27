@@ -189,6 +189,7 @@ void data_edit::say_who_gets_it(const held_game& before) {
                 " as it was. The change reaches new games only.");
         } else if (one.at.find("/starting_record") != std::string::npos ||
                    one.file == "content/starting_goods.json" ||
+                   (one.file == "rules/numbers.json" && starts("starting_pods")) ||
                    (one.file == "rules/ship.json" && starts("new_ship"))) {
             say("The change reaches new games only. Games already begun keep what they have.");
         } else if (one.file == "prices.json" && starts("species/") && parts.size() > 1) {
@@ -198,7 +199,11 @@ void data_edit::say_who_gets_it(const held_game& before) {
                 ". That game keeps its own prices for them.");
         } else if (one.file == "prices.json" || one.file == "talk_prices.json" ||
                    one.file == "encounters.json" || one.file == "species.json" ||
-                   one.file.starts_with("rules/fight") ||
+                   one.file.starts_with("rules/fight") || one.file == "rules/fleet_ships.json" ||
+                   one.file == "rules/numbers.json" ||
+                   (one.file == "rules/ship.json" &&
+                    (starts("numbers") || starts("hull") || starts("hit_table") ||
+                     starts("above_count"))) ||
                    (one.file == "content/screen_words.json" && !adds)) {
             say("Games already begun take the change too.");
         }

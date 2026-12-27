@@ -9,6 +9,7 @@ add_library(starspeed_studio_core STATIC
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
     core/system_mentions.cpp core/price_commands.cpp core/people_commands.cpp
+    core/fight_values.cpp core/ship_commands.cpp core/fleet_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
@@ -21,7 +22,7 @@ target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json
 set(STUDIO_SCHEMAS "")
 set(STUDIO_SCHEMA_LIST "")
 foreach(name species clusters encounters prices talk_prices game_data cluster rule_numbers items trade_refusals systems
-             species_fields fight_numbers fight_shape fight_world fight_effects saving ports ship cockpit_content
+             species_fields fight_numbers fight_shape fight_world fight_effects fleet_ships saving ports ship cockpit_content
              lighting model_looks particles fight_words screen_words world_names hit_boxes viewer stand_ins
              starting_goods)
   set(schema ${PROJECT_SOURCE_DIR}/docs/modding/schemas/${name}.schema.json)
