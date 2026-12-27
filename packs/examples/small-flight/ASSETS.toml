@@ -437,7 +437,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "fdbdb4b3af823124f09fa12b71f4d339a31709c1596bf55f30089c7c34cbd4dc"
+sha256 = "927000cb173d80070b8ca3af9a42f4d4267cd73555b040afde2f105f6cc571dc"
 licence = "CC0-1.0"
 
 [[file]]
