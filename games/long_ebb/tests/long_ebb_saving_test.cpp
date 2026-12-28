@@ -569,8 +569,8 @@ TEST(long_ebb_saving, the_display_page_offers_the_renderer_only_where_told_and_f
     for (std::size_t i = 0; i < without.size(); ++i)
         EXPECT_EQ(line_of(game, without[i]), static_cast<int>(i)) << without[i];
     // (The renderer, the smoothing of the 3D scenes after it (see the test below), and last the
-    // lighting row and the surface detail.)
-    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 4);
+    // lighting row, the surface detail and the glass.)
+    EXPECT_EQ(menu_of(game)->items().size(), without.size() + 5);
     // Chosen, it holds from the next start, and the line says so until it is the one in use.
     ASSERT_TRUE(choose(game, "Renderer: Auto"));
     EXPECT_EQ(game.run.preferences->values().video.renderer, settings::renderer_choice::gpu);
@@ -599,13 +599,15 @@ TEST(long_ebb_saving, the_display_page_offers_the_scenes_anti_aliasing_in_a_wind
     game.run.preferences->set_renderer_started(settings::renderer_choice::automatic);
     ASSERT_TRUE(choose(game, "Display"));
     // (After every line a run with no window has, so that those stay where they are: only the
-    // lighting row and the surface detail come after it.)
+    // lighting row, the surface detail and the glass come after it.)
     EXPECT_EQ(line_of(game, "Scene anti-aliasing: Off"),
-              static_cast<int>(menu_of(game)->items().size()) - 3);
+              static_cast<int>(menu_of(game)->items().size()) - 4);
     const auto& lines = menu_of(game)->items();
-    EXPECT_EQ(lines[lines.size() - 2].label.rfind("Lights and particles: ", 0), 0u)
+    EXPECT_EQ(lines[lines.size() - 3].label.rfind("Lights and particles: ", 0), 0u)
+        << lines[lines.size() - 3].label;
+    EXPECT_EQ(lines[lines.size() - 2].label.rfind("Surface detail: ", 0), 0u)
         << lines[lines.size() - 2].label;
-    EXPECT_EQ(lines.back().label.rfind("Surface detail: ", 0), 0u) << lines.back().label;
+    EXPECT_EQ(lines.back().label.rfind("See-through glass: ", 0), 0u) << lines.back().label;
     ASSERT_TRUE(choose(game, "Scene anti-aliasing: Off"));
     EXPECT_EQ(game.run.preferences->values().video.antialias, 4);
     ASSERT_TRUE(choose(game, "Scene anti-aliasing: 4x"));

@@ -53,7 +53,7 @@ A ship that a ram has set spinning stops its own spin by steering against it, as
 
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
 turns each of the game's ten ship models, the ark and the three stations in turn (fourteen in all), the tug, the ark
-*Patient Hand*, the great lantern of Lectern, the forge of Anvil, the riding station of Shepherd, the Hornet, the Gnat, the
+*Patient Hand*, the great lantern of Lectern, the forge of Anvil, the domes of Shepherd, the Hornet, the Gnat, the
 Maul, the hail buoy, the heavy bolt, the Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name
 and a line about it (the ark is thirty tugs long and the stations 44 to 87; the viewer brings every model as near as it is large). Holding the left
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it so that the end nearest you lifts, from any heading); the
@@ -572,7 +572,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | Files | How | Notes |
 |---|---|---|
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
-| `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
+| `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/2d/`, `sprites/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py` (which runs `speaker_sprites.py` for the speakers' sprites; `python3 tools/speaker_sprites.py .` writes them alone from the sheets there are), `sheets.py` | [pictures](tools/pictures.md) |
 | `textures/` | `blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates .`; the round ones: `python3 tools/round_textures.py .`; Anvil's station's: `python3 tools/forge_textures.py .` | [surfaces](tools/textures.md); which model wears what is in `content/model_looks.json`, by hand |
 | `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |

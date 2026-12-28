@@ -361,7 +361,8 @@ int wide_world::add_scenery(const scenery_spec& spec) {
             !within(d.at[1], -(1 << 20), 1 << 20) || !within(d.at[2], -(1 << 20), 1 << 20))
             return -1;
     }
-    if (spec.hull.size() > 64 || spec.hull_unit < 1 || spec.hull_unit > 64)
+    if (spec.hull.size() > scenery_spec::most_hull_boxes || spec.hull_unit < 1 ||
+        spec.hull_unit > 64)
         return -1;
     for (const auto& b : spec.hull) {
         // (What the contact maths holds: within 2^26 fine units, 262,144 units, of the middle.)
@@ -387,10 +388,8 @@ int wide_world::add_scenery(const scenery_spec& spec) {
     if (!spec.hull.empty() || !spec.ports.empty()) {
         scenery_extra extra;
         if (!spec.hull.empty())
-            extra.hull =
-                shape_of(std::span<const hit_box>(spec.hull.data(),
-                                                  std::min<std::size_t>(spec.hull.size(), 64)),
-                         spec.radius, shape_parts{.unit = spec.hull_unit});
+            extra.hull = shape_of(std::span<const hit_box>(spec.hull), spec.radius,
+                                  shape_parts{.unit = spec.hull_unit});
         for (const auto& d : spec.ports)
             extra.ports.push_back({d});
         extra.bump_speed = spec.bump_speed;

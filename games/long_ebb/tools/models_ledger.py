@@ -105,7 +105,18 @@ def main():
                   "sha256 = \"%s\"" % digest("models/%s_sun_ball.png" % place),
                   "licence = \"CC0-1.0\"",
                   ""]
-    # and the coarser forms of the models
+    # and the coarser forms of the models: those that are built, and those made from the models
+    for name in detail_levels.BUILT:
+        for level in detail_levels.levels_of(ROOT, name):
+            lines += ["[[file]]",
+                      "path = \"models/%s\"" % level["file"],
+                      "generator = \"tools/bodies3d.py\"",
+                      "command = \"python3 tools/bodies3d.py . %s\"" % name.split("_")[0],
+                      "inputs = [\"tools/stations.py\", \"tools/palette.json\"]",
+                      "seed = 0",
+                      "sha256 = \"%s\"" % digest("models/" + level["file"]),
+                      "licence = \"CC0-1.0\"",
+                      ""]
     for name, levels in detail_levels.LEVELS.items():
         for level in detail_levels.levels_of(ROOT, name):
             path = "models/" + level["file"]

@@ -1191,7 +1191,34 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "899360831d2b7151ae1dd0cddaa582cdc4813ee2abaa6789bf5eda1ab643509f"
+sha256 = "24cd501b751ecf263f453016e10afa5374de876c09177edc6571d8f180bf8d67"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_far.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "40e608ab30a2cd17ef3ec8704fb8035e18941cc4fc5f2d9b927a55471c4e06ed"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_mid.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "28a6c56c9219a193841a1c5232291666dfbecc6210d9526e3cb4ed121f1c25db"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_tiny.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "fc5fce3d22e3978e9365e84514ab56ad00c8c98f77ccb5719025c3edd5db1e70"
 licence = "CC0-1.0"
 
 [[file]]

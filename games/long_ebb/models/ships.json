@@ -194,7 +194,21 @@
    "name": "shepherd_station",
    "file": "shepherd_station.glb",
    "scale": 1000.0,
-   "radius": 962
+   "radius": 971,
+   "levels": [
+    {
+     "file": "shepherd_station_mid.glb",
+     "under": 600
+    },
+    {
+     "file": "shepherd_station_far.glb",
+     "under": 180
+    },
+    {
+     "file": "shepherd_station_tiny.glb",
+     "under": 90
+    }
+   ]
   },
   {
    "name": "ark_unfurled",

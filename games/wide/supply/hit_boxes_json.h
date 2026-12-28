@@ -15,6 +15,8 @@ namespace starspeed::games::supply {
 constexpr std::size_t hit_boxes_most_models = 128;
 constexpr std::size_t hit_boxes_most_boxes = 64;
 constexpr std::size_t hit_boxes_most_species = 64;
+/// The most boxes a body of scenery (a station, a hulk) may have as its `hull`.
+constexpr std::size_t hull_most_boxes = 128;
 
 /// Reads the boxes of the models from `text` (the file named `where`):
 ///
@@ -31,8 +33,10 @@ core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text
                                                            const std::string& where);
 
 /// Reads one list of boxes (as a model's list in the file above, `from`, `size` and the optional
-/// `mass` and `turn`) from `list`; `place` names it for an error.
-core::result<std::vector<combat::hit_box>>
-read_hit_box_list(const nlohmann::json& list, const std::string& where, const std::string& place);
+/// `mass` and `turn`) of at most `most` boxes from `list`; `place` names it for an error.
+core::result<std::vector<combat::hit_box>> read_hit_box_list(const nlohmann::json& list,
+                                                             const std::string& where,
+                                                             const std::string& place,
+                                                             std::size_t most = hull_most_boxes);
 
 } // namespace starspeed::games::supply

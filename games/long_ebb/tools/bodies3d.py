@@ -73,6 +73,9 @@ WORLD_LIMIT = 20000
 ARK_LIMIT = A2.LIMIT
 # The Orrow's forge is a crowd of boxes on one long foundation, each radiator with its fins (tools/anvil_station.py).
 FORGE_LIMIT = 16000
+# The Sesh's station has twelve domes, each with a thousand panes of glass and a country in it, which are drawn only near by
+# (detail_levels.py's BUILT: a quarter of them where the tug arrives, and fewer from farther off).
+DOMES_LIMIT = 120000
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -85,7 +88,7 @@ RAMPS = {
     "lectern": ("vellid", "dust", "glow"),
     "anvil": ("grey", "orrow", "glow", "paint"),
     "slag": ("orrow", "grey", "glow", "ice"),
-    "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
+    "shepherd": ("ice", "sesh", "signal", "glow", "paint", "grey"),
     "lowwater": ("ice", "warden", "steel"),
 }
 # The seed of each place's noise.
@@ -814,10 +817,10 @@ def colours_of(mesh, mat):
     return lit(mat[1], mat[2])
 
 
-def station(place):
+def station(place, detail=1):
     """A place's station (stations.py has its shape): a face of it is lit by the place's sun, a lamp
     shows one colour however it is lit, and paper or cloth with a lamp inside shows the lamp by night."""
-    parts = T.build(place)
+    parts = T.build(place, detail)
     mesh = Mesh()
     tris = np.array(parts.tris)
     mesh.add(tris, [colours_of(mesh, mat) for mat in parts.mats],
@@ -837,6 +840,8 @@ def limit_of(model):
         return ARK_LIMIT if model == "ark" else A2.LOANS_LIMIT
     if model == "anvil_station":
         return FORGE_LIMIT
+    if model == "shepherd_station":
+        return DOMES_LIMIT
     return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
@@ -1030,6 +1035,12 @@ def main():
             with open(os.path.join(game, "models", name + ".glb"), "wb") as f:
                 f.write(glb(name, mesh))
             print("%-14s %4d triangles, %2d colours" % (name, len(mesh.tris), len(set(mesh.mats))))
+        # (the coarser forms of a station that is built coarser, and not simplified by detail_levels.py)
+        for suffix, _, detail in detail_levels.BUILT.get(place + "_station", ()):
+            mesh = station(place, detail)
+            with open(os.path.join(game, "models", "%s_station_%s.glb" % (place, suffix)), "wb") as f:
+                f.write(glb(place + "_station", mesh))
+            print("%-14s %4d triangles (%s)" % (place + "_station", len(mesh.tris), suffix))
         with open(os.path.join(game, "models", place + "_sun_ball.png"), "wb") as f:
             f.write(sun_picture(place))
     for path, text in ((os.path.join(game, "models", "bodies.json"), set_list()),
