@@ -94,6 +94,9 @@ public:
             std::vector<std::uint8_t> holder_colours;
             /// The game's picture of that name (null: there is none).
             std::function<std::shared_ptr<const content::image>(const std::string&)> picture_of;
+            /// What the cluster's file calls the system of that number, in small letters (nothing:
+            /// it has none).
+            std::function<std::string(int)> file_key;
             /// Whether a journey between two systems is one leg.
             std::function<bool(entt::entity, entt::entity)> one_leg;
             /// The dots' pictures, kept from one opening of the chart to the next (null: the chart
@@ -122,6 +125,11 @@ public:
     /// For a program that changes the cluster while it shows it: the map is measured again from
     /// where the systems are now, stands still and is seen from `eye`.
     void look_from(const star_map::camera& eye);
+    /// Which place by its system each name of that map had as it was last drawn, in the order of
+    /// the systems (0: where it belongs; -1: not drawn).
+    std::vector<int> name_places() const {
+        return space_ ? space_->names.number : std::vector<int>{};
+    }
     /// Where the small sign is that stops and starts its turning, in the chart's units.
     render::rect turning_sign() const;
     /// Where a system is in the view now, from the view's top left (none without the angle
@@ -276,6 +284,8 @@ private:
     void draw_dim(screen_context& ctx, const flight::flight_math& math,
                   const chart_overlay& overlay);
     void draw_tide(screen_context& ctx, int percent);
+    /// How many units of the view it covers (0 where the layout has none).
+    int tide_height(int percent) const;
     /// The needle frame of the layout's `map.dial` for the `day` of the run, over the picture.
     void draw_dial(screen_context& ctx, int day);
     /// The marks of the overlay: a ring round the system's place and words under its name.
@@ -353,6 +363,7 @@ private:
         };
         std::vector<line> lines;
         mutable std::vector<space_dot> dots;
+        star_map::name_places names; ///< where each system's name was drawn last
     };
     std::optional<space_state> space_;
     bool turns_by_itself_ = true;

@@ -930,11 +930,15 @@ void starmap_screen::draw_dim(screen_context& ctx, const flight::flight_math& ma
     }
 }
 
+int starmap_screen::tide_height(int percent) const {
+    return layout_.map->tide ? layout_.view.height * std::clamp(percent, 0, 100) / 100 : 0;
+}
+
 void starmap_screen::draw_tide(screen_context& ctx, int percent) {
     const auto& look = layout_.map->tide;
     const auto& v = layout_.view;
-    const int height = v.height * std::clamp(percent, 0, 100) / 100;
-    if (!look || height <= 0)
+    const int height = tide_height(percent);
+    if (height <= 0)
         return;
     auto& r = ctx.renderer;
     render::view band;

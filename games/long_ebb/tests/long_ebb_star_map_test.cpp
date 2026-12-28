@@ -104,6 +104,41 @@ TEST(long_ebb_star_map, it_turns_stands_when_told_and_is_seen_from_above_by_a_ke
     EXPECT_NEAR(motion.eye().tilt, tilt, .5);
 }
 
+TEST(long_ebb_star_map, every_name_is_shown_through_a_whole_turn_and_seldom_changes_its_place) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_star_map_names");
+    ASSERT_TRUE(game.begin());
+    auto* const map = chart_of(game);
+    ASSERT_NE(map, nullptr);
+    for (const int chosen : {harbour, margin, anvil, lowwater}) {
+        ASSERT_TRUE(map->select(game.system(chosen)));
+        // (Forty seconds of seventy ticks, a picture every fifth tick.)
+        std::vector<int> before;
+        std::array<int, 7> since{};
+        int hidden = 0, far = 0, changes = 0, hasty = 0;
+        since.fill(1000);
+        for (int picture = 0; picture < 560; ++picture) {
+            game.walk->run_ticks(5);
+            (void)game.walk->picture();
+            const auto now = map->name_places();
+            ASSERT_EQ(now.size(), 7u);
+            for (std::size_t i = 0; i < 7; ++i) {
+                hidden += now[i] < 0, far += now[i] >= 12;
+                ++since[i];
+                if (!before.empty() && now[i] != before[i])
+                    ++changes, hasty += since[i] < 6, since[i] = 0;
+            }
+            before = now;
+        }
+        EXPECT_EQ(hidden, 0) << game.info(chosen).name << " chosen";
+        EXPECT_EQ(far, 0) << game.info(chosen).name << " chosen: each name is by its system";
+        EXPECT_LE(changes, 24) << game.info(chosen).name << " chosen: of seven names in 40 seconds";
+        // (Where three systems pass one another at once, one name may go twice.)
+        EXPECT_LE(hasty, 1) << game.info(chosen).name
+                            << " chosen: moved twice in four tenths of a second";
+    }
+}
+
 TEST(long_ebb_star_map, its_look_gives_each_sun_a_colour_and_draws_no_line_but_the_course) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_star_map_look");

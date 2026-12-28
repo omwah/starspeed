@@ -720,6 +720,14 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                                      name.c_str());
                     return picture;
                 };
+                map.space.file_key = [this](int number) -> std::string {
+                    const auto found = content_->cluster(current_cluster_);
+                    if (number < 0 || !found || !*found ||
+                        static_cast<std::size_t>(number) >= (**found).systems.size())
+                        return {};
+                    return trade::system_key(
+                        (**found).systems[static_cast<std::size_t>(number)].key());
+                };
                 map.space.one_leg = [this](entt::entity a, entt::entity b) {
                     const auto& from = world_.get<star_system_info>(a);
                     const auto& to = world_.get<star_system_info>(b);

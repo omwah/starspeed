@@ -116,6 +116,7 @@ struct link {
     render::ink colour = 15;
     double width = 1;
     bool dashed = false;
+    bool course = false; ///< the ship's way: `draw_over` draws it too
 };
 /// A level grid under the systems, at the height of the lowest.
 struct grid {
@@ -153,9 +154,20 @@ std::optional<std::size_t> under(const view& v, std::span<const system> systems,
 
 /// Draws the grid, the lines and the systems (the far ones first, smaller and fainter).
 void draw_cluster(render::renderer& r, const view& v, const picture& p);
+/// Draws again what is to be seen through something that was drawn over the window from `top` units
+/// down: the ship's way as it is, and the systems `dots` as strongly as they are.
+void draw_over(render::renderer& r, const view& v, const picture& p, int top, double dots);
+/// Which of the places by its system each name had in the last picture (-1: none).
+struct name_places {
+    std::vector<int> number;
+};
 /// Draws the signs over them: the boxes, the names and the notes under the names. No name is drawn
-/// over another: the chosen system's is there, then those with a note, then the nearest's.
-void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p);
+/// over another: one that would be goes to another place by its system, and is left out only where
+/// there is none. The chosen system's comes first, then those with a note, then the nearest's. With
+/// `kept`, which is the caller's from one picture to the next, a name stays where it was while it
+/// can.
+void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p,
+                name_places* kept = nullptr);
 /// Draws both.
 void draw(render::renderer& r, const content::font& font, const view& v, const picture& p);
 

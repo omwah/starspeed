@@ -1,6 +1,7 @@
 #include "games/common/screens/star_map_view.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <ranges>
 
@@ -236,6 +237,27 @@ void draw_grid(render::renderer& r, const render::view& cut, const view& v, cons
     }
 }
 
+/// Draws the systems, the far ones first, `part` as strongly as they are, in a view that begins
+/// `up` units below the window's top.
+void draw_dots(render::renderer& r, const render::view& cut, const view& v, const picture& p,
+               double part, double up = 0) {
+    const falls seen_now(v, p.systems);
+    // What is at the back of the cluster is drawn half as strong as what is at its front.
+    const double front = v.from().distance - p.reach;
+    for (const auto i : seen_now.nearest | std::views::reverse) {
+        const auto& s = *seen_now.places[i];
+        const auto& system = p.systems[i];
+        const double back = std::clamp((s.depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
+        const double strength = (1 - back / 2) * system.strength * part,
+                     radius = drawn_radius(v.in(), system, s);
+        if (const auto& shown = system.picture; shown && shown->width > 0)
+            r.smooth_picture(cut, *shown, s.x, s.y - up, 2 * radius,
+                             2 * radius * shown->height / shown->width, strength);
+        else
+            r.smooth_dot(cut, system.colour, s.x, s.y - up, radius, strength);
+    }
+}
+
 } // namespace
 
 void draw_cluster(render::renderer& r, const view& v, const picture& p) {
@@ -260,28 +282,53 @@ void draw_cluster(render::renderer& r, const view& v, const picture& p) {
         for (int i = 0; i < dashes; ++i)
             part(2.0 * i / (2 * dashes - 1), (2.0 * i + 1) / (2 * dashes - 1));
     }
-    const falls seen_now(v, p.systems);
-    // What is at the back of the cluster is drawn half as strong as what is at its front.
-    const double front = v.from().distance - p.reach;
-    for (const auto i : seen_now.nearest | std::views::reverse) {
-        const auto& s = *seen_now.places[i];
-        const auto& system = p.systems[i];
-        const double back = std::clamp((s.depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
-        const double strength = (1 - back / 2) * system.strength,
-                     radius = drawn_radius(v.in(), system, s);
-        if (const auto& shown = system.picture; shown && shown->width > 0)
-            r.smooth_picture(cut, *shown, s.x, s.y, 2 * radius,
-                             2 * radius * shown->height / shown->width, strength);
-        else
-            r.smooth_dot(cut, system.colour, s.x, s.y, radius, strength);
-    }
+    draw_dots(r, cut, v, p, 1);
 }
 
-void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p) {
+void draw_over(render::renderer& r, const view& v, const picture& p, int top, double dots) {
+    if (top >= v.in().height)
+        return;
+    top = std::max(top, 0);
+    auto cut = cut_to(v.in());
+    cut.origin_y += top, cut.max_y -= top;
+    for (const auto& l : p.links) {
+        if (!l.course)
+            continue;
+        const auto ends = v.line(l.from, l.to);
+        if (!ends)
+            continue;
+        double x0 = ends->first.x, y0 = ends->first.y, x1 = ends->second.x, y1 = ends->second.y;
+        const double far = std::hypot(x1 - x0, y1 - y0);
+        // (From the edge of the one dot to that of the other.)
+        const auto room = [&](const vec3& end) {
+            double most = 0;
+            for (const auto& s : p.systems)
+                if (orbit_view::length(s.at - end) < 1e-9)
+                    if (const auto at = v.at(s.at))
+                        most = std::max(most, drawn_radius(v.in(), s, *at));
+            return most;
+        };
+        const double before = room(l.from), after = room(l.to);
+        if (far <= before + after)
+            continue;
+        const double right = (x1 - x0) / far, down = (y1 - y0) / far;
+        x0 += right * before, y0 += down * before, x1 -= right * after, y1 -= down * after;
+        r.smooth_line(cut, l.colour, x0, y0 - top, x1, y1 - top, l.width);
+    }
+    draw_dots(r, cut, v, p, dots, top);
+}
+
+void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p,
+                name_places* kept) {
     const auto& in = v.in();
     const auto cut = cut_to(in);
     const double thin = in.scale();
     auto [places, nearest] = falls(v, p.systems);
+    // How far each system goes from its place: its dot, or the box about it.
+    std::vector<double> girth(p.systems.size());
+    for (std::size_t i = 0; i < p.systems.size(); ++i)
+        if (places[i])
+            girth[i] = drawn_radius(in, p.systems[i], *places[i]);
     for (const auto& b : p.boxes) {
         const auto s = v.at(b.at);
         if (!s)
@@ -298,83 +345,184 @@ void draw_signs(render::renderer& r, const content::font& font, const view& v, c
         double h = b.half;
         for (std::size_t i = 0; i < p.systems.size(); ++i)
             if (places[i] && orbit_view::length(p.systems[i].at - b.at) < 1e-9)
-                h = std::max(h, drawn_radius(in, p.systems[i], *places[i]) + 2 * thin);
+                h = std::max(h, drawn_radius(in, p.systems[i], *places[i]) + 2 * thin),
+                girth[i] = std::max(girth[i], h);
         line(-h, -h, h, -h);
         line(h, -h, h, h);
         line(h, h, -h, h);
         line(-h, h, -h, -h);
     }
-    // The chosen system's name first, then those with a note, then the nearest's: a name that would
-    // lie over another is left out. A note never is: it goes with its name to the first place that
-    // is free, else alone to one, else it is written where it belongs, over what is there.
+    // The chosen system's name first, then those with a note, then the nearest's. Each has a list
+    // of places by its system, the first the one where it belongs. It keeps the place it had in the
+    // picture before for as long as no other name comes there, else it goes to the first that is
+    // free; and it goes back when there is room to spare, so that it does not go to and fro. A name
+    // that finds none is left out. A note never is: without a place for both it goes alone to one,
+    // else it is written where it belongs, over what is there.
     std::ranges::stable_partition(nearest,
                                   [&](std::size_t i) { return !p.systems[i].note.empty(); });
     if (p.chosen)
         if (const auto c = std::ranges::find(nearest, *p.chosen); c != nearest.end())
             std::rotate(nearest.begin(), c, c + 1);
-    std::vector<name_place> taken;
+    std::erase_if(nearest, [&](std::size_t i) {
+        return !inside(in, places[i]->x, places[i]->y) || (!p.names && p.systems[i].note.empty());
+    });
     const int high = font.units(font.rows()), step = high + 2;
-    for (const auto i : nearest) {
+    /// The words of a system: its name, its note, or the one over the other.
+    struct words {
+        bool name = false, note = false;
+    };
+    struct spot {
+        int middle = 0, top = 0;
+        name_place at;
+    };
+    // Eight round the system, then up to six lines farther up and down, of which the first two are
+    // still by it.
+    constexpr int around = 8, near_by = 12, spots = 20;
+    const auto spot_of = [&](std::size_t i, words w, int number) {
         const auto& s = *places[i];
-        const auto& system = p.systems[i];
-        const bool noted = !system.note.empty();
-        if (!inside(in, s.x, s.y) || (!p.names && !noted))
-            continue;
-        const int name_w = p.names ? r.text_width(font, system.name) : 0,
-                  note_w = noted ? r.text_width(font, system.note) : 0;
+        const int name_w = w.name ? r.text_width(font, p.systems[i].name) : 0,
+                  note_w = w.note ? r.text_width(font, p.systems[i].note) : 0;
+        const int wide = std::max(name_w, note_w), lines = w.name && w.note ? 2 : 1,
+                  tall = (lines - 1) * step + high;
         const int x = static_cast<int>(std::lround(s.x)), y = static_cast<int>(std::lround(s.y));
-        const int off_x = p.names ? p.name_x : 0, off_y = p.names ? p.name_y : 0;
-        // Writes the name, the note or both about `middle` from `top` down, kept inside the window
-        // at its edges; false if they would lie over another (unless `over`).
-        const auto write = [&](bool name, bool note, int middle, int top, bool over) {
-            const int w = std::max(name ? name_w : 0, note ? note_w : 0);
-            const int lines = static_cast<int>(name) + static_cast<int>(note);
-            middle = std::clamp(middle, w / 2, std::max(w / 2, in.width - (w - w / 2)));
-            top = std::clamp(top, 0, std::max(0, in.height - high - (lines - 1) * step));
-            const double left = middle - w / 2.0;
-            const name_place at{left - 2 * thin, top - thin, left + w + 2 * thin,
-                                top + (lines - 1) * step + high + thin};
-            if (!over &&
-                std::ranges::any_of(taken, [&](const name_place& t) { return t.meets(at); }))
+        const int over = x + (p.names ? p.name_x : 0),
+                  own = y + (p.names ? p.name_y + (w.name ? 0 : step) : 0),
+                  across = 2 * y - own - tall;
+        const int beside = static_cast<int>(std::lround(girth[i])) + wide / 2 +
+                           static_cast<int>(std::ceil(4 * thin));
+        // Where it belongs; on the other side of the system; beside it, right and left; the four
+        // corners; then farther up and down, a line at a time.
+        const std::array<std::pair<int, int>, around> round{{{over, own},
+                                                             {over, across},
+                                                             {x + beside, y - tall / 2},
+                                                             {x - beside, y - tall / 2},
+                                                             {x + beside, own},
+                                                             {x - beside, own},
+                                                             {x + beside, across},
+                                                             {x - beside, across}}};
+        const int far = (number - around) / 2 + 1;
+        auto [middle, top] = number < 8
+                                 ? round[static_cast<std::size_t>(number)]
+                                 : std::pair{over, own + (number % 2 == 0 ? -far : far) * step};
+        // (Kept inside the window at its edges.)
+        middle = std::clamp(middle, wide / 2, std::max(wide / 2, in.width - (wide - wide / 2)));
+        top = std::clamp(top, 0, std::max(0, in.height - tall));
+        const double left = middle - wide / 2.0;
+        return spot{
+            middle, top, {left - 2 * thin, top - thin, left + wide + 2 * thin, top + tall + thin}};
+    };
+    struct written {
+        std::size_t system = 0;
+        words what;
+        int number = -1; ///< of its place (-1: a note where it belongs, over what is there)
+        spot where;
+    };
+    std::vector<written> all;
+    const double room_to_spare = 16 * thin;
+    const auto free = [&](std::size_t i, const name_place& at, double room) {
+        const name_place wide{at.x0 - room, at.y0 - room, at.x1 + room, at.y1 + room};
+        return std::ranges::none_of(
+            all, [&](const written& w) { return w.system != i && w.where.at.meets(wide); });
+    };
+    // Whether a place away from where the name belongs is clear of the other systems, whose name it
+    // would seem to be: of `part` of each, from its middle out.
+    const auto clear = [&](std::size_t i, const name_place& at, double part = 1) {
+        for (const auto j : nearest) {
+            const auto& s = *places[j];
+            const double g = girth[j] * part;
+            if (j != i && at.meets({s.x - g, s.y - g, s.x + g, s.y + g}))
                 return false;
-            taken.push_back(at);
-            render::text_style style;
-            if (name) {
-                style.fg = system.name_colour;
-                r.draw_text({}, font, style, in.x + middle - name_w / 2, in.y + top, system.name);
-            }
-            if (note) {
-                style.fg = system.note_colour;
-                r.draw_text(cut, font, style, middle - note_w / 2, top + (name ? step : 0),
-                            system.note);
-            }
-            return true;
-        };
-        if (!noted) {
-            write(true, false, x + off_x, y + off_y, false);
-            continue;
         }
-        const auto placed = [&](bool name) {
-            const int w = std::max(name ? name_w : 0, note_w), lines = name ? 2 : 1;
-            const int tall = (lines - 1) * step + high;
-            // (Where it belongs; on the other side of the system; beside it; then farther up and
-            // down, a line at a time.)
-            const int own = y + off_y + (name || !p.names ? 0 : step);
-            const int beside = static_cast<int>(std::lround(drawn_radius(in, system, s))) + w / 2 +
-                               static_cast<int>(std::ceil(4 * thin));
-            if (write(name, true, x + off_x, own, false) ||
-                write(name, true, x + off_x, 2 * y - own - tall, false) ||
-                write(name, true, x + beside, y - tall / 2, false) ||
-                write(name, true, x - beside, y - tall / 2, false))
-                return true;
-            for (int far = 1; far <= 6; ++far)
-                if (write(name, true, x + off_x, own - far * step, false) ||
-                    write(name, true, x + off_x, own + far * step, false))
-                    return true;
-            return false;
-        };
-        if ((!p.names || !placed(true)) && !placed(false))
-            write(false, true, x + off_x, y + off_y + (p.names ? step : 0), true);
+        return true;
+    };
+    // Where the names that have not been dealt with yet were: one that needs a new place leaves
+    // them theirs if it can.
+    std::vector<std::optional<name_place>> held(p.systems.size());
+    // The first of the places from `first` to `last` that is free: with room about it too, which
+    // will stay free for longer, or only clear, or neither.
+    enum class care { none, clear, roomy };
+    const auto found = [&](std::size_t i, words w, int first, int last, care taken) {
+        for (int number = first; number < last; ++number)
+            if (const auto to = spot_of(i, w, number);
+                free(i, to.at, taken == care::roomy && number > 0 ? room_to_spare : 0) &&
+                (taken == care::none ||
+                 ((number == 0 || clear(i, to.at)) &&
+                  std::ranges::none_of(held, [&](const auto& h) { return h && h->meets(to.at); }))))
+                return std::optional<written>({i, w, number, to});
+        return std::optional<written>{};
+    };
+    const auto put_first = [&](std::size_t i, words w) {
+        // (By the system, though over another's dot, before one so far from it that nobody would
+        // know whose name it is.)
+        auto one = found(i, w, 0, near_by, care::roomy);
+        if (!one)
+            one = found(i, w, 0, near_by, care::clear);
+        if (!one)
+            one = found(i, w, 0, near_by, care::none);
+        if (!one)
+            one = found(i, w, near_by, spots, care::none);
+        if (one)
+            all.push_back(*one);
+        return one.has_value();
+    };
+    const auto words_of = [&](std::size_t i) { return words{p.names, !p.systems[i].note.empty()}; };
+    name_places none;
+    auto& had = (kept ? *kept : none).number;
+    had.resize(p.systems.size(), -1);
+    const auto rank = [&](std::size_t i) {
+        return p.chosen && i == *p.chosen ? 0 : p.systems[i].note.empty() ? 2 : 1;
+    };
+    for (const auto i : nearest)
+        if (had[i] >= 0)
+            held[i] = spot_of(i, words_of(i), had[i]).at;
+    for (int of_rank = 0; of_rank < 3; ++of_rank) {
+        std::vector<std::size_t> moved;
+        for (const auto i : nearest) {
+            if (rank(i) != of_rank)
+                continue;
+            if (had[i] >= 0)
+                if (const auto to = spot_of(i, words_of(i), had[i]); free(i, to.at, 0)) {
+                    all.push_back({i, words_of(i), had[i], to});
+                    held[i].reset();
+                    continue;
+                }
+            held[i].reset();
+            moved.push_back(i);
+        }
+        for (const auto i : moved) {
+            const auto w = words_of(i);
+            if (put_first(i, w) || !w.note || (w.name && put_first(i, {false, true})))
+                continue;
+            all.push_back({i, {false, true}, -1, spot_of(i, {false, true}, 0)});
+        }
+    }
+    std::ranges::fill(had, -1);
+    for (auto& w : all) {
+        const bool whole = w.what.name == p.names;
+        if (whole && w.number > 0) {
+            // (Home; else, where another system's middle has come under it, to a place with plenty
+            // of room.)
+            if (const auto to = spot_of(w.system, w.what, 0); free(w.system, to.at, room_to_spare))
+                w.number = 0, w.where = to;
+            else if (w.number >= near_by || !clear(w.system, w.where.at, .3))
+                if (const auto one = found(w.system, w.what, 1, near_by, care::roomy))
+                    w = *one;
+        }
+        if (whole)
+            had[w.system] = w.number;
+        const auto& system = p.systems[w.system];
+        render::text_style style;
+        if (w.what.name) {
+            style.fg = system.name_colour;
+            r.draw_text({}, font, style,
+                        in.x + w.where.middle - r.text_width(font, system.name) / 2,
+                        in.y + w.where.top, system.name);
+        }
+        if (w.what.note) {
+            style.fg = system.note_colour;
+            r.draw_text(cut, font, style, w.where.middle - r.text_width(font, system.note) / 2,
+                        w.where.top + (w.what.name ? step : 0), system.note);
+        }
     }
 }
 

@@ -86,14 +86,16 @@ high as its `z`; the nearer a system is to the eye, the larger and brighter it i
   however the map is turned. `eye`, `steps` and the map's `dim` are not read, and `starspeed-pack check` says so.
 - `map.dots`, `map.names` and `map.pointer` are as on the flat map. The systems are always drawn as dots and the
   pointer always roams; the keys give their colours and sizes. [`content/star_map.json`](#how-the-star-map-looks)
-  gives the systems shapes, pictures and colours of their own. A name that would lie over another is left out until
-  there is room; the chosen system's is always there, and then those with a warning come first. A warning's words are never left
+  gives the systems shapes, pictures and colours of their own. A name that would lie over another goes to
+  another place by its system (the other side of it, beside it, a line or more farther) and back when there is room to
+  spare; it is left out only where no place is free. The chosen system's is always there, and then those with a warning come first. A warning's words are never left
   out: they go to another place by the system, without its name where there is no room for both. The course, the way come and the boxes have the colours of `marks`.
 - The page round it is the flat map's: the title and help words, the fuel lines, the chosen system's name and
   distance in `bar`, and the dial.
 - What the rules put on it wins over how it looks: a mark's words stand under the system's name, its ring is a box about
   the system however large that is drawn, a `dim` system is drawn dark and dull in place of its colour, and the tide
-  covers the lower part of the view, systems and lines included, with the boxes and the names over it.
+  covers the lower part of the view, the grid and the lines between systems included. The course, the way come, the
+  boxes and the names are drawn over it, and the systems show through it, a little under half as strongly.
 - In the view's top right corner is a sign that stops and starts the turning: two bars while the map turns, an
   arrowhead while it stands. Keep the corner free (26 units of a view 640 wide).
 - Its keys are its own, [listed with the others](../../controls.md#the-star-map-in-three-dimensions): the arrows
@@ -130,7 +132,8 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
 | `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels |
 
 - **Names.** A system is named as other files find it: by its [`id`](packs.md#a-systems-id-and-systems-taken-out), or by
-  its name where it has none. Large and small letters count the same.
+  its name where it has none. Large and small letters count the same. A system that gets another name as the game goes
+  on keeps the look of the one its cluster's file gives it, unless the look file has the new name too.
 - **Sizes.** `size` is how wide a dot is and `width` how wide a line is, in the chart's units (`space` of
   `layouts/chart.json`), for what is in the middle of the map. Nearer systems are drawn larger. Without `size` a dot is
   twice `map.dots.radius` wide. The largest `size` is 128, and a dot near the eye grows to half the height of the view

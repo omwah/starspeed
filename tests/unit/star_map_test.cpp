@@ -298,9 +298,54 @@ TEST(star_map, no_name_lies_over_another_and_the_chosen_systems_is_always_there)
     p.chosen = 1;
     star_map::draw(r, font, v, p);
     const auto& shown = r.screen_image().pixels;
-    EXPECT_EQ(std::ranges::count(shown, std::uint8_t{31}), 0) << "it would lie over the chosen's";
-    EXPECT_GT(std::ranges::count(shown, std::uint8_t{32}), 0);
-    EXPECT_GT(std::ranges::count(shown, std::uint8_t{33}), 0);
+    // (As many pixels as when each is alone: nothing lies over it.)
+    for (std::size_t i = 0; i < 3; ++i) {
+        render::indexed_renderer own;
+        own.begin_frame({640, 360, core::layout_space::pixel_shape::square});
+        star_map::picture one;
+        one.systems = {p.systems[i]};
+        star_map::draw(own, font, v, one);
+        const auto ink = static_cast<std::uint8_t>(31 + i);
+        const auto alone = std::ranges::count(own.screen_image().pixels, ink);
+        EXPECT_GT(alone, 0);
+        EXPECT_EQ(std::ranges::count(shown, ink), alone) << p.systems[i].name;
+    }
+    // Where there is no room for two, the chosen system's is there and the other left out.
+    render::indexed_renderer small;
+    small.begin_frame({640, 360, core::layout_space::pixel_shape::square});
+    const star_map::window slit{0, 0, 60, 10, 30, 5, 1};
+    p.systems.pop_back();
+    star_map::draw_signs(small, font, star_map::view(slit, {{0, 0, 0}, 0, 90, 400}), p);
+    EXPECT_EQ(std::ranges::count(small.screen_image().pixels, std::uint8_t{31}), 0);
+    EXPECT_GT(std::ranges::count(small.screen_image().pixels, std::uint8_t{32}), 0);
+}
+
+TEST(star_map, a_name_keeps_its_place_and_goes_home_only_with_room_to_spare) {
+    const auto font = test::chart_font();
+    render::indexed_renderer r;
+    r.begin_frame({640, 360, core::layout_space::pixel_shape::square});
+    const star_map::view v(page, {{0, 0, 0}, 0, 90, 400});
+    star_map::picture p;
+    p.systems = {{{0, 0, 0}, "CHOSEN", 3, 1, 31}, {{0, 0, 0}, "OTHER", 3, 1, 32}};
+    p.chosen = 0;
+    star_map::name_places kept;
+    // Drawn as far below the chosen one as `down`, whose own name's place is then free or not.
+    const auto place = [&](double down) {
+        p.systems[1].at = {0, -down, 0};
+        star_map::draw_signs(r, font, v, p, &kept);
+        EXPECT_EQ(kept.number.at(0), 0) << "the chosen one's stays where it belongs";
+        return kept.number.at(1);
+    };
+    double leaves = 60, returns = 0;
+    ASSERT_EQ(place(leaves), 0);
+    while (leaves > 0 && place(leaves) == 0)
+        leaves -= .25;
+    ASSERT_GT(leaves, 0);
+    EXPECT_GT(place(leaves), 0);
+    for (returns = leaves; returns < 60 && place(returns) != 0;)
+        returns += .25;
+    EXPECT_LT(returns, 60);
+    EXPECT_GT(returns, leaves + 2) << "a small movement does not send it to and fro";
 }
 
 TEST(smooth_line,

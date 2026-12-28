@@ -165,11 +165,11 @@ a tug that arrives there is warned on the console (and again every twenty second
 in the system is *stranded*: the drive is refused with a line, from the chart and from the cockpit, and the Log says so; the
 pod, which ends the run on the last day, is its way out. Once its day has come the system is *drowned*: no jump goes into it,
 nor into one the Ebb would drown before the journey ends (a journey's days are two for each leg), and the chart shows it
-dim, the whole system (its ball dark and dull, and its name in a dim steady colour, the chosen system's too; the box round
+dim, the whole system (its ball dark and dull in its own colour, and its name in a dim steady colour, the chosen system's too; the box round
 the chosen one stays), with no words. The tide itself rises over the chart with the day, from the lower
 edge of the view: the lower part of `pictures/chart_tide.png` (`map.tide.picture` of `layouts/chart.json`; `tools/tide_art.py`
 draws it), a cold dark sea of dust in forty swells, one for each day, whose leading crest is ragged and through whose
-seams a drowned system glimmers. The navigator's dial under the fuel on the chart reads the day of the run: its needle
+seams a drowned system glimmers. The suns shine dully through it, and the course is drawn over it. The navigator's dial under the fuel on the chart reads the day of the run: its needle
 (`map.dial` of `layouts/chart.json`, frames from `pictures/chart_dial.png`, `tools/chart_dial.py`) turns from straight up
 on day 0 to nearly a whole turn on day 40, over a face with a tick for each day and a red zone over the last ten.
 

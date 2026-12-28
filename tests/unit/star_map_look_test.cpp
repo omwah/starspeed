@@ -94,6 +94,8 @@ struct looked {
                 sun->pixels.insert(sun->pixels.end(), {20, 30, 250, 255});
             return sun;
         };
+        map.space.file_key = [deep = rig.world.get<star_system_info>(rig.systems[4]).index](
+                                 int number) { return number == deep ? "deep" : ""; };
         map.space.one_leg = [this](entt::entity a, entt::entity b) {
             return a == rig.systems[0] && b == rig.systems[1];
         };
@@ -512,11 +514,14 @@ TEST(star_map_signs, a_warning_is_written_whatever_lies_near_and_only_its_name_m
     }
 }
 
-TEST(star_map_look, the_tide_covers_the_systems_in_the_lower_part_and_not_the_boxes) {
+TEST(star_map_look, the_tide_dulls_the_systems_and_covers_neither_the_course_nor_the_boxes) {
     looked s(R"({"dots": {"shape": "dot", "size": 30, "colours": "sun"}})");
+    const auto dry = s.dot(4);
     s.overlay.tide = 100;
     const rgb water{10, 60, 200};
-    EXPECT_EQ(s.dot(4), water);
+    const auto wet = s.dot(4);
+    EXPECT_GT(apart(wet, water), 20) << "the system shows through";
+    EXPECT_LT(apart(wet, water), apart(dry, water) * .6) << "but dully";
     screens::chart_mark mark;
     mark.system = s.rig.systems[4], mark.ring = 30, mark.colour = 0x74;
     s.overlay.marks = {mark};
@@ -526,4 +531,26 @@ TEST(star_map_look, the_tide_covers_the_systems_in_the_lower_part_and_not_the_bo
         for (int x = 0; x < image.width; ++x)
             yellow += apart(at(image, x, y), {240, 230, 20}) < 30;
     EXPECT_GT(yellow, 300);
+    // The course to another system is drawn over the tide as strongly as without it.
+    s.overlay.marks.clear();
+    s.chart->select(s.rig.systems[1]);
+    const auto course = [&] {
+        const auto& now = s.drawn();
+        const auto from = s.chart->shown_at(s.rig.systems[0]),
+                   to = s.chart->shown_at(s.rig.systems[1]);
+        return at(now, (from->x + to->x) * 3 / 2 + 1, (from->y + to->y) * 3 / 2 + 1);
+    };
+    const auto under = course();
+    s.overlay.tide = 0;
+    EXPECT_LT(apart(under, course()), 40);
+    EXPECT_GT(apart(under, water), 60);
+}
+
+TEST(star_map_look, a_system_that_lost_its_name_keeps_the_look_of_the_one_in_its_file) {
+    looked s(R"({"dots": {"shape": "dot", "size": 40},
+                 "systems": {"deep": {"colour": [250, 120, 20]}}})");
+    const auto before = s.dot(4);
+    s.rig.world.get<star_system_info>(s.rig.systems[4]).call("Gone");
+    EXPECT_EQ(s.dot(4), before);
+    EXPECT_LT(apart(before, {250, 120, 20}), 130);
 }

@@ -19,7 +19,8 @@ namespace {
 constexpr double key_turn = 1.2, key_tip = .8; ///< degrees a tick a key held turns and tips by
 constexpr double key_slide = 1 / 160.0;        ///< and the part of the window it slides by
 constexpr double key_zoom = 1.015, wheel_zoom = 1.12;
-constexpr int click_slack = 4; ///< units (of 640) a click may move before it is a drag
+constexpr double seen_through_tide = .45; ///< how much of a system shows through the tide
+constexpr int click_slack = 4;            ///< units (of 640) a click may move before it is a drag
 } // namespace
 
 star_map::window starmap_screen::space_window() const {
@@ -64,6 +65,7 @@ void starmap_screen::open_space() {
         space_state{star_map::motion(space_window(), std::move(places), turns_by_itself_, start),
                     std::nullopt,
                     {},
+                    {},
                     {}});
     using which_lines = supply::star_map_look::which_lines;
     if (!space.look || space.look->lines.which == which_lines::none)
@@ -96,8 +98,9 @@ void starmap_screen::look_from(const star_map::camera& eye) {
     if (!is_space())
         return;
     auto dots = std::move(space_->dots);
+    auto names = std::move(space_->names);
     open_space();
-    space_->dots = std::move(dots);
+    space_->dots = std::move(dots), space_->names = std::move(names);
     space_->motion.set_turning(false);
     space_->motion.look_from(eye);
 }
@@ -109,12 +112,20 @@ starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) co
     const auto& common = look.dots;
     space_dot made;
     made.key = trade::system_key(s.key()), made.holder = s.species;
+    // (A system that lost its name as the game went on has the look of the one its file gives it,
+    // unless the look names it anew.)
     const auto* own = look.of(made.key);
+    auto sun_of = made.key;
+    if (!own && space.file_key && !space.sun_colours.contains(made.key)) {
+        if (auto in_file = space.file_key(s.index); !in_file.empty())
+            sun_of = std::move(in_file);
+        own = look.of(sun_of);
+    }
     const auto palette = map_->picture->pal.value_or(content::palette{});
     const auto colour =
         own && own->colour
             ? *own->colour
-            : star_map::automatic_colour_of(made.key, s.species, common.holder_first,
+            : star_map::automatic_colour_of(sun_of, s.species, common.holder_first,
                                             space.sun_colours, space.holder_colours, palette)
                   .colour;
     made.colour = colour;
@@ -363,12 +374,13 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
         };
         // The way the ship has come, and its course to the chosen system.
         if (apart(from, ship))
-            p.links.push_back({from, ship, entry(l.track_colour), unit});
+            p.links.push_back({from, ship, entry(l.track_colour), unit, false, true});
         if (apart(ship, to))
             p.links.push_back({ship, to,
                                look && look->course.colour ? render::ink(*look->course.colour)
                                                            : entry(l.course_colour),
-                               look && look->course.width ? *look->course.width : 1.5 * unit});
+                               look && look->course.width ? *look->course.width : 1.5 * unit, false,
+                               true});
         const double half = l.box_half;
         const bool adrift = std::ranges::none_of(
             p.systems, [&](const star_map::system& s) { return !apart(s.at, ship); });
@@ -386,7 +398,10 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
                     {p.systems[i].at, entry(mark.colour), static_cast<double>(mark.ring)});
     star_map::draw_cluster(r, now, p);
     over_cluster();
-    star_map::draw_signs(r, ctx.font, now, p);
+    // (The tide hides neither the way the ship goes nor which sun is where.)
+    if (const int tide = tide_height(overlay.tide); tide > 0)
+        star_map::draw_over(r, now, p, l.view.height - tide, seen_through_tide);
+    star_map::draw_signs(r, ctx.font, now, p, &space_->names);
     // The sign that stops and starts the turning: two bars while it turns, an arrowhead while it
     // stands.
     const auto sign = turning_sign();
