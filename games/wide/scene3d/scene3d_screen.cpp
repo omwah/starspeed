@@ -1451,8 +1451,7 @@ std::vector<const present::mesh_model*> screen::beads_of(int slot) {
                      [&scene, slot](const std::string& id) { return scene.light_of(slot, id); });
 }
 
-std::optional<render::sun_light> screen::sun_of(int eye,
-                                                std::span<const screens::seen_wide> seen) {
+std::optional<render::sun_light> screen::sun_of(int eye, std::span<const screens::seen_wide> seen) {
     const auto level = lighting_level();
     if (level == settings::lights_choice::off)
         return std::nullopt;
