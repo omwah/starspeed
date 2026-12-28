@@ -676,11 +676,13 @@ TEST(StudioData, EveryDataFileOfTheGameAndTheExampleHasItsValuesTold) {
 
 TEST(StudioData, AKindOfParticlesHasAllItsValuesTold) {
     // (Its schema says beside its keys that one of two of them must be given.)
-    const auto fields = studio::data_fields(
-        "content/particles.json",
-        json::parse(slurp(fs::path(STARSPEED_SOURCE_DIR) / small_flight / "content/particles.json")),
-        "wake");
-    for (const char* const key : {"wake/shape", "wake/size", "wake/life", "wake/rate", "wake/burst"})
+    const auto fields =
+        studio::data_fields("content/particles.json",
+                            json::parse(slurp(fs::path(STARSPEED_SOURCE_DIR) / small_flight /
+                                              "content/particles.json")),
+                            "wake");
+    for (const char* const key :
+         {"wake/shape", "wake/size", "wake/life", "wake/rate", "wake/burst"})
         EXPECT_TRUE(std::ranges::any_of(fields, [&](const auto& one) { return one.at == key; }))
             << key;
 }
@@ -1502,4 +1504,203 @@ TEST(StudioShips, EnginesAtTheirLimitsAreShownAsFlown) {
                      "A new game's ship no longer flies by thrust, because thrust_accel is 0."));
     EXPECT_TRUE(says(run(on, "ship.set", {{"values", {{"thrust_accel", 64}}}}),
                      "A new game's ship now flies by thrust. Its thrust as flown is 128."));
+}
+
+// ---- the parts of the ship ----------------------------------------------------------------------
+
+/// What `part.show` says the ship gives with `count` of the part fitted.
+json gives(studio::studio_session& on, const std::string& part, std::size_t count) {
+    const json shown = run(on, "part.show", {{"part", part}});
+    const json& rows = shown["with_so_many_fitted"];
+    if (count >= rows.size()) {
+        ADD_FAILURE() << part << " has no row for " << count;
+        return {};
+    }
+    EXPECT_EQ(rows[count]["fitted"], count);
+    return rows[count]["gives"];
+}
+
+TEST(StudioParts, WhatAPartDoesIsMeasuredByTheGamesOwnRules) {
+    auto on = opened("starspeed_studio_parts_show");
+    const json parts = run(on, "part.list")["parts"];
+    EXPECT_EQ(parts.size(), 18u);
+    const json bell = entry_of(parts, "part", "thrust_bell");
+    EXPECT_EQ(bell["bays"], json::array({"drive"}));
+    EXPECT_EQ(bell["sockets"], 4);
+    EXPECT_EQ(bell["in_new_ship"], 3);
+
+    // 60 ticks of a wait are a second: a fight runs 15 frames a second, and a frame every 4 ticks.
+    EXPECT_EQ(gives(on, "lance_emitter", 0)["seconds_between_shots"], 1);
+    EXPECT_EQ(gives(on, "lance_emitter", 2)["seconds_between_shots"], 0.4);
+    EXPECT_EQ(gives(on, "lance_lens", 3)["gun_damage"], 280);
+    EXPECT_EQ(gives(on, "fore_screen", 2), (json{{"percent_turned_aside_ahead", 50}}));
+    EXPECT_EQ(gives(on, "fore_screen", 3)["percent_turned_aside_ahead"], 90);
+    EXPECT_EQ(gives(on, "spin_coil", 0)["fuel_for_a_whole_leg"], nullptr); // (it cannot go)
+    EXPECT_EQ(gives(on, "spin_coil", 3)["fuel_for_a_whole_leg"], 40);
+    EXPECT_EQ(gives(on, "range_eye", 1)["radar_percent"], 150);
+    EXPECT_EQ(gives(on, "gun_mind", 1)["turret_fires_by_itself"], true);
+
+    // Its values are those its results are worked out from, by the pack's own names.
+    const auto names = [&](const char* part, const char* group) {
+        std::vector<std::string> out;
+        const json shown = run(on, "part.show", {{"part", part}});
+        const json values = shown["values"].value(group, json::object());
+        for (const auto& [name, value] : values.items())
+            out.push_back(name);
+        return out;
+    };
+    using list = std::vector<std::string>;
+    EXPECT_EQ(names("cell_stack", "parts"), list{"power_per_cell"});
+    EXPECT_EQ(names("lance_lens", "parts"), (list{"full_lens_damage", "full_lenses"}));
+    EXPECT_EQ(names("lance_emitter", "parts"),
+              (list{"delay_per_emitter", "gun_delay", "most_emitters"}));
+    EXPECT_EQ(names("star_compass", "parts"), list{});
+    EXPECT_EQ(names("thrust_bell", "extra parts"),
+              (list{"extra_drive_above", "extra_drive_percent"}));
+    const json mind = run(on, "part.show", {{"part", "Gunner"}});
+    EXPECT_EQ(mind["part"], "gun_mind");
+    EXPECT_EQ(mind["values"]["gunner"]["gunner_reach"]["comes_to"], "250 metres");
+    EXPECT_EQ(mind["values"]["gunner"]["gunner_settle_frames"]["comes_to"], "1 second");
+    const json buoy = run(on, "part.show", {{"part", "hail_buoy"}});
+    EXPECT_EQ(buoy["jobs"], json::array({"is_the_probe"}));
+    EXPECT_TRUE(buoy["with_so_many_fitted"].empty());
+}
+
+TEST(StudioParts, AChangedValueIsOneValueOfTheFileAndSaysWhatItDoes) {
+    auto on = opened("starspeed_studio_parts_set");
+    EXPECT_EQ(there_and_back(on, "part.set",
+                             {{"part", "cell_stack"}, {"values", {{"power_per_cell", 40}}}},
+                             {"rules/ship.json"}),
+              1);
+    const json faster =
+        run(on, "part.set", {{"part", "cell_stack"}, {"values", {{"power_per_cell", 40}}}});
+    EXPECT_TRUE(
+        says(faster, "is now 200. It was 180. That is 15.6 metres a second, and was 14.1."));
+    EXPECT_TRUE(says(faster, "Games already begun take the change too."));
+    EXPECT_TRUE(says(faster, "The words the player reads of Cell stack are not changed with it."));
+    const json hold = run(on, "part.set", {{"part", "maul"}, {"values", {{"loose", 3}}}});
+    EXPECT_EQ(hold["changes"][0]["file"], "content/starting_goods.json");
+    EXPECT_TRUE(says(hold, "The change reaches new games only."));
+    // A stock that may be left out goes with a null.
+    run(on, "part.set", {{"part", "cell_stack"}, {"values", {{"spares", 2}}}});
+    const json none =
+        run(on, "part.set", {{"part", "cell_stack"}, {"values", {{"spares", nullptr}}}});
+    EXPECT_EQ(none["changes"][0]["now"], nullptr);
+}
+
+TEST(StudioParts, WhichSocketsTakeAPartIsChangedAndABayOfEqualSocketsIsSplit) {
+    auto on = opened("starspeed_studio_parts_sockets");
+    run(on, "part.sockets", {{"part", "range_eye"}, {"bay", "eyes"}, {"sockets", {1, 3}}});
+    run(on, "ship.fit", {{"bay", "eyes"}, {"parts", {"range_eye", nullptr, "range_eye", nullptr}}});
+    EXPECT_EQ(run(on, "part.show", {{"part", "range_eye"}})["in_new_ship"], 2);
+    const json away =
+        run(on, "part.sockets", {{"part", "range_eye"}, {"bay", "eyes"}, {"sockets", {1}}});
+    EXPECT_TRUE(says(away, "Socket 3 of the bay eyes is now empty in a new game's ship"));
+    EXPECT_EQ(run(on, "part.show", {{"part", "range_eye"}})["in_new_ship"], 1);
+    EXPECT_TRUE(has(
+        refused(on, "part.sockets", {{"part", "cell_stack"}, {"bay", "power"}, {"sockets", {1}}}),
+        "Socket 2 of the bay power takes only cell_stack"));
+    EXPECT_TRUE(has(
+        refused(on, "part.sockets", {{"part", "cell_stack"}, {"bay", "power"}, {"sockets", {9}}}),
+        "The bay power has the sockets 1 to 4, and not 9."));
+
+    // Four sockets written as one become two and two; its saved games are asked about.
+    auto small = opened("starspeed_studio_parts_split", small_flight);
+    json args{{"part", "eye"}, {"bay", "cells"}, {"sockets", {1, 2}}};
+    EXPECT_TRUE(has(refused(small, "part.sockets", args), "will no longer load"));
+    args["breaks_saves"] = true;
+    const json split = run(small, "part.sockets", args);
+    EXPECT_FALSE(says(split, "Games already begun take the change too."));
+    const json now =
+        run(small, "data.get", {{"file", "rules/ship.json"}, {"at", "bays/0/sockets"}})["value"];
+    EXPECT_EQ(now, (json::array({{{"takes", {"cell", "eye"}}, {"repeat", 2}},
+                                 {{"takes", {"cell"}}, {"repeat", 2}}})));
+    EXPECT_EQ(run(small, "part.show", {{"part", "eye"}})["fits_sockets"], 4);
+}
+
+TEST(StudioParts, WhatMoreOfAPartAddsIsGivenToAnotherAndTakenAway) {
+    auto on = opened("starspeed_studio_parts_bonus");
+    const json turned =
+        run(on, "part.bonus", {{"adds_to", "turn"}, {"part", "thrust_bell"}, {"above", 2}});
+    EXPECT_TRUE(
+        says(turned, "spin_coil no longer adds to the turn rate, because only one part can."));
+    EXPECT_EQ(gives(on, "thrust_bell", 3)["degrees_a_second"], 51.7);
+    EXPECT_FALSE(gives(on, "spin_coil", 3).contains("degrees_a_second"));
+    run(on, "part.bonus", {{"adds_to", "turn"}});
+    EXPECT_FALSE(gives(on, "thrust_bell", 3).contains("degrees_a_second"));
+    EXPECT_TRUE(has(refused(on, "part.bonus", {{"adds_to", "turn"}}), "nothing to take away"));
+    EXPECT_TRUE(has(refused(on, "part.bonus", {{"adds_to", "speed"}, {"part", "spin_coil"}}),
+                    "They can add to: gun_rate"));
+    EXPECT_TRUE(has(refused(on, "part.bonus", {{"adds_to", "turn"}, {"part", "maul"}}),
+                    "No socket of the ship takes maul"));
+}
+
+TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
+    auto on = opened("starspeed_studio_parts_rename");
+    const json renamed = run(on, "part.rename", {{"part", "lance_lens"}, {"name", "Lance glass"}});
+    EXPECT_EQ(renamed["changed"], json::array({"rules/items.json", "words/screens.json"}));
+    EXPECT_TRUE(says(renamed, "still find the part as lance_lens"));
+    EXPECT_TRUE(says(renamed, "The word for several of them is still Lance lenses."));
+    bool about = false;
+    for (const auto& one : renamed["still_say"])
+        about = about || one["text"] == "Lance lens: makes the lance hit harder.";
+    EXPECT_TRUE(about) << renamed["still_say"].dump(1);
+    EXPECT_EQ(run(on, "part.show", {{"part", "Lance glass"}})["part"], "lance_lens");
+    EXPECT_TRUE(has(refused(on, "part.rename", {{"part", "lance_lens"}, {"name", "range eye"}}),
+                    "The pack has an item called Range eye already."));
+}
+
+TEST(StudioParts, APartIsAddedLikeAnotherAndRemovedWithAllItHas) {
+    auto on = opened("starspeed_studio_parts_add", small_flight);
+    const auto was = slurp(on.pack.dir() / "rules/ship.json");
+    const json added =
+        run(on, "part.add", {{"name", "Deep eye"}, {"like", "cell"}, {"breaks_saves", true}});
+    EXPECT_TRUE(says(added, "Deep eye goes in the sockets that take Power cell"));
+    const json deep = run(on, "part.show", {{"part", "deep_eye"}});
+    EXPECT_EQ(deep["fits_sockets"], 4);
+    EXPECT_EQ(deep["prices"][0]["sells"], 6);
+    run(on, "ship.fit", {{"bay", "cells"}, {"parts", {"deep_eye", "cell", "cell", nullptr}}});
+    run(on, "part.set", {{"part", "deep_eye"}, {"values", {{"spares", 2}, {"loose", 1}}}});
+    run(on, "part.bonus", {{"adds_to", "drive"}, {"part", "deep_eye"}, {"above", 0}});
+    const json found = run(on, "part.mentions", {{"part", "deep_eye"}});
+    EXPECT_EQ(found["can_be_removed"], true) << found.dump(1);
+    run(on, "part.remove", {{"part", "deep_eye"}, {"breaks_saves", true}});
+    for (const char* const file :
+         {"rules/items.json", "rules/ship.json", "prices.json", "content/starting_goods.json"})
+        EXPECT_FALSE(has(run(on, "data.get", {{"file", file}, {"at", ""}}).dump(), "deep_eye"))
+            << file;
+    run(on, "ship.fit", {{"bay", "cells"}, {"parts", {"cell", "cell", "cell", nullptr}}});
+    run(on, "save");
+    EXPECT_EQ(slurp(on.pack.dir() / "rules/ship.json"), was);
+}
+
+TEST(StudioParts, WhatHoldsAPartInThePackIsSaid) {
+    auto small = opened("starspeed_studio_parts_held", small_flight);
+    EXPECT_TRUE(has(refused(small, "part.remove", {{"part", "eye"}}),
+                    "layouts/engine_room.json has a column of spares for each part"));
+    // A script that asks for it is a mention, and a person may say that it is none.
+    run(small, "part.add", {{"name", "Odd thing"}});
+    const auto script = small.pack.dir() / "scripts/odd.lua";
+    run(small, "save");
+    spill(script, "-- odd_thing in a comment\nreturn { count = 'have.odd_thing' }\n");
+    auto again = studio::project::open(small.pack.dir(),
+                                       starspeed::test_files::temp_root() / "parts_held_state");
+    ASSERT_TRUE(again);
+    studio::studio_session on{std::move(*again), STARSPEED_LAUNCHER, "test"};
+    const json found = run(on, "part.mentions", {{"part", "odd_thing"}});
+    ASSERT_EQ(found["found_by"].size(), 1u) << found.dump(1);
+    EXPECT_EQ(found["found_by"][0]["line"], 2);
+    EXPECT_EQ(found["needs_mentions_checked"], true);
+    EXPECT_TRUE(has(refused(on, "part.remove", {{"part", "odd_thing"}, {"breaks_saves", true}}),
+                    "scripts/odd.lua line 2"));
+    run(on, "part.remove",
+        {{"part", "odd_thing"}, {"mentions_checked", true}, {"breaks_saves", true}});
+
+    auto ebb = opened("starspeed_studio_parts_ebb");
+    EXPECT_TRUE(has(refused(ebb, "part.add", {{"name", "Deep eye"}}),
+                    "layouts/trade.json has a picture and words for each part"));
+    EXPECT_TRUE(has(refused(ebb, "part.show", {{"part", "warp"}}), "Its parts are: spin_coil"));
+    auto trade = opened("starspeed_studio_parts_none", "packs/examples/small-trade");
+    EXPECT_TRUE(has(refused(trade, "part.list", json::object()),
+                    "the original games', which the program holds"));
 }

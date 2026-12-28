@@ -133,8 +133,7 @@ bool is_set_file(std::string_view path) {
 
 bool is_encounter_file(std::string_view path) {
     constexpr std::string_view folder = "encounters/";
-    return path.starts_with(folder) && path.ends_with(".json") &&
-           path.size() > folder.size() + 5 &&
+    return path.starts_with(folder) && path.ends_with(".json") && path.size() > folder.size() + 5 &&
            path.find('/', folder.size()) == std::string_view::npos;
 }
 
@@ -182,7 +181,7 @@ core::result<void> judge(const file_change& change) {
         return {};
     }
     if (change.before && is_system_words_file(path, *change.before)) {
-        // (The second copy of the systems' lines: only the list of them is changed.)
+        // (The second copy of the systems' lines and of the items' names: only those change.)
         auto was = parse_json(*change.before), is = parse_json(*change.after);
         if (!was || !is || !is->is_object() || !is->contains("systems"))
             return refuse("it cannot be read");
@@ -192,8 +191,22 @@ core::result<void> judge(const file_change& change) {
             return refuse("its list of the systems' lines must keep the texts it has");
         was->erase("systems");
         is->erase("systems");
+        // (What its pages call each item, which part.rename changes: the words alone.)
+        const json::json_pointer names("/names/items");
+        if (was->contains(names) && is->contains(names)) {
+            auto &old = was->at(names), &now = is->at(names);
+            const auto alike = [](const json& a, const json& b) {
+                return a.type() == b.type() && a.size() == b.size();
+            };
+            if (!alike(old, now))
+                return refuse("its names of the items must stay a word for each");
+            for (const auto& [id, word] : old.items())
+                if (!now.is_object() || !now.contains(id) || !alike(word, now[id]))
+                    return refuse("its names of the items must stay a word for each");
+            old = now;
+        }
         if (*was != *is)
-            return refuse("the studio changes only the systems' lines in it");
+            return refuse("the studio changes only the systems' lines and the items' names in it");
         return {};
     }
     if (talk::is_talk_file(path)) {

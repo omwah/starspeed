@@ -2,6 +2,7 @@
 // What the commands of ships tell, worked out from a game already read: for the commands, and for
 // a window that shows several of them after one reading.
 
+#include "games/common/combat/ship_model.h"
 #include "studio/core/fight_values.h"
 
 #include <optional>
@@ -18,6 +19,14 @@ struct grouped_value {
 
 // ---- ship_commands.cpp -------------------------------------------------------------------------
 
+/// A new game's ship, answering by the game's own rules; none where the game has the original
+/// games' ship.
+std::optional<games::combat::declared_ship_model> new_ship(const held_game& game);
+/// What the parts of `ship` come to, by the game's own arithmetic.
+nlohmann::ordered_json ship_comes_to(const held_game& game,
+                                     const games::combat::declared_ship_model& ship);
+/// Says what the parts of a new game's ship now come to, where that is another thing than before.
+void say_results(data_edit& to, const held_game& before, const held_game& after);
 /// The answer of `ship.show`; refused where the ship is the original games'.
 core::result<nlohmann::ordered_json> player_ship_shown(const held_game& game);
 /// The answer of `craft.show`; refused likewise.

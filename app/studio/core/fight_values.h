@@ -34,6 +34,10 @@ struct named_value {
 /// give it; none where the file can have no such value.
 std::optional<data_field> field_of(const held_game& game, const named_value& value);
 
+/// The number a value has in a fight, at the pace of the fights, where it is another than in the
+/// file (none: it is the same, or no number of a fight).
+std::optional<int> number_as_flown(const held_game& game, const named_value& value);
+
 /// The value as an answer shows it: what it is, what it means, what it may be, its file and place.
 nlohmann::ordered_json value_shown(const held_game& game, const named_value& value);
 

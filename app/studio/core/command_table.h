@@ -64,6 +64,12 @@ void add_people_commands(std::vector<command>& all);
 /// Adds the commands of the player's ship and of the craft it launches (ship_commands.cpp).
 void add_ship_commands(std::vector<command>& all);
 
+/// Adds the commands of what the parts of a ship do (part_commands.cpp).
+void add_part_commands(std::vector<command>& all);
+
+/// Adds the commands that add, rename and remove parts (part_list_commands.cpp).
+void add_part_list_commands(std::vector<command>& all);
+
 /// Adds the commands of the ships of other peoples and of their fleets (fleet_commands.cpp).
 void add_fleet_commands(std::vector<command>& all);
 

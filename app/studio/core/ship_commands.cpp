@@ -11,6 +11,7 @@
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/value_units.h"
 
 #include <algorithm>
 #include <optional>
@@ -86,7 +87,12 @@ const std::vector<value_group>& groups() {
          world_file,
          {"wingman_range", "wingman_guard", "wingman_fire_range", "wingman_clear", "wingman_speed",
           "wingman_turn", "wingman_error", "wingman_error_frames", "wingman_settle_frames",
-          "wingman_fire_within", "wingman_lead", "wingman_wait_frames"}}};
+          "wingman_fire_within", "wingman_lead", "wingman_wait_frames"}},
+        {"wingman holds ship",
+         world_file,
+         {"wingman_tug_look", "wingman_tug_room", "wingman_tug_react", "wingman_tug_turn",
+          "wingman_tug_error", "wingman_tug_speed", "wingman_tug_home", "wingman_tug_near",
+          "wingman_tug_weave_frames", "wingman_tug_loop"}}};
     return all;
 }
 
@@ -126,47 +132,10 @@ std::vector<grouped_value> all_values(const held_game& game) {
     return out;
 }
 
-/// A new game's ship, answering by the game's own rules; none where the game has the original
-/// games' ship.
-std::optional<games::combat::declared_ship_model> new_ship(const held_game& game) {
-    const auto& layout = game.data().ship_layout;
-    auto& services = game.host->services();
-    if (!layout || !services.has<games::hooks::ship_rules>())
-        return std::nullopt;
-    return games::combat::declared_ship_model(
-        layout, *ext::service_ref<games::hooks::ship_rules>(services));
-}
-
-/// What the parts of a new game's ship come to, by the game's own arithmetic.
+/// What the parts of a new game's ship come to.
 json comes_to(const held_game& game) {
     const auto ship = new_ship(game);
-    if (!ship)
-        return json::object();
-    const auto fight = flown(game);
-    const int power = ship->power_capacity(), drive = ship->drive_percent();
-    const int top =
-        games::combat::engines_top_speed(power, fight.world.player_speed_percent, drive);
-    json out{{"power", power}, {"top_speed", top}};
-    if (fight.world.thrust_accel > 0)
-        out["thrust"] = games::combat::engines_thrust(fight.world, top, drive);
-    out["turn_rate"] = std::min(static_cast<long long>(fight.numbers.player_turn_rate) *
-                                    ship->turn_percent() / 100,
-                                0xFFFFLL);
-    out["gun_damage"] = ship->main_gun_damage();
-    out["gun_wait_ticks"] = ship->main_gun_delay();
-    out["shield_front"] = ship->shield_front();
-    out["shield_back"] = ship->shield_back();
-    out["shield_front_extra_percent"] = ship->shield_front_extra();
-    out["shield_back_extra_percent"] = ship->shield_back_extra();
-    out["radar_percent"] = ship->radar_reach();
-    out["drive_parts_working"] = ship->drive_working();
-    for (const auto& [number, cluster] : game.clusters)
-        if (const auto* const table = game.data().encounters_of(number)) {
-            if (const auto fuel = ship->fuel_for(table->leg_length))
-                out["fuel_for_a_whole_leg"] = *fuel;
-            break;
-        }
-    return out;
+    return ship ? ship_comes_to(game, *ship) : json::object();
 }
 
 /// What a value of `comes_to` is called in a sentence.
@@ -188,23 +157,6 @@ std::string words_of_result(const std::string& name) {
     const auto found =
         std::ranges::find(words, name, &std::pair<std::string_view, std::string_view>::first);
     return std::string(found == words.end() ? std::string_view(name) : found->second);
-}
-
-/// Says what the parts now come to, where that is another thing than before.
-void say_results(data_edit& to, const held_game& before, const held_game& after) {
-    const auto was = comes_to(before), is = comes_to(after);
-    for (const auto& [name, now] : is.items())
-        if (was.contains(name) && was[name] != now)
-            to.say("The " + words_of_result(name) + " of a new game's ship is now " +
-                   one_line(now) + ". It was " + one_line(was[name]) + ".");
-    // (Told only where the ship flies by thrust.)
-    if (was.contains("thrust") && !is.contains("thrust"))
-        to.say("A new game's ship no longer flies by thrust, because thrust_accel is 0. It flies "
-               "where its nose points, at the speed that is set. Its thrust as flown was " +
-               one_line(was["thrust"]) + ".");
-    else if (is.contains("thrust") && !was.contains("thrust"))
-        to.say("A new game's ship now flies by thrust. Its thrust as flown is " +
-               one_line(is["thrust"]) + ".");
 }
 
 json shown_bays(const held_game& game) {
@@ -466,6 +418,74 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
 }
 
 } // namespace
+
+std::optional<games::combat::declared_ship_model> new_ship(const held_game& game) {
+    const auto& layout = game.data().ship_layout;
+    auto& services = game.host->services();
+    if (!layout || !services.has<games::hooks::ship_rules>())
+        return std::nullopt;
+    return games::combat::declared_ship_model(
+        layout, *ext::service_ref<games::hooks::ship_rules>(services));
+}
+
+json ship_comes_to(const held_game& game, const games::combat::declared_ship_model& ship) {
+    const auto fight = flown(game);
+    const int power = ship.power_capacity(), drive = ship.drive_percent();
+    const int top =
+        games::combat::engines_top_speed(power, fight.world.player_speed_percent, drive);
+    json out{{"power", power}, {"top_speed", top}};
+    if (fight.world.thrust_accel > 0)
+        out["thrust"] = games::combat::engines_thrust(fight.world, top, drive);
+    out["turn_rate"] =
+        std::min(static_cast<long long>(fight.numbers.player_turn_rate) * ship.turn_percent() / 100,
+                 0xFFFFLL);
+    out["gun_damage"] = ship.main_gun_damage();
+    out["gun_wait_ticks"] = ship.main_gun_delay();
+    out["shield_front"] = ship.shield_front();
+    out["shield_back"] = ship.shield_back();
+    out["shield_front_extra_percent"] = ship.shield_front_extra();
+    out["shield_back_extra_percent"] = ship.shield_back_extra();
+    out["radar_percent"] = ship.radar_reach();
+    out["drive_parts_working"] = ship.drive_working();
+    for (const auto& [number, cluster] : game.clusters)
+        if (const auto* const table = game.data().encounters_of(number)) {
+            if (const auto fuel = ship.fuel_for(table->leg_length))
+                out["fuel_for_a_whole_leg"] = *fuel;
+            break;
+        }
+    return out;
+}
+
+void say_results(data_edit& to, const held_game& before, const held_game& after) {
+    const auto was = comes_to(before), is = comes_to(after);
+    // (What a player knows it by, where the game's own unit is another.)
+    const auto known = [](const std::string& name, const json& value) {
+        const std::string unit = name == "top_speed"        ? "speed"
+                                 : name == "turn_rate"      ? "turn_rate"
+                                 : name == "gun_wait_ticks" ? "ticks"
+                                                            : "";
+        return in_known_units(unit, value.get<double>());
+    };
+    for (const auto& [name, now] : is.items()) {
+        if (!was.contains(name) || was[name] == now)
+            continue;
+        std::string words = "The " + words_of_result(name) + " of a new game's ship is now " +
+                            one_line(now) + ". It was " + one_line(was[name]) + ".";
+        if (const auto here = known(name, now), before_it = known(name, was[name]);
+            here && before_it)
+            words += " That is " + known_words(*here) + ", and was " +
+                     whole_or_not(before_it->amount).dump() + ".";
+        to.say(words);
+    }
+    // (Told only where the ship flies by thrust.)
+    if (was.contains("thrust") && !is.contains("thrust"))
+        to.say("A new game's ship no longer flies by thrust, because thrust_accel is 0. It flies "
+               "where its nose points, at the speed that is set. Its thrust as flown was " +
+               one_line(was["thrust"]) + ".");
+    else if (is.contains("thrust") && !was.contains("thrust"))
+        to.say("A new game's ship now flies by thrust. Its thrust as flown is " +
+               one_line(is["thrust"]) + ".");
+}
 
 result player_ship_shown(const held_game& game) {
     return ship_told(game);

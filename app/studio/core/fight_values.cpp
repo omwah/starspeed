@@ -118,6 +118,17 @@ std::optional<data_field> field_of(const held_game& game, const named_value& val
     return field;
 }
 
+std::optional<int> number_as_flown(const held_game& game, const named_value& value) {
+    const auto flies = [&]() -> std::optional<int> {
+        if (value.file == "rules/fight.json")
+            return number_of(flown(game).numbers, games::combat::fight_number_fields(), value.at);
+        if (value.file == "rules/fight_world.json")
+            return number_of(flown(game).world, games::combat::fight_world_fields(), value.at);
+        return std::nullopt;
+    }();
+    return flies == number_in_game(game, value) ? std::nullopt : flies;
+}
+
 json value_shown(const held_game& game, const named_value& value) {
     json out;
     if (const auto field = field_of(game, value)) {

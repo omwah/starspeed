@@ -203,7 +203,7 @@ void data_edit::say_who_gets_it(const held_game& before) {
                    one.file == "rules/numbers.json" ||
                    (one.file == "rules/ship.json" &&
                     (starts("numbers") || starts("hull") || starts("hit_table") ||
-                     starts("above_count"))) ||
+                     starts("above_count") || starts("roles"))) ||
                    (one.file == "content/screen_words.json" && !adds)) {
             say("Games already begun take the change too.");
         }
@@ -274,8 +274,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
                           " An AI agent must "
                           "ask the person whose pack it is first.");
         say("Games saved before this change no longer load.");
+    } else {
+        // (Those that no longer load take nothing.)
+        say_who_gets_it(before);
     }
-    say_who_gets_it(before);
     if (more)
         more(*this, *after);
     for (const auto& one : changes_)

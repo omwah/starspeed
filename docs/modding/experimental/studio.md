@@ -63,6 +63,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
+| `part.list`, `part.show`, `part.set` and the others | what the [parts of the player's ship](#the-parts-of-the-ship) do |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
@@ -347,6 +348,52 @@ has it, with `there` false. `comes_to` gives speeds at the [pace of the fights](
 `player_speed_percent` and the ship's power do.
 
 A change of `ship.fit` reaches new games only, as does `starting_pods`. The others reach games already begun too.
+
+## The parts of the ship
+
+A part is an item of `rules/items.json` whose `kind` is `fitted`. Which sockets take it, what a new game's ship has of it
+and what it adds lie in `rules/ship.json`. A pack without that file has the original games' ship, whose parts the studio
+does not change.
+
+```
+starspeed-studio my-pack part.list
+starspeed-studio my-pack part.show part=cell_stack
+starspeed-studio my-pack part.set part=cell_stack 'values={"power_per_cell": 40}'
+starspeed-studio my-pack part.sockets part=range_eye bay=eyes sockets=[1,2]
+starspeed-studio my-pack part.bonus adds_to=turn part=spin_coil above=3 percent=20
+starspeed-studio my-pack part.add name="Deep eye" like=eye
+```
+
+| Command | What it does |
+|---|---|
+| `part.list` | every part, the bays whose sockets take it, and how many a new game's ship has fitted |
+| `part.show part=` | what the part does, its sockets, who uses and trades it, and its values |
+| `part.set part= values=` | changes values of the part |
+| `part.sockets part= bay= sockets=` | says which sockets of a bay take the part, by their numbers from 1 |
+| `part.bonus adds_to= part= above= percent=` | says which part adds something where more of it is fitted than a count (`above_count`); without `part`, none does |
+| `part.add name= like=` | adds a part, with the sockets and prices of another where `like` names one |
+| `part.rename part= name=` | changes the name the player reads |
+| `part.mentions part=` | every place in the pack that mentions the part, and whether it can be removed |
+| `part.remove part=` | removes it with its prices, its stores and its place in the sockets |
+
+- What a part does is not written in a file: the game's rules work it out. `part.show` measures it. It gives a new game's
+  ship none of the part, one, two and so on, with the other parts as they are, and tells what the ship then does in a
+  fight: metres a second, degrees a second, seconds between shots, the percent of hits turned aside. A result that the
+  part does not change is left out.
+- The values listed for a part are the numbers of `rules/ship.json` that change its results, what it adds above a count,
+  its stores, and the values of a job it has: the turret, the part that fires the turret or flies the craft, the probe,
+  the plating. How the rules use them is in code, so a rule that reads no number has none to change.
+- What a new game's ship has fitted, its spares and the loose things reach new games only. The other values, the sockets
+  and the names reach games already begun too.
+- A socket must take at least one part. Where a socket no longer takes what a new game's ship had in it, it is left empty.
+- A new part does what the game's rules make of it. The program's own rules count the working parts of a bay, whatever they
+  are. Rules that count a part by its id do not know a new one.
+- `part.rename` leaves the id, by which files and scripts find the part. It lists the words that still say the old name.
+- `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
+  mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
+  one, so a script that gives an item by its number has to be changed.
+- The studio changes no layouts. A pack with `layouts/trade.json`, which has a picture and words for each item, can have
+  no parts added or removed here, and a part with a column of spares in `layouts/engine_room.json` cannot be removed.
 
 ## Other ships and their fleets
 
@@ -710,10 +757,11 @@ starspeed-studio [options] my-pack window room=NAME [select=ID]
 starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 starspeed-studio [options] my-pack window system=NAME
 starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
+starspeed-studio [options] my-pack window part=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems and ships, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships and parts, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
@@ -858,6 +906,18 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
 - A change after which saved games would no longer load is asked about before it is made.
 
+**Parts** (at the top) has [the parts of your ship](#the-parts-of-the-ship), bay by bay, and below them what no socket takes.
+Choose one in the list or with the up and down arrow keys.
+
+- **What it does** has a row for each number of the part fitted and a column for each thing that changes. The row of a new
+  game's ship is marked. Below, tick what more of the part than usual adds to.
+- **Sockets** has a box for each socket: tick it and the socket takes the part. Beside it is what a new game's ship has there.
+- The inspector has the name, the values with their units, the ships that use the part, and its prices, which are changed in
+  the Systems workspace. A value that reaches new games only says so.
+- **A new part**, under the list: type a name, choose a part whose sockets and prices it gets, and press Enter.
+- **See what mentions it**, at the end of the inspector, lists every place in the pack that mentions the part, and has the
+  button that removes it.
+
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
@@ -883,7 +943,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
 `encounter=NAME [select=ship:N]` the Encounter workspace, with
-`system=NAME` the Systems workspace, and with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace.
+`system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace, and
+with `part=NAME` the Parts workspace.
 
 ### Words
 
