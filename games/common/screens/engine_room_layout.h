@@ -81,8 +81,14 @@ struct engine_room_layout {
         bool only_one = false; ///< shown only while the fitting is of kind 1
         int flash = -1;        ///< the place that can be lit up there (-1: none)
         std::array<int, 3> lists{-1, -1, -1}; ///< the frame lists: one, or one for each kind
-        int fixed = 0;                        ///< the picture of a `fixed` place (first sheet)
-        std::optional<line> rule;             ///< a line drawn after the place
+        /// Whose the pictures of a `kinds` place are, one part for each of its `lists`, by their
+        /// ids (empty: they go by the order the socket takes its parts in). A part is then drawn
+        /// with its own pictures whatever the order, also in a socket where another place names
+        /// it; `empty` and `empty_about` are of the first part named.
+        std::vector<std::string> parts = {};
+        std::vector<int> part_columns = {}; ///< their columns (`take_items` finds them)
+        int fixed = 0;                      ///< the picture of a `fixed` place (first sheet)
+        std::optional<line> rule;           ///< a line drawn after the place
         /// The socket's outline: a picture of the second sheet drawn at `outline_at` whatever is
         /// fitted there or not, under every place's fitting (-1: none, as in a record without
         /// them). A game gives the sockets of one kind of part one outline, in a colour of its
@@ -118,7 +124,8 @@ struct engine_room_layout {
         std::vector<std::optional<cell>> cells = std::vector<std::optional<cell>>(spare_rows);
         std::vector<tier> tiers;
         bool follows_row = false;
-        std::string about; ///< what the part is and does, shown by `tip` while it is pointed at
+        std::string about;  ///< what the part is and does, shown by `tip` while it is pointed at
+        bool plain = false; ///< its cell was given the plain picture (see `unpictured_parts`)
         friend bool operator==(const spare_column&, const spare_column&) = default;
     };
     /// Where a fitting of a group is picked: its box, its slot and the column of spares it takes
@@ -162,6 +169,9 @@ struct engine_room_layout {
         /// ship of the game's own shape: the names of those others (by their columns) are put in
         /// place of "{}", with ", " between two (empty: nothing is written).
         std::string also_takes;
+        /// Said of an empty socket that takes none of the parts the places have words for, in
+        /// place of "{}" the names of those it takes (empty: only `empty_about` is said).
+        std::string takes = {};
         friend bool operator==(const tip_text&, const tip_text&) = default;
     };
     /// A keepsake: an item the ship holds that is no part of it (a loan, a token) shown in the room
@@ -177,6 +187,7 @@ struct engine_room_layout {
         std::string glyph; ///< "plain", "chart", "weld", "line" or "ice" (empty: plain)
         std::string name, about;
         bool count = false; ///< the name is followed by how many are held ("Ice x3")
+        bool plain = false; ///< it was given the plain picture (see `unpictured_parts`)
         friend bool operator==(const keepsake&, const keepsake&) = default;
     };
     /// The keepsakes and the colours they are drawn in (palette entries): the box's `frame` and
@@ -190,12 +201,27 @@ struct engine_room_layout {
     /// pictures of the first sheet (`present` false: the record has none, and such a part is not
     /// seen). `fitted` is drawn in the socket of a `kinds` place that has no list for the part
     /// fitted, whatever its place among those the socket takes; `broken` where a hit knocked out
-    /// a part the place has no `broken` of; and in the rack `spare` is given, as the record is
-    /// read, to a column of spares that has a name (`tiers`) but no cell, and to a keepsake with
-    /// neither a picture nor a glyph but "plain".
+    /// a part the place has no `broken` of, and in a place with one picture for whatever is fitted
+    /// they stand for every part but the first the socket takes; and in the rack `spare` is given,
+    /// as the record is read, to a column of spares that has a name (`tiers`) but no cell, and to a
+    /// keepsake with neither a picture nor a glyph but "plain".
+    ///
+    /// The pictures may come in several `outlines`, by name; an item that names one in the game's
+    /// list has that one's in place of these (`take_items`). `bays` are the bays whose sockets
+    /// have an outline's shape, which says only what a part made for them is given first.
     struct unpictured_parts {
+        struct outline {
+            std::string name;
+            int fitted = 0, spare = 0, broken = 0;
+            std::vector<int> bays = {};
+            friend bool operator==(const outline&, const outline&) = default;
+        };
         bool present = false;
         int fitted = 0, spare = 0, broken = 0;
+        std::vector<outline> outlines = {};
+        /// Which of the outlines each of the ship's parts has, in the columns' order (-1, or
+        /// beyond the list: the usual pictures).
+        std::vector<int> outline_of = {};
         friend bool operator==(const unpictured_parts&, const unpictured_parts&) = default;
     };
     /// How many spares a cell holds, written over its bottom right corner in `colour` on `fill`
@@ -317,6 +343,11 @@ struct engine_room_layout {
     /// slot the ship lacks. It does not check which part a pick's column is: a pick from a column
     /// whose part its socket does not take is allowed, and the click is refused.
     std::string fits(const combat::ship_layout& ship) const;
+
+    /// Finds the parts that the board's places name, and gives what has a plain picture the one of
+    /// the outline its item names, where the record has outlines. Returns why it cannot (empty: it
+    /// has): a place names no part of the ship, or an item an outline that is not one of them.
+    std::string take_items(const trade::item_table& items, const combat::ship_layout& ship);
 
     friend bool operator==(const engine_room_layout&, const engine_room_layout&) = default;
 };

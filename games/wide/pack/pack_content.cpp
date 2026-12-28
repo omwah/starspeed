@@ -472,6 +472,9 @@ public:
         if (ship_)
             if (const auto problem = layout->fits(*ship_); !problem.empty())
                 return std::unexpected(bad(path, problem));
+        if (ship_ && table_)
+            if (const auto problem = layout->take_items(*table_, *ship_); !problem.empty())
+                return std::unexpected(bad(path, problem));
         const auto& names = layout->pictures;
         for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b, &names.fans})
             if (!name->empty() && !files_.exists("pictures/" + *name + ".png"))
@@ -701,6 +704,10 @@ public:
         auto page = screens::read_trade_page_record(**text, path, items_);
         if (!page)
             return std::unexpected(page.error());
+        if (table_)
+            if (const auto problem = screens::take_trade_outlines(page->layout, *table_);
+                !problem.empty())
+                return std::unexpected(bad(path, problem));
         trade_.page = supply::trade_page_content{std::move(*page)};
         // (A pack's species trade at the rows its `prices.json` gives, which the campaign lays
         // over this one and extends to the species of the game; this one says only that the page

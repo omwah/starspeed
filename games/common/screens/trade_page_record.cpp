@@ -365,7 +365,7 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
     if (p.contains("blinked_button"))
         l.pieces.blinked_button = r.rect(p.at("blinked_button"), "pieces.blinked_button");
     const auto& items = in.at("items");
-    if (!r.object(items, "items", {"cuts", "pictures"}, {"unpictured"}))
+    if (!r.object(items, "items", {"cuts", "pictures"}, {"unpictured", "outlines"}))
         return;
     l.item_cuts =
         r.list<render::rect>(items.at("cuts"), "items.cuts", 1, 256,
@@ -377,7 +377,20 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
                                  });
     // (The page draws by `pictures` alone: this says which cut a new item is given.)
     if (items.contains("unpictured"))
-        r.number(items.at("unpictured"), "items.unpictured", 0, std::max(last, 0));
+        l.plain_picture =
+            r.number(items.at("unpictured"), "items.unpictured", 0, std::max(last, 0));
+    if (!items.contains("outlines"))
+        return;
+    const auto& outlines = items.at("outlines");
+    if (!items.contains("unpictured") || !outlines.is_object() || outlines.empty() ||
+        outlines.size() > 16) {
+        r.refuse("items.outlines", "must be the cuts of 1 to 16 outlines of the plain picture by "
+                                   "their names, as {\"round\": 5}, in a record with 'unpictured'");
+        return;
+    }
+    for (const auto& [name, cut] : outlines.items())
+        l.plain_outlines.emplace_back(
+            name, r.number(cut, "items.outlines." + name, 0, std::max(last, 0)));
 }
 
 trade_page_layout::list_column read_column(record_reader& r, const json& in,
@@ -825,6 +838,30 @@ core::result<std::vector<trade_extra_button>> read_trade_buttons_record(std::str
     if (r.failed())
         return std::unexpected(r.fault());
     return out;
+}
+
+std::string take_trade_outlines(trade_page_layout& layout, const trade::item_table& items) {
+    const auto& known = layout.plain_outlines;
+    if (known.empty())
+        return {};
+    for (std::size_t i = 0; i < items.size() && i < layout.item_picture.size(); ++i) {
+        const auto& item = items.items()[i];
+        if (item.outline.empty())
+            continue;
+        const auto at =
+            std::ranges::find(known, item.outline, &std::pair<std::string, int>::first);
+        if (at == known.end()) {
+            std::string names;
+            for (const auto& [name, cut] : known)
+                names += (names.empty() ? "" : ", ") + name;
+            return "the item \"" + item.id + "\" has the outline \"" + item.outline +
+                   "\" in rules/items.json, and items.outlines has none of that name. It has: " +
+                   names;
+        }
+        if (layout.item_picture[i] == layout.plain_picture)
+            layout.item_picture[i] = at->second;
+    }
+    return {};
 }
 
 } // namespace starspeed::games::screens

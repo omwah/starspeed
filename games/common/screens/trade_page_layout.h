@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -160,6 +161,10 @@ struct trade_page_layout {
     // The pictures of the items: one for each item of the game's list (the original games' 23).
     std::vector<render::rect> item_cuts; ///< where each picture is cut from the sheet
     std::vector<int> item_picture;       ///< which picture each item has
+    /// The plain picture, that stands for an item without one of its own (-1: the record names
+    /// none), and those of the outlines it comes in, by name (see `take_trade_outlines`).
+    int plain_picture = -1;
+    std::vector<std::pair<std::string, int>> plain_outlines;
 
     // The components page.
     trade_page_place backdrop_at, title, species;

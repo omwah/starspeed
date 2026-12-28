@@ -102,7 +102,8 @@ parts a game's ship has are found by the column: a part with no column has no wo
 
 A socket can take several parts, and its words may be written for the first. With `also_takes`, words with `{}` in them
 (`"It also takes: {}."`), an empty socket that takes more than one part ends with them, the names of its other parts (their
-columns' first tier) in place of the `{}`, with a comma between two. It is for a ship of the game's own shape.
+columns' first tier) in place of the `{}`, with a comma between two. With `takes` (`"This socket takes: {}."`), a socket whose own words are missing because its first part
+has none says this instead of `empty_about`, with the names of all its parts. Both are for a ship of the game's own shape.
 
 ## A part without a picture
 
@@ -120,6 +121,21 @@ game's own shape shows it all the same:
 So a new part needs only its name and words in `columns`: `{"tiers": [{"one": "Tide coil", "many": "Tide coils"}],
 "about": "It turns the tide."}`. A record without `unpictured` shows nothing where such a part is fitted. The Long Ebb has one plain
 sealed module for all of them, drawn by its `tools/unpictured_art.py`.
+
+The plain picture may come in several outlines, so that a part looks right in its socket. `outlines` names them, each with its
+own three pictures:
+
+    "unpictured": {"fitted": 55, "spare": 56, "broken": 68, "outlines": {
+      "round": {"fitted": 54, "spare": 57, "broken": 67, "bays": [0]},
+      "square": {"fitted": 55, "spare": 56, "broken": 68, "bays": [1, 3]}}}
+
+An item says which it has with [`outline`](items.md) in `rules/items.json`; without it, it has the usual three. `bays` (optional)
+are the bays whose sockets have that shape: the studio gives a new part the outline of its sockets by it. The room does not read it.
+
+A `kinds` place shows its `lists` and `broken` by the order in which the socket takes its parts. With `parts`, the ids of the
+parts the lists are of (`"parts": ["spin_coil"]`), it shows them by the part, so that a part put before another in `takes`
+does not change what either looks like. A part no place has a list for is shown with the plain picture. In a place that is `animated` or
+`fixed` a part other than the first is shown with the plain picture too, if the record has one.
 
 ## Keepsakes
 
@@ -225,7 +241,10 @@ of the ship's parts (the game's fitted items, less the currency, which is no par
 has no tiers: one `cells` entry and at most one `tiers` entry for each column). For the original games' room `rows` is 3
 and only 3 is read; for a ship of the game's own shape the reader takes 1 to 3, and the launcher refuses a record whose
 `rows` is not 1. A `pick`'s `column` is the part it fits (its place among the ship's parts), or -1 for the first
-part its socket takes that the hold has; a click for a part the socket does not take, or has none of, is refused. A place's
+part its socket takes that the hold has. A click on an empty socket fits the part of the pick's `column`, or without one
+the part chosen in the [rack](#a-rack); if the hold has none of it, the first other part the socket takes that the hold has
+(but none that another pick of the same socket is for). In a socket just emptied it begins after the
+part taken out, so that clicks go through all that fit. A click where nothing fits is refused. A place's
 `kinds` style shows the list of the part's place among those its socket takes (1 to 3). The record is checked against the
 ship as the game starts: a bay, a socket or a part it names that the ship does not have stops the launcher. The plating is
 not shown, and the places that can be lit up (`flash`) are never lit (the ship has no ramming panels).

@@ -470,7 +470,7 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
     std::vector<trade::item> items;
     for (const auto& one : list) {
         fields_of(one, "an item", {"id", "family", "kind"},
-                  {"name", "currency", "formerly", "added_later"});
+                  {"name", "currency", "formerly", "added_later", "outline"});
         trade::item it;
         const auto text = [&](const char* key, std::size_t longest) {
             const auto& v = one.at(key);
@@ -497,6 +497,14 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
             it.currency = true_or_false(one.at("currency"), "currency");
         if (one.contains("added_later"))
             it.added_later = true_or_false(one.at("added_later"), "added_later");
+        if (one.contains("outline")) {
+            it.outline = text("outline", trade::item_table::longest_id);
+            if (it.outline.empty() || !std::ranges::all_of(it.outline, [](char c) {
+                    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                }))
+                throw std::runtime_error("\"outline\" of an item must be a plain name of small "
+                                         "letters, digits and '_', for example \"round\"");
+        }
         if (one.contains("formerly")) {
             const auto& former = one.at("formerly");
             if (!former.is_array() || former.size() > 4 ||

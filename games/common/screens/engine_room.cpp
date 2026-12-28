@@ -121,6 +121,31 @@ engine_room::engine_room(assets a) : assets_(std::move(a)) {
     }
 }
 
+engine_room::part_pictures engine_room::pictures_of(const engine_room_layout::place& at,
+                                                    int column) const {
+    part_pictures out;
+    if (column < 0)
+        return out;
+    const auto look = [&](const engine_room_layout::place& s) {
+        const auto found = std::ranges::find(s.part_columns, column);
+        if (found == s.part_columns.end())
+            return;
+        const auto i = static_cast<std::size_t>(found - s.part_columns.begin());
+        if (out.list < 0)
+            out.list = s.lists[i];
+        if (out.broken < 0)
+            out.broken = s.broken[i];
+        if (i == 0 && out.empty < 0)
+            out.empty = s.empty;
+        if (i == 0 && out.empty_about.empty())
+            out.empty_about = s.empty_about;
+    };
+    look(at);
+    for (const auto& s : assets_.board)
+        look(s);
+    return out;
+}
+
 void engine_room::draw_hull(render::renderer& r, const animation& an, bool pointed) const {
     const auto& h = assets_.hull;
     const auto v = whole_screen();
@@ -319,17 +344,42 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
         const auto at = static_cast<std::size_t>(an.position[static_cast<std::size_t>(list)]);
         return at < l.frames.size() ? l.frames[at] : -1;
     };
+    // The picture of a part without its own: that of the outline its item names, or the usual one.
+    const auto plain = [&](int column, int engine_room_layout::unpictured_parts::outline::* which,
+                           int usual) {
+        const auto& u = assets_.unpictured;
+        const int outline = column >= 0 && static_cast<std::size_t>(column) < u.outline_of.size()
+                                ? u.outline_of[static_cast<std::size_t>(column)]
+                                : -1;
+        return outline < 0 ? usual : u.outlines[static_cast<std::size_t>(outline)].*which;
+    };
+    using outline = engine_room_layout::unpictured_parts::outline;
     for (const auto& s : assets_.board) {
         const int kind = ship.kind(s.group, s.slot);
         const bool working = ship.working(s.group, s.slot);
         const bool hit = ship.hit(s.group, s.slot);
         const bool present = s.only_one ? kind == 1 : kind != 0;
         if (!present) {
+            const bool by_part = !s.part_columns.empty();
             if (s.flash >= 0 && static_cast<std::size_t>(s.flash) < an.flash.size()) {
                 if (an.flash[static_cast<std::size_t>(s.flash)] != 0)
                     sprite_b(r, assets_.flash_lit, s.at.x, s.at.y);
                 else if (hit)
                     sprite_b(r, assets_.flash_hit, s.at.x, s.at.y);
+            } else if (hit && by_part) {
+                // (The part broken that was lost, or the first the socket takes when that is not
+                // known; a ship does not keep that it was the first.)
+                const auto takes = ship.taken_columns(s.group, s.slot);
+                const auto lost =
+                    static_cast<std::size_t>(std::max(ship.lost_kind(s.group, s.slot), 1) - 1);
+                const int column = lost < takes.size() ? takes[lost] : -1;
+                int wreck = pictures_of(s, column).broken;
+                if (wreck < 0 && assets_.unpictured.present)
+                    wreck = plain(column, &outline::broken, assets_.unpictured.broken);
+                if (wreck >= 0)
+                    sprite_a(r, wreck, s.at.x, s.at.y);
+                else
+                    sprite_b(r, s.ghost, s.at.x, s.at.y);
             } else if (hit && (s.how != engine_room_layout::style::kinds || kind == 0)) {
                 // (The fitting broken, where the record has a picture of it: of the kind that
                 // was lost, or of the first when that is not known or has none of its own.)
@@ -338,17 +388,41 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                     s.broken[static_cast<std::size_t>(lost >= 1 && lost <= 3 ? lost - 1 : 0)];
                 // (A part known to be lost that has no picture is not shown as another part.)
                 if (assets_.unpictured.present && s.how == engine_room_layout::style::kinds &&
-                    (lost > 3 || (lost >= 1 && wreck < 0)))
-                    wreck = assets_.unpictured.broken;
+                    (lost > 3 || (wreck < 0 && (lost >= 1 || s.lists[0] < 0)))) {
+                    const auto takes = ship.taken_columns(s.group, s.slot);
+                    const auto at = static_cast<std::size_t>(std::max(lost, 1) - 1);
+                    wreck = plain(at < takes.size() ? takes[at] : -1, &outline::broken,
+                                  assets_.unpictured.broken);
+                }
                 if (wreck < 0)
                     wreck = s.broken[0];
                 if (wreck >= 0)
                     sprite_a(r, wreck, s.at.x, s.at.y);
                 else
                     sprite_b(r, s.ghost, s.at.x, s.at.y);
+            } else if (!hit && by_part) {
+                for (const int column : ship.taken_columns(s.group, s.slot))
+                    if (const int empty = pictures_of(s, column).empty; empty >= 0) {
+                        sprite_b(r, empty, s.at.x, s.at.y); // (the first that has a faint shape)
+                        break;
+                    }
             } else if (!hit && kind == 0 && s.empty >= 0) {
                 sprite_b(r, s.empty, s.at.x, s.at.y); // (the faint shape of what goes here)
             }
+        } else if (!s.part_columns.empty()) {
+            const int column = ship.part_column(s.group, s.slot);
+            if (const int list = pictures_of(s, column).list; list >= 0)
+                sprite_a(r, frame(list, s.checked && !working), s.at.x, s.at.y);
+            else if (assets_.unpictured.present)
+                sprite_a(r, plain(column, &outline::fitted, assets_.unpictured.fitted), s.at.x,
+                         s.at.y);
+        } else if (kind > 1 && assets_.unpictured.present &&
+                   s.how != engine_room_layout::style::kinds) {
+            // (The one picture of the place is that of the first part its socket takes.)
+            sprite_a(r,
+                     plain(ship.part_column(s.group, s.slot), &outline::fitted,
+                           assets_.unpictured.fitted),
+                     s.at.x, s.at.y);
         } else if (s.how == engine_room_layout::style::fixed) {
             sprite_a(r, s.fixed, s.at.x, s.at.y);
         } else if (s.how == engine_room_layout::style::animated) {
@@ -357,7 +431,10 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
             sprite_a(r, frame(s.lists[static_cast<std::size_t>(kind - 1)], s.checked && !working),
                      s.at.x, s.at.y);
         } else if (assets_.unpictured.present) {
-            sprite_a(r, assets_.unpictured.fitted, s.at.x, s.at.y);
+            sprite_a(r,
+                     plain(ship.part_column(s.group, s.slot), &outline::fitted,
+                           assets_.unpictured.fitted),
+                     s.at.x, s.at.y);
         }
         if (s.rule)
             r.line(v,
@@ -696,23 +773,41 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
         } else {
             what = tip.empty;
             about = tip.empty_about;
-            for (const auto& s : assets_.board)
-                if (s.group == here.group && s.slot == here.slot && !s.empty_about.empty())
-                    about = s.empty_about;
+            // (The words are of the part at `told` among those the socket takes.)
+            std::size_t told = 0;
+            const auto takes = ship.taken_columns(here.group, here.slot);
+            for (const auto& s : assets_.board) {
+                if (s.group != here.group || s.slot != here.slot)
+                    continue;
+                if (s.part_columns.empty()) {
+                    if (!s.empty_about.empty())
+                        about = s.empty_about;
+                    continue;
+                }
+                for (told = 0; told < takes.size(); ++told)
+                    if (const auto& words = pictures_of(s, takes[told]).empty_about;
+                        !words.empty()) {
+                        about = words;
+                        break;
+                    }
+            }
             // (What else it takes: a part added to the game goes where others already do.)
             std::string others;
-            const auto takes = ship.taken_columns(here.group, here.slot);
-            for (std::size_t i = 1; i < takes.size(); ++i) {
-                if (takes[i] < 0 || static_cast<std::size_t>(takes[i]) >= assets_.columns.size())
+            for (std::size_t i = 0; i < takes.size(); ++i) {
+                if (i == told || takes[i] < 0 ||
+                    static_cast<std::size_t>(takes[i]) >= assets_.columns.size())
                     continue;
                 const auto& c = assets_.columns[static_cast<std::size_t>(takes[i])];
                 if (!c.tiers.empty())
                     others += (others.empty() ? "" : ", ") + trimmed(c.tiers.front().one);
             }
-            if (const auto gap = tip.also_takes.find("{}");
-                gap != std::string::npos && !others.empty())
-                about += (about.empty() ? "" : " ") +
-                         std::string(tip.also_takes).replace(gap, 2, others);
+            const bool none_told = told > 0 && told >= takes.size();
+            const auto& words = none_told ? tip.takes : tip.also_takes;
+            if (const auto gap = words.find("{}"); gap != std::string::npos && !others.empty()) {
+                if (none_told)
+                    about.clear();
+                about += (about.empty() ? "" : " ") + std::string(words).replace(gap, 2, others);
+            }
         }
         write(0, bay.empty() ? what : (what.empty() ? bay : bay + tip.joiner + what),
               tip.name_colour);
@@ -864,6 +959,9 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
             if (count >= combat::ship_shape::most_count)
                 return cues::refused;
             count = std::min(count + 1, combat::ship_shape::most_count);
+            an.emptied_group = hit.group;
+            an.emptied_slot = hit.slot;
+            an.gave_back = socket.part;
             socket.part = -1;
             socket.hit = false;
             ship.refresh();
@@ -876,18 +974,37 @@ cues::name engine_room::click(combat::declared_ship& ship, animation& an, int x,
         const int chosen = an.chosen >= 0 && an.chosen < static_cast<int>(ship.layout->parts.size())
                                ? ship.layout->parts[static_cast<std::size_t>(an.chosen)]
                                : -1;
-        if (hit.column >= 0 && hit.column < static_cast<int>(ship.layout->parts.size())) {
-            part = ship.layout->parts[static_cast<std::size_t>(hit.column)];
-            if (std::ranges::find(takes, part) == takes.end()) {
+        // The parts it may be given, in the order they are tried.
+        std::vector<int> tried(takes.begin(), takes.end());
+        if (hit.column >= 0) {
+            const int first = hit.column < static_cast<int>(ship.layout->parts.size())
+                                  ? ship.layout->parts[static_cast<std::size_t>(hit.column)]
+                                  : -1;
+            const auto at = std::ranges::find(tried, first);
+            if (at == tried.end()) {
                 ship.refresh();
                 return cues::refused; // (the socket does not take that part)
             }
-        } else if (hit.column < 0 && chosen >= 0 &&
-                   std::ranges::find(takes, chosen) != takes.end() &&
-                   ship.spares[static_cast<std::size_t>(chosen)] > 0) {
+            std::rotate(tried.begin(), at, at + 1);
+            // (What another place to click of the socket is for is left to that one.)
+            for (const auto& other : assets_.picks[static_cast<std::size_t>(hit.group)])
+                if (other.slot == hit.slot && other.column != hit.column)
+                    std::erase_if(tried, [&](int one) {
+                        return one != first &&
+                               (other.column < 0 ||
+                                (other.column < static_cast<int>(ship.layout->parts.size()) &&
+                                 one ==
+                                     ship.layout->parts[static_cast<std::size_t>(other.column)]));
+                    });
+        }
+        if (an.emptied_group == hit.group && an.emptied_slot == hit.slot)
+            if (const auto at = std::ranges::find(tried, an.gave_back); at != tried.end())
+                std::rotate(tried.begin(), at + 1, tried.end());
+        if (hit.column < 0 && chosen >= 0 && std::ranges::find(takes, chosen) != takes.end() &&
+            ship.spares[static_cast<std::size_t>(chosen)] > 0) {
             part = chosen;
-        } else if (hit.column < 0) {
-            for (const int candidate : takes)
+        } else {
+            for (const int candidate : tried)
                 if (ship.spares[static_cast<std::size_t>(candidate)] > 0) {
                     part = candidate;
                     break;

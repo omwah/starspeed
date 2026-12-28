@@ -72,6 +72,9 @@ public:
         int scroll = 0;
         /// The column of the part chosen in the rack (-1: none).
         int chosen = -1;
+        /// The socket a click emptied last and the part it gave back: the next click there tries
+        /// the parts that the socket takes after that one first (-1: none).
+        int emptied_group = -1, emptied_slot = -1, gave_back = -1;
         /// The column of what mends the hull, which a click on it in the rack chooses, with or
         /// without a rack to choose parts from, and which has to be chosen for a click on the
         /// gauge to mend (-1: the gauge needs nothing chosen).
@@ -149,9 +152,12 @@ public:
     /// to its next row. Returns the sound to make (0: none).
     cues::name click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
     /// A click for a ship of the game's own shape: a socket that holds a part gives it back to the
-    /// spares; an empty one takes the part of its pick's column (when the pick names none, the
-    /// part chosen in the rack if the socket takes it, else the first part it takes that the hold
-    /// has), and refuses one it does not take or has none of (the refusal's sound). In a rack to
+    /// spares; an empty one takes the part chosen in the rack if the pick names no column and the
+    /// socket takes it, else the first the hold has of the part of the pick's column and those the
+    /// socket takes, in their order. In the socket that the last click emptied that order begins
+    /// after the part it gave back, so that clicks go through all that fit there. A socket refuses
+    /// (the refusal's sound) where its pick's column is of a part it does not take, or the hold
+    /// has nothing for it. In a rack to
     /// choose from, a click on a part some socket takes chooses it, and a second click lets it go.
     /// What mends the hull (`animation::mend_column`) is chosen and let go the same way.
     /// A column of spares is turned as before (one row has nothing to turn).
@@ -163,6 +169,13 @@ public:
     std::pair<int, int> flash_slot(int flash) const;
 
 private:
+    /// The pictures and the words a place has for the part of a column: its own, else those of the
+    /// first place of the board that names the part (-1 and empty: none has).
+    struct part_pictures {
+        int list = -1, broken = -1, empty = -1;
+        std::string empty_about;
+    };
+    part_pictures pictures_of(const engine_room_layout::place& at, int column) const;
     void turn_view(const ship_view& ship, animation& a) const;
     /// What stands in the rack now, and the scroll kept within it.
     void fill_rack(const ship_view& ship, animation& a) const;

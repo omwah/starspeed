@@ -521,6 +521,27 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     auto plain = good;
     plain["items"]["unpictured"] = 22;
     EXPECT_TRUE(games::screens::read_trade_page_record(plain.dump(), "layouts/trade.json"));
+    // An item that names an outline of it has that one's cut in place of the usual one.
+    plain["items"]["pictures"][3] = plain["items"]["pictures"][4] = 22;
+    plain["items"]["outlines"] = {{"round", 21}, {"square", 22}};
+    auto outlined = games::screens::read_trade_page_record(plain.dump(), "layouts/trade.json");
+    ASSERT_TRUE(outlined) << outlined.error().message;
+    auto items = games::trade::item_table::original()->items();
+    items[3].outline = items[5].outline = "round";
+    const auto usual = outlined->layout.item_picture;
+    EXPECT_EQ(games::screens::take_trade_outlines(outlined->layout,
+                                                  *games::trade::item_table::make(items)),
+              "");
+    EXPECT_EQ(outlined->layout.item_picture[3], 21);
+    EXPECT_EQ(outlined->layout.item_picture[4], 22);
+    EXPECT_EQ(outlined->layout.item_picture[5], usual[5]);
+    items[3].outline = "star";
+    EXPECT_NE(games::screens::take_trade_outlines(outlined->layout,
+                                                  *games::trade::item_table::make(items))
+                  .find("has none of that name. It has: round, square"),
+              std::string::npos);
+    EXPECT_TRUE(refused([](json& j) { j["items"]["outlines"] = {{"round", 1}}; },
+                        "in a record with 'unpictured'"));
     EXPECT_TRUE(refused([](json& j) { j["items"]["unpictured"] = 23; },
                         "items.unpictured: must be a whole number from 0 to 22"));
     EXPECT_TRUE(refused([](json& j) { j["pictures"]["sheet"] = "../sheet"; },

@@ -2434,6 +2434,17 @@ TEST(engine_room_layout, a_part_without_a_picture_is_drawn_as_the_plain_one) {
     seen = drawn_now();
     EXPECT_FALSE(has(seen, 14));
     EXPECT_TRUE(has(seen, 9));
+    // (Of a first part without pictures too, which a ship does not say was lost.)
+    {
+        auto bare = *read;
+        bare.board[0].lists[0] = bare.board[0].broken[0] = -1;
+        const sc::engine_room other(loaded(bare));
+        socket.lost = -1;
+        auto an = other.start();
+        recording_renderer r;
+        other.draw(r, f.ship, an, -100, -100);
+        EXPECT_TRUE(has(r.seen, 14));
+    }
     // The empty socket names what it takes beside its first part.
     socket.hit = false, socket.lost = -1;
     const auto words =
@@ -2443,8 +2454,68 @@ TEST(engine_room_layout, a_part_without_a_picture_is_drawn_as_the_plain_one) {
         said += d.text + " ";
     EXPECT_NE(said.find("It also takes: part1."), std::string::npos) << said;
 
+    // Of a part that comes in outlines the item's own is drawn.
+    auto outlined = record;
+    outlined["unpictured"]["outlines"] = {
+        {"round", {{"fitted", 5}, {"spare", 6}, {"broken", 7}, {"bays", {0}}}},
+        {"square", {{"fitted", 12}, {"spare", 13}, {"broken", 14}}}};
+    auto with = read_record(outlined);
+    ASSERT_TRUE(with) << with.error().message;
+    std::vector<games::trade::item> items;
+    for (const auto& id : f.ship.layout->item_ids)
+        items.push_back({id, "ship", id, games::trade::item_kind::fitted});
+    items[1].outline = "round";
+    const auto taken = [&] {
+        return with->take_items(*games::trade::item_table::make(items), *f.ship.layout);
+    };
+    EXPECT_EQ(taken(), "");
+    EXPECT_EQ(with->columns[1].cells.front()->picture, 6);
+    const auto shown_by = [&](const layout& l) {
+        const sc::engine_room other(loaded(l));
+        auto an = other.start();
+        recording_renderer r;
+        other.draw(r, f.ship, an, -100, -100);
+        return r.seen;
+    };
+    socket.part = 1;
+    EXPECT_TRUE(has(shown_by(*with), 5));
+    socket.part = -1, socket.hit = true, socket.lost = 1;
+    EXPECT_TRUE(has(shown_by(*with), 7));
+    items[1].outline = "star";
+    EXPECT_NE(taken().find("has none of that name. It has: round, square"), std::string::npos)
+        << taken();
+    items[1].outline.clear();
+    // Where a place names whose its pictures are, the order the socket takes its parts in does not
+    // matter: its first may be one without a picture, and is so broken too where the ship does not
+    // say what was lost.
+    outlined["board"][0]["lists"] = {1};
+    outlined["board"][0]["broken"] = {9};
+    outlined["board"][0]["parts"] = {f.ship.layout->item_ids[1]};
+    with = read_record(outlined);
+    ASSERT_TRUE(with) << with.error().message;
+    EXPECT_EQ(taken(), "");
+    socket.lost = -1;
+    seen = shown_by(*with);
+    EXPECT_TRUE(has(seen, 14));
+    EXPECT_FALSE(has(seen, 9));
+    socket.lost = 1;
+    EXPECT_TRUE(has(shown_by(*with), 9));
+    socket.hit = false, socket.lost = -1, socket.part = 0;
+    EXPECT_TRUE(has(shown_by(*with), 12));
+    socket.part = -1;
+    outlined["board"][0]["parts"] = {"nothing"};
+    with = read_record(outlined);
+    ASSERT_TRUE(with);
+    EXPECT_NE(taken().find("the ship has no such part"), std::string::npos) << taken();
+
     // What a record cannot say.
-    auto wrong = record;
+    auto wrong = outlined;
+    wrong["board"][0]["parts"] = nlohmann::json::array();
+    EXPECT_FALSE(read_record(wrong));
+    wrong = outlined;
+    wrong["unpictured"]["outlines"]["round"].erase("spare");
+    EXPECT_FALSE(read_record(wrong));
+    wrong = record;
     wrong["unpictured"]["spare"] = static_cast<int>(f.l.cuts_a.size());
     auto why = read_record(wrong);
     ASSERT_FALSE(why);
@@ -2459,6 +2530,35 @@ TEST(engine_room_layout, a_part_without_a_picture_is_drawn_as_the_plain_one) {
     why = read_record(wrong, false);
     ASSERT_FALSE(why);
     EXPECT_NE(why.error().message.find("rules/ship.json"), std::string::npos);
+}
+
+TEST(engine_room_layout, clicks_go_through_the_parts_a_socket_takes_where_its_pick_names_one) {
+    rack_fixture f;
+    f.l.rack = {};
+    f.l.unpictured = {true, 12, 13, 14};
+    f.l.board[0].how = layout::style::animated;
+    f.l.board[0].lists = {1, -1, -1};
+    f.l.picks[0][0].column = 0;
+    const sc::engine_room room(loaded(f.l));
+    auto& socket = f.ship.bays[0][0];
+    socket.part = -1, socket.hit = false;
+    for (auto& count : f.ship.spares)
+        count = 0;
+    f.ship.spares[1] = 1;
+    f.ship.refresh();
+    auto an = room.start();
+    // Without the part its pick names in the hold it is given the other that it takes, and shown
+    // with the plain picture, not as the first.
+    EXPECT_EQ(click_pick(room, f.l, f.ship, an, 0, 0), games::cues::confirm);
+    EXPECT_EQ(socket.part, 1);
+    recording_renderer r;
+    room.draw(r, f.ship, an, -100, -100);
+    EXPECT_NE(std::ranges::find(r.seen, picture_a(f.l, f.l.board[0].at, 12)), r.seen.end());
+    f.ship.spares[0] = 1;
+    for (const int next : {-1, 0, -1, 1, -1, 0}) {
+        EXPECT_EQ(click_pick(room, f.l, f.ship, an, 0, 0), games::cues::confirm);
+        EXPECT_EQ(socket.part, next);
+    }
 }
 
 // --- The fans ---

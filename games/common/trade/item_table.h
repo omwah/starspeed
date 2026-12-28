@@ -35,6 +35,9 @@ struct item {
     /// The item was added to the list after games had been saved: a saved game with no count or
     /// price of it is read with none held and the list's own price.
     bool added_later = false;
+    /// Which outline the plain picture has that stands for the item while it has none of its own,
+    /// by the name the screens' records give it (empty: the usual one).
+    std::string outline = {};
 
     friend bool operator==(const item&, const item&) = default;
 };

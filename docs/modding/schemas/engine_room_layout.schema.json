@@ -83,6 +83,7 @@
           "only_one": {"description": "Shown only while the fitting is of kind 1 (default false).", "type": "boolean"},
           "flash": {"description": "The place that can be lit up there, 0 to 7 (default -1: none).", "type": "integer", "minimum": -1, "maximum": 7},
           "lists": {"description": "The frame lists: one, or one for each kind.", "type": "array", "maxItems": 3, "items": {"type": "integer", "minimum": -1, "maximum": 63}},
+          "parts": {"description": "For a 'kinds' place of a ship of the game's own shape: the ids of the parts that 'lists' and 'broken' are of, in their order. Left out, they go by the order the socket takes its parts in.", "type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "string"}},
           "picture": {"description": "The picture (first sheet) of a fixed place.", "type": "integer", "minimum": -1, "maximum": 1023},
           "line": {
             "description": "A line drawn after the place, across from 'from' to 'to' at 'y'.",
@@ -243,6 +244,12 @@
           "type": "string",
           "pattern": "\\{\\}",
           "maxLength": 1000
+        },
+        "takes": {
+          "description": "For a ship of the game's own shape: what an empty socket whose first part has no words of its own says, with the names of all the parts it takes in place of {}, as in 'This socket takes: {}.'",
+          "type": "string",
+          "pattern": "\\{\\}",
+          "maxLength": 1000
         }
       }
     },
@@ -254,7 +261,24 @@
       "properties": {
         "fitted": {"$ref": "#/$defs/picture"},
         "spare": {"$ref": "#/$defs/picture"},
-        "broken": {"$ref": "#/$defs/picture"}
+        "broken": {"$ref": "#/$defs/picture"},
+        "outlines": {
+          "description": "The plain picture in several outlines, by name. An item names its own with 'outline' in rules/items.json; without it, it has the three above. 'bays' are the bays whose sockets have that shape, by which starspeed-studio chooses for a new part.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fitted", "spare", "broken"],
+            "properties": {
+              "fitted": {"$ref": "#/$defs/picture"},
+              "spare": {"$ref": "#/$defs/picture"},
+              "broken": {"$ref": "#/$defs/picture"},
+              "bays": {"type": "array", "maxItems": 16, "items": {"type": "integer", "minimum": 0, "maximum": 15}}
+            }
+          }
+        }
       }
     },
     "keepsakes": {

@@ -50,4 +50,9 @@ trade_page_list_problems trade_page_list_lengths(const nlohmann::json& record, s
 std::string trade_page_items_problem(const trade_page_layout& layout,
                                      const trade::item_table& items);
 
+/// Gives each item that has the plain picture the one of the outline the item names, where the
+/// record has outlines. Returns why it cannot (empty: it has): an item names an outline that is not
+/// one of them.
+std::string take_trade_outlines(trade_page_layout& layout, const trade::item_table& items);
+
 } // namespace starspeed::games::screens

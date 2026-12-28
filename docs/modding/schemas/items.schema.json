@@ -37,6 +37,10 @@
             "description": "The item was added to the list after games had been saved (default false): a saved game with no count or price of it is read with none held and the game's own price.",
             "type": "boolean"
           },
+          "outline": {
+            "description": "Which outline of the plain picture the item is shown with while it has no picture of its own: a name under 'unpictured' in layouts/engine_room.json and under 'items' in layouts/trade.json. Left out, the usual one.",
+            "type": "string", "pattern": "^[a-z0-9_]{1,32}$"
+          },
           "currency": {
             "description": "Whether every species buys the item, so that it is in effect the money (default false). At most one item is, and not the tank's.",
             "type": "boolean"
