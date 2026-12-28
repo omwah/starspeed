@@ -4990,55 +4990,67 @@ TEST(long_ebb_cockpit, no_two_materials_of_the_tug_lie_on_one_another_where_they
     EXPECT_TRUE(fights.empty()) << told;
 }
 
-TEST(long_ebb_cockpit, the_tugs_lamps_sit_on_its_hull_and_are_hidden_from_the_far_side) {
+TEST(long_ebb_cockpit, the_tugs_lamps_shine_from_just_off_the_glasses_the_model_has_for_them) {
     SKIP_WITHOUT_LARGE_FILES();
-    // The lamps are places in a file of their own (content/model_looks.json) and nothing ties them
-    // to the mesh: off the hull, a lamp's bead hangs in space beside the tug.
+    // The light the lamps cast is placed in a file of its own (content/model_looks.json), and
+    // nothing ties it to the round lamps of the mesh: a glass moved without its light, or a light
+    // without its glass, lights the hull from nowhere.
     const auto all = tug_triangles();
     ASSERT_GT(all.size(), 1000u);
+    const auto bytes = text_of("models/tug.glb");
+    const auto model =
+        formats::decode_gltf({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(model);
     constexpr double scale = 24; // the fight's units a metre
-    const auto looks = json::parse(text_of("content/model_looks.json"));
-    const auto& lights = looks.at("lamps").at("tug").at("lights");
-    // The way each looks out, in the model's axes (x to port, y up, z ahead).
-    const std::map<std::string, std::array<double, 3>> out{
-        {"work", {0, 0, 1}}, {"port", {1, 0, 0}}, {"starboard", {-1, 0, 0}}, {"stern", {0, 0, -1}}};
-    ASSERT_EQ(lights.size(), out.size());
+    const auto looks = json::parse(text_of("content/model_looks.json")).at("lamps");
+    const auto& lights = looks.at("tug").at("lights");
+    // The way each looks out, in the model's axes (x to port, y up, z ahead), and its glass.
+    struct lamp {
+        std::array<double, 3> way;
+        std::string glass;
+    };
+    const std::map<std::string, lamp> lamps{{"work", {{0, 0, 1}, "tug_lamp_white"}},
+                                            {"port", {{1, 0, 0}, "tug_lamp_red"}},
+                                            {"starboard", {{-1, 0, 0}, "tug_lamp_green"}},
+                                            {"stern", {{0, 0, -1}, "tug_lamp_white"}}};
+    ASSERT_EQ(lights.size(), lamps.size());
     for (const auto& light : lights) {
         const auto id = light.at("id").get<std::string>();
         SCOPED_TRACE(id);
-        ASSERT_TRUE(out.contains(id));
+        ASSERT_TRUE(lamps.contains(id));
+        const auto& [way, glass] = lamps.at(id);
+        EXPECT_FALSE(light.contains("halo")) << "the model's glass glows: no bead is drawn over it";
         const auto& at = light.at("at");
         // (The file has x to starboard, then ahead, then up.)
         const std::array<double, 3> place{-at.at(0).get<double>() / scale,
                                           at.at(2).get<double>() / scale,
                                           at.at(1).get<double>() / scale};
-        const double bead = light.at("halo").get<double>() / scale;
-        // Whether the hull is met along `way` from `from` metres off the lamp's middle on.
-        const auto met = [&](const std::array<double, 3>& way, double from, double most) {
-            std::array<double, 3> start{}, reach{};
+        // Whether a face of the glass (or of anything else) is met within `most` metres.
+        const auto met = [&](double most, bool of_glass) {
+            std::array<double, 3> reach{}, end{}, back{};
             for (std::size_t k = 0; k < 3; ++k)
-                start[k] = place[k] + way[k] * from, reach[k] = way[k] * most;
+                reach[k] = way[k] * most, end[k] = place[k] + reach[k], back[k] = -reach[k];
             return std::ranges::any_of(all, [&](const tug_triangle& t) {
                 // (Past the triangle from the far end too: it lies between the two.)
-                std::array<double, 3> end{}, back{};
-                for (std::size_t k = 0; k < 3; ++k)
-                    end[k] = start[k] + reach[k], back[k] = -reach[k];
-                return ray_meets(start, reach, t) && ray_meets(end, back, t);
+                return (model->meshes[t.mesh].material == glass) == of_glass &&
+                       ray_meets(place, reach, t) && ray_meets(end, back, t);
             });
         };
-        const auto& way = out.at(id);
-        const std::array<double, 3> behind{-way[0], -way[1], -way[2]};
-        bool touches = false;
-        for (std::size_t k = 0; k < 3; ++k)
-            for (const double sign : {1.0, -1.0}) {
-                std::array<double, 3> side{};
-                side[k] = sign;
-                touches = touches || met(side, 0, bead);
+        EXPECT_TRUE(met(-0.6, true)) << "its glass is not just behind it";
+        EXPECT_FALSE(met(-0.3, true)) << "it is in its glass or too near it";
+        EXPECT_FALSE(met(-0.6, false)) << "something lies between it and its glass";
+        EXPECT_FALSE(met(100, false)) << "the hull hides it from its own side";
+        // The tug beside the ark is the same model, smaller.
+        for (const auto& small : looks.at("ships:tug_beside_ark").at("lights"))
+            for (std::size_t k = 0; small.at("id") == id && k < 3; ++k) {
+                EXPECT_NEAR(small.at("at").at(k).get<double>(),
+                            at.at(k).get<double>() * 1.4118 / scale, 0.05);
             }
-        EXPECT_TRUE(touches) << "its bead does not touch the hull";
-        EXPECT_FALSE(met(way, bead, 100)) << "the hull hides it from its own side";
-        EXPECT_TRUE(met(behind, bead, 100)) << "it is seen through from the far side";
     }
+    // Each glass is a lamp to the game: it shines by itself.
+    for (const auto& mesh : model->meshes)
+        EXPECT_EQ(mesh.material.starts_with("tug_lamp_"), mesh.emissive != (std::array<float, 3>{}))
+            << mesh.material;
 }
 
 TEST(long_ebb_cockpit, v_looks_out_of_each_window_in_turn_and_wraps_and_a_lamp_says_which) {

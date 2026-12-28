@@ -89,6 +89,43 @@ def box(centre, size):
     return lathe(4, [(cz - sz / 2, sx / 2, sy / 2, cx, cy), (cz + sz / 2, sx / 2, sy / 2, cx, cy)])
 
 
+def inlay(centre, size, way, depth):
+    """A thin plate let into what it lies on: the side of box(centre, size) that looks `way` ("+x", "-x", "+y") as it
+    is, and behind it, out of sight, one point `depth` metres in, for half the triangles of a box."""
+    axis, sign = "xyz".index(way[1]), 1.0 if way[0] == "+" else -1.0
+    points, _ = box(centre, size)
+    front = centre[axis] + sign * size[axis] / 2
+    keep = [p for p in points if (p[axis] - centre[axis]) * sign > 0]
+    across = [i for i in range(3) if i != axis]
+    keep.sort(key=lambda p: math.atan2(p[across[1]] - centre[across[1]], p[across[0]] - centre[across[0]]))
+    tip = list(centre)
+    tip[axis] = front - sign * depth
+    return keep + [tuple(tip)], [(0, 1, 2, 3)] + [(k, (k + 1) % 4, 4) for k in range(4)]
+
+
+def round_lamp(centre, radius, glass, facing, sides=12):
+    """A round lamp: a collar of `radius` whose rim slopes in to a low dome of glass of radius `glass`, set in below
+    the rim. `centre` is the middle of the collar's front and `facing` the axis it looks along ("+x", "-x", "+z",
+    "-z"). The collar runs back to one point deep in the hull, so what stands out of the hull is all but straight-sided.
+    Returns the shape and which of its faces are glass (its colours are given to a face each)."""
+    deep, inset = 8.0, 0.24 * radius
+    rings = [(-deep, 0.0), (0.0, radius), (-inset, glass), (-inset + 0.3 * glass, 0.0)]
+    points, faces, lens = [(0.0, 0.0, rings[0][0])], [], []
+    for z, r_ in rings[1:3]:
+        for k in range(sides):
+            a = 2 * math.pi * (k + 0.5) / sides
+            points.append((r_ * math.cos(a), r_ * math.sin(a), z))
+    points.append((0.0, 0.0, rings[3][0]))
+    for k in range(sides):
+        n = (k + 1) % sides
+        faces += [(0, 1 + n, 1 + k), (1 + k, 1 + n, 1 + sides + n, 1 + sides + k),
+                  (1 + sides + k, 1 + sides + n, 1 + 2 * sides)]
+        lens += [False, False, True]
+    turn = {"+z": lambda p: p, "-z": lambda p: (-p[0], p[1], -p[2]),
+            "+x": lambda p: (p[2], p[1], -p[0]), "-x": lambda p: (-p[2], p[1], p[0])}[facing]
+    return move(([turn(p) for p in points], faces), centre), lens
+
+
 def ball(centre, radius, sides=8, bands=4, stretch=(1.0, 1.0, 1.0)):
     rings = []
     for i in range(bands + 1):
@@ -266,7 +303,12 @@ class Model:
         self.weightless = set()  # the parts (by their place in `parts`) that are light and not stuff
 
     def add(self, shape, colour, box_name, bevel=0.0):
+        """`colour` is a name, or a list with a name for each face of the shape."""
         self.parts.append((shape, colour, box_name, bevel))
+
+    def lamp(self, centre, radius, glass, facing, collar, colour, box_name):
+        shape, lens = round_lamp(centre, radius, glass, facing)
+        self.add(shape, [colour if lit else collar for lit in lens], box_name)
 
     def light(self, shape, colour, box_name):
         """A part that is light and not stuff (a field's rib): it is drawn and lies in its box, and weighs nothing,
@@ -849,7 +891,9 @@ def tug():
 
     def hatch(x, z, angle, size, colour, base=deck):
         """A bolted access plate lying at (x, z), its length turned to `angle`."""
-        m.add(yaw(box((x, base + size[1] / 2, z), size), -angle, (x, z)), colour, "hull")
+        middle = (x, base + size[1] / 2, z)
+        plate_ = box(middle, size) if size[1] > 0.2 else inlay(middle, size, "+y", 5.0)
+        m.add(yaw(plate_, -angle, (x, z)), colour, "hull")
 
     def flange(x, z, base=deck):
         """An empty socket: a capped flange."""
@@ -862,8 +906,7 @@ def tug():
     low = chamfered(8.5, -1.3, well, 0.3, 0.5)
     high = chamfered(8.5, -1.3, ledge, 0.35, 0.5)
     m.add(loft([(-18.5, chamfered(7.6, -0.8, 4.1, 1.2, 0.4)), (-17.0, chamfered(8.5, -1.3, deck, 1.5, 0.5)),
-                (-4.8, chamfered(8.5, -1.3, deck, 1.5, 0.5)), (-3.3, low)]), paint, "hull")
-    m.add(loft([(-3.6, low), (10.3, low), (11.5, high), (15.0, high), (17.5, chamfered(8.0, -1.3, ledge, 0.35, 0.5)),
+                (-4.8, chamfered(8.5, -1.3, deck, 1.5, 0.5)), (-3.3, low), (10.3, low), (11.5, high), (15.0, high), (17.5, chamfered(8.0, -1.3, ledge, 0.35, 0.5)),
                 (19.8, chamfered(7.0, -0.9, ledge, 0.35, 0.5)), (21.5, chamfered(5.3, 0.1, ledge, 0.35, 0.4))]),
           paint, "hull")
 
@@ -1017,33 +1060,38 @@ def tug():
     m.pair(beam((7.1, belt, 19.7), (5.35, belt, 21.55), 0.45), dark, "hull")
     m.add(box((0, belt, 21.55), (10.9, 0.45, 0.45)), dark, "hull")
     m.pair(lathe(4, [(21.4, 0.8, 1.7, 2.6, 0.9), (22.0, 0.6, 1.4, 2.6, 0.9)]), dark, "hull")
-    m.add(box((0, 1.0, 21.55), (1.6, 0.6, 0.3)), lamp, "hull")
+    m.lamp((0, 0.95, 21.86), 0.58, 0.43, "+z", grey, "tug_lamp_white", "hull")
 
     # Doors: the crew's lock in the port side under a hazard lintel with a step, and the pod's round hatch to
     # starboard.
-    m.add(box((8.5, 1.3, 13.2), (0.16, 2.1, 1.3)), dark, "hull")
+    m.add(inlay((8.5, 1.3, 13.2), (0.16, 2.1, 1.3), "+x", 10.0), dark, "hull")
     m.add(box((8.55, 2.45, 13.2), (0.3, 0.3, 1.9)), hazard, "hull")
     m.add(box((8.725, 0.19, 13.2), (0.45, 0.12, 1.7)), grey, "hull")
     m.add(move(along_x(lathe(8, [(-0.12, 0.98, 0.98), (0.12, 0.98, 0.98)], start=flat)), (-8.5, 1.6, 13.2)), hazard,
           "hull")
     m.add(move(along_x(lathe(8, [(-0.1, 0.72, 0.72), (-0.32, 0, 0)], start=flat)), (-8.5, 1.6, 13.2)), white, "hull")
     # Lit ports along the crew's deck each side and in the engine house, a seam down each flank, the blocks of
-    # the steering jets at the four corners with the red and green lamps of the two sides, and two stern lamps.
-    m.add(box((5.7, 1.5, 6.0), (0.12, 0.5, 5.0)), lamp, "hull")
-    m.add(box((-5.7, 3.8, 6.0), (0.12, 0.5, 5.0)), lamp, "hull")
+    # the steering jets at the four corners.
+    m.add(inlay((5.7, 1.5, 6.0), (0.12, 0.5, 5.0), "+x", 10.0), lamp, "hull")
+    m.add(inlay((-5.7, 3.8, 6.0), (0.12, 0.5, 5.0), "-x", 10.0), lamp, "hull")
     # (The engine house's ports stand a centimetre proud of the rust patch on the port flank, whose face would
     # otherwise lie in the same plane as theirs.)
-    m.pair(box((8.51, 2.3, -9.4), (0.12, 0.5, 2.6)), lamp, "hull")
+    m.pair(inlay((8.51, 2.3, -9.4), (0.12, 0.5, 2.6), "+x", 8.0), lamp, "hull")
     m.pair(box((8.4, 2.6, -16.0), (0.6, 0.8, 1.4)), dark, "hull")
     m.pair(box((8.2, ledge + 0.3, 15.2), (0.6, 0.7, 1.3)), dark, "hull")
-    m.add(box((8.2, ledge + 0.8, 15.2), (0.3, 0.3, 0.3)), red, "hull")
-    m.add(box((-8.2, ledge + 0.8, 15.2), (0.3, 0.3, 0.3)), "tug_go", "hull")
+    # The lamps a ship is known by, each a round glass set into a raised collar: red to port and green to starboard
+    # on the flanks under the fender, forward of the lock and the hatch, and a white one astern on the heat shield,
+    # between the bells and inside the skirt. (The bow's is between the push knees, above.) content/model_looks.json
+    # puts the light each of them casts just off its glass.
+    m.lamp((8.8, 1.35, 14.62), 0.4, 0.3, "+x", grey, "tug_lamp_red", "hull")
+    m.lamp((-8.8, 1.35, 14.62), 0.4, 0.3, "-x", grey, "tug_lamp_green", "hull")
+    m.lamp((0, 3.25, -19.15), 0.42, 0.31, "-z", grey, "tug_lamp_white", "stern")
 
     # What has rusted through and what was patched: darker paint on the flanks, bright paint and grey plate
     # bolted on the keels and the decks.
-    m.add(box((8.5, 1.5, -11.0), (0.12, 2.2, 3.4)), rust, "hull")
-    m.add(box((-8.5, -0.45, 6.6), (0.12, 1.0, 3.6)), rust, "hull")
-    m.add(box((3.4, deck, 12.6), (2.2, 0.12, 1.8)), grey, "hull")
+    m.add(inlay((8.5, 1.5, -11.0), (0.12, 2.2, 3.4), "+x", 10.0), rust, "hull")
+    m.add(inlay((-8.5, -0.45, 6.6), (0.12, 1.0, 3.6), "-x", 10.0), rust, "hull")
+    m.add(inlay((3.4, deck, 12.6), (2.2, 0.12, 1.8), "+y", 4.0), grey, "hull")
     m.add(box((8.5, -3.0, 2.0), (0.12, 2.4, 6.0)), paint, "keel_left")
     m.add(box((-8.5, -3.2, -8.0), (0.12, 1.6, 4.0)), grey, "keel_right")
 
@@ -1095,13 +1143,19 @@ MODELS = [hammer, spark, skiff, kite, gnat, hornet, maul, hail_buoy, bolt, tug]
 # ---------------------------------------------------------------- building
 
 
+# The colours that shine by themselves: a material of one of these is a lamp to the game, which shows it in its own
+# colour however the light falls and lays a soft glow about it (docs: an emissive factor).
+LAMPS = ("tug_lamp_white", "tug_lamp_red", "tug_lamp_green")
+
+
 def solid(shape, bevel):
-    """The shape as triangles, its faces turned outward and its sharp edges bevelled."""
+    """The shape as triangles, its faces turned outward and its sharp edges bevelled; and for each triangle the face
+    of the shape it was cut from (of a bevelled shape, which has one colour, that says nothing)."""
     points, faces = shape
     bm = bmesh.new()
     made = [bm.verts.new(p) for p in points]
-    for f in faces:
-        bm.faces.new([made[i] for i in f])
+    for at, f in enumerate(faces):
+        bm.faces.new([made[i] for i in f]).material_index = at
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     if bevel > 0:
@@ -1113,8 +1167,9 @@ def solid(shape, bevel):
     bm.verts.index_update()
     out_points = [tuple(v.co) for v in bm.verts]
     out_faces = [tuple(v.index for v in f.verts) for f in bm.faces]
+    cut_from = [f.material_index for f in bm.faces]
     bm.free()
-    return out_points, out_faces
+    return out_points, out_faces, cut_from
 
 
 def volume_and_centre(points, faces):
@@ -1139,7 +1194,7 @@ def mass_and_centre(model):
     for at, (shape, _, _, bevel) in enumerate(model.parts):
         if at in model.weightless:
             continue
-        volume, c = volume_and_centre(*solid(shape, bevel))
+        volume, c = volume_and_centre(*solid(shape, bevel)[:2])
         mass += volume
         for i in range(3):
             centre[i] += volume * c[i]
@@ -1175,6 +1230,9 @@ def material(name, rgb):
     shader.inputs["Base Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
     shader.inputs["Metallic"].default_value = 0.0
     shader.inputs["Roughness"].default_value = 1.0
+    if name in LAMPS:
+        shader.inputs["Emission Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+        shader.inputs["Emission Strength"].default_value = 1.0
     mat.diffuse_color = (rgb[0], rgb[1], rgb[2], 1.0)
     return mat
 
@@ -1311,8 +1369,9 @@ def build(model, colours, folder):
     mass = 0.0
     centre = [0.0, 0.0, 0.0]
     for at, (shape, colour, box_name, bevel) in enumerate(model.parts):
-        points, faces = solid(shape, bevel)
-        parts.append((points, faces, colour, box_name))
+        points, faces, cut_from = solid(shape, bevel)
+        shades = [colour] * len(faces) if isinstance(colour, str) else [colour[k] for k in cut_from]
+        parts.append((points, faces, shades, box_name))
         if at in model.weightless:
             continue
         volume, c = volume_and_centre(points, faces)
@@ -1325,13 +1384,12 @@ def build(model, colours, folder):
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     names = []
-    for _, _, colour, _ in parts:
-        if colour not in names:
-            names.append(colour)
+    for _, _, shades, _ in parts:
+        names += [c for c in dict.fromkeys(shades) if c not in names]
     all_points, all_faces, face_colour = [], [], []
     boxes = {}
     cut = {}  # for the names that are sliced: their triangles
-    for points, faces, colour, box_name in parts:
+    for points, faces, shades, box_name in parts:
         base = len(all_points)
         for p in points:
             q = (p[0] - centre[0], p[1] - centre[1], p[2] - centre[2])
@@ -1341,7 +1399,7 @@ def build(model, colours, folder):
                 hi[i] = max(hi[i], q[i])
             # Blender is z up with -y forward; the exporter turns it back to y up, z forward.
             all_points.append((q[0], -q[2], q[1]))
-        for f in faces:
+        for f, colour in zip(faces, shades):
             all_faces.append(tuple(base + i for i in f))
             face_colour.append(names.index(colour))
             if box_name in model.slices:

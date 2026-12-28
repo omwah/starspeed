@@ -1198,7 +1198,7 @@
     "tug": {
       "model": "models/tug.glb",
       "about": "The player's salvage tug: a rust-painted hull on two keels with a launch tunnel between them; an engine house aft with the drive's drum on its back and three bells in a heat shield astern; a spine forward of it with the power casing and its radiators, the screens' projector and the eyes' mast on its back, the lance along its port shoulder and the ice tanks and the winch along its starboard one; a glazed wheelhouse over a fendered bow; and a bay for each craft",
-      "triangles": 2954,
+      "triangles": 2996,
       "size": [
         17.9,
         15.495,

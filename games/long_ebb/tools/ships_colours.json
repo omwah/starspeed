@@ -33,7 +33,9 @@
     "tug_burn": "#8bdedf",
     "tug_tank": "#6a9dc2",
     "tug_core": "#ffd261",
-    "tug_go": "#68ce6b"
+    "tug_lamp_white": "#fff4c5",
+    "tug_lamp_red": "#d0322f",
+    "tug_lamp_green": "#3db64c"
   },
   "entries": {
     "orrow_iron": 7,
@@ -68,6 +70,8 @@
     "tug_burn": 173,
     "tug_tank": 200,
     "tug_core": 88,
-    "tug_go": 213
+    "tug_lamp_white": 94,
+    "tug_lamp_red": 220,
+    "tug_lamp_green": 212
   }
 }

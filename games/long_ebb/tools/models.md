@@ -46,26 +46,27 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
 - **Lamps' glows:** every list the tools write (`models/ships.json`, `models/fleet.*.json`, `models/bodies.json`)
   gives the same `lamp_glow`, read from `tools/lamp_glow.json`: one glow to each lamp, at 60 per cent of the full
   glow's strength and 70 per cent of its reach, at most 12 pixels past the lamp (the drive's burn takes the same from
-  `burn_glow` in `layouts/cinematic.json`). The lamps are on the ark, the stations and the worlds Anvil, Lectern,
-  Slag and Shepherd; no ship has one. To make the lights stronger or softer, change that file, run
+  `burn_glow` in `layouts/cinematic.json`). The lamps are on the ark, the stations, the worlds Anvil, Lectern,
+  Slag and Shepherd, and the tug (its four round lamps: `LAMPS` in `ships.py`); no other ship has one. To make the lights stronger or softer, change that file, run
   `python3 tools/fight_tables.py`, write `models/bodies.json` again (`python3 tools/bodies3d.py .`, or its `set_list`
   alone) and `python3 tools/models_ledger.py`.
 - **Size limit:** under 2,000 triangles; the largest (the hammer, the one capital ship) has 1,884 and the hornet
-  (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,954: it carries five bays of
+  (which the player sees closest) 1,672. The tug alone may have up to 3,000 and has 2,996: it carries five bays of
   machinery, three launch bays, a wheelhouse and towing gear on a hull of 43 m, each of them a made thing with
   depth of its own and none of them a flat mark, and at 2,000 either the hull went back to a slab or the bays to
   tokens. `check_models.py` holds both limits.
 
 ## Colours
 
-`tools/ships_colours.json` holds the thirty-three base colours, one flat material each (no metal, full roughness), named
+`tools/ships_colours.json` holds the thirty-five base colours, one flat material each (no metal, full roughness), named
 by its key (`orrow_iron`, `sesh_sail`, ...). Each is an entry of the shared palette (`tools/palette.json`, entries 1
 to 224), named in the file's `entries`: `python3 tools/colours.py` sets every colour to the nearest entry (in Oklab)
 among the ramps its fleet may use, and `python3 tools/colours.py --check` (which `check_models.py` runs) fails if one
 is not the entry it names. A colour is added there only when a fleet needs one that it has not got: the Orrow have
 `orrow_slag` (what ran and set) and `orrow_soot` (gun barrels and seams), the Sesh `sesh_kelp`, and the Vellid
 `vellid_frame` (spars) and `vellid_lamp` (lanterns), and the tug its rust paint and what the engine room's panel
-shows (`tug_paint`, `tug_rust`, `tug_steel`, `tug_cabin`, `tug_burn`, `tug_tank`, `tug_core`, `tug_go`).
+shows (`tug_paint`, `tug_rust`, `tug_steel`, `tug_cabin`, `tug_burn`, `tug_tank`, `tug_core`, `tug_lamp_white`, `tug_lamp_red`,
+`tug_lamp_green`).
 
 The colour written as a material's base colour is the display value (the hex value over 255), with no conversion
 to linear light, because the game's flat painter uses the base colour as it stands. A viewer that follows the
@@ -123,6 +124,16 @@ wall), the two accumulators by the drum to port, and the fans in the after corne
 winch on the starboard shoulder of the forecastle with its cable led to two bitts at the bow, a towing hook under
 the bells, a fender strake along each side where the hull meets its keel, a belt round the bow and two push knees
 on its face. The wheelhouse has a mast with a yard and a lamp, a scanner's dome and two searchlights on its roof.
+
+**Its four lamps** are round glasses of twelve sides set into raised collars (`round_lamp` in `ships.py`): red on the
+port flank and green on the starboard one, under the fender forward of the lock and the hatch (collars 0.8 m across);
+a white one on the bow between the push knees (1.16 m), and a white one astern on the heat shield, between the bells and
+inside the skirt (0.84 m). Their glasses are materials with an emissive factor, so the game shows them alight however
+the light falls and lays a soft glow about them. The light each casts is in `content/model_looks.json`, a third of a
+metre off its glass and without a `halo`: move the two together
+(`long_ebb_cockpit.the_tugs_lamps_shine_from_just_off_the_glasses_the_model_has_for_them`). A collar runs back to one
+point deep in the hull, and so do the thin plates that lie on the hull (`inlay`): what is out of sight costs
+the fewest triangles, which is what left room for the lamps.
 
 The launch bays, one for each kind of craft (the store holds six craft: four gnats, the hornet and the maul):
 

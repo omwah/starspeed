@@ -63,8 +63,8 @@ them:
 
 Left out (and each key left out), the glows are drawn as they always were. The Long Ebb's lists give each `"lamp"`,
 60 per cent, 70 per cent and 12 pixels: a lit window glows a little about itself and a near lamp does not cover what is
-beside it. Its lamps are on the ark (with her sails spread too), the three stations and the worlds Anvil, Lectern, Slag
-and Shepherd; no ship or craft has one.
+beside it. Its lamps are on the ark (with her sails spread too), the three stations, the worlds Anvil, Lectern, Slag
+and Shepherd, and the tug; no other ship or craft has one.
 
 A model's number in the game is its place in the list (at most 128). The game's models face as the original models do:
 a unit of the model is a unit of the game, x across, y up and z towards the viewer when it is not turned.
