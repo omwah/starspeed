@@ -365,7 +365,7 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
     if (p.contains("blinked_button"))
         l.pieces.blinked_button = r.rect(p.at("blinked_button"), "pieces.blinked_button");
     const auto& items = in.at("items");
-    if (!r.object(items, "items", {"cuts", "pictures"}))
+    if (!r.object(items, "items", {"cuts", "pictures"}, {"unpictured"}))
         return;
     l.item_cuts =
         r.list<render::rect>(items.at("cuts"), "items.cuts", 1, 256,
@@ -375,6 +375,9 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
                                  [&](const json& v, const std::string& at) {
                                      return r.number(v, at, 0, std::max(last, 0));
                                  });
+    // (The page draws by `pictures` alone: this says which cut a new item is given.)
+    if (items.contains("unpictured"))
+        r.number(items.at("unpictured"), "items.unpictured", 0, std::max(last, 0));
 }
 
 trade_page_layout::list_column read_column(record_reader& r, const json& in,

@@ -803,8 +803,7 @@
     "star_compass": "star_compass",
     "range_eye": "range_eye",
     "gun_mind": "gun_mind",
-    "wing_mind": "wing_mind",
-    "unpictured": "unpictured"
+    "wing_mind": "wing_mind"
    },
    "spares": [
     "spare.spin_coil",

@@ -341,6 +341,18 @@
    64
   ],
   [
+   720,
+   400,
+   80,
+   80
+  ],
+  [
+   0,
+   480,
+   80,
+   64
+  ],
+  [
    0,
    400,
    80,
@@ -403,6 +415,12 @@
   [
    720,
    160,
+   80,
+   80
+  ],
+  [
+   80,
+   480,
    80,
    80
   ]
@@ -661,7 +679,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    54
+    56
    ]
   },
   {
@@ -687,7 +705,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    55
+    57
    ]
   },
   {
@@ -713,7 +731,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    54
+    56
    ]
   },
   {
@@ -739,7 +757,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    55
+    57
    ]
   },
   {
@@ -765,7 +783,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    54
+    56
    ]
   },
   {
@@ -791,7 +809,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    55
+    57
    ]
   },
   {
@@ -817,7 +835,7 @@
    "empty": 0,
    "empty_about": "This socket takes a spin coil. Click to fit a spare.",
    "broken": [
-    54
+    56
    ]
   },
   {
@@ -843,7 +861,7 @@
    "empty": 1,
    "empty_about": "This socket takes a thrust bell. Click to fit a spare.",
    "broken": [
-    55
+    57
    ]
   },
   {
@@ -869,7 +887,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    56
+    58
    ]
   },
   {
@@ -895,7 +913,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    56
+    58
    ]
   },
   {
@@ -921,7 +939,7 @@
    "empty": 2,
    "empty_about": "This socket takes a lance emitter. Click to fit a spare.",
    "broken": [
-    56
+    58
    ]
   },
   {
@@ -947,7 +965,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    57
+    59
    ]
   },
   {
@@ -973,7 +991,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    57
+    59
    ]
   },
   {
@@ -999,7 +1017,7 @@
    "empty": 3,
    "empty_about": "This socket takes a lance lens. Click to fit a spare.",
    "broken": [
-    57
+    59
    ]
   },
   {
@@ -1025,7 +1043,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    58
+    60
    ]
   },
   {
@@ -1051,7 +1069,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    59
+    61
    ]
   },
   {
@@ -1077,7 +1095,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    58
+    60
    ]
   },
   {
@@ -1103,7 +1121,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    59
+    61
    ]
   },
   {
@@ -1129,7 +1147,7 @@
    "empty": 4,
    "empty_about": "This socket takes a fore screen. Click to fit a spare.",
    "broken": [
-    58
+    60
    ]
   },
   {
@@ -1155,7 +1173,7 @@
    "empty": 5,
    "empty_about": "This socket takes an aft screen. Click to fit a spare.",
    "broken": [
-    59
+    61
    ]
   },
   {
@@ -1181,7 +1199,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    60
+    62
    ]
   },
   {
@@ -1207,7 +1225,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    60
+    62
    ]
   },
   {
@@ -1233,7 +1251,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    60
+    62
    ]
   },
   {
@@ -1259,7 +1277,7 @@
    "empty": 6,
    "empty_about": "This socket takes a cell stack. Click to fit a spare.",
    "broken": [
-    60
+    62
    ]
   },
   {
@@ -1285,7 +1303,7 @@
    "empty": 8,
    "empty_about": "This socket takes a range eye. Click to fit a spare.",
    "broken": [
-    62
+    64
    ]
   },
   {
@@ -1311,7 +1329,7 @@
    "empty": 12,
    "empty_about": "This socket takes the Gunner. Click to fit a spare.",
    "broken": [
-    63
+    65
    ]
   },
   {
@@ -1337,7 +1355,7 @@
    "empty": 7,
    "empty_about": "This socket takes an Ebb clock. Click to fit a spare.",
    "broken": [
-    61
+    63
    ]
   },
   {
@@ -1363,7 +1381,7 @@
    "empty": 13,
    "empty_about": "This socket takes the Wingman. Click to fit a spare.",
    "broken": [
-    64
+    66
    ]
   }
  ],
@@ -1985,7 +2003,13 @@
   "colour": 14,
   "joiner": " - ",
   "empty": "Empty socket",
-  "empty_about": "Nothing is fitted here. Click to fit a spare."
+  "empty_about": "Nothing is fitted here. Click to fit a spare.",
+  "also_takes": "It also takes: {}."
+ },
+ "unpictured": {
+  "fitted": 54,
+  "spare": 55,
+  "broken": 67
  },
  "keepsakes": {
   "frame": 168,

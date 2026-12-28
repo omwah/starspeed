@@ -68,10 +68,12 @@ def trade():
     cut = sheet["cuts"]
     ids = [i["id"] for i in ITEMS]
     drawn = sheet["items"]
+    for item, picture in TRADE_PICTURES.items():
+        assert picture in drawn, ("the trade page's sheet has no picture of %s, so tools/trade_pictures.json cannot lend it "
+                                  "to %s: name an item that has one, as {\"%s\": \"%s\"}" % (picture, item, item, drawn[0]))
+    # (An item with neither a picture nor another's has the plain one, which comes after the items'.)
     pictured = [TRADE_PICTURES.get(i, i) for i in ids]
-    for item, picture in zip(ids, pictured):
-        assert picture in drawn, ("the trade page's sheet has no picture of %s: tools/trade_pictures.json must say whose "
-                                  "picture the item %s has, as {\"%s\": \"%s\"}" % (picture, item, item, drawn[0]))
+    plain = len(drawn)
     # (The page is one table: its places are the page's, whatever kind of item is on it, so a side has
     # the places of both of the rules' tables together: six parts and eight goods. The pane is 286 wide
     # and 544 high on the backdrop: the pictures of the items are drawn on it at TILE, three across
@@ -139,7 +141,8 @@ def trade():
         "pieces": {"button": cut["button"], "marked_button": cut["marked_button"],
                    "blinked_button": cut["blinked_button"], "blink_area": sheet["blink_area"],
                    "marker": cut["marker"], "bar": cut["bar"]},
-        "items": {"cuts": [cut[i] for i in drawn], "pictures": [drawn.index(p) for p in pictured]},
+        "items": {"cuts": [cut[i] for i in drawn] + [cut["unpictured"]],
+                  "pictures": [drawn.index(p) if p in drawn else plain for p in pictured], "unpictured": plain},
         "page": {
             "backdrop": [0, 0],
             "title": [d(title[0]) + 40, d(title[1]) + 38],
@@ -215,7 +218,7 @@ def socket_kind(bay, slot, takes):
     rules/ship.json gives the socket where it gives it one only, and until it does the kind the room is laid out
     for (places.ROOM_KINDS). The two must agree: the room's picture, its outlines and the rules are one fit."""
     planned = places.ROOM_KINDS[bay][slot]
-    if len(takes) == 1:
+    if len(takes) == 1:  # (`takes`: those that have pictures; one added since changes no outline)
         assert takes[0] == planned, "socket %d of bay %d takes %s in rules/ship.json, and the room is laid out for %s there" % (
             slot, bay, takes[0], planned)
     return planned
@@ -294,9 +297,14 @@ def engine_room():
                 rack_cells.append([at[0] - 2, at[1] - 1, at[0] + 81, at[1] + 65])
             columns.append({"cells": [{"picture": index_a[cell]}],
                             "tiers": [{"one": one, "many": many}], "about": about[item]})
+        elif item in {held for held, _ in HELD}:
+            columns.append({})  # (it stands in the rack among what is held)
         else:
-            columns.append({})
-    # (The last parts, added without a picture of a spare, need no column.)
+            # (a part added since, with no picture: the room shows the plain one of `unpictured`)
+            one = next(i for i in ITEMS if i["id"] == item)
+            columns.append({"tiers": [{"one": one["name"], "many": several(one["name"])}],
+                            "about": about.get(item) or held_words(one)})
+    # (The last parts need no column when they have nothing in it.)
     while not columns[-1]:
         columns.pop()
     lights = [list(places.room_centre(x, y, 16, 16, 32)) for x, y in r["lights"]]
@@ -334,7 +342,11 @@ def engine_room():
                     "separator": "  "},
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
-                "empty_about": "Nothing is fitted here. Click to fit a spare."},
+                "empty_about": "Nothing is fitted here. Click to fit a spare.",
+                "also_takes": "It also takes: {}."},
+        # (what stands for a part without a picture of its own: tools/unpictured_art.py)
+        "unpictured": {"fitted": index_a["unpictured"], "spare": index_a["spare.unpictured"],
+                       "broken": index_a["broken.unpictured"]},
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
@@ -388,6 +400,15 @@ def held_words(item):
         return line
     line = line[len(item["name"]) + 2:]
     return line[:1].upper() + line[1:]
+
+
+def several(name):
+    """The word for several of a part that words/screens.json has none for, as starspeed-studio makes it."""
+    if name.endswith(("s", "x", "z", "ch", "sh")):
+        return name + "es"
+    if name.endswith("y") and name[-2:-1] not in ("", "a", "e", "i", "o", "u"):
+        return name[:-1] + "ies"
+    return name + "s"
 
 
 def keepsakes(index_a, about):

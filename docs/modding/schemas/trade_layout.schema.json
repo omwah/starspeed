@@ -116,7 +116,8 @@
       "type": "object", "additionalProperties": false, "required": ["cuts", "pictures"],
       "properties": {
         "cuts": {"description": "The items' pictures, as rectangles of the sheet.", "type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/rect"}},
-        "pictures": {"description": "Which of the cuts each item has: one for each item of rules/items.json (23 in the original games). Each entry must be below the number of cuts.","type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+        "pictures": {"description": "Which of the cuts each item has: one for each item of rules/items.json (23 in the original games). Each entry must be below the number of cuts.","type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+        "unpictured": {"description": "Which of the cuts stands for an item without a picture of its own. The page draws an item by 'pictures' alone; starspeed-studio gives this cut to an item it adds.", "type": "integer", "minimum": 0, "maximum": 255}
       }
     },
     "page": {

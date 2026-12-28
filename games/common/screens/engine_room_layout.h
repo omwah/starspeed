@@ -158,6 +158,10 @@ struct engine_room_layout {
         bool present = false;
         int x = 0, y = 0, width = 0, step = 0, lines = 0, name_colour = 0, colour = 0;
         std::string joiner = " - ", empty, empty_about;
+        /// Written after what an empty socket says when it takes more parts than its first, for a
+        /// ship of the game's own shape: the names of those others (by their columns) are put in
+        /// place of "{}", with ", " between two (empty: nothing is written).
+        std::string also_takes;
         friend bool operator==(const tip_text&, const tip_text&) = default;
     };
     /// A keepsake: an item the ship holds that is no part of it (a loan, a token) shown in the room
@@ -181,6 +185,18 @@ struct engine_room_layout {
         std::vector<keepsake> slots;
         int frame = 0, fill = 0, glyph = 0, text = 0;
         friend bool operator==(const keepsakes_layout&, const keepsakes_layout&) = default;
+    };
+    /// What stands for a part without a picture of its own, for a ship of the game's own shape:
+    /// pictures of the first sheet (`present` false: the record has none, and such a part is not
+    /// seen). `fitted` is drawn in the socket of a `kinds` place that has no list for the part
+    /// fitted, whatever its place among those the socket takes; `broken` where a hit knocked out
+    /// a part the place has no `broken` of; and in the rack `spare` is given, as the record is
+    /// read, to a column of spares that has a name (`tiers`) but no cell, and to a keepsake with
+    /// neither a picture nor a glyph but "plain".
+    struct unpictured_parts {
+        bool present = false;
+        int fitted = 0, spare = 0, broken = 0;
+        friend bool operator==(const unpictured_parts&, const unpictured_parts&) = default;
     };
     /// How many spares a cell holds, written over its bottom right corner in `colour` on `fill`
     /// (`present` false: a cell shows only its picture, as the original games' rooms do).
@@ -284,6 +300,7 @@ struct engine_room_layout {
     tip_text tip;
     keepsakes_layout keepsakes; ///< none in a record that has none
     spare_count_text spare_count;
+    unpictured_parts unpictured;
     rack_layout rack; ///< no places in a record that has none
     refit_button refit;
     std::vector<fan> fans; ///< none in a record that has none

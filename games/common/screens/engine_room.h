@@ -104,6 +104,9 @@ public:
         virtual int part_column(int, int) const { return -1; }
         /// The kind (1 to 3) a hit knocked out of a place (0: none, or the view does not say).
         virtual int lost_kind(int, int) const { return 0; }
+        /// The columns of the parts a place takes, in the order it takes them (none: the view
+        /// does not say).
+        virtual std::vector<int> taken_columns(int, int) const { return {}; }
     };
 
     explicit engine_room(assets a);

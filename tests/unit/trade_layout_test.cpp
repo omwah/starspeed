@@ -518,6 +518,11 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_TRUE(refused(
         [](json& j) { j["items"]["pictures"][0] = 23; },
         "items.pictures[0]: is 23, and items.cuts has only 23 cuts (a picture is from 0 to 22)"));
+    auto plain = good;
+    plain["items"]["unpictured"] = 22;
+    EXPECT_TRUE(games::screens::read_trade_page_record(plain.dump(), "layouts/trade.json"));
+    EXPECT_TRUE(refused([](json& j) { j["items"]["unpictured"] = 23; },
+                        "items.unpictured: must be a whole number from 0 to 22"));
     EXPECT_TRUE(refused([](json& j) { j["pictures"]["sheet"] = "../sheet"; },
                         "pictures.sheet: must be a plain name"));
     EXPECT_TRUE(refused([](json& j) { j["space"] = json::array({8, 200}); },
@@ -661,7 +666,9 @@ TEST(trade_page_record, the_schema_names_every_key_the_reader_knows) {
                               {"HAGGLE", "", "haggle", games::screens::trade_page_place{250, 152},
                                games::screens::trade_page_place{40, 20}}};
     a.item_about.assign(a.item_names.size(), "ABOUT");
-    expect_schema_names(schema, schema, record_json(a), "");
+    auto record = record_json(a);
+    record["items"]["unpictured"] = 0;
+    expect_schema_names(schema, schema, record, "");
     // And what the schema needs is what the reader needs: without any of it, the record is refused.
     const auto good = record_json(a);
     for (const auto& key : schema.at("required")) {

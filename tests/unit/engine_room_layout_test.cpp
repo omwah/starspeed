@@ -793,6 +793,12 @@ nlohmann::json to_json(const layout& l) {
                       {"lines", l.tip.lines},   {"name_colour", l.tip.name_colour},
                       {"colour", l.tip.colour}, {"joiner", l.tip.joiner},
                       {"empty", l.tip.empty},   {"empty_about", l.tip.empty_about}};
+    if (!l.tip.also_takes.empty())
+        out["tip"]["also_takes"] = l.tip.also_takes;
+    if (l.unpictured.present)
+        out["unpictured"] = {{"fitted", l.unpictured.fitted},
+                             {"spare", l.unpictured.spare},
+                             {"broken", l.unpictured.broken}};
     if (!l.keepsakes.slots.empty()) {
         json slots = json::array();
         for (const auto& k : l.keepsakes.slots) {
@@ -950,7 +956,7 @@ TEST(engine_room_layout, a_counted_keepsake_names_how_many_are_held_and_others_d
 
 TEST(engine_room_layout, a_keepsake_is_drawn_and_told_of_only_while_it_is_held_and_is_not_picked) {
     auto l = plain_layout();
-    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing."};
+    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing.", {}};
     l.keepsakes.frame = 3, l.keepsakes.fill = 4, l.keepsakes.glyph = 5, l.keepsakes.text = 6;
     l.keepsakes.slots.push_back({"token", {250, 20, 300, 40}, -1, "chart", "A token", "Words."});
     l.keepsakes.slots.push_back({"seal", {250, 50, 300, 70}, 0, "", "A seal", "Wax."});
@@ -1182,7 +1188,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     const auto schema = nlohmann::json::parse(in);
     // Every key of a record the reader takes is named where the schema says it goes.
     auto with_tip = plain_layout();
-    with_tip.tip = {true, 1, 2, 3, 4, 5, 6, 7, " - ", "a", "b"};
+    with_tip.tip = {true, 1, 2, 3, 4, 5, 6, 7, " - ", "a", "b", "{}"};
+    with_tip.unpictured = {true, 1, 2, 3};
     with_tip.columns[0].about = "words";
     with_tip.keepsakes.slots.push_back({"token", {1, 2, 30, 20}, 0, "chart", "A token", "Words."});
     with_tip.keepsakes.slots.back().count = true;
@@ -1241,8 +1248,8 @@ TEST(engine_room_layout, the_schema_names_every_key_the_reader_knows) {
     has_all(top.at("keepsakes").at("properties"), record.at("keepsakes"), "keepsakes");
     has_all(top.at("keepsakes").at("properties").at("slots").at("items").at("properties"),
             record.at("keepsakes").at("slots")[0], "keepsake");
-    for (const char* key :
-         {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing", "tip"})
+    for (const char* key : {"pictures", "font", "flash_pictures", "lights", "zone_name", "listing",
+                            "tip", "unpictured"})
         has_all(top.at(key).at("properties"), record.at(key), key);
 }
 
@@ -1803,7 +1810,7 @@ TEST(engine_room_layout, a_tip_names_the_part_pointed_at_and_tells_what_it_is_in
     l.zones = {{{0, 140, 99, 199}, "BAY"}};
     l.columns[0].about = "A coil that spins up the drive. Without one the drive cannot fly.";
     l.columns[0].tiers = {{"coil  ", "coils"}};
-    l.tip = {true, 7, 205, 190, 9, 2, 5, 6, " / ", "Empty socket", "Click to fit a part."};
+    l.tip = {true, 7, 205, 190, 9, 2, 5, 6, " / ", "Empty socket", "Click to fit a part.", {}};
     const sc::engine_room room(loaded(l));
     // The words are broken into lines no wider than the tip's width, and no more than its lines
     // are written.
@@ -1851,7 +1858,7 @@ TEST(engine_room_layout, a_tip_names_the_part_pointed_at_and_tells_what_it_is_in
 TEST(engine_room_layout, the_reader_reads_a_tip_and_a_columns_words_and_refuses_a_wrong_one) {
     auto l = ship_room_layout();
     l.columns[1].about = "Words.";
-    l.tip = {true, 1, 2, 300, 20, 3, 4, 5, " - ", "Empty", "Fit one."};
+    l.tip = {true, 1, 2, 300, 20, 3, 4, 5, " - ", "Empty", "Fit one.", {}};
     const auto text = to_json(l).dump();
     const auto read = sc::read_engine_room_layout(text, "layouts/engine_room.json", true);
     ASSERT_TRUE(read) << read.error().message;
@@ -1970,7 +1977,7 @@ constexpr int rack_places = 3;
 /// which stand the six columns of spares and two keepsakes (a token and a seal).
 layout rack_room_layout() {
     auto l = ship_room_layout();
-    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing."};
+    l.tip = {true, 2, 90, 200, 10, 2, 7, 8, " - ", "Empty", "Nothing.", {}};
     for (std::size_t c = 0; c < l.columns.size(); ++c) {
         auto& column = l.columns[c];
         column.area.reset();
@@ -2373,6 +2380,87 @@ TEST(engine_room_layout, a_part_knocked_out_shows_its_broken_picture_where_the_r
     EXPECT_FALSE(sc::read_engine_room_layout(bad.dump(), "layouts/engine_room.json", true));
 }
 
+TEST(engine_room_layout, a_part_without_a_picture_is_drawn_as_the_plain_one) {
+    rack_fixture f;
+    // The drive's first socket has pictures of its first kind only, and the bell, its second, has
+    // none among the spares either.
+    f.l.board[0].lists = {1, -1, -1};
+    f.l.board[0].broken = {9, -1, -1};
+    f.l.unpictured = {true, 12, 13, 14};
+    f.l.zones = {{f.l.picks[0][0].area, "DRIVE"}};
+    f.l.tip.also_takes = "It also takes: {}.";
+    auto record = to_json(f.l);
+    record["columns"][1].erase("cells");
+    record["columns"][2].erase("cells");
+    record["columns"][2].erase("tiers");
+    record["keepsakes"]["slots"][0].erase("picture");
+    const auto read_record = [](const nlohmann::json& j, bool own = true) {
+        return sc::read_engine_room_layout(j.dump(), "layouts/engine_room.json", own);
+    };
+    const auto read = read_record(record);
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->columns[1].cells.front());
+    EXPECT_EQ(read->columns[1].cells.front()->picture, 13);
+    // A column without a name is of a part shown elsewhere, and stays out of the rack; a keepsake
+    // with a mark of its own keeps it.
+    EXPECT_FALSE(read->columns[2].cells.front());
+    EXPECT_EQ(read->keepsakes.slots[0].picture, 13);
+    EXPECT_EQ(read->keepsakes.slots[1].picture, -1);
+    const sc::engine_room room(loaded(*read));
+    const auto drawn_now = [&] {
+        auto an = room.start();
+        room.turn_spares(f.ship, an);
+        recording_renderer r;
+        room.draw(r, f.ship, an, -100, -100);
+        return r.seen;
+    };
+    const auto at = f.l.board[0].at;
+    const auto has = [&](const std::vector<drawn>& seen, int picture) {
+        return std::ranges::find(seen, picture_a(f.l, at, picture)) != seen.end();
+    };
+    auto& socket = f.ship.bays[0][0];
+    socket.part = 0;
+    f.ship.refresh();
+    EXPECT_FALSE(has(drawn_now(), 12));
+    socket.part = 1;
+    f.ship.refresh();
+    EXPECT_TRUE(has(drawn_now(), 12));
+    // Knocked out, it is the plain wreck and not that of the socket's first part.
+    socket.part = -1, socket.hit = true, socket.lost = 1;
+    auto seen = drawn_now();
+    EXPECT_TRUE(has(seen, 14));
+    EXPECT_FALSE(has(seen, 9));
+    socket.lost = 0;
+    seen = drawn_now();
+    EXPECT_FALSE(has(seen, 14));
+    EXPECT_TRUE(has(seen, 9));
+    // The empty socket names what it takes beside its first part.
+    socket.hit = false, socket.lost = -1;
+    const auto words =
+        tip_words(room, f.ship, centre(f.l.picks[0][0].area).x, centre(f.l.picks[0][0].area).y);
+    std::string said;
+    for (const auto& d : words)
+        said += d.text + " ";
+    EXPECT_NE(said.find("It also takes: part1."), std::string::npos) << said;
+
+    // What a record cannot say.
+    auto wrong = record;
+    wrong["unpictured"]["spare"] = static_cast<int>(f.l.cuts_a.size());
+    auto why = read_record(wrong);
+    ASSERT_FALSE(why);
+    EXPECT_NE(why.error().message.find("'cuts_a'"), std::string::npos) << why.error().message;
+    wrong = record;
+    wrong["tip"]["also_takes"] = "It takes more.";
+    why = read_record(wrong);
+    ASSERT_FALSE(why);
+    EXPECT_NE(why.error().message.find("must have {}"), std::string::npos) << why.error().message;
+    wrong = to_json(plain_layout());
+    wrong["unpictured"] = record["unpictured"];
+    why = read_record(wrong, false);
+    ASSERT_FALSE(why);
+    EXPECT_NE(why.error().message.find("rules/ship.json"), std::string::npos);
+}
+
 // --- The fans ---
 
 namespace {
@@ -2678,7 +2766,7 @@ layout gauge_layout() {
               44,
               45,
               46};
-    l.tip = {true, 4, 170, 300, 6, 2, 7, 8, " - ", "Empty", "Nothing."};
+    l.tip = {true, 4, 170, 300, 6, 2, 7, 8, " - ", "Empty", "Nothing.", {}};
     return l;
 }
 

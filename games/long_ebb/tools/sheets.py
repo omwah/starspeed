@@ -311,7 +311,6 @@ def room_parts(src):
     # what stands for a part or goods without a picture of their own (unpictured_art.py)
     for name, piece in unpictured_art.pieces(src).items():
         s.put(name, unpictured_art.PARTS_PLACES[name][0], unpictured_art.PARTS_PLACES[name][1], piece)
-    board[unpictured_art.NAME] = unpictured_art.NAME
     # the wreck of each part, for a socket whose part was knocked out (broken_art.py), last of all
     for name, piece in broken_art.pieces(s.a, s.cuts, lists).items():
         s.put(name, broken_art.PLACES[name][0], broken_art.PLACES[name][1], piece)

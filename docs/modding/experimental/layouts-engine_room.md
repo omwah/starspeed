@@ -100,6 +100,27 @@ of them. A column of spares pointed at keeps its listing line (put it at the sam
 as well. An empty socket reads `empty` and then `empty_about`, or the place's own `empty_about`. A record without a `tip` names only the bay, as before. The
 parts a game's ship has are found by the column: a part with no column has no words.
 
+A socket can take several parts, and its words may be written for the first. With `also_takes`, words with `{}` in them
+(`"It also takes: {}."`), an empty socket that takes more than one part ends with them, the names of its other parts (their
+columns' first tier) in place of the `{}`, with a comma between two. It is for a ship of the game's own shape.
+
+## A part without a picture
+
+A part may be in the game before it is drawn. With `unpictured`, three pictures of `cuts_a`, a room for a ship of the
+game's own shape shows it all the same:
+
+| Key | What it is |
+|---|---|
+| `fitted` | drawn in the socket of a `kinds` place when the place has no list for the part fitted, or the part is past the third the socket takes |
+| `broken` | drawn there, for the same part, when a hit knocked it out (in place of the first part's `broken`) |
+| `spare` | drawn in a [rack](#a-rack) for a column of spares that has `tiers` and no cell, and for a keepsake that has no `picture` and the glyph `plain` or none |
+
+    "unpictured": {"fitted": 55, "spare": 56, "broken": 68}
+
+So a new part needs only its name and words in `columns`: `{"tiers": [{"one": "Tide coil", "many": "Tide coils"}],
+"about": "It turns the tide."}`. A record without `unpictured` shows nothing where such a part is fitted. The Long Ebb has one plain
+sealed module for all of them, drawn by its `tools/unpictured_art.py`.
+
 ## Keepsakes
 
 A record may have `keepsakes`: things the ship holds that are no part of it, such as loans, each shown in its own box while the

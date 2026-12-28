@@ -162,7 +162,7 @@ const written_kind written[] = {
      "space:array shape pictures:object font:object rows clear:integer backdrop_at cuts_a cuts_b "
      "offset_a offset_b lists board flash_pictures lights:object columns picks pick_order zones "
      "zone_name listing tip keepsakes spare_count rack refit:object hull:object fans "
-     "leave_actions key_step pointer_start"},
+     "unpictured:object leave_actions key_step pointer_start"},
     {"system view layout", "a system view layout", "system_view_layout.schema.json",
      "layouts/system_view.json", false, "", "",
      "space shape title frame owner status:object position fuel:object deposits_heading deposits "

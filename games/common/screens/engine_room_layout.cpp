@@ -122,7 +122,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                      "picks",         "pick_order",    "zones",          "zone_name", "listing",
                      "key_step",      "pointer_start", "rows",           "tip",       "keepsakes",
                      "leave_actions", "spare_count",   "rack",           "refit",     "fans",
-                     "hull"},
+                     "hull",          "unpictured"},
                 "") ||
         !r.space(in, out.space, ""))
         return failed();
@@ -325,6 +325,24 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             return true;
         return r.fail(at, "'" + std::string(key) + "' has no place here: the rack places it");
     };
+    // What stands for a part without a picture of its own.
+    if (const auto plain = in.find("unpictured"); plain != in.end()) {
+        auto& u = out.unpictured;
+        u.present = true;
+        if (!own_ship)
+            return r.fail("unpictured",
+                          "only the room of a ship of the game's own shape (rules/ship.json) has "
+                          "parts without pictures"),
+                   failed();
+        if (!r.keys(*plain, {"fitted", "spare", "broken"}, "unpictured") ||
+            !r.number(*plain, "fitted", 0, most_pictures - 1, u.fitted, "unpictured", true) ||
+            !r.number(*plain, "spare", 0, most_pictures - 1, u.spare, "unpictured", true) ||
+            !r.number(*plain, "broken", 0, most_pictures - 1, u.broken, "unpictured", true))
+            return failed();
+        if (!picture_of(u.fitted, a_count) || !picture_of(u.spare, a_count) ||
+            !picture_of(u.broken, a_count))
+            return r.fail("unpictured", "each must be one of the pictures of 'cuts_a'"), failed();
+    }
     const auto columns = in.find("columns");
     const std::size_t most_columns =
         static_cast<std::size_t>(own_ship ? layout::most_columns : layout::spare_columns);
@@ -385,6 +403,9 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.flag(in_column, "follows_row", column.follows_row, at) ||
             !r.words(in_column, "about", column.about, at))
             return failed();
+        // (In a rack a part that is named and has no picture of its own stands as the plain one.)
+        if (racked && out.unpictured.present && !column.tiers.empty() && !column.cells.front())
+            column.cells.front() = layout::cell{.at = {}, .picture = out.unpictured.spare};
         if (column.follows_row && column.tiers.size() != 1)
             return r.fail(at, "a column that follows its row has one tier"), failed();
     }
@@ -466,7 +487,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         t.present = true;
         if (!r.keys(*tip,
                     {"x", "y", "width", "step", "lines", "name_colour", "colour", "joiner", "empty",
-                     "empty_about"},
+                     "empty_about", "also_takes"},
                     "tip") ||
             !r.number(*tip, "x", lowest, highest, t.x, "tip", true) ||
             !r.number(*tip, "y", lowest, highest, t.y, "tip", true) ||
@@ -476,8 +497,13 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*tip, "name_colour", 0, 255, t.name_colour, "tip", true) ||
             !r.number(*tip, "colour", 0, 255, t.colour, "tip", true) ||
             !r.words(*tip, "joiner", t.joiner, "tip") || !r.words(*tip, "empty", t.empty, "tip") ||
-            !r.words(*tip, "empty_about", t.empty_about, "tip"))
+            !r.words(*tip, "empty_about", t.empty_about, "tip") ||
+            !r.words(*tip, "also_takes", t.also_takes, "tip"))
             return failed();
+        if (!t.also_takes.empty() && t.also_takes.find("{}") == std::string::npos)
+            return r.fail("tip", "'also_takes' must have {} where the parts' names go, as in "
+                                 "\"It also takes: {}.\""),
+                   failed();
     }
     // The keepsakes: what the ship holds that is no part, shown while it is held.
     if (const auto kept = in.find("keepsakes"); kept != in.end()) {
@@ -511,6 +537,9 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                              made.glyph != "line" && made.glyph != "ice")
                              return r.fail(at, "'glyph' must be \"plain\", \"chart\", \"weld\", "
                                                "\"line\" or \"ice\"");
+                         if (racked && out.unpictured.present && made.picture < 0 &&
+                             (made.glyph.empty() || made.glyph == "plain"))
+                             made.picture = out.unpictured.spare;
                          for (const auto& other : k.slots)
                              if (other.item == made.item)
                                  return r.fail(at, "an item is shown once");

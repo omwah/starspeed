@@ -63,7 +63,6 @@ def laid_parts(sheet, record, parts=None):
         if parts is not None:
             assert name in was or not grown[y:y + h, x:x + w].any(), "something else lies at " + name
             grown[y:y + h, x:x + w] = parts[name]
-    record["fixed"][NAME] = NAME
     if "spare." + NAME not in record["spares"]:
         record["spares"].append("spare." + NAME)
     if units is not None:

@@ -237,7 +237,24 @@
         "colour": {"$ref": "#/$defs/colour"},
         "joiner": {"type": "string", "maxLength": 1000},
         "empty": {"type": "string", "maxLength": 1000},
-        "empty_about": {"type": "string", "maxLength": 1000}
+        "empty_about": {"type": "string", "maxLength": 1000},
+        "also_takes": {
+          "description": "For a ship of the game's own shape: written after what an empty socket says when it takes more parts than its first, with the names of those others in place of {}, as in 'It also takes: {}.'",
+          "type": "string",
+          "pattern": "\\{\\}",
+          "maxLength": 1000
+        }
+      }
+    },
+    "unpictured": {
+      "description": "Pictures of the first sheet that stand for a part without a picture of its own, in a room for a ship of the game's own shape: 'fitted' in the socket of a 'kinds' place that has no list for it, 'broken' there when a hit knocked it out, 'spare' in the rack for a column that has 'tiers' and no cell and for a keepsake with no picture and the glyph 'plain' or none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fitted", "spare", "broken"],
+      "properties": {
+        "fitted": {"$ref": "#/$defs/picture"},
+        "spare": {"$ref": "#/$defs/picture"},
+        "broken": {"$ref": "#/$defs/picture"}
       }
     },
     "keepsakes": {
