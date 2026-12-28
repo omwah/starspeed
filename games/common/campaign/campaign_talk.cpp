@@ -381,6 +381,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     talk->draw_from(rng_);
     if (const auto metrics = default_page_metrics()) {
         talk->set_page_metrics(*metrics);
+        talk->set_menu_scheme(menu_scheme());
         // (The scene frame of the plain page holds the picture the pack has for the speaker,
         // pictures/talk/<name>.png (in lower case, or its plain form), or else for the system the
         // talk is at, pictures/systems/<name>.png, as the system's page finds it.)

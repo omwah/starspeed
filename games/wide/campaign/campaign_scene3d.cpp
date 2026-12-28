@@ -396,6 +396,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
         a.layout = screens::original_cockpit_layout();
     a.space = set.space ? *set.space : a.layout.space;
     a.presentation = &self->presentation_service();
+    a.menu_scheme = self->menu_scheme();
     a.trig = ship->trig;
     a.antialias = self->antialias_;
     a.lights = self->lights_;

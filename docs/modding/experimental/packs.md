@@ -935,7 +935,7 @@ two to a cell, with no cell for the plating.
 | `layouts/talk.json` | the conversation's translator: the scene, the window, the panel's places and the keys' moves ([the conversation's layout](layouts-talk.md)) | [talk layout](../schemas/talk_layout.schema.json) |
 | `layouts/trade.json` | the trading page's layout, the pictures and fonts it names, and its words ([the trading page's layout](layouts-trade.md)) | [trade layout](../schemas/trade_layout.schema.json) |
 | `layouts/trade_buttons.json` | buttons the default trading page has besides the deal and the clear: each opens a page of the game or runs an action a script handles; for a game with no `layouts/trade.json` ([extra buttons](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack)) | |
-| `layouts/boxes.json` | the words and choice boxes of the pack's 3D scenes: the default talk page's words and answer buttons and a menu page's list, placed and coloured freely ([the boxes](layouts-boxes.md)) | [boxes](../schemas/boxes.schema.json) |
+| `layouts/boxes.json` | the words and choice boxes of the pack's 3D scenes: the default talk page's words and menu of answers and a menu page's list, placed and coloured freely ([the boxes](layouts-boxes.md)) | [boxes](../schemas/boxes.schema.json) |
 | `pilot.json` | what a new game asks of its pilot: the suits and their colour schemes, the suggested names and the words of the page ([the pilot](pilot.md)); a pack without it asks nothing | [pilot](../schemas/pilot.schema.json) |
 | `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
 
@@ -969,7 +969,7 @@ the picture panel and the table panel.
 
 - The system page has the name above, the facts (owner, status, position, deposits, the game's line
   about the system, what mining said) in a panel on the left, the system's picture in a panel on its
-  right, the menu in a panel under them and the keys under that. The picture is the pack's
+  right, the menu in a panel under them (as wide as its lines need) and the keys under that. The picture is the pack's
   `pictures/systems/<name>.png`, the system's name in lower case, with a space turned to `-` and an
   apostrophe or any other character not plain left out ("Hale's Reach": `hales-reach.png`; the
   rule is in [the system view's layout](layouts-system_view.md); the same file
@@ -986,10 +986,12 @@ the picture panel and the table panel.
   layout](layouts-chart.md)). A game that has the `travel` subsystem also has the fuel aboard in
   the system page's facts, in the same words, under the position.
 - The talk page has a scene panel on the left and the words in a panel on the right, with the
-  speaker's name above them; the replies are buttons under them, one to a row, the chosen one filled
-  in the highlight colour. When there are more replies than fit, scroll arrows show to the left of
-  the buttons (the arrow that has more to show is lit; a click on one moves the choice three
-  replies, like a turn of the wheel), with a block between them that shows which part of the replies is up. The scene holds the pack's picture `pictures/talk/<the
+  speaker's name above them; the replies are a menu of buttons under them, one to a row, as wide as the
+  longest needs (one longer than two thirds of the page goes on in a second line), the chosen one lit and
+  marked, in the colours of the pack's Settings menu
+  ([`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus)). When there are more replies than fit, a
+  scroll bar shows to the left of the buttons (a click on an arrow of it moves the choice three
+  replies, like a turn of the wheel). The scene holds the pack's picture `pictures/talk/<the
   speaker's name>.png` (the name in lower case, or else its plain form as a system's picture has it:
   "Old Hal's Folk" at `old-hals-folk.png`) if it has one, else its
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the

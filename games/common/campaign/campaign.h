@@ -1469,6 +1469,9 @@ private:
     bool pack_ = false;                                        ///< see `start::pack`
     /// The measures of the default pages (none: this game has none), for the body font.
     std::optional<screens::default_metrics> default_page_metrics() const;
+    /// The colours of the game's menus made of controls (its window pages' `menu_controls`), for
+    /// the menus of its other pages.
+    ui::page_scheme menu_scheme() const;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
     int current_cluster_ = 1;

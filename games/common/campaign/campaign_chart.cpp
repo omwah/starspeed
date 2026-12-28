@@ -554,6 +554,31 @@ std::optional<screens::default_metrics> campaign::default_page_metrics() const {
     return screens::default_metrics_for(*default_pages_, font_);
 }
 
+ui::page_scheme campaign::menu_scheme() const {
+    if (!content_)
+        return {};
+    const auto pages = content_->window_pages();
+    const auto& asked = pages.menu_controls;
+    ui::page_scheme out{asked.scheme, asked.colours, {}};
+    if (asked.theme.empty())
+        return out;
+    // (The single colours are entries of those pages' palette: their backdrop's, and the toolkit's
+    // from 240. Over a cockpit they are the cockpit's, and stay with it.)
+    const auto backdrop = pages.over_cockpit() || pages.backdrop.empty()
+                              ? nullptr
+                              : content_->picture(pages.backdrop);
+    const auto toolkit = ui::toolkit_colours();
+    for (const auto& [name, entry] : asked.theme) {
+        if (entry < 0)
+            out.own.emplace(name, std::nullopt);
+        else if (entry >= 240 && entry < 256)
+            out.own.emplace(name, toolkit[static_cast<std::size_t>(entry - 240)]);
+        else if (entry < 240 && backdrop && backdrop->pal)
+            out.own.emplace(name, backdrop->pal->colors[static_cast<std::size_t>(entry)]);
+    }
+    return out;
+}
+
 // What stands before the numbers of a plain list's journey, and of the fuel a system page tells:
 // the game's own words where it gives them.
 screens::starmap_screen::journey_words campaign::chart_journey_words() const {
@@ -1164,6 +1189,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
                 found != nullptr, offers_fuel));
             if (found)
                 page->set_picture(std::move(found));
+            page->set_menu_scheme(menu_scheme());
             page->set_mining_offered(has_subsystem(subsystem_names::mining));
         } else {
             auto given = content_->system_view();

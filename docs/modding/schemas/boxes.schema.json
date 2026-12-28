@@ -33,14 +33,14 @@
       }
     },
     "answers": {
-      "description": "The talk page's answer buttons, one to a row, with the scroll arrows on one side.",
+      "description": "The talk page's menu of answers: buttons on a panel, one to a row, as wide as the longest needs, with a scroll bar on one side where there are more than are shown. A colour left out is that of the pack's menus (menu_controls of layouts/window_pages.json).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "kind": {"const": "answers"},
         "x": {"$ref": "#/$defs/place"},
         "y": {"$ref": "#/$defs/place"},
-        "w": {"description": "The box's width, the arrows included.", "$ref": "#/$defs/size"},
+        "w": {"description": "The widest the menu grows, the scroll bar included: it is as wide as its answers need, and an answer longer than that goes on in a second line.", "$ref": "#/$defs/size"},
         "rows": {"description": "Buttons shown at once.", "type": "integer", "minimum": 1, "maximum": 4096},
         "button_h": {"$ref": "#/$defs/size"},
         "step": {"description": "From one button to the next: at least button_h.", "$ref": "#/$defs/size"},
@@ -51,7 +51,8 @@
         "highlight_text": {"$ref": "#/$defs/colour"},
         "button": {"$ref": "#/$defs/colour_or_none"},
         "frame": {"$ref": "#/$defs/colour_or_none"},
-        "arrows": {"enum": ["left", "right"]},
+        "panel": {"description": "The fill under all the buttons, or -1.", "$ref": "#/$defs/colour_or_none"},
+        "arrows": {"description": "The side the scroll bar is on.", "enum": ["left", "right"]},
         "padding": {"type": "integer", "minimum": 0, "maximum": 4096}
       }
     },
@@ -63,7 +64,7 @@
         "kind": {"const": "menu"},
         "x": {"$ref": "#/$defs/place"},
         "y": {"$ref": "#/$defs/place"},
-        "width": {"$ref": "#/$defs/size"},
+        "width": {"description": "The lines' width; left out, as wide as they need.", "$ref": "#/$defs/size"},
         "step": {"$ref": "#/$defs/size"},
         "bar_top": {"type": "integer", "minimum": -4096, "maximum": 4096},
         "bar_height": {"description": "No more than step; 0: step.", "type": "integer", "minimum": 0, "maximum": 4096},

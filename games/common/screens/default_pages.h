@@ -65,8 +65,8 @@ chart_layout default_chart_layout(const default_metrics& m);
 /// pointer both read it, so that what is shown and what is pointed at cannot disagree. In a wide
 /// space the scene (a frame for the speaker's picture, or for the name where the pack has none)
 /// is on the left over the words, which are in a frame on the right; the replies are buttons under
-/// them, one to a row, with the scroll arrows to the left of the rows. In a narrow space the name
-/// is a heading and the words take the whole width.
+/// them, a menu as wide as they need in the middle of the page. In a narrow space the name is a
+/// heading and the words take the whole width.
 struct default_talk_geometry {
     int top = 0, hint_y = 0;
     int words_h = 0;     ///< the height of the scene and of the words
@@ -74,25 +74,24 @@ struct default_talk_geometry {
     int choices_y = 0, choices_h = 0;
     bool wide = false;   ///< the scene is drawn
     render::rect scene{}, words{};
-    int button_h = 0, step = 0;      ///< a button's height, and from one button to the next
-    int buttons_x = 0, buttons_w = 0;
-    int arrow_w = 0;
+    int button_h = 0, step = 0; ///< a button's height, and from one button to the next
     /// The words' box in `colours`: the panel, and the speaker's name over the words where the
     /// page is wide (the picture may not show it).
     ui::words_box_look words_look(const default_metrics& m, const ui::theme& colours) const;
-    /// The replies' box in `colours`: the scroll arrows on the left, the buttons right of them.
-    ui::answer_list_look answers_look(const default_metrics& m,
-                                      const ui::theme& colours = {}) const;
-    /// Where the choice `k` buttons from the top is: the button's rectangle, which is also what
-    /// is lit when it is the chosen one.
-    render::rect choice_band(const default_metrics& m, int k) const {
-        return answers_look(m).band(k);
-    }
-    /// The scroll arrows (the first button's side up, the last one's down).
-    render::rect up_arrow(const default_metrics& m) const { return answers_look(m).up_arrow(); }
-    render::rect down_arrow(const default_metrics& m) const { return answers_look(m).down_arrow(); }
+    /// The replies' menu and the room it has.
+    ui::answer_list_look answers_look(const default_metrics& m) const;
 };
-default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count);
+/// `choices_h` is how tall the menu of the choices would be with room for them all (0: as tall as
+/// that many of one line each).
+default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count,
+                                                int choices_h = 0);
+/// The page with the replies of `list`, and where they are on it, set in `font`.
+struct default_talk_page {
+    default_talk_geometry places;
+    ui::placed_answers replies;
+};
+default_talk_page default_talk_page_for(const default_metrics& m, const render::renderer& r,
+                                        const content::font& font, const ui::answer_list& list);
 
 /// Where the default trade page puts its parts. In a wide space: the title in a bar, the two
 /// lists with a panel for the table between them, a rule, the buttons, the message in a bar, and

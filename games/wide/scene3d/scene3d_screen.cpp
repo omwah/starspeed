@@ -147,6 +147,7 @@ screen::screen(assets a)
     : assets_(std::move(a)), name_("scene3d." + assets_.script->name()),
       painter_(present::make_painter(assets_.presentation, *assets_.trig)),
       compositor_(assets_.layout, true), view_(*painter_, compositor_) {
+    scheme_ = ui::scheme_finder(assets_.menu_scheme);
     const auto& l = assets_.layout;
     for (int i = 0; i < 256; ++i)
         colours_[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
@@ -417,22 +418,23 @@ ui::answer_list_look screen::answers_look(const choice_up& choice, const content
     // (Over the words box, wherever the scene puts it.)
     const auto words = words_area(b);
     ui::answer_list_look look;
-    look.x = b.margin, look.w = b.words.w;
+    // (As wide as the answers need, two thirds of the picture at the widest: a longer one goes on
+    // in a second line. At the left, where the words begin.)
+    look.x = b.margin;
+    look.w = std::min(b.words.w, std::max(assets_.layout.space.width * 2 / 3, 200));
     look.rows = std::clamp(static_cast<int>(choice.answers.size()), 1, 4);
     look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
-    look.gap = b.margin;
+    look.row = b.row, look.inset = std::max(2, b.pad / 2);
     look.colour = colours.text, look.dim = colours.dim;
     look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
     look.button = colours.button, look.frame = colours.frame;
+    look.foot = words.y - b.margin;
+    // (As many rows as there is room for over the words, the others scrolled to.)
+    look.most_h = std::max(1, words.y - 2 * b.margin);
     look = ui::apply(look, in_picture(choice.look));
-    if (!choice.look.y) {
-        // (As many rows as there is room for over the words, the others scrolled to.)
-        if (!choice.look.rows)
-            look.rows = std::clamp((words.y - 2 * b.margin + look.step - look.button_h) /
-                                       std::max(1, look.step),
-                                   1, look.rows);
-        look.y = words.y - b.margin - look.height();
-    }
+    if (look.most_h == 0) // (a corner or rows of the box's own: no further than the picture)
+        look.most_h = std::max(1, look.foot ? *look.foot : assets_.layout.space.height - look.y);
+    look.least_w = std::min(10 * b.text, look.w);
     return look;
 }
 
@@ -445,6 +447,9 @@ screen::menu_window screen::menu_window_of(const choice_up& choice, int selected
     auto& look = w.look;
     look.x = 2 * b.margin, look.width = b.words.w - 2 * b.margin, look.step = b.row;
     look.colours = colours;
+    // (As wide as its lines need, where the box gives no width.)
+    if (menu_widest_ > 0)
+        look.width = std::min(look.width, std::max(menu_widest_ + 2 * b.pad, 10 * b.text));
     look = ui::apply(look, in_picture(choice.look));
     look.step = std::max(1, look.step);
     // (As many lines as there is room for, over the words or under the box's top; the others
@@ -493,7 +498,7 @@ bool screen::pages_take_keys(const ui::screen_context& ctx) {
     return false;
 }
 
-void screen::show_choice() {
+void screen::show_choice(const ui::screen_context& ctx) {
     const auto& up = assets_.scene->choice();
     if (!up || up->serial == choice_shown_)
         return;
@@ -506,7 +511,10 @@ void screen::show_choice() {
     if (up->look.kind == ui::box_kind::menu) {
         menu_list_.set_items(std::move(items));
         menu_list_.select(chosen);
-        menu_first_ = 0;
+        menu_first_ = 0, menu_widest_ = 0;
+        const auto& font = font_of(ctx, up->look.font);
+        for (const auto& item : menu_list_.items())
+            menu_widest_ = std::max(menu_widest_, ctx.renderer.text_width(font, item.label));
     } else {
         answer_list_.set_items(std::move(items));
         answer_list_.select(chosen);
@@ -515,7 +523,7 @@ void screen::show_choice() {
 
 void screen::answer_choice(ui::screen_context& ctx) {
     auto& scene = *assets_.scene;
-    show_choice();
+    show_choice(ctx);
     const auto& up = *scene.choice();
     const auto number_of = [&](int shown) {
         return shown >= 0 && static_cast<std::size_t>(shown) < up.numbers.size()
@@ -580,9 +588,8 @@ void screen::answer_choice(ui::screen_context& ctx) {
             scene.answer(number_of(menu_list_.selected()));
         return;
     }
-    const auto look = answers_look(up, font, ctx.colors);
     int chosen = -1;
-    if (answer_list_.point(in, look, chosen)) {
+    if (answer_list_.point(in, answers_placed(ctx.renderer, up, font, ctx.colors), chosen)) {
         if (chosen >= 0)
             scene.answer(number_of(chosen));
         return;
@@ -634,7 +641,7 @@ void screen::draw_boxes(ui::screen_context& ctx) {
     const auto& up = scene.choice();
     if (!up)
         return;
-    show_choice();
+    show_choice(ctx);
     const auto& font = font_of(ctx, up->look.font);
     if (up->look.kind == ui::box_kind::menu) {
         const int count = static_cast<int>(menu_list_.items().size());
@@ -646,8 +653,14 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         shown.select(menu_list_.selected() - w.first);
         shown.draw(ctx.renderer, font, w.look);
         menu_bar(w, count).draw(ctx.renderer, {w.look.colours.highlight, w.look.colours.dim});
-    } else
-        answer_list_.draw(ctx.renderer, font, answers_look(*up, font, ctx.colors));
+    } else {
+        // (As the interface's controls are drawn, in the game's scheme; the box's own colours over
+        // it.)
+        auto at = answers_placed(ctx.renderer, *up, font, ctx.colors);
+        at.look = ui::apply(ui::dressed(at.look, scheme_.in(ctx.renderer.palette())),
+                            in_picture(up->look));
+        answer_list_.draw(ctx.renderer, font, at);
+    }
 }
 
 // ---- photo mode ---------------------------------------------------------------------------------
@@ -841,7 +854,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 made->panel->frame();
         }
     play_sounds(ctx);
-    show_choice();
+    show_choice(ctx);
     flush_log();
     scene.advance();
     return ui::screen_action::none();

@@ -1,12 +1,12 @@
 #pragma once
 // The talk page's boxes, standing on their own: the words in a panel (the speaker's name over them,
-// pages of words turned with Left and Right), the answers as buttons one to a row (the chosen one
-// lit, scroll arrows where there are more answers than rows, the keys, the pointer and the wheel),
-// and a menu page's plain list of lines with the chosen line on a bar. None of them needs a
-// conversation, a dialogue file or a speaker's picture: the default talk page and the menu pages
-// are drawn with them, and a 3D scene can put them anywhere over its picture. What a box looks
-// like and where it is comes in a "look", which a game's page makes from its own measures and a
-// pack's `layouts/boxes.json` (see `box_record`) may change key by key.
+// pages of words turned with Left and Right), the answers as a menu of buttons as wide as its words
+// (the chosen one lit, a scroll bar where there are more answers than rows, the keys, the pointer
+// and the wheel), and a menu page's plain list of lines with the chosen line on a bar. None of them
+// needs a conversation, a dialogue file or a speaker's picture: the default talk page and the menu
+// pages are drawn with them, and a 3D scene can put them anywhere over its picture. What a box
+// looks like and where it is comes in a "look", which a game's page makes from its own measures and
+// a pack's `layouts/boxes.json` (see `box_record`) may change key by key.
 
 #include "content/content.h"
 #include "core/layout.h"
@@ -16,6 +16,7 @@
 #include "render/renderer.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <string>
@@ -82,51 +83,62 @@ private:
     int page_ = 0;
 };
 
-/// How an answers box is drawn. Its rectangle holds the scroll arrows on one side (as wide as a
-/// button is high, `gap` from the buttons) and the buttons, one to a row, in the rest.
+/// How a menu of answers is drawn and where it may be. The menu is as wide as its longest answer
+/// needs, in the room it is given: `place_answers` works out where each part then is.
 struct answer_list_look {
-    int x = 0, y = 0, w = 0;      ///< the box: its left, its top and its width
-    int rows = 1;                 ///< buttons shown at once
-    int button_h = 14, step = 16; ///< a button's height, and from one button to the next
-    int pad = 4;                  ///< an answer's words start `pad + 2` in from its button's left
-    int text = 9; ///< how tall a line of letters is (the words are in the button's middle)
-    int gap = 6;  ///< between the arrows and the buttons
-    bool arrows_right = false; ///< the arrows on the right of the buttons, not the left
+    int x = 0, y = 0;        ///< the corner of the room it has
+    int w = 0;               ///< and its width: the widest the menu may be
+    std::optional<int> foot; ///< where the menu ends, for one that grows upwards (in place of `y`)
+    int most_h = 0; ///< the tallest it may be (0: as tall as its rows): more is scrolled to
+    box_align stands = box_align::left; ///< where in its room the menu stands
+    int least_w = 0;                    ///< the narrowest it is made, however short its words
+    int rows = 1;                       ///< buttons shown at once
+    int button_h = 14, step = 16; ///< the height of a button of one line, and from one to the next
+    int pad = 4;                  ///< an answer's words start twice this in from its button's left
+    int text = 9;                 ///< how tall a line of letters is
+    int row = 10;                 ///< from one line of a long answer to the next
+    int inset = 0;                ///< between the panel's edge and the buttons
+    bool arrows_right = false;    ///< the scroll bar on the right of the buttons, not the left
     int colour = 250, dim = 247, highlight = 252, highlight_text = 240;
-    int button = 243; ///< the fill of a button that is not chosen (-1: none)
-    int frame = 246;  ///< the frame of a button that is not chosen, and of an arrow (-1: none)
+    int button = 243;        ///< the fill of a button that is not chosen (-1: none)
+    int frame = 246;         ///< its frame (-1: none)
+    int panel = -1;          ///< the fill under all the buttons (-1: none)
+    int panel_edge = -1;     ///< the frame round them (-1: none)
+    int highlight_edge = -1; ///< the frame of the chosen button (-1: none)
+    int mark = -1;           ///< the arrow's head at the left of the chosen button (-1: none)
+    int bar = 252, bar_track = 247; ///< the scroll bar
 
-    int arrow_w() const { return button_h; }
-    int buttons_x() const { return arrows_right ? x : x + arrow_w() + gap; }
-    int buttons_w() const { return w - arrow_w() - gap; }
-    /// How tall the box is: its rows of buttons.
-    int height() const { return rows * step - (step - button_h); }
-    /// The button `k` rows from the top: also what is lit when it is the chosen one.
-    render::rect band(int k) const { return {buttons_x(), y + k * step, buttons_w(), button_h}; }
-    render::rect up_arrow() const {
-        return {arrow_x(), y, arrow_w(), rows > 1 ? button_h : button_h / 2};
-    }
-    render::rect down_arrow() const {
-        const int h = rows > 1 ? button_h : button_h / 2;
-        return {arrow_x(), y + height() - h, arrow_w(), h};
-    }
-    /// What is between the arrows: the thumb runs there, where there is room for it.
-    render::rect track() const {
-        const auto up = up_arrow(), down = down_arrow();
-        const int gap = step - button_h > 1 ? step - button_h : 1, top = up.y + up.h + gap;
-        return {up.x, top, up.w, down.y - gap - top > 0 ? down.y - gap - top : 0};
-    }
-
-private:
-    int arrow_x() const { return arrows_right ? x + buttons_w() + gap : x; }
+    /// How far in from a button's left its words start: past the mark. As much is left clear at
+    /// their right.
+    int lead() const { return 2 * pad; }
 };
 
-/// Answers to choose from, as buttons: the up and down keys (passing over an answer that cannot be
-/// taken), the choosing key, the pointer over a button, a click, the wheel three answers a notch, a
-/// click on a scroll arrow as a notch. The window of buttons shown follows the chosen answer.
+/// `look` in the colours of the interface's controls: the buttons of a page of them on a panel, in
+/// the colours of `theme` (see control_skin.h), found in the palette the menu is drawn in.
+answer_list_look dressed(answer_list_look look,
+                         const std::map<std::string, int, std::less<>>& theme);
+
+/// A menu of answers as it stands: what the pointer is judged by and the drawing follows.
+struct placed_answers {
+    answer_list_look look;
+    render::rect area{};             ///< all of it, with its panel
+    int first = 0;                   ///< the first answer shown
+    std::vector<render::rect> bands; ///< the buttons of those shown, from the top
+    scroll_bar bar;                  ///< beside them, where there are more answers than are shown
+    /// The button `k` from the top.
+    const render::rect& band(int k) const { return bands[static_cast<std::size_t>(k)]; }
+};
+
+/// Answers to choose from, as buttons one under another, each as tall as its words need in the
+/// width there is: the up and down keys (passing over an answer that cannot be taken), the choosing
+/// key, the pointer over a button, a click, the wheel three answers a notch, a click on an arrow of
+/// the scroll bar as a notch. The window of buttons shown follows the chosen answer.
 class answer_list {
 public:
-    void set_items(std::vector<menu::item> items) { menu_.set_items(std::move(items)); }
+    void set_items(std::vector<menu::item> items) {
+        menu_.set_items(std::move(items));
+        measured_ = {};
+    }
     const std::vector<menu::item>& items() const { return menu_.items(); }
     int selected() const { return menu_.selected(); }
     void select(int index) { menu_.select(index); }
@@ -135,18 +147,37 @@ public:
     /// The plain list the answers are kept in (a page that draws them otherwise).
     const menu& as_menu() const { return menu_; }
 
-    /// The first answer shown when `rows` are.
-    int first_shown(int rows) const { return selected() >= rows ? selected() + 1 - rows : 0; }
+    /// Where the menu and its buttons are, drawn with `font` in the room `look` gives.
+    placed_answers place(const render::renderer& r, const content::font& font,
+                         const answer_list_look& look) const;
     /// The pointer: a move over a button that can be taken chooses it, a notch of the wheel moves
     /// three, and a click (with the choosing key) on such a button takes it (`chosen` is set) or
-    /// on a scroll arrow moves three. True when there was a click, on a button or not: the keys
-    /// are then not read this tick.
-    bool point(const input::input_state& in, const answer_list_look& look, int& chosen);
-    void draw(render::renderer& r, const content::font& font, const answer_list_look& look) const;
+    /// on an arrow of the scroll bar moves three, or beside its thumb as many as are shown. True
+    /// when there was a click, on a button or not: the keys are then not read this tick.
+    bool point(const input::input_state& in, const placed_answers& at, int& chosen);
+    void draw(render::renderer& r, const content::font& font, const placed_answers& at) const;
 
 private:
+    /// The answers' lines in a room `room` wide in one font (they are broken once, not at each
+    /// picture).
+    struct measured {
+        const content::font* font = nullptr;
+        int room = -1, text = 0;
+        std::vector<std::vector<std::string>> lines;
+        int widest = 0;
+    };
+    const measured& measure(const render::renderer& r, const content::font& font, int room,
+                            bool beside_bar) const;
+
     menu menu_;
+    mutable std::array<measured, 2> measured_; ///< with no scroll bar, and beside one
 };
+
+/// Draws one button of such a menu (`area`), with its lines of words: chosen, as it is at rest, or
+/// one that cannot be taken.
+void draw_answer(render::renderer& r, const content::font& font, const answer_list_look& look,
+                 const render::rect& area, const std::vector<std::string>& lines, bool chosen,
+                 bool enabled);
 
 /// How a menu box (a menu page's lines) is drawn: the first line's corner, the width and the step
 /// of the lines, and the chosen line's bar, `bar_height` rows high (0: `step`) from `bar_top` rows
@@ -221,7 +252,7 @@ struct box_record {
     std::optional<int> padding;             ///< words and answers: `pad`
     std::optional<int> colour, dim, highlight, highlight_text;
     std::optional<int> speaker_colour, pages_colour; ///< words
-    std::optional<int> panel;                        ///< words
+    std::optional<int> panel;                        ///< words and answers
     std::optional<int> button;                       ///< answers
     std::optional<int> frame;                        ///< words and answers
     std::optional<box_align> align;                  ///< words

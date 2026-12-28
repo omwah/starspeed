@@ -20,6 +20,7 @@
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/supply/lighting.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/scene3d/scene3d_between.h"
@@ -115,6 +116,8 @@ public:
         /// scene puts up (each a number of its script's list; past their end, or one not shown,
         /// the default), and each key waited for pressed at once. None: the player answers.
         std::optional<std::vector<int>> answers;
+        /// The colours a choice's menu is drawn in (the scheme of the game's other menus).
+        ui::page_scheme menu_scheme{};
         /// Where the lines of `--log` go (none: nowhere).
         std::function<void(const std::string&)> log;
         /// Told last as the scene ends, with its screen (none: nothing).
@@ -232,8 +235,13 @@ public:
     /// with `font` (for tests): the words box of `said`, and the box of the choice up.
     ui::words_box_look words_look(const saying& said, const content::font& font,
                                   const ui::theme& colours) const;
+    /// (Of the answers: the room their menu has; `answers_placed` is the menu itself.)
     ui::answer_list_look answers_look(const choice_up& choice, const content::font& font,
                                       const ui::theme& colours) const;
+    ui::placed_answers answers_placed(const render::renderer& r, const choice_up& choice,
+                                      const content::font& font, const ui::theme& colours) const {
+        return answer_list_.place(r, font, answers_look(choice, font, colours));
+    }
     /// (Of the menu: its lines shown, the first of them at its `y`.)
     ui::menu_list_look menu_look(const choice_up& choice, const content::font& font,
                                  const ui::theme& colours) const;
@@ -259,7 +267,7 @@ private:
     /// The pages of the words up: new words from their first page, Left and Right turning them.
     void turn_pages(ui::screen_context& ctx);
     /// The choice's answers in its box, put afresh as a new choice comes up.
-    void show_choice();
+    void show_choice(const ui::screen_context& ctx);
     /// The font a box names (the screen's own where it names none, or one the game has not).
     const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
     /// The measures and places of the boxes in the picture, for its body font.
@@ -395,7 +403,9 @@ private:
     std::map<std::string, words_state, std::less<>> words_;
     ui::answer_list answer_list_;
     ui::menu_list menu_list_;
-    int menu_first_ = 0; ///< the first of a menu choice's lines shown
+    ui::scheme_finder scheme_;
+    int menu_widest_ = 0;  ///< the widest of a menu choice's lines, in its font
+    int menu_first_ = 0;   ///< the first of a menu choice's lines shown
     int choice_shown_ = 0; ///< the serial of the choice whose answers are in the lists
     std::size_t answered_ = 0; ///< of `assets_.answers`, those taken
     std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;

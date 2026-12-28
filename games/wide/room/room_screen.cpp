@@ -90,6 +90,7 @@ private:
 };
 
 screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {
+    scheme_ = ui::scheme_finder(assets_.menu_scheme);
     // The walk-behinds: the backdrop's pixels inside each polygon (a pixel by its middle), clear
     // outside it, cut once.
     const auto& back = assets_.backdrop;
@@ -236,13 +237,13 @@ bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& 
 
 // ---- words and choices --------------------------------------------------------------------------
 
-const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
+const content::font& screen::font_of(const content::font& own, const std::string& name) const {
     if (name.empty() || !assets_.font)
-        return words_font(ctx);
+        return own;
     auto at = fonts_.find(name);
     if (at == fonts_.end())
         at = fonts_.emplace(name, assets_.font(name)).first;
-    return at->second ? *at->second : words_font(ctx);
+    return at->second ? *at->second : own;
 }
 
 const content::font& screen::words_font(const ui::screen_context& ctx, bool small) const {
@@ -330,23 +331,78 @@ ui::words_box_look screen::speech_look(const render::renderer& r, const content:
     return look;
 }
 
-ui::answer_list_look screen::strip_look(const content::font& font, const ui::theme& colours,
-                                        const choice_up& up) const {
+ui::placed_answers screen::strip_placed(const render::renderer& r, const content::font& font,
+                                        const ui::theme& colours, const choice_up& up) const {
     const auto& space = assets_.room->setup().space;
     const auto b = base_of(font);
     ui::answer_list_look look;
-    look.x = b.margin, look.w = space.width - 2 * b.margin;
+    // (As wide as its answers need, two thirds of the room at the widest: a longer answer goes on
+    // in a second line. Along the bottom, over the small line there where one is up.)
+    const int room = std::max(1, space.width - 2 * b.margin);
+    look.w = std::min(room, std::max(space.width * 2 / 3, 200));
     look.rows = std::clamp(static_cast<int>(up.answers.size()), 1, most_lines);
     look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
-    look.gap = b.margin;
-    look.colour = colours.text, look.dim = colours.dim;
-    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
-    look.button = colours.button, look.frame = colours.frame;
+    look.row = b.row, look.inset = std::max(2, b.pad / 2), look.most_h = space.height / 2;
+    look.least_w = 10 * b.text;
+    look.foot = space.height - (foot_hint_shown() ? 2 * b.text : b.margin);
     look = ui::apply(look, up.look);
-    look.rows = std::max(1, look.rows);
-    if (!up.look.y)
-        look.y = space.height - b.margin - look.height();
-    return look;
+    look.rows = std::max(1, look.rows), look.least_w = std::min(look.least_w, look.w);
+    if (look.most_h == 0) // (a corner or rows of the box's own: no further than the room)
+        look.most_h = std::max(1, look.foot ? *look.foot : space.height - look.y);
+    if (up.look.x) {
+        if (!up.look.w)
+            look.w = std::max(1, std::min(look.w, space.width - b.margin - look.x));
+        return strip_.place(r, font, look);
+    }
+    const auto standing = [&](ui::box_align at, int widest) {
+        look.stands = at, look.w = widest, look.least_w = std::min(look.least_w, widest);
+        look.x = at == ui::box_align::centre ? (space.width - look.w) / 2
+                 : at == ui::box_align::left ? b.margin
+                                             : space.width - b.margin - look.w;
+        return strip_.place(r, font, look);
+    };
+    if (strip_stood_ != up.serial) {
+        // (In the middle, or to the side where it would be over the face or the words of who
+        // speaks there, no wider than half the room where a wider one would be over them at either
+        // side: settled as the choice comes up, so that it stays where it is.)
+        const auto over = [](const render::rect& a, const render::rect& of) {
+            const auto along = [](int p, int size, int q, int length) {
+                return static_cast<long long>(
+                    std::max(0, std::min(p + size, q + length) - std::max(p, q)));
+            };
+            return along(a.x, a.w, of.x, of.w) * along(a.y, a.h, of.y, of.h);
+        };
+        long long least = -1;
+        const int widest = look.w;
+        const auto hides = [&](ui::box_align at, int w) {
+            const auto area = standing(at, w).area;
+            long long hidden = 0;
+            for (const auto& said : assets_.room->lines()) {
+                hidden +=
+                    over(area, speech_look(r, font_of(font, said.look.font), colours, said).area);
+                if (said.object < 0 || said.object >= assets_.room->count())
+                    continue;
+                if (const auto who = assets_.room->bounds(said.object))
+                    hidden += over(area, {who->x, who->y, who->w, std::max(1, who->h / 2)});
+            }
+            if (least < 0 || hidden < least)
+                least = hidden, strip_stands_ = at, strip_widest_ = w;
+        };
+        for (const int w : {widest, std::min(widest, std::max(space.width / 2, 200))})
+            for (const auto at : {ui::box_align::centre, ui::box_align::left, ui::box_align::right})
+                if (least != 0)
+                    hides(at, w);
+        strip_stood_ = up.serial;
+    }
+    return standing(strip_stands_, strip_widest_);
+}
+
+std::optional<ui::placed_answers> screen::strip_drawn(const render::renderer& r,
+                                                      const content::font& font) const {
+    const auto& up = assets_.room->choice();
+    if (!up)
+        return std::nullopt;
+    return strip_placed(r, font_of(font, up->look.font), {}, *up);
 }
 
 void screen::show_choice() {
@@ -377,9 +433,9 @@ void screen::answer_choice(ui::screen_context& ctx) {
         d.answer(up.fallback);
         return;
     }
-    const auto& font = font_of(ctx, up.look.font);
+    const auto& font = font_of(ctx.font, up.look.font);
     int chosen = -1;
-    if (strip_.point(in, strip_look(font, ctx.colors, up), chosen)) {
+    if (strip_.point(in, strip_placed(ctx.renderer, font, ctx.colors, up), chosen)) {
         if (chosen >= 0)
             d.answer(number_of(chosen));
         return;
@@ -958,7 +1014,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 auto& box = pages_[said.id];
                 box.handle(ctx.input);
                 const auto& made =
-                    shape_of(ctx.renderer, font_of(ctx, said.look.font), ctx.colors, said);
+                    shape_of(ctx.renderer, font_of(ctx.font, said.look.font), ctx.colors, said);
                 box.hold(made.pages);
             }
     }
@@ -1225,14 +1281,18 @@ void screen::draw(ui::screen_context& ctx) {
     }
     // The words said, each in its box over who says it, and a choice's answers in the strip.
     for (const auto& said : d.lines()) {
-        const auto& font = font_of(ctx, said.look.font);
+        const auto& font = font_of(ctx.font, said.look.font);
         pages_[said.id].draw_lines(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
                                    &shape_of(r, font, ctx.colors, said).lines);
     }
     if (const auto& up = d.choice()) {
         show_choice();
-        const auto& font = font_of(ctx, up->look.font);
-        strip_.draw(r, font, strip_look(font, ctx.colors, *up));
+        const auto& font = font_of(ctx.font, up->look.font);
+        // (As the interface's controls are drawn, in the game's scheme; the box's own colours over
+        // it.)
+        auto at = strip_placed(r, font, ctx.colors, *up);
+        at.look = ui::apply(ui::dressed(at.look, scheme_.in(r.palette())), up->look);
+        strip_.draw(r, font, at);
     }
     draw_foot_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
@@ -1269,6 +1329,16 @@ void screen::draw(ui::screen_context& ctx) {
 
 // The small line at the foot of a room, naming the control that skips it (where it is watched) or
 // leaves it, over a shadow of itself so that it reads on any picture.
+bool screen::foot_hint_shown() const {
+    const auto& options = assets_.script->options();
+    const auto& d = *assets_.room;
+    const bool skips = options.skips || d.may_skip();
+    const auto& hint = d.may_skip()    ? d.held_skip_hint()
+                       : options.skips ? options.skip_hint
+                                       : options.leave_hint;
+    return !hint.empty() && (skips || (options.leave_by_key && !d.held()));
+}
+
 void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& options = assets_.script->options();
     const auto& d = *assets_.room;
@@ -1276,7 +1346,7 @@ void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& hint = d.may_skip()    ? d.held_skip_hint()
                        : options.skips ? options.skip_hint
                                        : options.leave_hint;
-    if (hint.empty() || (!skips && (!options.leave_by_key || d.held())))
+    if (!foot_hint_shown())
         return;
     const auto& codes = ctx.input.bound().codes("room.leave");
     const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";

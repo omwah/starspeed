@@ -5,6 +5,15 @@
 
 namespace starspeed::games::screens {
 
+namespace {
+
+/// Between the edge of the replies' menu and its buttons.
+int default_answers_inset(const default_metrics& m) {
+    return std::max(2, m.pad / 2);
+}
+
+} // namespace
+
 default_metrics default_metrics_for(const default_page_frame& frame, const content::font& body) {
     default_metrics m;
     m.text = std::max(1, body.rows_in_units());
@@ -106,6 +115,7 @@ system_view_layout default_system_view_layout(const default_metrics& m, bool des
     y += row * p.description;
     l.message = {ix, y + row};
 
+    // (The menu's room: the page draws it as wide as its lines' words need.)
     l.menu = {{menu_x + pd + 2, menu_y + pd}, menu_w - 2 * pd, row};
     l.pointer = pointer_places_of(l.menu);
     if (p.hint) {
@@ -141,7 +151,8 @@ chart_layout default_chart_layout(const default_metrics& m) {
     return l;
 }
 
-default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count) {
+default_talk_geometry default_talk_geometry_for(const default_metrics& m, int count,
+                                                int choices_h) {
     default_talk_geometry g;
     const int W = m.space.width, mg = m.margin, pd = m.pad;
     g.wide = m.wide();
@@ -150,14 +161,13 @@ default_talk_geometry default_talk_geometry_for(const default_metrics& m, int co
     g.button_h = m.row + 4;
     g.step = g.button_h + 2;
     const int room = g.hint_y - mg - g.top; // for the words, the buttons and the gap between them
-    const int most_choices = std::max(1, ((room - mg) / 2) / g.step);
+    const int edges = 2 * default_answers_inset(m), between = g.step - g.button_h;
+    const int most_choices = std::max(1, ((room - mg) / 2 - edges + between) / g.step);
+    const auto tall = [&](int rows) { return rows * g.step - between + edges; };
     g.choice_rows = std::clamp(count, 1, most_choices);
-    g.choices_h = g.choice_rows * g.step - (g.step - g.button_h);
+    g.choices_h = choices_h > 0 ? std::min(choices_h, tall(most_choices)) : tall(g.choice_rows);
     g.words_h = std::max(2 * pd + m.row, room - mg - g.choices_h);
     g.choices_y = g.top + g.words_h + mg;
-    g.arrow_w = g.button_h;
-    g.buttons_x = mg + g.arrow_w + mg;
-    g.buttons_w = W - mg - g.buttons_x;
     if (g.wide) {
         const int scene_w = (W - 3 * mg) / 2;
         g.scene = {mg, g.top, scene_w, g.words_h};
@@ -180,17 +190,31 @@ ui::words_box_look default_talk_geometry::words_look(const default_metrics& m,
     return look;
 }
 
-ui::answer_list_look default_talk_geometry::answers_look(const default_metrics& m,
-                                                         const ui::theme& colours) const {
+ui::answer_list_look default_talk_geometry::answers_look(const default_metrics& m) const {
     ui::answer_list_look look;
-    look.x = m.margin, look.y = choices_y, look.w = buttons_x + buttons_w - m.margin;
-    look.rows = choice_rows, look.button_h = button_h, look.step = step;
-    look.pad = m.pad, look.text = m.text;
-    look.gap = buttons_x - m.margin - arrow_w;
-    look.colour = colours.text, look.dim = colours.dim;
-    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
-    look.button = colours.button, look.frame = colours.frame;
+    // (In the middle, two thirds of a wide page at the widest: a longer reply goes on in a second
+    // line.)
+    const int room = m.space.width - 2 * m.margin;
+    look.w = wide ? std::min(room, m.space.width * 2 / 3) : room;
+    look.x = (m.space.width - look.w) / 2, look.y = choices_y;
+    look.stands = ui::box_align::centre;
+    look.most_h = choices_h, look.rows = choice_rows;
+    look.button_h = button_h, look.step = step, look.row = m.row;
+    look.pad = m.pad, look.text = m.text, look.inset = default_answers_inset(m);
+    look.least_w = std::min(look.w, 10 * m.text);
     return look;
+}
+
+default_talk_page default_talk_page_for(const default_metrics& m, const render::renderer& r,
+                                        const content::font& font, const ui::answer_list& list) {
+    const int count = static_cast<int>(list.items().size());
+    // (First with room for them all, to know how tall that is; then in the room there is.)
+    auto free = default_talk_geometry_for(m, count).answers_look(m);
+    free.rows = std::max(1, count), free.most_h = 0;
+    default_talk_page page;
+    page.places = default_talk_geometry_for(m, count, list.place(r, font, free).area.h);
+    page.replies = list.place(r, font, page.places.answers_look(m));
+    return page;
 }
 
 default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons) {

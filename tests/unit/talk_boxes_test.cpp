@@ -1,6 +1,7 @@
 // The talk page's boxes on their own (words, answers, a menu's lines), and the boxes a pack lays
 // out for its 3D scenes in `layouts/boxes.json`.
 #include "games/common/screens/default_pages.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -56,7 +57,6 @@ std::vector<ui::menu::item> answers(int n, int dimmed = -1) {
 ui::answer_list_look three_rows() {
     ui::answer_list_look look;
     look.x = 10, look.y = 20, look.w = 200, look.rows = 3, look.button_h = 12, look.step = 14;
-    look.gap = 4;
     return look;
 }
 
@@ -68,14 +68,17 @@ TEST(answer_list, the_keys_scroll_the_buttons_shown_past_the_last_row) {
     ui::answer_list list;
     list.set_items(answers(7));
     const auto look = three_rows();
-    EXPECT_EQ(list.first_shown(look.rows), 0);
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    const auto first = [&] { return list.place(r, font, look).first; };
+    EXPECT_EQ(first(), 0);
     for (int k = 1; k <= 3; ++k) {
         press(in, "key:down");
         EXPECT_EQ(list.handle(in), ui::menu::result::none);
         in.end_tick();
     }
     EXPECT_EQ(list.selected(), 3);
-    EXPECT_EQ(list.first_shown(look.rows), 1); // (Down past the last row moves the window on one)
+    EXPECT_EQ(first(), 1); // (Down past the last row moves the window on one)
     press(in, "key:return");
     EXPECT_EQ(list.handle(in), ui::menu::result::chosen);
 }
@@ -86,39 +89,42 @@ TEST(answer_list, the_wheel_moves_three_and_a_click_takes_only_an_answer_that_ca
     ui::answer_list list;
     list.set_items(answers(9, 1));
     const auto look = three_rows();
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    const auto at = [&] { return list.place(r, font, look); };
     int chosen = -1;
     press(in, "mouse:wheel_down");
-    EXPECT_FALSE(list.point(in, look, chosen));
+    EXPECT_FALSE(list.point(in, at(), chosen));
     in.end_tick();
     EXPECT_EQ(list.selected(), 3);
     press(in, "mouse:wheel_up");
-    list.point(in, look, chosen);
+    list.point(in, at(), chosen);
     in.end_tick();
     EXPECT_EQ(list.selected(), 0);
     // A click on the dimmed second answer takes nothing, and leaves the cursor where it was.
-    const auto second = look.band(1);
+    const auto second = at().band(1);
     move_to(in, second.x + 5, second.y + 2);
     in.end_tick();
     press(in, "mouse:left");
-    EXPECT_TRUE(list.point(in, look, chosen));
+    EXPECT_TRUE(list.point(in, at(), chosen));
     in.end_tick();
     EXPECT_EQ(chosen, -1);
     EXPECT_EQ(list.selected(), 0);
     // A click on the third takes it.
-    const auto third = look.band(2);
+    const auto third = at().band(2);
     move_to(in, third.x + 5, third.y + 2);
     in.end_tick();
     press(in, "mouse:left");
-    EXPECT_TRUE(list.point(in, look, chosen));
+    EXPECT_TRUE(list.point(in, at(), chosen));
     EXPECT_EQ(chosen, 2);
     in.end_tick();
-    // A click on the lower scroll arrow moves the list on three, as a notch does.
-    const auto down = look.down_arrow();
+    // A click on the scroll bar's lower arrow moves the list on three, as a notch does.
+    const auto down = at().bar.down();
     move_to(in, down.x + down.w / 2, down.y + down.h / 2);
     in.end_tick();
     chosen = -1;
     press(in, "mouse:left");
-    EXPECT_TRUE(list.point(in, look, chosen));
+    EXPECT_TRUE(list.point(in, at(), chosen));
     EXPECT_EQ(chosen, -1);
     EXPECT_EQ(list.selected(), 5);
 }
@@ -129,30 +135,150 @@ TEST(answer_list, a_pointer_at_rest_over_a_button_chooses_nothing) {
     ui::answer_list list;
     list.set_items(answers(3));
     const auto look = three_rows();
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    const auto at = [&] { return list.place(r, font, look); };
     // (The pointer is first seen over the third button: that is no move.)
-    const auto third = look.band(2);
+    const auto third = at().band(2);
     in.handle({input::input_event::kind::pointer, {}, false, third.x + 5, third.y + 2});
     int chosen = -1;
-    EXPECT_FALSE(list.point(in, look, chosen));
+    EXPECT_FALSE(list.point(in, at(), chosen));
     in.end_tick();
-    EXPECT_FALSE(list.point(in, look, chosen));
+    EXPECT_FALSE(list.point(in, at(), chosen));
     EXPECT_EQ(list.selected(), 0);
     // Moved over it, it chooses it.
     move_to(in, third.x + 6, third.y + 2);
-    list.point(in, look, chosen);
+    list.point(in, at(), chosen);
     EXPECT_EQ(list.selected(), 2);
     EXPECT_EQ(chosen, -1);
 }
 
-TEST(answer_list, the_arrows_are_on_the_side_the_look_says_and_the_buttons_in_the_rest) {
+TEST(answer_list, the_menu_is_as_wide_as_its_longest_answer_and_never_narrower_than_the_least) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
     auto look = three_rows();
-    EXPECT_EQ(look.up_arrow().x, 10);
-    EXPECT_EQ(look.band(0).x, 10 + 12 + 4);
-    EXPECT_EQ(look.band(0).x + look.band(0).w, 10 + 200);
+    look.inset = 2, look.least_w = 40;
+    list.set_items({{"YES"}, {"NO"}});
+    auto at = list.place(r, font, look);
+    EXPECT_EQ(at.area.w, 40) << "three letters are not made a sliver to point at";
+    EXPECT_FALSE(at.bar.needed());
+    list.set_items({{"YES"}, {"A LONGER ANSWER"}});
+    at = list.place(r, font, look);
+    EXPECT_EQ(at.area.w, r.text_width(font, "A LONGER ANSWER") + 2 * look.lead() + 2 * look.inset);
+    EXPECT_EQ(at.area.h, 2 * look.inset + look.step + look.button_h);
+    // In the room there is it stands at the left, in the middle or at the right.
+    EXPECT_EQ(at.area.x, 10);
+    look.stands = ui::box_align::centre;
+    EXPECT_EQ(list.place(r, font, look).area.x, 10 + (200 - at.area.w) / 2);
+    look.stands = ui::box_align::right;
+    EXPECT_EQ(list.place(r, font, look).area.x, 10 + 200 - at.area.w);
+    look.foot = 150;
+    EXPECT_EQ(list.place(r, font, look).area.y, 150 - at.area.h) << "its foot on the line given";
+}
+
+TEST(answer_list, a_long_answer_goes_on_in_more_lines_of_a_taller_button) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
+    auto look = three_rows();
+    look.w = 100, look.row = 5, look.text = 3;
+    list.set_items({{"SHORT"}, {"THIS ANSWER IS MUCH TOO LONG FOR ONE LINE OF IT"}, {"END"}});
+    const auto at = list.place(r, font, look);
+    EXPECT_LE(at.area.w, 100);
+    ASSERT_EQ(at.bands.size(), 3u);
+    EXPECT_EQ(at.band(0).h, look.button_h);
+    EXPECT_GE(at.band(1).h, look.button_h + look.row);
+    EXPECT_GE(at.band(2).y, at.band(1).y + at.band(1).h) << "the next is under it";
+    // Every letter is inside its button.
+    r.clear({}, 0);
+    look.button = look.frame = look.highlight = look.panel = -1, look.highlight_text = look.colour;
+    list.draw(r, font, list.place(r, font, look));
+    int lit = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x)
+            if (r.get_pixel({}, x, y) != 0) {
+                ++lit;
+                EXPECT_TRUE(ui::inside(at.band(0), x, y) || ui::inside(at.band(1), x, y) ||
+                            ui::inside(at.band(2), x, y))
+                    << x << "," << y;
+            }
+    EXPECT_GT(lit, 0);
+}
+
+TEST(answer_list, answers_taller_than_their_room_are_scrolled_to_with_a_bar_beside_the_buttons) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
+    auto look = three_rows();
+    look.rows = 9, look.most_h = 60, look.inset = 2;
+    list.set_items(answers(9));
+    for (int i = 0; i < 9; ++i) {
+        list.select(i);
+        const auto at = list.place(r, font, look);
+        EXPECT_LE(at.area.h, 60);
+        ASSERT_TRUE(at.bar.needed());
+        EXPECT_GE(i, at.first);
+        EXPECT_LT(i, at.first + static_cast<int>(at.bands.size())) << "the chosen one is shown";
+        EXPECT_LE(at.bar.area.x + at.bar.area.w, at.band(0).x);
+        EXPECT_GE(at.bar.area.x, at.area.x);
+    }
     look.arrows_right = true;
-    EXPECT_EQ(look.band(0).x, 10);
-    EXPECT_EQ(look.up_arrow().x, 10 + 200 - 12);
-    EXPECT_EQ(look.down_arrow().y + look.down_arrow().h, 20 + look.height());
+    const auto at = list.place(r, font, look);
+    EXPECT_GE(at.bar.area.x, at.band(0).x + at.band(0).w) << "on the side the look says";
+    EXPECT_LE(at.bar.area.x + at.bar.area.w, at.area.x + at.area.w);
+}
+
+TEST(answer_list, it_is_drawn_in_the_colours_of_a_theme_of_controls) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
+    list.set_items(answers(2));
+    const ui::control_theme theme{{"panel", 11},       {"panel_edge", 12}, {"button", 13},
+                                  {"button_edge", 14}, {"focus", 15},      {"focus_edge", 16},
+                                  {"mark", 17}};
+    auto look = three_rows();
+    look.inset = 3;
+    const auto at = list.place(r, font, ui::dressed(look, theme));
+    list.draw(r, font, at);
+    const auto pixel = [&](int x, int y) { return static_cast<int>(r.get_pixel({}, x, y)); };
+    EXPECT_EQ(pixel(at.area.x, at.area.y), 12);
+    EXPECT_EQ(pixel(at.area.x + 1, at.area.y + 1), 11);
+    EXPECT_EQ(pixel(at.band(0).x, at.band(0).y), 16);
+    EXPECT_EQ(pixel(at.band(0).x + at.band(0).w - 2, at.band(0).y + 1), 15);
+    EXPECT_EQ(pixel(at.band(1).x, at.band(1).y), 14);
+    EXPECT_EQ(pixel(at.band(1).x + at.band(1).w - 2, at.band(1).y + 1), 13);
+    int marks = 0;
+    for (int y = at.band(0).y; y < at.band(0).y + at.band(0).h; ++y)
+        for (int x = at.band(0).x; x < at.band(0).x + look.lead(); ++x)
+            marks += pixel(x, y) == 17;
+    EXPECT_GT(marks, 0) << "the chosen one is marked, not only coloured";
+}
+
+TEST(page_scheme, the_games_own_colours_are_found_in_the_palette_of_the_page) {
+    content::palette palette;
+    for (std::size_t i = 0; i < 256; ++i)
+        palette.colors[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i),
+                             static_cast<std::uint8_t>(i)};
+    palette.colors[9] = {250, 170, 40};
+    ui::page_scheme scheme;
+    const auto plain = ui::theme_in(scheme, palette);
+    EXPECT_EQ(plain, ui::scheme_theme(ui::default_scheme, palette));
+    scheme.own = {{"focus_edge", content::rgb{250, 170, 40}},
+                  {"button", std::nullopt},
+                  {"panel", std::nullopt},
+                  {"nonsense", content::rgb{1, 2, 3}}};
+    const auto own = ui::theme_in(scheme, palette);
+    EXPECT_EQ(own.find("focus_edge")->second, 9);
+    EXPECT_EQ(own.find("button")->second, -1);
+    EXPECT_EQ(own.find("panel")->second, plain.find("panel")->second)
+        << "a menu over a picture has its panel";
+    EXPECT_FALSE(own.contains("nonsense"));
+    // Words that could not be read on their ground are the scheme's again.
+    scheme.own = {
+        {"focus_text", palette.colors[static_cast<std::size_t>(plain.find("focus")->second)]}};
+    EXPECT_EQ(ui::theme_in(scheme, palette).find("focus_text")->second,
+              plain.find("focus_text")->second);
 }
 
 TEST(words_box, with_no_panel_and_no_frame_it_draws_nothing_but_its_letters) {
@@ -343,7 +469,7 @@ TEST(boxes_layout, the_boxes_are_read_and_put_where_the_file_says) {
     const auto read = supply::read_boxes_layout(R"({
         "words": {"x": 40, "y": 520, "w": 560, "h": 150, "panel": -1, "frame": 246, "align": "centre",
                   "speaker": false, "font": "body"},
-        "answers": {"x": 640, "y": 520, "w": 600, "rows": 4, "button_h": 28, "step": 34, "arrows": "right"},
+        "answers": {"x": 640, "y": 520, "w": 600, "rows": 4, "button_h": 28, "step": 34, "arrows": "right", "panel": 9},
         "menu": {"x": 900, "y": 80, "width": 300, "step": 30, "bar_top": 2, "bar_height": 20, "highlight": 14},
         "corner": {"kind": "words", "x": 20, "y": 20, "w": 300, "h": 60}})",
                                                 "layouts/boxes.json");
@@ -365,10 +491,18 @@ TEST(boxes_layout, the_boxes_are_read_and_put_where_the_file_says) {
     EXPECT_FALSE(words.speaker);
     EXPECT_EQ(words.pad, m.pad);
     const auto buttons = ui::apply(g.answers_look(m), *read->find("answers"));
-    EXPECT_EQ(buttons.band(0).x, 640);
-    EXPECT_EQ(buttons.band(1).y, 520 + 34);
-    EXPECT_EQ(buttons.up_arrow().x, 640 + 600 - 28);
+    ui::answer_list list;
+    list.set_items(answers(6));
+    render::indexed_renderer r({1280, 720});
+    const auto at = list.place(r, font, buttons);
+    EXPECT_EQ(at.area.x, 640) << "at the corner given, not in the middle";
+    EXPECT_EQ(at.area.y, 520);
+    EXPECT_LE(at.area.w, 600) << "as wide as its words need, at most the width given";
+    EXPECT_EQ(at.band(1).y - at.band(0).y, 34);
+    EXPECT_EQ(at.band(0).h, 28);
+    EXPECT_GT(at.bar.area.x, at.band(0).x);
     EXPECT_EQ(buttons.rows, 4);
+    EXPECT_EQ(buttons.panel, 9);
     const auto lines = ui::apply(ui::menu_list_look{}, *read->find("menu"));
     EXPECT_EQ(lines.bar_of(1).y, 80 + 30 + 2);
     EXPECT_EQ(lines.bar_of(1).h, 20);

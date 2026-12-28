@@ -2859,7 +2859,7 @@ TEST(scene3d_screen, the_pointer_and_the_wheel_choose_and_a_click_takes_an_answe
     // The wheel moves three; a click on the third button takes the answer shown there.
     c.key("mouse:wheel_down");
     c.f.tick();
-    const auto third = look.band(2);
+    const auto third = c.f.shown->answers_placed(c.f.r, up, c.f.ctx.font, c.f.ctx.colors).band(2);
     c.point(third.x + 2, third.y + 2);
     c.f.tick();
     EXPECT_TRUE(c.answers.empty()) << "a move chooses and takes nothing";
@@ -2977,19 +2977,21 @@ TEST(scene3d_screen, draws_the_words_and_the_answers_over_the_picture_where_thei
     c.f.tick();
     c.f.shown->draw(c.f.ctx);
     const auto& up = *c.f.shown->scene().choice();
-    const auto answers = c.f.shown->answers_look(up, c.f.ctx.font, c.f.ctx.colors);
+    const auto answers = c.f.shown->answers_placed(c.f.r, up, c.f.ctx.font, c.f.ctx.colors);
+    const auto theme = starspeed::games::ui::theme_in({}, c.f.r.palette());
     const auto words = c.f.shown->words_look(*c.f.shown->scene().sayings(0).front(), c.f.ctx.font,
                                              c.f.ctx.colors);
     const auto at = [&](int x, int y) { return c.f.r.get_pixel({}, x, y); };
     EXPECT_EQ(at(answers.band(0).x + answers.band(0).w - 2, answers.band(0).y + 2),
-              c.f.ctx.colors.highlight)
+              theme.find("focus")->second)
         << "the chosen button lit";
     EXPECT_EQ(at(answers.band(1).x + answers.band(1).w - 2, answers.band(1).y + 2),
-              c.f.ctx.colors.button);
+              theme.find("button")->second);
     EXPECT_EQ(at(words.area.x + words.area.w - 2, words.area.y + words.area.h - 2),
               c.f.ctx.colors.panel);
-    EXPECT_LT(answers.y + answers.height(), words.area.y) << "the answers over the words";
-    EXPECT_GE(answers.y, 0);
+    EXPECT_LT(answers.area.y + answers.area.h, words.area.y) << "the answers over the words";
+    EXPECT_GE(answers.area.y, 0);
+    EXPECT_LT(answers.area.w, words.area.w / 2) << "short answers do not take the picture's width";
 }
 
 TEST(scene3d_screen, a_scene_in_a_space_of_its_own_lays_its_boxes_out_with_the_fonts_measures) {
@@ -3021,7 +3023,8 @@ TEST(scene3d_screen, a_scene_in_a_space_of_its_own_lays_its_boxes_out_with_the_f
         auto up = a_choice({"A", "B", "C"}, 1);
         auto buttons = f.shown->answers_look(up, font, colours);
         EXPECT_GE(buttons.button_h, buttons.text + 2);
-        EXPECT_LT(buttons.y + buttons.height(), words.area.y);
+        ASSERT_TRUE(buttons.foot);
+        EXPECT_LT(*buttons.foot, words.area.y);
         up.look.kind = starspeed::games::ui::box_kind::answers;
         up.look.y = space.height / 10;
         up.look.button_h = space.height / 10;

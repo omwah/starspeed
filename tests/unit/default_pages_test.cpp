@@ -203,6 +203,7 @@ struct loaded {
         ui::theme theme;
         ui::screen_context ctx{r, in, game->font(), theme, 9};
         ctx.layout = page.layout();
+        ui::install_ui_palette(r); // (as a session does as it begins)
         page.draw(ctx);
         if (all)
             *all = r.calls;
@@ -744,19 +745,29 @@ TEST(default_pages_mouse, the_pointer_chooses_a_reply_of_the_plain_talk_and_a_cl
     ASSERT_EQ(talk->runner().node(), 0);
     const auto g = screens::default_talk_geometry_for(m, 5);
     ASSERT_GE(g.choice_rows, 5);
+    render::indexed_renderer measuring;
+    const auto replies = talk->placed_replies(measuring, run.game->font());
+    ASSERT_EQ(replies.bands.size(), 5u);
     const auto line = [&](int k) {
-        const auto band = g.choice_band(m, k);
+        const auto band = replies.band(k);
         return std::pair{band.x + band.w / 2, band.y + band.h / 2};
     };
     // The pointer over the fourth line highlights it (the page draws the highlight there).
     point_at(s, line(3).first, line(3).second);
     std::vector<call> all;
     run.draw(*talk, &all);
-    const auto band = g.choice_band(m, 3);
-    EXPECT_TRUE(std::ranges::any_of(all, [&](const call& c) {
-        return c.kind == call::what::rect && c.x == band.x && c.y == band.y &&
-               c.colour == ui::theme{}.highlight;
-    })) << "the highlight is not under the pointer";
+    const auto band = replies.band(3);
+    EXPECT_EQ(talk->chosen_reply(), 3);
+    const auto fill_of = [&](const render::rect& at) {
+        const auto drawn = std::ranges::find_if(all, [&](const call& c) {
+            return c.kind == call::what::rect && c.x == at.x && c.y == at.y && c.x1 == at.w &&
+                   c.y1 == at.h;
+        });
+        return drawn == all.end() ? -1 : static_cast<int>(drawn->colour);
+    };
+    EXPECT_NE(fill_of(band), -1);
+    EXPECT_NE(fill_of(band), fill_of(replies.band(2))) << "the highlight is under the pointer";
+    EXPECT_LT(replies.area.w, m.space.width / 2) << "a menu of short replies is not a page wide";
     // A click on empty space (between the frames, and in the heading) does nothing.
     point_at(s, line(0).first, g.top + g.words_h + m.margin / 2);
     click(s);
@@ -1125,23 +1136,35 @@ TEST(default_pages_arrangement, the_talk_page_has_its_scene_words_and_buttons_in
             EXPECT_GE(g.words.h, 2 * m.pad + m.row);
             ASSERT_GE(g.choice_rows, 1);
             render::rect last{};
-            for (int k = 0; k < g.choice_rows; ++k) {
-                const auto band = g.choice_band(m, k);
+            ui::answer_list list;
+            std::vector<ui::menu::item> items;
+            for (int k = 0; k < count; ++k)
+                items.push_back({k % 2 == 0 ? "A SHORT ONE"
+                                            : "A REPLY OF A GOOD MANY WORDS WHICH GOES ON AND ON "
+                                              "UNTIL IT IS PAST THE EDGE OF THE PAGE IT IS ON"});
+            list.set_items(std::move(items));
+            render::indexed_renderer measuring;
+            const auto [places, replies] =
+                screens::default_talk_page_for(m, measuring, run.game->font(), list);
+            EXPECT_TRUE(apart(replies.area, places.words));
+            EXPECT_GE(places.words.h, 2 * m.pad + m.row);
+            EXPECT_EQ(replies.bands.empty(), count == 0);
+            for (std::size_t k = 0; k < replies.bands.size(); ++k) {
+                const auto band = replies.bands[k];
                 EXPECT_TRUE(inside_rect(m.space, band)) << "button " << k;
-                EXPECT_TRUE(apart(band, g.words));
+                EXPECT_TRUE(apart(band, places.words));
                 EXPECT_GE(band.h, m.text);
                 if (k > 0) {
                     EXPECT_TRUE(apart(band, last)) << "buttons " << k - 1 << " and " << k;
                 }
                 last = band;
             }
-            // The arrows are beside the buttons, not over them and not over each other.
-            for (const auto& arrow : {g.up_arrow(m), g.down_arrow(m)}) {
-                EXPECT_TRUE(inside_rect(m.space, arrow));
-                EXPECT_TRUE(apart(arrow, g.choice_band(m, 0)));
+            // The scroll bar, where there is one, is beside the buttons.
+            if (replies.bar.needed()) {
+                EXPECT_TRUE(inside_rect(m.space, replies.bar.area));
+                EXPECT_TRUE(apart(replies.bar.area, replies.band(0)));
             }
-            EXPECT_TRUE(apart(g.up_arrow(m), g.down_arrow(m)));
-            EXPECT_LE(last.y + last.h, g.hint_y);
+            EXPECT_LE(replies.area.y + replies.area.h, g.hint_y);
             // Replies that fit are all shown.
             if (count > 0 && count <= g.choice_rows) {
                 EXPECT_EQ(g.choice_rows, count);
@@ -1441,8 +1464,12 @@ TEST(default_pages_arrangement, the_talk_page_shows_the_speakers_name_in_its_sce
     const auto hello = std::ranges::find_if(words, [](const call& c) { return c.text == "HELLO"; });
     ASSERT_NE(hello, words.end());
     EXPECT_TRUE(screens::in_rect(g.words, hello->x, hello->y));
+    render::indexed_renderer measuring;
+    const auto replies = t.talk->placed_replies(measuring, t.run.game->font());
+    ASSERT_EQ(replies.bands.size(), 5u);
+    EXPECT_TRUE(rect_drawn(all, replies.area)) << "the panel under them";
     for (int k = 0; k < 5; ++k)
-        EXPECT_TRUE(rect_drawn(all, g.choice_band(t.m, k))) << "button " << k;
+        EXPECT_TRUE(rect_drawn(all, replies.band(k))) << "button " << k;
 }
 
 TEST(default_pages_arrangement, the_talk_page_shows_the_packs_picture_in_its_scene_in_proportion) {
@@ -1533,40 +1560,48 @@ TEST(default_pages_arrangement, a_game_saved_before_a_system_had_an_id_finds_it_
     std::filesystem::remove(save);
 }
 
-TEST(default_pages_arrangement, the_talk_page_draws_scroll_arrows_only_for_replies_that_do_not_fit) {
-    const auto arrow_drawn = [](const talk_page& t, bool up, const std::vector<call>& all) {
-        const auto g = screens::default_talk_geometry_for(t.m, 5);
-        const auto area = up ? g.up_arrow(t.m) : g.down_arrow(t.m);
-        return std::ranges::any_of(all, [&](const call& c) {
-            return c.kind == call::what::rect && c.x1 > 0 && c.y1 == 1 && c.x >= area.x &&
-                   c.x < area.x + area.w && c.y >= area.y && c.y < area.y + area.h;
-        });
-    };
+TEST(default_pages_arrangement, the_talk_page_has_a_scroll_bar_only_for_replies_that_do_not_fit) {
+    render::indexed_renderer measuring;
     {
-        // Five replies fit in the full frame: no arrow (an arrow is lines one unit tall in its place).
         talk_page t("talk_arrows");
         ASSERT_NE(t.talk, nullptr);
-        ASSERT_GE(screens::default_talk_geometry_for(t.m, 5).choice_rows, 5);
-        std::vector<call> all;
-        t.run.draw(*t.talk, &all);
-        EXPECT_FALSE(arrow_drawn(t, true, all));
-        EXPECT_FALSE(arrow_drawn(t, false, all));
+        EXPECT_FALSE(t.talk->placed_replies(measuring, t.run.game->font()).bar.needed());
     }
-    // In a small frame they do not: both arrows are drawn, a click on the lower one moves the
+    // In a small frame they do not fit: the bar is drawn, and a click on its lower arrow moves the
     // chosen reply on three, as the wheel does, and says none.
     talk_page t("talk_arrows_small", nullptr, {320, 180});
     ASSERT_NE(t.talk, nullptr);
-    const auto g = screens::default_talk_geometry_for(t.m, 5);
-    ASSERT_LT(g.choice_rows, 5);
+    const auto replies = t.talk->placed_replies(measuring, t.run.game->font());
+    ASSERT_TRUE(replies.bar.needed());
     std::vector<call> all;
     t.run.draw(*t.talk, &all);
-    EXPECT_TRUE(arrow_drawn(t, true, all));
-    EXPECT_TRUE(arrow_drawn(t, false, all));
-    const auto down = g.down_arrow(t.m);
+    EXPECT_TRUE(rect_drawn(all, replies.bar.thumb()));
+    const auto down = replies.bar.down();
     point_at(t.s, down.x + down.w / 2, down.y + down.h / 2);
     click(t.s);
     EXPECT_EQ(t.talk->runner().node(), 0);
     EXPECT_EQ(t.talk->chosen_reply(), 3);
+}
+
+TEST(default_pages_arrangement, the_system_pages_menu_is_as_wide_as_its_lines_words) {
+    loaded run(make_pack("system_menu_fits", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    run.go_to("Brine");
+    const auto page = run.game->make_page_here();
+    auto* system = dynamic_cast<screens::system_screen*>(page.get());
+    ASSERT_NE(system, nullptr);
+    const auto room = *system->layout_record().menu_frame;
+    std::vector<call> all;
+    const auto words = run.draw(*system, &all);
+    const auto fitted = *system->layout_record().menu_frame;
+    EXPECT_EQ(fitted.x, room.x);
+    EXPECT_EQ(fitted.y, room.y);
+    EXPECT_LT(fitted.w, room.w / 2);
+    EXPECT_LE(fitted.h, room.h);
+    EXPECT_TRUE(rect_drawn(all, fitted));
+    const auto leave = std::ranges::find_if(words, [](const call& c) { return c.text == "LEAVE"; });
+    ASSERT_NE(leave, words.end());
+    EXPECT_TRUE(screens::in_rect(fitted, leave->x, leave->y));
 }
 
 namespace {
@@ -1629,6 +1664,7 @@ std::uint64_t picture_hash(loaded& run, ui::screen& page) {
     ui::theme theme;
     ui::screen_context ctx{r, in, run.game->font(), theme, 9};
     ctx.layout = page.layout();
+    ui::install_ui_palette(r); // (as a session does as it begins)
     r.begin_frame(ctx.layout);
     page.draw(ctx);
     const auto f = r.snapshot();
@@ -1648,8 +1684,8 @@ std::uint64_t picture_hash(loaded& run, ui::screen& page) {
 // The plain talk page is pinned by the hashes of its pictures at every step of a scripted talk, in
 // a wide frame and two small ones: the first node, the keys moving down the replies past the last
 // row shown (the list scrolls), the pages of words turned, the pointer over the third reply shown,
-// the wheel, a click on a scroll arrow, a reply said and the talk back. (Pinned before the page
-// was rebuilt on the boxes of talk_boxes.h; they must not change.)
+// the wheel, a click on the scroll bar's arrow, a reply said and the talk back. (Pinned as the
+// replies became a menu as wide as its words in the look of the interface's controls.)
 TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every_step_of_a_talk) {
     std::vector<std::uint64_t> hashes;
     for (const auto& frame : {std::pair{1920, 1080}, std::pair{320, 180}, std::pair{800, 600}}) {
@@ -1677,15 +1713,16 @@ TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every
         key("key:right");
         key("key:right");
         key("key:left");
-        const auto g = screens::default_talk_geometry_for(m, 8);
-        const auto band = g.choice_band(m, 2);
+        render::indexed_renderer measuring;
+        const auto replies = talk->placed_replies(measuring, run.game->font());
+        const auto band = replies.band(std::min(2, static_cast<int>(replies.bands.size()) - 1));
         point_at(s, band.x + band.w / 2, band.y + band.h / 2);
         keep();
         notch(s, "mouse:wheel_up");
         keep();
         notch(s, "mouse:wheel_down");
         keep();
-        const auto up = g.up_arrow(m);
+        const auto up = replies.bar.up(); // (nowhere where they all fit)
         point_at(s, up.x + up.w / 2, up.y + up.h / 2);
         click(s);
         keep();
@@ -1704,7 +1741,7 @@ TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every
         said += std::to_string(h) + " ";
     }
     EXPECT_EQ(hashes.size(), 3u * 18u);
-    EXPECT_EQ(all, 18031461419442249580ull) << said;
+    EXPECT_EQ(all, 3411531928953886139ull) << said;
 }
 
 // ------------------------------------------------------------------ the journey on the default chart

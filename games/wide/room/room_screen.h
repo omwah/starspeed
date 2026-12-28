@@ -32,6 +32,7 @@
 #include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/supply/lighting.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/room/room_director.h"
@@ -161,6 +162,8 @@ public:
         /// What draws the screen, for the size a picture is saved at and whether a graphics card
         /// draws its particles (not owned; none: a pixel to a unit, and no card).
         present::presentation* presentation = nullptr;
+        /// The colours a choice's menu is drawn in (the scheme of the game's other menus).
+        ui::page_scheme menu_scheme{};
     };
     explicit screen(assets a);
     ~screen() override;
@@ -234,12 +237,15 @@ public:
     /// drawn with `font` (for tests).
     ui::words_box_look speech_look(const render::renderer& r, const content::font& font,
                                    const ui::theme& colours, const line& said) const;
-    ui::answer_list_look strip_look(const content::font& font, const ui::theme& colours,
-                                    const choice_up& up) const;
+    ui::placed_answers strip_placed(const render::renderer& r, const content::font& font,
+                                    const ui::theme& colours, const choice_up& up) const;
     /// The object to be acted on as the player's actor arrives (-1: none).
     int pending_act() const { return pending_act_; }
     /// The answer chosen in the strip (from 0).
     int strip_chosen() const { return strip_.selected(); }
+    /// The menu of the choice that is up, as it is drawn with `font` (none: no choice is up).
+    std::optional<ui::placed_answers> strip_drawn(const render::renderer& r,
+                                                  const content::font& font) const;
     /// The page the words of that number show (from 0; for tests).
     int words_page(std::int64_t id) const {
         const auto at = pages_.find(id);
@@ -308,7 +314,7 @@ private:
     /// The talk shown in the room has ended (or is dropped): what it said goes, and its thread
     /// goes on.
     void end_talk();
-    const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
+    const content::font& font_of(const content::font& own, const std::string& name) const;
     /// The screen's font, or its small one, at the size of this room's words (`assets::words`).
     const content::font& words_font(const ui::screen_context& ctx, bool small = false) const;
     /// Those two fonts enlarged, made as each is first drawn (none: not enlarged).
@@ -364,8 +370,15 @@ private:
     const shaped& shape_of(const render::renderer& r, const content::font& font,
                            const ui::theme& colours, const line& said) const;
     ui::answer_list strip_;
+    ui::scheme_finder scheme_;
+    /// Where in the room's width the menu of the choice `strip_stood_` stands: clear of who speaks.
+    mutable ui::box_align strip_stands_ = ui::box_align::centre;
+    mutable int strip_widest_ = 0; ///< and how wide it may grow there
+    mutable int strip_stood_ = 0;
+    /// Whether the small line at the foot of the room is up.
+    bool foot_hint_shown() const;
     int strip_shown_ = 0; ///< the serial of the choice whose answers are in the strip
-    std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
+    mutable std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
     class presenter;
     std::shared_ptr<presenter> presenter_;
     screens::talk_host talk_;

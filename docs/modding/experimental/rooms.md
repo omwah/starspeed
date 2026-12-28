@@ -365,9 +365,13 @@ first line where there is one, as wide as the longest line needs and at most two
 units where that is less (within the room's margins), or its `w`, and
 as tall as four lines at most (more are paged). It stands over the place the object says its words from, its foot a
 little above it, and is kept inside the room: the point `head` of the frame its sprite shows, where its sprite has
-one; else the middle of the top of its area (or of its frame). The answers are the talk page's answer buttons, one to
-a row, along the bottom of the room less its margins, four rows at most (more scroll). Both are laid out from the
-default talk page's measures for the game's body font, in the toolkit's colours. A pack lays them out otherwise in
+one; else the middle of the top of its area (or of its frame). The answers are the talk page's menu of answers, one to
+a row, at the foot of the room: as wide as the longest needs and at most two thirds of the room (a longer one goes on in
+a second line), four rows at most (more scroll). It stands in the middle, or to the left or the right where it would
+hide the face or the words of who speaks (and is then no wider than half the room, where a wider one would hide them
+still). Both are laid out from the default talk page's measures for the game's body
+font, the words in the toolkit's colours and the menu in those of the pack's Settings menu
+([`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus)). A pack lays them out otherwise in
 [`layouts/boxes.json`](layouts-boxes.md): a box called `speech` (of the kind `words`) lies over the words' box, key by
 key, and one called `strip` (of the kind `answers`) over the strip; a call's `box` (a table of a box's keys, or the
 name of a box of that file of its kind) lies over those. A words box's `x` and `y` put the box there rather than over

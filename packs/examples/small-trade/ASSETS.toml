@@ -429,7 +429,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/wheel.input"
 generator = "hand-written"
-sha256 = "87c7337eb5401c947409285628821588b993490937008dfd9fcac1aea012ed51"
+sha256 = "720c66f500e6c4cc3465f479ef49f20ee0ba8e2a1a503d4ff2aed0c3a0b3cb6f"
 licence = "CC0-1.0"
 
 [[file]]

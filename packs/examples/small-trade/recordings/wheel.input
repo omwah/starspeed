@@ -35,8 +35,8 @@ intro 0
 311 up mouse:left
 450 down key:return
 451 up key:return
-520 pointer 398 636
-521 pointer 400 638
+520 pointer 638 630
+521 pointer 640 632
 530 down mouse:left
 531 up mouse:left
 900 down key:return

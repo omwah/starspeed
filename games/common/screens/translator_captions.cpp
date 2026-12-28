@@ -43,6 +43,8 @@ void mark(render::renderer& r, int x, int middle, int h, int colour) {
 }
 
 constexpr int choice_mark_room = 32; ///< between the mark's left edge and the choice's words
+constexpr int least_choice = 176;    ///< the narrowest room for a choice's words
+constexpr int choices_inset = 8;     ///< between the edge of the choices' panel and the choices
 constexpr int review_pad = 24;
 
 } // namespace
@@ -85,6 +87,14 @@ render::rect conversation_screen::choice_box(int k) const {
             choices_.w, choices_.h};
 }
 
+render::rect conversation_screen::replies_area() const {
+    const int count = std::max(1, static_cast<int>(answers_.items().size()));
+    const int rows = std::max(1, choice_rows_), columns = (count + rows - 1) / rows;
+    return {choices_.x - choices_inset, choices_.y - choices_inset,
+            columns * choices_.w + 2 * choices_inset,
+            std::min(count, rows) * choices_.h + 2 * choices_inset};
+}
+
 void conversation_screen::make_captions(const render::renderer& r) {
     // (Made too while the talk is shown elsewhere: a call has them on the view screen.)
     const auto* const look =
@@ -114,7 +124,8 @@ void conversation_screen::place_choices(const render::renderer& r) {
     int widest = 0;
     for (const auto& item : answers_.items())
         widest = std::max(widest, r.text_width(tr_->label_font, item.label));
-    const int w = widest + 2 * choice_mark_room;
+    // (Never so narrow that a short reply is a small thing to point at.)
+    const int w = std::max(widest, least_choice) + 2 * choice_mark_room;
     const int count = std::max(1, static_cast<int>(answers_.items().size()));
     choice_rows_ = look.choice_rows > 0 ? look.choice_rows : count;
     const int columns = (count + choice_rows_ - 1) / choice_rows_;
@@ -452,13 +463,20 @@ void conversation_screen::draw_captions(screen_context& ctx) {
         }
     }
 
-    // The choices, once the last of the words is up.
-    if (caption_page_ + 1 >= caption_pages()) {
+    // The choices, once the last of the words is up: a panel as large as they need, the chosen one
+    // framed and marked as a control with the focus is.
+    if (caption_page_ + 1 >= caption_pages() && !answers_.items().empty()) {
+        const auto area = replies_area();
+        r.fill_rect({}, pen(look.bezel_colour), area);
+        outline(r, area, look.bezel_line);
         for (int k = 0; k < static_cast<int>(answers_.items().size()); ++k) {
             const auto box = choice_box(k);
             const bool here = k == answers_.selected();
-            if (here)
-                mark(r, box.x + 4, box.y + box.h / 2, high, look.chosen_colour);
+            if (here) {
+                r.fill_rect({}, pen(look.bezel_line), box);
+                outline(r, box, look.chosen_colour);
+                mark(r, box.x + 8, box.y + box.h / 2, high * 2 / 3, look.chosen_colour);
+            }
             const auto why = offer_closed(static_cast<std::size_t>(k));
             const auto& label = answers_.items()[static_cast<std::size_t>(k)].label;
             write(box.x + choice_mark_room, box.y + (box.h - high) / 2,

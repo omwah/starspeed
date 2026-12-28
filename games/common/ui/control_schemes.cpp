@@ -457,4 +457,37 @@ control_theme scheme_theme(const scheme_colours& s, const content::palette& pale
             {"scroll_track", track}};
 }
 
+control_theme theme_in(const page_scheme& scheme, const content::palette& palette) {
+    auto theme = scheme.colours ? scheme_theme(*scheme.colours, palette)
+                                : scheme_theme(scheme.name, palette);
+    const auto found = theme;
+    const chooser find(palette);
+    for (const auto& [name, colour] : scheme.own) {
+        if (!theme.contains(name) || (!colour && name.starts_with("panel")))
+            continue;
+        theme[name] = colour ? find.nearest(*colour) : -1;
+    }
+    // (One that cannot be read on what is under it, or that others cannot be read on, is the
+    // scheme's again.)
+    for (const auto& pair : legible_colours()) {
+        auto& mark = theme.find(pair.mark)->second;
+        auto& ground = theme.find(pair.ground)->second;
+        if (mark < 0 || ground < 0 || find.apart(mark, ground) >= pair.least)
+            continue;
+        if (scheme.own.contains(pair.mark))
+            mark = found.find(pair.mark)->second;
+        if (scheme.own.contains(pair.ground))
+            ground = found.find(pair.ground)->second;
+    }
+    return theme;
+}
+
+const control_theme& scheme_finder::in(const content::palette& palette) {
+    if (!of_ || of_->colors != palette.colors) {
+        of_ = palette;
+        theme_ = theme_in(scheme_, palette);
+    }
+    return theme_;
+}
+
 } // namespace starspeed::games::ui

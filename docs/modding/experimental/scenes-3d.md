@@ -746,8 +746,8 @@ turn their pages: they neither go on nor skip the scene (under `skip = "any"` to
 (`skip = "any"`), `wait_key` and a `say` with `key` are errors.
 
 At a choice the keys and the pointer are the default talk page's: Up and Down (passing over nothing: every answer
-shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on a
-scroll arrow; a menu box's lines are chosen as a menu page's are, and the wheel moves them three a notch. Answers
+shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on the
+scroll bar; a menu box's lines are chosen as a menu page's are, and the wheel moves them three a notch. Answers
 past the room their box has scroll, the chosen one always shown (a scroll bar beside
 them says there are more, and which part is shown; a click on it moves them): any number of answers can be reached. Escape takes the default, whatever `skip` says, and
 the scene goes on; no other key skips a scene while a choice is up. The scene's tick goes on meanwhile: cameras move,
@@ -759,7 +759,7 @@ bodies with a velocity, a spin or a follow move on, words go at their ticks, fad
 #### The boxes
 
 The words and the answers are drawn in boxes taken from the game's own pages: a `words` box (the default talk page's
-words), an `answers` box (its answer buttons) and a `menu` box (a menu page's lines). Where nothing says otherwise
+words), an `answers` box (its menu of answers, as wide as they need) and a `menu` box (a menu page's lines). Where nothing says otherwise
 they are laid out from the default talk page's measures for the game's body font: the words along the bottom of the
 picture, as wide as it is less its margins and as tall as a speaker's name and three lines of words, and the answers
 over them, four buttons at most shown and no more than there is room for (more scroll), or as many of a menu's lines

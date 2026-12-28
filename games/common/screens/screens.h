@@ -47,6 +47,7 @@
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/scroll_bar.h"
 
@@ -200,6 +201,8 @@ public:
         fuel_words_ = std::move(words);
         fuel_aboard_ = std::move(aboard);
     }
+    /// The colours the default page's menu is drawn in (the scheme of the game's other menus).
+    void set_menu_scheme(ui::page_scheme scheme) { scheme_ = ui::scheme_finder(std::move(scheme)); }
     /// What mining last said (empty before any mining).
     const std::string& message() const { return status_; }
     /// The menu's line the cursor is on, from 0.
@@ -230,6 +233,18 @@ public:
 private:
     bool mining_offered_ = true;
     system_view_layout layout_ = original_system_view_layout();
+    ui::scheme_finder scheme_;
+    std::optional<render::rect> menu_room_; ///< the frame the default page's menu has room in
+    /// Makes the default page's menu as large as its lines' words need: where each line is (none on
+    /// another page, whose layout says where the menu is).
+    std::vector<render::rect> fit_menu(const render::renderer& r, const content::font& font);
+    ui::answer_list_look menu_look() const;
+    /// The page's body font: the large one, or the small one of the cockpit's messages.
+    const content::font& body_font(const screen_context& ctx) const {
+        return layout_.font == system_view_layout::body_font::small && ctx.cockpit_font
+                   ? *ctx.cockpit_font
+                   : ctx.font;
+    }
     environment env_;
     entt::entity system_;
     talk_factory talk_;
@@ -435,6 +450,8 @@ public:
     /// where they are many, and a line of keys. Up, down and the choosing key choose; left and right
     /// turn the pages of words that do not fit.
     void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
+    /// The colours that page's replies are drawn in (the scheme of the game's other menus).
+    void set_menu_scheme(ui::page_scheme scheme) { scheme_ = ui::scheme_finder(std::move(scheme)); }
     /// The picture of the speaker (or of the place), drawn in the plain page's scene frame; none:
     /// the frame holds the speaker's name.
     void set_scene_picture(std::shared_ptr<const content::image> picture) {
@@ -509,9 +526,10 @@ public:
     void draw_call_frame(render::renderer& r, const render::rect& window,
                          const render::rect& screen, int grown, int foot);
     /// Where the replies of the page of captions stand, and the colour of the page under them.
-    render::rect replies_area() const {
-        return {choices_.x, choices_.y, choices_.w,
-                choices_.h * static_cast<int>(answers_.items().size())};
+    render::rect replies_area() const;
+    /// Where the plain page has the replies, drawn with `font` (the page has its metrics).
+    ui::placed_answers placed_replies(const render::renderer& r, const content::font& font) const {
+        return default_talk_page_for(*metrics_, r, font, answers_).replies;
     }
     content::rgb page_ground() const;
     /// Ends the talk's tune, or has it begin again at the next tick.
@@ -573,7 +591,8 @@ private:
     void draw_default(screen_context& ctx);
     /// Lets the pointer choose among the plain page's lines: `chosen` is set to the line a click
     /// took. True when the pointer took the input this tick (a click, on a line or not).
-    bool point_at_choice(const input::input_state& in, int& chosen);
+    bool point_at_choice(const render::renderer& r, const content::font& font,
+                         const input::input_state& in, int& chosen);
     std::string inserted(std::string text) const;
     /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
     formats::dialog_node shown_node(std::size_t n) const;
@@ -653,6 +672,7 @@ private:
     action_handler handler_;
     std::unique_ptr<screen> pending_;
     dialog::conversation_runner runner_;
+    ui::scheme_finder scheme_;
     ui::answer_list answers_; ///< the replies (the plain page's buttons, or the plain list)
     std::size_t option_count_ = 0;
 

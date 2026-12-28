@@ -286,6 +286,35 @@ void system_screen::mine_next_deposit() {
     }
 }
 
+std::vector<render::rect> system_screen::fit_menu(const render::renderer& r,
+                                                  const content::font& font) {
+    std::vector<render::rect> bands;
+    if (!layout_.panels || !layout_.menu_frame || layout_.menu.step <= 0)
+        return bands;
+    auto& frame = *layout_.menu_frame;
+    if (!menu_room_)
+        menu_room_ = frame;
+    const int step = layout_.menu.step, pad = layout_.menu.at.y - frame.y;
+    const int lead = menu_look().lead(), count = static_cast<int>(menu_.items().size());
+    int widest = 10 * font.rows_in_units() - 2 * lead;
+    for (const auto& item : menu_.items())
+        widest = std::max(widest, r.text_width(font, item.label));
+    frame.w = std::min(menu_room_->w, widest + 2 * lead + 2 * pad);
+    frame.h = std::min(menu_room_->h, count * step + 2 * pad);
+    for (int k = 0; k < count; ++k)
+        bands.push_back({frame.x + pad, frame.y + pad + k * step, frame.w - 2 * pad, step});
+    layout_.pointer =
+        system_view_layout::pointer_lines{{frame.x + pad, frame.y + pad}, frame.w - 2 * pad, step};
+    return bands;
+}
+
+ui::answer_list_look system_screen::menu_look() const {
+    ui::answer_list_look look;
+    look.pad = std::max(3, layout_.menu.step / 3);
+    look.button_h = look.step = look.row = layout_.menu.step;
+    return look;
+}
+
 std::optional<int> system_screen::line_under(int x, int y, int line_height) const {
     if (!layout_.pointer)
         return std::nullopt;
@@ -328,6 +357,7 @@ screen_action system_screen::update(screen_context& ctx) {
             std::move(refused); // (a save key where the game does not let the page be saved at)
     auto answer = ui::menu::result::none;
     bool pointed = false; // (a click took the line under the pointer)
+    fit_menu(ctx.renderer, body_font(ctx));
     if (layout_.pointer) {
         const auto& in = ctx.input;
         const auto under = line_under(in.pointer_x(), in.pointer_y(), ctx.line_height);
@@ -415,9 +445,7 @@ void system_screen::draw(screen_context& ctx) {
     take(c.highlight_text, L.colours.highlight_text);
     take(c.frame, L.colours.frame);
     // The page's body font: the large one, or the small one of the cockpit's messages.
-    const content::font& font = L.font == system_view_layout::body_font::small && ctx.cockpit_font
-                                    ? *ctx.cockpit_font
-                                    : ctx.font;
+    const content::font& font = body_font(ctx);
     const auto draw_in = [&](int x, int y, std::string_view text, render::color_index colour) {
         render::text_style st;
         st.fg = colour;
@@ -427,12 +455,21 @@ void system_screen::draw(screen_context& ctx) {
                         render::color_index colour) { draw_in(p.x, p.y, text, colour); };
     // The menu, with its frame and the line of keys under the page where the layout has them.
     const auto draw_menu = [&] {
-        if (L.menu_frame && L.panels)
-            draw_default_panel(r, c, *L.menu_frame);
-        else if (L.menu_frame)
-            ui::draw_frame(r, {}, *L.menu_frame, c.frame);
-        menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
-                   L.menu.step > 0 ? L.menu.step : ctx.line_height);
+        if (const auto bands = fit_menu(r, font); !bands.empty()) {
+            // (The default page's: a list of the interface's controls, as wide as its words.)
+            auto look = ui::dressed(menu_look(), scheme_.in(r.palette()));
+            look.text = font.rows_in_units(), look.button = look.frame = -1;
+            r.fill_rect({}, {static_cast<render::color_index>(look.panel)}, *L.menu_frame);
+            ui::draw_frame(r, {}, *L.menu_frame, static_cast<render::color_index>(look.panel_edge));
+            for (std::size_t k = 0; k < bands.size(); ++k)
+                ui::draw_answer(r, font, look, bands[k], {menu_.items()[k].label},
+                                static_cast<int>(k) == menu_.selected(), menu_.items()[k].enabled);
+        } else {
+            if (L.menu_frame)
+                ui::draw_frame(r, {}, *L.menu_frame, c.frame);
+            menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
+                       L.menu.step > 0 ? L.menu.step : ctx.line_height);
+        }
         if (!L.hint.empty())
             draw_in(L.hint_at.x, L.hint_at.y, L.hint, c.dim);
     };
@@ -1250,7 +1287,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
                    wheel != 0 && can_scroll(wheel < 0 ? 1 : 2)) {
             begin_scroll(wheel < 0 ? 1 : 2); // (the wheel: a line a notch, where there is one)
         }
-    } else if (metrics_ && point_at_choice(ctx.input, chosen)) {
+    } else if (metrics_ && point_at_choice(ctx.renderer, ctx.font, ctx.input, chosen)) {
         // (the pointer took a line, or a click that took none did nothing)
     } else if (answers_.handle(ctx.input) == ui::menu::result::chosen) {
         chosen = answers_.selected();
@@ -1364,19 +1401,18 @@ void conversation_screen::present() {
     presenter_->show(speaker_, words, offers);
 }
 
-bool conversation_screen::point_at_choice(const input::input_state& in, int& chosen) {
-    // (The replies' box is the one the page draws, laid out for as many replies as there are.)
-    const auto& m = *metrics_;
-    const auto g = default_talk_geometry_for(m, static_cast<int>(answers_.items().size()));
-    return answers_.point(in, g.answers_look(m), chosen);
+bool conversation_screen::point_at_choice(const render::renderer& r, const content::font& font,
+                                          const input::input_state& in, int& chosen) {
+    // (The replies are where the page draws them, laid out for those there are.)
+    return answers_.point(in, default_talk_page_for(*metrics_, r, font, answers_).replies, chosen);
 }
 
 void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
     const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row;
-    const int count = static_cast<int>(answers_.items().size());
-    const auto g = default_talk_geometry_for(m, count);
+    auto page = default_talk_page_for(m, r, ctx.font, answers_);
+    const auto& g = page.places;
     const auto& c = ctx.colors;
 
     // The scene: the picture the pack has for the speaker or the place, or the speaker's name.
@@ -1410,9 +1446,10 @@ void conversation_screen::draw_default(screen_context& ctx) {
     words_.draw(r, ctx.font, g.words_look(m, c), speaker_,
                 words ? std::optional<std::string_view>(*words) : std::nullopt);
 
-    // The replies, a button to a row; a window of them where there are more than the page holds, with
-    // the scroll arrows to the side.
-    answers_.draw(r, ctx.font, g.answers_look(m, c));
+    // The replies, as the interface's controls are drawn; a window of them where there are more
+    // than the page holds, with a scroll bar beside them.
+    page.replies.look = ui::dressed(page.replies.look, scheme_.in(r.palette()));
+    answers_.draw(r, ctx.font, page.replies);
     draw_text(ctx, mg, g.hint_y, "UP DOWN CHOOSE   RETURN SAY   LEFT RIGHT PAGE   ESC BACK", c.dim);
 }
 

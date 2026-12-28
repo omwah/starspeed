@@ -8,9 +8,12 @@
 #include "content/content.h"
 #include "games/common/ui/control_skin.h"
 
+#include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace starspeed::games::ui {
 
@@ -74,6 +77,30 @@ const scheme_colours* colours_of_scheme(std::string_view name);
 /// entries from `first_default_entry`.
 inline constexpr int first_default_entry = 216;
 std::span<const content::rgb> default_scheme_colours();
+
+/// The scheme a game's menus of controls are in (its window pages' `menu_controls`), for a page
+/// with a palette of its own.
+struct page_scheme {
+    std::string name{default_scheme};        ///< a ready-made scheme
+    std::optional<scheme_colours> colours{}; ///< or the game's own, in its place
+    /// Single colours over the scheme's, by the names of a theme: none, for one not drawn.
+    std::map<std::string, std::optional<content::rgb>, std::less<>> own{};
+};
+/// Every colour of a theme in `scheme`, as entries of `palette`. (A menu over a picture always has
+/// its panel; one of the scheme's own single colours that could not be read there is left out.)
+control_theme theme_in(const page_scheme& scheme, const content::palette& palette);
+
+/// `theme_in` for what is drawn again and again: found once for each palette.
+class scheme_finder {
+public:
+    explicit scheme_finder(page_scheme scheme = {}) : scheme_(std::move(scheme)) {}
+    const control_theme& in(const content::palette& palette);
+
+private:
+    page_scheme scheme_;
+    std::optional<content::palette> of_;
+    control_theme theme_;
+};
 
 /// How far apart two colours are in lightness, in hundredths: 100 (the same) to 2100 (black and
 /// white), as the web's accessibility guidelines measure it. Words want 450, large marks 300.

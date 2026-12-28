@@ -11,6 +11,7 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
+#include "render/indexed_renderer.h"
 #include "temp_root.h"
 
 #include <cstdint>
@@ -523,7 +524,20 @@ TEST(room_screen, the_wheel_is_entered_from_pells_talk_pointed_at_pulled_and_lef
     EXPECT_EQ(room->strip_chosen(), 1) << "the default is chosen as it comes up";
     ASSERT_EQ(room->room().lines().size(), 1u) << "its question, over the wheel";
     EXPECT_EQ(room->room().lines()[0].text, "Another pull?");
-    w.point(320, 340);
+    render::indexed_renderer measuring;
+    const auto strip = room->strip_drawn(measuring, w.run.game->font());
+    ASSERT_TRUE(strip);
+    ASSERT_EQ(strip->bands.size(), 2u);
+    EXPECT_LT(strip->area.w, 640 / 2) << "two short answers are not the room's width";
+    const auto spoke = room->room().bounds(wheel);
+    ASSERT_TRUE(spoke);
+    EXPECT_GE(strip->area.y, spoke->y + spoke->h / 2) << "clear of who asks";
+    const auto second = strip->band(1);
+    // Beside the menu there is nothing to click.
+    w.point(strip->area.x - 8, second.y + second.h / 2);
+    w.click();
+    EXPECT_TRUE(room->room().choice());
+    w.point(second.x + second.w / 2, second.y + second.h / 2);
     w.click();
     EXPECT_FALSE(room->room().choice());
     EXPECT_TRUE(room->room().lines().empty()) << "the question goes with the choice";

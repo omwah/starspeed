@@ -65,11 +65,11 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
                              where);
         break;
     case ui::box_kind::answers:
-        keys_known =
-            in.keys(from,
-                    {"kind", "x", "y", "w", "rows", "button_h", "step", "font", "colour", "dim",
-                     "highlight", "highlight_text", "button", "frame", "arrows", "padding"},
-                    where);
+        keys_known = in.keys(from,
+                             {"kind", "x", "y", "w", "rows", "button_h", "step", "font", "colour",
+                              "dim", "highlight", "highlight_text", "button", "frame", "panel",
+                              "arrows", "padding"},
+                             where);
         break;
     case ui::box_kind::menu:
         keys_known = in.keys(from,

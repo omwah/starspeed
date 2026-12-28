@@ -114,15 +114,121 @@ void words_box::draw_lines(render::renderer& r, const content::font& font,
 
 // ---------------------------------------------------------------------------------- the answers
 
-bool answer_list::point(const input::input_state& in, const answer_list_look& look, int& chosen) {
-    // (The button under the pointer is found by the same measures that draw the buttons.)
+answer_list_look dressed(answer_list_look look,
+                         const std::map<std::string, int, std::less<>>& theme) {
+    const auto put = [&](int& colour, const char* name) {
+        if (const auto at = theme.find(name); at != theme.end())
+            colour = at->second;
+    };
+    put(look.panel, "panel"), put(look.panel_edge, "panel_edge");
+    put(look.colour, "button_text"), put(look.dim, "text_greyed");
+    put(look.button, "button"), put(look.frame, "button_edge");
+    put(look.highlight, "focus"), put(look.highlight_edge, "focus_edge");
+    put(look.highlight_text, "focus_text"), put(look.mark, "mark");
+    put(look.bar, "scroll_bar"), put(look.bar_track, "scroll_track");
+    return look;
+}
+
+const answer_list::measured& answer_list::measure(const render::renderer& r,
+                                                  const content::font& font, int room,
+                                                  bool beside_bar) const {
+    auto& m = measured_[beside_bar ? 1 : 0];
+    if (m.font == &font && m.room == room && m.text == font.rows_in_units() &&
+        m.lines.size() == items().size())
+        return m;
+    m = {&font, room, font.rows_in_units(), {}, 0};
+    for (const auto& item : items()) {
+        auto lines = r.text_width(font, item.label) <= room ? std::vector<std::string>{item.label}
+                                                            : wrap_text(r, font, item.label, room);
+        if (lines.empty())
+            lines.emplace_back();
+        for (const auto& line : lines)
+            m.widest = std::max(m.widest, r.text_width(font, line));
+        m.lines.push_back(std::move(lines));
+    }
+    return m;
+}
+
+placed_answers answer_list::place(const render::renderer& r, const content::font& font,
+                                  const answer_list_look& look) const {
+    placed_answers out;
+    out.look = look;
     const int count = static_cast<int>(items().size());
-    const int first = first_shown(look.rows);
+    const int rows = std::max(1, look.rows), between = std::max(0, look.step - look.button_h);
+    const int most = look.most_h > 0 ? std::max(look.button_h, look.most_h - 2 * look.inset) : 0;
+    const auto room_beside = [&](int bar) {
+        return std::max(1, look.w - 2 * look.inset - 2 * look.lead() - bar);
+    };
+    const auto* m = &measure(r, font, room_beside(0), false);
+    const auto high = [&](int i) {
+        const int lines = static_cast<int>(m->lines[static_cast<std::size_t>(i)].size());
+        const int h = look.button_h + (lines - 1) * look.row;
+        return most > 0 ? std::min(h, most) : h;
+    };
+    /// The last answer (and one more) of those shown from `first` on, and how tall they are.
+    const auto window = [&](int first) {
+        int end = first, tall = 0;
+        for (; end < count && end - first < rows; ++end) {
+            const int with = tall + (end > first ? between : 0) + high(end);
+            if (end > first && most > 0 && with > most)
+                break;
+            tall = with;
+        }
+        return std::pair{end, tall};
+    };
+    // (A scroll bar only where there is more than is shown: it takes room from the words.)
+    int bar = 0;
+    auto [end, tall] = window(0);
+    if (end < count) {
+        bar = scroll_bar_width(look.step, 0) + std::max(2, look.pad / 2);
+        m = &measure(r, font, room_beside(bar), true);
+        // (The chosen one is among those shown, the last of them where it is past the first; the
+        // menu is as tall wherever it is scrolled to.)
+        while (window(out.first).first <= selected() && out.first < selected())
+            ++out.first;
+        end = window(out.first).first;
+        tall = 0;
+        for (int first = 0; first < count; ++first) {
+            const auto [last, height] = window(first);
+            tall = std::max(tall, height);
+            if (last >= count)
+                break;
+        }
+    }
+    const int frame = 2 * look.inset + bar;
+    const int w =
+        std::min(std::max(m->widest + 2 * look.lead() + frame, look.least_w), std::max(1, look.w));
+    const int h = tall + 2 * look.inset;
+    int x = look.x;
+    if (look.stands == box_align::centre)
+        x += (look.w - w) / 2;
+    else if (look.stands == box_align::right)
+        x += look.w - w;
+    out.area = {x, look.foot ? *look.foot - h : look.y, w, h};
+    const int left = x + look.inset + (look.arrows_right ? 0 : bar);
+    int y = out.area.y + look.inset;
+    out.bar.first = out.first, out.bar.shown = std::max(1, end - out.first), out.bar.count = count;
+    for (int i = out.first; i < end; ++i) {
+        out.bands.push_back({left, y, w - frame, high(i)});
+        y += high(i) + between;
+    }
+    if (bar > 0) {
+        const int wide = scroll_bar_width(look.step, 0);
+        out.bar.area = {look.arrows_right ? x + w - look.inset - wide : x + look.inset,
+                        out.area.y + look.inset, wide, tall};
+    }
+    return out;
+}
+
+bool answer_list::point(const input::input_state& in, const placed_answers& at, int& chosen) {
+    // (The button under the pointer is found by the places the buttons are drawn at.)
+    const int count = static_cast<int>(items().size());
     int under = -1;
-    for (int k = 0; k < look.rows && first + k < count; ++k)
-        if (inside(look.band(k), in.pointer_x(), in.pointer_y()))
-            under = first + k;
-    const bool enabled = under >= 0 && items()[static_cast<std::size_t>(under)].enabled;
+    for (std::size_t k = 0; k < at.bands.size(); ++k)
+        if (inside(at.bands[k], in.pointer_x(), in.pointer_y()))
+            under = at.first + static_cast<int>(k);
+    const bool enabled =
+        under >= 0 && under < count && items()[static_cast<std::size_t>(under)].enabled;
     if (enabled && (in.pointer_dx() != 0 || in.pointer_dy() != 0))
         select(under);
     if (const int notches = list_notches(in); notches != 0)
@@ -132,52 +238,59 @@ bool answer_list::point(const input::input_state& in, const answer_list_look& lo
     if (enabled) {
         select(under);
         chosen = under;
-    } else if (count > look.rows) {
-        // (A click on a scroll arrow moves the list as a notch of the wheel does.)
-        if (inside(look.up_arrow(), in.pointer_x(), in.pointer_y()))
-            select(std::max(0, selected() - 3));
-        else if (inside(look.down_arrow(), in.pointer_x(), in.pointer_y()))
-            select(std::min(count - 1, selected() + 3));
+    } else if (at.bar.on(in.pointer_x(), in.pointer_y())) {
+        // (A click on an arrow moves the list as a notch of the wheel does, one beside the thumb a
+        // page.)
+        const int press = at.bar.press(in.pointer_x(), in.pointer_y());
+        const int by = press == 2 || press == -2 ? press / 2 * at.bar.shown : press * 3;
+        select(std::clamp(selected() + by, 0, count - 1));
     }
     return true;
 }
 
+void draw_answer(render::renderer& r, const content::font& font, const answer_list_look& look,
+                 const render::rect& area, const std::vector<std::string>& lines, bool chosen,
+                 bool enabled) {
+    if (const int fill = chosen ? look.highlight : look.button; fill >= 0)
+        r.fill_rect({}, pen_of(fill), area);
+    if (const int edge = chosen ? look.highlight_edge : look.frame; edge >= 0)
+        draw_frame(r, {}, area, static_cast<render::color_index>(edge));
+    if (chosen && look.mark >= 0) {
+        // (An arrow's head pointing at the words, as at a control with the focus.)
+        const int size = std::clamp(look.text / 3, 2, std::max(2, look.lead() - 4));
+        const int x = area.x + std::max(2, (look.lead() - size) / 2), y = area.y + area.h / 2;
+        for (int i = 0; i < size; ++i)
+            r.fill_rect({}, pen_of(look.mark), {x + i, y - (size - 1 - i), 1, 2 * (size - i) - 1});
+    }
+    const int colour = !enabled ? look.dim : chosen ? look.highlight_text : look.colour;
+    // (As many lines as the button is tall for.)
+    const int fit = std::max(1, (area.h - look.button_h) / std::max(1, look.row) + 1);
+    const int shown = std::min(fit, static_cast<int>(lines.size()));
+    int y = area.y + (area.h - (shown - 1) * look.row - look.text) / 2;
+    for (int i = 0; i < shown; ++i, y += look.row) {
+        const auto& line = lines[static_cast<std::size_t>(i)];
+        const bool cut = i + 1 == shown && shown < static_cast<int>(lines.size());
+        put_words(r, font, area.x + look.lead(), y, cut ? line + "..." : line, colour);
+    }
+}
+
 void answer_list::draw(render::renderer& r, const content::font& font,
-                       const answer_list_look& look) const {
-    const int count = static_cast<int>(items().size());
-    const int first = first_shown(look.rows);
-    for (int i = first; i < count && i < first + look.rows; ++i) {
-        const auto band = look.band(i - first);
-        const bool here = i == selected();
-        const bool enabled = items()[static_cast<std::size_t>(i)].enabled;
-        if (here) {
-            r.fill_rect({}, pen_of(look.highlight), band);
-        } else {
-            if (look.button >= 0)
-                r.fill_rect({}, pen_of(look.button), band);
-            if (look.frame >= 0)
-                draw_frame(r, {}, band, static_cast<render::color_index>(look.frame));
-        }
-        render::text_style st;
-        st.fg = static_cast<render::color_index>(here      ? look.highlight_text
-                                                 : enabled ? look.colour
-                                                           : look.dim);
-        r.draw_text({}, font, st, band.x + look.pad + 2, band.y + (band.h - look.text) / 2,
-                    items()[static_cast<std::size_t>(i)].label, render::clip_all);
+                       const placed_answers& at) const {
+    const auto& look = at.look;
+    if (at.bands.empty())
+        return;
+    if (look.panel >= 0)
+        r.fill_rect({}, pen_of(look.panel), at.area);
+    if (look.panel_edge >= 0)
+        draw_frame(r, {}, at.area, static_cast<render::color_index>(look.panel_edge));
+    const auto& lines = measured_[at.bar.needed() ? 1 : 0].lines;
+    for (std::size_t k = 0; k < at.bands.size(); ++k) {
+        const auto i = static_cast<std::size_t>(at.first) + k;
+        if (i < items().size() && i < lines.size())
+            draw_answer(r, font, look, at.bands[k], lines[i], static_cast<int>(i) == selected(),
+                        items()[i].enabled);
     }
-    if (count > look.rows) {
-        const auto arrow = [&](const render::rect& area, bool up, bool more) {
-            if (more && look.button >= 0)
-                r.fill_rect({}, pen_of(look.button), area);
-            if (const int edge = more ? look.highlight : look.frame; edge >= 0)
-                draw_frame(r, {}, area, static_cast<render::color_index>(edge));
-            draw_arrow(r, area, up,
-                       static_cast<render::color_index>(more ? look.highlight : look.dim));
-        };
-        arrow(look.up_arrow(), true, first > 0);
-        arrow(look.down_arrow(), false, first + look.rows < count);
-        draw_scroll_track(r, look.track(), first, look.rows, count, {look.highlight, look.dim});
-    }
+    at.bar.draw(r, {look.bar, look.bar_track});
 }
 
 // ------------------------------------------------------------------------------------- the menu
@@ -323,6 +436,15 @@ answer_list_look apply(answer_list_look look, const box_record& b) {
     look.highlight = b.highlight.value_or(look.highlight);
     look.highlight_text = b.highlight_text.value_or(look.highlight_text);
     look.button = b.button.value_or(look.button), look.frame = b.frame.value_or(look.frame);
+    look.panel = b.panel.value_or(look.panel);
+    // (A corner the box gives is the menu's own.)
+    if (b.x)
+        look.stands = box_align::left;
+    if (b.y)
+        look.foot.reset();
+    // (And as many rows as it gives are its own, not the page's room for them.)
+    if (b.y || b.rows)
+        look.most_h = 0;
     return look;
 }
 
