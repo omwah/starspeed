@@ -7,6 +7,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/system_file.h"
+#include "studio/core/trade_page.h"
 
 #include <algorithm>
 #include <array>
@@ -32,20 +33,6 @@ std::unexpected<core::error> refuse(std::string why) {
 
 int price_at(const trade::price_row& row, bool sells, int item) {
     return (sells ? row.sells : row.buys).at(static_cast<std::size_t>(item));
-}
-
-core::result<int> item_called(const held_game& game, const std::string& id) {
-    const auto& items = *game.data().items;
-    if (const int found = items.find(id); found >= 0)
-        return found;
-    std::vector<std::string> known;
-    for (const auto& one : items.items()) {
-        if (in_small_letters(one.name) == in_small_letters(id) && !one.name.empty())
-            return items.find(one.id);
-        known.push_back(one.id);
-    }
-    return core::fail(core::errc::not_found, "The pack has no item named " + id +
-                                                 ". Its items are: " + listed(known) + ".");
 }
 
 /// The prices the people `species` has at `system`: its own, with what the system changes.
@@ -434,8 +421,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
             if (own == 0)
                 to.say(std::string("The change does nothing, because the ") + called +
                        (sells ? " do not sell " : " do not buy ") + id + ". To have it traded at " +
-                       name +
-                       ", give it a price of its own there.");
+                       name + ", give it a price of its own there.");
             else if (is != own + by->second)
                 to.say("The price is held to " + std::to_string(is) +
                        ", because a price is from 1 to " + std::to_string(trade::largest_price) +

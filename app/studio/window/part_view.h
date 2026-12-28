@@ -7,6 +7,7 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/held_game.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/trade_page.h"
 
 #include <imgui.h>
 #include <map>
@@ -15,6 +16,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+struct SDL_Texture;
 
 namespace starspeed::studio {
 
@@ -27,6 +30,9 @@ public:
     enum class tab { does, sockets };
 
     part_view(app& owner, studio_session& on) : owner_(owner), on_(on) {}
+    ~part_view();
+    part_view(const part_view&) = delete;
+    part_view& operator=(const part_view&) = delete;
 
     /// Reads the pack again and shows the part `name`: its id or its name (empty: the one it
     /// showed). What was being typed is dropped.
@@ -55,8 +61,13 @@ public:
     /// Runs a command that changes the pack and reads the pack again. Its answer is kept, to be
     /// told in the panel What changed; a refusal for the sake of saved games is asked about.
     bool change(const std::string& command, const nlohmann::ordered_json& args);
-    /// Adds a part, as the box below the list does.
-    bool add(const std::string& name, const std::string& like);
+    /// Adds a part, as the box below the list does: `words` is what the trade page says of it, and
+    /// `picture` the item whose picture it has there (empty: not said).
+    bool add(const std::string& name, const std::string& like, const std::string& words = {},
+             const std::string& picture = {});
+    /// Types into the box below the list, and has it brought into sight.
+    void type_new(const std::string& name, const std::string& like, const std::string& words,
+                  const std::string& picture);
     /// Looks for what mentions the part, as the button for it does, and takes it out.
     void ask_removal();
     const nlohmann::ordered_json& mentions() const { return mentions_; }
@@ -88,6 +99,9 @@ private:
     bool sockets_as_shown();
     void list_panel();
     void new_part();
+    void new_on_trade_page();
+    /// The trade page's picture of the item, `side` across, at the cursor.
+    void item_picture(int item, float side);
     void changes_panel();
     void mentions_panel();
     void saves_question();
@@ -118,7 +132,13 @@ private:
     bool first_ = true;  ///< not drawn yet
     std::string listed_; ///< the part the list last brought into sight
     std::map<std::string, ImVec2> rows_, places_;
-    std::string new_name_, new_like_;
+    std::string new_name_, new_like_, new_words_, new_picture_;
+    bool show_new_ = false;
+    trade_page trade_; ///< the pack's trading page
+    /// The sheet the trading page's pictures are cut from, as it was last read (`sheet_of_`).
+    SDL_Texture* sheet_ = nullptr;
+    int sheet_w_ = 0, sheet_h_ = 0, sheet_of_ = -1;
+    bool sheet_there_ = false;
     json told_; ///< what the last change did
     json mentions_;
     bool show_changes_ = false, show_mentions_ = false, mentions_checked_ = false;

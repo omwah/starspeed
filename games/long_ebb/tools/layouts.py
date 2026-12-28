@@ -8,7 +8,11 @@ drawn by the program's toolkit with no picture, in the body font's second size.
     python3 tools/layouts.py --check    # exits 1 if the files differ from what this would write
 
 The items and bays come from rules/items.json and rules/ship.json, so a change to either is followed
-here by running the script again.
+here by running the script again. An item added without a picture of its own on the trade page's sheet has that of
+another item, which tools/trade_pictures.json names by the item's id ({"deep_eye": "range_eye"}), and its line of words
+is in words/screens.json (trade.about) as every item's is. starspeed-studio writes both when it adds a part, and the
+entries of layouts/trade.json as this script writes them, so running it keeps them. The engine room has nothing to
+draw for such a part, and is written without it.
 """
 import json
 import os
@@ -28,6 +32,8 @@ PALETTE = json.load(open(os.path.join(HERE, "palette.json"))) if os.path.exists(
 CUTS = json.load(open(os.path.join(ROOT, "pictures", "sheets.cuts.json")))
 ITEMS = json.load(open(os.path.join(ROOT, "rules", "items.json")))["items"]
 SHIP = json.load(open(os.path.join(ROOT, "rules", "ship.json")))
+# The items that have another item's picture on the trade page, by their ids.
+TRADE_PICTURES = json.load(open(os.path.join(HERE, "trade_pictures.json"), encoding="utf-8"))
 NUMBERS = json.load(open(os.path.join(ROOT, "rules", "numbers.json")))
 
 # Colours: entries of the shared palette (see palette.json's ramps).
@@ -60,7 +66,11 @@ def trade():
     sheet = CUTS["sheets"]["trade_sheet"]
     cut = sheet["cuts"]
     ids = [i["id"] for i in ITEMS]
-    assert ids == sheet["items"], "the sheet's icons are in the order of rules/items.json"
+    drawn = sheet["items"]
+    pictured = [TRADE_PICTURES.get(i, i) for i in ids]
+    for item, picture in zip(ids, pictured):
+        assert picture in drawn, ("the trade page's sheet has no picture of %s: tools/trade_pictures.json must say whose "
+                                  "picture the item %s has, as {\"%s\": \"%s\"}" % (picture, item, item, drawn[0]))
     # (The page is one table: its places are the page's, whatever kind of item is on it, so a side has
     # the places of both of the rules' tables together: six parts and eight goods. The pane is 286 wide
     # and 544 high on the backdrop: the pictures of the items are drawn on it at TILE, three across
@@ -128,7 +138,7 @@ def trade():
         "pieces": {"button": cut["button"], "marked_button": cut["marked_button"],
                    "blinked_button": cut["blinked_button"], "blink_area": sheet["blink_area"],
                    "marker": cut["marker"], "bar": cut["bar"]},
-        "items": {"cuts": [cut[i] for i in ids], "pictures": list(range(len(ids)))},
+        "items": {"cuts": [cut[i] for i in drawn], "pictures": [drawn.index(p) for p in pictured]},
         "page": {
             "backdrop": [0, 0],
             "title": [d(title[0]) + 40, d(title[1]) + 38],
@@ -233,21 +243,27 @@ def engine_room():
         assert len(sockets) == r["bay_sockets"][b]
         bay_picks = []
         for k, takes in enumerate(sockets):
+            # (a part that has no picture here is left out: the room shows a socket that holds it bare)
+            seen = [p for p in takes if p in list_of]
+            first = seen[0] if seen else places.ROOM_KINDS[b][k]
+            pictured = takes[:3]  # (a place has pictures for three kinds of part)
+            while pictured and pictured[-1] not in list_of:
+                pictured = pictured[:-1]
             # (a part's picture, 80 x 80, is set in the middle of its well, and the well is what is picked)
             wx, wy = r["sockets"][b][k]
             x, y = places.room_centre(wx, wy, 40, 40, 80)
             px, py = places.room_px(wx, wy)
             well = places.room_len(40)
             # (its outline, in the colour of the one kind of part it is for: outline_art.py, 104 x 104 about the well)
-            outline = "outline." + socket_kind(b, k, takes)
+            outline = "outline." + socket_kind(b, k, seen)
             side = sb["cuts"][outline][2]
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
                           "outline": {"picture": index_b[outline], "at": list(places.room_centre(wx, wy, 40, 40, side))},
-                          "lists": [list_of[p] for p in takes], "ghost": index_b["ghost." + takes[0]],
+                          "lists": [list_of.get(p, -1) for p in pictured], "ghost": index_b["ghost." + first],
                           # (a socket takes one kind of part, whose faint shape it shows while it is empty)
-                          "empty": index_b["ghost." + takes[0]], "empty_about": takes_words(takes[0]),
+                          "empty": index_b["ghost." + first], "empty_about": takes_words(takes[0]),
                           # (a socket whose part was knocked out shows that part wrecked: broken_art.py)
-                          "broken": [index_a[sa["broken"][p]] for p in takes]})
+                          "broken": [index_a[sa["broken"][p]] if p in sa["broken"] else -1 for p in pictured]})
             bay_picks.append({"area": [px, py, px + well - 1, py + well - 1], "slot": k, "column": -1})
         picks.append(bay_picks)
         zx, zy, zw, zh = r["zones"][b]
@@ -276,6 +292,9 @@ def engine_room():
                             "tiers": [{"one": one, "many": many}], "about": about[item]})
         else:
             columns.append({})
+    # (The last parts, added without a picture of a spare, need no column.)
+    while not columns[-1]:
+        columns.pop()
     lights = [list(places.room_centre(x, y, 16, 16, 32)) for x, y in r["lights"]]
     # the fans turn: each one's pictures (pictures/room_fans.png) over its disc of the backdrop
     fans = []

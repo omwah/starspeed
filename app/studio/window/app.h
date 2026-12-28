@@ -305,6 +305,7 @@ public:
 
 private:
     friend class talk_view;
+    friend class part_view;
     friend class resource_panel;
     void read_pack();
     void read_scene();

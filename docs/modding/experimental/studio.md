@@ -362,6 +362,7 @@ starspeed-studio my-pack part.set part=cell_stack 'values={"power_per_cell": 40}
 starspeed-studio my-pack part.sockets part=range_eye bay=eyes sockets=[1,2]
 starspeed-studio my-pack part.bonus adds_to=turn part=spin_coil above=3 percent=20
 starspeed-studio my-pack part.add name="Deep eye" like=eye
+starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye: sees ships from farther off." picture=range_eye
 ```
 
 | Command | What it does |
@@ -371,10 +372,10 @@ starspeed-studio my-pack part.add name="Deep eye" like=eye
 | `part.set part= values=` | changes values of the part |
 | `part.sockets part= bay= sockets=` | says which sockets of a bay take the part, by their numbers from 1 |
 | `part.bonus adds_to= part= above= percent=` | says which part adds something where more of it is fitted than a count (`above_count`); without `part`, none does |
-| `part.add name= like=` | adds a part, with the sockets and prices of another where `like` names one |
+| `part.add name= like= words= picture=` | adds a part, with the sockets and prices of another where `like` names one; `words` and `picture` are for the pack's own [trade page](#a-new-part-on-the-trade-page) |
 | `part.rename part= name=` | changes the name the player reads |
 | `part.mentions part=` | every place in the pack that mentions the part, and whether it can be removed |
-| `part.remove part=` | removes it with its prices, its stores and its place in the sockets |
+| `part.remove part=` | removes it with its prices, its stores, its place in the sockets and what the trade page has for it |
 
 - What a part does is not written in a file: the game's rules work it out. `part.show` measures it. It gives a new game's
   ship none of the part, one, two and so on, with the other parts as they are, and tells what the ship then does in a
@@ -392,8 +393,25 @@ starspeed-studio my-pack part.add name="Deep eye" like=eye
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.
-- The studio changes no layouts. A pack with `layouts/trade.json`, which has a picture and words for each item, can have
-  no parts added or removed here, and a part with a column of spares in `layouts/engine_room.json` cannot be removed.
+- Of the layouts the studio changes only the trade page's entries for items. A new part has no picture in
+  `layouts/engine_room.json`, so a player does not see it in the engine room, and a part with a column of spares there
+  cannot be removed.
+
+### A new part on the trade page
+
+A pack that lays out its own trade page, `layouts/trade.json`, has three lists there with an entry for each item: its
+picture, its name and, if the page has them, a line of words. `part.add` adds the three entries and `part.remove` takes
+them out. Nothing else of the page changes.
+
+- `words` is the line, needed where the page has such lines. It must be English letters, digits and signs, and fit the
+  one line the page has for it.
+- `picture` is an item, by its id or name, whose picture the part has. Without it, the part has the picture of the one
+  `like` names. The studio draws no new picture.
+- The page needs no more room for a new item, because its lists scroll. A pack can have 64 items.
+
+Where [a tool writes the page](#files-that-a-tool-writes), the studio also writes the words and the picture where the
+tool reads them, which `trade_page` in `tools/made_files.json` says. Running the tool then keeps the part. A pack whose
+tool does not say so can have no parts added or removed here.
 
 ## Other ships and their fleets
 
@@ -480,6 +498,17 @@ A pack whose own tools write some of its files says so in `tools/made_files.json
 `writes` are the files the tool writes, which the studio only reads (`*` stands for any part of a name, and
 `#lights` is only that key of the file). `reads` are the files it makes them from: after a change to one of them the
 answer names the tool to run again. The file is not needed, and the game does not read it.
+
+A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
+
+```json
+"trade_page": {"words": "words/screens.json#trade/about", "pictures": "tools/trade_pictures.json"}
+```
+
+`words` is a file in `words/` and the place in it of the lines, by each item's id. `pictures` is a file in `tools/` that
+gives, for an item without a picture of its own, the id of the item whose picture it has: `{"deep_eye": "range_eye"}`.
+It may be `{}`, and must be there. The studio then writes an added part's entries [there and in the
+page](#a-new-part-on-the-trade-page), and the tool must make the same page of them.
 
 ## Lighting
 
@@ -914,7 +943,8 @@ Choose one in the list or with the up and down arrow keys.
 - **Sockets** has a box for each socket: tick it and the socket takes the part. Beside it is what a new game's ship has there.
 - The inspector has the name, the values with their units, the ships that use the part, and its prices, which are changed in
   the Systems workspace. A value that reaches new games only says so.
-- **A new part**, under the list: type a name, choose a part whose sockets and prices it gets, and press Enter.
+- **A new part**, under the list: type a name, choose a part whose sockets and prices it gets, and press Enter. Where the
+  pack has its own trade page, also type what the page says of it and choose the item whose picture it has there.
 - **See what mentions it**, at the end of the inspector, lists every place in the pack that mentions the part, and has the
   button that removes it.
 

@@ -3845,6 +3845,39 @@ TEST(StudioPartsWindow, APartIsAddedNamedAndRemovedAndSavedGamesAreAskedAbout) {
     EXPECT_TRUE(tab_in_front("part_changes"));
 }
 
+TEST(StudioPartsWindow, ANewPartIsAskedForItsWordsAndPictureWhereTheTradePageHasThem) {
+    auto on = laid_out("studio_parts_trade");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_parts({});
+    auto& shown = *window.panels->parts();
+    settle(window);
+    const auto press_add = [&] {
+        settle(window);
+        const auto at = shown.field_place("new_add");
+        ASSERT_TRUE(at);
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    // Without words the button is not there to be pressed.
+    shown.type_new("Deep eye", "range_eye", {}, {});
+    press_add();
+    EXPECT_FALSE(shown.row_place("deep_eye"));
+    shown.type_new("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", "fuel");
+    press_add();
+    ASSERT_EQ(shown.part(), "deep_eye") << window.panels->hint();
+    const auto page = on.pack.read("layouts/trade.json");
+    ASSERT_TRUE(page && *page);
+    EXPECT_EQ(json::parse(**page)["items"]["pictures"].back(), 16);
+    shown.ask_removal();
+    EXPECT_EQ(shown.mentions()["can_be_removed"], true);
+    EXPECT_TRUE(shown.remove(false) || shown.asking());
+    if (shown.asking())
+        shown.answer(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("deep_eye"));
+}
+
 TEST(StudioPartsWindow, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
     if (!into)
@@ -3877,6 +3910,32 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
         shown.ask_removal();
         settle(window);
         window.save(out / "5_what_mentions_a_part.png");
+    }
+    {
+        auto on = laid_out("studio_parts_stills_trade");
+        panels_alone window(on, 1600, 900);
+        window.paint();
+        window.panels->open_parts("range_eye");
+        auto& shown = *window.panels->parts();
+        settle(window);
+        shown.type_new("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", {});
+        settle(window);
+        window.save(out / "trade_1_a_new_part.png");
+        const auto at = shown.field_place("new_picture");
+        ASSERT_TRUE(at);
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+        window.save(out / "trade_2_its_picture.png");
+        type_key(window, ImGuiKey_Escape);
+        settle(window);
+        shown.type_new({}, {}, {}, {});
+        shown.add("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", "fuel");
+        settle(window);
+        window.save(out / "trade_3_added.png");
+        shown.ask_removal();
+        settle(window);
+        window.save(out / "trade_4_what_goes_with_it.png");
     }
     auto on =
         on_pack(fresh("studio_parts_stills_2"), "packs/examples/small-flight", STARSPEED_LAUNCHER);

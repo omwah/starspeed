@@ -802,6 +802,8 @@ planets are in 960 x 540 units.
 - `trade_sheet` (1024 x 640): the 21 items at 96 x 96, in the order of the design's table (`items`, with
   `item_names`); `button`, `marked_button`, `blinked_button` (192 x 72); four arrows (56 x 40); `marker`; `bar`.
   The design's layout speaks of 23 icons; the game has 21 items, so there are 21.
+  An item added without a picture of its own has another item's: `tools/trade_pictures.json` names it, by the two
+  items' ids, and `tools/layouts.py` reads it. The studio writes it when it adds a part.
 - `room_parts` (800 x 336): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
   lance lens, cell stack) as `.still`, `.f0`, `.f1`, `.f2` (`lists`), the four that do not as one picture
   (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`. A part on

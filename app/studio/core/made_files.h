@@ -15,19 +15,29 @@ namespace starspeed::studio {
 
 inline constexpr std::string_view made_files_path = "tools/made_files.json";
 
+/// Where the tool that writes the trading page (`layouts/trade.json`) reads what the page has for
+/// each item: the item's line of words, by its id, and, for an item without a picture of its own,
+/// whose picture it has.
+struct trade_page_sources {
+    std::string words_file, words_at; ///< `words/screens.json` and `trade/about`
+    std::string pictures_file;        ///< `tools/trade_pictures.json`: an item's id by an item's id
+};
+
 /// One tool: how it is run (from the pack's folder), what it writes and what it is made from. A
 /// file is a path in the pack, whose last part may have one `*` for any letters; `#key` after it
 /// is only what the file has under that key.
 struct maker {
     std::string run;
     std::vector<std::string> writes, reads;
+    std::optional<trade_page_sources> trade_page;
 };
 
 /// The tools the pack lists; none where it has no list. A list that cannot be read is an error.
 core::result<std::vector<maker>> makers_of(const project& pack);
 
 /// Why the change of the file `path` from `before` to `after` may not be made: a tool writes what
-/// it changes. Nothing where it may.
+/// it changes. Nothing where it may, as with the items' entries of a trading page whose tool says
+/// where it reads them: they are changed there too.
 std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
                                              const std::string& path, std::string_view before,
                                              std::string_view after);

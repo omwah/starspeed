@@ -6,7 +6,8 @@
         "layouts/chart.json", "layouts/cockpit.json", "layouts/ending.json", "layouts/engine_room.json",
         "layouts/system_view.json", "layouts/talk.json", "layouts/trade.json", "content/cockpit.json#lights"
       ],
-      "reads": ["rules/items.json", "rules/ship.json"]
+      "reads": ["rules/items.json", "rules/ship.json", "tools/trade_pictures.json"],
+      "trade_page": {"words": "words/screens.json#trade/about", "pictures": "tools/trade_pictures.json"}
     },
     {
       "run": "python3 tools/fight_tables.py",

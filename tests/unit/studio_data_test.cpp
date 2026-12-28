@@ -7,6 +7,7 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/held_game.h"
 #include "studio/core/project.h"
+#include "studio/core/trade_page.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -1674,6 +1675,131 @@ TEST(StudioParts, APartIsAddedLikeAnotherAndRemovedWithAllItHas) {
     EXPECT_EQ(slurp(on.pack.dir() / "rules/ship.json"), was);
 }
 
+/// Every file of the pack, by its path.
+std::map<std::string, std::string> files_of(const studio::project& pack) {
+    std::map<std::string, std::string> out;
+    for (const auto& file : pack.files())
+        out[file] = slurp(pack.dir() / file);
+    return out;
+}
+
+/// Runs the script that writes The Long Ebb's layouts in the pack: whether it is well with them.
+bool layouts_script(const studio::project& pack, const std::string& arguments) {
+    const auto script = (pack.dir() / "tools" / "layouts.py").string();
+    return std::system(("python3 -I \"" + script + "\"" + arguments).c_str()) == 0;
+}
+
+TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
+    auto on = opened("starspeed_studio_parts_trade");
+    const auto was = files_of(on.pack);
+    const std::string line = "Deep eye: sees ships from farther off.";
+    const json added =
+        run(on, "part.add", {{"name", "Deep eye"}, {"like", "range_eye"}, {"words", line}});
+    EXPECT_TRUE(says(added, "The trade page shows Deep eye with the picture of Range eye"));
+    EXPECT_TRUE(says(added, "so they stay when it is run again"));
+    // A second one has the picture of the first, which is the Range eye's.
+    run(on, "part.add",
+        {{"name", "Far \"eye\""}, {"words", "Far eye: a spare."}, {"picture", "deep eye"}});
+    run(on, "save");
+
+    const auto now = files_of(on.pack);
+    const json before = json::parse(was.at("layouts/trade.json")),
+               page = json::parse(now.at("layouts/trade.json"));
+    ASSERT_EQ(page["items"]["pictures"].size(), 25u);
+    EXPECT_EQ(page["items"]["pictures"][23], 8);
+    EXPECT_EQ(page["items"]["pictures"][24], 8);
+    EXPECT_EQ(page["words"]["items"][23], "Deep eye");
+    EXPECT_EQ(page["words"]["about"][23], line);
+    // Nothing else of the page is another.
+    EXPECT_TRUE(studio::only_items_differ(before.dump(), page.dump()));
+    for (std::size_t i = 0; i < 23; ++i)
+        for (const auto& [group, list] : {std::pair{"items", "pictures"},
+                                          std::pair{"words", "items"}, std::pair{"words", "about"}})
+            EXPECT_EQ(page[group][list][i], before[group][list][i]) << list << " " << i;
+    EXPECT_EQ(json::parse(now.at("tools/trade_pictures.json")),
+              (json{{"deep_eye", "range_eye"}, {"far_eye", "range_eye"}}));
+
+#ifndef _WIN32
+    // The script writes every layout to the byte as they are now.
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+    EXPECT_TRUE(layouts_script(on.pack, ""));
+    EXPECT_EQ(files_of(on.pack), now);
+#endif
+
+    const json found = run(on, "part.mentions", {{"part", "deep_eye"}});
+    EXPECT_EQ(found["can_be_removed"], true) << found.dump(1);
+    // Its picture is lent on no more, and the other keeps the one it has.
+    run(on, "part.remove", {{"part", "deep_eye"}, {"breaks_saves", true}});
+    run(on, "save");
+    const json left = json::parse(slurp(on.pack.dir() / "layouts/trade.json"));
+    EXPECT_EQ(left["words"]["about"][23], "Far eye: a spare.");
+    EXPECT_EQ(left["items"]["pictures"][23], 8);
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    run(on, "part.remove", {{"part", "far_eye"}, {"breaks_saves", true}});
+    run(on, "save");
+    for (const auto& [file, text] : files_of(on.pack))
+        EXPECT_EQ(text, was.at(file)) << file;
+}
+
+TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
+    auto on = opened("starspeed_studio_parts_trade_asks");
+    json args{{"name", "Deep eye"}, {"like", "range_eye"}};
+    EXPECT_TRUE(has(refused(on, "part.add", args), "so give the words for this one too"));
+    args["words"] = std::string(200, 'w');
+    EXPECT_TRUE(has(refused(on, "part.add", args), "too long for the trade page"));
+    args["words"] = "Deep eye: caf\xc3\xa9.";
+    EXPECT_TRUE(has(refused(on, "part.add", args), "one line of English letters"));
+    args["words"] = "Deep eye: sees far.";
+    args["picture"] = "warp";
+    EXPECT_TRUE(has(refused(on, "part.add", args), "no item named warp. Its items are: spin_coil"));
+    args.erase("picture");
+    args.erase("like");
+    EXPECT_TRUE(has(refused(on, "part.add", args), "For example: picture=spin_coil"));
+    EXPECT_FALSE(on.pack.unsaved());
+    // One undo takes all of it back.
+    args["picture"] = "Fuel";
+    there_and_back(on, "part.add", args,
+                   {"rules/items.json", "layouts/trade.json", "tools/trade_pictures.json",
+                    "words/screens.json"});
+
+    // Only the items' entries of the page are ever written, and only what the tool reads.
+    const auto page = slurp(on.pack.dir() / "layouts/trade.json");
+    auto other = json::parse(page);
+    other["table_tile"] = 80;
+    const auto kept =
+        on.pack.stage({"test", "test", {{"layouts/trade.json", std::nullopt, other.dump()}}});
+    ASSERT_FALSE(kept);
+    EXPECT_TRUE(has(kept.error().message, "only what the trading page has for each item"));
+    const auto words = slurp(on.pack.dir() / "words/screens.json");
+    auto said = json::parse(words);
+    said["trade"]["about"]["fuel"] = "Fuel.";
+    said["trade"]["title"] = "Shop";
+    EXPECT_FALSE(
+        on.pack.stage({"test", "test", {{"words/screens.json", std::nullopt, said.dump()}}}));
+
+    // A tool that does not say where it reads the entries would write over them.
+    auto list = json::parse(slurp(on.pack.dir() / "tools/made_files.json"));
+    list["tools"][0].erase("trade_page");
+    spill(on.pack.dir() / "tools/made_files.json", list.dump());
+    EXPECT_TRUE(has(refused(on, "part.add", args), "does not know where the tool reads"));
+    list["tools"][0]["trade_page"] = {{"words", "words/screens.json"}, {"pictures", "game.toml"}};
+    spill(on.pack.dir() / "tools/made_files.json", list.dump());
+    EXPECT_TRUE(has(refused(on, "part.add", args), "\"trade_page\" must say where"));
+    // A page that no tool writes is changed by itself.
+    list["tools"].erase(0);
+    spill(on.pack.dir() / "tools/made_files.json", list.dump());
+    EXPECT_EQ(run(on, "part.add", args)["changed"],
+              json::array({"layouts/trade.json", "rules/items.json"}));
+
+    auto small = opened("starspeed_studio_parts_no_trade", small_flight);
+    EXPECT_TRUE(has(refused(small, "part.add", {{"name", "Odd"}, {"words", "Odd: it is."}}),
+                    "Leave words= out"));
+    EXPECT_TRUE(has(refused(small, "part.add", {{"name", "Odd"}, {"picture", "eye"}}),
+                    "Leave picture= out"));
+}
+
 TEST(StudioParts, WhatHoldsAPartInThePackIsSaid) {
     auto small = opened("starspeed_studio_parts_held", small_flight);
     EXPECT_TRUE(has(refused(small, "part.remove", {{"part", "eye"}}),
@@ -1697,8 +1823,9 @@ TEST(StudioParts, WhatHoldsAPartInThePackIsSaid) {
         {{"part", "odd_thing"}, {"mentions_checked", true}, {"breaks_saves", true}});
 
     auto ebb = opened("starspeed_studio_parts_ebb");
-    EXPECT_TRUE(has(refused(ebb, "part.add", {{"name", "Deep eye"}}),
-                    "layouts/trade.json has a picture and words for each part"));
+    // (Its engine room has a column of spares for each part it was drawn with.)
+    EXPECT_TRUE(has(refused(ebb, "part.remove", {{"part", "scoop_pod"}}),
+                    "the tool: python3 tools/layouts.py"));
     EXPECT_TRUE(has(refused(ebb, "part.show", {{"part", "warp"}}), "Its parts are: spin_coil"));
     auto trade = opened("starspeed_studio_parts_none", "packs/examples/small-trade");
     EXPECT_TRUE(has(refused(trade, "part.list", json::object()),

@@ -63,6 +63,9 @@ void keep_newest(const std::filesystem::path& folder, std::size_t most);
 core::result<void> draw_resource(const project& pack, const resource& what,
                                  const resource_look& look, const std::filesystem::path& out);
 
+/// The pack's .png file `file` in full colour, with entry 0 of a palette clear.
+core::result<content::image> picture_in(const project& pack, const std::string& file);
+
 /// Writes `picture` as the .png file `out`.
 core::result<void> write_picture(const content::image& picture, const std::filesystem::path& out);
 

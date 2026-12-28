@@ -1,6 +1,7 @@
 #include "studio/core/made_files.h"
 
 #include "studio/core/json_edit.h"
+#include "studio/core/trade_page.h"
 
 #include <algorithm>
 
@@ -26,6 +27,26 @@ std::pair<std::string_view, std::string_view> parts_of(std::string_view one) {
     const auto hash = one.find('#');
     return hash == std::string_view::npos ? std::pair{one, std::string_view()}
                                           : std::pair{one.substr(0, hash), one.substr(hash + 1)};
+}
+
+/// What `value`, a tool's "trade_page", says; none where it is not written as it must be.
+std::optional<trade_page_sources> trade_sources(const json& value) {
+    if (!value.is_object() || value.size() != 2 || !value.contains("words") ||
+        !value.contains("pictures") || !value["words"].is_string() ||
+        !value["pictures"].is_string())
+        return std::nullopt;
+    const auto in = [](std::string_view file, std::string_view folder) {
+        return file.starts_with(folder) && file.ends_with(".json") &&
+               file.size() > folder.size() + 5 && file.find("..") == std::string_view::npos;
+    };
+    const auto words = value["words"].get<std::string>();
+    const auto [file, at] = parts_of(words);
+    trade_page_sources out{std::string(file), std::string(at),
+                           value["pictures"].get<std::string>()};
+    if (!in(out.words_file, "words/") || place_parts(at).empty() ||
+        !in(out.pictures_file, "tools/") || out.pictures_file == made_files_path)
+        return std::nullopt;
+    return out;
 }
 
 } // namespace
@@ -56,13 +77,22 @@ core::result<std::vector<maker>> makers_of(const project& pack) {
         if (!one.is_object() || !one.contains("run") || !one.at("run").is_string() ||
             !one.contains("writes"))
             return wrong("each tool must have \"run\", a text, and \"writes\", a list of files.");
-        maker made{one.at("run").get<std::string>(), {}, {}};
+        maker made{one.at("run").get<std::string>(), {}, {}, {}};
         for (const auto& [key, value] : one.items()) {
             if (key == "run")
                 continue;
+            if (key == "trade_page") {
+                made.trade_page = trade_sources(value);
+                if (!made.trade_page)
+                    return wrong("\"trade_page\" must say where the tool reads each item's words "
+                                 "and picture, as {\"words\": \"words/screens.json#trade/about\", "
+                                 "\"pictures\": \"tools/trade_pictures.json\"}.");
+                continue;
+            }
             if (key != "writes" && key != "reads")
-                return wrong("a tool has \"run\", \"writes\" and \"reads\", and not \"" + key +
-                             "\".");
+                return wrong("a tool has \"run\", \"writes\", \"reads\" and \"trade_page\", and "
+                             "not \"" +
+                             key + "\".");
             if (!value.is_array() || !std::ranges::all_of(value, [](const json& v) {
                     return v.is_string() && !v.get<std::string>().empty();
                 }))
@@ -81,6 +111,8 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
         for (const auto& write : one.writes) {
             const auto [file, key] = parts_of(write);
             if (!names(file, path))
+                continue;
+            if (one.trade_page && path == trade_page_file && only_items_differ(before, after))
                 continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "

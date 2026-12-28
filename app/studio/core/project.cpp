@@ -14,6 +14,7 @@
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
+#include "studio/core/trade_page.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -150,7 +151,7 @@ bool takes_over(std::string_view after) {
 }
 
 /// Whether the studio may make `change` (see project.h).
-core::result<void> judge(const file_change& change) {
+core::result<void> judge(const file_change& change, const std::vector<maker>& makers) {
     const std::string& path = change.path;
     const auto refuse = [&](const std::string& why) {
         return core::fail(core::errc::invalid, "The studio did not change " + path + ", because " +
@@ -160,6 +161,21 @@ core::result<void> judge(const file_change& change) {
         return refuse("the studio takes no file away");
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
         return refuse("it is not text the studio can read (UTF-8)");
+    if (path == trade_page_file) {
+        // (Whether the game reads it is judged with the rest of the change.)
+        if (!change.before)
+            return refuse("the studio makes no trading page");
+        if (!only_items_differ(*change.before, *change.after))
+            return refuse("the studio changes only what the trading page has for each item");
+        return {};
+    }
+    if (const auto fault = change.before
+                               ? trade_source_fault(makers, path, *change.before, *change.after)
+                               : std::nullopt) {
+        if (!fault->empty())
+            return refuse(*fault);
+        return {};
+    }
     if (is_set_file(path)) {
         if (change.before)
             if (const auto why = unreadable_set(path, *change.before))
@@ -506,13 +522,13 @@ std::vector<std::string> project::files() const {
 
 namespace {
 
-/// Whether the change of a pack's data files leaves a game the program reads: the game's own
-/// readers judge the pack as a whole, since the files name what is in each other.
+/// Whether the change of a pack's data files and trading page leaves a game the program reads: the
+/// game's own readers judge the pack as a whole, since the files name what is in each other.
 core::result<void> judge_data(const project& pack, const step& change) {
     std::map<std::string, std::string> after;
     std::string named;
     for (const auto& file : change.changes)
-        if (is_data_file(file.path) && file.after) {
+        if ((is_data_file(file.path) || file.path == trade_page_file) && file.after) {
             after.emplace(file.path, *file.after);
             named += (named.empty() ? "" : ", ") + file.path;
         }
@@ -578,7 +594,7 @@ core::result<void> project::stage(step change, const texts_before& made_from) {
     if (!makers)
         return std::unexpected(makers.error());
     for (const auto& file : change.changes) {
-        if (auto ok = judge(file); !ok)
+        if (auto ok = judge(file, *makers); !ok)
             return ok;
         if (const auto why = written_by_a_tool(*makers, file.path, file.before.value_or(""),
                                                file.after.value_or("")))

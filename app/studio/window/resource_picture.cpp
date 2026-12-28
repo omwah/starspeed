@@ -812,6 +812,10 @@ std::vector<float> loudness(const audio::sample_clip& clip, std::size_t count) {
     return out;
 }
 
+core::result<content::image> picture_in(const project& pack, const std::string& file) {
+    return png_of(pack, file);
+}
+
 core::result<void> write_picture(const content::image& picture, const std::filesystem::path& out) {
     const auto png = formats::encode_png(picture);
     if (!png)

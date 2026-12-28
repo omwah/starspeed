@@ -3,8 +3,10 @@
 #include "studio/window/app.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/resource_panel.h"
+#include "studio/window/resource_picture.h"
 #include "studio/window/value_field.h"
 
+#include <SDL3/SDL_render.h>
 #include <algorithm>
 #include <imgui_internal.h>
 #include <imgui_stdlib.h>
@@ -13,6 +15,10 @@
 namespace starspeed::studio {
 
 using json = nlohmann::ordered_json;
+
+part_view::~part_view() {
+    SDL_DestroyTexture(sheet_);
+}
 
 std::string part_view::part() const {
     const auto* const one = shown();
@@ -89,6 +95,12 @@ void part_view::read() {
         return;
     }
     game_ = std::move(*game);
+    if (auto page = trade_page_of(on_.pack, *game_)) {
+        trade_ = std::move(*page);
+    } else {
+        trade_ = {};
+        trade_.why_not = page.error().message;
+    }
     // (Bay by bay, as the ship has them, and then what no socket takes.)
     std::vector<std::string> bays;
     for (const auto& bay : game_->data().ship.bays)
@@ -114,6 +126,8 @@ void part_view::read() {
         at_ = static_cast<std::size_t>(again - all_.begin());
     if (std::ranges::find(all_, new_like_, &entry::id) == all_.end())
         new_like_.clear();
+    if (game_->data().items->find(new_picture_) < 0)
+        new_picture_.clear();
     read_part();
 }
 
@@ -166,6 +180,8 @@ bool part_view::change(const std::string& command, const json& args) {
     // (A new part is the one shown, also where it was made after a yes.)
     if (command == "part.add") {
         new_name_.clear();
+        new_words_.clear();
+        new_picture_.clear();
         const auto found = std::ranges::find(all_, args["name"].get<std::string>(), &entry::name);
         if (found != all_.end())
             choose(static_cast<std::size_t>(found - all_.begin()));
@@ -216,11 +232,23 @@ bool part_view::fit(const std::string& bay, std::size_t socket, json part) {
     return change("ship.fit", {{"bay", bay}, {"parts", std::move(parts)}});
 }
 
-bool part_view::add(const std::string& name, const std::string& like) {
+bool part_view::add(const std::string& name, const std::string& like, const std::string& words,
+                    const std::string& picture) {
     json args{{"name", name}};
-    if (!like.empty())
-        args["like"] = like;
+    for (const auto& [key, value] :
+         {std::pair{"like", &like}, std::pair{"words", &words}, std::pair{"picture", &picture}})
+        if (!value->empty())
+            args[key] = *value;
     return change("part.add", args);
+}
+
+void part_view::type_new(const std::string& name, const std::string& like, const std::string& words,
+                         const std::string& picture) {
+    new_name_ = name;
+    new_like_ = like;
+    new_words_ = words;
+    new_picture_ = picture;
+    show_new_ = true;
 }
 
 void part_view::ask_removal() {
@@ -389,13 +417,96 @@ void part_view::new_part() {
                 new_like_ = one.id;
         ImGui::EndCombo();
     }
-    ImGui::BeginDisabled(new_name_.empty());
+    new_on_trade_page();
+    const auto picture = new_picture_.empty() ? new_like_ : new_picture_;
+    const bool ready = !new_name_.empty() && trade_.why_not.empty() &&
+                       (!trade_.has_lines || !new_words_.empty()) &&
+                       (!trade_.there || !picture.empty());
+    ImGui::BeginDisabled(!ready);
     make = ImGui::Button(tr("parts.add").c_str(), ImVec2(-1, 0)) || make;
     ImGui::EndDisabled();
-    if (make && !new_name_.empty()) {
-        const auto name = new_name_, like = new_like_; // (the pack is read again)
-        add(name, like);
+    places_["new_add"] = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) / 2,
+                          (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2};
+    if (std::exchange(show_new_, false))
+        ImGui::SetScrollHereY(1);
+    if (make && ready) {
+        // (Copies: the pack is read again.)
+        const auto name = new_name_, like = new_like_,
+                   words = trade_.has_lines ? new_words_ : std::string(),
+                   shown = trade_.there ? picture : std::string();
+        add(name, like, words, shown);
     }
+}
+
+/// What the trade page has for each item, asked for a new one: its line of words and its picture.
+void part_view::new_on_trade_page() {
+    if (!trade_.why_not.empty()) {
+        coloured(colour::amber, tr("parts.trade_page_not", {trade_.why_not}));
+        return;
+    }
+    if (!trade_.there)
+        return;
+    const auto& items = *game_->data().items;
+    const int like = items.find(new_like_);
+    if (trade_.has_lines) {
+        dim(tr("parts.new_words"));
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##words", &new_words_);
+        const auto& page = game_->content->trading().page;
+        const auto of = static_cast<std::size_t>(like < 0 ? 0 : like);
+        if (page && of < page->page.item_about.size())
+            dim(tr("parts.new_words_example", {page->page.item_about[of]}));
+    }
+    dim(tr("parts.new_picture"));
+    const auto name = [&](int item) {
+        const auto& one = items.at(item);
+        return one.name.empty() ? one.id : one.name;
+    };
+    const int shown = new_picture_.empty() ? like : items.find(new_picture_);
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##picture",
+                          shown < 0 ? tr("parts.new_picture_none").c_str() : name(shown).c_str(),
+                          ImGuiComboFlags_HeightLarge)) {
+        ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0, .5f));
+        for (int item = 0; item < static_cast<int>(items.size()); ++item) {
+            const float side = px(36);
+            item_picture(item, side);
+            ImGui::SameLine();
+            if (ImGui::Selectable((name(item) + "##" + items.at(item).id).c_str(), item == shown, 0,
+                                  ImVec2(0, side)))
+                new_picture_ = items.at(item).id;
+        }
+        ImGui::PopStyleVar();
+        ImGui::EndCombo();
+    }
+    places_["new_picture"] = {(ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) / 2,
+                              (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2};
+    if (shown >= 0)
+        item_picture(shown, px(72));
+}
+
+void part_view::item_picture(int item, float side) {
+    const auto& page = game_->content->trading().page;
+    if (page && std::exchange(sheet_of_, reads_) != reads_) {
+        texture held{sheet_, sheet_w_, sheet_h_};
+        const auto from = picture_in(on_.pack, "pictures/" + page->page.layout.sheet + ".png");
+        if (from)
+            owner_.upload(held, *from);
+        sheet_ = held.held, sheet_w_ = held.width, sheet_h_ = held.height;
+        sheet_there_ = from.has_value();
+    }
+    const auto at = static_cast<std::size_t>(item);
+    if (!page || !sheet_ || !sheet_there_ || at >= page->page.layout.item_picture.size()) {
+        ImGui::Dummy(ImVec2(side, side));
+        return;
+    }
+    const auto& layout = page->page.layout;
+    const auto cut = layout.item_cuts[static_cast<std::size_t>(layout.item_picture[at])];
+    const float w = static_cast<float>(sheet_w_), h = static_cast<float>(sheet_h_);
+    ImGui::Image(
+        reinterpret_cast<ImTextureID>(sheet_), ImVec2(side, side),
+        ImVec2(static_cast<float>(cut.x) / w, static_cast<float>(cut.y) / h),
+        ImVec2(static_cast<float>(cut.x + cut.w) / w, static_cast<float>(cut.y + cut.h) / h));
 }
 
 /// What the last change did, in the command's own sentences.
