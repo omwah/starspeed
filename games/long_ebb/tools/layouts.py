@@ -12,7 +12,8 @@ here by running the script again. An item added without a picture of its own on 
 another item, which tools/trade_pictures.json names by the item's id ({"deep_eye": "range_eye"}), and its line of words
 is in words/screens.json (trade.about) as every item's is. starspeed-studio writes both when it adds a part, and the
 entries of layouts/trade.json as this script writes them, so running it keeps them. The engine room has nothing to
-draw for such a part, and is written without it.
+draw for such a part, and is written without it. An item in the hold added since (HELD does not have it) has an entry in
+the room's rack with a plain mark, as the studio writes it too.
 """
 import json
 import os
@@ -196,13 +197,16 @@ def trade():
 
 
 def takes_words(item):
-    """What the tip says of an empty socket for this part."""
+    """What the tip says of an empty socket for this part. (starspeed-studio puts a part's new name here in the
+    same way: the article fits it, and its first letter is as small or large as the old one's was.)"""
     name = {i["id"]: i["name"] for i in ITEMS}[item]
-    if item not in ("gun_mind", "wing_mind"):  # (the minds' names are names: the others are things)
-        name = ("an " if name[0] in "AEIOU" else "a ") + name[0].lower() + name[1:]
+    article = "an " if name[0] in "AEIOUaeiou" else "a "
+    if item in ("gun_mind", "wing_mind"):  # (the minds' names are names: the others are things)
+        name = "the " + name[0].upper() + name[1:]
+    elif item == "star_compass":  # (named after the Ebb)
+        name = article + name[0].upper() + name[1:]
     else:
-        name = "the " + name
-    name = name.replace("ebb clock", "Ebb clock")
+        name = article + name[0].lower() + name[1:]
     return "This socket takes %s. Click to fit a spare." % name
 
 
@@ -373,12 +377,31 @@ HELD = (("gnat", "plain"), ("hornet", "plain"), ("maul", "plain"), ("scoop_pod",
         ("wake_line", "line"), ("ballast_ice", "ice"))
 
 
+# The most entries the game reads.
+MOST_HELD = 16
+
+
+def held_words(item):
+    """The trade page's line about an item without the name before it, as starspeed-studio words the entry."""
+    line = json.load(open(os.path.join(ROOT, "words", "screens.json"), encoding="utf-8"))["trade"]["about"][item["id"]]
+    if not line.startswith(item["name"] + ": "):
+        return line
+    line = line[len(item["name"]) + 2:]
+    return line[:1].upper() + line[1:]
+
+
 def keepsakes(index_a, about):
     names = {i["id"]: i["name"] for i in ITEMS}
     slots = []
     for item, glyph in HELD:
-        slots.append({"item": item, "picture": index_a["held." + item], "glyph": glyph, "name": names[item],
-                      "about": about[item], "count": True})
+        if item in names:
+            slots.append({"item": item, "picture": index_a["held." + item], "glyph": glyph, "name": names[item],
+                          "about": about[item], "count": True})
+    drawn = {item for item, _ in HELD}
+    for item in ITEMS:
+        if item["kind"] != "fitted" and item["id"] not in drawn and len(slots) < MOST_HELD:
+            slots.append({"item": item["id"], "glyph": "plain", "name": item["name"],
+                          "about": about.get(item["id"]) or held_words(item), "count": True})
     return {"frame": SIGNAL, "fill": BLACK, "glyph": TEXT, "text": MARK, "slots": slots}
 
 

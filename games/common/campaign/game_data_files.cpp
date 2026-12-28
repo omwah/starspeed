@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 
+#include "games/common/campaign/built_behaviours_json.h"
 #include "games/common/combat/placed_ship.h"
 #include "games/common/json_whole.h"
 #include "games/common/world/world_fields.h"
@@ -27,7 +28,8 @@ std::string name_of(const json& value, const std::string& field) {
     const auto name = value.get<std::string>();
     if (name.empty() || name.front() < 'a' || name.front() > 'z' ||
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
-        throw std::runtime_error("\"" + field + "\" must be a name of small letters, digits and underscores");
+        throw std::runtime_error("\"" + field +
+                                 "\" must be a name of small letters, digits and underscores");
     return name;
 }
 
@@ -72,12 +74,15 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
     using compare = attack_rule::compare;
     if (!entry.is_object() || !entry.contains("what"))
         throw std::runtime_error("an attack rule needs \"what\"");
-    static constexpr std::pair<const char*, kind> kinds[] = {
-        {"always", kind::always}, {"never", kind::never}, {"chance", kind::chance}, {"standing", kind::standing}};
-    static constexpr std::pair<const char*, compare> tests[] = {{"at_least", compare::at_least},
-                                                               {"above", compare::above},
-                                                               {"equals", compare::equals},
-                                                               {"not_equals", compare::not_equals}};
+    static constexpr std::pair<const char*, kind> kinds[] = {{"always", kind::always},
+                                                             {"never", kind::never},
+                                                             {"chance", kind::chance},
+                                                             {"standing", kind::standing}};
+    static constexpr std::pair<const char*, compare> tests[] = {
+        {"at_least", compare::at_least},
+        {"above", compare::above},
+        {"equals", compare::equals},
+        {"not_equals", compare::not_equals}};
     attack_rule rule;
     rule.what = one_of(entry.at("what"), "what", kinds);
     if (rule.what == kind::standing)
@@ -139,8 +144,8 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
             const int accepted = whole(left, "accept", 0, rule.chance.mask);
             if ((accepted & rule.chance.mask) != accepted)
                 throw std::runtime_error("\"accept\" has " + std::to_string(accepted) +
-                                         ", which no number under the mask " + std::to_string(rule.chance.mask) +
-                                         " makes");
+                                         ", which no number under the mask " +
+                                         std::to_string(rule.chance.mask) + " makes");
             rule.chance.accept.push_back(accepted);
         }
     }
@@ -365,12 +370,13 @@ void read_cluster(const json& entry, hooks::cluster_data& c, const hooks::specie
 
 int whole(const json& value, const std::string& field, int least, int most) {
     if (!is_whole_in(value, least, most))
-        throw std::runtime_error("\"" + field + "\" must be a whole number from " + std::to_string(least) + " to " +
-                                 std::to_string(most));
+        throw std::runtime_error("\"" + field + "\" must be a whole number from " +
+                                 std::to_string(least) + " to " + std::to_string(most));
     return value.get<int>();
 }
 
-/// The object's fields, each of which must be one of `required` or `optional`, with every `required` one there.
+/// The object's fields, each of which must be one of `required` or `optional`, with every
+/// `required` one there.
 void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
                std::initializer_list<const char*> optional) {
     if (!object.is_object())
@@ -390,7 +396,8 @@ trade::price_row read_price_row(const json& entry, const trade::item_table& item
                                 const char* whose = "a species' prices") {
     fields_of(entry, whose, {"sells", "buys"});
     trade::price_row row(items.size());
-    for (const auto& [field, into] : {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
+    for (const auto& [field, into] :
+         {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
         const auto& list = entry.at(field);
         // (A deal adds prices as signed bytes, as the original does: past 127 a price would count
         // against itself.)
@@ -827,12 +834,14 @@ combat::fleet_behaviour read_fleet_behaviour(const json& entry, const std::strin
 void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
     constexpr std::size_t most_ships = 16, most_weapons = 8, most_fleets = 4;
     constexpr int most = 32767, farthest = 1000000;
-    fields_of(entry, "the file", {"peoples"});
+    fields_of(entry, "the file", {"peoples"}, {"behaviours"});
     const auto& peoples = entry.at("peoples");
     if (!peoples.is_object() || peoples.empty())
         throw std::runtime_error("\"peoples\" must be an object with at least one people, each "
                                  "under its name in species.json");
     combat::fleet_ships made;
+    if (entry.contains("behaviours"))
+        made.behaviours = read_built_behaviours(entry.at("behaviours"));
     for (const auto& [name, given] : peoples.items()) {
         const std::string who = "\"" + name + "\"";
         fields_of(given, who.c_str(), {"ships", "fleets"}, {"paced"});
@@ -1552,7 +1561,8 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
 
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
-    if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
+    if (key.empty() || key.size() > 4 || key.front() == '0' ||
+        key.find_first_not_of("0123456789") != std::string::npos)
         throw std::runtime_error("\"" + key + "\" is not a cluster's number");
     return std::stoi(key);
 }
@@ -1565,13 +1575,13 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     if (beneath)
         fields_of(entry, "a cluster's encounters", {},
                   {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius",
-                   "default_species", "systems_looked_at", "leg_length",
-                   "meeting_seconds", "meet_percent"});
+                   "default_species", "systems_looked_at", "leg_length", "meeting_seconds",
+                   "meet_percent"});
     else
         fields_of(entry, "a cluster's encounters",
                   {"pick_modulus", "ranges", "near_from", "near_radius"},
-                  {"meet_one_in", "meet_percent", "default_species", "systems_looked_at", "leg_length",
-                   "meeting_seconds"});
+                  {"meet_one_in", "meet_percent", "default_species", "systems_looked_at",
+                   "leg_length", "meeting_seconds"});
     if (entry.empty())
         throw std::runtime_error("a cluster's encounters give nothing");
     encounter_table t = beneath ? *beneath : encounter_table{};
@@ -1596,7 +1606,8 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     number("near_radius", 0, t.near_radius);
     number("systems_looked_at", 1, t.systems_looked_at);
     number("leg_length", 1, t.leg_length);
-    number("meeting_seconds", 1, t.meeting_seconds, 600); // (the rule's answer is held to the same range)
+    number("meeting_seconds", 1, t.meeting_seconds,
+           600);                   // (the rule's answer is held to the same range)
     if (t.systems_looked_at > 256) // (a cluster has at most 256 systems)
         throw std::runtime_error("\"systems_looked_at\" must be a whole number from 1 to 256");
     const json none = json::array();
@@ -1632,8 +1643,8 @@ int number_of(const json& entry) {
     return entry.contains("number") ? whole(entry.at("number"), "number", 0, 1000000) : 0;
 }
 
-/// Reads each entry of the file's list over the one in `into` with its number, if there is one, and keeps them in
-/// order.
+/// Reads each entry of the file's list over the one in `into` with its number, if there is one, and
+/// keeps them in order.
 template <class T, class Read>
 void merge(std::vector<T>& into, const json& file, const char* list, Read read) {
     if (!file.is_object() || file.size() != 1 || !file.contains(list) || !file.at(list).is_array())
@@ -1816,7 +1827,8 @@ core::result<void> add_mod_data(hooks::game_data& data, std::string_view file,
     return add_game_data(data, file, json_text);
 }
 
-core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
+core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
+                                 std::string_view json_text) {
     try {
         hooks::game_data changed = data;
         // (The files with a size of their own are measured before they are parsed.)
@@ -2079,8 +2091,8 @@ core::result<void> check_game_data(const hooks::game_data& data,
     for (const auto& [name, row] : data.prices)
         if (std::none_of(data.species_list.begin(), data.species_list.end(),
                          [&](const hooks::species_traits& s) { return s.name == name; }))
-            return core::fail(core::errc::invalid,
-                              "there are prices for '" + name + "', which is no species of this game");
+            return core::fail(core::errc::invalid, "there are prices for '" + name +
+                                                       "', which is no species of this game");
     for (const auto& [cluster, table] : data.encounters) {
         std::vector<int> met;
         for (const auto& r : table.ranges)
@@ -2090,8 +2102,9 @@ core::result<void> check_game_data(const hooks::game_data& data,
         for (const int species : met)
             if (!data.traits(species))
                 return core::fail(core::errc::invalid,
-                                  "the encounters of cluster " + std::to_string(cluster) + " name species " +
-                                      std::to_string(species) + ", which the game does not have");
+                                  "the encounters of cluster " + std::to_string(cluster) +
+                                      " name species " + std::to_string(species) +
+                                      ", which the game does not have");
     }
     return {};
 }

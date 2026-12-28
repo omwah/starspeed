@@ -8,6 +8,7 @@
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/map_scene.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/talk_stage.h"
 #include "studio/window/theme.h"
@@ -58,6 +59,9 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window system=NAME\n"
     "       starspeed-studio [options] <pack dir> window ship=player|CRAFT|PEOPLE/KIND\n"
     "       starspeed-studio [options] <pack dir> window part=NAME\n"
+    "       starspeed-studio [options] <pack dir> window words=all|WORDS TO LOOK FOR|FILE#PLACE\n"
+    "       starspeed-studio [options] <pack dir> window sound=NAME\n"
+    "       starspeed-studio [options] <pack dir> window item=NAME\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
@@ -174,6 +178,12 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.ship = value;
         else if (key == "part")
             options.part = value;
+        else if (key == "words")
+            options.words = value;
+        else if (key == "sound")
+            options.sound = value;
+        else if (key == "item")
+            options.item = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")
@@ -256,6 +266,8 @@ int main(int argc, char** argv) {
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
     on.draw_talk = studio::draw_talk;
     on.draw_resource = studio::draw_resource;
+    on.draw_star_map = studio::draw_star_map;
+    on.draw_sun = studio::draw_sun;
 #endif
     const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
 

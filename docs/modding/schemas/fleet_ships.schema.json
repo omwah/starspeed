@@ -10,6 +10,13 @@
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {"$ref": "#/$defs/people"}
+    },
+    "behaviours": {
+      "description": "Behaviours made of phases, with no script, each under its name: a ship has the one named `jab` as `built.jab`. For a script that flies its ships by behaviours, in a game with the wide world. At most 32.",
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+      "additionalProperties": {"$ref": "#/$defs/built_behaviour"}
     }
   },
   "additionalProperties": false,
@@ -82,6 +89,69 @@
           "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
           "additionalProperties": {"type": ["integer", "boolean", "string"]}
         }
+      },
+      "additionalProperties": false
+    },
+    "built_behaviour": {
+      "description": "A behaviour made of phases. A ship begins in the first, and goes from one to another as their ends say.",
+      "type": "object",
+      "required": ["title", "phases"],
+      "properties": {
+        "title": {"description": "What a person calls it.", "type": "string", "minLength": 1, "maxLength": 64},
+        "about": {"description": "A sentence that says what it does.", "type": "string", "minLength": 1, "maxLength": 400},
+        "phases": {
+          "description": "What the ship does, one after another. One to 12.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {"$ref": "#/$defs/phase"}
+        },
+        "always": {
+          "description": "Ends that are looked at in every phase, before its own. Each needs `go`, and counts once when it comes true. `has_fired` and `leader_gone` are not for here.",
+          "type": "array",
+          "maxItems": 6,
+          "items": {"$ref": "#/$defs/phase_end", "required": ["go"]}
+        }
+      },
+      "additionalProperties": false
+    },
+    "phase": {
+      "description": "One thing a ship does until one of its ends comes true.",
+      "type": "object",
+      "required": ["name", "do"],
+      "properties": {
+        "name": {"description": "The phase's name, another than that of every other phase of the behaviour.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+        "do": {"description": "What the ship does: `approach` flies straight at the player's ship; `circle` flies round it at a gap; `dart` lines up and flies at it; `break_away` turns away and flies off; `keep_formation` goes with a ship of another kind; `hold_off` comes no nearer than a gap; `run` leaves the fight.", "enum": ["approach", "circle", "dart", "break_away", "keep_formation", "hold_off", "run"]},
+        "values": {
+          "description": "The phase's values that are not the usual ones. `speed`: approach, circle, dart, break_away, hold_off. `fires` and `fire_within`: approach, dart, keep_formation, hold_off. `gap`: circle, keep_formation, hold_off. `side`: circle, break_away. `takes_turns`: dart.",
+          "type": "object",
+          "properties": {
+            "speed": {"description": "In percent of the ship's top speed. The usual one is 100, 50 for circle and 75 for dart.", "type": "integer", "minimum": 1, "maximum": 100},
+            "fires": {"description": "Whether it fires when the player's ship is within its weapon's reach and ahead.", "type": "boolean", "default": true},
+            "fire_within": {"description": "How far off its nose the place it aims at may be when it fires, 65536 to the turn.", "type": "integer", "minimum": 1, "maximum": 16384, "default": 1536},
+            "gap": {"description": "The gap that it keeps, in units. The usual one is 2600 for circle, 1400 for keep_formation and 1500 for hold_off.", "type": "integer", "minimum": 0, "maximum": 20000},
+            "side": {"description": "Which way it turns from the player's ship, as its own pilot sees it. With either, every other ship goes the other way.", "enum": ["either", "left", "right"], "default": "either"},
+            "takes_turns": {"description": "Whether only one ship of its people darts at a time.", "type": "boolean", "default": true}
+          },
+          "additionalProperties": false
+        },
+        "ends": {
+          "description": "What ends the phase: the first that comes true. None: it lasts for the rest of the fight. A phase that runs has none.",
+          "type": "array",
+          "maxItems": 6,
+          "items": {"$ref": "#/$defs/phase_end"}
+        }
+      },
+      "additionalProperties": false
+    },
+    "phase_end": {
+      "description": "What must come true, and the phase it leads to.",
+      "type": "object",
+      "required": ["when"],
+      "properties": {
+        "when": {"description": "`nearer_than` and `farther_than`: the gap to the player's ship, in units (1 to 40000, 0 to 40000). `after`: frames since the phase began, 15 to the second (1 to 10000). `has_fired`: shots since the phase began (1 to 100). `hull_under`: percent of its hull (1 to 100). `ships_lost`: ships of its people that are gone (1 to 16). `rammed` and `leader_gone` take no value, and `leader_gone` is for `keep_formation` only.", "enum": ["nearer_than", "farther_than", "after", "has_fired", "hull_under", "ships_lost", "rammed", "leader_gone"]},
+        "value": {"description": "How near, far, long, many or little: see `when`.", "type": "integer", "minimum": 0, "maximum": 40000},
+        "go": {"description": "The name of the phase it leads to. Left out: the next in the list, and from the last the first.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}
       },
       "additionalProperties": false
     },

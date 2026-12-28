@@ -125,7 +125,7 @@ target_link_libraries(starspeed_game_campaign_text PRIVATE nlohmann_json::nlohma
 
 # The campaign both kinds of game run on.
 add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_encounters.cpp common/campaign/encounter_numbers.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_compared.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/save_points.cpp common/campaign/save_description.cpp
-    common/campaign/talk_events.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp
+    common/campaign/talk_events.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp common/campaign/built_behaviours_json.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp
     common/campaign/named_screens.cpp
@@ -152,6 +152,7 @@ if(TARGET starspeed::script)
   starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_scripts.cpp "games/common/script/builtin_scripts.h"
     starspeed::games::script::builtin_script starspeed/arrival.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/arrival.lua
     starspeed/behaviours.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/behaviours.lua
+    starspeed/phases.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/phases.lua
     starspeed/movements.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/movements.lua
     starspeed/timeline.lua=${CMAKE_CURRENT_SOURCE_DIR}/common/script/builtin/timeline.lua)
   add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp common/script/fleet_ships_told.cpp
@@ -220,7 +221,7 @@ target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 # the models' boxes, what a fight is given and what it tells.
 add_library(starspeed_game_combat STATIC common/combat/ship_stats.cpp common/combat/fight_numbers.cpp common/combat/fight_world.cpp common/combat/fight_pace.cpp
                                           common/combat/ship_systems.cpp common/combat/ship_shape.cpp common/combat/ship_model.cpp
-                                          common/combat/hit_boxes.cpp common/combat/fleet_ships.cpp common/combat/fight_environment.cpp common/combat/approach.cpp)
+                                          common/combat/hit_boxes.cpp common/combat/fleet_ships.cpp common/combat/built_behaviours.cpp common/combat/fight_environment.cpp common/combat/approach.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d starspeed::game_trade)

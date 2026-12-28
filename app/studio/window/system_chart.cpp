@@ -144,6 +144,10 @@ void system_view::chart_panel() {
     }
     if (ImGui::Button(tr("systems.show_all").c_str()))
         fit_ = true;
+    const auto& turn = tr(side_left_ ? "systems.strip_front" : "systems.strip_left");
+    same_line_if_fits(button_width(turn.c_str()));
+    if (ImGui::Button(turn.c_str()))
+        side_left_ = !side_left_;
     usage_hint(adding_ ? tr("systems.place_how").c_str() : tr("systems.chart_hint").c_str());
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const float side = std::max(px(70), room.y * .27f), gap = ImGui::GetStyle().ItemSpacing.y;
@@ -383,15 +387,16 @@ void system_view::chart_above(ImVec2 size) {
     }
 }
 
-/// From the side: across as above, and up. A system is dragged up and down here.
+/// From the front, across as above, or from the left, down as above; and up. A system is dragged up
+/// and down here.
 void system_view::chart_side(ImVec2 size) {
     const ImVec2 at = ImGui::GetCursorScreenPos(), end(at.x + size.x, at.y + size.y);
     ImGui::InvisibleButton("##side", size);
     const bool hovered = ImGui::IsItemHovered(), pressed = ImGui::IsItemActivated(),
                let_go = ImGui::IsItemDeactivated();
     const ImVec2 mouse = ImGui::GetIO().MousePos, centre(at.x + size.x / 2, at.y + size.y / 2);
-    const auto screen = [&](double x, double z) {
-        return ImVec2(centre.x + static_cast<float>((x - middle_[0]) * scale_),
+    const auto screen = [&](double along, double z) {
+        return ImVec2(centre.x + static_cast<float>((along - middle_[side_left_ ? 1 : 0]) * scale_),
                       centre.y - static_cast<float>((z - middle_[2]) * side_scale_));
     };
     std::erase_if(chart_places_, [](const auto& one) { return one.first.second; });
@@ -400,13 +405,14 @@ void system_view::chart_side(ImVec2 size) {
     d->PushClipRect(at, end, true);
     const float level = screen(0, 0).y;
     d->AddLine(ImVec2(at.x, level), ImVec2(end.x, level), colour::line);
-    words(d, ImVec2(at.x + px(8), at.y + px(4)), colour::faint, tr("systems.side"));
+    words(d, ImVec2(at.x + px(8), at.y + px(4)), colour::faint,
+          tr(side_left_ ? "systems.side_left" : "systems.side"));
 
     std::optional<std::size_t> under;
     float nearest = hit(14);
     for (const auto i : on_chart()) {
         const auto one = as_moved(i);
-        const ImVec2 c = screen(one.x, one.z);
+        const ImVec2 c = screen(side_left_ ? one.y : one.x, one.z);
         chart_places_[{i, true}] = c;
         if (const float away = apart(mouse, c); hovered && away <= nearest) {
             nearest = away;

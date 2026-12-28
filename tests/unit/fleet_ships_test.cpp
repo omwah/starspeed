@@ -198,3 +198,89 @@ TEST(fleet_ships, the_long_ebbs_and_small_flights_files_read) {
         EXPECT_FALSE(data.fleet_ships.peoples.empty()) << pack;
     }
 }
+
+// ---- behaviours made of phases -----------------------------------------------------------------
+
+namespace {
+
+json with_built(const json& behaviours) {
+    auto file = smallest();
+    file["behaviours"] = behaviours;
+    return file;
+}
+json two_phases() {
+    return json::parse(R"({"jab": {"title": "Jab", "phases": [
+        {"name": "close_in", "do": "approach", "ends": [{"when": "nearer_than", "value": 1400}]},
+        {"name": "beside", "do": "keep_formation", "ends": [{"when": "leader_gone", "go": "close_in"}]},
+        {"name": "off", "do": "run"}],
+        "always": [{"when": "hull_under", "value": 30, "go": "off"}]}})");
+}
+
+} // namespace
+
+TEST(built_behaviours, phases_are_read_with_their_usual_values) {
+    game_data none;
+    ASSERT_TRUE(common::add_game_data(none, common::fleet_ships_file, smallest().dump()));
+    EXPECT_TRUE(none.fleet_ships.behaviours.empty());
+
+    game_data data;
+    const auto added =
+        common::add_game_data(data, common::fleet_ships_file, with_built(two_phases()).dump());
+    ASSERT_TRUE(added) << added.error().message;
+    const auto& jab = data.fleet_ships.behaviours.at("jab");
+    ASSERT_EQ(jab.phases.size(), 3u);
+    EXPECT_TRUE(jab.fires());
+    EXPECT_TRUE(jab.follows());
+    EXPECT_EQ(std::get<std::int32_t>(jab.phases[0].values.at("speed")), 100);
+    EXPECT_EQ(jab.phases[0].ends.at(0).value, 1400);
+    EXPECT_EQ(jab.phases[0].ends.at(0).go, "");
+    EXPECT_EQ(jab.always.at(0).go, "off");
+    // Every kind of phase, with nothing said of it, is one the game takes.
+    for (const auto& kind : combat::phase_kinds()) {
+        json one = two_phases();
+        one["jab"]["phases"][0] = {{"name", "close_in"}, {"do", kind.name}};
+        EXPECT_EQ(refusal(with_built(one)), "") << kind.name;
+    }
+}
+
+TEST(built_behaviours, what_is_wrong_with_a_phase_is_said_in_a_sentence) {
+    const struct {
+        const char* at;
+        json value;
+        const char* says;
+    } wrong[] = {
+        {"/Jab", json::object(), "a name is 1 to 32 characters"},
+        {"/jab/title", "", "must be a text of 1 to 64 letters, for example"},
+        {"/jab/speed", 3, "the field \"speed\" of the behaviour \"jab\" is not one it has"},
+        {"/jab/phases", json::array(), "must be a list of 1 to 12 phases"},
+        {"/jab/phases/0/do", "wait", "must be one of: approach, circle, dart, break_away"},
+        {"/jab/phases/0/name", "beside", "two phases of the behaviour \"jab\" are named"},
+        {"/jab/phases/0/values",
+         {{"gap", 3}},
+         "has no value named \"gap\". The values of approach"},
+        {"/jab/phases/0/values", {{"speed", 0}}, "must be a whole number from 1 to 100"},
+        {"/jab/phases/0/values", {{"speed", 1e30}}, "must be a whole number from 1 to 100"},
+        {"/jab/phases/0/values", {{"fires", 1}}, "must be true or false"},
+        {"/jab/phases/0/ends/0/value", -1, "must be a whole number from 1 to 40000"},
+        {"/jab/phases/0/ends/0/when", "bored", "must be one of: nearer_than, farther_than"},
+        {"/jab/phases/0/ends/0/go", "nowhere", "there is no phase of that name. The phases are: "},
+        {"/jab/phases/0/ends/0", {{"when", "leader_gone"}}, "only a phase of the kind"},
+        {"/jab/phases/1/ends/0/value", 3, "takes none"},
+        {"/jab/phases/2/ends", json::array({{{"when", "rammed"}}}), "nothing comes after it"},
+        {"/jab/always/0", {{"when", "rammed"}}, "needs \"go\""},
+        {"/jab/always/0",
+         {{"when", "has_fired"}, {"value", 1}, {"go", "off"}},
+         "counts the shots of one phase"}};
+    for (const auto& one : wrong) {
+        auto all = two_phases();
+        all[json::json_pointer(one.at)] = one.value;
+        const auto why = refusal(with_built(all));
+        EXPECT_NE(why.find(one.says), std::string::npos) << one.at << ": " << why;
+        EXPECT_EQ(why.find("rules/fleet_ships.json: "), 0u) << why;
+    }
+    json many = json::object();
+    for (int i = 0; i < 33; ++i)
+        many["b" + std::to_string(i)] = two_phases()["jab"];
+    EXPECT_NE(refusal(with_built(many)).find("at most 32"), std::string::npos);
+    EXPECT_NE(refusal(with_built(json::array())), "");
+}

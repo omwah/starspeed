@@ -9,6 +9,7 @@
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_map.h"
 
 #include <algorithm>
 #include <imgui_internal.h>
@@ -33,7 +34,7 @@ const char* kind_of(const content::star_system& system) {
 } // namespace
 
 system_view::system_view(app& owner, studio_session& on, SDL_Renderer* renderer)
-    : owner_(owner), on_(on),
+    : owner_(owner), on_(on), map_(std::make_unique<system_map>(renderer)),
       layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())),
       bodies_(std::make_unique<body_panel>(owner, *layout_, "layout",
                                            [this] { bodies_stale_ = true; })) {
@@ -155,6 +156,7 @@ void system_view::forget_layout() {
 // ---- changing it -------------------------------------------------------------------------------
 
 std::optional<json> system_view::change(const std::string& command, const json& args) {
+    put_waiting();
     auto made = owner_.run(command, args);
     if (!made) {
         // (The game is as it was read, but what was being dragged goes back.)
@@ -195,7 +197,7 @@ void system_view::arrange(ImGuiID space, ImVec2 size) {
     const ImGuiID bottom =
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .24f, nullptr, &middle);
     resource_panel::dock(left, workspace::system, "systems");
-    for (const char* one : {"chart", "goods", "system_bodies"})
+    for (const char* one : {"chart", "star_map", "goods", "system_bodies"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), middle);
     for (const char* one : {"system_changes", "system_mentions"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), bottom);
@@ -208,6 +210,7 @@ void system_view::frame() {
     form_panel();
     list_panel();
     chart_panel();
+    map_panel();
     goods_panel();
     bodies_panel();
     // (The last to be drawn the first time is in front.)
@@ -216,6 +219,7 @@ void system_view::frame() {
     // (A panel is brought to the front once it has been drawn: before, there is none to bring.)
     if (const auto which = std::exchange(show_next_, std::nullopt))
         ImGui::SetWindowFocus(panel(*which == tab::chart   ? "chart"
+                                    : *which == tab::map   ? "star_map"
                                     : *which == tab::goods ? "goods"
                                                            : "system_bodies")
                                   .c_str());
@@ -371,6 +375,17 @@ void system_view::form_panel() {
         bodies_->problems();
         heading(tr("layout.stays_behind"));
         dim(tr("layout.stays_behind_words"));
+        ImGui::PopID();
+        ImGui::End();
+        return;
+    }
+
+    if (map_->seen && map_->scene) {
+        ImGui::PushFont(owner_.font.bold, 17);
+        ImGui::TextUnformatted(one.name.c_str());
+        ImGui::PopFont();
+        dim(tr("systems.map.rest"));
+        map_form(who, one);
         ImGui::PopID();
         ImGui::End();
         return;

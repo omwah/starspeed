@@ -66,6 +66,12 @@ public:
     /// The ends of a line between two places, cut where it goes behind the eye (none: all of it
     /// is).
     std::optional<std::pair<seen, seen>> line(const vec3& a, const vec3& b) const;
+    /// The place at the height `z` that lies under a point of the window (none: the view is nearly
+    /// level there, or the point is over the edge of that plane).
+    std::optional<vec3> on_level(double x, double y, double z) const {
+        return lens_.on_level(x - window_.centre_x + window_.width / 2.0,
+                              y - window_.centre_y + window_.height / 2.0, z);
+    }
     const window& in() const { return window_; }
     const camera& from() const { return camera_; }
 
@@ -167,6 +173,11 @@ public:
         : motion(in, std::move(places), turning, start{}) {}
     motion(const window& in, std::vector<vec3> places, bool turning, const start& from);
     const camera& eye() const { return eye_; }
+    /// Puts the eye there at once.
+    void look_from(const camera& eye) {
+        leave_above();
+        eye_ = eye;
+    }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }
 

@@ -235,7 +235,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `random(n)` | a number from 0 to `n` - 1 (`n` from 1 to 32767) from the game's stream; not while loading |
 | `random15()` | the stream's next number, 0 to 32767; not while loading |
 | `sorted_pairs(t)` | as `pairs`: numbers in ascending order, then strings |
-| `game` | `module` (the game's built-in module), `api`, `clusters`, `species_list` (each with `number` and `name`) |
+| `game` | `module` (the game's built-in module), `api`, `clusters`, `species_list` (each with `number` and `name`), `items` (each with `number`, `id` and `name`; the number is the one that events such as `trade_completed` give, from 0) |
 | `vars.get(name)` | a variable of the game being played (0 if it has none); any may be read (an earlier name is refused with the present one). A variable the game's own script set to a text ([experimental](experimental/README.md#variables-that-hold-text)) is read as a string |
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |

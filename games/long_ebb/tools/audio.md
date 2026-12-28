@@ -26,7 +26,7 @@ From this game's directory:
     python3 tools/tune.py --check             # the tune's rules and note counts
     python3 tools/gm_bank.py --check          # the bank against a careful reader's rules
     python3 tools/check_levels.py             # measures audio/*.wav and checks form, loudness and the drive's joins
-    python3 tools/check_ledger_audio.py       # hashes, unlisted files, the cues fragment's paths
+    python3 tools/check_ledger_audio.py       # hashes, unlisted files, the files cues.json names
 
 `bank.py` and the MIDI file of `tune.py` need only Python's standard library; `gm_bank.py` needs numpy, scipy and
 SoX with Ogg Vorbis (`sox`, to decode the source's samples), and the same source and tools give the same bytes (checked:
@@ -238,7 +238,7 @@ the flight and fight music (no cues).
 another place; `--list` says what each piece is and its `length_ticks`) copies the MT-32 and General MIDI files of
 each folder's `out/` byte for byte and makes the recording from the General MIDI render there. After a new version
 of a piece is built in its folder, that one command brings it in; then, if its length changed, its `length_ticks`
-in `tools/cues.fragment.json` (and `python3 tools/cues_merge.py`), and the ledgers (`python3
+in `cues.json`, and the ledgers (`python3
 tools/check_ledger_audio.py --update`, `python3 tools/assets_ledger.py`). The script only reads the folders, and
 reads nothing in them but those three files of each piece: the folders stay as they are, to be worked on and
 built again. It needs numpy and ffmpeg with libvorbis; the same inputs give the same bytes (checked: two runs gave
@@ -449,10 +449,11 @@ player row is from the three-instrument bank; it chooses the same three presets 
 The game's player and `audio/ebb.wav` agree: in five bands (to 150 Hz, 400, 1000, 3000, above) their energy is
 within 0.5 dB, and their loudness over time correlates at 0.985.
 
-## The cues (`tools/cues.fragment.json`)
+## The cues (`cues.json`)
 
-A fragment for the game's `cues.json`, of the form in `docs/modding/experimental/sound.md` (`tools/cues_merge.py`
-writes `cues.json` from it with the program's names):
+The game's `cues.json`, of the form in `docs/modding/experimental/sound.md`, is changed by hand or in the studio's
+Sounds workspace. No tool writes it. Where the notes call a sound by another name than the game asks for it by, the
+README's table (*The sounds' names*) has both:
 
 - `music.title` and `music.talk.<species>` (vellid, orrow, sesh, warden) play their composed pieces (*The composed
   music*), looping: the MT-32 file first (`music/<piece>_mt32.mid`, heard only when the player has chosen the MT-32
@@ -463,12 +464,12 @@ writes `cues.json` from it with the program's names):
 - A talk asks for its tune by number, and for the silence by number when it is left (the program's conversation
   takes the tune from the species' `talk_tune`, and the silence from `control.silence`'s effect number): so
   `species.json` gives each people a `talk_tune` (242 the Vellid, 243 the Orrow, 244 the Sesh, 245 the Warden: 240
-  and the species' number), `cues_merge.py` adds those numbers and 240 for `control.silence` to `numbers`, and
+  and the species' number), `numbers` has those and 240 for `control.silence`, and
   `control.silence` fades the tune out over a second (`"when_recorded": "fade_out"`; its one source, a driver's
   effect 240, plays nothing in this game, which has no original driver, and is there for the number). The ending
   and the ship viewer ask for `control.silence` by name as they end, and so fade their tune too; and a game loaded
   (from a talk, say), or the main menu chosen, fades a tune playing as `control.silence` does.
-- `music.ending.won` is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
+- `music.ending.won` (`music.ending.outcome_1`, `_2` and `_3`) is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
   source with its `length_ticks`.
 - The fight and the trade, as before the redesign (each cue keeps its priority and volume): `effect.fight.lance` (the
   program's `effect.cockpit.main_gun`, at full volume), `effect.fight.blaster` (0.8; the number 3, a bolt leaving a
@@ -495,8 +496,7 @@ writes `cues.json` from it with the program's names):
   one-shot: none loops.
 - The drive: `effect.drive.run` (`drive_run.wav`, looping from 3,000 ms), `effect.drive.spin_up`, `effect.drive.loop`
   (looping) and `effect.drive.spin_down`, each at 0.5 with priority 5. See *The drive*.
-- `numbers` 1 to 5 are the lance, hit given, explosion, hail and deal, for fight code that has a number. They are
-  this game's own choice; fight code may as well ask by name.
+- `numbers` gives the numbers the program's fights send (README, *The sounds' names*).
 
 ## Choices made here
 

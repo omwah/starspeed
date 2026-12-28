@@ -39,6 +39,14 @@ std::optional<std::string> trade_source_fault(const std::vector<maker>& makers,
                                               const std::string& file, std::string_view before,
                                               std::string_view after);
 
+/// The room the pack's trading page has for a line about an item or for its name; none where the
+/// pack has no page of its own.
+struct line_room {
+    std::string font;
+    int size = 0, width = 0;
+};
+std::optional<line_room> trade_line_room(const held_game& game);
+
 /// The item files or the player call `name` (capital letters do not count); an error that names
 /// those there are.
 core::result<int> item_called(const held_game& game, const std::string& name);
@@ -55,6 +63,13 @@ std::optional<std::string> name_width_fault(const held_game& game, const std::st
 core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
                                         const held_game& game, int item, const std::string& was,
                                         const std::string& now);
+
+/// Gives the item the line `line`, there and where the tool that writes the page reads it.
+core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
+                                       const held_game& game, int item, const std::string& line);
+/// Gives the item the picture that the page shows for the item `picture`, likewise.
+core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
+                                      const held_game& game, int item, int picture);
 
 /// Adds the entries of a new item, the last one, with the picture of the item `picture`.
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,

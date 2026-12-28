@@ -55,6 +55,13 @@ void add_system_commands(std::vector<command>& all);
 /// Adds the commands that add, rename and remove star systems (system_list_commands.cpp).
 void add_system_list_commands(std::vector<command>& all);
 
+/// Adds the commands that move star systems and tell how far apart they are
+/// (system_move_commands.cpp).
+void add_system_move_commands(std::vector<command>& all);
+
+/// Adds the commands of how the star map looks (star_map_commands.cpp).
+void add_star_map_commands(std::vector<command>& all);
+
 /// Adds the commands of prices (price_commands.cpp).
 void add_price_commands(std::vector<command>& all);
 
@@ -70,14 +77,27 @@ void add_part_commands(std::vector<command>& all);
 /// Adds the commands that add, rename and remove parts (part_list_commands.cpp).
 void add_part_list_commands(std::vector<command>& all);
 
+/// Adds the commands of everything a game trades in (item_commands.cpp).
+void add_item_commands(std::vector<command>& all);
+
 /// Adds the commands of the ships of other peoples and of their fleets (fleet_commands.cpp).
 void add_fleet_commands(std::vector<command>& all);
 
 /// Adds the commands that tell of behaviours (behaviour_commands.cpp).
 void add_behaviour_commands(std::vector<command>& all);
 
+/// Adds the commands that make behaviours of phases (built_commands.cpp).
+void add_built_commands(std::vector<command>& all);
+
 /// Adds the commands that compare the ships and try a fight (ship_tool_commands.cpp).
 void add_ship_tool_commands(std::vector<command>& all);
+
+/// Adds the commands of the words the player reads (word_commands.cpp).
+void add_word_commands(std::vector<command>& all);
+
+/// Adds the commands of how fights feel: their numbers in groups, and sets of them kept to be
+/// compared and used again (feel_commands.cpp).
+void add_feel_commands(std::vector<command>& all);
 
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
@@ -90,6 +110,9 @@ void add_particle_commands(std::vector<command>& all);
 
 /// Adds the commands of everything a pack has (resource_commands.cpp).
 void add_resource_commands(std::vector<command>& all);
+
+/// Adds the commands of what the sounds are (sound_commands.cpp).
+void add_sound_commands(std::vector<command>& all);
 
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);

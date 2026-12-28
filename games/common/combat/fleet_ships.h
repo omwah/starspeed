@@ -4,6 +4,8 @@
 // start. The program only reads and checks them; the pack's script asks for them
 // (`starspeed.fleet_ships`), sets the ships up and flies them.
 
+#include "games/common/combat/built_behaviours.h"
+
 #include <array>
 #include <cstdint>
 #include <map>
@@ -76,6 +78,8 @@ struct fleet_people {
 /// The peoples a game gives ships, by the species' name; empty: the game has no such file.
 struct fleet_ships {
     std::map<std::string, fleet_people, std::less<>> peoples;
+    /// The behaviours the file makes of phases, which any of the ships may have.
+    built_behaviours behaviours;
     friend bool operator==(const fleet_ships&, const fleet_ships&) = default;
 };
 

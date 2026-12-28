@@ -7,6 +7,8 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/data_fields.h"
 #include "studio/core/held_game.h"
+#include "studio/core/hold_slots.h"
+#include "studio/core/json_edit.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
 #include "studio/core/trade_page.h"
@@ -14,6 +16,7 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
@@ -432,7 +435,7 @@ TEST(StudioData, AnyValueIsFoundWithItsMeaningAndRange) {
     EXPECT_TRUE(has(set("rules/fight.json", "gun_sped", 1), "no single value"));
     EXPECT_TRUE(has(set("clusters/1.json", "systems/0/name", "Rim"), "system.rename"));
     EXPECT_TRUE(has(set("content/hit_boxes.json", "player/0", 1), "content/hit_boxes.json"));
-    EXPECT_TRUE(has(set("cues.json", "numbers", 1), "is not a data file the studio knows"));
+    EXPECT_TRUE(has(set("cues.json", "numbers", 1), "sound.set"));
     EXPECT_TRUE(
         has(refused(on, "set.set",
                     {{"file", "prices.json"}, {"at", "species/sesh/sells/fuel"}, {"value", 3}}),
@@ -704,8 +707,10 @@ TEST(StudioData, TheListOfWrittenFilesNamesWhatIsThere) {
 }
 
 TEST(StudioData, EveryDataFileOfTheGameAndTheExampleHasItsValuesTold) {
-    // (Files of the pack's own tools, which the game does not read.)
-    const std::vector<std::string> not_read{"content/ships.json", "content/stations.json"};
+    // (Files of the pack's own tools, which the game does not read; and the sounds, whose values
+    // are told by sound.show.)
+    const std::vector<std::string> not_read{"content/ships.json", "content/stations.json",
+                                            "cues.json"};
     for (const char* const pack : {"games/long_ebb", small_flight}) {
         const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / pack;
         for (const auto& at : fs::recursive_directory_iterator(dir)) {
@@ -830,16 +835,17 @@ TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
 
 TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
     auto on = opened("starspeed_studio_systems_rename");
-    const std::string cluster = "clusters/1.json";
-    EXPECT_EQ(
-        there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}}, {cluster}),
-        1);
+    // (The pack keeps the systems' names a second time, which changes along.)
+    const std::string cluster = "clusters/1.json", copy = "words/screens.json";
+    EXPECT_EQ(there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}},
+                             {cluster, copy}),
+              2);
     const json answer = run(on, "system.rename", {{"system", "harbour"}, {"name", "Haven"}});
-    EXPECT_EQ(answer["changed"], json({cluster}));
+    EXPECT_EQ(changed_data(answer), json({cluster, copy}));
     EXPECT_TRUE(says(answer, "Games already begun keep the name Harbour."));
     EXPECT_FALSE(answer["still_say"].empty());
     // (The words that say the old name still count as saying the system.)
-    EXPECT_EQ(run(on, "system.mentions", {{"system", "Haven"}})["said_in_words"].size() + 1,
+    EXPECT_EQ(run(on, "system.mentions", {{"system", "Haven"}})["said_in_words"].size(),
               answer["still_say"].size());
     const json first = run(on, "system.list")["systems"][0];
     EXPECT_EQ(first["system"], "Haven");
@@ -1731,6 +1737,241 @@ TEST(StudioBehaviours, ANewerVersionIsTakenOnlyWhereItIsAskedFor) {
     EXPECT_EQ(now()["values"]["stand_off"], 900);
 }
 
+// ---- behaviours made of phases
+// ------------------------------------------------------------------------
+
+/// One made for the skiff.
+json jab_for_the_skiff(studio::studio_session& on) {
+    return run(on, "behaviour.new",
+               {{"title", "Jab & run"}, {"people", "sesh"}, {"kind", "skiff"}});
+}
+json built_shown(studio::studio_session& on, const std::string& name = "built.jab_run") {
+    return run(on, "behaviour.show", {{"behaviour", name}});
+}
+
+TEST(StudioBuiltBehaviours, OneIsMadeGivenToAShipAndUndoneByteForByte) {
+    auto on = opened("starspeed_studio_built_new");
+    there_and_back(on, "behaviour.new", {{"title", "Jab"}}, {ships_file});
+    const json made = jab_for_the_skiff(on);
+    EXPECT_TRUE(says(made, "The behaviour \"Jab & run\" (built.jab_run) was made."));
+    EXPECT_TRUE(says(made, "The skiff has it now, in every fight."));
+    EXPECT_FALSE(says(made, "About the skiff")) << "the usual one has nothing odd about it";
+    const json shown = built_shown(on);
+    ASSERT_EQ(shown["phases"].size(), 3u);
+    EXPECT_EQ(shown["phases"][0]["do"], "approach");
+    EXPECT_EQ(shown["ships"], json::array({"sesh/skiff"}));
+    EXPECT_TRUE(shown["notes"].empty());
+    EXPECT_TRUE(has(shown["in_words"][0].get<std::string>(), "When the gap to the player's ship"));
+    // The values the skiff had were the other behaviour's.
+    EXPECT_EQ(run(on, "fleet.show", {{"people", "sesh"}})["ships"]["skiff"]["behaviour"]["name"],
+              "built.jab_run");
+    // Another of the same title has a name of its own.
+    EXPECT_TRUE(says(run(on, "behaviour.new", {{"title", "Jab & run"}, {"copy", "jab_run"}}),
+                     "(built.jab_run_2)"));
+    EXPECT_EQ(built_shown(on, "built.jab_run_2")["phases"], built_shown(on)["phases"]);
+    // The ships' own form takes and leaves it as any other.
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.circle_and_dart"}});
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "built.jab_run"}});
+}
+
+TEST(StudioBuiltBehaviours, ItsPhasesAreChangedAddedMovedAndTakenOut) {
+    auto on = opened("starspeed_studio_built_phases");
+    jab_for_the_skiff(on);
+    run(on, "save");
+    const json it{{"behaviour", "built.jab_run"}};
+    const auto with = [&](json args) {
+        args.update(it);
+        return args;
+    };
+    const auto names = [&] {
+        std::vector<std::string> out;
+        for (const auto& one : built_shown(on)["phases"])
+            out.push_back(one["name"]);
+        return out;
+    };
+    using list = std::vector<std::string>;
+    there_and_back(on, "behaviour.set_phase",
+                   with({{"phase", "close_in"}, {"values", {{"speed", 60}}}}), {ships_file});
+    there_and_back(on, "behaviour.add_phase", with({{"do", "dart"}}), {ships_file});
+    there_and_back(on, "behaviour.move_phase", with({{"phase", 3}, {"to", 1}}), {ships_file});
+    there_and_back(on, "behaviour.remove_phase", with({{"phase", "hold_off"}}), {ships_file});
+    there_and_back(
+        on, "behaviour.set_ends",
+        with({{"ends", json::parse(R"([{"when":"hull_under","value":30,"go":"break_away"}])")}}),
+        {ships_file});
+    there_and_back(on, "behaviour.set", with({{"title", "Peck"}, {"about", "It pecks."}}),
+                   {ships_file});
+
+    run(on, "behaviour.set_phase", with({{"phase", 1}, {"values", {{"speed", 60}}}}));
+    EXPECT_EQ(built_shown(on)["phases"][0]["values"], json({{"speed", 60}}));
+    // The usual value need not be in the file.
+    run(on, "behaviour.set_phase", with({{"phase", 1}, {"values", {{"speed", 100}}}}));
+    EXPECT_FALSE(built_shown(on)["phases"][0].contains("values"));
+
+    EXPECT_TRUE(says(run(on, "behaviour.add_phase", with({{"do", "run"}, {"name", "flee"}})),
+                     "What led from the last phase to the first still does."));
+    EXPECT_EQ(built_shown(on)["phases"][2]["ends"][0]["go"], "close_in");
+    run(on, "behaviour.set_ends",
+        with({{"ends", json::parse(R"([{"when":"hull_under","value":30,"go":"flee"}])")}}));
+    // A name goes with whatever leads to it, and what led to a phase taken out leads on.
+    run(on, "behaviour.set_phase", with({{"phase", "flee"}, {"name", "leave"}}));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "leave");
+    EXPECT_EQ(names(), (list{"close_in", "hold_off", "break_away", "leave"}));
+    run(on, "behaviour.move_phase", with({{"phase", "leave"}, {"to", 2}}));
+    EXPECT_EQ(names(), (list{"close_in", "leave", "hold_off", "break_away"}));
+    EXPECT_TRUE(says(run(on, "behaviour.remove_phase", with({{"phase", "leave"}})),
+                     "What led to leave leads to hold_off now"));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "hold_off");
+    // Another kind has its own values, and its name goes with it.
+    run(on, "behaviour.set_phase", with({{"phase", "hold_off"}, {"do", "circle"}}));
+    EXPECT_EQ(names(), (list{"close_in", "circle", "break_away"}));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "circle");
+
+    const auto refuses = [&](const std::string& command, const json& args, const char* words) {
+        const auto before = built_shown(on);
+        EXPECT_TRUE(has(refused(on, command, with(args)), words)) << words;
+        EXPECT_EQ(built_shown(on), before);
+    };
+    refuses("behaviour.set_phase", {{"phase", 1}, {"values", {{"speed", 0}}}},
+            "must be a whole number from 1 to 100, for example 100. Nothing was written.");
+    refuses("behaviour.set_phase", {{"phase", 9}, {"name", "x"}}, "has no phase 9. Its phases are");
+    refuses("behaviour.set_phase", {{"phase", 1}, {"name", "circle"}}, "are named \"circle\"");
+    refuses("behaviour.set_phase", {{"phase", 1}}, "Say what to change of the phase");
+    refuses("behaviour.add_phase", {{"do", "wait"}}, "A phase must do one of: approach, circle");
+    refuses("behaviour.move_phase", {{"phase", 1}, {"to", 4}}, "a whole number from 1 to 3");
+    refuses("behaviour.set_ends",
+            {{"phase", 1}, {"ends", json::parse(R"([{"when":"rammed","go":"x"}])")}},
+            "there is no phase of that name");
+    refuses("behaviour.remove", json::object(), "because ships have it: sesh/skiff");
+    EXPECT_TRUE(has(refused(on, "behaviour.set_phase",
+                            {{"behaviour", "ebb.escort"}, {"phase", 1}, {"name", "x"}}),
+                    "is written in a script"));
+
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.circle_and_dart"}});
+    run(on, "save");
+    there_and_back(on, "behaviour.remove", it, {ships_file});
+    run(on, "behaviour.remove", it);
+    run(on, "save");
+    EXPECT_FALSE(json::parse(slurp(on.pack.dir() / ships_file)).contains("behaviours"));
+}
+
+TEST(StudioBuiltBehaviours, WhatNeverFiresOrNeverEndsIsWarnedOfOnce) {
+    auto on = opened("starspeed_studio_built_odd");
+    jab_for_the_skiff(on);
+    const auto phase = [&](const char* name, const json& values) {
+        return run(on, "behaviour.set_phase",
+                   {{"behaviour", "built.jab_run"}, {"phase", name}, {"values", values}});
+    };
+    const auto ends = [&](const char* name, const char* text) {
+        return run(on, "behaviour.set_ends",
+                   {{"behaviour", "built.jab_run"}, {"phase", name}, {"ends", json::parse(text)}});
+    };
+    EXPECT_TRUE(
+        says(ends("hold_off", "[]"), "About the skiff: Nothing ends the phase \"hold off\""));
+    EXPECT_TRUE(says(ends("hold_off", R"([{"when": "nearer_than", "value": 300}])"),
+                     "that comes true only if the player's ship comes to it."));
+    ends("hold_off", R"([{"when": "after", "value": 120}])");
+    phase("close_in", {{"fires", false}});
+    EXPECT_TRUE(
+        says(phase("hold_off", {{"fires", false}}),
+             "The ship never fires, because no phase has it fire. The fight may never end."));
+    EXPECT_FALSE(says(phase("break_away", {{"speed", 90}}), "never fires")) << "it was said";
+    phase("hold_off", {{"fires", true}});
+    EXPECT_TRUE(says(phase("hold_off", {{"gap", 9000}}), "so it never fires there."));
+    phase("hold_off", {{"gap", nullptr}});
+    EXPECT_TRUE(
+        says(ends("close_in", R"([{"when": "nearer_than", "value": 1500, "go": "break_away"}])"),
+             "Nothing leads to the phase \"hold off\", so the ship never does it."));
+    EXPECT_FALSE(built_shown(on)["notes"].empty());
+}
+
+TEST(StudioBuiltBehaviours, AFightWithoutShotsOrEndIsWarnedOfHoweverItsPhasesAreEnded) {
+    auto on = opened("starspeed_studio_built_endless");
+    const auto made = [&](const char* phases, const char* always = "[]") {
+        const json done = run(on, "behaviour.new",
+                              {{"title", "Odd"},
+                               {"people", "sesh"},
+                               {"kind", "skiff"},
+                               {"phases", json::parse(phases)},
+                               {"always", json::parse(always)}});
+        const auto told = done["says"].dump();
+        run(on, "undo");
+        return told;
+    };
+    const auto off = made(R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "after", "value": 1}]},
+        {"name": "off", "do": "break_away", "ends": [{"when": "farther_than", "value": 40000}]}])");
+    EXPECT_TRUE(has(off, "ends after 1 frame, ")) << off;
+    EXPECT_TRUE(has(off, "The ship has no other phase to fire in. The fight may never end."))
+        << off;
+    EXPECT_TRUE(has(off, "it flies off until it is farther than 40000 units away, so it is seldom "
+                         "near. The fight may never end."))
+        << off;
+    const char* const last = R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "nearer_than", "value": 900}]},
+        {"name": "off", "do": "break_away"}])";
+    const auto gone = made(last);
+    EXPECT_TRUE(has(gone, "for the rest of the fight. The fight may never end.")) << gone;
+    // (What ends any phase ends that one too.)
+    const auto back = made(last, R"([{"when": "farther_than", "value": 5000, "go": "near"}])");
+    EXPECT_FALSE(has(back, "rest of the fight")) << back;
+    const auto runs = made(R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "nearer_than", "value": 900}]},
+        {"name": "off", "do": "break_away", "ends": [{"when": "after", "value": 40}]},
+        {"name": "flee", "do": "run"}])",
+                           R"([{"when": "after", "value": 1, "go": "flee"}])");
+    EXPECT_TRUE(has(runs, "From any phase the ship runs after 1 frame, so the fight is over almost "
+                          "as it begins."))
+        << runs;
+}
+
+TEST(StudioBuiltBehaviours, AShipKeepsOnlyTheValuesItsPhasesStillTake) {
+    auto on = opened("starspeed_studio_built_follow");
+    run(on, "behaviour.new",
+        {{"title", "Beside"},
+         {"people", "orrow"},
+         {"kind", "spark"},
+         {"phases",
+          json::parse(
+              R"([{"name":"beside","do":"keep_formation"},{"name":"alone","do":"hold_off"}])")}});
+    const auto spark = [&] {
+        return run(on, "fleet.show", {{"people", "orrow"}})["ships"]["spark"]["behaviour"];
+    };
+    EXPECT_EQ(spark()["values"]["follow"], "hammer");
+    run(on, "behaviour.remove_phase", {{"behaviour", "built.beside"}, {"phase", "beside"}});
+    EXPECT_FALSE(spark()["values"].contains("follow"));
+    // A people with one kind of ship has nobody to go with.
+    EXPECT_TRUE(
+        has(refused(on, "behaviour.new",
+                    {{"title", "Beside"},
+                     {"people", "sesh"},
+                     {"kind", "skiff"},
+                     {"phases", json::parse(R"([{"name":"beside","do":"keep_formation"}])")}}),
+            "Nothing was written."));
+    // A ship without engines can have only one that holds off.
+    run(on, "behaviour.new", {{"title", "Watch"}, {"people", "vellid"}, {"kind", "kite"}});
+    EXPECT_EQ(built_shown(on, "built.watch")["phases"].size(), 1u);
+    EXPECT_TRUE(has(refused(on, "behaviour.add_phase", {{"behaviour", "watch"}, {"do", "circle"}}),
+                    "needs engines"));
+}
+
+TEST(StudioBuiltBehaviours, WhatThereIsIsToldAndEachOfItCanBeAdded) {
+    auto on = opened("starspeed_studio_built_told");
+    const json all = run(on, "behaviour.phases");
+    EXPECT_EQ(all["phases"].size(), 7u);
+    EXPECT_EQ(all["ends"].size(), 8u);
+    run(on, "behaviour.new", {{"title", "All"}});
+    for (const auto& one : all["phases"])
+        run(on, "behaviour.add_phase", {{"behaviour", "all"}, {"do", one["do"]}});
+    EXPECT_EQ(built_shown(on, "built.all")["phases"].size(), 10u);
+    // Where nothing flies by behaviours there is nothing to give one to.
+    auto small = opened("starspeed_studio_built_small", small_flight);
+    run(small, "behaviour.new", {{"title", "Jab"}, {"people", "raiders"}, {"kind", "raider"}});
+}
+
 TEST(StudioBehaviours, AShipAScriptFliesItselfIsToldAndLeftAlone) {
     auto on = opened("starspeed_studio_behaviours_scripted", small_flight);
     const auto path = on.pack.dir() / ships_file;
@@ -2074,11 +2315,8 @@ TEST(StudioParts, ANewPartNeverGetsAnIdThatAnItemOnceHad) {
     spill(file, items.dump(2));
     run(on, "part.add", {{"name", "Deep eye"}, {"breaks_saves", true}});
     EXPECT_EQ(run(on, "part.show", {{"part", "Deep eye"}})["part"], "deep_eye_2");
-    // (The game counts a name's bytes, and so do the words about it.)
-    std::string name;
-    for (int i = 0; i < 33; ++i)
-        name += "\xD0\x91";
-    EXPECT_TRUE(has(refused(on, "part.add", {{"name", name}}), "at most 64 bytes"));
+    EXPECT_TRUE(
+        has(refused(on, "part.add", {{"name", std::string(65, 'i')}}), "at most 64 letters"));
 }
 
 TEST(StudioParts, ATimeIsToldAsLongAsTheFightsMakeIt) {
@@ -2206,9 +2444,9 @@ bool layouts_script(const studio::project& pack, const std::string& arguments) {
 TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     auto on = opened("starspeed_studio_parts_rename");
     const json renamed = run(on, "part.rename", {{"part", "lance_lens"}, {"name", "Lance glass"}});
-    EXPECT_EQ(changed_data(renamed),
-              json::array({"layouts/trade.json", "rules/items.json", "words/screens.json"}));
-    EXPECT_TRUE(says(renamed, "still find the part as lance_lens"));
+    EXPECT_EQ(changed_data(renamed), json::array({"layouts/engine_room.json", "layouts/trade.json",
+                                                  "rules/items.json", "words/screens.json"}));
+    EXPECT_TRUE(says(renamed, "still find the item as lance_lens"));
     EXPECT_TRUE(says(renamed, "The word for several of them is still Lance lenses."));
     bool about = false;
     for (const auto& one : renamed["still_say"])
@@ -2220,12 +2458,14 @@ TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     EXPECT_EQ(page["words"]["about"][3], "Lance glass: makes the lance hit harder.");
     run(on, "save");
     expect_true_ledgers(on.pack, {"words/screens.json"});
+    // (The engine room says the name of the empty sockets too, so no tool is left to be run.)
+    const auto room = json::parse(*on.pack.read("layouts/engine_room.json").value());
+    EXPECT_EQ(room["board"][11]["empty_about"],
+              "This socket takes a lance glass. Click to fit a spare.");
+    EXPECT_FALSE(renamed.contains("run_again")) << renamed["run_again"].dump();
+    for (const auto& one : renamed["still_say"])
+        EXPECT_NE(one["file"], "layouts/engine_room.json") << one.dump();
 #ifndef _WIN32
-    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
-    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
-    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
-    EXPECT_TRUE(layouts_script(on.pack, ""));
-    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
     EXPECT_TRUE(layouts_script(on.pack, " --check"));
 #endif
     EXPECT_TRUE(
@@ -2242,6 +2482,38 @@ TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     EXPECT_EQ(run(on, "part.show", {{"part", "Lance glass"}})["part"], "lance_lens");
     EXPECT_TRUE(has(refused(on, "part.rename", {{"part", "lance_lens"}, {"name", "range eye"}}),
                     "The pack has an item called Range eye already."));
+}
+
+TEST(StudioParts, EveryItemRenamedLeavesNoToolToRun) {
+    auto on = opened("starspeed_studio_items_rename_all");
+    const auto items = json::parse(slurp(on.pack.dir() / "rules/items.json"))["items"];
+    // (First letters that ask for the other article, and small ones.)
+    int number = 0;
+    for (const auto& item : items) {
+        const auto id = item["id"].get<std::string>();
+        const std::string first =
+            std::array{"Un", "ob", "Mi"}[static_cast<std::size_t>(number % 3)];
+        const json done =
+            run(on, "item.set",
+                {{"item", id}, {"values", {{"name", first + "it " + std::to_string(++number)}}}});
+        EXPECT_FALSE(done.contains("run_again")) << id << ": " << done.dump();
+    }
+    run(on, "save");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+}
+
+TEST(StudioParts, AnEmptySocketSaysTheNewNameWithTheArticleItNeeds) {
+    const auto named = [](const std::string& old_name, const std::string& name,
+                          const std::string& was) {
+        return studio::with_part_name("It takes " + was + ".", old_name, name);
+    };
+    EXPECT_EQ(named("Spin coil", "Eddy coil", "a spin coil"), "It takes an eddy coil.");
+    EXPECT_EQ(named("Aft screen", "Back screen", "an aft screen"), "It takes a back screen.");
+    EXPECT_EQ(named("Ebb clock", "Tide clock", "an Ebb clock"), "It takes a Tide clock.");
+    EXPECT_EQ(named("Gunner", "Aimer", "the Gunner"), "It takes the Aimer.");
+    EXPECT_EQ(named("Coil", "Bell", "a recoil or coils"), "It takes a recoil or coils.");
 }
 
 TEST(StudioParts, APartIsAddedLikeAnotherAndRemovedWithAllItHas) {
@@ -2308,8 +2580,20 @@ TEST(StudioParts, ALedgerAndAListOfIdsChangeOnlyInWhatIsTheirs) {
               "-- \"no\" id\nreturn {\n  \"two\",\n  \"three\"\n}\n");
 }
 
+/// Gives the pack a script that lists the ids of its items, which a pack may keep.
+void give_a_list_of_ids(studio::studio_session& on) {
+    std::string list = "-- The items by their place.\nreturn {\n";
+    for (const auto& item : json::parse(slurp(on.pack.dir() / "rules/items.json"))["items"])
+        list += "  " + item["id"].dump() + ",\n";
+    spill(on.pack.dir() / "items.lua", list + "}\n");
+    auto made = json::parse(slurp(on.pack.dir() / "tools/made_files.json"));
+    made["item_list"] = "items.lua";
+    spill(on.pack.dir() / "tools/made_files.json", made.dump(2));
+}
+
 TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
     auto on = opened("starspeed_studio_parts_trade");
+    give_a_list_of_ids(on);
     const auto was = files_of(on.pack);
     const std::string line = "Deep eye: sees ships from farther off.";
     const json added =
@@ -2351,7 +2635,7 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
     const auto ids = studio::ids_listed(now.at("items.lua"));
     const std::vector<std::string> last(ids.end() - 2, ids.end());
     EXPECT_EQ(last, (std::vector<std::string>{"deep_eye", "far_eye"}));
-    EXPECT_TRUE(now.at("items.lua").starts_with("-- The game's items"));
+    EXPECT_TRUE(now.at("items.lua").starts_with("-- The items by their place"));
     expect_true_ledgers(on.pack, {"words/screens.json"});
     // Its picture is lent on no more, and the other keeps the one it has.
     run(on, "part.remove", {{"part", "deep_eye"}, {"breaks_saves", true}});
@@ -2368,27 +2652,9 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
         EXPECT_EQ(text, was.at(file)) << file;
 }
 
-TEST(StudioParts, APartWithOtherLettersInItsNameIsWrittenAsTheToolWritesIt) {
-    auto on = opened("starspeed_studio_parts_letters");
-    const json added = run(
-        on, "part.add", {{"name", "\xC5\x92il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
-    EXPECT_TRUE(says(added, "The game's fonts have English letters only"));
-    EXPECT_TRUE(says(added, "had better start with it"));
-    const json renamed = run(on, "part.rename", {{"part", "range_eye"}, {"name", "R\xC3\xA9" "al eye"}});
-    run(on, "save");
-    expect_true_ledgers(on.pack, {"words/screens.json"});
-#ifndef _WIN32
-    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
-    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
-    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
-    EXPECT_TRUE(layouts_script(on.pack, ""));
-    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
-    EXPECT_TRUE(layouts_script(on.pack, " --check"));
-#endif
-}
-
 TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
     auto on = opened("starspeed_studio_parts_trade_asks");
+    give_a_list_of_ids(on);
     json args{{"name", "Deep eye"}, {"like", "range_eye"}};
     EXPECT_TRUE(has(refused(on, "part.add", args), "so give the words for this one too"));
     args["words"] = std::string(200, 'w');
@@ -2459,14 +2725,12 @@ TEST(StudioParts, APartCalledAsABayOrAKeyOfTheShipsFileTakesOnlyItsOwnAway) {
         return json::parse(*of.pack.read(file).value());
     };
     // The studio never makes an id that a file has as another word.
-    for (const auto& [name, id] :
-         std::map<std::string, std::string>{{"Drive", "drive_2"},
-                                            {"Hull", "hull_2"},
-                                            {"Part", "part_2"},
-                                            {"Bays", "bays_2"},
-                                            {"Trade", "trade_2"},
-                                            {"Words", "words_2"},
-                                            {"\xD0\x91\xD0\xB0\xD0\xBA", "part_2"}}) {
+    for (const auto& [name, id] : std::map<std::string, std::string>{{"Drive", "drive_2"},
+                                                                     {"Hull", "hull_2"},
+                                                                     {"Part", "part_2"},
+                                                                     {"Bays", "bays_2"},
+                                                                     {"Trade", "trade_2"},
+                                                                     {"Words", "words_2"}}) {
         run(on, "part.add", {{"name", name}, {"like", "coil"}, {"breaks_saves", true}});
         EXPECT_EQ(held(on, "rules/items.json")["items"].back()["id"], id) << name;
         run(on, "part.remove", {{"part", id}, {"breaks_saves", true}});
@@ -2545,4 +2809,214 @@ TEST(StudioParts, WhatHoldsAPartInThePackIsSaid) {
     auto trade = opened("starspeed_studio_parts_none", "packs/examples/small-trade");
     EXPECT_TRUE(has(refused(trade, "part.list", json::object()),
                     "the original games', which the program holds"));
+}
+
+// ---- everything the game trades in --------------------------------------------------------------
+
+constexpr const char* small_trade = "packs/examples/small-trade";
+constexpr const char* small_rooms = "packs/examples/small-rooms";
+
+json held_file(const studio::studio_session& of, const char* file) {
+    return json::parse(*of.pack.read(file).value());
+}
+
+TEST(StudioItems, GoodsAreAddedInEveryPlaceAtOnceAndTheToolThatWritesThePagesKeepsThem) {
+    auto on = opened("starspeed_studio_items_ebb");
+    const auto was = files_of(on.pack);
+    const std::string line = "Lamp salt: keeps a lamp burning in thin air.";
+    const json args{{"name", "Lamp salt"},
+                    {"like", "ballast_ice"},
+                    {"words", line},
+                    {"prices", {{"vellid", {{"sells", 3}, {"buys", nullptr}}}}},
+                    {"in_new_game", 2}};
+    const json added = run(on, "item.add", args);
+    EXPECT_EQ(added["item"], "lamp_salt");
+    EXPECT_TRUE(says(added, "The trade page shows Lamp salt with the picture of Ballast ice"));
+    EXPECT_TRUE(says(added, "The engine room shows Lamp salt while the ship holds any."));
+    EXPECT_TRUE(says(added, "Games already begun know the new item too"));
+    ASSERT_EQ(added["left"].size(), 2u) << added["left"].dump(1);
+    EXPECT_TRUE(has(added["left"][0].get<std::string>(), "It has no picture of its own."));
+    EXPECT_TRUE(has(added["left"][0].get<std::string>(), "python3 tools/layouts.py"));
+    EXPECT_TRUE(has(added["left"][1].get<std::string>(), "a plain mark"));
+
+    const json shown = run(on, "item.show", {{"item", "lamp salt"}});
+    EXPECT_EQ(shown["kind"], "carried");
+    EXPECT_EQ(shown["family"], "cargo");
+    EXPECT_EQ(shown["in_new_game"], 2);
+    EXPECT_EQ(shown["trade_page"]["words"], line);
+    EXPECT_EQ(shown["trade_page"]["picture_of"], "ballast_ice");
+    const auto vellid = entry_of(shown["prices"], "people", "vellid");
+    EXPECT_EQ(vellid["sells"], 3);
+    EXPECT_TRUE(vellid["buys"].is_null());
+    const json ice = run(on, "item.show", {{"item", "ballast_ice"}});
+    EXPECT_EQ(entry_of(shown["prices"], "people", "orrow"),
+              entry_of(ice["prices"], "people", "orrow"));
+    EXPECT_EQ(ice["left"], json::array()) << ice["left"].dump(1);
+
+    run(on, "save");
+    const json room = json::parse(slurp(on.pack.dir() / "layouts/engine_room.json"));
+    const json& entry = room["keepsakes"]["slots"].back();
+    EXPECT_EQ(entry["item"], "lamp_salt");
+    EXPECT_EQ(entry["about"], "Keeps a lamp burning in thin air.");
+#ifndef _WIN32
+    // The script writes every layout to the byte as they are now.
+    const auto now = files_of(on.pack);
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+    EXPECT_TRUE(layouts_script(on.pack, ""));
+    EXPECT_EQ(files_of(on.pack), now);
+#endif
+    // Another name and other words reach every place, and the tool still agrees.
+    const json set = run(on, "item.set",
+                         {{"item", "lamp_salt"},
+                          {"values",
+                           {{"words", "Grey salt: burns blue."},
+                            {"name", "Grey salt"},
+                            {"picture", "fuel"},
+                            {"in_new_game", 0},
+                            {"prices", {{"vellid", {{"sells", nullptr}}}}}}}});
+    EXPECT_EQ(set["still_say"], json::array()) << set["still_say"].dump(1);
+    run(on, "save");
+    const json page = json::parse(slurp(on.pack.dir() / "layouts/trade.json"));
+    EXPECT_EQ(page["words"]["items"].back(), "Grey salt");
+    EXPECT_EQ(page["words"]["about"].back(), "Grey salt: burns blue.");
+    EXPECT_EQ(page["items"]["pictures"].back(), page["items"]["pictures"][16]);
+    EXPECT_EQ(held_file(on, "layouts/engine_room.json")["keepsakes"]["slots"].back()["about"],
+              "Burns blue.");
+    EXPECT_FALSE(held_file(on, "content/starting_goods.json").contains("lamp_salt"));
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    // The commands of words reach the same places.
+    run(on, "words.set",
+        {{"place", "words/screens.json#trade/about/lamp_salt"},
+         {"text", "Grey salt: burns green."}});
+    const json named =
+        run(on, "words.set",
+            {{"place", "rules/items.json#items/lamp_salt/name"}, {"text", "Green salt"}});
+    EXPECT_EQ(named["done_by"], "item.set");
+    run(on, "save");
+    const json hold = held_file(on, "layouts/engine_room.json")["keepsakes"]["slots"].back();
+    EXPECT_EQ(hold["name"], "Green salt");
+    EXPECT_EQ(hold["about"], "Burns green.");
+    EXPECT_EQ(held_file(on, "layouts/trade.json")["words"]["about"].back(),
+              "Green salt: burns green.");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    expect_true_ledgers(on.pack, {"words/screens.json"});
+
+    const json found = run(on, "item.mentions", {{"item", "lamp_salt"}});
+    EXPECT_EQ(found["can_be_removed"], true) << found.dump(1);
+    EXPECT_TRUE(has(refused(on, "item.remove", {{"item", "lamp_salt"}}), "breaks_saves=true"));
+    run(on, "item.remove", {{"item", "lamp_salt"}, {"breaks_saves", true}});
+    run(on, "save");
+    for (const auto& [file, text] : files_of(on.pack))
+        EXPECT_EQ(text, was.at(file)) << file;
+}
+
+TEST(StudioItems, AnItemOfAPackWithoutAToolIsAddedAndTakenBack) {
+    auto trade = opened("starspeed_studio_items_trade", small_trade);
+    there_and_back(trade, "item.add",
+                   {{"name", "Salt"},
+                    {"like", "oil"},
+                    {"family", "spice"},
+                    {"words", "Salt: for the winter's fish."}},
+                   {"rules/items.json", "layouts/trade.json", "prices.json", "talk_prices.json"});
+    // (A pack may have no page and no ship of its own.)
+    auto rooms = opened("starspeed_studio_items_rooms", small_rooms);
+    const json added = run(rooms, "item.add", {{"name", "Nails"}, {"kind", "carried"}});
+    ASSERT_EQ(added["left"].size(), 1u) << added.dump(1);
+    EXPECT_TRUE(has(added["left"][0].get<std::string>(), "Nobody sells Nails"));
+    EXPECT_EQ(run(rooms, "item.set", {{"item", "nails"}, {"values", {{"in_new_game", 3}}}})["left"],
+              json::array());
+    for (const char* const pack : {"games/long_ebb", small_flight, small_trade, small_rooms}) {
+        auto on = opened("starspeed_studio_items_left", pack);
+        for (const auto& one : run(on, "item.list")["items"])
+            EXPECT_EQ(one["things_left"], 0)
+                << pack << run(on, "item.show", {{"item", one["item"]}}).dump(1);
+    }
+}
+
+TEST(StudioItems, WhatAnItemCannotBeIsRefusedInWords) {
+    auto on = opened("starspeed_studio_items_refused", small_trade);
+    const auto add = [&](json args) {
+        args["words"] = "Salt: for fish.";
+        args["name"] = "Salt";
+        return refused(on, "item.add", args);
+    };
+    EXPECT_TRUE(has(add({}), "Say of what kind the item is, for example kind=carried"));
+    EXPECT_TRUE(
+        has(add({{"kind", "goods"}}), "The kinds are fitted (a part of the ship), carried"));
+    EXPECT_TRUE(has(add({{"kind", "tank"}, {"picture", "oil"}}),
+                    "The pack has fuel in the fuel tank already"));
+    EXPECT_TRUE(has(add({{"kind", "carried"}, {"like", "fuel"}}), "whose kind is tank"));
+    EXPECT_TRUE(has(add({{"like", "oil"}, {"family", "Fine goods"}}), "must be a plain name"));
+    EXPECT_TRUE(has(add({{"like", "oil"}, {"prices", {{"nobody", {{"sells", 2}}}}}}),
+                    "Prices belong to a people"));
+    EXPECT_TRUE(has(add({{"like", "oil"}, {"prices", {{"wickers", {{"asks", 2}}}}}}),
+                    "A price is sells or buys, and not asks. For example: prices="));
+    EXPECT_TRUE(has(add({{"like", "oil"}, {"in_new_game", -1}}), "from 0 to 100000"));
+    const auto set = [&](const char* item, const json& values) {
+        return refused(on, "item.set", {{"item", item}, {"values", values}});
+    };
+    EXPECT_TRUE(has(set("oil", json::object()), "The values of an item are: name, words"));
+    EXPECT_TRUE(has(set("oil", {{"kind", "fitted"}}), "The kind of an item cannot be changed"));
+    EXPECT_TRUE(has(set("oil", {{"weight", 2}}), "An item has no value named weight"));
+    EXPECT_TRUE(has(set("oil", {{"name", 2}}), "The value name must be a text"));
+    EXPECT_TRUE(has(set("oil", {{"picture", "oil"}}), "the id or name of another item"));
+    EXPECT_TRUE(has(set("oil", {{"words", std::string(300, 'w')}}), "too long for the trade page"));
+    EXPECT_TRUE(has(set("fuel", {{"in_new_game", 2}}), "A new game begins with a full tank"));
+    EXPECT_TRUE(has(set("fuel", {{"currency", true}}), "cannot be the money"));
+    EXPECT_FALSE(on.pack.unsaved());
+    // One money at a time.
+    const auto money = [](bool is) {
+        return json{{"item", "tea"}, {"values", {{"currency", is}}}, {"breaks_saves", true}};
+    };
+    EXPECT_TRUE(has(set("tea", {{"currency", true}}), "give breaks_saves=true"));
+    run(on, "item.set", money(true));
+    EXPECT_TRUE(has(set("oil", {{"currency", true}}), "The pack's money is tea"));
+    run(on, "item.set", money(false));
+    EXPECT_EQ(held_file(on, "rules/items.json"),
+              json::parse(slurp(on.pack.dir() / "rules/items.json")));
+}
+
+TEST(StudioItems, AnItemThatThePackNeedsIsNotRemovedUnasked) {
+    auto ebb = opened("starspeed_studio_items_needed");
+    // (Mining gives it, conversations ask for it, and its price stands in tables.)
+    const auto why = refused(ebb, "item.remove", {{"item", "ballast_ice"}, {"breaks_saves", true}});
+    EXPECT_TRUE(has(why, "because the pack still mentions it")) << why;
+    EXPECT_TRUE(has(why, "The command item.mentions item=ballast_ice lists them all")) << why;
+    EXPECT_TRUE(has(refused(ebb, "item.remove", {{"item", "scoop_pod"}, {"breaks_saves", true}}),
+                    "The studio cannot remove this item, because layouts/engine_room.json"));
+    // A tool that does not say it makes the engine room's entries would write over one.
+    auto list = json::parse(slurp(ebb.pack.dir() / "tools/made_files.json"));
+    list["tools"][0].erase("hold_slots");
+    spill(ebb.pack.dir() / "tools/made_files.json", list.dump());
+    const json added = run(
+        ebb, "item.add", {{"name", "Lamp salt"}, {"like", "ballast_ice"}, {"words", "Lamp salt."}});
+    EXPECT_FALSE(has(added["changed"].dump(), "engine_room"));
+    EXPECT_TRUE(has(added["left"].dump(), "does not show it among what is in the hold"));
+    EXPECT_TRUE(
+        has(refused(ebb, "item.remove", {{"item", "ballast_ice"}}), "\"hold_slots\": true"));
+    list["tools"][0]["hold_slots"] = 1;
+    spill(ebb.pack.dir() / "tools/made_files.json", list.dump());
+    EXPECT_TRUE(has(refused(ebb, "item.add", {{"name", "Odd"}, {"like", "ballast_ice"}}),
+                    "\"hold_slots\" must be true or false."));
+}
+
+TEST(StudioItems, OnlyTheEntriesOfTheHoldChangeInTheEngineRoom) {
+    auto on = opened("starspeed_studio_items_room");
+    auto room = json::parse(slurp(on.pack.dir() / "layouts/engine_room.json"));
+    room["key_step"] = 16;
+    const auto kept =
+        on.pack.stage({"test", "test", {{"layouts/engine_room.json", std::nullopt, room.dump()}}});
+    ASSERT_FALSE(kept);
+    EXPECT_TRUE(has(kept.error().message, "only what the engine room has for the items in the "
+                                          "hold"));
+    const std::string flat = "{\"a\": [{\"b\": 1}]}",
+                      tall = "{\n \"a\": [\n  {\n   \"b\": 1\n  }\n ]\n}";
+    EXPECT_EQ(*studio::json_append_alike(flat, "a", {{"b", 2}, {"c", 3}}),
+              "{\"a\": [{\"b\": 1}, {\"b\": 2, \"c\": 3}]}");
+    EXPECT_EQ(*studio::json_append_alike(tall, "a", {{"b", 2}, {"c", 3}}),
+              "{\n \"a\": [\n  {\n   \"b\": 1\n  },\n  {\n   \"b\": 2,\n   \"c\": 3\n  }\n ]\n}");
 }

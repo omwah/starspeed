@@ -3,6 +3,8 @@
 // is saved; and the window can be drawn with no display.
 #include "engine/platform/gpu.h"
 #include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/screens/chart_screen.h"
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
@@ -12,7 +14,10 @@
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/fight_feel.h"
+#include "studio/window/item_view.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/map_scene.h"
 #include "studio/window/part_view.h"
 #include "studio/window/particle_picture.h"
 #include "studio/window/particle_view.h"
@@ -20,18 +25,22 @@
 #include "studio/window/resource_picture.h"
 #include "studio/window/room_view.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_map.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
+#include "studio/window/word_view.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -43,6 +52,7 @@
 #include <nlohmann/json.hpp>
 #include <regex>
 #include <set>
+#include <span>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -250,7 +260,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships|parts)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts|all_words|play|sounds|items|phases)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -266,16 +276,57 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const auto kind : studio::resource_kinds)
         for (const char* key : {"assets.one.", "assets.many."})
             EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
-    for (const char* panel :
-         {"browser",        "contents",       "preview",         "inspector",
-          "playlist",       "talks",          "graph",           "words",
-          "call",           "line",           "things",          "room",
-          "room_inspector", "systems",        "chart",           "goods",
-          "system_bodies",  "system_changes", "system_mentions", "system_inspector",
-          "ships",          "ship_model",     "ship_compare",    "fleets",
-          "ship_changes",   "try_fight",      "ship_inspector",  "parts",
-          "part_does",      "part_sockets",   "part_changes",    "part_mentions",
-          "part_inspector"})
+    for (const char* panel : {"browser",
+                              "contents",
+                              "preview",
+                              "inspector",
+                              "playlist",
+                              "talks",
+                              "graph",
+                              "words",
+                              "call",
+                              "line",
+                              "things",
+                              "room",
+                              "room_inspector",
+                              "systems",
+                              "chart",
+                              "goods",
+                              "star_map",
+                              "system_bodies",
+                              "system_changes",
+                              "system_mentions",
+                              "system_inspector",
+                              "ships",
+                              "ship_model",
+                              "ship_compare",
+                              "fleets",
+                              "ship_changes",
+                              "try_fight",
+                              "ship_inspector",
+                              "parts",
+                              "part_does",
+                              "part_sockets",
+                              "part_changes",
+                              "part_mentions",
+                              "part_inspector",
+                              "all_words",
+                              "word_files",
+                              "word_changes",
+                              "word_inspector",
+                              "sounds",
+                              "sound_heard",
+                              "sound_files",
+                              "sound_changes",
+                              "sound_inspector",
+                              "items",
+                              "item",
+                              "item_changes",
+                              "item_mentions",
+                              "item_inspector",
+                              "ship_phases",
+                              "fight_feel",
+                              "kept_sets"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength :
          {"sun", "shade", "flight_shade", "lamps", "shine", "particles", "shadow_edge"})
@@ -328,6 +379,15 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
             }
         }
     }
+    for (const char* state : {"plays", "missing", "missing.optional", "broken", "unasked"})
+        EXPECT_TRUE(studio::has_words(std::string("sounds.state.") + state)) << state;
+    for (const char* value :
+         {"recording", "mt32", "midi", "volume", "priority", "loop", "loop_start_ms"})
+        for (const char* key : {"sounds.value.", "sounds.about."})
+            EXPECT_TRUE(studio::has_words(std::string(key) + value)) << key << value;
+    for (const char* kind : {"fitted", "carried", "tank"})
+        for (const char* where : {"items.kind.", "items.kind_words.", "items.new_kind."})
+            EXPECT_TRUE(studio::has_words(std::string(where) + kind)) << where << kind;
     for (const char* extra : {"gun_rate", "drive", "turn", "shield_front", "shield_back"})
         EXPECT_TRUE(studio::has_words(std::string("parts.extra.") + extra)) << extra;
     for (const char* unit : {"seconds", "metres", "metres_a_second", "metres_a_second_each_second",
@@ -1530,7 +1590,8 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                 window.panels->open_ships(ship);
                 for (const auto tab :
                      {studio::ship_view::tab::model, studio::ship_view::tab::compare,
-                      studio::ship_view::tab::fleets}) {
+                      studio::ship_view::tab::fleets, studio::ship_view::tab::feel,
+                      studio::ship_view::tab::kept}) {
                     window.panels->ships()->show(tab);
                     settle(window);
                     EXPECT_EQ(cut_off(), "") << ship << ", tab " << static_cast<int>(tab);
@@ -1544,6 +1605,14 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                     settle(window);
                     EXPECT_EQ(cut_off(), "") << part << ", tab " << static_cast<int>(tab);
                 }
+            }
+            window.panels->open_words("content/fight_words.json#fleet_gone");
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "words";
+            for (const char* const item : {"cell_stack", "ballast_ice", "fuel"}) {
+                window.panels->open_items(item);
+                settle(window);
+                EXPECT_EQ(cut_off(), "") << item;
             }
         }
     }
@@ -3453,6 +3522,71 @@ TEST(StudioShipsWindow, TheDistancesOfABehaviourAreDrawnRoundThePlayersShip) {
     EXPECT_TRUE(rings().empty());
 }
 
+TEST(StudioShipsWindow, ABehaviourIsBuiltOfPhasesWithThePointer) {
+    auto on = laid_out("studio_ships_phases");
+    panels_alone window(on, 1600, 1800);
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    const auto press_at = [&](const std::string& place) {
+        const auto at = shown.field_place(place);
+        ASSERT_TRUE(at) << place;
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    const auto built = [&] {
+        const json all = answer(on, "behaviour.show", {{"behaviour", "built." + shown.built()}});
+        return all["phases"];
+    };
+    press_at("behaviour.phases"); // the button in the ship's own form
+    press_at("phase.new_for");
+    EXPECT_EQ(shown.built(), "behaviour_of_the_skiff");
+    EXPECT_EQ(value_of(on, "sesh", "skiff", "behaviour")["name"], "built.behaviour_of_the_skiff");
+    ASSERT_EQ(built().size(), 3u);
+    // A value dragged is one change.
+    const auto speed = shown.field_place("phase.close_in.speed");
+    ASSERT_TRUE(speed);
+    window.rest();
+    window.drag(*speed, ImVec2(speed->x - 40, speed->y));
+    settle(window);
+    EXPECT_LT(built()[0]["values"]["speed"], 100);
+    window.panels->undo();
+    settle(window);
+    EXPECT_FALSE(built()[0].contains("values"));
+    // So is the number of an end.
+    const auto number = shown.field_place("phase.hold_off.end.1.value");
+    ASSERT_TRUE(number);
+    const json was = built()[1]["ends"][0]["value"];
+    window.rest();
+    window.drag(*number, ImVec2(number->x + 40, number->y));
+    settle(window);
+    EXPECT_GT(built()[1]["ends"][0]["value"], was);
+    press_at("phase.hold_off.add_end");
+    EXPECT_EQ(built()[1]["ends"].size(), 2u);
+    press_at("phase.hold_off.end.2.drop");
+    EXPECT_EQ(built()[1]["ends"].size(), 1u);
+    press_at("phase.close_in.phases.later");
+    EXPECT_EQ(built()[0]["name"], "hold_off");
+    press_at("phase.close_in.phases.take_out");
+    EXPECT_EQ(built().size(), 2u);
+    EXPECT_TRUE(shown.change_built("behaviour.add_phase", {{"do", "run"}}));
+    settle(window);
+    EXPECT_TRUE(shown.field_place("phase.run.do"));
+    // What a command refuses changes nothing.
+    EXPECT_FALSE(
+        shown.change_built("behaviour.set_phase", {{"phase", "run"}, {"name", "hold_off"}}));
+    // The gaps of its phases are drawn round the player's ship.
+    shown.show(ship_tab::fleets);
+    settle(window);
+    EXPECT_TRUE(std::ranges::any_of(shown.layout().rings(), [](const auto& one) {
+        return one.label.starts_with("Hold off: Holds off at");
+    }));
+    while (shown.built() != "")
+        window.panels->undo(), settle(window);
+    EXPECT_EQ(value_of(on, "sesh", "skiff", "behaviour")["name"], "ebb.circle_and_dart");
+}
+
 TEST(StudioShipsWindow, WhatIsBeingTypedNeverLandsOnAnotherShip) {
     for (const std::string way : {"click", "open", "undo"}) {
         SCOPED_TRACE(way);
@@ -3886,6 +4020,195 @@ TEST(StudioShipsWindow, BehavioursArePicturedForApproval) {
     window.save(out / "6_a_file_that_cannot_be_read.png");
 }
 
+/// The Ships workspace with how fights feel in front, and only what `words` find in it.
+studio::ship_view& at_the_feel(panels_alone& window, const std::string& words) {
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    shown.show(ship_tab::feel);
+    shown.feel().look_for(words);
+    settle(window);
+    return shown;
+}
+
+json number_of(studio::studio_session& on, const std::string& group, const std::string& name) {
+    return answer(on, "fight.show", {{"group", group}})["values"][name]["value"];
+}
+
+TEST(StudioFeelWindow, EveryValueHasWordsAndItsGroupAHeading) {
+    for (const auto& [group, value] : studio::feel_values()) {
+        auto key = "ships.group." + group;
+        std::ranges::replace(key, ' ', '_');
+        EXPECT_TRUE(studio::has_words(key)) << key;
+        if (const auto unit = studio::unit_of(value.name, value.file); !unit.empty()) {
+            EXPECT_TRUE(studio::has_words("ships.unit." + unit)) << unit;
+        }
+    }
+    auto on = on_pack(fresh("studio_feel_words"), "games/long_ebb", STARSPEED_LAUNCHER);
+    const auto game = studio::read_game(on.pack);
+    ASSERT_TRUE(game);
+    for (const auto& one : studio::feel_comes_to(*game)) {
+        EXPECT_TRUE(studio::has_words("ships.felt." + one.name)) << one.name;
+        EXPECT_TRUE(studio::has_words("ships.felt_name." + one.name)) << one.name;
+    }
+}
+
+TEST(StudioFeelWindow, AValueIsFoundDraggedAndTakenBack) {
+    auto on = laid_out("studio_feel_drag");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_feel(window, "gun_speed");
+    const auto at = shown.feel().field_place("gun_speed");
+    ASSERT_TRUE(at);
+    EXPECT_FALSE(shown.feel().field_place("restitution")) << "it was not looked for";
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(number_of(on, "gun", "gun_speed"), 800);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 800);
+
+    // A value that is 1 for yes is a box to tick.
+    shown.feel().look_for("shots_inherit_velocity");
+    settle(window);
+    const auto box = shown.feel().field_place("shots_inherit_velocity");
+    ASSERT_TRUE(box);
+    window.rest();
+    window.click(box->x, box->y);
+    EXPECT_EQ(number_of(on, "shots", "shots_inherit_velocity"), 0);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "shots", "shots_inherit_velocity"), 1);
+
+    // One that no fight of the pack reads cannot be dragged.
+    shown.feel().look_for("halt_damage");
+    settle(window);
+    const auto idle = shown.feel().field_place("halt_damage");
+    ASSERT_TRUE(idle);
+    window.rest();
+    window.drag(*idle, ImVec2(idle->x + 40, idle->y));
+    EXPECT_EQ(number_of(on, "not read", "halt_damage"), 64);
+    EXPECT_EQ(steps_back(on), 4); // (the encounter made for the test, and nothing else)
+}
+
+TEST(StudioFeelWindow, ASetIsKeptUsedAndForgotten) {
+    auto on = laid_out("studio_feel_kept");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_feel(window, "");
+    EXPECT_TRUE(shown.feel().keep("as it was"));
+    shown.show(ship_tab::kept);
+    settle(window);
+    EXPECT_EQ(shown.feel().chosen(), "as it was");
+    ASSERT_TRUE(shown.feel().compared().is_object());
+    EXPECT_TRUE(shown.feel().compared()["differ"].empty());
+    shown.change("fight.set", {{"values", {{"gun_speed", 500}}}});
+    settle(window);
+    ASSERT_EQ(shown.feel().compared()["differ"].size(), 1u);
+    EXPECT_EQ(shown.feel().compared()["differ"][0]["b"], 500);
+    // (Kept by an agent meanwhile, a set is there without the pack being read again.)
+    answer(on, "fight.keep", {{"name", "slow shots"}});
+    for (int i = 0; i < 70; ++i)
+        window.frame();
+    shown.feel().choose("as it was", "slow shots");
+    settle(window);
+    EXPECT_EQ(shown.feel().compared()["b"], "slow shots");
+    EXPECT_TRUE(shown.feel().use());
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 800);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 500);
+    EXPECT_TRUE(shown.feel().forget());
+    settle(window);
+    EXPECT_EQ(shown.feel().chosen(), "");
+    EXPECT_EQ(answer(on, "fight.kept", json::object())["sets"].size(), 1u);
+}
+
+/// Pictures of how fights feel, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioFeelWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_feel_stills");
+    {
+        panels_alone window(on, 1600, 900);
+        window.paint();
+        auto& shown = at_the_feel(window, "");
+        window.save(out / "1_fight_feel.png");
+        shown.feel().look_for("spin");
+        settle(window);
+        if (const auto at = shown.feel().field_place("spin_scale"))
+            ImGui::GetIO().AddMousePosEvent(at->x, at->y);
+        settle(window);
+        window.save(out / "2_values_found_by_a_word.png");
+        ImGui::GetIO().AddMousePosEvent(4, 4);
+        shown.feel().keep("as it was");
+        shown.change("fight.set", {{"values",
+                                    {{"gun_speed", 200},
+                                     {"gun_life_ticks", 40},
+                                     {"player_speed_percent", 160},
+                                     {"restitution", 600}}}});
+        shown.feel().look_for("");
+        settle(window);
+        window.save(out / "3_what_a_change_says.png");
+        shown.feel().keep("slow and heavy");
+        shown.feel().choose("as it was");
+        shown.show(ship_tab::kept);
+        settle(window);
+        window.save(out / "4_two_sets_compared.png");
+        shown.feel().look_for("halt");
+        shown.show(ship_tab::feel);
+        settle(window);
+        window.save(out / "5_values_that_do_nothing_here.png");
+    }
+    panels_alone narrow(on, 1280, 720);
+    narrow.paint();
+    at_the_feel(narrow, "");
+    narrow.save(out / "6_a_small_window.png");
+}
+
+/// Pictures of a behaviour being built, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioShipsWindow, PhasesArePicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_phases_stills");
+    panels_alone window(on, 1600, 1300);
+    window.paint();
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    shown.show(ship_tab::phases);
+    settle(window);
+    window.save(out / "1_before_there_is_one.png");
+    shown.build_one(true);
+    settle(window);
+    window.save(out / "2_one_to_begin_with.png");
+    shown.change_built("behaviour.set", {{"title", "Jab and break away"}});
+    shown.change_built("behaviour.add_phase", {{"do", "dart"}, {"at", 3}});
+    shown.change_built("behaviour.add_phase", {{"do", "run"}});
+    shown.change_built(
+        "behaviour.set_ends",
+        {{"ends", json::array({{{"when", "hull_under"}, {"value", 30}, {"go", "run"}}})}});
+    settle(window);
+    window.save(out / "3_five_phases.png");
+    shown.change_built("behaviour.set_phase", {{"phase", "hold_off"}, {"values", {{"gap", 9000}}}});
+    shown.change_built("behaviour.set_ends", {{"phase", "dart"}, {"ends", json::array()}});
+    settle(window);
+    window.save(out / "4_warnings.png");
+    window.panels->undo();
+    window.panels->undo();
+    shown.show(ship_tab::fleets);
+    settle(window);
+    shown.layout().set_mode(studio::layout_view::mode::both);
+    settle(window);
+    window.save(out / "5_its_distances_round_your_ship.png");
+    shown.open("orrow/spark");
+    shown.show(ship_tab::phases);
+    settle(window);
+    window.save(out / "6_another_ship_can_be_given_it.png");
+}
+
 /// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioShipsWindow, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
@@ -4180,4 +4503,876 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
     shown.ask_removal();
     settle(window);
     window.save(out / "7_a_new_part.png");
+}
+
+// ---- the Words workspace -----------------------------------------------------------------------
+
+TEST(StudioWordsWindow, WordsAreLookedForAndChosenInTheList) {
+    auto on = laid_out("studio_words_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_words("all");
+    auto& shown = *window.panels->words();
+    settle(window);
+    const auto every = shown.listed();
+    EXPECT_GT(every, 600u);
+    const auto box = shown.field_place("find");
+    ASSERT_TRUE(box);
+    window.rest();
+    window.click(box->x, box->y);
+    ImGui::GetIO().AddInputCharactersUTF8("fleet has gone");
+    settle(window);
+    EXPECT_EQ(shown.listed(), 1u);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+    type_key(window, ImGuiKey_Enter);
+    shown.look_for({}, studio::word_view::which::all, "content/fight_words.json");
+    settle(window);
+    EXPECT_LT(shown.listed(), every);
+    const auto row = shown.row_place("content/fight_words.json#surrender");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#surrender");
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#surrender");
+    // One far down is brought into sight.
+    shown.look_for({});
+    shown.choose("words/warden.json#labels/0");
+    settle(window);
+    EXPECT_TRUE(shown.row_place("words/warden.json#labels/0"));
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
+TEST(StudioWordsWindow, WordsTypedAreOneChangeOfBothCopiesAndAnUndoBringsThemBack) {
+    auto on = laid_out("studio_words_typed");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_words("content/fight_words.json#fleet_gone");
+    auto& shown = *window.panels->words();
+    settle(window);
+    const auto field = shown.field_place("words");
+    ASSERT_TRUE(field);
+    window.rest();
+    window.click(field->x, field->y);
+    type_key(window, ImGuiKey_End);
+    ImGui::GetIO().AddInputCharactersUTF8(" At last.");
+    settle(window);
+    type_key(window, ImGuiKey_Enter);
+    settle(window);
+    ASSERT_TRUE(shown.shown());
+    EXPECT_EQ(shown.shown()->words, "The fleet has gone. At last.") << window.panels->hint();
+    EXPECT_EQ(shown.shown()->at.size(), 2u);
+    EXPECT_TRUE(shown.shown()->alike());
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(shown.shown()->words, "The fleet has gone.");
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+}
+
+TEST(StudioWordsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_words_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_words("all");
+    auto& shown = *window.panels->words();
+    shown.choose("content/fight_words.json#fleet_gone");
+    settle(window);
+    window.save(out / "1_every_word.png");
+    shown.look_for("margin");
+    shown.choose("content/screen_words.json#system_page/descriptions/1");
+    settle(window);
+    window.save(out / "2_looked_for.png");
+    shown.set("A Vellid copy house. It drowns on day 31.");
+    settle(window);
+    window.save(out / "3_a_day_that_is_wrong.png");
+    shown.set("A Vellid copy house. It drowns on day 30.");
+    shown.look_for("fleet");
+    shown.choose("content/fight_words.json#fleet_gone");
+    shown.set("The fleet has gone, and nobody aboard can say where it went, or why it was ever "
+              "here at all.");
+    shown.look_for({}, studio::word_view::which::too_long);
+    settle(window);
+    window.save(out / "4_words_that_do_not_fit.png");
+    shown.look_for({}, studio::word_view::which::all, "words/sesh.json");
+    shown.choose("words/sesh.json#nodes/0/prose");
+    settle(window);
+    window.save(out / "5_a_conversation.png");
+    shown.look_for({}, studio::word_view::which::all, "layouts/chart.json");
+    settle(window);
+    window.save(out / "6_words_of_a_tool.png");
+}
+
+// ---- the sounds and the music
+// --------------------------------------------------------------------
+
+namespace {
+
+json sound_told(studio::studio_session& on, const std::string& name) {
+    const auto told = studio::run_command(on, "sound.show", {{"name", name}});
+    EXPECT_TRUE(told) << told.error().message;
+    return told ? *told : json::object();
+}
+
+} // namespace
+
+TEST(StudioSoundsWindow, ASoundIsChosenInTheListWithTheArrowKeysAndFromTheBrowser) {
+    auto on = laid_out("studio_sounds_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.drive.loop");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    EXPECT_EQ(shown.sound(), "effect.drive.loop");
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > 1; }));
+    const auto row = shown.row_place("effect.drive.run");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.sound(), "effect.drive.run");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.sound(), "effect.drive.loop");
+    EXPECT_NE(window.panels->why_not_played(), "");
+    // Only what is missing: the arrow keys and the rows are of that alone.
+    shown.only_missing(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("effect.drive.run"));
+    EXPECT_TRUE(shown.row_place("effect.fight.struck"));
+
+    window.panels->resources().open("sound:effect.trade.deal");
+    settle(window);
+    EXPECT_EQ(shown.sound(), "effect.trade.deal");
+    window.panels->show_scene();
+    settle(window);
+    window.panels->resources().open("music:music.title");
+    settle(window);
+    EXPECT_EQ(shown.sound(), "music.title");
+}
+
+TEST(StudioSoundsWindow, AValueDraggedIsOneChangeAndAnUndoBringsItBack) {
+    auto on = laid_out("studio_sounds_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.drive.run");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    const auto volume = [&] { return sound_told(on, "effect.drive.run")["volume"].get<double>(); };
+    const auto at = shown.field_place("volume");
+    ASSERT_TRUE(at);
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(volume(), .5);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(volume(), .5);
+    EXPECT_EQ(shown.sound(), "effect.drive.run");
+    EXPECT_TRUE(shown.field_place("loop_start_ms"));
+}
+
+TEST(StudioSoundsWindow, AMissingSoundIsGivenAFileListenedTo) {
+    auto on = laid_out("studio_sounds_missing");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.fight.struck");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    const auto choose = shown.field_place("choose_file");
+    ASSERT_TRUE(choose);
+    window.rest();
+    window.click(choose->x, choose->y);
+    settle(window);
+    const auto listen = shown.field_place("listen audio/bump.wav");
+    ASSERT_TRUE(listen);
+    window.click(listen->x, listen->y);
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > .2; }));
+    EXPECT_EQ(sound_told(on, "effect.fight.struck")["state"], "missing"); // (only listened to)
+    const auto use = shown.field_place("use audio/bump.wav");
+    ASSERT_TRUE(use);
+    window.click(use->x, use->y);
+    settle(window);
+    const json now = sound_told(on, "effect.fight.struck");
+    EXPECT_EQ(now["state"], "plays");
+    EXPECT_EQ(now["files"]["recording"], "audio/bump.wav");
+    EXPECT_EQ(now["numbers"], json::array({4}));
+
+    EXPECT_TRUE(shown.add("effect.room.creak", "audio/bump.wav"));
+    EXPECT_EQ(shown.sound(), "effect.room.creak");
+    // A refusal is told, and nothing is changed.
+    EXPECT_FALSE(shown.set({{"volume", 7}}));
+    EXPECT_NE(window.panels->hint().find("from 0"), std::string::npos);
+}
+
+TEST(StudioSoundsWindow, AFileThatIsNoSoundYetIsShownAmongTheFiles) {
+    auto on = laid_out("studio_sounds_files");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("audio/drive_spin_up.wav");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    EXPECT_TRUE(shown.field_place("listen audio/drive_spin_up.wav"));
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > 2; }));
+}
+
+TEST(StudioSoundsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_sounds_stills");
+    panels_alone window(on, 1600, 900);
+    window.panels->resources().draw_at_once();
+    window.paint();
+    window.panels->open_sounds("effect.drive.run");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    window.save(out / "1_a_sound.png");
+    shown.open("music.title");
+    settle(window);
+    window.save(out / "2_music.png");
+    shown.open("effect.fight.struck");
+    shown.only_missing(true);
+    settle(window);
+    window.save(out / "3_what_is_missing.png");
+    shown.show(studio::sound_view::tab::files);
+    shown.listen("audio/bump.wav");
+    settle(window);
+    window.save(out / "4_the_files_to_choose_from.png");
+    shown.set({{"recording", "audio/bump.wav"}, {"volume", .6}});
+    shown.only_missing(false);
+    shown.show(studio::sound_view::tab::heard);
+    settle(window);
+    window.save(out / "5_a_missing_sound_given.png");
+    shown.open("music.ending.outcome_1");
+    shown.set({{"recording", "audio/title_gm.ogg"}});
+    settle(window);
+    window.save(out / "6_what_a_change_says.png");
+}
+
+// ---- the star map in three dimensions -----------------------------------------------------------
+
+/// A session on The Long Ebb with its flat chart made the star map in three dimensions.
+studio::studio_session deep_ebb(const std::string& name) {
+    auto on = on_pack(fresh(name), "games/long_ebb", STARSPEED_LAUNCHER);
+    const auto file = on.pack.dir() / "layouts/chart.json";
+    json chart = json::parse(bytes_of(file));
+    chart["mode"] = "space";
+    std::ofstream(file, std::ios::binary) << chart.dump(1);
+    return on;
+}
+
+ImVec2 on_the_map(panels_alone& window, std::size_t system) {
+    settle(window);
+    const auto& places = window.panels->systems()->map().places;
+    const auto found = places.find(system);
+    EXPECT_NE(found, places.end()) << system << " is not on the star map";
+    return found == places.end() ? ImVec2(0, 0) : found->second;
+}
+
+/// The window on the example pack with its star map in front, seen from `tilt` degrees above.
+void open_map(panels_alone& window, const std::string& system) {
+    window.panels->open_system(system);
+    window.panels->systems()->show(system_tab::map);
+    settle(window);
+    settle(window);
+    ASSERT_TRUE(window.panels->systems()->showing_map());
+    ASSERT_TRUE(window.panels->systems()->map().scene) << window.panels->systems()->map().trouble;
+}
+
+constexpr std::size_t haven = 0, gaunt = 1, ashgate = 2, skerry = 3;
+
+TEST(StudioStarMapWindow, ItsPictureIsTheOneTheGameDraws) {
+    for (const bool ebb : {false, true}) {
+        auto on = ebb ? deep_ebb("studio_star_map_same_ebb")
+                      : on_pack(fresh("studio_star_map_same"), "packs/examples/small-flight",
+                                STARSPEED_LAUNCHER);
+        auto game = studio::stage::open(on.pack, nullptr);
+        ASSERT_TRUE(game) << game.error().message;
+        ASSERT_TRUE((*game)->show(
+            [](starspeed::games::common::campaign& engine)
+                -> starspeed::core::result<std::unique_ptr<starspeed::games::ui::screen>> {
+                return engine.start_new_game(1);
+            }));
+        ASSERT_TRUE((*game)->seek(200));
+        auto* const chart =
+            dynamic_cast<starspeed::games::screens::starmap_screen*>((*game)->screen());
+        ASSERT_TRUE(chart && chart->is_space());
+        const auto theirs = *(*game)->picture();
+
+        auto scene = studio::map_scene::open(on.pack, 1, nullptr);
+        ASSERT_TRUE(scene) << scene.error().message;
+        (*scene)->eye().look_from(chart->space_motion()->eye());
+        const auto* const ours = (*scene)->picture();
+        ASSERT_TRUE(ours);
+        ASSERT_EQ(ours->pixels.size(), theirs.pixels.size());
+        // (The sign in the corner says that one turns and the other stands.)
+        const auto sign = chart->turning_sign();
+        const auto size =
+            ours->pixels.size() / static_cast<std::size_t>(ours->width * ours->height);
+        int other = 0;
+        for (int y = 0; y < ours->height; ++y)
+            for (int x = 0; x < ours->width; ++x) {
+                const int px = x * (*scene)->page()[0] / ours->width,
+                          py = y * (*scene)->page()[1] / ours->height;
+                if (px >= sign.x && px < sign.x + sign.w && py >= sign.y && py < sign.y + sign.h)
+                    continue;
+                const auto at = static_cast<std::size_t>(y * ours->width + x) * size;
+                other += !std::equal(ours->pixels.begin() + static_cast<std::ptrdiff_t>(at),
+                                     ours->pixels.begin() + static_cast<std::ptrdiff_t>(at + size),
+                                     theirs.pixels.begin() + static_cast<std::ptrdiff_t>(at));
+            }
+        EXPECT_EQ(other, 0) << (ebb ? "The Long Ebb" : "the example");
+        // And a system put elsewhere is drawn elsewhere.
+        const auto before = ours->pixels;
+        (*scene)->put(ebb ? "margin" : "gaunt", {100, 100, 30});
+        EXPECT_NE((*scene)->picture()->pixels, before);
+    }
+}
+
+TEST(StudioStarMapWindow, ADragMovesASystemAtItsHeightAsOneStep) {
+    auto on = opened(fresh("studio_star_map_drag"));
+    const auto file = on.pack.dir() / "clusters/1.json";
+    const auto bytes = bytes_of(file);
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const json was = position_of(on, "Gaunt");
+    const auto at = on_the_map(window, gaunt);
+    const ImVec2 to(at.x + 50, at.y + 20);
+    window.drag(at, to);
+    settle(window);
+    const json moved = position_of(on, "Gaunt");
+    EXPECT_NE(moved, was);
+    EXPECT_EQ(moved[2], was[2]) << "its height changed";
+    // It is where the pointer let it go, and nothing else has moved.
+    const auto now = on_the_map(window, gaunt);
+    EXPECT_NEAR(now.x, to.x, 4);
+    EXPECT_NEAR(now.y, to.y, 4);
+    EXPECT_EQ(position_of(on, "Haven"), (json{60, 120, 20}));
+    EXPECT_EQ(window.panels->systems()->system(), "Gaunt");
+
+    // The arrow changes its height alone.
+    ASSERT_TRUE(map.arrow);
+    const ImVec2 arrow = *map.arrow;
+    window.drag(arrow, ImVec2(arrow.x + 15, arrow.y - 40));
+    settle(window);
+    const json raised = position_of(on, "Gaunt");
+    EXPECT_EQ(raised[0], moved[0]);
+    EXPECT_EQ(raised[1], moved[1]);
+    EXPECT_GT(raised[2], moved[2]);
+    EXPECT_NEAR(on_the_map(window, gaunt).y, now.y - 40, 6);
+
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), moved);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), was);
+    EXPECT_FALSE(studio::run_command(on, "undo", json::object())) << "a drag was several steps";
+    EXPECT_EQ(bytes_of(file), bytes);
+}
+
+TEST(StudioStarMapWindow, ANearlyLevelViewSaysThatItCannotTellHowFar) {
+    auto on = opened(fresh("studio_star_map_level"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    auto eye = map.scene->eye().eye();
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    const json was = position_of(on, "Haven");
+    const auto at = on_the_map(window, haven);
+    window.drag(at, ImVec2(at.x + 40, at.y + 5));
+    settle(window);
+    EXPECT_EQ(position_of(on, "Haven"), was);
+    EXPECT_TRUE(map.nearly_level);
+    // A view turned since is not said to be level.
+    eye.tilt = 40;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    EXPECT_FALSE(map.nearly_level);
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    // Its height can be changed there.
+    ASSERT_TRUE(map.arrow);
+    const ImVec2 arrow = *map.arrow;
+    window.drag(arrow, ImVec2(arrow.x, arrow.y + 30));
+    settle(window);
+    EXPECT_LT(position_of(on, "Haven")[2], was[2]);
+}
+
+TEST(StudioTalkWindow, AListOfConversationsTheGameDoesNotReadStillOpens) {
+    auto on = opened(fresh("studio_talks_broken"));
+    std::ofstream(on.pack.dir() / "dialog/conversations.json", std::ios::binary) << "[1]";
+    panels_alone window(on, 1280, 800);
+    settle(window);
+    window.panels->show_talk("", "");
+    settle(window);
+    window.panels->open_system("");
+    settle(window);
+    // (The program in the window's stage says why it cannot run the game.)
+    const auto stage = studio::stage::open(on.pack, nullptr);
+    ASSERT_FALSE(stage);
+    EXPECT_NE(stage.error().message.find("conversation 1 of the list must be an object"),
+              std::string::npos)
+        << stage.error().message;
+}
+
+TEST(StudioStarMapWindow, AMoveThatWaitsForTheKeysIsMadeBeforeAnythingElse) {
+    auto on = opened(fresh("studio_star_map_waits"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& view = *window.panels->systems();
+    const json first = position_of(on, "Haven");
+    const auto up = [&](int by) { return json{first[0], first[1], first[2].get<int>() + by}; };
+    const auto press = [&] {
+        const json was = position_of(on, "Haven");
+        type_key(window, ImGuiKey_PageUp);
+        ASSERT_GT(view.map().nudged, 0);
+        ASSERT_EQ(position_of(on, "Haven"), was);
+    };
+    press();
+    window.panels->save();
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(position_of(on, "Haven"), up(1));
+    settle(window);
+
+    press();
+    window.panels->undo();
+    EXPECT_EQ(position_of(on, "Haven"), up(1)) << "the move was not the one undone";
+    settle(window);
+
+    press();
+    window.panels->open_system("Gaunt");
+    settle(window);
+    EXPECT_EQ(position_of(on, "Haven"), up(2));
+    EXPECT_EQ(view.system(), "Gaunt");
+    window.panels->open_system("Haven");
+    settle(window);
+
+    press();
+    window.panels->show_scene();
+    EXPECT_EQ(position_of(on, "Haven"), up(3));
+    open_map(window, "Haven");
+
+    press();
+    window.panels->open_ships("");
+    EXPECT_EQ(position_of(on, "Haven"), up(4));
+    open_map(window, "Haven");
+
+    window.panels->save();
+    press();
+    window.panels->close_asked();
+    EXPECT_TRUE(on.pack.unsaved());
+    EXPECT_EQ(position_of(on, "Haven"), up(5));
+}
+
+TEST(StudioStarMapWindow, SeveralMoveTogetherByThePointerAndByTheKeys) {
+    auto on = opened(fresh("studio_star_map_several"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto held = [&](const char* name) { return position_of(on, name); };
+    const json first = held("Skerry"), second = held("Ashgate");
+    auto at = on_the_map(window, skerry);
+    window.rest();
+    window.click(at.x, at.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    at = on_the_map(window, ashgate);
+    window.rest();
+    window.click(at.x, at.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    EXPECT_EQ(map.picked, (std::set<std::size_t>{ashgate, skerry}));
+
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_RightArrow);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_DownArrow);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    type_key(window, ImGuiKey_PageUp);
+    EXPECT_EQ(held("Skerry"), first) << "it moved before the keys rested";
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    const auto by = [](const json& from, int x, int y, int z) {
+        return json{from[0].get<int>() + x, from[1].get<int>() + y, from[2].get<int>() + z};
+    };
+    EXPECT_EQ(held("Skerry"), by(first, 2, 10, 1));
+    EXPECT_EQ(held("Ashgate"), by(second, 2, 10, 1));
+
+    // Escape drops what the keys moved and what the pointer drags.
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_Escape);
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    EXPECT_EQ(held("Skerry"), by(first, 2, 10, 1));
+
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(held("Skerry"), first);
+    EXPECT_EQ(held("Ashgate"), second);
+}
+
+TEST(StudioStarMapWindow, DraggingBesideTheSystemsTurnsTheMapAndChangesNothing) {
+    auto on = opened(fresh("studio_star_map_turn"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto before = map.scene->eye().eye();
+    // (A place far from every system.)
+    ImVec2 best{};
+    float most = 0;
+    for (float x = map.area[0].x + 20; x < map.area[1].x - 120; x += 20)
+        for (float y = map.area[0].y + 20; y < map.area[1].y - 60; y += 20) {
+            float near = map.arrow ? std::hypot(map.arrow->x - x, map.arrow->y - y) : 1e9f;
+            for (const auto& [i, c] : map.places)
+                near = std::min(near, std::hypot(c.x - x, c.y - y));
+            if (near > most)
+                most = near, best = ImVec2(x, y);
+        }
+    window.drag(best, ImVec2(best.x + 90, best.y + 25));
+    const auto after = map.scene->eye().eye();
+    EXPECT_GT(after.turn, before.turn);
+    EXPECT_GT(after.tilt, before.tilt);
+    EXPECT_FALSE(on.pack.unsaved());
+    // It stands still until it is asked to turn.
+    settle(window);
+    EXPECT_EQ(map.scene->eye().eye().turn, after.turn);
+    map.scene->eye().set_turning(true);
+    for (int i = 0; i < 120; ++i)
+        window.frame();
+    EXPECT_NE(map.scene->eye().eye().turn, after.turn);
+}
+
+TEST(StudioStarMapWindow, TheListAndTheMapMeasureFromTheOneBefore) {
+    auto on = opened(fresh("studio_star_map_measure"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    EXPECT_EQ(window.panels->systems()->system(), "Gaunt");
+    EXPECT_EQ(map.from, haven);
+    EXPECT_FALSE(on.pack.unsaved()) << "a click changed something";
+    ASSERT_TRUE(map.sums);
+    EXPECT_EQ(map.sums->between(1, {60, 120, 20}, {150, 50, 10}).legs, 2);
+    EXPECT_EQ(map.rings.at(1).front(), 60);
+    // After a change of the look the map is made anew and looked at as before.
+    auto eye = map.scene->eye().eye();
+    eye.turn += 33;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    answer(on, "starmap.set_system",
+           {{"system", "Gaunt"}, {"values", {{"colour", {255, 0, 0}}, {"shape", "ball"}}}});
+    window.panels->systems()->read();
+    settle(window);
+    ASSERT_TRUE(map.scene) << map.trouble;
+    EXPECT_NEAR(map.scene->eye().eye().turn, eye.turn, 1e-6);
+}
+
+TEST(StudioStarMapWindow, ATypedDistanceMovesTheSecondOneAlongTheLine) {
+    auto on = opened(fresh("studio_star_map_typed"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    const auto type = [&](std::size_t field, const char* text) {
+        window.rest();
+        window.click(map.fields[field].x, map.fields[field].y);
+        press(window, ImGuiKey_A);
+        ImGui::GetIO().AddInputCharactersUTF8(text);
+        window.frame();
+        type_key(window, ImGuiKey_Enter);
+        settle(window);
+    };
+    const auto is = [&] {
+        const auto a = position_of(on, "Gaunt");
+        return map.sums->between(1, {60, 120, 20},
+                                 {a[0].get<int>(), a[1].get<int>(), a[2].get<int>()});
+    };
+    const json was = position_of(on, "Gaunt");
+    type(0, "75");
+    EXPECT_NEAR(is().distance, 75, 1);
+    EXPECT_EQ(position_of(on, "Haven"), (json{60, 120, 20}));
+    type(1, "1");
+    EXPECT_EQ(is().legs, 1);
+    window.panels->undo();
+    settle(window);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), was);
+}
+
+TEST(StudioStarMapWindow, APackWithoutTheMapIsToldWhatItNeeds) {
+    auto on = laid_out("studio_star_map_none");
+    panels_alone window(on);
+    window.panels->open_system("Harbour");
+    window.panels->systems()->show(system_tab::map);
+    settle(window);
+    settle(window);
+    EXPECT_TRUE(window.panels->systems()->showing_map());
+    EXPECT_FALSE(window.panels->systems()->map().scene);
+    EXPECT_NE(window.panels->systems()->map().trouble.find("not the star map in three dimensions"),
+              std::string::npos);
+}
+
+TEST(StudioStarMapWindow, TheCommandsDrawTheMapAndTheSuns) {
+    auto on = deep_ebb("studio_star_map_drawn");
+    on.draw_star_map = studio::draw_star_map;
+    on.draw_sun = studio::draw_sun;
+    const auto dir = on.pack.dir().parent_path();
+    const auto draw = [&](const char* name, json args) {
+        args["out"] = (dir / name).string();
+        answer(on, "starmap.picture", args);
+        const auto bytes = bytes_of(dir / name);
+        const auto read = starspeed::formats::decode_png(
+            std::span(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+        EXPECT_TRUE(read);
+        return read ? *read : starspeed::content::image();
+    };
+    const auto first = draw("first.png", {{"size", 640}});
+    EXPECT_EQ(first.width, 640);
+    EXPECT_NE(draw("turned.png", {{"size", 640}, {"yaw", 100}, {"tilt", 60}}).pixels, first.pixels);
+
+    answer(on, "starmap.make_picture", {{"system", "Harbour"}});
+    const auto made = on.pack.read("pictures/suns/harbour.png");
+    ASSERT_TRUE(made && *made);
+    const auto sun = starspeed::formats::decode_png(
+        std::span(reinterpret_cast<const std::uint8_t*>((*made)->data()), (*made)->size()));
+    ASSERT_TRUE(sun);
+    ASSERT_EQ(sun->pixels.size(), 128u * 128 * 4);
+    EXPECT_EQ(sun->pixels[3], 0) << "its corner is not clear";
+    const auto middle = (64u * 128 + 64) * 4;
+    EXPECT_EQ(sun->pixels[middle + 3], 255);
+    EXPECT_GT(std::max(sun->pixels[middle], sun->pixels[middle + 1]), 120);
+    // It is on the map before it is saved.
+    EXPECT_NE(draw("with_sun.png", {{"size", 640}}).pixels, first.pixels);
+}
+
+/// Pictures of the star map, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioStarMapWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = opened(fresh("studio_star_map_stills"));
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    window.save(out / "1_the_map_and_its_form.png");
+    ImGuiIO& io = ImGui::GetIO();
+    auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    window.save(out / "2_the_distance_between_two.png");
+    window.rest();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        io.AddMousePosEvent(at.x - static_cast<float>(i) * 14, at.y + static_cast<float>(i) * 5);
+        window.frame();
+    }
+    window.save(out / "3_a_system_being_dragged.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    window.save(out / "4_what_the_move_changed.png");
+    ASSERT_TRUE(map.arrow);
+    at = *map.arrow;
+    window.rest();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        io.AddMousePosEvent(at.x, at.y - static_cast<float>(i) * 9);
+        window.frame();
+    }
+    window.save(out / "5_its_height_by_the_arrow.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    at = on_the_map(window, skerry);
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    window.rest();
+    window.click(at.x, at.y);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    window.save(out / "6_two_chosen_together.png");
+    auto eye = map.scene->eye().eye();
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    at = on_the_map(window, skerry);
+    window.drag(at, ImVec2(at.x + 40, at.y));
+    window.save(out / "7_a_nearly_level_view.png");
+    window.panels->open_system("Ashgate");
+    eye.tilt = 90, eye.turn = 0;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    window.save(out / "8_from_above_a_system_with_a_picture.png");
+}
+
+TEST(StudioStarMapWindow, IsPicturedOnALargePackForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    auto on = deep_ebb("studio_star_map_stills_ebb");
+    on.draw_sun = studio::draw_sun;
+    answer(on, "starmap.set",
+           {{"values", {{"lines", {{"which", "near"}}}, {"grid", json::object()}}}});
+    for (const char* system : {"Harbour", "Margin"})
+        answer(on, "starmap.make_picture", {{"system", system}});
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    open_map(window, "Harbour");
+    const auto at = on_the_map(window, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    window.save(fs::path(into) / "9_a_pack_with_days_and_suns.png");
+}
+
+// ---- everything the game trades in --------------------------------------------------------------
+
+TEST(StudioItemsWindow, AnItemIsChosenInTheListAndWithTheArrowKeys) {
+    auto on = laid_out("studio_items_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items({});
+    auto& shown = *window.panels->items();
+    settle(window);
+    EXPECT_EQ(shown.item(), "spin_coil");
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.item(), "thrust_bell");
+    const auto row = shown.row_place("spin_coil");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.item(), "spin_coil");
+    shown.open("Ballast ice");
+    settle(window);
+    EXPECT_EQ(shown.item(), "ballast_ice");
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
+TEST(StudioItemsWindow, WhatIsTypedInAFieldIsOneChangeInEveryPlaceAndAnUndoBringsItBack) {
+    auto on = laid_out("studio_items_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items("ballast_ice");
+    auto& shown = *window.panels->items();
+    settle(window);
+    const auto type_in = [&](const char* field, const char* text) {
+        const auto at = shown.field_place(field);
+        ASSERT_TRUE(at) << field;
+        window.rest();
+        window.click(at->x - 30, at->y);
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
+        type_key(window, ImGuiKey_A);
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
+        ImGui::GetIO().AddInputCharactersUTF8(text);
+        settle(window);
+        type_key(window, ImGuiKey_Enter);
+        settle(window);
+    };
+    const auto told = [&] { return answer(on, "item.show", {{"item", "ballast_ice"}}); };
+    const auto was = told();
+    type_in("name", "Keel ice");
+    EXPECT_EQ(told()["name"], "Keel ice") << window.panels->hint();
+    EXPECT_EQ(shown.shown_name(), "Keel ice");
+    type_in("sells vellid", "9");
+    EXPECT_EQ(told()["prices"][0]["people"], was["prices"][0]["people"]);
+    const auto sells = [&] {
+        for (const auto& one : told()["prices"])
+            if (one["people"] == "vellid")
+                return one["sells"];
+        return json();
+    };
+    EXPECT_EQ(sells(), 9) << window.panels->hint();
+    answer(on, "undo");
+    answer(on, "undo");
+    EXPECT_EQ(told(), was);
+}
+
+TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfterAYes) {
+    auto on = laid_out("studio_items_new");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items({});
+    auto& shown = *window.panels->items();
+    settle(window);
+    const auto press_add = [&] {
+        settle(window);
+        const auto at = shown.field_place("new_add");
+        ASSERT_TRUE(at);
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    // Without a picture the button is not there to be pressed.
+    shown.type_new({.name = "Lamp salt", .words = "Lamp salt: burns blue."});
+    press_add();
+    EXPECT_FALSE(shown.row_place("lamp_salt"));
+    shown.type_new(
+        {.name = "Lamp salt", .words = "Lamp salt: burns blue.", .picture = "ballast_ice"});
+    press_add();
+    ASSERT_EQ(shown.item(), "lamp_salt") << window.panels->hint();
+    EXPECT_TRUE(tab_in_front("item_changes"));
+    EXPECT_FALSE(answer(on, "item.show", {{"item", "lamp_salt"}})["left"].empty());
+    shown.ask_removal();
+    settle(window);
+    EXPECT_TRUE(tab_in_front("item_mentions"));
+    EXPECT_EQ(shown.mentions()["can_be_removed"], true);
+    EXPECT_FALSE(shown.remove(false));
+    ASSERT_TRUE(shown.asking());
+    settle(window);
+    shown.answer(false);
+    settle(window);
+    EXPECT_TRUE(shown.row_place("lamp_salt"));
+    shown.remove(false);
+    shown.answer(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("lamp_salt")) << window.panels->hint();
+}
+
+/// Pictures of the Items workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioItemsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_items_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_items("ballast_ice");
+    auto& shown = *window.panels->items();
+    settle(window);
+    window.save(out / "1_goods_in_the_hold.png");
+    studio::typed_item salt{.name = "Lamp salt",
+                            .like = "ballast_ice",
+                            .words = "Lamp salt: keeps a lamp burning in thin air."};
+    shown.type_new(salt);
+    settle(window);
+    window.save(out / "2_a_new_item.png");
+    shown.add(salt);
+    settle(window);
+    window.save(out / "3_added_and_what_is_left.png");
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "4_what_goes_with_it.png");
+    shown.remove(false);
+    settle(window);
+    window.save(out / "5_saved_games_asked_about.png");
+    shown.answer(false);
+    shown.open("range_eye");
+    settle(window);
+    window.save(out / "6_a_part_of_the_ship.png");
+    shown.open("ballast_ice");
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "7_goods_the_pack_needs.png");
 }

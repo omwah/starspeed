@@ -6,6 +6,7 @@
 #include "games/common/trade/trade.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/price_edit.h"
 #include "studio/core/system_file.h"
 #include "studio/core/trade_page.h"
 
@@ -292,28 +293,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 return std::unexpected(price.error());
             prices[side] = price->value_or(0);
         }
-    // (A people that traded nothing gets a list with both sides, as the game asks for: but only
-    // for a price, not to stop a trade there is none of.)
-    const bool none = std::ranges::all_of(prices, [](const auto& one) { return one.second == 0; });
-    if (people != 0 && !none && edit.value(file, row).is_null())
-        if (auto ok = edit.set(file, row, {{"sells", json::object()}, {"buys", json::object()}});
-            !ok)
-            return std::unexpected(ok.error());
-    for (const char* const side : side_names) {
-        if (!prices.contains(side))
-            continue;
-        const int price = prices[side];
-        const auto list = edit.value(file, row + "/" + side);
-        core::result<void> ok;
-        if (list.is_array())
-            ok = edit.set(file, row + "/" + side + "/" + std::to_string(*item), price);
-        else if (price == 0)
-            ok = edit.remove(file, row + "/" + side + "/" + id);
-        else
-            ok = edit.set(file, row + "/" + side + "/" + id, price);
-        if (!ok)
-            return std::unexpected(ok.error());
-    }
+    if (const auto ok = put_prices(edit, file, row, *item, id, prices, people != 0); !ok)
+        return std::unexpected(ok.error());
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         if (people == 0)
             return;
@@ -432,6 +413,75 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
 }
 
 } // namespace
+
+core::result<void> put_prices(data_edit& edit, const std::string& file, const std::string& row,
+                              int item, const std::string& id,
+                              const std::map<std::string, int>& prices, bool make_row) {
+    // (A people that traded nothing gets a list with both sides, as the game asks for: but only
+    // for a price, not to stop a trade there is none of.)
+    const bool none = std::ranges::all_of(prices, [](const auto& one) { return one.second == 0; });
+    if (make_row && !none && edit.value(file, row).is_null())
+        if (auto ok = edit.set(file, row, {{"sells", json::object()}, {"buys", json::object()}});
+            !ok)
+            return ok;
+    for (const auto& [side, price] : prices) {
+        const auto list = edit.value(file, row + "/" + side);
+        core::result<void> ok;
+        if (list.is_array())
+            ok = edit.set(file, row + "/" + side + "/" + std::to_string(item), price);
+        else if (price == 0)
+            ok = edit.remove(file, row + "/" + side + "/" + id);
+        else
+            ok = edit.set(file, row + "/" + side + "/" + id, price);
+        if (!ok)
+            return ok;
+    }
+    return {};
+}
+
+core::result<void> set_peoples_prices(data_edit& edit, const held_game& game, int item,
+                                      const std::string& id, const json& peoples) {
+    const std::string example =
+        " For example: prices={\"" +
+        (game.data().species_list.empty() ? std::string("traders")
+                                          : game.data().species_list.front().name) +
+        "\": {\"sells\": 3, \"buys\": 2}}. sells is what the player is charged, and buys what the "
+        "player is paid.";
+    if (!peoples.is_object())
+        return refuse("The prices must be given by people." + example);
+    if (peoples.empty())
+        return {};
+    if (from_program(game, prices_file))
+        return refuse(copy_it_first(game, prices_file));
+    if (!edit.text(prices_file))
+        return refuse("The pack has no prices.json, so there are no prices to change. Make the "
+                      "file with the text {\"species\": {}} in it, and run the command again.");
+    for (const auto& [name, sides] : peoples.items()) {
+        const auto people = people_called(game, name);
+        if (!people)
+            return std::unexpected(people.error());
+        if (*people < 2)
+            return refuse("Prices belong to a people of the game, and not to nobody or to the "
+                          "player. The command people.show lists the peoples.");
+        if (!sides.is_object() || sides.empty())
+            return refuse("The prices of " + name + " must have sells, buys or both." + example);
+        std::map<std::string, int> prices;
+        for (const auto& [side, given] : sides.items()) {
+            if (std::ranges::find(side_names, std::string_view(side)) == side_names.end())
+                return refuse("A price is sells or buys, and not " + side + "." + example);
+            const auto price =
+                number_of(given, side, 0, trade::largest_price, "stops the trade in it");
+            if (!price)
+                return std::unexpected(price.error());
+            prices[side] = price->value_or(0);
+        }
+        if (const auto ok = put_prices(edit, prices_file, "species/" + game.species_name(*people),
+                                       item, id, prices, true);
+            !ok)
+            return ok;
+    }
+    return {};
+}
 
 void add_price_commands(std::vector<command>& all) {
     static const argument item{"item", type::text, true, "the item's id, as fuel"};

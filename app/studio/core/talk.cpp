@@ -1033,6 +1033,50 @@ core::result<edited> set_words(const conversation& talk, const std::string& name
     return on.done(std::move(note));
 }
 
+core::result<std::string> with_said(const std::string& words, std::size_t node,
+                                    const std::string& text) {
+    if (auto ok = showable(text); !ok)
+        return std::unexpected(ok.error());
+    const auto at = "nodes/" + std::to_string(node);
+    const auto held = json_at(words, at);
+    if (!held || !held->is_object() || !held->contains("prose"))
+        return refuse("The conversation says nothing at " + at + ".");
+    json lines = prose_for(text, prose_of(*held));
+    if (held->at("prose").is_string() && lines.size() == 1)
+        lines = lines[0];
+    std::string out = words;
+    if (auto ok = put(out, at + "/prose", lines); !ok)
+        return std::unexpected(ok.error());
+    return out;
+}
+
+core::result<std::string> with_reply(const std::string& words, std::size_t label,
+                                     const std::string& text) {
+    if (auto ok = showable(text); !ok)
+        return std::unexpected(ok.error());
+    const auto at = "labels/" + std::to_string(label);
+    const auto was = json_at(words, at);
+    const auto nodes = json_at(words, "nodes");
+    if (!was || !was->is_string() || !nodes)
+        return refuse("The conversation has no reply at " + at + ".");
+    std::string out = words;
+    if (auto ok = put(out, at, text); !ok)
+        return std::unexpected(ok.error());
+    for (std::size_t n = 0; n < nodes->size(); ++n)
+        for (const char* side : {"left", "right"}) {
+            const json named = side_of((*nodes)[n], side);
+            for (std::size_t i = 0; i < named.size(); ++i)
+                if (named[i] == *was)
+                    if (auto ok = put(out,
+                                      "nodes/" + std::to_string(n) + "/" + side + "/" +
+                                          std::to_string(i),
+                                      text);
+                        !ok)
+                        return std::unexpected(ok.error());
+        }
+    return out;
+}
+
 core::result<edited> set_answer(const conversation& talk, const std::string& name,
                                 std::size_t answer_at, const json& values) {
     const auto state = need_state(talk, name);

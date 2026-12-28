@@ -30,10 +30,14 @@ nlohmann::ordered_json ship_comes_to(const held_game& game,
 void say_results(data_edit& to, const held_game& before, const held_game& after);
 /// The answer of `ship.show`; refused where the ship is the original games'.
 core::result<nlohmann::ordered_json> player_ship_shown(const held_game& game);
+/// Why `player_top_speed` of rules/fight.json is not set, and what to set in its place.
+std::string no_top_speed_words(const held_game& game);
 /// The answer of `craft.show`; refused likewise.
 core::result<nlohmann::ordered_json> craft_shown(const held_game& game);
 /// Every value `ship.set` changes, in the order they are shown.
 std::vector<grouped_value> player_ship_values(const held_game& game);
+/// Those of them that are numbers of the fights (rules/fight.json, rules/fight_world.json).
+std::vector<grouped_value> player_fight_values();
 /// Every value `craft.set` changes of the craft `index`, counted from 0.
 std::vector<named_value> craft_values_of(const held_game& game, std::size_t index);
 
@@ -46,6 +50,11 @@ nlohmann::ordered_json fleets_listed(const held_game& game);
 core::result<nlohmann::ordered_json>
 fleet_shown(const held_game& game, const nlohmann::ordered_json& people,
             const nlohmann::ordered_json* behaviours = nullptr);
+/// What of the people's fleets and of the encounters has more ships of a kind than its script takes
+/// in `after` and took in `before`, in a sentence (none: nothing). A kind that another goes with
+/// may be there once only.
+std::optional<std::string> fleets_too_large_now(const studio_session& on, const held_game& before,
+                                                const held_game& after, const std::string& people);
 /// What a value of a behaviour comes to at the pace of the fights: a distance or a speed that
 /// `param` describes (none: it is neither).
 std::optional<int> behaviour_value_flown(const held_game& game,

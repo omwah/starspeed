@@ -4,13 +4,16 @@
 #include "studio/core/timeline_script.h"
 #include "studio/core/trial.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/item_view.h"
 #include "studio/window/part_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
+#include "studio/window/word_view.h"
 
 #include <algorithm>
 #include <cctype>
@@ -190,6 +193,30 @@ void app::open_parts(const std::string& name) {
     parts_->open(name);
 }
 
+void app::open_words(const std::string& name) {
+    leave_scene();
+    space_ = workspace::words;
+    if (!words_)
+        words_ = std::make_unique<word_view>(*this, on_);
+    words_->open(name);
+}
+
+void app::open_sounds(const std::string& name) {
+    leave_scene();
+    space_ = workspace::sound;
+    if (!sound_view_)
+        sound_view_ = std::make_unique<sound_view>(*this, on_);
+    sound_view_->open(name);
+}
+
+void app::open_items(const std::string& name) {
+    leave_scene();
+    space_ = workspace::item;
+    if (!items_)
+        items_ = std::make_unique<item_view>(*this, on_);
+    items_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -351,6 +378,12 @@ void app::changed() {
             ships_->open({});
         else if (space_ == workspace::part)
             parts_->open({});
+        else if (space_ == workspace::words)
+            words_->open({});
+        else if (space_ == workspace::sound)
+            sound_view_->open({});
+        else if (space_ == workspace::item)
+            items_->open({});
         else
             room_->open({});
         return;
@@ -365,13 +398,20 @@ void app::changed() {
     scene_stale_ = false;
 }
 
+void app::put_waiting() {
+    if (systems_)
+        systems_->put_waiting();
+}
+
 void app::show_scene() {
+    put_waiting();
     resources_->drop_pick();
     resources_->forget();
     space_ = workspace::scene;
 }
 
 void app::leave_scene() {
+    put_waiting();
     resources_->drop_pick();
     resources_->forget();
     playing_ = false;
@@ -392,6 +432,7 @@ void app::show_talk(const std::string& name, const std::string& state) {
 }
 
 void app::reload() {
+    put_waiting();
     on_.encounters.reset(); // (the species' scripts may have changed)
     if (encounters_)
         encounters_->forget_layout();
@@ -403,6 +444,7 @@ void app::reload() {
 }
 
 void app::save() {
+    put_waiting();
     if (!on_.pack.unsaved())
         return;
     if (run("save", json::object())) {
@@ -414,6 +456,7 @@ void app::save() {
 }
 
 void app::undo() {
+    put_waiting(); // (that is the last change then, and the one that is undone)
     if (run("undo", json::object())) {
         can_redo_ = true;
         const auto command = last_command_;
@@ -423,6 +466,7 @@ void app::undo() {
 }
 
 void app::redo() {
+    put_waiting();
     if (run("redo", json::object())) {
         const auto command = last_command_;
         changed();
@@ -575,6 +619,7 @@ void app::make_video() {
 }
 
 void app::close_asked() {
+    put_waiting();
     if (on_.pack.unsaved() || video_.making())
         asking_ = true;
     else
@@ -665,6 +710,8 @@ void app::frame() {
     menu_and_transport();
     hint_bar();
     dock();
+    if (sound_view_ && space_ != workspace::sound)
+        sound_view_->hush();
     resources_->browser();
     if (space_ == workspace::talk) {
         talk_->frame();
@@ -678,6 +725,12 @@ void app::frame() {
         ships_->frame();
     } else if (space_ == workspace::part) {
         parts_->frame();
+    } else if (space_ == workspace::words) {
+        words_->frame();
+    } else if (space_ == workspace::sound) {
+        sound_view_->frame();
+    } else if (space_ == workspace::item) {
+        items_->frame();
     } else {
         if (scene_stale_)
             changed();

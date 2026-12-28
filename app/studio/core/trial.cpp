@@ -95,6 +95,9 @@ core::result<void> trials::start(const project& pack, const fs::path& game, cons
     const auto dir = made->room->dir();
     if (auto ok = pack.copy_to(dir / "pack"); !ok)
         return ok;
+    for (const auto& [path, text] : what.with)
+        if (auto ok = write_text(dir / "pack" / path, text); !ok)
+            return ok;
     std::vector<std::string> args{"--data", utf8(dir / "pack")};
     if (!what.encounter.empty())
         args.insert(args.end(), {"--encounter", what.encounter});

@@ -7,6 +7,7 @@
 // included. Then: every value at its least and its most, every behaviour on every ship that can
 // have it, and what is said of one that cannot.
 #include "core/rng.h"
+#include "games/common/combat/built_behaviours.h"
 #include "games/common/combat/fleet_ships.h"
 #include "games/common/screens/screens.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
@@ -53,10 +54,14 @@ struct flown_pack {
 
     /// Has the game read `change`d ships (`peoples` of rules/fleet_ships.json).
     void with_ships(const std::function<void(fleet_file&)>& change) {
+        with_file([&](fleet_file& file) { change(file["peoples"]); });
+    }
+    /// The same of the whole file.
+    void with_file(const std::function<void(fleet_file&)>& change) {
         const auto dir = fresh_dir((name + "_pack").c_str());
         std::filesystem::copy(dir_of, dir, std::filesystem::copy_options::recursive);
         auto ships = fleet_file::parse(std::ifstream(dir_of + "/rules/fleet_ships.json"));
-        change(ships["peoples"]);
+        change(ships);
         std::ofstream(dir / "rules/fleet_ships.json", std::ios::trunc) << ships.dump();
         auto source = vfs::directory_source::open(dir.string());
         ASSERT_TRUE(source);
@@ -448,6 +453,275 @@ TEST(long_ebb_behaviours, a_changed_value_changes_the_fight) {
     };
     const int usual = closest(2600), wide = closest(4600);
     EXPECT_GT(wide, usual + 1000);
+}
+
+// ---- behaviours made of phases -----------------------------------------------------------------
+
+/// The skiffs, the hammers and the sparks, and small-flight's raiders, with `phases`.
+struct built_on {
+    const char *people, *kind;
+    int species;
+    const std::string& dir;
+};
+const built_on skiffs{"sesh", "skiff", 4, game_dir}, sparks{"orrow", "spark", 3, game_dir},
+    raiders{"raiders", "raider", 2, small_flight_dir};
+
+std::function<void(fleet_file&)> built(const built_on& on, fleet_file phases,
+                                       fleet_file always = fleet_file::array()) {
+    return [=](fleet_file& file) {
+        file["behaviours"]["tried"] = {{"title", "Tried"}, {"phases", phases}, {"always", always}};
+        file["peoples"][on.people]["ships"][on.kind]["behaviour"] = {{"name", "built.tried"}};
+    };
+}
+
+fleet_file from(const char* text) {
+    return fleet_file::parse(text);
+}
+
+const fleet_file jab = from(R"([
+    {"name": "close_in", "do": "approach", "ends": [{"when": "nearer_than", "value": 1500}]},
+    {"name": "hold", "do": "hold_off", "ends": [{"when": "after", "value": 60}]},
+    {"name": "away", "do": "break_away", "ends": [{"when": "after", "value": 45}]}])");
+
+/// The first phase the ships are in at each frame, of a fight nobody else flies.
+struct watched {
+    std::vector<std::vector<int>> modes; ///< of each ship, by frame (-1: gone)
+    std::vector<std::uint64_t> state;
+    std::vector<int> gaps, sides; ///< of the first ship
+    std::string said;
+    int shots = 0;
+    bool ran = false; ///< a people has run
+};
+watched watch(const built_on& on, const std::function<void(fleet_file&)>& change, int frames,
+              int level = 1,
+              const std::function<void(games::combat::wide::wide_world&, int)>& meddle = {}) {
+    watched out;
+    flown_pack game("starspeed_behaviours_watched", on.dir);
+    game.run.own_scenes = false;
+    game.with_file(change);
+    EXPECT_TRUE(game.begin()) << game.said;
+    testing::internal::CaptureStderr();
+    auto* const cockpit = game.fight(on.species, level, 3);
+    if (cockpit) {
+        auto& world = wide_world_of(*cockpit);
+        const int first = 2, count = world.count;
+        for (int frame = 0; frame < frames; ++frame) {
+            game.walk->run_ticks(4);
+            if (game.run.session->screens().top() != cockpit)
+                break;
+            if (meddle)
+                meddle(world, frame);
+            out.state.push_back(world.hash());
+            std::vector<int> modes;
+            for (int i = first; i < count; ++i)
+                modes.push_back(i < world.count && is_enemy_ship(cockpit->sim().at(i))
+                                    ? int{world.bodies[static_cast<std::size_t>(i)].mode}
+                                    : -1);
+            out.modes.push_back(std::move(modes));
+            out.gaps.push_back(static_cast<int>(cockpit->sim().aim(0, first).gap));
+            // (Where the player's ship is from the nose of the ship: right is above 0.)
+            out.sides.push_back(static_cast<int>(cockpit->sim().aim(first, 0).yaw_error));
+            for (int i = first; i < world.count; ++i)
+                out.shots += cockpit->sim().at(i).category == 1 ? 1 : 0;
+            out.ran = out.ran || world.phase == 3 || !world.ran.empty();
+        }
+        game.leave(cockpit);
+    }
+    out.said = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(out.said.find("switched off"), std::string::npos) << out.said;
+    EXPECT_EQ(out.said.find(".lua"), std::string::npos) << out.said;
+    return out;
+}
+
+TEST(built_behaviours, the_same_fight_is_flown_the_same_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const auto* const on : {&skiffs, &sparks, &raiders})
+        for (const bool phases : {true, false}) {
+            SCOPED_TRACE(std::string(on->kind) + (phases ? " phases" : " as released"));
+            const auto change = phases ? built(*on, jab, from(R"([{"when": "hull_under",
+                                                   "value": 40, "go": "away"}])"))
+                                       : [](fleet_file&) {};
+            // (Fights before it in the same game leave the player's ship as they left it, so the
+            // one that is compared is the third of three, in two games.)
+            std::vector<std::vector<flight>> flights(2);
+            for (auto& of : flights) {
+                flown_pack game("starspeed_behaviours_again", on->dir);
+                game.run.own_scenes = false;
+                game.with_file(change);
+                ASSERT_TRUE(game.begin()) << game.said;
+                for (const auto how : {meddling::ram, meddling::kill, meddling::ram})
+                    of.push_back(flown(game, on->species, 1, 11, how));
+            }
+            for (std::size_t n = 0; n < 3; ++n) {
+                EXPECT_GT(flights[0][n].state.size(), 400u);
+                EXPECT_EQ(parting(flights[0][n], flights[1][n]), -1) << n;
+            }
+            EXPECT_GT(flights[0][0].shots, 0);
+        }
+}
+
+TEST(built_behaviours, the_phases_follow_each_other_as_their_ends_say) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const auto* const on : {&skiffs, &raiders}) {
+        SCOPED_TRACE(on->kind);
+        const auto seen = watch(*on, built(*on, jab), 1500, 0);
+        std::vector<int> order;
+        for (const auto& modes : seen.modes)
+            if (modes[0] >= 0 && (order.empty() || order.back() != modes[0]))
+                order.push_back(modes[0]);
+        ASSERT_GE(order.size(), 4u);
+        for (std::size_t i = 0; i < order.size(); ++i)
+            EXPECT_EQ(order[i], static_cast<int>(i % 3)) << i;
+        EXPECT_GT(seen.shots, 0);
+    }
+}
+
+TEST(built_behaviours, every_phase_is_flown_at_the_least_and_most_of_its_values) {
+    SKIP_WITHOUT_LARGE_FILES();
+    int flown_ones = 0;
+    for (const auto& kind : games::combat::phase_kinds()) {
+        std::vector<fleet_file> tried{fleet_file::object()};
+        for (const auto& value : kind.values) {
+            const std::string name(value.name);
+            if (value.kind == games::combat::phase_value::type::number) {
+                tried.push_back({{name, value.least}});
+                tried.push_back({{name, value.most}});
+            } else if (value.kind == games::combat::phase_value::type::flag) {
+                tried.push_back({{name, false}});
+                tried.push_back({{name, true}});
+            } else {
+                tried.push_back({{name, "left"}});
+                tried.push_back({{name, "right"}});
+            }
+        }
+        for (const auto& values : tried)
+            for (const auto* const on : {&skiffs, &sparks, &raiders}) {
+                const std::string does(kind.name);
+                if (does == "keep_formation" && on != &sparks)
+                    continue;
+                SCOPED_TRACE(does + " " + values.dump() + " " + on->kind);
+                fleet_file phase{{"name", "tried"}, {"do", does}};
+                if (!values.empty())
+                    phase["values"] = values;
+                const auto seen = watch(*on, built(*on, fleet_file::array({phase})), 260, 1,
+                                        [](games::combat::wide::wide_world& world, int frame) {
+                                            if (frame == 200)
+                                                world.remove(2);
+                                        });
+                EXPECT_GT(seen.state.size(), does == "run" ? 0u : 100u);
+                ++flown_ones;
+            }
+    }
+    EXPECT_GT(flown_ones, 60);
+}
+
+TEST(built_behaviours, data_that_goes_round_and_round_does_not_stop_the_game) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // Every end true at once, each to itself or to the other; and twelve phases with six ends each.
+    fleet_file round = from(R"([
+        {"name": "a", "do": "approach", "ends": [{"when": "farther_than", "value": 0, "go": "b"}]},
+        {"name": "b", "do": "dart", "ends": [{"when": "farther_than", "value": 0, "go": "a"},
+                                             {"when": "farther_than", "value": 0, "go": "b"}]}])");
+    const fleet_file always = from(R"([{"when": "farther_than", "value": 0, "go": "a"},
+        {"when": "farther_than", "value": 0, "go": "b"}, {"when": "hull_under", "value": 100, "go": "a"},
+        {"when": "ships_lost", "value": 1, "go": "b"}, {"when": "rammed", "go": "a"},
+        {"when": "after", "value": 1, "go": "b"}])");
+    fleet_file most = fleet_file::array();
+    for (int n = 0; n < 12; ++n) {
+        const auto name = [](int of) { return std::string(1, static_cast<char>('a' + of % 12)); };
+        fleet_file ends = fleet_file::array();
+        for (int e = 0; e < 6; ++e)
+            ends.push_back({{"when", "farther_than"}, {"value", 0}, {"go", name(n + e)}});
+        most.push_back({{"name", name(n)},
+                        {"do", n % 3 == 0   ? "dart"
+                               : n % 3 == 1 ? "circle"
+                                            : "hold_off"},
+                        {"ends", ends}});
+    }
+    for (const auto* const on : {&skiffs, &raiders})
+        for (const auto& phases : {round, most})
+            EXPECT_GT(watch(*on, built(*on, phases, always), 600).state.size(), 100u) << on->kind;
+}
+
+TEST(built_behaviours, one_ship_darts_at_a_time_where_it_is_said) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto most_at_once = [](bool turns) {
+        auto phases = from(R"([
+            {"name": "round", "do": "circle", "ends": [{"when": "after", "value": 60}]},
+            {"name": "in", "do": "dart", "ends": [{"when": "after", "value": 60}]}])");
+        phases[1]["values"] = {{"takes_turns", turns}};
+        std::size_t most = 0, darts = 0;
+        for (const auto& modes : watch(skiffs, built(skiffs, phases), 1200).modes) {
+            const auto now = static_cast<std::size_t>(std::ranges::count(modes, 1));
+            most = std::max(most, now);
+            darts += now;
+        }
+        EXPECT_GT(darts, 0u);
+        return most;
+    };
+    EXPECT_EQ(most_at_once(true), 1u);
+    EXPECT_GT(most_at_once(false), 1u);
+}
+
+TEST(built_behaviours, a_ship_breaks_away_to_the_side_that_is_said) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const auto* const on : {&skiffs, &raiders})
+        for (const char* const side : {"left", "right"}) {
+            SCOPED_TRACE(std::string(on->kind) + " " + side);
+            const fleet_file phases = fleet_file::array(
+                {{{"name", "away"}, {"do", "break_away"}, {"values", {{"side", side}}}}});
+            const auto seen = watch(*on, built(*on, phases), 100, 0,
+                                    [](games::combat::wide::wide_world& world, int frame) {
+                                        // (Alone, so that it has nobody to steer clear of.)
+                                        if (frame == 0)
+                                            world.remove(3);
+                                    });
+            // (They start with the player's ship before them. Of a ship that turns to its right, it
+            // goes to the left. What is counted is all the way round, not where it ends.)
+            ASSERT_GT(seen.sides.size(), 60u);
+            int turned = 0;
+            for (std::size_t n = 1; n < seen.sides.size(); ++n)
+                turned += static_cast<std::int16_t>(seen.sides[n] - seen.sides[n - 1]);
+            EXPECT_GT(std::string(side) == "right" ? -turned : turned, 3000);
+        }
+}
+
+TEST(built_behaviours, ships_run_when_one_does_and_the_leaders_loss_ends_a_formation) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto ran = watch(raiders, built(raiders, from(R"([
+                               {"name": "near", "do": "hold_off",
+                                "ends": [{"when": "after", "value": 40, "go": "gone"}]},
+                               {"name": "gone", "do": "run"}])")),
+                           200);
+    EXPECT_TRUE(ran.ran);
+
+    const auto change = built(sparks, from(R"([
+        {"name": "beside", "do": "keep_formation"},
+        {"name": "alone", "do": "hold_off"}])"));
+    int hammer = -1;
+    const auto seen =
+        watch(sparks, change, 300, 1, [&](games::combat::wide::wide_world& world, int frame) {
+            if (frame != 150)
+                return;
+            // (The hammer is the one with the most hull.)
+            for (int i = 2; i < world.count; ++i)
+                if (hammer < 0 || world.bodies[static_cast<std::size_t>(i)].mass >
+                                      world.bodies[static_cast<std::size_t>(hammer)].mass)
+                    hammer = i;
+            world.remove(hammer);
+        });
+    ASSERT_GT(seen.modes.size(), 200u);
+    EXPECT_GT(std::ranges::count(seen.modes[100], 0), 0);
+    EXPECT_EQ(std::ranges::count(seen.modes[100], 1), 0);
+    EXPECT_GT(std::ranges::count(seen.modes[200], 1), 0);
+}
+
+TEST(built_behaviours, packs_without_them_are_told_of_none_and_a_script_cannot_take_their_names) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto said = said_of(game_dir, [](fleet_file& peoples) {
+        peoples["sesh"]["ships"]["skiff"]["behaviour"] = {{"name", "built.none"}};
+    });
+    EXPECT_NE(said.find("built.none"), std::string::npos) << said;
 }
 
 } // namespace

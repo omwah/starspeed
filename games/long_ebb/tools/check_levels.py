@@ -25,7 +25,7 @@ checked against what follows it instead (the loop's end against its own start, t
 end against the loop's start, the loop's end against the spin-down's start). A join passes
 if the step across it, and the change of step, are no larger than the largest inside the
 loop. The drive's sounds are also held to their lengths, `drive_run.wav` must be the
-spin-up and the loop one after the other, and the cues fragment's `loop_start_ms` must be
+spin-up and the loop one after the other, and the `loop_start_ms` of its cue in cues.json must be
 where the loop starts in it. Across the spin-up's join into the loop and the loop's into the
 spin-down the level must stay that of the loop: the RMS over 27.2 ms (two periods of the drive's
 octave below, so that its waves do not ripple it), read every 10 ms over the 100 ms before and
@@ -52,8 +52,7 @@ except ImportError:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIR = os.path.join(HERE, "..", "audio")
-CUES = os.path.join(HERE, "cues.fragment.json")
-GAME_CUES = os.path.join(HERE, "..", "cues.json")
+CUES = os.path.join(HERE, "..", "cues.json")
 DESIGN = os.path.join(HERE, "sfx_design", "project.json")
 POINTER = b"version https://git-lfs"
 
@@ -122,7 +121,7 @@ SIMULTANEOUS = [
 # weighs it (A-weighted) it is no quieter than that bump.
 HIT = "hit_taken.wav"
 
-# Cues of the fragment that must play a recording of their own (the name, and the file in audio/).
+# Cues that must play a recording of their own (the name, and the file in audio/).
 PLAYS = {"effect.cockpit.klaxon": "klaxon.wav", "effect.cockpit.system_damaged": "system_damaged.wav"}
 
 # The drive's sounds whose loudness follows the loop's (they share its gain): the set's loudness rule reads the loop.
@@ -431,7 +430,7 @@ def main(argv):
     if not arguments:
         faults += cue_faults(CUES)
         faults += set_faults(measured, DESIGN)
-        more, sums = sum_faults(measured, GAME_CUES)
+        more, sums = sum_faults(measured, CUES)
         faults += more
     else:
         sums = []

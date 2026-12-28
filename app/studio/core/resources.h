@@ -57,6 +57,11 @@ core::result<resource> resource_called(const resource_list& list, const std::str
 std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
                                                         const resource_list& list);
 
+/// What names each sound, as `uses_of` tells it, by the sound's name: also a name that `cues.json`
+/// does not have. A name is told by its form, `effect.room.door`.
+std::map<std::string, std::vector<std::string>> sounds_named(const project& pack,
+                                                             const resource_list& list);
+
 /// The kinds of particles a Lua script lets off in bursts: what it gives as `effect` to a call of
 /// `burst`, those in comments left out. (The `effect` of a shot is another thing.)
 std::set<std::string> bursts_in(std::string_view script);

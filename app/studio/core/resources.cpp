@@ -5,11 +5,13 @@
 #include "studio/core/looks.h"
 #include "studio/core/movements.h"
 #include "studio/core/particles.h"
+#include "studio/core/sounds.h"
 #include "studio/core/talk.h"
 
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <optional>
 #include <random>
 #include <system_error>
 #include <unordered_map>
@@ -488,9 +490,10 @@ core::result<resource> resource_called(const resource_list& list, const std::str
                                                "'. Say which of these is meant: " + ids + ".");
 }
 
-std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
-                                                        const resource_list& list) {
-    // (Whose each file is: a script that registers scenes is theirs.)
+namespace {
+
+/// Whose each file is: a script that registers scenes is theirs.
+std::map<std::string, std::vector<std::string>> owners_of(const resource_list& list) {
     std::map<std::string, std::vector<std::string>> owners;
     for (const auto& one : list.all)
         if (one.kind == "scene" || one.kind == "room" || one.kind == "conversation" ||
@@ -500,23 +503,64 @@ std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
     for (const auto& one : list.all)
         if (one.kind == "script" && !owners.contains(one.name))
             owners[one.name].push_back(one.id());
+    return owners;
+}
 
+/// The texts of one of the pack's files (none: the game does not read it, or it cannot be read).
+std::optional<named_in> texts_of(const project& pack, const std::string& path) {
+    if (!is_read(path))
+        return std::nullopt;
+    const auto text = pack.read(path);
+    if (!text || !*text)
+        return std::nullopt;
+    named_in in;
+    if (path.ends_with(".lua")) {
+        collect_lua(**text, in);
+    } else {
+        const auto read = parse_json(**text);
+        if (!read)
+            return std::nullopt;
+        collect(*read, {}, in);
+    }
+    return in;
+}
+
+} // namespace
+
+std::map<std::string, std::vector<std::string>> sounds_named(const project& pack,
+                                                             const resource_list& list) {
+    const auto owners = owners_of(list);
     std::map<std::string, std::vector<std::string>> out;
     for (const auto& path : pack.files()) {
-        if (!is_read(path))
+        const auto in = texts_of(pack, path);
+        if (!in)
             continue;
-        const auto text = pack.read(path);
-        if (!text || !*text)
-            continue;
-        named_in in;
-        if (path.ends_with(".lua")) {
-            collect_lua(**text, in);
-        } else {
-            const auto read = parse_json(**text);
-            if (!read)
+        for (const auto& [text, keys] : in->values) {
+            // (A key of an object is no sound's name: only what it holds is.)
+            if (kind_of_sound(text).empty() || (keys.size() == 1 && keys.contains("/key")))
                 continue;
-            collect(*read, {}, in);
+            auto& users = out[text];
+            const auto owned = owners.find(path);
+            for (const auto& user :
+                 owned == owners.end() ? std::vector<std::string>{path} : owned->second)
+                if (std::ranges::find(users, user) == users.end())
+                    users.push_back(user);
         }
+    }
+    for (auto& [name, users] : out)
+        std::ranges::sort(users);
+    return out;
+}
+
+std::map<std::string, std::vector<std::string>> uses_of(const project& pack,
+                                                        const resource_list& list) {
+    const auto owners = owners_of(list);
+    std::map<std::string, std::vector<std::string>> out;
+    for (const auto& path : pack.files()) {
+        const auto texts = texts_of(pack, path);
+        if (!texts)
+            continue;
+        const auto& in = *texts;
         for (const auto& one : list.all) {
             if (std::ranges::find(one.files, path) != one.files.end() || !names(in, path, one))
                 continue;

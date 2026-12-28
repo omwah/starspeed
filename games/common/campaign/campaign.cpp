@@ -275,6 +275,26 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     if (const auto old = old_names::used_in(index); !old.empty())
         return fail(errc::bad_format, std::string("dialog/") + conversations + ".json: '" + old +
                                           "' is now '" + old_names::renamed(old) + "'");
+    // (Each is looked at first: a member of another kind than the ones read below would be thrown
+    // at whoever loads the game.)
+    for (std::size_t at = 0; at < index.size(); ++at) {
+        const auto& entry = index[at];
+        const auto wrong = [&](const std::string& what) {
+            return fail(errc::bad_format,
+                        "dialog/" + conversations + ".json: conversation " +
+                            std::to_string(at + 1) + " of the list " + what +
+                            ", for example {\"cluster\": 1, \"species\": 2, \"graph\": \"<a "
+                            "file of dialog/>\", \"bin\": \"<its words file>\"}");
+        };
+        if (!entry.is_object())
+            return wrong("must be an object");
+        for (const char* const key : {"cluster", "species", "terrain_number", "font"})
+            if (entry.contains(key) && !entry[key].is_number_integer())
+                return wrong(std::string("must have a whole number as its '") + key + "'");
+        for (const char* const key : {"graph", "bin", "pan", "terrain", "ship_terrain"})
+            if (entry.contains(key) && !entry[key].is_string())
+                return wrong(std::string("must have text as its '") + key + "'");
+    }
     for (const auto& entry : index) {
         const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
         const std::string file = entry.value("bin", "");

@@ -5,6 +5,7 @@
 #include "studio/core/project.h"
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -16,6 +17,8 @@ struct trial_of {
     std::string encounter; ///< its file's name (empty: a practice fight)
     int people = 0;        ///< the people's number
     int size = 1;          ///< the fleet's size, from 1
+    /// Files of the copy that are to hold another text than the pack's, by path.
+    std::map<std::string, std::string> with;
 };
 
 class trials {

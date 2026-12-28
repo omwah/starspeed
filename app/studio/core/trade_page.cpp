@@ -24,20 +24,15 @@ std::string at_item(const std::string& place, const std::string& id) {
 /// How many letters of `words` fit where the pack's trade page says a line about an item; nothing
 /// where all of them do, or the pack has no such page.
 std::optional<std::size_t> letters_that_fit(const held_game& game, const std::string& words) {
-    const auto& page = game.content->trading().page;
-    if (!page)
+    const auto room = trade_line_room(game);
+    if (!room)
         return std::nullopt;
-    const auto& layout = page->page.layout;
-    const auto fonts = game.content->fonts(layout.label_font.name);
-    if (!fonts || layout.label_font.index < 0 ||
-        static_cast<std::size_t>(layout.label_font.index) >= fonts->size())
+    const auto fonts = game.content->fonts(room->font);
+    const int wide =
+        render::raster::text_width((*fonts)[static_cast<std::size_t>(room->size)], words);
+    if (wide <= room->width)
         return std::nullopt;
-    const auto& font = (*fonts)[static_cast<std::size_t>(layout.label_font.index)];
-    const int wide = render::raster::text_width(font, words),
-              room = layout.caption.width - 2 * render::raster::text_width(font, "M");
-    if (wide <= room)
-        return std::nullopt;
-    return words.size() * static_cast<std::size_t>(room) / static_cast<std::size_t>(wide);
+    return words.size() * static_cast<std::size_t>(room->width) / static_cast<std::size_t>(wide);
 }
 
 } // namespace
@@ -116,6 +111,20 @@ std::optional<std::string> trade_source_fault(const std::vector<maker>& makers,
     return std::nullopt;
 }
 
+std::optional<line_room> trade_line_room(const held_game& game) {
+    const auto& page = game.content->trading().page;
+    if (!page)
+        return std::nullopt;
+    const auto& layout = page->page.layout;
+    const auto fonts = game.content->fonts(layout.label_font.name);
+    if (!fonts || layout.label_font.index < 0 ||
+        static_cast<std::size_t>(layout.label_font.index) >= fonts->size())
+        return std::nullopt;
+    const auto& font = (*fonts)[static_cast<std::size_t>(layout.label_font.index)];
+    return line_room{layout.label_font.name, layout.label_font.index,
+                     layout.caption.width - 2 * render::raster::text_width(font, "M")};
+}
+
 core::result<int> item_called(const held_game& game, const std::string& name) {
     const auto& items = *game.data().items;
     if (const int found = items.find(name); found >= 0)
@@ -176,6 +185,28 @@ core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
         ok = edit.set(page.reads.words_file, source, line);
     }
     return ok ? edit.set(trade_page_file, "words/about/" + place, line) : ok;
+}
+
+core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
+                                       const held_game& game, int item, const std::string& line) {
+    const auto ok = edit.set(trade_page_file, "words/about/" + std::to_string(item), line);
+    return ok && !page.tool.empty()
+               ? edit.set(page.reads.words_file,
+                          at_item(page.reads.words_at, game.data().items->at(item).id), line)
+               : ok;
+}
+
+core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
+                                      const held_game& game, int item, int picture) {
+    const auto shown = edit.value(trade_page_file, "items/pictures/" + std::to_string(picture));
+    const auto ok = edit.set(trade_page_file, "items/pictures/" + std::to_string(item), shown);
+    if (!ok || page.tool.empty())
+        return ok;
+    // (The item asked for may have another's picture itself.)
+    const auto& like = game.data().items->at(picture).id;
+    const auto lent = edit.value(page.reads.pictures_file, place_part(like));
+    return edit.set(page.reads.pictures_file, place_part(game.data().items->at(item).id),
+                    lent.is_string() ? lent.get<std::string>() : like);
 }
 
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,

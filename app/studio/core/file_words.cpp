@@ -31,6 +31,9 @@ bool letter(char c) {
 
 } // namespace
 
+/// The most lists and objects one in another that a file is read with, as json_edit.h has it.
+constexpr std::size_t deepest_level = 256;
+
 std::vector<value_in> values_of(std::string_view text) {
     std::vector<value_in> out;
     struct level {
@@ -51,6 +54,9 @@ std::vector<value_in> values_of(std::string_view text) {
         if (c == '\n') {
             ++line;
         } else if (c == '{' || c == '[') {
+            // (Nobody writes a file so, and the place of each value in it would fill the memory.)
+            if (levels.size() >= deepest_level)
+                return out;
             levels.push_back({c == '[', 0, {}});
         } else if (c == '}' || c == ']') {
             if (!levels.empty())

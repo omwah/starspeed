@@ -995,6 +995,23 @@ TEST(pack_tool, a_conversations_file_that_is_not_a_list_fails_saying_what_it_is)
 #endif
 }
 
+TEST(pack_tool, a_conversation_of_another_kind_than_an_object_fails_saying_which) {
+#ifdef STARSPEED_LAUNCHER
+    const auto pack = pack_naming_a_conversations_file("conversations_number");
+    for (const auto& [text, words] :
+         {std::pair{"[1]", "conversation 1 of the list must be an object"},
+          std::pair{"[{\"species\": \"two\"}]",
+                    "conversation 1 of the list must have a whole number as its 'species'"},
+          std::pair{"[{\"species\": 2, \"graph\": 5}]",
+                    "conversation 1 of the list must have text as its 'graph'"}}) {
+        write(pack / "dialog/conversations.json", text);
+        const auto [status, said] = launcher_says(pack, "conversations_number");
+        EXPECT_NE(status, 0);
+        EXPECT_NE(said.find(words), std::string::npos) << said;
+    }
+#endif
+}
+
 TEST(pack_tool, a_conversations_file_that_is_not_json_fails_saying_so) {
     const auto pack = pack_naming_a_conversations_file("conversations_text");
     write(pack / "dialog/conversations.json", "[{\"cluster\": 1,");

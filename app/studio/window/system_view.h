@@ -1,5 +1,6 @@
 #pragma once
-// The window's Systems workspace: the star systems of the pack on a chart, the form of the one
+// The window's Systems workspace: the star systems of the pack on a chart and
+// on the star map in three dimensions, the form of the one
 // chosen, the goods it and the peoples trade in, and where its sun and worlds stand. Every change
 // is one of the `system.`, `price.` and `body.` commands, and so one step of the history. What is
 // shown is read by the game's own readers, once after each change: a command that shows a system
@@ -25,11 +26,12 @@ class app;
 class body_panel;
 class layout_view;
 struct studio_session;
+struct system_map;
 
 class system_view {
 public:
     /// The panels in the middle, one over the other.
-    enum class tab { chart, goods, bodies };
+    enum class tab { chart, goods, bodies, map };
 
     system_view(app& owner, studio_session& on, SDL_Renderer* renderer);
     ~system_view();
@@ -54,6 +56,11 @@ public:
     std::string shown_name() const;
     /// Whether the sun and worlds are what the middle shows.
     bool showing_bodies() const { return bodies_seen_; }
+    /// Whether the star map in three dimensions is.
+    bool showing_map() const;
+    /// Makes a move by the arrow keys on that map, which is held until the keys rest, a change at
+    /// once: before the pack is saved, closed or changed otherwise, and before another workspace.
+    void put_waiting();
     body_panel& bodies() { return *bodies_; }
 
     // ---- for tests
@@ -70,6 +77,7 @@ public:
     /// What files call the system that the next new one looks like (empty: none).
     const std::string& new_like() const { return new_like_; }
     layout_view& layout() { return *layout_; }
+    system_map& map();
 
 private:
     using json = nlohmann::ordered_json;
@@ -124,6 +132,21 @@ private:
     /// The systems of the cluster shown that a new game has, and the one shown.
     std::vector<std::size_t> on_chart() const;
 
+    // system_map.cpp
+    void map_panel();
+    void map_ready();
+    void map_keys();
+    void map_picture(ImVec2 size);
+    void map_measure();
+    void map_form(const json& who, const content::star_system& system);
+    void map_whole(const json& look, const std::vector<std::pair<json, std::string>>& shapes);
+    /// Where the map has the system `at`: moved, while it is.
+    std::array<int, 3> map_at(std::size_t at) const;
+    std::optional<std::pair<std::size_t, std::size_t>> map_pair() const;
+    void move_map(std::array<int, 3> by);
+    void put_map();
+    void pick_on_map(std::size_t at, bool with_others);
+
     // system_goods.cpp
     void goods_panel();
     void price_editor();
@@ -160,6 +183,7 @@ private:
 
     // the chart
     bool fit_ = true;
+    bool side_left_ = false; ///< the strip below is seen from the left, not from the front
     double scale_ = 1, side_scale_ = 1;
     std::array<double, 3> middle_{};
     grip grip_ = grip::none;
@@ -174,6 +198,9 @@ private:
     std::optional<moving> moved_;
     bool by_keys_ = false; ///< it is moved by the arrow keys
     std::map<std::pair<std::size_t, bool>, ImVec2> chart_places_;
+
+    // the star map in three dimensions
+    std::unique_ptr<system_map> map_;
 
     // the goods
     cell cell_;

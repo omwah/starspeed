@@ -1,19 +1,24 @@
 # starspeed-studio, the editor of packs' scenes: its core, which has no window, and its command line.
 add_library(starspeed_studio_core STATIC
     core/agent.cpp core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp core/video_jobs.cpp
-    core/run_program.cpp core/movements.cpp core/behaviours.cpp core/behaviour_commands.cpp core/timeline_commands.cpp core/timeline_script.cpp
+    core/run_program.cpp core/movements.cpp core/behaviours.cpp core/behaviour_commands.cpp core/built_behaviours.cpp core/built_commands.cpp core/timeline_commands.cpp core/timeline_script.cpp
     core/camera_plan.cpp
     core/ship_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
     core/encounter_commands.cpp core/body_commands.cpp
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
-    core/system_mentions.cpp core/file_words.cpp core/price_commands.cpp core/people_commands.cpp
+    core/system_move_commands.cpp core/system_journeys.cpp core/star_map_commands.cpp
+    core/system_mentions.cpp core/file_words.cpp core/word_links.cpp core/word_places.cpp core/game_words.cpp core/word_commands.cpp
+    core/price_commands.cpp core/people_commands.cpp
     core/fight_values.cpp core/value_units.cpp core/ship_commands.cpp core/fleet_commands.cpp
-    core/part_facts.cpp core/part_commands.cpp core/part_list_commands.cpp core/trade_page.cpp core/pack_lists.cpp
+    core/part_facts.cpp core/part_commands.cpp core/part_list_commands.cpp core/trade_page.cpp core/pack_lists.cpp core/script_syntax.cpp
+    core/item_commands.cpp core/item_facts.cpp core/hold_slots.cpp
     core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp
+    core/feel_facts.cpp core/kept_sets.cpp core/feel_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
-    core/resources.cpp core/resource_commands.cpp)
+    core/resources.cpp core/resource_commands.cpp
+    core/sounds.cpp core/sound_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -67,7 +72,8 @@ if(TARGET starspeed::platform)
 
   add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/talk_stage.cpp
               window/timeline.cpp
-              window/layout_scene.cpp window/particle_picture.cpp window/resource_picture.cpp)
+              window/layout_scene.cpp window/particle_picture.cpp window/resource_picture.cpp
+              window/map_scene.cpp)
   target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
@@ -84,9 +90,12 @@ if(TARGET starspeed::platform)
               window/particle_view.cpp window/path_model.cpp
               window/video_panel.cpp window/resource_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
-              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
-              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp window/ship_behaviour.cpp
-              window/value_field.cpp window/part_view.cpp window/part_form.cpp)
+              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp window/system_map.cpp
+              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp window/ship_behaviour.cpp window/ship_phases.cpp
+              window/fight_feel.cpp
+              window/value_field.cpp window/part_view.cpp window/part_form.cpp window/word_view.cpp
+              window/item_view.cpp window/item_parts.cpp
+              window/sound_player.cpp window/sound_view.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

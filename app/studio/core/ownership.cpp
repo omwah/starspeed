@@ -69,9 +69,10 @@ std::string owned_encounter(const nlohmann::ordered_json& doc) {
 }
 
 script_owner owner_of_encounter(std::string_view text) {
-    auto doc = nlohmann::ordered_json::parse(text.begin(), text.end(), nullptr, false);
-    if (!doc.is_object())
+    auto read = parse_json(text);
+    if (!read || !read->is_object())
         return script_owner::hand;
+    auto& doc = *read;
     const auto found = doc.find(encounter_owner_key);
     if (found == doc.end() || !found->is_string() ||
         !found->get_ref<const std::string&>().starts_with(encounter_line))

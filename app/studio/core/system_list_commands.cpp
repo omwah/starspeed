@@ -9,6 +9,8 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/supply/ports_json.h"
 #include "studio/core/data_edit.h"
+#include "studio/core/file_words.h"
+#include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_mentions.h"
@@ -52,6 +54,8 @@ std::optional<std::string> name_fault(const held_game& game, const std::string& 
         std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
         return "The name must be one line of text without spaces at its ends, for example "
                "name=\"Far Reach\".";
+    if (const auto fault = letters_fault(name, "name=\"Far Reach\""))
+        return fault;
     const auto wanted = in_small_letters(name);
     for (const auto& one : systems_of(game)) {
         if (but && one.cluster == but->cluster && one.index == but->index)
@@ -470,6 +474,10 @@ result rename(studio_session& on, const std::string& command, const json& args) 
         if (now.name != now.key())
             to.say("The pack's files and scripts still find the system as " + now.key() +
                    ", so nothing else in them has to change.");
+        // (The other places of the same words have the new name by now.)
+        std::erase_if(prose, [&](const system_mention& one) {
+            return to.changed_text(one.file, shortened(one.text));
+        });
         if (!prose.empty())
             to.say(
                 "Some words still have the old name. They are listed with this answer and were not "

@@ -115,7 +115,7 @@ const written_kind written[] = {
     {"fight effects", "the fights' effects", "fight_effects.schema.json",
      "rules/fight_effects.json", false, "", "", "sheet dealt taken viewport destroyed"},
     {"fleet ships", "the ships of the peoples it fights", "fleet_ships.schema.json",
-     "rules/fleet_ships.json", false, "peoples", "", "peoples:object"},
+     "rules/fleet_ships.json", false, "peoples", "", "peoples:object behaviours:object"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
     {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
@@ -369,20 +369,28 @@ std::vector<json_kind> make_kinds() {
 }
 
 bool holds(const json& v, const json_kind_key& key) {
-    const auto every = [&](auto test) {
-        return v.is_array() && std::ranges::all_of(v, test);
-    };
+    const auto every = [&](auto test) { return v.is_array() && std::ranges::all_of(v, test); };
     switch (key.value) {
-    case json_value::any: return true;
-    case json_value::object: return v.is_object();
-    case json_value::array: return v.is_array();
-    case json_value::objects: return every([](const json& e) { return e.is_object(); });
-    case json_value::arrays: return every([](const json& e) { return e.is_array(); });
-    case json_value::string: return v.is_string();
-    case json_value::integer: return v.is_number_integer();
-    case json_value::number: return v.is_number();
-    case json_value::boolean: return v.is_boolean();
-    case json_value::constant: return v.is_string() && v.get<std::string>() == key.constant;
+    case json_value::any:
+        return true;
+    case json_value::object:
+        return v.is_object();
+    case json_value::array:
+        return v.is_array();
+    case json_value::objects:
+        return every([](const json& e) { return e.is_object(); });
+    case json_value::arrays:
+        return every([](const json& e) { return e.is_array(); });
+    case json_value::string:
+        return v.is_string();
+    case json_value::integer:
+        return v.is_number_integer();
+    case json_value::number:
+        return v.is_number();
+    case json_value::boolean:
+        return v.is_boolean();
+    case json_value::constant:
+        return v.is_string() && v.get<std::string>() == key.constant;
     }
     return false;
 }
@@ -477,7 +485,8 @@ bool at_home(std::string_view home, std::string_view path) {
                last + 1 >= folder.size() && name_fits(home.substr(deep + 3), path.substr(last + 1));
     }
     const auto slash = home.rfind('/');
-    const auto folder = slash == std::string_view::npos ? std::string_view() : home.substr(0, slash + 1);
+    const auto folder =
+        slash == std::string_view::npos ? std::string_view() : home.substr(0, slash + 1);
     const auto last = path.rfind('/');
     const auto path_folder =
         last == std::string_view::npos ? std::string_view() : path.substr(0, last + 1);
@@ -553,9 +562,8 @@ std::vector<json_fit> kinds_of_content(std::string_view text) {
             out.push_back({&k, false});
     const auto keys = keys_of(doc);
     for (auto& f : out)
-        f.strong = std::ranges::any_of(keys, [&](const std::string& key) {
-                       return telling_key(*f.kind, key);
-                   }) ||
+        f.strong = std::ranges::any_of(
+                       keys, [&](const std::string& key) { return telling_key(*f.kind, key); }) ||
                    (!f.kind->required.empty() && out.size() == 1);
     return out;
 }
@@ -573,8 +581,7 @@ std::optional<std::string> home_of(const json_kind& kind, std::string_view path)
     // a cockpit layout called `seat.json` goes to `layouts/cockpits/seat.json`.)
     for (const auto& home : kind.homes) {
         if (home.find('*') == std::string::npos && home.find('#') == std::string::npos &&
-            file_name(home) != name &&
-            std::ranges::any_of(kind.homes, [](const std::string& h) {
+            file_name(home) != name && std::ranges::any_of(kind.homes, [](const std::string& h) {
                 return h.find('*') != std::string::npos;
             }))
             continue;
@@ -596,7 +603,9 @@ std::optional<std::string> home_of(const json_kind& kind, std::string_view path)
 std::string home_words(std::string_view home) {
     std::string out;
     for (const char c : home)
-        out += c == '*' ? std::string("<name>") : c == '#' ? std::string("<number>") : std::string(1, c);
+        out += c == '*'   ? std::string("<name>")
+               : c == '#' ? std::string("<number>")
+                          : std::string(1, c);
     return out;
 }
 
@@ -665,7 +674,8 @@ std::string verdict_words(std::string_view path, const json_verdict& verdict,
     const std::string at(path);
     switch (verdict.found) {
     case json_verdict::rule::not_json:
-    case json_verdict::rule::right: return {};
+    case json_verdict::rule::right:
+        return {};
     case json_verdict::rule::misplaced: {
         const auto* kind = verdict.kinds.front();
         std::string line = at + " looks like " + kind->what + ": ";

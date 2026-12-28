@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::studio {
@@ -34,7 +35,8 @@ struct held_game {
     std::map<int, content::cluster> clusters;
     /// The files the game asked for while it was read, as paths in small letters.
     std::set<std::string> asked;
-    /// The text of each of the pack's files as it was read, by its path.
+    /// The text of each of the pack's files as it was read, by its path: of one read with another
+    /// text in its place, that text.
     std::shared_ptr<std::map<std::string, std::string>> texts;
 
     const games::hooks::game_data& data() const { return host->data(); }
@@ -43,6 +45,8 @@ struct held_game {
     std::string species_name(int number) const;
     /// The lengths of the legs of a journey as long as `distance` in the cluster `number`.
     std::vector<int> legs(int number, int distance) const;
+    /// The same in short, for many long journeys: each length there is, and how many legs have it.
+    std::vector<std::pair<int, int>> leg_lengths(int number, int distance) const;
 };
 
 /// Reads the game of `pack` with the changes held, and with `with` (files by path) in place of

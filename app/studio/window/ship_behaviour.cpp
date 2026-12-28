@@ -3,6 +3,7 @@
 // distances of it that the fleets' view draws round the player's ship.
 
 #include "studio/core/behaviours.h"
+#include "studio/core/built_behaviours.h"
 #include "studio/window/app.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
@@ -190,6 +191,16 @@ bool ship_view::behaviour_group() {
     const json params = (*def)["params"];
     if (def->contains("about"))
         dim((*def)["about"].get<std::string>());
+    // (One made of phases is changed in a panel of its own, and any can be put by for one.)
+    const bool built = !built_of_ship().empty();
+    if (ImGui::Button(tr(built ? "phases.edit" : "phases.build").c_str())) {
+        show(tab::phases);
+        if (built)
+            built_ = built_of_ship();
+    }
+    field_places_["behaviour.phases"] =
+        ImVec2((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) / 2,
+               (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2);
     for (const auto& note : own.value("notes", json::array()))
         coloured(colour::amber, note.get<std::string>());
     const auto& given =
@@ -255,6 +266,26 @@ std::vector<layout_ring> ship_view::rings_of(const std::string& people,
                 own.contains("as_flown") && own["as_flown"].contains(name)
                     ? own["as_flown"][name].get<int>()
                     : value.get<int>());
+    }
+    // (Of one made of phases, the gaps its phases keep and those that end them.)
+    const auto& people_ships = game_->data().fleet_ships;
+    const auto built = people_ships.behaviours.find(built_name(own["name"].get<std::string>()));
+    if (!def->contains("odd") || built == people_ships.behaviours.end())
+        return out;
+    const auto flown = [&](int written) {
+        return behaviour_value_flown(*game_, people_ships.peoples.at(people),
+                                     {{"unit", "distance"}}, written)
+            .value_or(written);
+    };
+    for (const auto& phase : built->second.phases) {
+        const auto called = with_a_capital(plain_words(phase.name));
+        for (const auto& value : games::combat::phase_kind_named(phase.does)->values)
+            if (value.around)
+                add(called + ": " + std::string(value.title),
+                    flown(std::get<std::int32_t>(phase.values.at(std::string(value.name)))));
+        for (const auto& end : phase.ends)
+            if (end.when == "nearer_than" || end.when == "farther_than")
+                add(tr("phases.ring", {called}), flown(end.value));
     }
     return out;
 }

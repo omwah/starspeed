@@ -435,6 +435,7 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
         reading = read_behaviours(on.pack, *game, game->data().fleet_ships);
         games::combat::fleet_ships asked;
         asked.peoples[people->name] = changed;
+        asked.behaviours = game->data().fleet_ships.behaviours;
         const json before = wrong_ships(reading, people->name);
         const json wrong = wrong_ships(read_behaviours(on.pack, *game, asked), people->name);
         for (const auto& [one, why] : wrong.items())
@@ -852,6 +853,12 @@ std::optional<int> behaviour_value_flown(const held_game& game, const fleet_peop
         return std::nullopt;
     const int written = value.get<int>();
     return pace.distance(unit == "speed" ? at_pace(written, pace.ships) : written);
+}
+
+std::optional<std::string> fleets_too_large_now(const studio_session& on, const held_game& before,
+                                                const held_game& after, const std::string& people) {
+    const auto asked = asked_for(before, people);
+    return asked ? too_many_now(on, before, after, *asked) : std::nullopt;
 }
 
 json fleets_listed(const held_game& game) {

@@ -44,6 +44,10 @@
 -- `rules/fleet_ships.json`:
 --   "behaviour": {"name": "my_pack.close_in", "version": 1, "values": {"near": 400}}
 -- What `values` leaves out is the default.
+--
+-- A behaviour can also be made with no script at all: `behaviours` of the same file puts one together from phases, and
+-- starspeed-studio edits it. `fleet` registers those as `built.<name>` (the names that start so are kept for them), and
+-- `starspeed.phases` flies them.
 local ss = starspeed
 
 local M = { registered = {} }
@@ -107,8 +111,8 @@ local function check_param(def, p, seen)
   end
 end
 
--- Adds a behaviour (see above).
-function M.register(def)
+-- Adds a behaviour.
+local function add(def)
   if type(def) ~= "table" or type(def.name) ~= "string" or #def.name > 64 or not def.name:match("^[%w_]+%.[%w_]+$") then
     wrong(nil, "give a table with a 'name' made of two words and a dot, such as \"my_pack.close_in\", of at most 64 letters.")
   end
@@ -135,6 +139,15 @@ function M.register(def)
   M.registered[key] = def
   if ss.tell_behaviour then ss.tell_behaviour(def) end
 end
+
+-- Adds a behaviour of a script's (see above).
+function M.register(def)
+  if type(def) == "table" and type(def.name) == "string" and def.name:sub(1, 6) == "built." then
+    wrong(def.name, "names that start with \"built.\" are for the behaviours that rules/fleet_ships.json makes of phases. "
+      .. "Give it another first word, such as \"my_pack." .. def.name:sub(7) .. "\".")
+  end
+  add(def)
+end
 ss.register_behaviour = M.register
 
 -- ---- whether a ship can behave so --------------------------------------------------------------
@@ -144,6 +157,18 @@ local function sorted(names)
   for name in pairs(names) do out[#out + 1] = name end
   table.sort(out)
   return out
+end
+
+-- Adds the behaviours that the data makes of phases, those not added yet: `built` is what `starspeed.fleet_ships` gives
+-- after the rest (nil: the data makes none).
+function M.build(built)
+  if not built then return end
+  local phases = require("starspeed.phases")
+  for _, name in ipairs(sorted(built.behaviours)) do
+    if not M.registered["built." .. name .. "@1"] then
+      add(phases.behaviour(name, built.behaviours[name], built.damage_per_hull))
+    end
+  end
 end
 
 local function listed(names) return table.concat(names, ", ") end
@@ -344,7 +369,8 @@ Fleet.__index, Group.__index = Fleet, Group
 -- `starspeed.fleet_ships` gives them, and `leads`, the kinds that another kind follows. An error, which names the file,
 -- where a ship cannot behave as the file says.
 function M.fleet(people)
-  local ships, fleets, paced = ss.fleet_ships(people)
+  local ships, fleets, paced, built = ss.fleet_ships(people)
+  M.build(built)
   local fitted, why = M.fit_all(people, ships)
   if not fitted then error("rules/fleet_ships.json: " .. why, 0) end
   -- (The first ship of the smallest fleet is the usual kind: what a ship is flown as that no kind was given for.)

@@ -1,5 +1,37 @@
 {
-  "item_list": "items.lua",
+  "same_words": [
+    ["words/screens.json#title/menu/0", "menus.json#pages/main_menu/choices/0/label"],
+    ["words/screens.json#title/menu/1", "menus.json#pages/main_menu/choices/1/label"],
+    ["words/screens.json#title/menu/2", "menus.json#pages/main_menu/choices/2/label"],
+    ["words/screens.json#title/menu/3", "menus.json#pages/main_menu/choices/4/label"],
+    ["words/screens.json#title/opening/0", "sequences/title.json#steps/3/text"],
+    ["words/screens.json#title/opening/1", "sequences/title.json#steps/7/text"],
+    ["words/screens.json#title/opening/2", "sequences/title.json#steps/11/text"],
+    ["words/screens.json#title/opening/3", "sequences/title.json#steps/15/text"],
+    ["words/screens.json#names/species/2", "content/screen_words.json#species_names/0"],
+    ["words/screens.json#names/species/3", "content/screen_words.json#species_names/1"],
+    ["words/screens.json#names/species/4", "content/screen_words.json#species_names/2"],
+    ["words/screens.json#names/species/5", "content/screen_words.json#species_names/3"],
+    ["clusters/1.json#systems/*/name", "words/screens.json#names/systems/*"],
+    ["rules/items.json#items/*/name", "words/screens.json#names/items/*/0"],
+    ["words/screens.json#names/drowned", "content/world_names.json#emptied/name"],
+    ["words/screens.json#systems", "content/screen_words.json#system_page/descriptions"],
+    ["words/screens.json#fight/*", "content/fight_words.json#*"],
+    ["words/screens.json#fight/windows", "content/fight_words.json#window_views"],
+    ["words/screens.json#fight/warnings/*", "content/fight_words.json#hails/*/warning"],
+    ["words/screens.json#journey/no_fuel", "content/screen_words.json#journey/lines/13"],
+    ["words/screens.json#journey/mined", "content/screen_words.json#system_page/messages/0"],
+    ["words/screens.json#journey/no_pods", "content/screen_words.json#system_page/messages/1"],
+    ["words/screens.json#journey/nothing_to_mine", "content/screen_words.json#system_page/messages/2"]
+  ],
+  "word_rooms": [
+    {"words": "words/screens.json#fight", "font": "body", "size": 0, "width": 600},
+    {"words": "words/screens.json#journey", "font": "body", "size": 0, "width": 600},
+    {"words": "words/screens.json#title", "font": "body", "size": 0, "width": 560},
+    {"words": "words/screens.json#log", "font": "body", "size": 0, "width": 560},
+    {"words": "words/screens.json#systems", "font": "body", "size": 0, "width": 560},
+    {"words": "words/screens.json#trade", "font": "body", "size": 0, "width": 560}
+  ],
   "tools": [
     {
       "run": "python3 tools/layouts.py",
@@ -7,24 +39,62 @@
         "layouts/chart.json", "layouts/cockpit.json", "layouts/ending.json", "layouts/engine_room.json",
         "layouts/system_view.json", "layouts/talk.json", "layouts/trade.json", "content/cockpit.json#lights"
       ],
-      "reads": ["rules/items.json", "rules/ship.json", "tools/trade_pictures.json"],
-      "trade_page": {"words": "words/screens.json#trade/about", "pictures": "tools/trade_pictures.json"}
+      "reads": [
+        "rules/items.json", "rules/ship.json", "tools/trade_pictures.json", "words/screens.json#trade/about",
+        "words/screens.json#names/items/spin_coil", "words/screens.json#names/items/thrust_bell",
+        "words/screens.json#names/items/lance_emitter", "words/screens.json#names/items/lance_lens",
+        "words/screens.json#names/items/fore_screen", "words/screens.json#names/items/aft_screen",
+        "words/screens.json#names/items/cell_stack", "words/screens.json#names/items/star_compass",
+        "words/screens.json#names/items/range_eye", "words/screens.json#names/items/plating",
+        "words/screens.json#names/items/gun_mind", "words/screens.json#names/items/wing_mind",
+        "words/screens.json#names/about"
+      ],
+      "trade_page": {"words": "words/screens.json#trade/about", "pictures": "tools/trade_pictures.json"},
+      "words": [
+        ["words/screens.json#trade/about", "layouts/trade.json#words/about"],
+        ["rules/items.json#items/*/name", "layouts/trade.json#words/items"],
+        ["rules/items.json#items/*/name", "layouts/engine_room.json#keepsakes/slots/*/name"],
+        ["words/screens.json#names/items/*/0", "layouts/engine_room.json#columns/*/tiers/*/one"],
+        ["words/screens.json#names/items/*/1", "layouts/engine_room.json#columns/*/tiers/*/many"],
+        ["words/screens.json#names/about", "layouts/engine_room.json#columns/*/about"],
+        ["words/screens.json#names/about", "layouts/engine_room.json#keepsakes/slots/*/about"]
+      ],
+      "hold_slots": true,
+      "socket_words": true
     },
     {
       "run": "python3 tools/fight_tables.py",
       "writes": ["models/ships.json", "models/fleet.*.json", "content/hit_boxes.json"],
       "reads": ["content/ships.json"]
     },
-    {"run": "python3 tools/cues_merge.py", "writes": ["cues.json"], "reads": ["tools/cues.fragment.json"]},
     {
       "run": "python3 tools/log_words.py",
       "writes": ["log_words.lua"],
-      "reads": ["words/screens.json", "clusters/1.json", "species.json"]
+      "reads": [
+        "words/screens.json#log", "words/screens.json#calls", "words/screens.json#names/items/tide_chart",
+        "words/screens.json#names/items/keel_weld", "words/screens.json#names/items/wake_line",
+        "words/screens.json#names/species", "clusters/1.json", "species.json"
+      ],
+      "words": [
+        ["words/screens.json#log", "log_words.lua"],
+        ["words/screens.json#calls", "log_words.lua"],
+        ["words/screens.json#names/items/tide_chart/0", "log_words.lua"],
+        ["words/screens.json#names/items/tide_chart/1", "log_words.lua"],
+        ["words/screens.json#names/items/keel_weld/0", "log_words.lua"],
+        ["words/screens.json#names/items/keel_weld/1", "log_words.lua"],
+        ["words/screens.json#names/items/wake_line/0", "log_words.lua"],
+        ["words/screens.json#names/items/wake_line/1", "log_words.lua"],
+        ["words/screens.json#names/species/2", "log_words.lua"],
+        ["words/screens.json#names/species/3", "log_words.lua"],
+        ["words/screens.json#names/species/4", "log_words.lua"],
+        ["clusters/1.json#systems/*/name", "log_words.lua"]
+      ]
     },
     {
       "run": "python3 tools/ending_words.py",
       "writes": ["content/screen_words.json#ending"],
-      "reads": ["words/screens.json"]
+      "reads": ["words/screens.json#endings"],
+      "words": [["words/screens.json#endings", "content/screen_words.json#ending"]]
     },
     {
       "run": "blender --background --factory-startup --python tools/ships.py (see tools/models.md)",
@@ -34,7 +104,10 @@
     {
       "run": "python3 tools/pictures.py tools/build . (the star chart's picture; tools/pictures.md says what goes before it)",
       "writes": ["pictures/chart_table.png"],
-      "reads": ["clusters/1.json", "content/screen_words.json"]
+      "reads": [
+        "clusters/1.json", "content/screen_words.json#system_page/nobody", "content/screen_words.json#system_page/kinds",
+        "content/screen_words.json#species_names"
+      ]
     }
   ]
 }

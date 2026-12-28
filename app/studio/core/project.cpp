@@ -2,11 +2,14 @@
 
 #include "core/sha256.h"
 #include "core/utf8.h"
+#include "games/common/sequence/menus.h"
+#include "games/common/sequence/sequence.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/held_game.h"
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/made_files.h"
@@ -14,8 +17,13 @@
 #include "studio/core/pack_lists.h"
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
+#include "studio/core/script_syntax.h"
+#include "studio/core/sounds.h"
+#include "studio/core/star_map.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
+#include "studio/core/word_links.h"
+#include "studio/core/word_places.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -151,6 +159,37 @@ bool takes_over(std::string_view after) {
     return set && set->is_object() && set->contains("improved_from") && !set->contains("made_by");
 }
 
+/// Why the game would not read the text of one of the files that only their words are changed in
+/// and that no other reader judges; nothing where it would.
+std::optional<std::string> unreadable_words(const std::string& path, const std::string& text) {
+    if (path == "menus.json") {
+        if (const auto read = games::sequence::read_menus(text, path); !read)
+            return read.error().message;
+    } else if (path.starts_with("sequences/")) {
+        if (const auto read = games::sequence::read_sequence(text, path); !read)
+            return read.error().message;
+    } else if (is_encounter_file(path)) {
+        const auto name = path.substr(11, path.size() - 16);
+        if (const auto read = games::supply::read_place_encounter(text, name, path); !read)
+            return read.error().message;
+    }
+    return std::nullopt;
+}
+
+/// Whether the change is only of words for the player: of a file that a person wrote, or of the
+/// copies that a tool of the pack's makes in a file of its own.
+bool changes_words_alone(const file_change& change, const std::vector<maker>& makers) {
+    if (!change.before || is_set_file(change.path))
+        return false;
+    if (is_encounter_file(change.path) &&
+        owner_of_encounter(*change.before) == script_owner::studio)
+        return false; // (its checksum changes too)
+    return only_words_differ(change.path, *change.before, *change.after) ||
+           std::ranges::any_of(makers, [&](const maker& one) {
+               return only_copied_words_differ(one, change.path, *change.before, *change.after);
+           });
+}
+
 /// Whether the studio may make `change` (see project.h).
 core::result<void> judge(const file_change& change, const std::vector<maker>& makers,
                          const std::string& item_list) {
@@ -161,8 +200,19 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     };
     if (!change.after)
         return refuse("the studio takes no file away");
+    if (is_sun_picture(path)) {
+        for (const auto& bytes : {change.before.value_or(*change.after), *change.after})
+            if (!is_png(bytes))
+                return refuse("it is not a PNG picture");
+        return {};
+    }
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
         return refuse("it is not text the studio can read (UTF-8)");
+    // (A pack whose script does not load does not load either. One that did not before the change
+    // is no fault of it.)
+    if (path.ends_with(".lua") && (!change.before || !script_fault(path, *change.before)))
+        if (const auto why = script_fault(path, *change.after))
+            return refuse("the game could not load it then (" + *why + ")");
     if (is_ledger(path)) {
         if (!change.before || !only_checksums_differ(*change.before, *change.after))
             return refuse("the studio changes only the checksums in it");
@@ -173,12 +223,25 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
             return refuse("the studio changes only the lines of the items' ids in it");
         return {};
     }
+    if (changes_words_alone(change, makers)) {
+        if (const auto why = unreadable_words(path, *change.after))
+            return refuse("the game would not read it (" + *why + ")");
+        return {};
+    }
     if (path == trade_page_file) {
         // (Whether the game reads it is judged with the rest of the change.)
         if (!change.before)
             return refuse("the studio makes no trading page");
         if (!only_items_differ(*change.before, *change.after))
             return refuse("the studio changes only what the trading page has for each item");
+        return {};
+    }
+    if (path == engine_room_file) {
+        if (!change.before)
+            return refuse("the studio makes no engine room");
+        if (!only_hold_slots_differ(*change.before, *change.after))
+            return refuse("the studio changes only what the engine room has for the items in the "
+                          "hold");
         return {};
     }
     if (const auto fault = change.before
@@ -199,9 +262,10 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     }
     if (is_data_file(path)) {
         // (Whether the game reads it is judged with the rest of the change.)
-        // (What asks for lighting, what gives models their lamps and what particles there are, are
-        // the three it makes.)
-        if (!change.before && path != lighting_file && path != looks_file && path != particles_file)
+        // (What asks for lighting, what gives models their lamps, what particles there are, what
+        // the sounds are and how the star map looks are the five it makes.)
+        if (!change.before && path != lighting_file && path != looks_file &&
+            path != particles_file && path != cues_file && path != star_map_file)
             return refuse("the studio makes no new data file");
         for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)
@@ -439,6 +503,10 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
     return std::optional(std::move(text));
 }
 
+core::result<void> write_text(const fs::path& path, std::string_view text) {
+    return write_whole(path, text);
+}
+
 fs::path default_state_dir() {
     // (On Windows the variables are read as wide text: `getenv` gives them in the ANSI code
     // page, which is not UTF-8.)
@@ -550,13 +618,13 @@ std::vector<std::string> project::files() const {
 
 namespace {
 
-/// Whether the change of a pack's data files and trading page leaves a game the program reads: the
+/// Whether the change of a pack's data files and layouts leaves a game the program reads: the
 /// game's own readers judge the pack as a whole, since the files name what is in each other.
 core::result<void> judge_data(const project& pack, const step& change) {
     std::map<std::string, std::string> after;
     std::string named;
     for (const auto& file : change.changes)
-        if ((is_data_file(file.path) || file.path == trade_page_file) && file.after) {
+        if ((is_data_file(file.path) || file.path.starts_with("layouts/")) && file.after) {
             after.emplace(file.path, *file.after);
             named += (named.empty() ? "" : ", ") + file.path;
         }

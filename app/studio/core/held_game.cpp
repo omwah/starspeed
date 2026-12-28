@@ -38,8 +38,10 @@ public:
         const auto found = files_.find(path);
         if (found == files_.end())
             return core::fail(core::errc::not_found, "there is no " + path);
-        if (const auto given = with_.find(found->second); given != with_.end())
+        if (const auto given = with_.find(found->second); given != with_.end()) {
+            texts_->emplace(found->second, given->second);
             return vfs::bytes(given->second.begin(), given->second.end());
+        }
         const auto text = pack_.read(found->second);
         if (!text)
             return std::unexpected(text.error());
@@ -97,7 +99,7 @@ std::vector<std::string> linked_files(const std::filesystem::path& dir) {
 
 bool is_data_file(std::string_view path) {
     for (const std::string_view one : {"species.json", "clusters.json", "encounters.json",
-                                       "prices.json", "talk_prices.json", "game.json"})
+                                       "prices.json", "talk_prices.json", "game.json", "cues.json"})
         if (path == one)
             return true;
     if (cluster_number(path) > 0)
@@ -131,6 +133,28 @@ std::vector<int> held_game::legs(int number, int distance) const {
     const auto* const met = data().encounters_of(number);
     return games::common::even_journey_legs(
         distance, met ? met->leg_length : games::common::encounter_table{}.leg_length);
+}
+
+std::vector<std::pair<int, int>> held_game::leg_lengths(int number, int distance) const {
+    std::vector<std::pair<int, int>> out;
+    if (!data().rules.journey_meetings) {
+        for (const int leg : legs(number, distance))
+            if (!out.empty() && out.back().first == leg)
+                ++out.back().second;
+            else
+                out.emplace_back(leg, 1);
+        return out;
+    }
+    // (As `even_journey_legs` parts it: what is left over makes some of them longer by one.)
+    const auto* const met = data().encounters_of(number);
+    const int length = met ? met->leg_length : games::common::encounter_table{}.leg_length;
+    const int count = std::max(1, (distance + length - 1) / length);
+    const int longer = distance % count;
+    if (count > longer)
+        out.emplace_back(distance / count, count - longer);
+    if (longer > 0)
+        out.emplace_back(distance / count + 1, longer);
+    return out;
 }
 
 namespace {

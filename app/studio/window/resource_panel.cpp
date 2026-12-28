@@ -7,6 +7,7 @@
 #include "studio/window/encounter_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -52,8 +53,6 @@ constexpr auto idle = std::chrono::milliseconds(350);
 constexpr std::size_t most_kept = 2000, kept_between = 64;
 /// How often the files of the resource shown are looked at for a change made by something else.
 constexpr auto between_looks = std::chrono::milliseconds(700);
-/// The most sounds made ready at once: one no longer wanted cannot be stopped.
-constexpr std::size_t most_decoded = 4;
 
 void dim(const std::string& words) {
     ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
@@ -85,13 +84,6 @@ bool takes_the_game(const std::string& kind) {
 /// Whether a kind has a picture (the others have a drawn sign).
 bool pictured(const std::string& kind) {
     return takes_the_game(kind) || kind == "picture" || kind == "sprite" || kind == "particle";
-}
-
-std::string length_said(double seconds) {
-    char out[32];
-    std::snprintf(out, sizeof out, "%d:%04.1f", static_cast<int>(seconds) / 60,
-                  std::fmod(seconds, 60.0));
-    return out;
 }
 
 /// The strings of `value` that may be models, as `ships:tug`.
@@ -131,11 +123,9 @@ ImU32 resource_colour(const std::string& kind) {
 resource_panel::resource_panel(app& owner, studio_session& on, SDL_Renderer* renderer,
                                std::shared_ptr<render::gpu_surface> gpu, bool shown)
     : app_(owner), on_(on), renderer_(renderer), gpu_(std::move(gpu)), heard_(shown),
-      last_(clock_type::now()), busy_(last_) {}
+      last_(clock_type::now()), busy_(last_), player_(shown) {}
 
 resource_panel::~resource_panel() {
-    if (device_)
-        SDL_DestroyAudioStream(device_);
     for (auto& [id, one] : small_)
         SDL_DestroyTexture(one.now.held);
     SDL_DestroyTexture(big_.held);
@@ -169,10 +159,7 @@ void resource_panel::make_again() {
     trouble_.clear();
     frames_ = nullptr;
     big_of_.clear();
-    sound_of_.clear();
-    sound_trouble_.clear();
-    if (coming_)
-        left_.push_back(std::move(std::exchange(coming_, std::nullopt)->made));
+    player_.forget();
     stamp_ = stamp_of(chosen_);
     stamped_ = clock_type::now();
 }
@@ -228,6 +215,9 @@ std::string resource_panel::shown_here() const {
         return "system:" + (app_.systems_ ? app_.systems_->system() : std::string());
     case workspace::ship: // (a ship is no resource: `in_tab` asks its view)
     case workspace::part:
+    case workspace::words:
+    case workspace::item:
+    case workspace::sound: // (likewise)
         return {};
     case workspace::encounter:
         break;
@@ -237,9 +227,9 @@ std::string resource_panel::shown_here() const {
 
 std::string resource_panel::window_name(workspace which) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
-    constexpr const char* ids[] = {"Browser",           "Browser talk",   "Browser room",
-                                   "Browser encounter", "Browser system", "Browser ship",
-                                   "Browser part"};
+    constexpr const char* ids[] = {
+        "Browser",      "Browser talk", "Browser room",  "Browser encounter", "Browser system",
+        "Browser ship", "Browser part", "Browser words", "Browser sound",     "Browser item"};
     return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
 }
 
@@ -263,6 +253,8 @@ bool resource_panel::in_tab(const resource& one) {
     }
     if (app_.space_ == workspace::ship)
         return app_.ships_ && app_.ships_->has_model(one.id());
+    if (app_.space_ == workspace::sound)
+        return app_.sound_view_ && one.name == app_.sound_view_->sound();
     const auto found = uses().find(one.id());
     return found != uses().end() && has(found->second, shown_here());
 }
@@ -693,7 +685,7 @@ void resource_panel::choose(const std::string& id) {
         make_again();
     app_.chosen_ = {}; // (nothing of the scene is chosen that is not seen: Delete takes out none)
     if (!again) {
-        stop_sound();
+        player_.stop();
         chosen_ = id;
         look_ = {};
         look_.size = big_size;
@@ -713,8 +705,7 @@ void resource_panel::choose(const std::string& id) {
         });
     }
     if (one->kind == "sound" || one->kind == "music") {
-        play_when_ready_ = true;
-        sound_asked(*one);
+        player_.play(id, [&] { return made_of(*one); });
     }
 }
 
@@ -736,6 +727,8 @@ void resource_panel::open(const std::string& id) {
     } else if (one.kind == "system") {
         // (By what files call it, which stays its own through a new name.)
         app_.open_system(one.name);
+    } else if (one.kind == "sound" || one.kind == "music") {
+        app_.open_sounds(one.name);
     } else {
         choose(id);
         app_.say(tr("assets.no_editor", {tr("assets.one." + one.kind)}));
@@ -747,8 +740,7 @@ void resource_panel::open(const std::string& id) {
 void resource_panel::forget() {
     chosen_.clear();
     running_ = false;
-    play_when_ready_ = false;
-    stop_sound();
+    player_.stop();
 }
 
 void resource_panel::end_frame(float top) {
@@ -932,7 +924,8 @@ void resource_panel::preview(const resource& one) {
     if (running_)
         ticks_ += passed * ticks_a_second;
     if (one.kind == "sound" || one.kind == "music") {
-        sound_preview(one);
+        // (As loud as it is in the game already: see `resource_sound`.)
+        player_.draw(one.id(), [&] { return made_of(one); }, {}, panel_width(), px(84), at_once_);
         return;
     }
     if (one.kind == "particle") {
@@ -1098,133 +1091,18 @@ void resource_panel::sprite_preview(const resource& one) {
 // ---- its sound
 // ----------------------------------------------------------------------------------------
 
-/// Forgets the sounds no longer wanted that are ready by now.
-void resource_panel::reap_sounds() {
-    std::erase_if(left_, [](const auto& made) {
-        return made.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-    });
-}
-
-/// Has the sound made ready, beside the window: a long tune takes a while. One that could not be is
-/// tried again.
-void resource_panel::sound_asked(const resource& one) {
-    const auto id = one.id();
-    if (sound_of_ == id && sound_) {
-        play_sound();
-        return;
-    }
-    if (coming_ && coming_->id == id)
-        return;
-    reap_sounds();
-    if (left_.size() >= most_decoded)
-        return; // (asked for again in the next frame)
-    // (The one not wanted now is left to end by itself: letting go of it here would wait for it.)
-    if (coming_)
-        left_.push_back(std::move(coming_->made));
-    sound_.reset();
-    loud_.clear();
-    sound_of_.clear();
-    sound_trouble_.clear();
-    // (A project of its own: this one goes on being changed.)
-    coming_ =
-        decoding{id, std::async(std::launch::async,
-                                [pack = on_.pack, one]() -> core::result<audio::sample_clip> {
-                                    try {
-                                        return resource_sound(pack, one);
-                                    } catch (const std::exception& thrown) {
-                                        return core::fail(core::errc::io, tr("assets.error.failed",
-                                                                             {thrown.what()}));
-                                    }
-                                })};
+/// What makes the sound ready. (With a project of its own: the panel's goes on being changed.)
+sound_player::maker resource_panel::made_of(const resource& one) const {
+    return [pack = on_.pack, one] { return resource_sound(pack, one); };
 }
 
 double resource_panel::sound_seconds() const {
-    return sound_ && sound_of_ == chosen_ && sound_->rate > 0
-               ? static_cast<double>(sound_->frames()) / sound_->rate
-               : 0;
+    return player_.seconds(chosen_);
 }
 
-void resource_panel::play_sound() {
-    play_when_ready_ = false;
-    if (!sound_ || !heard_ || at_once_ || sound_->rate <= 0)
-        return;
-    stop_sound();
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
-        return;
-    const SDL_AudioSpec spec{SDL_AUDIO_S16, sound_->channels, sound_->rate};
-    device_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (!device_)
-        return;
-    SDL_PutAudioStreamData(device_, sound_->samples.data(),
-                           static_cast<int>(sound_->samples.size() * 2));
-    SDL_FlushAudioStream(device_);
-    SDL_ResumeAudioStreamDevice(device_);
-}
-
-void resource_panel::stop_sound() {
-    if (device_)
-        SDL_DestroyAudioStream(device_);
-    device_ = nullptr;
-}
-
-void resource_panel::sound_preview(const resource& one) {
-    reap_sounds();
-    if (sound_of_ != one.id())
-        sound_asked(one);
-    if (coming_ && coming_->id == one.id() &&
-        (at_once_ ||
-         coming_->made.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
-        auto made = std::exchange(coming_, std::nullopt)->made.get();
-        sound_of_ = one.id();
-        if (made) {
-            sound_ = std::move(*made);
-            loud_ = loudness(*sound_, 240);
-            if (play_when_ready_)
-                play_sound();
-        } else {
-            sound_trouble_ = made.error().message;
-            play_when_ready_ = false;
-        }
-    }
-    if (sound_of_ == one.id() && !sound_trouble_.empty()) {
-        dim(sound_trouble_);
-        return;
-    }
-    if (sound_of_ != one.id() || !sound_) {
-        dim(tr("assets.sound_coming"));
-        return;
-    }
-    const double whole = sound_seconds();
-    double at = 0;
-    if (device_) {
-        const int left = SDL_GetAudioStreamQueued(device_);
-        at = whole - static_cast<double>(left) / (2.0 * sound_->channels * sound_->rate);
-        if (left <= 0)
-            stop_sound();
-    }
-    const ImVec2 from = ImGui::GetCursorScreenPos();
-    const ImVec2 size(panel_width(), px(84));
-    ImGui::Dummy(size);
-    ImDrawList* const d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(from, ImVec2(from.x + size.x, from.y + size.y), colour::back, px(4));
-    const float step = size.x / static_cast<float>(loud_.size()), middle = from.y + size.y / 2;
-    for (std::size_t i = 0; i < loud_.size(); ++i) {
-        const float x = from.x + step * (static_cast<float>(i) + .5f);
-        const float half = std::max(loud_[i] * size.y * .46f, .5f);
-        const bool gone = device_ && static_cast<double>(i) < at / whole * loud_.size();
-        d->AddLine(ImVec2(x, middle - half), ImVec2(x, middle + half),
-                   gone ? colour::cream : colour::sound, std::max(step * .7f, 1.0f));
-    }
-    if (ImGui::Button(tr(device_ ? "assets.stop" : "assets.play").c_str())) {
-        if (device_)
-            stop_sound();
-        else
-            play_sound();
-    }
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(
-        tr("assets.sound_at", {length_said(std::max(at, 0.0)), length_said(whole)}).c_str());
+const std::string& resource_panel::trouble() const {
+    const auto& of_sound = player_.trouble(chosen_);
+    return of_sound.empty() ? trouble_ : of_sound;
 }
 
 } // namespace starspeed::studio

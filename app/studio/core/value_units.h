@@ -10,6 +10,9 @@ namespace starspeed::studio {
 /// The unit a value is written in, as the key of its words (empty: it counts something).
 std::string unit_of(std::string name, const std::string& file);
 
+/// What a unit of `unit_of` is, in words ("In frames, 15 to a second"); empty for none.
+std::string unit_words(const std::string& unit);
+
 /// An amount in seconds, metres, `metres_a_second`, `metres_a_second_each_second`, degrees or
 /// `degrees_a_second`.
 struct known_amount {

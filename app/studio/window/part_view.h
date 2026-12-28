@@ -8,6 +8,7 @@
 #include "studio/core/held_game.h"
 #include "studio/core/part_facts.h"
 #include "studio/core/trade_page.h"
+#include "studio/window/item_parts.h"
 
 #include <imgui.h>
 #include <map>
@@ -16,8 +17,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-struct SDL_Texture;
 
 namespace starspeed::studio {
 
@@ -138,10 +137,7 @@ private:
     std::string new_name_, new_like_, new_words_, new_picture_;
     bool show_new_ = false;
     trade_page trade_; ///< the pack's trading page
-    /// The sheet the trading page's pictures are cut from, as it was last read (`sheet_of_`).
-    SDL_Texture* sheet_ = nullptr;
-    int sheet_w_ = 0, sheet_h_ = 0, sheet_of_ = -1;
-    bool sheet_there_ = false;
+    trade_pictures pictures_;
     json told_; ///< what the last change did
     json mentions_;
     bool show_changes_ = false, show_mentions_ = false, mentions_checked_ = false;

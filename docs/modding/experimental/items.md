@@ -27,6 +27,9 @@ must give the file.
 holding one count for each `fitted` item and each `carried` one, in the order of the list. The list has 1 to 64 items,
 at most one `tank` and at most one `currency` (not the tank's).
 
+[starspeed-studio](studio.md#items) adds, changes and removes items in every file of the pack that has to say something of
+them.
+
 **The tank.** Asking a species for the `tank` item fills the tank to the game's tank number (`tank` in
 `rules/numbers.json`); a species offers it only while the tank is below that, and only once to a table. The tank's
 contents is never held or offered. A game with no `tank` item has no fuel to ask for.

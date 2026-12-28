@@ -60,15 +60,21 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
 | `system.list`, `system.show` and the others | the [star systems](#star-systems) |
+| `starmap.show`, `starmap.set` and the others | [how the star map looks](#how-the-star-map-looks) |
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
 | `part.list`, `part.show`, `part.set` and the others | what the [parts of the player's ship](#the-parts-of-the-ship) do |
+| `item.list`, `item.show`, `item.add`, `item.set` and the others | [everything the game trades in](#items) |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
+| `behaviour.phases`, `behaviour.new`, `behaviour.set`, `behaviour.remove`, `behaviour.add_phase`, `behaviour.set_phase`, `behaviour.set_ends`, `behaviour.move_phase`, `behaviour.remove_phase` | [behaviours made of phases](#a-behaviour-of-your-own), with no script |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
+| `fight.show`, `fight.set`, `fight.keep`, `fight.kept`, `fight.compare`, `fight.use`, `fight.forget` | [how fights feel](#how-fights-feel): all their numbers in groups, and sets of them to go back to |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
+| `sound.show`, `sound.set` | [sounds and music](#sounds-and-music): when each is heard, what is missing, and what plays |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
+| `words.find`, `words.set` | the [words the player reads](#the-words-the-player-reads), all in one list |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
@@ -115,6 +121,8 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 
 - Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
+- Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
+  again, or brings back the one it was put in the place of.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
   other.
@@ -124,7 +132,10 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 - A change after which saved games would no longer load is refused, unless it is given `breaks_saves=true`. So is one
   that takes away a checkpoint, or what lets earlier games be read (`added_later` and `formerly` of an item,
   `refit_saved_ships`).
-- A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)).
+- A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)), but for
+  words the tool copies as they are, which change with the words it reads.
+- In the pack's other files with words for the player, as `menus.json`, `sequences/`, `pilot.json` and `layouts/`, only
+  those words are changed.
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
   (`XDG_STATE_HOME`, `~/.local/state`, `%LOCALAPPDATA%`), or `STARSPEED_STUDIO_STATE`, or `--history`.
@@ -246,6 +257,9 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.list` | the systems, each with its place, its holder and its kind |
 | `system.show system=S` | all of one system: each value with its file, what it may be and the command that changes it; the lengths and the legs of the journeys from it |
 | `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
+| `system.move systems=[...] by=[x,y,z]` | moves one system or several together, across, down and up |
+| `system.distances` | every two systems with their distance and the legs, the fuel and the days of the journey between them; `system=S` only the journeys of one |
+| `system.set_distance system=S from=T distance=N` | moves `S` along the line from `T` until it is so far away. `legs=N` in place of the distance moves it no farther than it must to have so many legs. Refused where the two are at one place |
 | `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
 | `system.set_words system=S text=T` | what the system's page says of it |
 | `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look (that on the star map too, unless `content/star_map.json` has one for the new name already), the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several. The answer says so where `starspeed-pack check` fails until the system has a picture |
@@ -254,7 +268,11 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.remove system=S` | takes it out of new games ([`retired`](packs.md#a-systems-id-and-systems-taken-out)). Refused while anything mentions it, and for the system a game begins at |
 | `system.restore system=S` | brings it back |
 
-The answer to a change tells the journeys whose legs it changes, and a number the words still have. What a new game
+The answer to a change tells the journeys whose legs, fuel and days it changes, those that a full tank no longer pays,
+and a number the words still have. With `preview=true` it tells this and changes nothing. The fuel is what the ship of a
+new game burns, by the game's own rules; one with a damaged drive can burn more. A `data.set` of a system's position
+tells the same. The days are known where the pack has a `numbers.lua` with a line such as
+`days_a_leg = 2`; elsewhere they are `null`. What a new game
 copies from a system (its place, kind, holder, deposits and fields) reaches new games only; a game already begun keeps
 the system as it was: it has no system added since, and keeps one removed since, with its look.
 
@@ -282,6 +300,34 @@ Two clusters may each have a system of one name. The commands then ask for `clus
 so give one of them an `id` of its own where they are to be told apart.
 
 With `preview=true` each of the commands of this section and the next three says all of this and writes nothing.
+
+## How the star map looks
+
+These commands change `content/star_map.json`, which says how [the star map in three
+dimensions](layouts-chart.md#how-the-star-map-looks) looks. A pack that has no such file gets one with the first change
+(it needs `format = 10` in `game.toml`).
+
+```
+starspeed-studio my-pack starmap.show
+starspeed-studio my-pack starmap.set values='{"dots": {"shape": "ball", "size": 12}, "turn": {"yaw": 30}}'
+starspeed-studio my-pack starmap.set_system system=Harbour values='{"colour": [255, 214, 150], "size": 14}'
+starspeed-studio my-pack starmap.set_system system=Harbour values='{"colour": null}'
+starspeed-studio my-pack starmap.set_line from=Harbour to=Margin values='{"dashed": true}'
+starspeed-studio my-pack starmap.picture out=/tmp/map.png yaw=60 tilt=40
+```
+
+| Command | What it does |
+|---|---|
+| `starmap.show` | the file as it is (`look`); each system's colour, size, shape, picture and frame, and what sets each (`set_by`: `hand`, `all dots`, `usual`, and for a colour `sun`, `holder` or `name`); the lines |
+| `starmap.set values={...}` | the look of the whole map: `dots`, `lines`, `course`, `grid`, `names` and `turn` with the keys of the file; `turn` has the angle the map opens at (`yaw`, `tilt`) |
+| `starmap.set_system system=S values={...}` | one system's `colour`, `size`, `shape`, `picture`, `frame` and `frame_colour` |
+| `starmap.set_line from=S to=T values={...}` | draws a line between two systems, or changes the `colour`, `width` and `dashed` of the one there |
+| `starmap.remove_line from=S to=T` | takes a line of the list away |
+| `starmap.keep_colours by=sun` | writes the automatic colours into the file, so that they no longer change by themselves; `by=holder` takes those of whoever holds each system. Colours set by hand stay |
+| `starmap.make_picture system=S` | makes a small round picture of the system's sun from its model (`sun` under `scenery/models/places` in `content/cockpit.json`), saves it as `pictures/suns/<name>.png` and shows it on the map. A picture of that name is written over only with `replace=true` |
+| `starmap.picture out=F.png` | the map as the game draws it, for a first look at a change: `yaw=` and `tilt=` in degrees, `size=` the longer side in pixels |
+
+In each of them `null` in place of a value makes it automatic, or the usual one, again.
 
 ## Prices
 
@@ -348,6 +394,9 @@ has it, with `there` false. `comes_to` gives speeds at the [pace of the fights](
 `player_top_speed` of `rules/fight.json` cannot be changed here, because it does not set how fast the ship flies:
 `player_speed_percent` and the ship's power do.
 
+A tank made so small that it no longer pays for a journey between two star systems is warned of, with the systems a
+player can then not leave.
+
 A change of `ship.fit` reaches new games only, as does `starting_pods`. The others reach games already begun too.
 
 ## The parts of the ship
@@ -397,12 +446,12 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
   are. Rules that count a part by its id do not know a new one.
 - `part.rename` leaves the id, by which files and scripts find the part. It changes the name on the trade page too, also
   where the page's line about the part starts with it, and lists the words that still say the old name.
-- The game's fonts have English letters only. A name with others is taken, and the answer says that the player does not
-  see them.
+- The game's fonts have English letters only. A name with others is refused, and so is one with `%`, `{` or `[`, which the
+  game reads as the place of something it fills in.
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.
-- Of the layouts the studio changes only the trade page's entries for items. A new part has no picture in
+- Of the layouts the studio changes only the entries for items on the trade page and for goods in the engine room. A new part has no picture in
   `layouts/engine_room.json`, so a player does not see it in the engine room, and a part with a column of spares there
   cannot be removed.
 
@@ -421,6 +470,45 @@ them out. Nothing else of the page changes.
 Where [a tool writes the page](#files-that-a-tool-writes), the studio also writes the words and the picture where the
 tool reads them, which `trade_page` in `tools/made_files.json` says. Running the tool then keeps the part. A pack whose
 tool does not say so can have no parts added or removed here.
+
+## Items
+
+An item is anything the game trades in: goods in the hold, a part of the ship, or what the fuel tank holds. The pack lists
+them in `rules/items.json` ([the file](items.md)), and has more to say of each in other files. These commands change
+all of them at once, and tell what they cannot do.
+
+```sh
+starspeed-studio my-pack item.show item=oil
+starspeed-studio my-pack item.add name="Lamp salt" like=oil words="Lamp salt: burns blue."
+starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "prices": {"traders": {"sells": 3, "buys": null}}}'
+```
+
+| Command | What it does |
+|---|---|
+| `item.list` | every item with its kind and family, and how many things are left to do for it |
+| `item.show item=` | the item in every place the pack has it, and what is left to do |
+| `item.add name= kind= like= family= words= picture= prices= in_new_game=` | adds an item at the end of the list |
+| `item.set item= values=` | changes its `name`, `words`, `picture`, `family`, `currency`, `in_new_game` and `prices`, all in one step |
+| `item.mentions item=` | every place in the pack that mentions the item, and whether it can be removed |
+| `item.remove item=` | removes it with its prices, how many a new game has, and what the trade page and the engine room have for it |
+
+- `kind` is `carried` (goods in the hold), `fitted` (a part of the ship) or `tank`. It is needed unless `like` names an
+  item, whose kind, family and prices the new one gets. A pack has one item for its tank.
+- `words` and `picture` are for a [trade page of the pack's own](#a-new-part-on-the-trade-page). `picture` is another item,
+  whose picture this one shows.
+- In `prices`, `sells` is what a people charges and `buys` what it pays. `null` ends the trade. A people or a side left out
+  stays as it was. Prices at one system are changed with [`price.set`](#prices).
+- The answer's `left` says what is still to be done, for example that the item has no picture of its own, or that a player
+  has no way to get it. The studio draws no pictures.
+- In a pack with an engine room of its own (`layouts/engine_room.json`), goods get an entry under `keepsakes` with a plain
+  mark in place of a picture. The room has at most 16 such entries.
+- The kind of an item is not changed, because saved games count an item by its kind.
+- A saved game from before an item was added still loads. One from before an item was removed does not, so `item.remove`
+  asks for `breaks_saves=true`, and so does a change of `currency`.
+- What a part does in the ship is changed with [the commands for parts](#the-parts-of-the-ship). `part.add` and
+  `part.remove` do for a part what these do.
+
+A script finds the items in `ss.game.items`, each with its `number`, `id` and `name`, so it needs no list of its own.
 
 ## Other ships and their fleets
 
@@ -465,13 +553,40 @@ starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff values='{"ci
 starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff behaviour=ebb.charge_and_pass
 ```
 
-A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also says
-what does not go together, for example a ship that breaks off further out than it circles, one that never fires, or one
-that makes a fight that may never end. A behaviour that needs what
-the ship has not got (engines, a weapon, another ship to follow) is refused, and so is a change of the ship that takes away
-what its behaviour needs. Encounters fly their ships by the same behaviours. The studio chooses among the behaviours there
-are; a new one is written in Lua. A file in `scripts/behaviours/` that cannot be read is named in the answers, and does not
-stop a change of the ships' numbers.
+A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also
+says what does not go together, for example a ship that breaks off further out than it circles, one that never fires, or
+one that makes a fight that may never end. A behaviour that needs what the ship has not got (engines, a weapon, another
+ship to follow) is refused, and so is a change of the ship that takes away what its behaviour needs. Encounters fly
+their ships by the same behaviours. The studio chooses among the behaviours there are, those [made of
+phases](#a-behaviour-of-your-own) among them; any other new one is written in Lua. A file in `scripts/behaviours/` that
+cannot be read is named in the answers, and does not stop a change of the ships' numbers.
+
+### A behaviour of your own
+
+A behaviour can be put together from phases, with no script: approach, circle, dart in, break away, keep formation, hold off
+and run. Each has values and what ends it, and [the pack keeps them as data](packs.md#a-behaviour-made-of-phases).
+
+| Command | What it does |
+|---|---|
+| `behaviour.phases` | what there is: each kind of phase with its values, and each thing that can end one |
+| `behaviour.new title=T` | makes one, with the usual phases to begin with. `people` and `kind` give it to a ship, `copy` begins from another, and `phases` and `always` say it all at once |
+| `behaviour.add_phase behaviour=B do=D` | adds a phase, at the end or `at` a place, with `values` and `ends`. After a `run` added at the end, what led round to the first phase still does |
+| `behaviour.set_phase behaviour=B phase=P values={...}` | changes values of a phase; null puts one back to the usual. `do` has it do another thing, and `name` renames it |
+| `behaviour.set_ends behaviour=B phase=P ends=[...]` | says what ends a phase; without `phase`, what is looked at whatever the phase is |
+| `behaviour.move_phase`, `behaviour.remove_phase` | moves a phase to the place `to`, or takes it out. What led to it then leads to the phase after it |
+| `behaviour.set`, `behaviour.remove` | changes the title and the words about it, or removes one that no ship has |
+
+```sh
+starspeed-studio my-pack behaviour.new title="Jab and break away" people=sesh kind=skiff
+starspeed-studio my-pack behaviour.set_phase behaviour=built.jab_and_break_away phase=hold_off values='{"gap": 1200}'
+starspeed-studio my-pack behaviour.set_ends behaviour=built.jab_and_break_away phase=close_in ends='[{"when": "nearer_than", "value": 1300}]'
+```
+
+`behaviour.show` tells such a behaviour in sentences too. The answers warn of a ship that never fires, a phase that nothing
+ends or that nothing leads to, and an end that cannot come true. They warn too of a
+phase of attack that is over before the ship has its aim, and of a ship that flies so far off that the fight may never
+end. A change that a ship with the behaviour could not fly by is
+refused, and nothing is written.
 
 ## Comparing ships and trying a fight
 
@@ -480,6 +595,7 @@ stop a change of the ships' numbers.
 | `ship.compare` | the player's ship, its craft and every people's ships in one list, as they fly in a fight: the damage each takes, its radius, mass, top speed, seconds from rest to top speed, turning and weapons |
 | `ship.try against=P size=N` | starts the game in a practice fight against a people; `size` is `small`, `full` or a number from 1 to 4 |
 | `ship.try encounter=E` | starts the game in an encounter of the pack |
+| `ship.try ... set=N` | flies either with [a kept set](#how-fights-feel) of the fights' numbers in place of the pack's |
 
 ```
 starspeed-studio my-pack ship.compare
@@ -495,6 +611,109 @@ games of its own, and the copy is deleted when the game is closed. On the comman
 Ctrl+C ends the game and deletes the copy. The copy is made in the system's temporary folder, which `TMPDIR` (on Windows,
 `TMP`) names and which must not be inside the pack. In a studio that stays open it answers at once, one fight can be
 open at a time, and closing the studio ends the game.
+
+## The words the player reads
+
+| Command | What it does |
+|---|---|
+| `words.find` | the words the player reads, from every file of the pack |
+| `words.set place= text=` | changes words, at every place that keeps a copy of them |
+
+```
+starspeed-studio my-pack words.find text="fleet has gone"
+starspeed-studio my-pack words.find too_long=true
+starspeed-studio my-pack words.set place=content/fight_words.json#fleet_gone text="The fleet turns for home."
+```
+
+`words.find` looks for `text` in the words, in where they are shown and in their places; capital letters do not count.
+`place=content/fight_words.json` keeps to one file. It lists 100 unless `most=` says more. Each row has:
+
+- `place`: the file, `#` and the place in it. `words.set` takes it.
+- `shows`: where the game shows the words, as "Said in the cockpit when a fleet has gone."
+- `fits` and `room`: whether they fit there, and about how many letters there is room for. What the game fills in counts
+  as its longest name or as two figures. `fits` is `null` where the studio does not know the room. What is said in a
+  conversation always fits, and `room` says how many captions it makes. `too_long=true` lists only what does not fit.
+- `copies`: the other places that have the same words, by hand or written by a tool. They change together.
+  `copies_differ=true` lists only words whose copies do not say the same.
+- `also_at`: other places that say the same and are not known to be copies. They do not change.
+- `days`: the days they say, also in words ("day thirty"). A day in a sentence that names a star system is compared with
+  that system's own values that are days, those whose names end in `_on` or have `day` in them. `wrong_days=true` lists
+  only words that say another day than the system has. `system.set` names such words too, when it changes the day.
+- `can_change` and `why`: words in a script a person wrote, words that a tool makes, and the names in a room that
+  something else makes are only listed.
+
+`words.set` takes one line of English letters, digits and signs. What the game fills in, as `%d` or `{pilot}`, must stay.
+Words that do not fit are taken, and the answer says so. The name of a star system, a part or another
+item is changed by `system.rename`, `part.rename` or `item.set`, which it runs. Undo takes all the places back at once.
+
+### Words a pack has twice
+
+A pack that keeps the same words in two files says so in `tools/made_files.json`, beside `tools`:
+
+```json
+"same_words": [
+  ["words/screens.json#fight/*", "content/fight_words.json#*"],
+  ["rules/items.json#items/*/name", "words/screens.json#names/items/*/0"]
+]
+```
+
+Each pair is two places. All the words at the place or below it are meant. A `*` stands for any part, and for the same one in
+both: a key, or the id or the number of a thing in a list. Any command that changes one of the two changes the other,
+where they said the same.
+
+A tool that copies words as they are says from where and to where, as `words` in its own entry:
+
+```json
+"words": [["words/screens.json#log", "log_words.lua"]]
+```
+
+A script has no places, so all its texts in quotes are meant. The words are matched by what they say. Where a text is
+not there as often as where it is read, the studio leaves it, and the answer names the tool to run again. `reads` may
+name a place too, as `words/screens.json#log`, so that the tool is named only after a change there.
+
+Where the studio does not know how much room words have, the pack can say it: `"word_rooms": [{"words":
+"words/screens.json#log", "font": "body", "size": 0, "width": 560, "lines": 1}]`. `font` is the name of one of the pack's
+fonts and `size` its number in that file, `width` is in the units of the page, and `lines` may be left out.
+
+## How fights feel
+
+The numbers of every fight of a pack are in `rules/fight.json` and `rules/fight_world.json`. These commands have all of
+them, in groups such as `gun`, `flight`, `bumps` and `gravity and scenery`. They need a pack whose `rules/fight_world.json`
+says `"world": "wide"`.
+
+| Command | What it does |
+|---|---|
+| `fight.show` | every number by group, what they come to for the player (`comes_to`) and what is wrong with them (`take_care`) |
+| `fight.show group=G` | each value of a group: what it means, its unit, what it may be, what is usual and what it comes to |
+| `fight.set values={...}` | changes values, whichever of the two files each lies in |
+| `fight.keep name=N` | keeps the numbers as they are now as a set; `replace=true` puts them in place of a set of that name |
+| `fight.kept` | the sets kept, and in how many values each differs from the pack |
+| `fight.compare a=N b=N` | only the values in which two sets differ, and what each set comes to; without `b`, the pack as it is |
+| `fight.use name=N` | gives the pack the numbers of a set, as one change |
+| `fight.forget name=N` | takes a set away for good |
+
+```
+starspeed-studio my-pack fight.keep name="as it was"
+starspeed-studio my-pack fight.set values='{"gun_speed": 900, "restitution": 500}'
+starspeed-studio my-pack ship.try against=raiders
+starspeed-studio my-pack fight.compare a="as it was"
+starspeed-studio my-pack fight.use name="as it was"
+```
+
+`ship.try against=P set=N` flies a fight with a set without giving it to the pack.
+
+A set lies beside the pack's undo history, in the studio's own folder on this computer. It is not in the pack, it does not
+go with it to others, and undo does not bring back a set that was forgotten. A set kept with another version of the game is
+used as far as the two have the same values, and the answer names the others.
+
+A change that would leave a fight nobody can play is refused, whichever command makes it: a main gun whose shots stand
+still, a ship that cannot turn or move, blasters that never have enough charge to fire. One that makes a fight strange is
+made, and the answer begins that sentence with "Take care:". So it is where an enemy can outrun the shots of the main gun,
+or a ship set spinning never stops.
+
+The group `not read` has the numbers that only the original games' fights read. They do nothing in a pack's fights. Both
+files have a `bump_rest_frames`: the one that a pack's fights read is `bump_rest_frames`, and the other is called
+`narrow.bump_rest_frames` here.
 
 ## Any value of a data file
 
@@ -536,13 +755,22 @@ A pack whose own tools write some of its files says so in `tools/made_files.json
 answer names the tool to run again. The file is not needed, and the game does not read it.
 
 A pack whose script lists the ids of all its items, one to a line in quotes, names that script beside `tools`:
-`"item_list": "items.lua"`. Adding or removing a part then changes that list too.
+`"item_list": "items.lua"`. Adding or removing an item then changes that list too.
+
+A tool that writes `layouts/engine_room.json`, and makes the entries under `keepsakes` from the pack's list of items, says so
+with `"hold_slots": true` beside its `writes`. Only then does the studio add, change or remove those entries.
+
+Such a tool may also make what the engine room says of each empty socket (`empty_about` under `board`) with the name of the
+part the socket takes, as in "This socket takes a spin coil." It says so with `"socket_words": true`, and a renamed part is
+then renamed there. The studio writes `a` or `an` as the new name needs it, and its first letter small or large as the old
+name's was, so the tool must do the same.
 
 ### Checksums of files
 
 A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change
 to the pack's data brings the checksums of the changed files up to date there, and the answer says so. One that was wrong
-before the change is left as it is, and the answer names it. Changes to rooms, conversations and sounds do not do this.
+before the change is left as it is, and the answer names it. Changes to rooms, and those of the
+`talk.` commands, do not do this. A file new to the pack is not added there.
 
 A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
 
@@ -617,6 +845,52 @@ An emitter gives its particles off steadily, so its kind needs a `rate`. A kind 
 script (`s.burst`). A model's emitter shows in every scene with a body of it, as its lights do, and a timeline scene
 runs it with a clip of the kind `particles`. Particles are drawn only in a pack with `content/lighting.json`
 (`lighting.set values={}` makes it).
+
+## Sounds and music
+
+A pack's sounds are in its [`cues.json`](sound.md): under each name, the files that are played and how. The game asks
+for a sound by such a name, or by a number that `cues.json` gives to one.
+
+| Command | What it does |
+|---|---|
+| `sound.show` | every sound the game asks for and every one `cues.json` has; `state=missing` for those of one state |
+| `sound.show name=N` | one of them, with the length of its files in seconds and the values that can be changed |
+| `sound.set name=N values={...}` | changes it, or gives a missing sound its file |
+
+```
+starspeed-studio my-pack sound.show state=missing
+starspeed-studio my-pack sound.show name=effect.cockpit.main_gun
+starspeed-studio my-pack sound.set name=effect.cockpit.main_gun values='{"recording": "audio/gun.wav", "volume": 0.8}'
+starspeed-studio my-pack sound.set name=effect.room.creak values='{"recording": "audio/creak.wav"}' new=true
+```
+
+`heard` says when the game itself asks for a sound, and `named_by` which scenes, rooms and scripts name it. Only the
+sounds of screens the pack has are asked for: a pack without a cockpit is not told of the main gun. `state` is
+
+- `plays`: it is there and is asked for;
+- `missing`: it is asked for and not there, so the game is silent then. With `optional` true the game is made to go
+  without it;
+- `broken`: a file it names is not there or cannot be read, or the game asks for it by a number that `cues.json` gives to
+  no sound. `troubles` says which;
+- `unasked`: nothing the studio can see asks for it. A script may put a name together as it runs.
+
+The values of `sound.set` are
+
+- `recording`: a WAV, OGG, FLAC or MP3 file of the pack, of one or two channels;
+- `midi`: a MIDI file, played on the pack's soundfont, and `mt32` (music only): one made for a Roland MT-32;
+- `volume`: 0 to 1, 1 being as loud as the file;
+- `priority` (effects only): 0 to 100. Where more effects sound at once than the game can play, those of a lower priority
+  end first;
+- `loop`: whether it starts again at its end, and `loop_start_ms`: where in the recording it goes on then.
+
+`null` takes a value away. Another recording drops the `loop_start_ms` of the old one, and where the game counts how long a
+tune is, it is counted from the new file. The answer says both, and also when another file of the sound is played
+before the one just given: `files` in `sound.show` has them in the order in which the game tries them.
+
+A missing sound is given what it needs besides its file: the number a fight asks for it by, and for the tune of a people's
+talk (`music.talk.NAME`) a number of its own, `talk_tune` in `species.json`, and the sound `control.silence` that ends it.
+A name that nothing asks for needs `new=true`, so that a slip of the pen makes no sound. The studio takes no sound away, and which
+screen has which [background](sound.md#background-sounds-of-places) is written in `cues.json` by hand.
 
 ## A scene of the studio's own
 
@@ -706,7 +980,8 @@ pack's script by `scene3d_choice`. In the window the default answer is taken unl
 `scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:
 `"compass": {"from_arg": "to", "bearing": 0, "elevation": 0, "in_sight": true}`. A pattern is changed in one place
 for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the pack's own,
-by their names in `cues.json`: making them is done outside the studio.
+by their names in `cues.json`: [the Sounds workspace](#sounds-and-music) says what each plays, and the files
+themselves are made outside the studio.
 
 A timeline has no clips yet for pictures and captions over the picture, shots, beams or boxes of its own, and a
 choice cannot lead to different clips: a scene that needs those is written by hand.
@@ -832,10 +1107,13 @@ starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 starspeed-studio [options] my-pack window system=NAME
 starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 starspeed-studio [options] my-pack window part=NAME
+starspeed-studio [options] my-pack window words=all|WORDS TO LOOK FOR|FILE#PLACE
+starspeed-studio [options] my-pack window sound=NAME
+starspeed-studio [options] my-pack window item=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships and parts, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships, parts, items, words and sounds, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
@@ -939,11 +1217,30 @@ the views do with the sun and worlds.
 arrow keys while the chart has them. Every change is one step of the undo, and **What changed**, below, names its files with
 the old and the new value and says whether games already begun take it. The [system](#star-systems) and price commands do the same.
 
-- **Chart** shows the cluster from above, and under it from the side, which gives each system's height. The numbers on
+- **Chart** shows the cluster from above, and under it from the front, or from the left with the button **Heights from the left**, which gives each system's height. The numbers on
   the lines are the legs of the journeys from the system chosen. Drag a system to move it: the numbers follow, and those
-  that change are marked. Drag it in the side view to raise or lower it. Shift with the arrow keys, Page Up
+  that change are marked. Drag it in the strip below to raise or lower it. Shift with the arrow keys, Page Up
   and Page Down moves it by 1, as one change once Shift is let go. The wheel comes nearer, right-drag slides, and
-  **Show all** comes back. Days and fuel are not shown: the pack's scripts and the ship decide them.
+  **Show all** comes back. The fuel and the days are on the star map.
+- **Star map** shows the [star map in three dimensions](layouts-chart.md) as the game draws it, for a pack that has it,
+  with handles over it:
+  - Drag a system to move it at its height: a disc shows the level, and a thin line how high it is. The double arrow over it
+    changes the height alone. Escape drops the move, and each drag is one undo step. A view that is nearly level cannot
+    tell how far away the pointer means; the studio then says so. Tilt the map, or use the Chart.
+  - The arrow keys move the system by 1, with Shift by 10, and Page Up and Page Down change its height. Keys pressed one
+    after the other are one change, made when the keys rest, and at once where the pack is saved or something else is done.
+  - A click with Shift takes one more system. They then move together.
+  - Drag beside the systems to turn the map, with the right button to slide it. The wheel comes nearer. **As it opens**,
+    **From above**, **From the front** and **From the side** look from there. The map stands still here; **Turn by
+    itself** shows how it turns in the game.
+  - Click a system and then another: the line between them says how far apart they are, with the legs, the fuel and
+    the days of the journey. Type another distance or number of legs under the picture and press Enter: the second system moves along the
+    line. **Join with a line** draws a line between the two on the game's map.
+  - The rings lie where the first, second, third and fourth leg end. While a system is moved, the lines tell every journey from it,
+    and those whose legs change are marked.
+  - The inspector has the dot, colour, size, picture and frame of the system, each with **Automatic**, and the lines, the
+    grid, the names and the turning of the whole map ([the same as the commands](#how-the-star-map-looks)). **Open it as it is seen now**
+    makes the game's map open at the angle you see.
 - **Goods** has every item, with what each people charge and pay, and first what is charged and paid at the system
   chosen. Click a price to change it above the table. A people's price holds at every system they hold, which are named
   there. A price at one system is as elsewhere, more or less than elsewhere by a number, or a price of its own (0: not
@@ -979,12 +1276,26 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   go. Delete takes a ship out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
   the inspector has the numbers of the file.
   The distances that the behaviour of the ship chosen goes by are drawn as circles round your ship.
+- **Fight feel** has [the numbers of every fight](#how-fights-feel) in groups, with what they come to at the top. Type a word
+  to find a value by its name or its meaning.
+- **Kept sets** keeps those numbers under a name. Choose a set to see where it differs from the pack or from another set,
+  to try a fight with it, or to give the pack its values.
+- **Behaviours**, a tab in the middle, builds [a behaviour of your own](#a-behaviour-of-your-own). The row at the top shows the
+  phases and what leads to what; a click on one goes to its card. Each card has what the ship does, its values and what ends
+  it. Warnings are above the row, and the whole behaviour is told in words at the foot.
 - **Try a fight**, below, starts the game in a practice fight or an encounter, as **Play in the game** does here. It plays
   [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
 - A change after which saved games would no longer load is asked about before it is made.
 
 **Parts** (at the top) has [the parts of your ship](#the-parts-of-the-ship), bay by bay, and below them what no socket takes.
 Choose one in the list or with the up and down arrow keys.
+
+**Sounds** (at the top) has [every sound the game asks for](#sounds-and-music) on the left: a click plays it, as loud as
+the game does, and the arrow keys go from one to the next. An open ring marks one that is missing, and **Only what is
+missing** leaves just those. The middle says when the sound is heard and what names it; its other tab, **Sound files**, has
+every sound file of the pack to listen to, with **Use it** to have one played for the sound chosen. The Inspector has its files,
+volume, priority and loop. A sound dragged from the Browser onto **Recording** gives its recording. A double click on a sound in the
+Browser opens it here.
 
 - **What it does** has a row for each number of the part fitted and a column for each thing that changes. The row of a new
   game's ship is marked. Below, tick what more of the part than usual adds to.
@@ -995,6 +1306,28 @@ Choose one in the list or with the up and down arrow keys.
   pack has its own trade page, also type what the page says of it and choose the item whose picture it has there.
 - **See what mentions it**, at the end of the inspector, lists every place in the pack that mentions the part, and has the
   button that removes it.
+
+**Words** (at the top) has [every word the player reads](#the-words-the-player-reads) in one list.
+
+- Type above the list to look for words, for where they are shown or for a file. Beside it, choose to see only those that
+  do not fit, those that say a day, those whose day is wrong or those whose copies differ. The files at the left each list
+  their own.
+- Choose a row, also with the up and down arrow keys. The inspector has where the game shows the words, the place in the
+  pack, their copies, the days they say, and the places that say the same and do not change with them; click one of
+  these to go there.
+- Type in the field and press Enter. A click elsewhere takes what was typed too. **What changed**, below, tells every
+  place that has the new words.
+- Grey rows are only read. The inspector says why, and where to change them.
+
+**Items** (at the top) has [everything the game trades in](#items): the parts of the ship, the goods and the fuel. Choose one
+in the list or with the up and down arrow keys.
+
+- The middle has the item as the trade page shows it, what is left to do for it, and what each people charges and pays.
+- The inspector has its name, the words and picture on the trade page, its family, how many a new game has, and whether it is
+  the money. For a part, a button opens it in the Parts workspace.
+- **A new item**, under the list: type a name, say of what kind it is, and press Enter. An item under **Prices like** gives it
+  its prices and family.
+- **See what mentions it**, at the end of the inspector, has the button that removes the item, as for a part.
 
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
@@ -1021,8 +1354,9 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
 `encounter=NAME [select=ship:N]` the Encounter workspace, with
-`system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace, and
-with `part=NAME` the Parts workspace.
+`system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace,
+with `part=NAME` the Parts workspace, with `item=NAME` the Items workspace, with `words=all`, words to look for or a place
+the Words workspace, and with `sound=NAME` the Sounds workspace.
 
 ### Words
 

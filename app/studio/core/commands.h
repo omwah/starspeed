@@ -9,8 +9,8 @@
 
 #include <filesystem>
 #include <functional>
-#include <nlohmann/json.hpp>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
 
 namespace starspeed::tools::pack {
@@ -23,6 +23,7 @@ class trials;
 class video_jobs;
 struct resource;
 struct resource_look;
+struct star_map_shot;
 
 /// What the commands work on.
 struct studio_session {
@@ -37,6 +38,13 @@ struct studio_session {
     std::function<core::result<void>(const project&, const resource&, const resource_look&,
                                      const std::filesystem::path&)>
         draw_resource = {};
+    /// Draws the star map as the game shows it (star_map.h) into a .png file; empty likewise.
+    std::function<core::result<void>(const project&, const star_map_shot&,
+                                     const std::filesystem::path&)>
+        draw_star_map = {};
+    /// Draws the model `bodies:harbour_sun` as a small round picture with nothing about it, and
+    /// gives the bytes of its .png file; empty likewise.
+    std::function<core::result<std::string>(const project&, const std::string&)> draw_sun = {};
     /// The pack checker's rules for encounters, made the first time they are asked for.
     std::shared_ptr<tools::pack::encounter_checker> encounters = {};
     /// Whether the studio goes on after a command (an agent's, a session's, a window's), so that a

@@ -11,6 +11,7 @@
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/system_journeys.h"
 #include "studio/core/value_units.h"
 
 #include <algorithm>
@@ -242,11 +243,7 @@ result set_ship(studio_session& on, const std::string& command, const json& args
     data_edit edit(on);
     for (const auto& [name, now] : args["values"].items()) {
         if (name == "player_top_speed")
-            return refuse("player_top_speed of rules/fight.json does not set how fast the ship "
-                          "flies, because the cockpit puts the speed of the ship's power in its "
-                          "place. Change player_speed_percent, which is " +
-                          std::to_string(game->data().fight_world.player_speed_percent) +
-                          " now, for example values={\"player_speed_percent\": 150}.");
+            return refuse(no_top_speed_words(*game));
         const auto found = std::ranges::find(values, name, &named_value::name);
         if (found == values.end())
             return refuse("The ship has no value named " + name +
@@ -257,6 +254,7 @@ result set_ship(studio_session& on, const std::string& command, const json& args
     }
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         say_results(to, *game, after);
+        tell_tank(to, *game, after);
         if (args["values"].contains("bolt_speed"))
             to.say("bolt_speed is also the speed of every other shot that has no speed of its "
                    "own, those of a launched fighter among them.");
@@ -487,6 +485,14 @@ void say_results(data_edit& to, const held_game& before, const held_game& after)
                one_line(is["thrust"]) + ".");
 }
 
+std::string no_top_speed_words(const held_game& game) {
+    return "player_top_speed of rules/fight.json does not set how fast the ship flies, because the "
+           "cockpit puts the speed of the ship's power in its place. Change player_speed_percent, "
+           "which is " +
+           std::to_string(game.data().fight_world.player_speed_percent) +
+           " now, for example values={\"player_speed_percent\": 150}.";
+}
+
 result player_ship_shown(const held_game& game) {
     return ship_told(game);
 }
@@ -495,6 +501,14 @@ result craft_shown(const held_game& game) {
 }
 std::vector<grouped_value> player_ship_values(const held_game& game) {
     return all_values(game);
+}
+std::vector<grouped_value> player_fight_values() {
+    std::vector<grouped_value> out;
+    for (const auto& group : groups())
+        for (const char* const name : group.values)
+            if (group.file != std::string_view(store_file))
+                out.push_back({group.name, {name, group.file, name}});
+    return out;
 }
 std::vector<named_value> craft_values_of(const held_game& game, std::size_t index) {
     return index < game.data().fight_shape.launch_types.size() ? values_of_craft(index)

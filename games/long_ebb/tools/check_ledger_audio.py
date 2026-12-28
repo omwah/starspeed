@@ -4,8 +4,8 @@
     python3 tools/check_ledger_audio.py [--update]
 
 Fails if a listed file is missing or its SHA-256 is not the ledger's, if a file in audio/
-or music/ is not listed, if a generator or an input named is missing, or if the cues
-fragment names a file that is not there. `--update` writes the files' present hashes into
+or music/ is not listed, if a generator or an input named is missing, or if
+cues.json names a file that is not there. `--update` writes the files' present hashes into
 the ledger first. Standard library only.
 """
 import hashlib
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 LEDGER = os.path.join(ROOT, "ledger", "audio.toml")
 DIRECTORIES = ("audio", "music")
-CUES = os.path.join(HERE, "cues.fragment.json")
+CUES = os.path.join(ROOT, "cues.json")
 # (The General MIDI bank is cut down from MuseScore's MS Basic and keeps its MIT licence, and so do the
 # composed pieces' recordings, played on that bank's samples: see LICENSE.)
 LICENCES = {"music/ebb.sf2": "MIT", "audio/title_gm.ogg": "MIT", "audio/talk_vellid_gm.ogg": "MIT",
