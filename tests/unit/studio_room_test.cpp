@@ -1,11 +1,16 @@
 // starspeed-studio's rooms: what it may change and what it only reads, the script it writes for a
 // room, and that the game plays what it wrote.
 
+#include "content/content.h"
+#include "formats/modern/png.h"
 #include "studio/core/commands.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
 #include "temp_root.h"
+#include "wide/formats/png_read.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +18,7 @@
 #include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <span>
 #include <string>
 
 namespace {
@@ -118,6 +124,42 @@ TEST(StudioRooms, AGeneratedRoomIsLeftAloneAndTakesNewThingsInAScript) {
     run(on, "room.try",
         {{"room", "bridge"}, {"id", "brass_lamp"}, {"out", (out / "clicked.png").string()}});
     EXPECT_NE(slurp(out / "still.png"), slurp(out / "clicked.png"));
+}
+
+TEST(StudioRooms, ARoomIsMadeOnAPictureInFullColourAndShownInItsColours) {
+    auto on = copy_of("full_colour", "packs/examples/small-rooms");
+    namespace content = starspeed::content;
+    content::image painted{640, 360, content::pixel_format::rgba8, {}, {}};
+    for (int y = 0; y < 360; ++y)
+        for (int x = 0; x < 640; ++x)
+            painted.pixels.insert(painted.pixels.end(),
+                                  {static_cast<std::uint8_t>(x * 255 / 639),
+                                   static_cast<std::uint8_t>(y * 255 / 359),
+                                   static_cast<std::uint8_t>((x + y) & 0xFF), 255});
+    const auto file = starspeed::formats::encode_png(painted);
+    ASSERT_TRUE(file);
+    std::ofstream(on.pack.dir() / "pictures/painted.png", std::ios::binary)
+        .write(reinterpret_cast<const char*>(file->data()),
+               static_cast<std::streamsize>(file->size()));
+    run(on, "room.new", {{"room", "studio_room"}, {"backdrop", "painted"}});
+    const fs::path out = on.pack.dir().parent_path() / "full.png";
+    run(on, "room.try", {{"room", "studio_room"}, {"out", out.string()}});
+    const auto bytes = slurp(out);
+    const auto seen = starspeed::formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+    ASSERT_TRUE(seen) << seen.error().message;
+    ASSERT_EQ(seen->format, content::pixel_format::rgba8);
+    const int k = seen->width / painted.width;
+    ASSERT_GE(k, 1);
+    std::size_t same = 0;
+    for (std::size_t y = 0; y < 360; ++y)
+        for (std::size_t x = 0; x < 640; ++x) {
+            const auto* a = &painted.pixels[(y * 640 + x) * 4];
+            const auto* b = &seen->pixels[(y * static_cast<std::size_t>(seen->width) + x) *
+                                          static_cast<std::size_t>(k) * 4];
+            same += std::equal(a, a + 3, b);
+        }
+    EXPECT_GT(same, 640u * 360 * 95 / 100);
 }
 
 TEST(StudioRooms, AStudioScriptThatIsNoRoomsIsNotWrittenOver) {

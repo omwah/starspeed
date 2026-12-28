@@ -1070,7 +1070,8 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
 - **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
-  palette and no entry numbers, and the screens below do not draw it.
+  palette and no entry numbers, and the screens below do not draw it. The backdrop of a
+  [room](rooms.md#a-backdrop-in-full-colour) may be either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
 - **Where a palette picture is needed**, and what the game does without one:
@@ -1084,7 +1085,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
   | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` (indexed colour, on this palette) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
-  | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | the room's colours are those of its first sprite's sheet; drawn in a palette of its own, the backdrop's colours are not those the room's sprites take |
+  | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | one in full colour is drawn [in its own colours](rooms.md#a-backdrop-in-full-colour), and the sprites and words in the game's palette; one on a palette of its own gives the room's sprites that palette's colours, which are not theirs |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part

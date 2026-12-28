@@ -367,11 +367,30 @@ private:
 
 // ---------------------------------------------------------------------------- the drawing
 
-/// A tileset's picture on the palette the backdrop is drawn on.
+/// A tileset's picture as the backdrop is drawn: entries of its palette, or in full colour red,
+/// green, blue and alpha.
 struct sheet {
     int width = 0, height = 0;
     std::vector<std::uint8_t> pixels;
 };
+
+/// Lays `top` (red, green, blue, alpha), at `opacity` 255ths, over the pixel `under`, which may be
+/// partly clear itself.
+void lay_over(std::uint8_t* under, const std::uint8_t* top, int opacity) {
+    const int alpha = (top[3] * opacity + 127) / 255;
+    if (alpha == 0)
+        return;
+    if (alpha == 255) {
+        std::copy_n(top, 3, under);
+        under[3] = 255;
+        return;
+    }
+    // (In 255ths of 255ths: what of the pixel made is the upper colour, and what the lower.)
+    const int above = alpha * 255, below = under[3] * (255 - alpha), all = above + below;
+    for (int c = 0; c < 3; ++c)
+        under[c] = static_cast<std::uint8_t>((top[c] * above + under[c] * below + all / 2) / all);
+    under[3] = static_cast<std::uint8_t>((all + 127) / 255);
+}
 
 /// A part of a sheet: one tile's picture.
 struct cut {
@@ -413,11 +432,19 @@ public:
         auto& picture = out_.picture;
         picture.width = grid_.across * grid_.tile_width;
         picture.height = grid_.down * grid_.tile_height;
-        picture.pixels.assign(
-            static_cast<std::size_t>(picture.width) * static_cast<std::size_t>(picture.height), 0);
-        for (const auto& layer : layers)
+        if (grid_.full_colour)
+            picture.format = content::pixel_format::rgba8;
+        picture.pixels.assign(static_cast<std::size_t>(picture.width) *
+                                  static_cast<std::size_t>(picture.height) *
+                                  static_cast<std::size_t>(picture.bytes_per_pixel()),
+                              0);
+        for (const auto& layer : layers) {
+            opacity_ = layer.opacity;
             if (auto ok = layer.picture.empty() ? tiles(layer) : image(layer); !ok)
                 return std::unexpected(ok.error());
+        }
+        if (grid_.full_colour)
+            return std::move(out_);
         if (!palette_)
             return refuse("(map)",
                           "no palette is known to draw its tiles on: name a palette picture "
@@ -533,7 +560,8 @@ private:
         return {};
     }
 
-    /// A tileset's picture, read once and brought onto the palette.
+    /// A tileset's picture, read once and, but for a backdrop in full colour, brought onto the
+    /// palette.
     core::result<const sheet*> picture(const std::string& named, const fs::path& folder,
                                        const std::string& of) {
         const std::string told = of + ", its picture " + printable(named);
@@ -580,6 +608,20 @@ private:
         auto made = std::make_unique<sheet>();
         made->width = image->width;
         made->height = image->height;
+        if (grid_.full_colour) {
+            auto rgba = rgba_of(bytes, *made, told);
+            if (!rgba)
+                return std::unexpected(rgba.error());
+            made->pixels = std::move(*rgba);
+            // (Entry 0 of a picture on the game's palette is clear, as the game draws it.)
+            if (kind_of(*image) == picture_kind::palette && palette_ &&
+                differing_entries(*image->pal, *palette_).empty())
+                for (std::size_t i = 0; i < image->pixels.size(); ++i)
+                    if (image->pixels[i] == 0)
+                        made->pixels[i * 4 + 3] = 0;
+            take_file(path);
+            return sheets_.emplace(path, std::move(made)).first->second.get();
+        }
         if (kind_of(*image) == picture_kind::palette && !palette_)
             palette_ = image->pal;
         if (!palette_)
@@ -603,20 +645,30 @@ private:
         return sheets_.emplace(path, std::move(made)).first->second.get();
     }
 
-    /// The pixels of the PNG `bytes` as entries of the palette, as `starspeed-pack picture` makes
-    /// them: the nearest of the entries 1 to 239, and one less than half opaque clear.
-    core::result<void> onto_palette(std::span<const std::uint8_t> bytes, sheet& into,
-                                    const std::string& told) {
+    /// The pixels of the PNG `bytes`, of the size of `of`, as red, green, blue and alpha.
+    static core::result<std::vector<std::uint8_t>>
+    rgba_of(std::span<const std::uint8_t> bytes, const sheet& of, const std::string& told) {
         lodepng::State state;
         state.decoder.zlibsettings.max_output_size =
-            static_cast<std::size_t>(into.width) * static_cast<std::size_t>(into.height) * 8 +
-            static_cast<std::size_t>(into.height) + 64;
+            static_cast<std::size_t>(of.width) * static_cast<std::size_t>(of.height) * 8 +
+            static_cast<std::size_t>(of.height) + 64;
         std::vector<unsigned char> rgba;
         unsigned width = 0, height = 0;
         if (const unsigned error =
                 lodepng::decode(rgba, width, height, state, bytes.data(), bytes.size()))
             return refuse(told, std::string("is not a picture the game reads (") +
                                     lodepng_error_text(error) + ")");
+        return rgba;
+    }
+
+    /// The pixels of the PNG `bytes` as entries of the palette, as `starspeed-pack picture` makes
+    /// them: the nearest of the entries 1 to 239, and one less than half opaque clear.
+    core::result<void> onto_palette(std::span<const std::uint8_t> bytes, sheet& into,
+                                    const std::string& told) {
+        const auto read = rgba_of(bytes, into, told);
+        if (!read)
+            return std::unexpected(read.error());
+        const auto& rgba = *read;
         into.pixels.resize(rgba.size() / 4);
         for (std::size_t i = 0; i < into.pixels.size(); ++i) {
             if (rgba[i * 4 + 3] < 128)
@@ -956,12 +1008,15 @@ private:
                     sy = c.h - 1 - sy;
                 if (marks & flipped_corner)
                     std::swap(sx, sy);
-                const auto entry = c.from->pixels[static_cast<std::size_t>(c.y + sy) *
-                                                      static_cast<std::size_t>(c.from->width) +
-                                                  static_cast<std::size_t>(c.x + sx)];
-                if (entry != 0)
-                    to.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
-                              static_cast<std::size_t>(x)] = entry;
+                const auto from =
+                    static_cast<std::size_t>(c.y + sy) * static_cast<std::size_t>(c.from->width) +
+                    static_cast<std::size_t>(c.x + sx);
+                const auto into = static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
+                                  static_cast<std::size_t>(x);
+                if (grid_.full_colour)
+                    lay_over(&to.pixels[into * 4], &c.from->pixels[from * 4], opacity_);
+                else if (const auto entry = c.from->pixels[from]; entry != 0)
+                    to.pixels[into] = entry;
             }
         return {};
     }
@@ -979,6 +1034,7 @@ private:
     std::map<fs::path, std::unique_ptr<sheet>> sheets_;
     std::unordered_map<std::uint32_t, std::uint8_t> nearest_;
     std::uint64_t sheet_pixels_ = 0, drawn_ = 0;
+    int opacity_ = 255; ///< of the layer being drawn
     drawn_tiles out_;
 };
 

@@ -22,8 +22,8 @@ it without starting the game.
   times `tileheight`) is the room's `space`, 16 to 4096 each way. **A pixel of the map is a unit of the room.** Small
   tiles (8 by 8) make the grid easy to snap to.
 - **The backdrop**: an image layer whose picture is a PNG of the pack's `pictures/` folder (`../pictures/hall.png`
-  from `rooms/`), a palette picture on the game's palette ([drawing](drawing.md)); its name is the set file's
-  `backdrop`. Or, with no image layer, the map's property `backdrop` names it (a picture the import does not read).
+  from `rooms/`), a palette picture on the game's palette ([drawing](drawing.md)), or one in
+  [full colour](#full-colour) where the map asks for that; its name is the set file's `backdrop`. Or, with no image layer, the map's property `backdrop` names it (a picture the import does not read).
   Or **tile layers**, which the import draws into that picture ([tiles](#tiles)).
 - **Object layers**, each known by its name (one of each at most):
 
@@ -56,7 +56,7 @@ map's property `backdrop` gives. So a room can be painted tile by tile in Tiled,
   drawn as it is, its entry 0 clear. In any other, each pixel takes the nearest colour among entries 1 to 239 of the
   game's palette, and a pixel less than half opaque is clear, as [`starspeed-pack picture`](pack-tool.md#picture) does it;
   the import says so. Keep the original picture in the tileset, so that Tiled shows its clear parts clear. A game whose
-  palette was made for the art shows it best.
+  palette was made for the art shows it best; a backdrop in [full colour](#full-colour) keeps every colour.
 - **Flipped and turned tiles** are drawn as Tiled draws them. A turned tile must be square.
 - **Tiles larger or smaller than the map's grid** stand on the bottom left corner of their cell, moved by the tileset's
   Drawing Offset, as in Tiled. An animated tile is drawn as it is in the tileset, not moving.
@@ -64,8 +64,32 @@ map's property `backdrop` gives. So a room can be painted tile by tile in Tiled,
   alone.
 - **A place with no tile** is clear, and shows the room's `colour`.
 - **Refused**, naming the layer or tileset and what to change in Tiled: tiles stored as base64 (set the map's Tile Layer Format to
-  CSV), a tile layer's opacity, tint or blend mode (a palette picture cannot mix colours), Tile Render Size set to Map
+  CSV), a tile layer's opacity, tint or blend mode (a palette picture cannot mix colours; [in full colour](#full-colour) an opacity is kept), Tile Render Size set to Map
   Grid Size where that would change a tile's size, a tileset's transparent colour, and a picture that is not a PNG.
+
+### Full colour
+
+A backdrop is drawn on the game's palette unless full colour is asked for, in one of two ways:
+
+- **by the map**: its custom property `full_colour`, of the kind bool, set to true (Map > Map Properties in Tiled). It
+  stays with the map, so that every import, the preview and `check` know it;
+- **by the command**: `starspeed-pack room import rooms/shop.tmj --full-colour`, each time.
+
+Then `pictures/shop.png` is written as an RGB picture (RGBA where some of it is clear):
+
+- each pixel of a tile keeps its colour, and a half-clear one is blended with what is under it, so soft shadows, glass
+  and smooth edges stay soft. In a palette picture on the game's palette, entry 0 is clear;
+- a layer's **Opacity** is kept: a layer of shadows at 50 is half as dark. A Tint Color, and a Blend Mode other than
+  Normal, are still refused;
+- an image layer among the tiles may be a PNG of any kind;
+- in a map with an image layer and no tiles, that picture of `pictures/` is the backdrop itself, and may be in full colour. Nothing is
+  drawn or written over it;
+- no palette need be known.
+
+The set file is the same either way. The game shows the picture in its own colours where `game.toml` says `truecolour =
+true` under `[display]`; see [a backdrop in full colour](rooms.md#a-backdrop-in-full-colour) for what the sprites and
+words are drawn in. The picture's file may be at most 64 MiB. Without the property, importing again without
+`--full-colour` draws the picture on the palette again.
 
 **The picture is the import's own.** It carries a mark that says so, with the map's name: two maps cannot be drawn into
 one picture, and the second is refused. Importing again draws over it; a picture of that name
@@ -96,7 +120,7 @@ or actors share one). A **custom property** is the set file's key of the same na
 | `walk_behinds` | `baseline` (needed) | int |
 | the map | `shape`, `backdrop`, `scale_far`, `scale_near` | string |
 |  | `seed`, `colour` | int |
-|  | `outline` | bool |
+|  | `outline`, `full_colour` | bool |
 
 - `exit` is `leave`, `<room>` or `<room>:<entry>`: `{"room": ..., "entry": ...}` in the set file.
 - `scale_far` and `scale_near` are each `"y, percent"`: the set file's `scale`, `{"far": [y, percent], "near": [y,
@@ -172,16 +196,17 @@ characters as `\xNN`.
 
 ## `room import`
 
-    starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
+    starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--full-colour] [--ledger --licence <id>]
 
 reads the map and writes `<name>.json` beside it (or in `--out`), `<name>` being the map's file name without `.tmj`
 (a room's name: 1 to 24 lower case letters, digits and `_`, starting with a letter). A map exported as `.json` is read too, where the set file
 would not be written over it (by any name: a link to the map is the map). The backdrop is held to `--palette` (a palette picture, or a `.json` list of colours),
 else, for a map in a pack's `rooms/` folder, the pack's palette as the game finds it (that of the picture behind its
-menus), else it need only be a palette picture. A backdrop of another size than the map is told (the game draws it
+menus), else it need only be a palette picture; with `--full-colour`, or the map's property `full_colour`, it is in
+[full colour](#full-colour). A backdrop of another size than the map is told (the game draws it
 from the top left corner). Of a map with [tiles](#tiles) it also writes the backdrop, into the folder `pictures` beside
 the map's folder `rooms`, or into `--out` beside the set file; either both files are written or neither. With `--ledger` it also prints the file's entry for the pack's [provenance
-ledger](pack-tool.md#--provenance), naming the import as what made it (its command with `--out` and `--palette` where
+ledger](pack-tool.md#--provenance), naming the import as what made it (its command with `--out`, `--palette` and `--full-colour` where
 they were given; control characters of the TOML strings as `\uXXXX`) and the map as its input:
 
     [[file]]
@@ -200,17 +225,18 @@ set file: [`starspeed-pack check`](pack-tool.md#check) then warns where the set 
 imports to (the map was changed and not imported again, or the set file was changed by hand: `is not what
 rooms/store_room.tmj imports to (they differ at /walk_behinds/0/baseline)`), where the map cannot be imported, of
 a map with no set file beside it, and where the backdrop is no longer what the map's tiles are drawn as (`is not what the
-tiles of rooms/shop.tmj are drawn as (they differ first at 120, 48)`). A map is the author's own file, which no run of the game reads (`check --unused`
+tiles of rooms/shop.tmj are drawn as (they differ first at 120, 48)`); a map whose backdrop there is in full colour is
+drawn so to be compared. A map is the author's own file, which no run of the game reads (`check --unused`
 leaves it out, and with it the tileset files and pictures that the maps' tilesets name).
 
 ## The preview
 
-    starspeed-pack room preview <rooms/name.json | rooms/name.tmj> [--out <file.png>] [--scale 1-4]
+    starspeed-pack room preview <rooms/name.json | rooms/name.tmj> [--out <file.png>] [--scale 1-4] [--full-colour]
 
 draws the room as its set file has it (a map is imported first, writing nothing, its tiles drawn, with the states of the set file
 beside it kept as the import keeps them, so that it draws the room the import would write) and writes a PNG, by default
 `<name>_preview.png` in the folder it is run in, at `--scale` pixels to a unit (2 by default: 1280 by 720 for a room
-of 640 by 360). Over the backdrop (and the room's colour where it is clear, and where there is no backdrop; dark grey where no
+of 640 by 360). `--full-colour` draws a map as the import with that option would write it. Over the backdrop (and the room's colour where it is clear, and where there is no backdrop; dark grey where no
 palette is found for the room's colour) it
 draws the objects' and actors' sprites as the room is entered (each object's first frame of its state's tag, each
 actor's `stand_<facing>` at the scale for where it stands, walk-behinds over them in the game's order), and then:
@@ -231,7 +257,7 @@ actor's `stand_<facing>` at the scale for where it stands, walk-behinds over the
 It is a picture for the room's author, not the game's: it is full colour (an RGBA PNG, every pixel opaque) with
 colours outside the pack's palette, its labels in a tiny font of its own (capitals of 3 by 5 dots, drawn at the
 scale), and it is the same bytes every time for the same files. A set file the game refuses is refused with the
-game's words, and a map's backdrop the import would refuse (full colour, or on another palette than the game's)
+game's words, and a map's backdrop the import would refuse (full colour the map does not ask for, or on another palette than the game's)
 with the import's, once its size is held to the ceiling below. A picture of more than 16777216 pixels (4096 by 4096; a technical ceiling) is refused before anything
 is decoded, saying so (`its preview would be 65536 by 16384 pixels, more than 16777216 ...: give a lower --scale, or
 preview a smaller room`), as is a backdrop of more pixels than that. A sprite that cannot be read is left out (its place still drawn); a sprite's layers are not drawn.
@@ -282,6 +308,7 @@ most 256 corners, places within 65536 units either way.
 | a tile's width and height, a tileset's margin and spacing | 4096 pixels each |
 | the pictures of a map's tilesets | 4096 of them, 16777216 pixels together, 64 MiB each file |
 | pixels drawn for a map's layers, all together | 268435456 |
+| the file of the backdrop drawn | 64 MiB |
 | a map's width and height, in tiles, and its tiles' size, in pixels | 65536 each (and the room's space, 16 to 4096 each way) |
 | a whole number given as a property | 4294967296 either way (and the set file's own range of each key) |
 | the corners of the walkable layer, its holes' counted | 256 (the room's), judged before the holes are fitted to their areas |

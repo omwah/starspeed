@@ -1940,6 +1940,18 @@ TEST(StudioParticleWindow, ParticlesLetGoOnABodysRowMakeAClipAndOthersSayWhereTh
     EXPECT_EQ(window.panels->timeline_model()["clips"], now);
 }
 
+TEST(StudioPictures, APaletteAndAFullColourPictureAreBothBroughtToFullColour) {
+    namespace content = starspeed::content;
+    content::image entries{2, 1, content::pixel_format::indexed8, {0, 3}, {}};
+    entries.pal.emplace();
+    entries.pal->colors[0] = {1, 2, 3};
+    entries.pal->colors[3] = {10, 20, 30};
+    EXPECT_EQ(studio::in_full_colour(entries).pixels,
+              (std::vector<std::uint8_t>{1, 2, 3, 0, 10, 20, 30, 255}));
+    const content::image full{1, 1, content::pixel_format::rgba8, {9, 8, 7, 100}, {}};
+    EXPECT_EQ(studio::in_full_colour(full).pixels, full.pixels);
+}
+
 TEST(StudioParticleWindow, AnEmitterOfARoomIsMovedTurnedAndPutThere) {
     auto on = lit(fresh("studio_emitters_room"));
     panels_alone window(on, 1400, 900);

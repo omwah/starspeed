@@ -1,0 +1,212 @@
+// Rooms over a backdrop in full colour: every pixel shown as it is in the picture, at one and
+// several pixels to a unit, with an actor, a walk-behind, half-clear pixels and particles over it;
+// photo mode's picture; the nearest entries where a game is drawn in 256 colours; and a room of
+// the example pack in full colour, played as the launcher plays it.
+#include "formats/modern/png.h"
+#include "full_colour_room.h"
+#include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/room/full_colour.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+#include "temp_root.h"
+#include "wide/formats/png_read.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::test_rooms;
+namespace fs = std::filesystem;
+
+std::array<std::uint8_t, 3> shown(const content::image& p, int x, int y) {
+    const auto* at = &p.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(p.width) +
+                                static_cast<std::size_t>(x)) *
+                               4];
+    return {at[0], at[1], at[2]};
+}
+
+/// How many pixels of `p`, drawn `k` pixels to a unit, are not the room's without particles.
+int wrong_pixels(const content::image& p, int k) {
+    EXPECT_EQ(p.width, room_w * k);
+    EXPECT_EQ(p.height, room_h * k);
+    EXPECT_EQ(p.format, content::pixel_format::rgba8);
+    int wrong = 0;
+    for (int y = 0; y < p.height; ++y)
+        for (int x = 0; x < p.width; ++x)
+            wrong += shown(p, x, y) != room_colour_at(x / k, y / k);
+    return wrong;
+}
+
+} // namespace
+
+TEST(room_full_colour, every_pixel_is_the_pictures_own_with_an_actor_and_a_walk_behind_over_it) {
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        full_colour_room room(k);
+        render::two_plane_renderer r(k, room_space);
+        room.draw(r, 3);
+        EXPECT_EQ(wrong_pixels(r.screen_image(), k), 0);
+        // (A frame later the half-clear pixels are as they were, not laid on themselves again.)
+        room.draw(r, 1);
+        EXPECT_EQ(wrong_pixels(r.screen_image(), k), 0);
+    }
+}
+
+TEST(room_full_colour, without_the_games_palette_the_first_sprites_is_taken) {
+    full_colour_room room(1, false, false, false);
+    render::two_plane_renderer r(1, room_space);
+    room.draw(r);
+    EXPECT_EQ(shown(r.screen_image(), 45, 30), (std::array<std::uint8_t, 3>{200, 0, 200}));
+    EXPECT_EQ(shown(r.screen_image(), 60, 30), room_colour_at(60, 30));
+}
+
+TEST(room_full_colour, particles_are_blended_over_it) {
+    for (const bool card : {false, true}) {
+        SCOPED_TRACE(card);
+        full_colour_room room(2, card, true);
+        render::two_plane_renderer r(2, room_space);
+        r.set_layers_kept(card);
+        room.draw(r, 60);
+        EXPECT_GT(room.screen->particles_drawn(), 3u);
+        const auto picture = r.screen_image();
+        const int changed = wrong_pixels(picture, 2);
+        EXPECT_GT(changed, 50);
+        EXPECT_LT(changed, picture.width * picture.height / 2) << "the rest is the room's";
+    }
+}
+
+TEST(room_full_colour, a_game_of_256_colours_shows_the_nearest_ones) {
+    auto backdrop = full_backdrop();
+    full_colour_room room(1, false, false, true, backdrop);
+    render::indexed_renderer r(room_space);
+    room.draw(r);
+    const auto& picture = r.screen_image();
+    ASSERT_EQ(picture.format, content::pixel_format::indexed8);
+    const auto entry = [&](int x, int y) {
+        return picture.pixels[static_cast<std::size_t>(y * room_w + x)];
+    };
+    EXPECT_EQ(entry(45, 30), 7);
+    EXPECT_EQ(entry(60, room_h - 1), 5) << "clear";
+    EXPECT_EQ(entry(2, 2), 5) << "less than half opaque";
+    for (const auto& [x, y] : {std::pair{60, 30}, {90, 10}, {20, 50}}) {
+        const auto c = backdrop_at(x, y);
+        EXPECT_EQ(entry(x, y), render::nearest_entry(*picture.pal, {c[0], c[1], c[2]}));
+    }
+}
+
+TEST(room_full_colour, half_clear_pixels_are_laid_on_the_rooms_colour_and_clear_ones_stay) {
+    content::image p{3, 1, content::pixel_format::rgba8, {}, {}};
+    p.pixels = {100, 200, 0, 0, 100, 200, 0, 128, 100, 200, 0, 255};
+    room::lay_on(p, {0, 0, 100});
+    EXPECT_EQ(p.pixels,
+              (std::vector<std::uint8_t>{100, 200, 0, 0, 50, 100, 50, 255, 100, 200, 0, 255}));
+}
+
+TEST(room_full_colour, a_picture_in_full_colour_is_drawn_as_it_is_blended_pixel_by_pixel) {
+    // (The fast way of whole pictures against each pixel drawn as a picture of its own, over a
+    // drawn page and a kept layer, cut by the page and by a view.)
+    std::mt19937 rng(7);
+    const auto in = [&](int low, int high) {
+        return std::uniform_int_distribution<int>(low, high)(rng);
+    };
+    for (int round = 0; round < 60; ++round) {
+        SCOPED_TRACE(round);
+        const int k = in(1, 3);
+        core::layout_space space;
+        space.width = 40, space.height = 30;
+        render::two_plane_renderer a(k, space), b(k, space);
+        content::image picture{in(1, 50), in(1, 40), content::pixel_format::rgba8, {}, {}};
+        for (int n = 0; n < picture.width * picture.height; ++n)
+            for (const int c :
+                 {in(0, 255), in(0, 255), in(0, 255),
+                  std::array{0, 255, 255, in(1, 254)}[static_cast<std::size_t>(in(0, 3))]})
+                picture.pixels.push_back(static_cast<std::uint8_t>(c));
+        render::view v;
+        v.origin_x = in(-5, 10), v.origin_y = in(-5, 10);
+        if (in(0, 1))
+            v.max_x = in(5, 30), v.max_y = in(5, 30);
+        const int x = in(-10, 20), y = in(-10, 20);
+        for (auto* r : {&a, &b}) {
+            r->set_palette(0, room_palette().colors);
+            r->clear(0, 5);
+            r->fill_rect({}, {7}, {3, 3, 20, 10});
+            if (round % 2 == 0)
+                continue;
+            r->set_layers_kept(true);
+            render::mesh_layer layer;
+            layer.start(40 * k, 30 * k);
+            r->place_layer({}, 0, 0, 40, 30, layer);
+        }
+        a.draw_sprite(v, x, y, picture);
+        for (int py = 0; py < picture.height; ++py)
+            for (int px = 0; px < picture.width; ++px) {
+                content::image one{1, 1, content::pixel_format::rgba8, {}, {}};
+                const auto from = picture.pixels.begin() + (py * picture.width + px) * 4;
+                one.pixels.assign(from, from + 4);
+                b.draw_sprite(v, x + px, y + py, one);
+            }
+        EXPECT_EQ(a.screen_image().pixels, b.screen_image().pixels);
+    }
+}
+
+TEST(room_full_colour, the_example_packs_room_shows_it_as_the_launcher_plays_it) {
+    // The chandlery of small-rooms, its backdrop put in full colour with colours that are on no
+    // palette of the pack's.
+    const fs::path source = STARSPEED_SOURCE_DIR;
+    const fs::path pack = test_files::temp_root() / "room_full_colour_pack";
+    fs::remove_all(pack);
+    fs::copy(source / "packs/examples/small-rooms", pack, fs::copy_options::recursive);
+    const auto file = pack / "pictures/chandlery.png";
+    std::ifstream in(file, std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                          std::istreambuf_iterator<char>()};
+    in.close();
+    const auto read = formats::decode_png(bytes);
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_TRUE(read->pal);
+    content::image full{read->width, read->height, content::pixel_format::rgba8, {}, {}};
+    for (std::size_t i = 0; i < read->pixels.size(); ++i) {
+        const auto c = read->pal->colors[read->pixels[i]];
+        full.pixels.insert(full.pixels.end(),
+                           {c.r, c.g, static_cast<std::uint8_t>(c.b ^ (i & 7)), 255});
+    }
+    const auto made = formats::encode_png(full);
+    ASSERT_TRUE(made);
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(made->data()),
+               static_cast<std::streamsize>(made->size()));
+
+    long_ebb_tests::long_ebb_run run(test_files::temp_root() / "room_full_colour", pack.string());
+    ASSERT_TRUE(run.start());
+    std::string why;
+    auto room = run.game->make_room("chandlery", "{}", why);
+    ASSERT_NE(room, nullptr) << why;
+    run.session->screens().push(std::move(room));
+    games::headless_run walk(*run.session, [&run] { return run.game->state_hash(); });
+    walk.run_ticks(5);
+    ASSERT_EQ(walk.screen_name(), "room.chandlery");
+    const auto picture = run.session->draw(0);
+    ASSERT_EQ(picture.format, content::pixel_format::rgba8);
+    const int k = picture.width / full.width;
+    ASSERT_EQ(picture.height, full.height * k);
+    // (The people, the things with sprites and the line at the foot lie over the rest.)
+    std::size_t same = 0;
+    for (int y = 0; y < picture.height; ++y)
+        for (int x = 0; x < picture.width; ++x)
+            same += shown(picture, x, y) == shown(full, x / k, y / k);
+    const auto all = picture.pixels.size() / 4;
+    EXPECT_GT(same, all * 9 / 10) << same << " of " << all;
+    // (And the floor's corner, which nothing stands on, is the picture's own.)
+    for (int x = 600; x < 640; ++x)
+        EXPECT_EQ(shown(picture, x * k, 300 * k), shown(full, x, 300)) << x;
+}

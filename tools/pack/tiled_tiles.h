@@ -37,7 +37,8 @@ inline constexpr std::uint64_t drawn_pixels = 1u << 28; ///< pixels drawn, all t
 struct drawn_layer {
     std::string told;                 ///< "layer 'ground'"
     std::vector<std::uint32_t> cells; ///< Tiled's number of each cell's tile, row by row
-    std::filesystem::path picture;    ///< an image layer's picture (a palette picture); else empty
+    std::filesystem::path picture;    ///< an image layer's picture; else empty
+    int opacity = 255; ///< Tiled's Opacity of the layer, 0 (clear) to 255; only of full colour
 };
 
 /// The map the layers are of.
@@ -48,11 +49,12 @@ struct tile_grid {
     std::filesystem::path folder;              ///< the map's, which its files' paths are read from
     std::optional<std::filesystem::path> pack; ///< the pack its files must lie in, if any
     std::optional<content::palette> palette;   ///< the game's palette, where it is known
+    bool full_colour = false; ///< drawn in red, green, blue and alpha, not on the palette
 };
 
 /// The layers drawn into one picture.
 struct drawn_tiles {
-    content::image picture;                   ///< a palette picture of the map's size
+    content::image picture; ///< of the map's size: a palette picture, or one in full colour
     std::vector<std::filesystem::path> files; ///< the files read for it, each once, in order
     std::vector<std::string> notes;           ///< what is told beside it
 };

@@ -21,6 +21,7 @@
 #include "platform/window_size.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
+#include "unit/full_colour_room.h"
 #include "unit/mesh_scenes.h"
 #include "wide/formats/png_read.h"
 
@@ -1202,6 +1203,38 @@ TEST_F(gpu_frame, a_rooms_particles_are_drawn_by_the_card_and_send_no_rows_of_th
         for (std::size_t p = 0; at > 0 && p < platform::frame_plane_count; ++p)
             EXPECT_EQ(g->executor().sent().rows[p], 0) << "plane " << p;
     }
+}
+
+TEST_F(gpu_frame, a_room_over_a_backdrop_in_full_colour_comes_out_in_the_pictures_own_colours) {
+    for (const int k : {1, 2, 3}) {
+        SCOPED_TRACE(k);
+        test_rooms::full_colour_room room(k, true);
+        two_plane_renderer r(k, test_rooms::room_space);
+        r.set_layers_kept(true);
+        room.draw(r, 2);
+        const auto f = r.describe_frame();
+        const auto made = g->make(f);
+        ASSERT_FALSE(made.pixels.empty()) << g->error;
+        EXPECT_EQ(test::told_difference(made, software(f)), "the same");
+        int wrong = 0;
+        for (int y = 0; y < made.height; ++y)
+            for (int x = 0; x < made.width; ++x) {
+                const auto wanted = test_rooms::room_colour_at(x / k, y / k);
+                const auto* at = &made.pixels[static_cast<std::size_t>(y * made.width + x) * 4];
+                wrong += !std::equal(wanted.begin(), wanted.end(), at);
+            }
+        EXPECT_EQ(wrong, 0);
+    }
+    // (With particles over it, drawn by the card: as in software, to what the blending rounds.)
+    test_rooms::full_colour_room room(2, true, true);
+    two_plane_renderer r(2, test_rooms::room_space);
+    r.set_layers_kept(true);
+    room.draw(r, 60);
+    const auto f = r.describe_frame();
+    const auto made = g->make(f);
+    ASSERT_FALSE(made.pixels.empty()) << g->error;
+    EXPECT_GT(g->executor().sent().particles, 0u);
+    EXPECT_LE(test::compare_pictures(made, software(f), 3).worst, 3);
 }
 
 TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_what_is_under) {

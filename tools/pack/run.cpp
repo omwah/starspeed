@@ -38,9 +38,10 @@ int usage(std::ostream& err) {
            "<picture.png>]\n"
            "                                    [--ledger --licence <id>]\n"
            "       starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>]\n"
-           "                                  [--ledger --licence <id>]\n"
+           "                                  [--full-colour] [--ledger --licence <id>]\n"
            "       starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] "
-           "[--scale 1-4]\n";
+           "[--scale 1-4]\n"
+           "                                  [--full-colour]\n";
     return 2;
 }
 
@@ -186,6 +187,8 @@ int run_room(const std::vector<std::string>& args, std::ostream& out, std::ostre
         } else if (import && args[i] == "--licence" && i + 1 < args.size() && !licence_given) {
             options.licence = args[++i];
             licence_given = true;
+        } else if (args[i] == "--full-colour" && !options.full_colour) {
+            options.full_colour = preview.full_colour = true;
         } else if (import && args[i] == "--ledger" && !options.ledger) {
             options.ledger = true;
         } else if (!import && args[i] == "--scale" && i + 1 < args.size() && !scale_given) {

@@ -728,17 +728,43 @@ std::optional<rect> two_plane_renderer::draw_sprite(const view& given, int x, in
         }
         return rect{x + c->left, y + c->top, w - c->left - c->right, h - c->top - c->bottom};
     }
-    if (!sprite.valid())
-        return {};
-    return raster::sprite(v, x, y, sprite.width, sprite.height, [&](int col, int row) {
-        const auto* c = &sprite.pixels[at(col, row, sprite.width) * 4];
-        const int ux = v.origin_x + x + col, uy = v.origin_y + y + row;
-        if (ux < 0 || ux >= pg.units_w || uy < 0 || uy >= pg.units_h)
-            return;
-        for (int py = uy * k_; py < (uy + 1) * k_; ++py)
-            for (int px = ux * k_; px < (ux + 1) * k_; ++px)
-                blend_pixel(pg, px, py, c);
-    });
+    if (!sprite.valid() || sprite.width <= 0 || sprite.height <= 0)
+        return std::nullopt;
+    // (The same way: a backdrop in full colour is as large as the screen, and drawn every frame.)
+    const auto c = raster::clip(v.max_x, v.max_y, x, y, sprite.width, sprite.height);
+    if (!c)
+        return std::nullopt;
+    const int w = sprite.width, h = sprite.height;
+    const int first = std::max(c->left, -(v.origin_x + x)),
+              last = std::min(w - c->right, pg.units_w - (v.origin_x + x));
+    const bool covering = !pg.covers.empty();
+    for (int row = c->top; row < h - c->bottom; ++row) {
+        const int uy = v.origin_y + y + row;
+        if (uy < 0 || uy >= pg.units_h)
+            continue;
+        for (int py = uy * k_; py < (uy + 1) * k_; ++py) {
+            const auto line = at(0, py, pg.width);
+            for (int col = first; col < last; ++col) {
+                const std::uint8_t* const s = &sprite.pixels[at(col, row, w) * 4];
+                if (s[3] == 0)
+                    continue;
+                auto i = line + static_cast<std::size_t>((v.origin_x + x + col) * k_);
+                for (int n = 0; n < k_; ++n, ++i) {
+                    if (s[3] != 255) {
+                        blend_at(pg, i, py, s);
+                        continue;
+                    }
+                    // (An opaque colour is all the pixel holds, whatever it held.)
+                    std::memcpy(&pg.rgba[i * 4], s, 4);
+                    pg.index[i] = 0;
+                    pg.indexed[i] = 0;
+                    if (covering)
+                        took_whole(pg, i, py);
+                }
+            }
+        }
+    }
+    return rect{x + c->left, y + c->top, w - c->left - c->right, h - c->top - c->bottom};
 }
 
 std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, int x, int y, int w,

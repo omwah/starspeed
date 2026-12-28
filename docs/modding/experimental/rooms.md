@@ -213,7 +213,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 |---|---|---|
 | `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, and one from before emitters a set file of format 5 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
-| `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner | none |
+| `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
@@ -451,7 +451,7 @@ being entered (the error stream says which), and `starspeed-pack check` says so 
 | Key | Meaning |
 |---|---|
 | `walkable` | a list of one or more areas: `{"outline": [[x, y], ...], "holes": [[[x, y], ...], ...]}`, each an outline of 3 or more corners in order (either way round) and the holes cut out of it (at most 85), in the room's units. A hole lies inside its outline and touches neither it nor another hole: where two would meet, draw one hole round both, or the outline round the hole. A point on an edge is in the area (an actor may walk along a wall or a hole's edge). Areas are not joined: an actor walks only in the area it stands in, so where two floors meet, draw one outline round both |
-| `walk_behinds` | a list of `{"poly": [[x, y], ...], "baseline": y}`: the backdrop's pixels inside the polygon (a pixel by its middle; the backdrop's clear colour, entry 0, stays clear) drawn again over what stands behind: among the objects and actors of layer 0, in the order of `baseline`, and over one whose baseline is the same. An actor whose feet are above the baseline is drawn behind the part of the backdrop (a counter, a pillar) |
+| `walk_behinds` | a list of `{"poly": [[x, y], ...], "baseline": y}`: the backdrop's pixels inside the polygon (a pixel by its middle; the backdrop's clear colour, entry 0 or an alpha of 0, stays clear) drawn again over what stands behind: among the objects and actors of layer 0, in the order of `baseline`, and over one whose baseline is the same. An actor whose feet are above the baseline is drawn behind the part of the backdrop (a counter, a pillar) |
 | `scale` | `{"far": [y, percent], "near": [y, percent]}`, the far `y` above the near: an actor standing at or above `far`'s `y` is drawn at its percent, at or below `near`'s at its, and in between in a straight line, rounded down to a whole percent (1 to 400) |
 | `actors` | the actors the room starts with, below; drawn and pointed at among the objects, after them where all else is even |
 
@@ -835,14 +835,33 @@ top left corner scales to where its bottom right one does, each rounded down, an
 words scaled the same), the particles in front of everything, the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
 the toolkit's colours (and a frame about it where the keys chose it, unless the set file says `"outline": false`). The
-software and the GPU pictures are the same (but for the edges of particles, which may differ by a little). The palette is the backdrop's (or, with none, that of the first object's
+software and the GPU pictures are the same (but for the edges of particles, which may differ by a little). The palette is the backdrop's (of a backdrop in full colour, the game's; with neither, that of the first object's
 sprite that has one), with the toolkit's colours in entries 240 to 255: draw a room's pictures in entries below 240.
+
+### A backdrop in full colour
+
+A backdrop may be an RGB or RGBA PNG in place of a palette picture: painted wood, a sunset and soft shadows keep every
+colour they have. Nothing is said in the set file: the picture `pictures/<backdrop>.png` is simply in full colour. Each
+pixel is shown in its own colour, by a graphics card and without one, and everything of the room is drawn over it as
+over any other backdrop: windows, actors, walk-behinds, particles, words and photo mode.
+
+- **The game must be drawn in true colour**: `truecolour = true` under `[display]` in `game.toml`
+  ([the display](packs.md#the-window-and-the-picture-display)). A game drawn in 256 colours shows each colour of the
+  picture as the nearest one of the game's palette, and `starspeed-pack check` warns of it.
+- **The palette of the rest** is the game's (that of the picture behind the menus): the sprites, the room's `colour` and
+  the words are drawn in it. Sprites stay palette pictures.
+- **Clear pixels** (alpha 0) show the room's `colour`. A half-clear pixel is laid on that colour as the room is entered, and a
+  walk-behind has it so.
+- **Its size** is the room's, a pixel to a unit, as a palette picture's is. In memory it takes four times as much (a
+  picture of 1280 by 720 is 3.5 MiB).
+
+[A map of the Tiled editor](tiled-rooms.md#full-colour) can be drawn into such a picture.
 
 ## Checking rooms
 
 `starspeed-pack check` reads every set file of `rooms/` (the pack's and its bundled mods') as the game reads it and
 judges it against the pack: its backdrop is a picture the pack has (a warning where the room says a space of another
-size), each object's sprite is one it has, with every tag its states play, and an object wholly off the room's space is
+size, and where the picture is in full colour and the game is drawn in 256 colours), each object's sprite is one it has, with every tag its states play, and an object wholly off the room's space is
 a warning. With the game's scripts loaded as the launcher loads them, it refuses a room registered with a set file that
 is not there and a conversation action that names a room no script registers, and warns of a set file no room is
 entered with. A pack with rooms (a set file, or a room its scripts register) that does not say `format = 4` is a fault.

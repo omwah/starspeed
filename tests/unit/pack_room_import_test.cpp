@@ -12,6 +12,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -397,6 +398,9 @@ TEST(room_import, the_backdrop_is_a_palette_picture_of_pictures_on_the_games_pal
               std::string::npos);
     for (const auto& [image, words] : std::vector<std::pair<std::string, std::string>>{
              {"../pictures/full.png", "is a full-colour picture: a backdrop is a palette picture"},
+             {"../pictures/full.png",
+              "give the map the property full_colour, a bool set to true, or "
+              "run starspeed-pack room import with --full-colour"},
              {"../elsewhere/hall.png", "is not in a folder pictures"},
              {"../pictures/hall.bmp", "is not a PNG file"},
              {"../pictures/none.png", "cannot be read"}}) {
@@ -561,7 +565,7 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     refused(bad, {"(map): is not orthogonal"});
     refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
             {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, "
-             "backdrop, "
+             "backdrop, full_colour, "
              "scale_far, scale_near)"});
     refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
             {"give both (\"y, percent\" each) or neither"});
@@ -1570,6 +1574,215 @@ TEST(room_import_tiles, tiles_are_flipped_and_turned_and_a_turned_tile_must_be_s
                small_map(json::array(
                    {tiles_of("ground", {1 | 0x10000000u, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})})),
                {"is turned as a tile of a hexagonal map is"});
+}
+
+namespace {
+
+const json in_full_colour = json::array({prop("full_colour", "bool", true)});
+
+/// The pixel at (x, y) of the backdrop drawn in full colour.
+std::array<int, 4> colour_at(const content::image& p, int x, int y) {
+    EXPECT_EQ(p.format, content::pixel_format::rgba8);
+    const auto* at = &p.pixels[static_cast<std::size_t>(y * p.width + x) * 4];
+    return {at[0], at[1], at[2], at[3]};
+}
+
+content::image picture_of(const fs::path& file) {
+    const auto bytes = text_of(file);
+    auto read = formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+    EXPECT_TRUE(read) << file;
+    return read ? std::move(*read) : content::image{};
+}
+
+/// A pack with a sheet of full-colour tiles: opaque, half clear, a quarter clear, clear.
+fs::path colour_pack(const std::string& name) {
+    const auto pack = tiles_pack(name);
+    write_rgba_picture(pack / "rooms/tiles/a.png", 32, 16, [](int x, int y) {
+        const std::array<std::array<int, 4>, 4> tiles{
+            {{201, 103, 7, 255}, {0, 0, 0, 128}, {10, 20, 250, 191}, {9, 9, 9, 0}}};
+        auto c = tiles[static_cast<std::size_t>(x / 8)];
+        c[1] += y; // (so that each row of a tile is its own colour)
+        return c;
+    });
+    return pack;
+}
+
+} // namespace
+
+TEST(room_import_full_colour, tiles_keep_their_colours_and_half_clear_ones_are_blended) {
+    const auto pack = colour_pack("tiles_full");
+    const auto ground = tiles_of("ground", {1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto shade = tiles_of("shade", {0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto map =
+        small_map(json::array({ground, shade}), json::array({sheet_a}), in_full_colour);
+    const auto made = import_in(pack, map);
+    ASSERT_TRUE(made) << made.error().message;
+    ASSERT_TRUE(made->drawn);
+    EXPECT_TRUE(made->asks_full_colour);
+    EXPECT_FALSE(made->drawn->pal);
+    EXPECT_TRUE(made->notes.empty()) << made->notes.front();
+    const auto& p = *made->drawn;
+    EXPECT_EQ(colour_at(p, 0, 0), (std::array{201, 103, 7, 255}));
+    EXPECT_EQ(colour_at(p, 0, 3), (std::array{201, 106, 7, 255}));
+    EXPECT_EQ(colour_at(p, 8, 0), (std::array{100, 51, 3, 255})) << "a shadow over the floor";
+    EXPECT_EQ(colour_at(p, 16, 0), (std::array{0, 0, 0, 128})) << "a shadow over nothing";
+    EXPECT_EQ(colour_at(p, 24, 0), (std::array{201, 103, 7, 255})) << "a clear tile over it";
+    EXPECT_EQ(colour_at(p, 0, 20)[3], 0);
+    // (Asked for by the option, the same; and with no palette known, too.)
+    auto c = context_in(pack / "rooms/test.tmj");
+    c.pack = pack;
+    c.full_colour = true;
+    const auto asked = room_from_tiled(small_map(json::array({ground, shade})).dump(), c);
+    ASSERT_TRUE(asked) << asked.error().message;
+    EXPECT_FALSE(asked->asks_full_colour);
+    EXPECT_EQ(asked->drawn->pixels, p.pixels);
+    EXPECT_EQ(asked->text, made->text) << "the set file does not differ";
+    // (Not asked for, and with the property false: on the palette, as ever.)
+    for (const auto& props : {json::array(), json::array({prop("full_colour", "bool", false)})}) {
+        const auto plain =
+            import_in(pack, small_map(json::array({ground, shade}), json::array({sheet_a}), props));
+        ASSERT_TRUE(plain) << plain.error().message;
+        EXPECT_EQ(plain->drawn->format, content::pixel_format::indexed8);
+    }
+    refused_in(pack,
+               small_map(json::array({ground}), json::array({sheet_a}),
+                         json::array({prop("full_colour", "string", "yes")})),
+               {"full_colour", "bool"});
+}
+
+TEST(room_import_full_colour, a_layers_opacity_is_kept_and_what_is_not_drawn_is_refused_in_words) {
+    const auto pack = colour_pack("tiles_full_layers");
+    const auto ground = tiles_of("ground", {1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    auto over = tiles_of("over", {0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    over["opacity"] = 0.5;
+    const auto with = [&](const json& layer, const json& props) {
+        return small_map(json::array({ground, layer}), json::array({sheet_a}), props);
+    };
+    const auto made = import_in(pack, with(over, in_full_colour));
+    ASSERT_TRUE(made) << made.error().message;
+    // (191 of 255 at 128 of 255 is 96.)
+    EXPECT_EQ(colour_at(*made->drawn, 16, 0), (std::array{10, 20, 250, 96}));
+    EXPECT_EQ(colour_at(*made->drawn, 8, 0), (std::array{129, 72, 98, 255}));
+    refused_in(pack, with(over, json::array()),
+               {"its Opacity is not 1", "give the map the property full_colour"});
+    auto tinted = ground;
+    tinted["tintcolor"] = "#ff0000";
+    refused_in(pack, with(tinted, in_full_colour),
+               {"it has a Tint Color", "which the import does not draw", "for example 50"});
+    auto mixed = ground;
+    mixed["mode"] = "multiply";
+    refused_in(pack, with(mixed, in_full_colour), {"its Blend Mode is not Normal"});
+    // (A picture on the game's palette has its entry 0 clear, as the game draws it.)
+    write_palette_picture(pack / "rooms/tiles/a.png", 32, 16, spread_palette(),
+                          [](int x, int) { return x % 8 == 0 ? 0 : 9; });
+    const auto entries =
+        import_in(pack, small_map(json::array({ground}), json::array({sheet_a}), in_full_colour));
+    ASSERT_TRUE(entries) << entries.error().message;
+    EXPECT_EQ(colour_at(*entries->drawn, 0, 0)[3], 0);
+    EXPECT_EQ(colour_at(*entries->drawn, 1, 0), (std::array{9, 246, 63, 255}));
+}
+
+TEST(room_import_full_colour, an_image_layer_is_the_backdrop_itself_or_is_drawn_among_the_tiles) {
+    const auto pack = colour_pack("tiles_full_image");
+    write_rgba_picture(pack / "pictures/wall.png", 32, 24,
+                       [](int x, int y) { return std::array{x * 7, y * 9, 77, 255}; });
+    const json wall = {{"type", "imagelayer"}, {"name", "wall"}, {"image", "../pictures/wall.png"}};
+    const auto alone =
+        import_in(pack, small_map(json::array({wall}), json::array(), in_full_colour));
+    ASSERT_TRUE(alone) << alone.error().message;
+    EXPECT_FALSE(alone->drawn) << "nothing is drawn: the picture is shown as it is";
+    EXPECT_EQ(json::parse(alone->text)["backdrop"], "wall");
+    const auto shade = tiles_of("shade", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto both = import_in(
+        pack, small_map(json::array({wall, shade}), json::array({sheet_a}), in_full_colour));
+    ASSERT_TRUE(both) << both.error().message;
+    EXPECT_EQ(colour_at(*both->drawn, 20, 10), (std::array{140, 90, 77, 255}));
+    EXPECT_EQ(colour_at(*both->drawn, 7, 0), (std::array{24, 0, 38, 255}));
+    refused_in(pack, small_map(json::array({wall}), json::array()),
+               {"is a full-colour picture", "--full-colour"});
+    // (A palette picture as the backdrop is still one on the game's palette.)
+    auto other = spread_palette();
+    other.colors[5] = {9, 9, 9};
+    write_palette_picture(pack / "pictures/wall.png", 32, 24, other, [](int, int) { return 5; });
+    refused_in(pack, small_map(json::array({wall}), json::array(), in_full_colour),
+               {"whose palette differs from the game's"});
+}
+
+TEST(room_import_full_colour, the_tool_writes_it_draws_over_it_and_the_check_and_preview_know_it) {
+    const auto pack = colour_pack("tiles_full_tool");
+    const auto ground = tiles_of("ground", {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1});
+    const auto shade = tiles_of("shade", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto file = pack / "rooms/test.tmj";
+    write_text(file, small_map(json::array({ground, shade})).dump());
+    const auto drawn = pack / "pictures/test.png";
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", file.string(), "--full-colour", "--ledger", "--licence",
+                        "CC0-1.0"},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_NE(out.find("drawn from the map's tiles in full colour"), std::string::npos) << out;
+    EXPECT_NE(out.find("room import rooms/test.tmj --full-colour\""), std::string::npos) << out;
+    const auto picture = picture_of(drawn);
+    EXPECT_EQ(colour_at(picture, 1, 0), (std::array{100, 51, 3, 255}));
+    EXPECT_EQ(colour_at(picture, 9, 0), (std::array{201, 103, 7, 255}));
+    const auto first = text_of(drawn);
+    // (Imported again: over its own picture, the same bytes; and back to the palette.)
+    ASSERT_EQ(run_tool({"room", "import", file.string(), "--full-colour"}, &out, &err), 0) << err;
+    EXPECT_EQ(text_of(drawn), first);
+    const auto of_check = [&] {
+        std::string found;
+        for (const auto& p : check_pack(pack))
+            if (p.file == "pictures/test.png" || p.file.starts_with("rooms/test"))
+                found += format(p) + "\n";
+        return found;
+    };
+    EXPECT_EQ(of_check().find("is not what the tiles"), std::string::npos) << of_check();
+    EXPECT_NE(of_check().find("the game is drawn in 256 colours"), std::string::npos) << of_check();
+    // (The map painted on and not imported again: told, with the command that made the picture.)
+    write_text(file, small_map(json::array({ground})).dump());
+    EXPECT_NE(of_check().find("they differ first at 0, 0"), std::string::npos) << of_check();
+    EXPECT_NE(of_check().find("room import rooms/test.tmj --full-colour)"), std::string::npos)
+        << of_check();
+    // (The map asking for it, and a picture on the palette there.)
+    ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
+    EXPECT_EQ(picture_of(drawn).format, content::pixel_format::indexed8);
+    write_text(
+        file,
+        small_map(json::array({ground, shade}), json::array({sheet_a}), in_full_colour).dump());
+    EXPECT_NE(of_check().find("it is a palette picture, and the map asks for full colour"),
+              std::string::npos)
+        << of_check();
+    ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
+    EXPECT_EQ(text_of(drawn), first);
+    // (The preview, of the set file and of the map, is the picture where nothing is over it.)
+    for (const auto* name : {"rooms/test.json", "rooms/test.tmj"}) {
+        ASSERT_EQ(run_tool({"room", "preview", (pack / name).string(), "--scale", "1", "--out",
+                            (pack / "seen.png").string()},
+                           &out, &err),
+                  0)
+            << err;
+        const auto seen = picture_of(pack / "seen.png");
+        ASSERT_EQ(seen.pixels.size(), picture.pixels.size());
+        EXPECT_EQ(seen.pixels, picture.pixels) << name;
+    }
+}
+
+TEST(room_import_full_colour, few_colours_or_greys_stay_a_full_colour_picture) {
+    const auto pack = tiles_pack("tiles_full_grey");
+    write_rgba_picture(pack / "rooms/tiles/a.png", 32, 16, [](int x, int) {
+        return std::array{x / 8 * 50, x / 8 * 50, x / 8 * 50, 255};
+    });
+    write_text(pack / "rooms/test.tmj",
+               small_map(json::array({tiles_of("g", {1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4})}),
+                         json::array({sheet_a}), in_full_colour)
+                   .dump());
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", (pack / "rooms/test.tmj").string()}, &out, &err), 0)
+        << err;
+    EXPECT_EQ(colour_at(picture_of(pack / "pictures/test.png"), 9, 0),
+              (std::array{50, 50, 50, 255}));
 }
 
 TEST(room_import_tiles, what_it_cannot_draw_is_refused_in_words) {

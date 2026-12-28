@@ -158,6 +158,8 @@ public:
     bool keep_effect(const view& v, const pen& p, int x0, int y0, int x1, int y1, bool line,
                      int shift_x = 0, int shift_y = 0) override;
 
+    bool draws_full_colour() const override { return true; }
+
     /// The screen composited: an RGBA picture of the space times `pixels_per_unit`.
     const content::image& screen_image() override;
     /// The screen a pixel to a unit (each unit's top-left pixel): an indexed picture with the

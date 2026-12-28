@@ -4567,7 +4567,7 @@ private:
     void check_tiled_map(const std::string& path) {
         const std::string set_path =
             (fs::path(path).parent_path() / (stem_of(path) + ".json")).generic_string();
-        const std::string again = "starspeed-pack room import " + path;
+        std::string again = "starspeed-pack room import " + path;
         if (std::error_code error; !fs::is_regular_file(dir_ / set_path, error)) {
             add_warning(path, "(file)",
                         "is a Tiled map with no set file " + set_path +
@@ -4609,7 +4609,15 @@ private:
             context.palette = pal->colours;
             context.palette_from = pal->from;
         }
+        // (A backdrop in full colour that the map does not ask for was asked for as the map was
+        // imported, with --full-colour.)
+        if (now.is_object() && now.contains("backdrop") && now.at("backdrop").is_string())
+            if (const auto f =
+                    facts_of("pictures/" + now.at("backdrop").get<std::string>() + ".png"))
+                context.full_colour = !is_8_bit(f->kind);
         const auto made = room_from_tiled(*map, context);
+        if (made && context.full_colour && !made->asks_full_colour)
+            again += " --full-colour";
         if (!made) {
             auto what = made.error().message;
             if (what.starts_with(path + ": "))
@@ -4625,7 +4633,7 @@ private:
             return;
         }
         if (made->drawn)
-            check_drawn_backdrop(path, *made);
+            check_drawn_backdrop(path, *made, again);
         const auto then = json::parse(made->text, nullptr, false);
         if (now.is_discarded() || now == then)
             return; // (a set file that is not JSON is told as the game reads it)
@@ -4643,9 +4651,9 @@ private:
 
     /// The backdrop the tiles of the map `path` are drawn into is the picture the pack has: one that
     /// is not is a warning, as the game shows the picture.
-    void check_drawn_backdrop(const std::string& path, const tiled_room& made) {
+    void check_drawn_backdrop(const std::string& path, const tiled_room& made,
+                              const std::string& again) {
         const std::string picture = "pictures/" + made.drawn_name + ".png";
-        const std::string again = "starspeed-pack room import " + path;
         const auto bytes = files_.read(picture);
         if (!bytes) {
             add_warning(picture, "(file)",
@@ -4662,11 +4670,18 @@ private:
             how = "it is " + std::to_string(there->width) + " by " + std::to_string(there->height) +
                   " pixels, and the map " + std::to_string(now.width) + " by " +
                   std::to_string(now.height);
-        else if (!there->pal || !now.pal || !games::supply::differing_entries(*there->pal, *now.pal).empty())
+        else if (now.format == content::pixel_format::rgba8 && there->format != now.format)
+            how = "it is " + kind_words(kind_of(*there)) + ", and the map asks for full colour";
+        else if (now.format != content::pixel_format::rgba8 &&
+                 there->format == content::pixel_format::rgba8)
+            how = "it is " + kind_words(kind_of(*there)) + ", and the map is drawn on the palette";
+        else if (now.format != content::pixel_format::rgba8 &&
+                 (!there->pal || !now.pal ||
+                  !games::supply::differing_entries(*there->pal, *now.pal).empty()))
             how = "its palette is another";
         else if (const auto at = std::ranges::mismatch(there->pixels, now.pixels).in1;
                  at != there->pixels.end()) {
-            const auto index = at - there->pixels.begin();
+            const auto index = (at - there->pixels.begin()) / now.bytes_per_pixel();
             how = "they differ first at " + std::to_string(index % now.width) + ", " +
                   std::to_string(index / now.width);
         }
@@ -5160,6 +5175,14 @@ private:
                                 std::to_string(set.space.height) +
                                 ": it is drawn at its own size from the top left corner");
             }
+            if (image && image->format == content::pixel_format::rgba8 && manifest_ &&
+                !(manifest_->display && manifest_->display->truecolour))
+                add_warning(file, "backdrop",
+                            picture + " is " + kind_words(kind_of(*image)) +
+                                ", and the game is drawn in 256 colours, so the room shows each "
+                                "of its colours as the nearest one of the game's palette. To show "
+                                "it in its own colours, say in game.toml, under [display], "
+                                "truecolour = true.");
         }
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];

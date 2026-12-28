@@ -67,7 +67,8 @@ screen puts up the palette of the picture it shows, and every colour number in `
 layouts is an entry of it. So the menu's `background`, `pictures/systems/*`, the chart's map, the
 engine room's backdrop, `pictures/ending.png` and every picture a `scenes/2d/*.json` names must be
 **8-bit palette PNGs carrying the same 256 entries**. A full-colour one (RGB or RGBA) is not drawn:
-the system page and the map are left out, and a menu's words come out in the wrong colours.
+the system page and the map are left out, and a menu's words come out in the wrong colours. (The
+backdrop of a room is the exception: it [may be in full colour](rooms.md#a-backdrop-in-full-colour).)
 
 An image generator gives full-colour pictures, far larger than the screen. Scale each to its place
 (640 by 360 for a background) and put it on the palette (the example's scenic colours are entries
@@ -199,7 +200,8 @@ A room is a picture the player points into, its objects run by a short Lua scrip
 2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, on the pack's palette and in
    entries 1 to 239 (a room gives 240 to 255 to the toolkit's colours). Bring a picture there with
    `starspeed-pack picture art/shop.png mygame/pictures/shop.png --palette
-   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5).
+   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5). In a game with
+   `truecolour = true` it may be a full-colour picture as it is.
 3. Its set file, `rooms/shop.json`: the room's space, its backdrop and a hotspot (a box and a
    name). Or draw it in the Tiled editor and `starspeed-pack room import rooms/shop.tmj`
    ([Tiled](tiled-rooms.md)).

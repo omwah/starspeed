@@ -6,6 +6,7 @@
 #include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/room/full_colour.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
 #include "games/wide/supply/pack_palette.h"
@@ -220,6 +221,37 @@ public:
         line(x, y - r, x, y + r, c);
     }
 
+    /// A picture in full colour, from the top left corner, its half-clear pixels blended.
+    void draw_full(const content::image& picture) {
+        for (int y = 0; y < std::min(picture.height, h_ / s_); ++y)
+            for (int x = 0; x < std::min(picture.width, w_ / s_); ++x)
+                put_unit(x, y, full_at(picture, x, y));
+    }
+
+    /// The pixel (x, y) of a picture in full colour: red, green, blue, alpha.
+    static const std::uint8_t* full_at(const content::image& picture, int x, int y) {
+        return &picture
+                    .pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                             static_cast<std::size_t>(x)) *
+                            4];
+    }
+
+    /// The unit (x, y) of the room in the colour `c` (red, green, blue, alpha), left where that is
+    /// clear.
+    void put_unit(int x, int y, const std::uint8_t* c) {
+        if (c[3] == 0)
+            return;
+        for (int py = y * s_; py < (y + 1) * s_; ++py)
+            for (int px = x * s_; px < (x + 1) * s_; ++px) {
+                if (px < 0 || py < 0 || px >= w_ || py >= h_)
+                    continue;
+                auto* const p = at(px, py);
+                for (int i = 0; i < 3; ++i)
+                    p[i] =
+                        static_cast<std::uint8_t>((c[i] * c[3] + p[i] * (255 - c[3]) + 127) / 255);
+            }
+    }
+
     /// The picture, given up (the canvas is empty after).
     content::image take() { return std::move(image_); }
 
@@ -394,6 +426,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             // (Nor are the map's tiles drawn yet, which reads their pictures.)
             context.judge_backdrop = false;
             context.draw_tiles = false;
+            context.full_colour = options.full_colour;
             if (palette) {
                 context.palette = palette->colours;
                 context.palette_from = palette->from;
@@ -477,8 +510,20 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 for (int x = 0; x < w * options.scale; ++x)
                     c.put(x, y, {under.r, under.g, under.b});
         }
-        if (backdrop && pal)
+        const bool full_colour =
+            backdrop && backdrop->valid() && backdrop->format == content::pixel_format::rgba8;
+        if (full_colour) {
+            // (Laid on the room's colour first, as the game does, so that a walk-behind drawn
+            // again over it looks the same.)
+            const rgb under = pal ? rgb{pal->colors[static_cast<std::size_t>(set->colour)].r,
+                                        pal->colors[static_cast<std::size_t>(set->colour)].g,
+                                        pal->colors[static_cast<std::size_t>(set->colour)].b}
+                                  : no_backdrop;
+            rm::lay_on(*backdrop, {under.r, under.g, under.b});
+            c.draw_full(*backdrop);
+        } else if (backdrop && pal) {
             c.draw_indexed(*backdrop, *pal, 0, 0, 100, false);
+        }
 
         // The sprites of the objects and actors, as they stand as the room is entered.
         std::map<std::string, std::shared_ptr<const anim::sprite_sheet>> sheets;
@@ -560,7 +605,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         for (const auto& d : draws) {
             if (d.wb) {
                 // (The backdrop's pixels inside the polygon drawn again; its clear colour stays.)
-                if (!backdrop || !pal || backdrop->format != content::pixel_format::indexed8)
+                if (!full_colour &&
+                    (!backdrop || !pal || backdrop->format != content::pixel_format::indexed8))
                     continue;
                 int wb_top = d.wb->points.front().second, wb_bottom = wb_top;
                 for (const auto& p : d.wb->points)
@@ -570,6 +616,11 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                     for (const auto& [from, to] : rm::polygon_row(d.wb->points, y))
                         for (long long x = std::max<long long>(from, 0);
                              x < std::min<long long>(to, backdrop->width); ++x) {
+                            if (full_colour) {
+                                c.put_unit(static_cast<int>(x), y,
+                                           canvas::full_at(*backdrop, static_cast<int>(x), y));
+                                continue;
+                            }
                             const auto index =
                                 backdrop->pixels[static_cast<std::size_t>(y) *
                                                      static_cast<std::size_t>(backdrop->width) +

@@ -41,6 +41,10 @@ private:
     std::unique_ptr<state> state_;
 };
 
+/// The picture `read` from a file in red, green, blue and alpha: one of palette entries in its
+/// palette's colours (entry 0 clear), or in greys where it has none.
+content::image in_full_colour(content::image read);
+
 /// `from` made smaller, so that neither side is more than `size` (as it is, where neither is). With
 /// `square`, only the middle of it, as wide as it is tall.
 content::image smaller(const content::image& from, int size, bool square = false);

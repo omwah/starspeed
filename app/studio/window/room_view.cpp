@@ -9,6 +9,7 @@
 #include "studio/window/fields.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
+#include "studio/window/resource_picture.h"
 #include "studio/window/strings.h"
 #include "wide/formats/png_read.h"
 
@@ -188,17 +189,18 @@ bool room_view::load_picture(const std::string& path) {
     std::ifstream in(path_of(path), std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
                                           std::istreambuf_iterator<char>()};
-    const auto read = formats::decode_png(bytes);
-    if (!read || read->format != content::pixel_format::rgba8)
+    auto file = formats::decode_png(bytes);
+    if (!file)
         return false;
+    const auto read = in_full_colour(std::move(*file));
     SDL_DestroyTexture(picture_);
-    picture_w_ = read->width;
-    picture_h_ = read->height;
+    picture_w_ = read.width;
+    picture_h_ = read.height;
     picture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                  picture_w_, picture_h_);
     if (!picture_)
         return false;
-    SDL_UpdateTexture(picture_, nullptr, read->pixels.data(), picture_w_ * 4);
+    SDL_UpdateTexture(picture_, nullptr, read.pixels.data(), picture_w_ * 4);
     return true;
 }
 

@@ -227,6 +227,8 @@ struct room_import_options {
     /// empty: the pack's, where the Tiled file is in a pack's `rooms/` folder, else none (the
     /// backdrop need only be a palette picture).
     std::filesystem::path palette;
+    /// Whether the backdrop is in full colour, as where the map's property `full_colour` is true.
+    bool full_colour = false;
     bool ledger = false; ///< also give the provenance ledger's entry of the file written
     std::string licence; ///< the licence that entry names
 };
@@ -242,6 +244,7 @@ struct tiled_room {
     std::optional<content::image> drawn;
     std::string drawn_name; ///< its name in `pictures/`, without `.png`; empty with no tile layers
     std::vector<std::filesystem::path> drawn_from; ///< the tilesets and pictures it is drawn from
+    bool asks_full_colour = false;                 ///< the map's property `full_colour` is true
 };
 
 /// What `room_from_tiled` is given beside the map's text.
@@ -253,7 +256,11 @@ struct tiled_context {
     /// that cannot be read refuses the import, which would lose them.
     std::optional<std::string> kept_from;
     std::string kept_shown; ///< that file as it is told in messages
-    /// Whether the backdrop's picture is read and judged (a palette picture, on `palette`).
+    /// Whether the backdrop may be in full colour and the map's tiles are drawn so, as where the
+    /// map's property `full_colour` is true.
+    bool full_colour = false;
+    /// Whether the backdrop's picture is read and judged (a palette picture, on `palette`; or one
+    /// in full colour, where that is asked for).
     bool judge_backdrop = true;
     /// Whether the map's tile layers are drawn (`tiled_room::drawn`), which reads its tilesets.
     bool draw_tiles = true;
@@ -277,6 +284,7 @@ core::result<std::string> import_room(const std::filesystem::path& tiled,
 struct room_preview_options {
     std::filesystem::path out; ///< the picture written; empty: `<name>_preview.png` here
     int scale = 2;             ///< output pixels to a unit of the room, 1 to 4
+    bool full_colour = false;  ///< a map is drawn as `room import --full-colour` would write it
 };
 
 /// Draws the room of the set file (or Tiled map) `room` over its backdrop: its walkable areas

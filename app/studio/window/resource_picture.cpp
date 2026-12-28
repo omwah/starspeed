@@ -73,19 +73,7 @@ core::result<content::image> png_of(const project& pack, const std::string& file
     if (!read)
         return core::fail(core::errc::invalid,
                           tr("assets.error.no_picture", {file, read.error().message}));
-    if (read->format == content::pixel_format::rgba8)
-        return std::move(*read);
-    // (Entry 0 of a palette is the game's clear colour; a picture with none is of greys.)
-    content::image out{read->width, read->height, content::pixel_format::rgba8, {}, {}};
-    out.pixels.reserve(read->pixels.size() * 4);
-    for (const auto entry : read->pixels) {
-        const auto colour =
-            read->pal ? read->pal->colors[entry] : content::rgb{entry, entry, entry};
-        out.pixels.insert(out.pixels.end(),
-                          {colour.r, colour.g, colour.b,
-                           static_cast<std::uint8_t>(read->pal && entry == 0 ? 0 : 255)});
-    }
-    return out;
+    return in_full_colour(std::move(*read));
 }
 
 /// Whether a picture shows next to nothing, as a scene that fades in does at its start.
@@ -704,6 +692,21 @@ core::result<content::image> resource_viewer::picture(const resource& what,
         return out;
     }
     return core::fail(core::errc::invalid, tr("assets.error.nothing_drawn"));
+}
+
+content::image in_full_colour(content::image read) {
+    if (read.format == content::pixel_format::rgba8)
+        return read;
+    // (Entry 0 of a palette is the game's clear colour; a picture with none is of greys.)
+    content::image out{read.width, read.height, content::pixel_format::rgba8, {}, {}};
+    out.pixels.reserve(read.pixels.size() * 4);
+    for (const auto entry : read.pixels) {
+        const auto colour = read.pal ? read.pal->colors[entry] : content::rgb{entry, entry, entry};
+        out.pixels.insert(out.pixels.end(),
+                          {colour.r, colour.g, colour.b,
+                           static_cast<std::uint8_t>(read.pal && entry == 0 ? 0 : 255)});
+    }
+    return out;
 }
 
 content::image smaller(const content::image& from, int size, bool square) {

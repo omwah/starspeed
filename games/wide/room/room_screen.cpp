@@ -6,6 +6,7 @@
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/present/particles.h"
+#include "games/wide/room/full_colour.h"
 #include "games/wide/screens/photo.h"
 #include "render/renderer.h"
 
@@ -1054,6 +1055,28 @@ void screen::look_out() {
     }
 }
 
+void screen::make_ready(const render::renderer& r) {
+    ready_ = true;
+    const auto full = [](const content::image& p) {
+        return p.format == content::pixel_format::rgba8 && p.valid();
+    };
+    if (!assets_.backdrop || !full(*assets_.backdrop))
+        return;
+    const auto& colours = r.palette();
+    const auto& under = colours.colors[static_cast<std::size_t>(assets_.colour & 0xFF)];
+    const auto readied = [&](const content::image& from) {
+        if (!r.draws_full_colour())
+            return in_entries(from, colours);
+        auto out = from;
+        lay_on(out, under);
+        return out;
+    };
+    assets_.backdrop = std::make_shared<const content::image>(readied(*assets_.backdrop));
+    for (auto& wb : behinds_)
+        if (full(wb.picture))
+            wb.picture = readied(wb.picture);
+}
+
 std::optional<particle_amount> screen::particles_wanted() const {
     // (A picture of the palette's colours alone has no place for what is half clear.)
     if (emitters_.empty() || !assets_.presentation || !assets_.presentation->draws_meshes())
@@ -1100,10 +1123,13 @@ void screen::draw(ui::screen_context& ctx) {
     if (!found_palette_)
         found_palette_ = r.palette();
     r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
-    // The colours: the backdrop's, or else those of the first sprite that has them; the toolkit's
-    // over 240 to 255 (the names and the frame are drawn in them).
-    if (assets_.backdrop) {
+    // The colours: the backdrop's (of one in full colour, which has none, the game's), or else
+    // those of the first sprite that has them; the toolkit's over 240 to 255 (the names and the
+    // frame are drawn in them).
+    if (assets_.backdrop && assets_.backdrop->format == content::pixel_format::indexed8) {
         ui::install_image_palette(r, *assets_.backdrop);
+    } else if (assets_.backdrop && assets_.colours) {
+        r.set_palette(0, assets_.colours->colors);
     } else {
         for (int i = 0; i < d.count(); ++i)
             if (const auto& sheet = d.at(i).sheet; sheet && sheet->palette) {
@@ -1115,6 +1141,8 @@ void screen::draw(ui::screen_context& ctx) {
             }
     }
     ui::install_ui_palette(r);
+    if (!ready_)
+        make_ready(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, *assets_.backdrop);
     if (!panes_)

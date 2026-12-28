@@ -13,7 +13,7 @@
     "improved_from": {"description": "In place of made_by: the file is a person's improved version of what this script or tool wrote. The generator leaves it as it is and writes what it makes now beside it, as NAME.json.new.", "type": "string"},
     "base_print": {"description": "With improved_from: the fingerprint of the version the file was taken over from, a copy of which is kept beside it as NAME.json.base. Where the generator makes something else now, the studio and the pack check say so and name what changed.", "type": "string"},
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
-    "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner: a palette picture on the game's palette, or one in full colour (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
     "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},

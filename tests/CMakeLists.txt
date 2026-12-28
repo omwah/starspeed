@@ -111,6 +111,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
 target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
+target_sources(starspeed_unit_tests PRIVATE unit/room_full_colour_test.cpp) # rooms over a backdrop in full colour: its pixels unchanged, what is drawn over it, a game of 256 colours
 target_sources(starspeed_wide_tests PRIVATE unit/lighting_test.cpp) # a surface's colour and content/lighting.json
 target_sources(starspeed_wide_tests PRIVATE unit/textures_test.cpp) # patterns and markings on models: their files, laid on faces, drawn by the processor
 target_sources(starspeed_wide_tests PRIVATE unit/ports_json_test.cpp) # the docking ports' record, a body's list of ports and several ports in the wide world
@@ -449,7 +450,7 @@ target_include_directories(starspeed_studio_tests PRIVATE ${CMAKE_CURRENT_SOURCE
 target_compile_definitions(starspeed_studio_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>" STARSPEED_STUDIO="$<TARGET_FILE:starspeed-studio>")
 target_link_libraries(starspeed_studio_tests PRIVATE starspeed::studio_core starspeed::pack_tool
-                      starspeed::game_wide_scenes nlohmann_json::nlohmann_json GTest::gtest_main)
+                      starspeed::game_wide_scenes starspeed::formats starspeed::wide_formats nlohmann_json::nlohmann_json GTest::gtest_main)
 add_dependencies(starspeed_studio_tests starspeed starspeed-studio)
 starspeed_copy_runtime_dlls(starspeed_studio_tests)
 gtest_discover_tests(starspeed_studio_tests PROPERTIES LABELS wide)

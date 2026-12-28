@@ -38,7 +38,7 @@ scripts/<s>.lua         starspeed.room("<room>", {set = "<room>", talks = {...}}
   |                       the room's function and its objects' handlers; r.talk shows a talk it names
   +-- rooms/<room>.json   the set file: space, backdrop, objects, walkable, walk_behinds, scale, actors, entries
   |     |                   written by hand, or by `starspeed-pack room import rooms/<room>.tmj`
-  |     +-- pictures/<backdrop>.png          a palette picture on the game's palette
+  |     +-- pictures/<backdrop>.png          a palette picture on the game's palette, or one in full colour
   |     +-- sprites/<sprite>.json | .ase     each object's "sprite" and each actor's "costume"
   |           +-- sprites/<sheet>.png        the JSON's sheet, beside it
   +-- dialog/<graph>.json  a conversation the room shows: its actions room_state:... change the room
@@ -59,7 +59,8 @@ ASSETS.toml              each file's entry; an import prints the entry of what i
   by hand in the set file once, and each import keeps them.
 - **An `.ase`** is read as it is where there is no JSON of its name; `starspeed-pack sprite import` writes the JSON and
   its sheet, which the game then reads instead (keeping the JSON's events, layers and `hit`).
-- **The palette.** A room's picture is shown in its backdrop's palette, entries 240 to 255 given to the toolkit's
+- **The palette.** A backdrop may be [in full colour](rooms.md#a-backdrop-in-full-colour); its sprites are then on the game's
+  palette. Else a room's picture is shown in its backdrop's palette, entries 240 to 255 given to the toolkit's
   colours: draw a room's pictures and sprites in entries 1 to 239 (0 is clear).
 
 ## Which pack format each part needs
