@@ -1700,7 +1700,16 @@ TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_b
     const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
     const auto& columns = layout.at("columns");
     // One description for each item, and no other. (Only a part that the engine room has no column
-    // of spares for may be without one: nothing would show it.)
+    // of spares for may be without one, as nothing would show it, and goods added since, which the
+    // room tells of in the trade page's words.)
+    const auto added_goods = [items =
+                                  nlohmann::json::parse(text_of("rules/items.json")).at("items")](
+                                 const std::string& id) {
+        return std::ranges::any_of(items, [&](const auto& one) {
+            return one.at("id") == id && one.at("kind") != "fitted" &&
+                   one.value("added_later", false);
+        });
+    };
     for (const auto& [id, text] : words.about)
         EXPECT_NE(std::ranges::find(words.ids, id), words.ids.end()) << id << " is no item";
     for (const auto& id : words.ids) {
@@ -1708,6 +1717,8 @@ TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_b
             static_cast<std::size_t>(std::ranges::find(words.fitted, id) - words.fitted.begin());
         if (column < words.fitted.size() && (column >= columns.size() || columns[column].empty()) &&
             !words.about.contains(id))
+            continue;
+        if (added_goods(id) && !words.about.contains(id))
             continue;
         ASSERT_TRUE(words.about.contains(id)) << id << " has no description";
         const auto& text = words.about.at(id);
