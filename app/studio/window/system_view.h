@@ -58,6 +58,9 @@ public:
     bool showing_bodies() const { return bodies_seen_; }
     /// Whether the star map in three dimensions is.
     bool showing_map() const;
+    /// Makes a move by the arrow keys on that map, which is held until the keys rest, a change at
+    /// once: before the pack is saved, closed or changed otherwise, and before another workspace.
+    void put_waiting();
     body_panel& bodies() { return *bodies_; }
 
     // ---- for tests

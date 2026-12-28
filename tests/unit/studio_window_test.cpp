@@ -4900,6 +4900,55 @@ TEST(StudioStarMapWindow, ANearlyLevelViewSaysThatItCannotTellHowFar) {
     EXPECT_LT(position_of(on, "Haven")[2], was[2]);
 }
 
+TEST(StudioStarMapWindow, AMoveThatWaitsForTheKeysIsMadeBeforeAnythingElse) {
+    auto on = opened(fresh("studio_star_map_waits"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& view = *window.panels->systems();
+    const json first = position_of(on, "Haven");
+    const auto up = [&](int by) { return json{first[0], first[1], first[2].get<int>() + by}; };
+    const auto press = [&] {
+        const json was = position_of(on, "Haven");
+        type_key(window, ImGuiKey_PageUp);
+        ASSERT_GT(view.map().nudged, 0);
+        ASSERT_EQ(position_of(on, "Haven"), was);
+    };
+    press();
+    window.panels->save();
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(position_of(on, "Haven"), up(1));
+    settle(window);
+
+    press();
+    window.panels->undo();
+    EXPECT_EQ(position_of(on, "Haven"), up(1)) << "the move was not the one undone";
+    settle(window);
+
+    press();
+    window.panels->open_system("Gaunt");
+    settle(window);
+    EXPECT_EQ(position_of(on, "Haven"), up(2));
+    EXPECT_EQ(view.system(), "Gaunt");
+    window.panels->open_system("Haven");
+    settle(window);
+
+    press();
+    window.panels->show_scene();
+    EXPECT_EQ(position_of(on, "Haven"), up(3));
+    open_map(window, "Haven");
+
+    press();
+    window.panels->open_ships("");
+    EXPECT_EQ(position_of(on, "Haven"), up(4));
+    open_map(window, "Haven");
+
+    window.panels->save();
+    press();
+    window.panels->close_asked();
+    EXPECT_TRUE(on.pack.unsaved());
+    EXPECT_EQ(position_of(on, "Haven"), up(5));
+}
+
 TEST(StudioStarMapWindow, SeveralMoveTogetherByThePointerAndByTheKeys) {
     auto on = opened(fresh("studio_star_map_several"));
     panels_alone window(on, 1600, 900);

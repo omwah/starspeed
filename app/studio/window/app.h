@@ -336,6 +336,8 @@ private:
     void read_scene();
     /// Stops what the scene plays, as another workspace is shown.
     void leave_scene();
+    /// Has a move that waits for the arrow keys to rest made at once (see system_view).
+    void put_waiting();
     void open_stage();
     void refresh_picture();
     void watch_files();

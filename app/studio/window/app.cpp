@@ -398,13 +398,20 @@ void app::changed() {
     scene_stale_ = false;
 }
 
+void app::put_waiting() {
+    if (systems_)
+        systems_->put_waiting();
+}
+
 void app::show_scene() {
+    put_waiting();
     resources_->drop_pick();
     resources_->forget();
     space_ = workspace::scene;
 }
 
 void app::leave_scene() {
+    put_waiting();
     resources_->drop_pick();
     resources_->forget();
     playing_ = false;
@@ -425,6 +432,7 @@ void app::show_talk(const std::string& name, const std::string& state) {
 }
 
 void app::reload() {
+    put_waiting();
     on_.encounters.reset(); // (the species' scripts may have changed)
     if (encounters_)
         encounters_->forget_layout();
@@ -436,6 +444,7 @@ void app::reload() {
 }
 
 void app::save() {
+    put_waiting();
     if (!on_.pack.unsaved())
         return;
     if (run("save", json::object())) {
@@ -447,6 +456,7 @@ void app::save() {
 }
 
 void app::undo() {
+    put_waiting(); // (that is the last change then, and the one that is undone)
     if (run("undo", json::object())) {
         can_redo_ = true;
         const auto command = last_command_;
@@ -456,6 +466,7 @@ void app::undo() {
 }
 
 void app::redo() {
+    put_waiting();
     if (run("redo", json::object())) {
         const auto command = last_command_;
         changed();
@@ -608,6 +619,7 @@ void app::make_video() {
 }
 
 void app::close_asked() {
+    put_waiting();
     if (on_.pack.unsaved() || video_.making())
         asking_ = true;
     else

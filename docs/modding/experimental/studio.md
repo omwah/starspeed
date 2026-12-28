@@ -1222,7 +1222,7 @@ the old and the new value and says whether games already begun take it. The [sys
     changes the height alone. Escape drops the move, and each drag is one undo step. A view that is nearly level cannot
     tell how far away the pointer means; the studio then says so. Tilt the map, or use the Chart.
   - The arrow keys move the system by 1, with Shift by 10, and Page Up and Page Down change its height. Keys pressed one
-    after the other are one change.
+    after the other are one change, made when the keys rest, and at once where the pack is saved or something else is done.
   - A click with Shift takes one more system. They then move together.
   - Drag beside the systems to turn the map, with the right button to slide it. The wheel comes nearer. **As it opens**,
     **From above**, **From the front** and **From the side** look from there. The map stands still here; **Turn by

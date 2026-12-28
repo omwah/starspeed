@@ -156,6 +156,7 @@ void system_view::forget_layout() {
 // ---- changing it -------------------------------------------------------------------------------
 
 std::optional<json> system_view::change(const std::string& command, const json& args) {
+    put_waiting();
     auto made = owner_.run(command, args);
     if (!made) {
         // (The game is as it was read, but what was being dragged goes back.)

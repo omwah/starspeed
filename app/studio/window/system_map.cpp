@@ -151,6 +151,12 @@ void system_view::map_ready() {
         if (m.from && *m.from >= places_.size())
             m.from.reset();
     }
+    // (What the keys move is put there before another is chosen, and the pack is read again.)
+    if (at_ != m.last && m.nudged > 0) {
+        put_map();
+        map_ready();
+        return;
+    }
     // (Chosen in the list or on the chart: that one alone, measured from the one before.)
     if (at_ != m.last || m.picked.empty()) {
         if (at_ != m.last && m.last < places_.size())
@@ -203,11 +209,16 @@ void system_view::put_map() {
     json args{{"systems", json::array()}, {"by", {m.by[0], m.by[1], m.by[2]}}};
     for (const auto i : m.picked)
         args["systems"].push_back(places_[i].in(*game_).key());
-    if (game_->clusters.size() > 1)
-        args["cluster"] = places_[at_].cluster;
+    if (game_->clusters.size() > 1 && !m.picked.empty())
+        args["cluster"] = places_[*m.picked.begin()].cluster;
     fit_ = false;
     if (!change("system.move", args))
         m.by = {};
+}
+
+void system_view::put_waiting() {
+    if (map_->nudged > 0 && game_ && map_->read == reads_)
+        put_map();
 }
 
 /// Moves the picked ones to `by` from where they are, no farther than the chart goes.
@@ -260,6 +271,7 @@ void system_view::map_panel() {
         ImGui::Begin(panel("star_map").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     m.seen = in_sight && game_ && !places_.empty();
     if (!m.seen) {
+        put_waiting(); // (another panel is over it)
         if (in_sight)
             dim(game_ ? tr("systems.none") : trouble_);
         ImGui::End();
