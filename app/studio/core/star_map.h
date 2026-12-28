@@ -13,6 +13,9 @@ struct held_game;
 
 inline constexpr std::string_view star_map_file = "content/star_map.json";
 
+/// The `<name>` of the small picture that the studio makes of the sun of the system `key` (the name
+/// its files call it by): `new_haven` for `new haven`.
+std::string sun_picture_name(std::string key);
 /// Whether `path` is where the studio puts the small picture of a sun, `pictures/suns/<name>.png`.
 bool is_sun_picture(std::string_view path);
 /// Whether `bytes` begin as a PNG picture's do.

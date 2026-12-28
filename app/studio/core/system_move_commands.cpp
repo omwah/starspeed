@@ -210,11 +210,12 @@ result set_distance(studio_session& on, const std::string& command, const json& 
     return edit.finish(command, args, *game, [&](data_edit& say, const held_game& after) {
         const auto is = sums.between(place->cluster, *to, b);
         say.say(name + " is at " + place_words(*to) + " now, " + std::to_string(is.distance) +
-                " units and " + std::to_string(is.legs) + (is.legs == 1 ? " leg" : " legs") +
-                " from " + from + ".");
+                (is.distance == 1 ? " unit and " : " units and ") + std::to_string(is.legs) +
+                (is.legs == 1 ? " leg" : " legs") + " from " + from + ".");
         if (!by_legs && is.distance != wanted)
             say.say("The places of the chart are whole numbers, and none on the line is exactly " +
-                    std::to_string(wanted) + " units away, so the nearest was taken.");
+                    std::to_string(wanted) + (wanted == 1 ? " unit away, so" : " units away, so") +
+                    " the nearest was taken.");
         tell_moves(say, *game, after, {*place});
     });
 }

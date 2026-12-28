@@ -354,6 +354,18 @@ TEST(StudioStarMap, DaysAndAGamesOwnFuelAreToldWhereItHasThem) {
         }
 }
 
+TEST(StudioStarMap, AnUnknownNameIsRefusedWithNullToo) {
+    auto on = opened("unknown");
+    const auto said = refused(on, "starmap.set", {{"values", {{"dots", {{"sise", nullptr}}}}}});
+    EXPECT_TRUE(has(said, "The star map has no value named sise in dots. It has ")) << said;
+    EXPECT_TRUE(has(said, "size")) << said;
+}
+
+TEST(StudioStarMap, APictureOfASunIsCalledByLettersAFileMayHave) {
+    EXPECT_EQ(studio::sun_picture_name("new haven"), "new_haven");
+    EXPECT_EQ(studio::sun_picture_name("harbour"), "harbour");
+}
+
 TEST(StudioStarMap, ADistanceIsReachedAlongTheLine) {
     const std::array<int, 3> from{60, 120, 20}, at{150, 50, 10};
     const auto any = [](int) { return true; };

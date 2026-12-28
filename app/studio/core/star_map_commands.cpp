@@ -173,6 +173,17 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 if (!ok)
                     break;
                 const auto at = group + "/" + place_part(name);
+                // (One that is not in the file is taken away without a word: is it one at all?)
+                if (value.is_null() && !data_field_at(file, edit.value(file, ""), at)) {
+                    std::vector<std::string> names;
+                    for (const auto& one : data_fields(file, edit.value(file, ""), group))
+                        if (const auto parts = place_parts(one.at);
+                            parts.size() > 1 && parts[0] == group &&
+                            std::ranges::find(names, parts[1]) == names.end())
+                            names.push_back(parts[1]);
+                    return refuse("The star map has no value named " + name + " in " + group +
+                                  ". It has " + listed(names) + ", " + example + ".");
+                }
                 ok = value.is_null() ? edit.remove(file, at) : edit.set(file, at, value);
             }
         }
@@ -435,13 +446,11 @@ result make_picture(studio_session& on, const std::string& command, const json& 
                       (have.empty() ? std::string("No system of this pack has one.")
                                     : "These systems have one: " + listed(have) + ".") +
                       " You can also draw a picture in another program, save it as pictures/suns/" +
-                      key + ".png, and give starmap.set_system system=" + system.name +
-                      " values='{\"picture\": \"suns/" + key + "\"}'. Nothing was written.");
+                      sun_picture_name(key) + ".png, and give starmap.set_system system=" +
+                      system.name + " values='{\"picture\": \"suns/" + sun_picture_name(key) +
+                      "\"}'. Nothing was written.");
     }
-    std::string name = key;
-    for (auto& c : name)
-        if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-')
-            c = '_';
+    const auto name = sun_picture_name(key);
     const std::string picture = "pictures/suns/" + name + ".png";
     if (auto ok = on.pack.spelled_so(picture); !ok)
         return std::unexpected(ok.error());
@@ -527,6 +536,13 @@ result picture(studio_session& on, const std::string&, const json& args) {
 }
 
 } // namespace
+
+std::string sun_picture_name(std::string key) {
+    for (auto& c : key)
+        if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-')
+            c = '_';
+    return key;
+}
 
 bool is_sun_picture(std::string_view path) {
     constexpr std::string_view folder = "pictures/suns/", ending = ".png";

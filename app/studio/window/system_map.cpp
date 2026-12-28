@@ -289,11 +289,13 @@ void system_view::map_panel() {
         if (ImGui::Button(tr(key).c_str())) {
             eye.set_turning(false);
             eye.look_from({m.first->target, turn, tilt, m.first->distance});
+            m.nearly_level = false;
         }
     };
     if (ImGui::Button(tr("systems.map.as_it_opens").c_str())) {
         eye.set_turning(false);
         eye.look_from(*m.first);
+        m.nearly_level = false;
     }
     see("systems.map.above", 0, 90);
     see("systems.map.front", 0, low);
@@ -301,13 +303,11 @@ void system_view::map_panel() {
     bool turning = eye.turning();
     same_line_if_fits(check_width(tr("systems.map.turning").c_str()));
     if (ImGui::Checkbox(tr("systems.map.turning").c_str(), &turning))
-            m.nearly_level = false;
         eye.set_turning(turning);
     same_line_if_fits(check_width(tr("systems.map.rings").c_str()));
     ImGui::Checkbox(tr("systems.map.rings").c_str(), &m.show_rings);
     usage_hint(tr("systems.map.how").c_str());
 
-        m.nearly_level = false;
     map_keys();
     if (!game_ || m.read != reads_) {
         ImGui::End(); // (what the keys moved was put there, and the pack read again)
@@ -541,6 +541,9 @@ void system_view::map_picture(ImVec2 size) {
                         std::to_string(to[2]))
                            .c_str());
         }
+    // (Nor is it said of a view that has been turned since.)
+    if (now.from().tilt >= nearly_level)
+        m.nearly_level = false;
     if (m.nearly_level) {
         const auto& words = tr("systems.map.nearly_level");
         const float wrap = std::min(extent.x - px(24), px(520));
@@ -553,9 +556,6 @@ void system_view::map_picture(ImVec2 size) {
     }
     d->PopClipRect();
 
-    // (Nor is it said of a view that has been turned since.)
-    if (now.from().tilt >= nearly_level)
-        m.nearly_level = false;
     // ---- the pointer ----
     auto& eye = scene.eye();
     std::optional<std::size_t> under;
@@ -831,7 +831,8 @@ void system_view::map_form(const json& who, const content::star_system& system) 
         }
         const auto& models = game_->content->cockpit().scenery.models.places;
         if (const auto sun = models.find(key); sun != models.end() && !sun->second.sun.empty()) {
-            const bool there = std::ranges::find(m.pictures, "suns/" + key) != m.pictures.end();
+            const bool there =
+                std::ranges::find(m.pictures, "suns/" + sun_picture_name(key)) != m.pictures.end();
             if (ImGui::Button(
                     tr(there ? "systems.map.make_again" : "systems.map.make_picture").c_str(),
                     ImVec2(-1, 0))) {
