@@ -5,6 +5,7 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
 #include "games/common/script/builtin_scripts.h"
+#include "games/common/script/fleet_ships_told.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_species.h"
@@ -996,23 +997,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                                 name.c_str(), known.c_str());
             } else {
                 found = true;
-                auto ships = nlohmann::json::object();
-                for (const auto& [kind, ship] : people->second.ships) {
-                    auto weapons = nlohmann::json::object();
-                    for (const auto& [called, w] : ship.weapons)
-                        weapons[called] = {{"damage", w.damage},     {"reach", w.reach},
-                                           {"cooldown", w.cooldown}, {"speed", w.speed},
-                                           {"life", w.life},         {"model", w.model}};
-                    ships[kind] = {{"hull", ship.hull},
-                                   {"radius", ship.radius},
-                                   {"top_speed", ship.top_speed},
-                                   {"accel", ship.accel},
-                                   {"turn_rate", ship.turn_rate},
-                                   {"model", ship.model},
-                                   {"mass", ship.mass},
-                                   {"hold_mass", ship.hold_mass},
-                                   {"weapons", std::move(weapons)}};
-                }
+                const auto ships = fleet_ships_told(people->second);
                 auto fleets = nlohmann::json::array();
                 for (const auto& fleet : people->second.fleets) {
                     auto starts = nlohmann::json::array();

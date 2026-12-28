@@ -782,7 +782,7 @@ TEST(long_ebb_fights, a_level_below_the_first_has_the_first_fleet) {
     EXPECT_EQ(ships, 2);
 }
 
-TEST(long_ebb_fights, a_ship_or_a_weapon_the_script_needs_is_named_when_it_is_not_there) {
+TEST(long_ebb_fights, a_ship_and_a_weapon_may_have_any_name_and_a_missing_weapon_is_told) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto told = [](const std::function<void(fleet_file&)>& change) {
         fight_game game("starspeed_long_ebb_fights_missing");
@@ -791,15 +791,11 @@ TEST(long_ebb_fights, a_ship_or_a_weapon_the_script_needs_is_named_when_it_is_no
         const auto started = game.run.start();
         return testing::internal::GetCapturedStderr() + started.message();
     };
-    const auto weapon = told([](fleet_file& peoples) {
+    // (A ship fires the weapon it has, and is flown by its behaviour: the scripts go by no names.)
+    const auto renamed = told([](fleet_file& peoples) {
         auto& weapons = peoples["orrow"]["ships"]["spark"]["weapons"];
         weapons["lamp"] = weapons["light"];
         weapons.erase("light");
-    });
-    EXPECT_NE(weapon.find("the ship \"spark\" of \"orrow\" needs a weapon named \"light\""),
-              std::string::npos)
-        << weapon;
-    const auto ship = told([](fleet_file& peoples) {
         auto& sesh = peoples["sesh"];
         sesh["ships"]["raft"] = sesh["ships"]["skiff"];
         sesh["ships"].erase("skiff");
@@ -807,5 +803,12 @@ TEST(long_ebb_fights, a_ship_or_a_weapon_the_script_needs_is_named_when_it_is_no
             for (auto& one : fleet)
                 one["kind"] = "raft";
     });
-    EXPECT_NE(ship.find("\"sesh\" needs a ship named \"skiff\""), std::string::npos) << ship;
+    EXPECT_EQ(renamed.find("fleet_ships"), std::string::npos) << renamed;
+    EXPECT_EQ(renamed.find("switched off"), std::string::npos) << renamed;
+    const auto unarmed =
+        told([](fleet_file& peoples) { peoples["orrow"]["ships"]["spark"].erase("weapons"); });
+    EXPECT_NE(unarmed.find("The behaviour \"Escort another ship\" (ebb.escort) needs a weapon, and "
+                           "the ship \"spark\" of \"orrow\" has none."),
+              std::string::npos)
+        << unarmed;
 }

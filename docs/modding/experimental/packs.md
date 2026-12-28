@@ -681,6 +681,67 @@ and a fleet with a ship that is not among the people's `ships`. Only the pack's 
 `starspeed-pack check` also refuses a fleet with a kind the script's `kinds` do not name, or with more of one than its
 `most`, and a `model` that is not in the list it is drawn from. The file is not kept in saved games: a change to it reaches games already begun, at their next fight.
 
+### How a ship behaves
+
+A pack's script can fly its ships as it likes. If it flies them by *behaviours*, which one a ship has and with what values
+is data too, and [`starspeed-studio`](studio.md#how-a-ship-behaves) can change it. A behaviour is a function that flies one
+ship for one frame, with the values it takes. A file in `scripts/behaviours/` registers it, and does nothing else:
+
+```lua
+starspeed.register_behaviour{
+  name = "my_pack.close_in", version = 1, title = "Close in", about = "Flies at the player's ship and stops short of it.",
+  needs = { "engines", "turning" },
+  params = {
+    { name = "gun", type = "weapon", title = "Fires" },
+    { name = "near", type = "number", unit = "distance", title = "Stops at", default = 250, min = 0, max = 5000, around = true },
+  },
+  think = function(i, v, group, ship)
+    local s, look = fight.object(i), fight.aim_at(i, 0)
+    s.want_yaw, s.want_pitch = look.yaw_error, look.pitch_error
+    s.speed = look.gap > v.near and s.top_speed or 0
+  end,
+}
+```
+
+A kind of ship has it by its `behaviour` in `rules/fleet_ships.json`. `version` is 1 where left out, and what `values` leaves
+out is the default:
+
+```json
+"raider": {"hull": 120, "...": "...", "behaviour": {"name": "my_pack.close_in", "version": 1, "values": {"near": 400}}}
+```
+
+The script takes the behaviours' files and lets a people's ships be flown by them:
+
+```lua
+local behaviours = require("starspeed.behaviours")
+require("scripts.behaviours.close_in")
+local raiders = behaviours.fleet("raiders")   -- ships, fleets and paced, as starspeed.fleet_ships gives them
+-- as a fight is set up:                         raiders:begin()
+-- for each ship, once it has its place at `n`:  raiders:add(n, "raider")
+-- in the species maker:                         think = function(_, i, _) raiders:think(i) end
+```
+
+| Of a behaviour | What it is |
+|---|---|
+| `name`, `version` | two words and a dot, and a number. A behaviour that has been released stays as it is, and a better one takes the next version, so that the ships that have the old one keep it |
+| `title`, `about` | what a person reads |
+| `needs` | what a ship must have: `engines` (a `top_speed`), `thrust` (an `accel` too) or `turning` (a `turn_rate`) |
+| `params` | its values, in the order a form shows them: `name`, `type`, `title` and, where there is more to say, `about` |
+| `think(i, v, group, ship)` | flies the ship `i` for a frame. `v` has its values by name; `group` is a table the ships of its people share in this fight and `ship` one of its own, both new with each fight |
+| `notes(v)` | gives a list of sentences on values that do not go together, which the studio tells. They stop nothing |
+
+A `number` has `default`, `min` and `max`, and a `unit`: `distance`, `speed`, `frames`, `angle`, `percent` or `ships`. A distance
+and a speed reach `think` at the [pace of the fights](fight-world.md#the-pace-of-a-fight), where the people is `paced`.
+`around = true` says that a distance is one from the player's ship, which the studio draws round it. A `flag` and a `choice`
+(with `choices`) have a `default`. A `weapon` is one of the ship's weapons, with its numbers, and a `ship` another kind of ship
+of its people. These two have no default: left out, it is the only one there is, and where there are several the file says
+which.
+
+Every ship of a people that is flown so needs a behaviour. One that lacks what its behaviour needs, or has a value that will
+not do, stops the script as the game starts, with a sentence that says what is needed: the ship `kite` has no engines, and
+the behaviour needs them. `small-flight` has [one behaviour](../../../packs/examples/small-flight/scripts/behaviours/close_and_hold.lua),
+and The Long Ebb [four](../../../games/long_ebb/scripts/behaviours).
+
 ## The ship
 
 *Experimental.* `rules/ship.json` describes the player's ship: its `bays` (one to 16, each with a plain `name` and one to 64

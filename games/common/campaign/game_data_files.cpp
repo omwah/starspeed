@@ -784,6 +784,44 @@ int whole_of(const json& value, const char* field, const std::string& of, int le
     return value.get<int>();
 }
 
+/// Reads how a kind of ship behaves (`behaviour` in `rules/fleet_ships.json`).
+combat::fleet_behaviour read_fleet_behaviour(const json& entry, const std::string& ship) {
+    constexpr std::size_t most_values = 64;
+    constexpr int most = 1000000000;
+    const std::string of = "the behaviour of " + ship;
+    fields_of(entry, of.c_str(), {"name"}, {"version", "values"});
+    combat::fleet_behaviour out;
+    const auto& name = entry.at("name");
+    if (name.is_string())
+        out.name = name.get<std::string>();
+    if (out.name.empty() || out.name.size() > 64)
+        throw std::runtime_error("\"name\" of " + of +
+                                 " must be the name a script registers a behaviour by, for example "
+                                 "\"my_pack.close_in\"");
+    if (entry.contains("version"))
+        out.version = whole_of(entry.at("version"), "version", of, 1, 1000);
+    if (!entry.contains("values"))
+        return out;
+    const auto& values = entry.at("values");
+    if (!values.is_object() || values.size() > most_values)
+        throw std::runtime_error("\"values\" of " + of + " must be an object of at most " +
+                                 std::to_string(most_values) + " values by name");
+    for (const auto& [called, value] : values.items()) {
+        plain_name(called, "a value of " + of);
+        if (value.is_boolean())
+            out.values[called] = value.get<bool>();
+        else if (value.is_string() && value.get_ref<const std::string&>().size() <= 64)
+            out.values[called] = value.get<std::string>();
+        else if (is_whole_in(value, -most, most))
+            out.values[called] = value.get<std::int32_t>();
+        else
+            throw std::runtime_error("The value \"" + called + "\" of " + of +
+                                     " must be a whole number, true, false or a name of at most 64 "
+                                     "letters");
+    }
+    return out;
+}
+
 /// Reads the ships of the peoples the game fights (`rules/fleet_ships.json`): the file gives them
 /// all.
 void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
@@ -813,7 +851,7 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
             const std::string ship_words = "the ship \"" + kind + "\" of " + who;
             fields_of(numbers, ship_words.c_str(),
                       {"hull", "radius", "top_speed", "turn_rate", "model"},
-                      {"accel", "mass", "hold_mass", "weapons"});
+                      {"accel", "mass", "hold_mass", "weapons", "behaviour"});
             combat::fleet_ship_kind ship;
             const auto number = [&](const char* field, int least, int greatest, std::int32_t& to) {
                 if (numbers.contains(field))
@@ -850,6 +888,8 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
                                             part("model", 0, 255)};
                 }
             }
+            if (numbers.contains("behaviour"))
+                ship.behaviour = read_fleet_behaviour(numbers.at("behaviour"), ship_words);
             people.ships[kind] = std::move(ship);
         }
         const auto& fleets = given.at("fleets");

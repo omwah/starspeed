@@ -34,6 +34,7 @@
 #include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -151,6 +152,9 @@ struct long_ebb_run {
     /// places a mod's scenes leaves them out, so that the moments it tests are its mod's alone: the
     /// game's own script is then read from a copy of its scripts with that file empty.
     bool own_scenes = true;
+    /// Lua files of the game's own script to read in place of the pack's, by their paths in it
+    /// (`scripts/fights.lua`): from a copy of its scripts too.
+    std::map<std::string, std::string> other_scripts;
 
     /// The Long Ebb, or the pack in `dir` (another pack run the same way).
     explicit long_ebb_run(std::filesystem::path saves, std::string dir = game_dir)
@@ -170,8 +174,11 @@ struct long_ebb_run {
         auto script = games::pack::own_script_mod(dir_, *manifest);
         if (!script)
             return ::testing::AssertionFailure() << script.error().message;
-        if (!own_scenes && *script) {
-            const auto copied = scripts_without_scenes();
+        if (!own_scenes)
+            other_scripts["scripts/scenes.lua"] =
+                "-- (Left out by the test: the game's own 3D scenes are not played.)\n";
+        if (!other_scripts.empty() && *script) {
+            const auto copied = scripts_changed();
             if (copied.empty())
                 return ::testing::AssertionFailure() << "the scripts could not be copied";
             (*script)->dir = copied;
@@ -254,9 +261,9 @@ struct long_ebb_run {
     std::string dir_;
     std::filesystem::path saves_;
 
-    /// The pack's Lua files copied to a folder beside the saves', scripts/scenes.lua empty: where
-    /// the game's own script is read from without its scenes (empty if they could not be copied).
-    std::filesystem::path scripts_without_scenes() const {
+    /// The pack's Lua files copied to a folder beside the saves', with `other_scripts` in their
+    /// places: where the game's own script is then read from (empty if they could not be copied).
+    std::filesystem::path scripts_changed() const {
         namespace fs = std::filesystem;
         const auto to = saves_.parent_path() / (saves_.filename().string() + "_scripts");
         std::error_code error;
@@ -271,8 +278,10 @@ struct long_ebb_run {
             if (error)
                 return {};
         }
-        std::ofstream(to / "scripts/scenes.lua", std::ios::binary)
-            << "-- (Left out by the test: the game's own 3D scenes are not played.)\n";
+        for (const auto& [path, source] : other_scripts) {
+            fs::create_directories((to / path).parent_path(), error);
+            std::ofstream(to / path, std::ios::binary) << source;
+        }
         return error ? fs::path{} : to;
     }
 };
@@ -412,8 +421,8 @@ inline bool through_the_title(games::headless_run& walk) {
     return walk.screen_name() == "main_menu";
 }
 
-/// Skips the game's own 3D scenes (scripts/scenes.lua) while one is on top, with Escape, as a player
-/// who has seen them does. False if the run stops.
+/// Skips the game's own 3D scenes (scripts/scenes.lua) while one is on top, with Escape, as a
+/// player who has seen them does. False if the run stops.
 inline bool skip_scenes(games::headless_run& walk) {
     for (int scene = 0; scene < 8 && walk.screen_name().starts_with("scene3d."); ++scene)
         if (!press(walk, "key:escape"))

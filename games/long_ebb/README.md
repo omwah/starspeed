@@ -241,7 +241,7 @@ here) but not yet shown: each is laid out and wired in as the engine's own scree
 
 **The pace.** `pace_percent` in `rules/fight_world.json` (200) makes the fights as a whole faster: every speed,
 acceleration and distance of what flies is taken at that percent, in the files (the enemy ships' in
-`rules/fleet_ships.json`) and in `scripts/fights.lua`, which are written for 100 ([what it takes and what it leaves](../../docs/modding/experimental/fight-world.md#the-pace-of-a-fight)).
+`rules/fleet_ships.json`) and in the ships' behaviours (`scripts/behaviours/`), which are written for 100 ([what it takes and what it leaves](../../docs/modding/experimental/fight-world.md#the-pace-of-a-fight)).
 Change that one number to try another (250 or 300). The speeds below are the files' own: at 200 the tug's top speed is
 180 with two cell stacks and 360 with four, a gnat's 1800 and a skiff's 1150; the times are the same at any pace. The
 cockpit follows: the speed slider's top stands for 414 (207 at 100), and the flight path marker is hidden under 8.

@@ -7,9 +7,11 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace starspeed::games::combat {
@@ -27,6 +29,17 @@ struct fleet_weapon {
     friend bool operator==(const fleet_weapon&, const fleet_weapon&) = default;
 };
 
+/// How a kind of ship behaves in a fight: one of the behaviours the pack's scripts register
+/// (`starspeed.register_behaviour`), and the values the file gives it. The scripts say which
+/// values there are and what they may be.
+struct fleet_behaviour {
+    using value = std::variant<bool, std::int32_t, std::string>;
+    std::string name;
+    std::int32_t version = 1;
+    std::map<std::string, value, std::less<>> values;
+    friend bool operator==(const fleet_behaviour&, const fleet_behaviour&) = default;
+};
+
 /// One kind of ship.
 struct fleet_ship_kind {
     std::int32_t hull = 0;
@@ -38,6 +51,7 @@ struct fleet_ship_kind {
     std::int32_t mass = 0;      ///< 0: its hull
     std::int32_t hold_mass = 0; ///< 0: its mass
     std::map<std::string, fleet_weapon, std::less<>> weapons;
+    std::optional<fleet_behaviour> behaviour; ///< none: the pack's script says it all itself
     friend bool operator==(const fleet_ship_kind&, const fleet_ship_kind&) = default;
 };
 

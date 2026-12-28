@@ -63,6 +63,24 @@
           "maxProperties": 8,
           "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
           "additionalProperties": {"$ref": "#/$defs/weapon"}
+        },
+        "behaviour": {"$ref": "#/$defs/behaviour"}
+      },
+      "additionalProperties": false
+    },
+    "behaviour": {
+      "description": "How the ship flies and fights: one of the behaviours the pack's scripts register (`starspeed.register_behaviour`), for a script that flies its ships by them. Left out, the pack's script says it all itself.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"description": "The name a script registers the behaviour by.", "type": "string", "minLength": 1, "maxLength": 64},
+        "version": {"description": "Which version of it: a behaviour that was released stays as it is, and a better one takes the next version.", "type": "integer", "minimum": 1, "maximum": 1000, "default": 1},
+        "values": {
+          "description": "The behaviour's values that are not the usual ones, by name. The script that registers it says which it has and what they may be.",
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+          "additionalProperties": {"type": ["integer", "boolean", "string"]}
         }
       },
       "additionalProperties": false

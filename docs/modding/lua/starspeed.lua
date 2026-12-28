@@ -458,6 +458,7 @@ function starspeed.system(name) end
 ---@field mass integer
 ---@field hold_mass integer
 ---@field weapons table<string, starspeed.fleet_weapon>
+---@field behaviour? {name: string, version: integer, values: table<string, integer|boolean|string>}
 
 ---One ship of a fleet and where it starts (`place`: across, ahead and up from the player's ship).
 ---@class starspeed.fleet_start
@@ -473,6 +474,11 @@ function starspeed.system(name) end
 ---@return starspeed.fleet_start[][] fleets
 ---@return boolean paced
 function starspeed.fleet_ships(people) end
+
+---Adds a behaviour that `rules/fleet_ships.json` can give a kind of ship (require("starspeed.behaviours") first).
+---`think(i, v, group, ship)` is called for each ship that has it, once a frame.
+---@param def {name: string, version: integer, title: string, about?: string, needs?: string[], params?: table[], think: function, notes?: function}
+function starspeed.register_behaviour(def) end
 
 ---The name of the system at `index` (from 0) of the cluster being played, or nil.
 ---@param index integer

@@ -5,6 +5,7 @@
       "ships": {
         "raider": {
           "hull": 120, "radius": 160, "top_speed": 160, "turn_rate": 1400, "model": 256,
+          "behaviour": {"name": "small_flight.close_and_hold", "version": 1},
           "weapons": {"bolt": {"damage": 20, "reach": 2400, "cooldown": 30, "life": 40, "model": 3}}
         }
       },

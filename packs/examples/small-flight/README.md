@@ -10,8 +10,9 @@ that close on you, hold off and shoot. At Haven a depot hangs over a pale moon, 
 
 It is the answer to a question the other example, `small-trade`, leaves open: *can a pack fly and fight with no C++?*
 Yes. Everything the player sees here (the cockpit, the fight, the ship's parts, the engine room, the raiders' ships and
-how they think) comes from the files in this directory. The only code is the pack's script: `scripts/raiders.lua`, and the
-3D scene at Ashgate it takes from `scripts/ashgate.lua` and the depot's part from `scripts/depot.lua`. What a pack
+how they think) comes from the files in this directory. The only code is the pack's script: `scripts/raiders.lua`, which
+takes how a raider flies from `scripts/behaviours/close_and_hold.lua`, the 3D scene at Ashgate from `scripts/ashgate.lua` and
+the depot's part from `scripts/depot.lua`. What a pack
 needs to fly and fight is listed under "What a flying pack needs" below, with the places where a first try goes wrong.
 
 It shows one of each part a pack can give:
@@ -30,7 +31,7 @@ It shows one of each part a pack can give:
 | 3D models and hit boxes | `models/`, `content/hit_boxes.json` |
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
 | The raiders' ships and fleets | `rules/fleet_ships.json` |
-| How the raiders fight | `scripts/raiders.lua`, `rules/fight_world.json` |
+| How the raiders fight | `scripts/behaviours/close_and_hold.lua`, `scripts/raiders.lua`, `rules/fight_world.json` |
 | A docking port, and a room behind it | `rules/ports.json`, `content/cockpit.json` (`scenery`), `scripts/depot.lua`, `rooms/berth.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
 | [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights, hulls that shine, the courier's wake and a valve that blows off in the scene at Ashgate, on a graphics card | `content/lighting.json`, `content/model_looks.json`, `content/particles.json` |
@@ -145,10 +146,15 @@ your own:
   objects and its one kind of launched craft, which a pack must give). `rules/fight_world.json` puts the fights in the
   wide world (places of 32 bits, ships that bump), which the raiders' script flies and which 3D scenes need.
 - `rules/fleet_ships.json`: what a raider is (hull, size, speed, turning, model, the numbers of its gun), and which raiders
-  a small fleet and a larger one have and where they start. The script reads it with `starspeed.fleet_ships("raiders")`.
+  a small fleet and a larger one have and where they start. Its `behaviour` says which behaviour a raider has and with what
+  values. The script reads it with `require("starspeed.behaviours").fleet("raiders")`.
+- `scripts/behaviours/close_and_hold.lua`: how a raider flies and fights, called for each ship each frame: turn toward the
+  courier, close in to a stand-off, fire a bolt at a set range and cooldown. It names the values that can be changed, so
+  that `starspeed-studio` can show and change them
+  ([how to write one](../../../docs/modding/experimental/packs.md#how-a-ship-behaves)).
 - `scripts/raiders.lua`: the raiders. `starspeed.species_maker("raider_wing", ...)` names the maker the raiders' entry in
   `species.json` asks for and gives it `spawn` (which sets up the fleet of the fight's level) and `think` (called for
-  each ship each frame: turn toward the courier, close in to a stand-off, fire a bolt at a set range and cooldown). It
+  each ship each frame, which it hands to the ship's behaviour). It
   also names the one kind of raider an [encounter](../../../docs/modding/experimental/encounters.md) may place
   (`kinds`, `placed`); the pack has no encounter of its own, and
   [the studio's walkthrough](../../../docs/modding/experimental/studio-guide.md) makes one. It
@@ -244,6 +250,8 @@ fonts are made by the scripts in `tools/` and make the same files each time.
 2. Change the ship: items in `rules/items.json`, bays in `rules/ship.json`, and the engine room's `SOCKETS`, `BAY_NAMES`
    and `PARTS` at the top of `tools/room.py`, which writes `layouts/engine_room.json`.
 3. Change the raiders: their numbers and starting places in `rules/fleet_ships.json` (by hand, or with
-   `starspeed-studio . fleet.set people=raiders kind=raider values='{"hull": 150}'`), how they fly in `scripts/raiders.lua`, their model in `tools/models.py` (and its hit
+   `starspeed-studio . fleet.set people=raiders kind=raider values='{"hull": 150}'`), how they fly by the values of their
+   behaviour (`starspeed-studio . fleet.set_behaviour people=raiders kind=raider values='{"stand_off": 600}'`) or by a behaviour of
+   your own in `scripts/behaviours/`, their model in `tools/models.py` (and its hit
    boxes, which that script writes).
 4. Replace the pictures. They share one 256-colour palette (`tools/palette.py` says which entries are for what).

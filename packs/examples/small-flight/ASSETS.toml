@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "e7e245b94c2bfe940994c1bfb31db7cf6627afec3ec8a243388fccd88dae1362"
+sha256 = "96efd191b42728a73442408b673428ec05796ff03c8d5adc66bb5b5eb5e482ce"
 licence = "CC0-1.0"
 
 [[file]]
@@ -420,7 +420,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fleet_ships.json"
 generator = "hand-written"
-sha256 = "4bb7a1826247d5ae1191417969e5d11d69991a70583f64999bde7dfc47b8066b"
+sha256 = "51da1f6e01ecf537ef8bfb5e23864ad2e7c7b0808197f593467aa009f87a5161"
 licence = "CC0-1.0"
 
 [[file]]
@@ -472,9 +472,15 @@ sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
 licence = "CC0-1.0"
 
 [[file]]
+path = "scripts/behaviours/close_and_hold.lua"
+generator = "hand-written"
+sha256 = "0ae466bb8088dfc2602bea00c521fa517e9807dc47b03a28422835ced0ecb297"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scripts/raiders.lua"
 generator = "hand-written"
-sha256 = "fc2f5dfdd108c93247a2eff9571daafc529bf7bc3f07966dc3ed15707f23df35"
+sha256 = "b477cc00e6f005c085bc092a993a7bb3b7319a3eacead9ca30b131130bcfd56a"
 licence = "CC0-1.0"
 
 [[file]]
