@@ -1148,7 +1148,8 @@ The window is built where the game has SDL3. It does everything through the comm
 runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships, parts, items, words and sounds, chosen at the top; each keeps its
 own arrangement of panels.
 
-The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
+The **Browser** is the same in every workspace: [everything the pack has](#everything-a-pack-has). It is at the left; in
+Encounter, where the pictures need the room, it is a tab beside the Inspector.
 
 - Type to search (`room:bridge` finds the room and not its pictures), choose one kind, or choose **Used here** (what the scene, conversation, room, encounter or system shown
   uses), **Starred** or **Recent**. **Large pictures** shows a grid. The small pictures are drawn by the game, a few at a

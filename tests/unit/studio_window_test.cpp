@@ -1860,13 +1860,38 @@ TEST(StudioTalkPlay, IsPicturedForApproval) {
     }
 }
 
-/// Puts `text` in the browser's field, so that what has it in its name is listed.
-void look_for(panels_alone& window, const std::string& text) {
-    const auto* const browser = ImGui::FindWindowByName(
-        studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
+/// Clicks the browser's field, after its tab where it is behind another panel (the Encounter
+/// workspace has it beside the Inspector).
+void enter_browser(panels_alone& window) {
+    const std::string name = studio::resource_panel::window_name(window.panels->shown_workspace(),
+                                                                 window.panels->narrow());
+    const auto* const browser = ImGui::FindWindowByName(name.c_str());
     ASSERT_NE(browser, nullptr);
     window.rest();
+    const auto* const bar = browser->DockNode ? browser->DockNode->TabBar : nullptr;
+    if (bar && bar->SelectedTabId != browser->TabId) {
+        const auto tab = std::ranges::find(bar->Tabs, browser->TabId, &ImGuiTabItem::ID);
+        ASSERT_NE(tab, bar->Tabs.end());
+        window.click(bar->BarRect.Min.x + tab->Offset + tab->Width / 2, bar->BarRect.GetCenter().y);
+        window.rest();
+        ASSERT_EQ(bar->SelectedTabId, browser->TabId) << "its tab does not come forward";
+    }
     window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
+}
+
+/// Empties the browser's field.
+void look_for_all(panels_alone& window) {
+    ASSERT_NO_FATAL_FAILURE(enter_browser(window));
+    press(window, ImGuiKey_A);
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
+    settle(window);
+}
+
+/// Puts `text` in the browser's field, so that what has it in its name is listed.
+void look_for(panels_alone& window, const std::string& text) {
+    ASSERT_NO_FATAL_FAILURE(enter_browser(window));
     ImGui::GetIO().AddInputCharactersUTF8(text.c_str());
     settle(window);
     ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape, false);
@@ -1895,8 +1920,9 @@ TEST(StudioBrowser, OneClickShowsAResourceAndTwoOpenItInItsWorkspace) {
     for (const auto& [id, where] : opened_in) {
         SCOPED_TRACE(id);
         const auto before = window.panels->shown_workspace();
-        look_for(window, id);
-        ImVec2 at = row_of(window, id);
+        ASSERT_NO_FATAL_FAILURE(look_for(window, id));
+        ASSERT_TRUE(window.panels->resources().place_of(id)) << "it is not in sight";
+        const ImVec2 at = row_of(window, id);
         window.rest();
         window.click(at.x, at.y);
         EXPECT_EQ(window.panels->resources().chosen(), id);
@@ -1905,20 +1931,12 @@ TEST(StudioBrowser, OneClickShowsAResourceAndTwoOpenItInItsWorkspace) {
         window.click(at.x, at.y);
         window.click(at.x, at.y);
         settle(window);
-        EXPECT_EQ(window.panels->shown_workspace(), where);
+        ASSERT_EQ(window.panels->shown_workspace(), where);
         EXPECT_FALSE(window.panels->resources().inspecting());
-        // (The field is emptied for the next.)
-        window.rest();
-        const auto* const browser = ImGui::FindWindowByName(
-            studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
-        window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
-        press(window, ImGuiKey_A);
-        ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, true);
-        window.frame();
-        ImGui::GetIO().AddKeyEvent(ImGuiKey_Delete, false);
-        settle(window);
+        ASSERT_NO_FATAL_FAILURE(look_for_all(window));
     }
     EXPECT_EQ(window.panels->scene_shown(), "home_with_loan");
+    ASSERT_NE(window.panels->systems(), nullptr);
     EXPECT_EQ(window.panels->systems()->system(), "Margin");
     EXPECT_FALSE(on.pack.unsaved());
 }
@@ -2606,17 +2624,12 @@ TEST(StudioBrowser, IsPicturedForApproval) {
     window.save(out / "browser_dropped.png");
     window.panels->undo();
     settle(window);
-    const auto* const browser = ImGui::FindWindowByName(
-        studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
-    window.rest();
-    window.click(browser->Pos.x + 60, browser->Pos.y + browser->TitleBarHeight + 20);
-    press(window, ImGuiKey_A);
-    io.AddKeyEvent(ImGuiKey_Delete, true);
-    window.frame();
-    io.AddKeyEvent(ImGuiKey_Delete, false);
-    settle(window);
+    ASSERT_NO_FATAL_FAILURE(look_for_all(window));
     look_for(window, "model:ships");
     window.panels->resources().draw_at_once();
+    const auto* const browser = ImGui::FindWindowByName(
+        studio::resource_panel::window_name(window.panels->shown_workspace()).c_str());
+    ASSERT_NE(browser, nullptr);
     // (The box stands beside the kinds, or below them where a scroll bar leaves no room.)
     for (const ImVec2 box : {ImVec2(153, 99), ImVec2(20, 127)})
         if (!window.panels->resources().large_pictures())
