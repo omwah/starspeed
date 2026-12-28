@@ -429,7 +429,7 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
 | `part.set part= values=` | changes values of the part |
 | `part.sockets part= bay= sockets=` | says which sockets of a bay take the part, by their numbers from 1 |
 | `part.bonus adds_to= part= above= percent=` | says which part adds something where more of it is fitted than a count (`above_count`); without `part`, none does |
-| `part.add name= like= sockets= words= picture=` | adds a part, with the sockets and prices of another where `like` names one; `sockets` says which [sockets](#the-sockets-of-a-new-part) take it instead; `words` and `picture` are for the pack's own [trade page](#a-new-part-on-the-trade-page) |
+| `part.add name= like= sockets= words= picture= outline=` | adds a part, with the sockets and prices of another where `like` names one; `sockets` says which [sockets](#the-sockets-of-a-new-part) take it instead; `words` and `picture` are for the pack's own [trade page](#a-new-part-on-the-trade-page), and `outline` is that of its [plain picture](#a-new-part-in-the-engine-room) |
 | `part.rename part= name=` | changes the name the player reads |
 | `part.mentions part=` | every place in the pack that mentions the part, and whether it can be removed |
 | `part.remove part=` | removes it with its prices, its stores, its place in the sockets and what the trade page and the engine room have for it |

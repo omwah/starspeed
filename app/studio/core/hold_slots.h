@@ -51,9 +51,10 @@ struct part_column {
 core::result<part_column> part_column_of(const project& pack, const held_game& game, int item);
 
 /// Whether the engine room `after` is `before` but for the entries of the hold (with `slots`) and
-/// the columns of parts without pictures (with `columns`) and which columns the picks name then.
+/// the columns of parts without pictures (with `columns`) and which columns the picks name then,
+/// and what it says of empty sockets (with `sockets`).
 bool only_room_items_differ(std::string_view before, std::string_view after, bool slots,
-                            bool columns);
+                            bool columns, bool sockets);
 
 /// The word for several of a part called `name`.
 std::string several_of(const std::string& name);

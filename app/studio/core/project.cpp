@@ -239,9 +239,10 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     if (path == engine_room_file) {
         if (!change.before)
             return refuse("the studio makes no engine room");
-        if (!only_room_items_differ(*change.before, *change.after, true, true))
+        if (!only_room_items_differ(*change.before, *change.after, true, true, true))
             return refuse("the studio changes only what the engine room has for the items in the "
-                          "hold and for the parts without pictures");
+                          "hold and for the parts without pictures, and what it says of empty "
+                          "sockets");
         return {};
     }
     if (const auto fault = change.before

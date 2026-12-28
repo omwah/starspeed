@@ -2633,9 +2633,10 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
               (json{{"tiers", {{{"one", "Deep eye"}, {"many", "Deep eyes"}}}},
                     {"about", "Sees ships from farther off."}}));
     EXPECT_TRUE(studio::only_room_items_differ(was.at("layouts/engine_room.json"),
-                                               now.at("layouts/engine_room.json"), false, true));
-    EXPECT_FALSE(studio::only_room_items_differ(was.at("layouts/engine_room.json"),
-                                                now.at("layouts/engine_room.json"), true, false));
+                                               now.at("layouts/engine_room.json"), false, true,
+                                               false));
+    EXPECT_FALSE(studio::only_room_items_differ(
+        was.at("layouts/engine_room.json"), now.at("layouts/engine_room.json"), true, false, true));
     EXPECT_EQ(page["words"]["items"][23], "Deep eye");
     EXPECT_EQ(page["words"]["about"][23], line);
     // Nothing else of the page is another.
@@ -2888,6 +2889,60 @@ TEST(StudioParts, APackWrittenByHandIsAsItWasOnceANewPartIsGone) {
     run(on, "part.remove", {{"part", "tide_coil"}, {"breaks_saves", true}});
     EXPECT_EQ(held_file(on, "layouts/engine_room.json")["columns"].back()["tiers"][0]["one"],
               "Neap coil");
+    // The words of a socket that takes such parts alone are changed as others are, with their {}.
+    const char* const tip = "layouts/engine_room.json#tip/takes";
+    run(on, "words.set", {{"place", tip}, {"text", "Made for: {}."}});
+    EXPECT_NE(refused(on, "words.set", {{"place", tip}, {"text", "Made for."}}), "");
+}
+
+TEST(StudioParts, ARenameReachesTheSocketsThatANewPartSharesWithAnother) {
+    auto on = opened("starspeed_studio_parts_shared_rename");
+    const auto was = files_of(on.pack);
+    run(on, "part.add",
+        {{"name", "Tide coil"}, {"words", "Tide coil: new."}, {"sockets", {{"drive", {1, 7}}}}});
+    const auto socket_words = [&] {
+        for (const auto& place : held_file(on, "layouts/engine_room.json")["board"])
+            if (place["group"] == 0 && place["slot"] == 6)
+                return place["empty_about"].get<std::string>();
+        return std::string();
+    };
+    // The part that the socket's words are of, and the new one, each with no tool left to be run.
+    json renamed = run(on, "part.rename", {{"part", "spin_coil"}, {"name", "Eddy coil"}});
+    EXPECT_FALSE(renamed.contains("run_again")) << renamed.dump();
+    EXPECT_EQ(socket_words(), "This socket takes an eddy coil. Click to fit a spare.");
+    renamed = run(on, "part.rename", {{"part", "tide_coil"}, {"name", "Neap coil"}});
+    EXPECT_FALSE(renamed.contains("run_again")) << renamed.dump();
+    EXPECT_EQ(held_file(on, "layouts/engine_room.json")["columns"].back()["tiers"][0]["one"],
+              "Neap coil");
+    // A name has only letters that the game shows, whichever command gives it.
+    json odd{{"name", "Caf\xC3\xA9 coil"}, {"words", "A coil: new."}, {"outline", "round"}};
+    EXPECT_TRUE(has(refused(on, "part.add", odd), "Only plain English letters"));
+    odd["kind"] = "fitted";
+    EXPECT_TRUE(has(refused(on, "item.add", odd), "Only plain English letters"));
+    run(on, "save");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    run(on, "part.rename", {{"part", "spin_coil"}, {"name", "Spin coil"}});
+    run(on, "part.remove", {{"part", "tide_coil"}, {"breaks_saves", true}});
+    run(on, "save");
+    for (const auto& [file, text] : files_of(on.pack))
+        EXPECT_EQ(text, was.at(file)) << file;
+    // A tool that makes the columns and the sockets' words, and says nothing of words it copies.
+    auto list = json::parse(slurp(on.pack.dir() / "tools/made_files.json"));
+    list["tools"][0].erase("words");
+    spill(on.pack.dir() / "tools/made_files.json", list.dump());
+    auto room = held_file(on, "layouts/engine_room.json");
+    const auto before = room.dump();
+    room["columns"].push_back({{"tiers", {{{"one", "Tide coil"}, {"many", "Tide coils"}}}}});
+    room["board"][0]["empty_about"] = "This socket takes a tide coil.";
+    EXPECT_TRUE(studio::only_room_items_differ(before, room.dump(), false, true, true));
+    EXPECT_FALSE(studio::only_room_items_differ(before, room.dump(), false, true, false));
+    // A file of lists in lists without end stops neither.
+    spill(on.pack.dir() / "content/deep.json", std::string(100000, '[') + std::string(100000, ']'));
+    run(on, "part.add",
+        {{"name", "Tide coil"}, {"words", "Tide coil: new."}, {"sockets", {{"drive", {1}}}}});
+    run(on, "part.remove", {{"part", "tide_coil"}, {"breaks_saves", true}});
 }
 
 TEST(StudioParts, ThePicksNameTheColumnsThatAreLeft) {

@@ -263,7 +263,8 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
             if (only_copied_words_differ(one, path, before, after))
                 continue;
             if (path == engine_room_file &&
-                only_room_items_differ(before, after, one.hold_slots, one.part_columns))
+                only_room_items_differ(before, after, one.hold_slots, one.part_columns,
+                                       one.socket_words))
                 continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "

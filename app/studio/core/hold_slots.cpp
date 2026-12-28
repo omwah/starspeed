@@ -86,7 +86,7 @@ core::result<part_column> part_column_of(const project& pack, const held_game& g
 }
 
 bool only_room_items_differ(std::string_view before, std::string_view after, bool slots,
-                            bool columns) {
+                            bool columns, bool sockets) {
     auto was = parse_json(before), is = parse_json(after);
     if (!was || !is)
         return false;
@@ -102,6 +102,13 @@ bool only_room_items_differ(std::string_view before, std::string_view after, boo
                     for (auto& pick : bay)
                         if (pick.is_object())
                             pick.erase("column");
+    if (sockets)
+        for (auto* const doc : {&*was, &*is})
+            if (doc->contains("board") && doc->at("board").is_array())
+                for (auto& place : doc->at("board"))
+                    if (place.is_object() && place.contains("empty_about") &&
+                        place["empty_about"].is_string())
+                        place["empty_about"] = "";
     for (auto* const doc : {&*was, &*is}) {
         if (slots && doc->contains(at) && doc->at(at).is_array())
             doc->at(at) = json::array();
