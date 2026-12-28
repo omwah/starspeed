@@ -672,6 +672,14 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
                   {"colours": [175], "life": 5, "picture": "x", "disc": false}}}})"),
               "");
     EXPECT_FALSE(soft.fight_effects.look(4, 1, true).disc);
+    hooks::game_data sparks;
+    ASSERT_EQ(read_says(sparks, R"({"dealt": {"bolt": {"hull":
+                  {"colours": [95], "life": 5, "particles": ["hit", "chips"]}}},
+                  "destroyed": [{"life": 9, "particles": ["pieces"]}]})"),
+              "");
+    EXPECT_EQ(sparks.fight_effects.look(0, 0, false).particles,
+              (std::vector<std::string>{"hit", "chips"}));
+    EXPECT_EQ(sparks.fight_effects.destroyed[0].particles, std::vector<std::string>{"pieces"});
     // A window that only flashes names no number or life of marks.
     hooks::game_data flashing;
     ASSERT_EQ(read_says(flashing, R"({"viewport": {"damage_per_mark": 20, "flash_colour": 95,
@@ -684,6 +692,9 @@ TEST(hit_effects, the_pack_file_is_read_and_a_bad_one_refused_by_name) {
         {R"({"mystery": 1})", R"({"dealt": {"club": {}}})",
          R"({"dealt": {"bolt": {"hull": {"life": 5}}}})",
          R"({"dealt": {"bolt": {"hull": {"colours": [300], "life": 5}}}})",
+         R"({"dealt": {"bolt": {"hull": {"colours": [95], "life": 5, "particles": []}}}})",
+         R"({"dealt": {"bolt": {"hull": {"colours": [95], "life": 5, "particles": "hit"}}}})",
+         R"({"destroyed": [{"life": 9, "particles": ["a", "b", "c", "d", "e"]}]})",
          R"({"viewport": {"most_marks": 1}})",
          R"({"viewport": {"damage_per_mark": 20, "most_marks": 1}})",
          R"({"viewport": {"damage_per_mark": 20, "life_frames": 900}})",

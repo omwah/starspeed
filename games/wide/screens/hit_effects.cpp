@@ -122,7 +122,7 @@ int hit_effects::mark_window(const combat::strike& blow) {
 
 void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                              const flight::matrix& camera, const space3d::view_window& window,
-                             bool square_pixels) const {
+                             bool square_pixels, bool in_particles) const {
     if (!has_effects())
         return;
     brush draw(r, window);
@@ -172,7 +172,8 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
         // The sparks: each goes its own way, farther every frame, in colours that dim.
         const int colour =
             look.colours[static_cast<std::size_t>(std::min(n - 1, it.age * n / look.life))];
-        for (int s = 0; s < look.sparks; ++s) {
+        const int sparks = in_particles && !look.particles.empty() ? 0 : look.sparks;
+        for (int s = 0; s < sparks; ++s) {
             const auto& way = ways[(it.seed + static_cast<unsigned>(s) * 5u +
                                     scatter(it.seed, static_cast<unsigned>(s)) % 3u) %
                                    16u];

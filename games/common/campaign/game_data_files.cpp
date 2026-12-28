@@ -958,10 +958,32 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
     into = std::move(made);
 }
 
+/// Reads the kinds of particles an entry of `rules/fight_effects.json` lets off. (Whether the pack
+/// has them is for the pack's checker: a kind it has not gives nothing off.)
+std::vector<std::string> read_particle_names(const json& entry, const std::string& where) {
+    std::vector<std::string> out;
+    if (!entry.contains("particles"))
+        return out;
+    const auto& list = entry.at("particles");
+    const auto refuse = [&where] {
+        throw std::runtime_error(
+            where + ": \"particles\" must be a list of one to four names of kinds of particles in "
+                    "content/particles.json, for example [\"hit_sparks\"]");
+    };
+    if (!list.is_array() || list.empty() || list.size() > 4)
+        refuse();
+    for (const auto& name : list) {
+        if (!name.is_string() || name.get<std::string>().empty())
+            refuse();
+        out.push_back(name.get<std::string>());
+    }
+    return out;
+}
+
 /// Reads one effect (`rules/fight_effects.json`): a flash and the sparks it throws.
 combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     fields_of(entry, where.c_str(), {"colours", "life"},
-              {"size", "sparks", "reach", "picture", "disc"});
+              {"size", "sparks", "reach", "picture", "disc", "particles"});
     combat::hit_look look;
     const auto& list = entry.at("colours");
     if (!list.is_array() || list.empty() || list.size() > 8)
@@ -985,6 +1007,7 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
         if (!look.disc && look.picture.empty())
             throw std::runtime_error(where + ": \"disc\" false needs a \"picture\"");
     }
+    look.particles = read_particle_names(entry, where);
     return look;
 }
 
@@ -992,7 +1015,8 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
 /// `rules/fight_effects.json`).
 combat::burst_look read_burst_look(const json& entry, const std::string& where) {
     fields_of(entry, where.c_str(), {"life"},
-              {"radius_to", "before", "flash", "shell", "pieces", "embers", "sparks", "pops"});
+              {"radius_to", "before", "flash", "shell", "pieces", "embers", "sparks", "pops",
+               "particles"});
     combat::burst_look look;
     look.life = whole(entry.at("life"), "life", 1, 600);
     if (entry.contains("radius_to"))
@@ -1069,6 +1093,7 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
         if (look.flash_colours.empty())
             throw std::runtime_error(where + ": \"pops\" are drawn in the colours of \"flash\"");
     }
+    look.particles = read_particle_names(entry, where);
     return look;
 }
 

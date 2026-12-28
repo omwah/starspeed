@@ -227,6 +227,7 @@ TEST(StudioParticles, WhatCannotBeIsRefusedInWords) {
             "has particles named 'wake' already");
     refused(on, "particle.show", {{"name", "smoke"}}, "It has these: drip, ");
     refused(on, "particle.remove", {{"name", "wisp"}}, "because the room berth");
+    refused(on, "particle.remove", {{"name", "pieces"}}, "rules/fight_effects.json");
 }
 
 TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {

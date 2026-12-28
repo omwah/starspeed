@@ -217,7 +217,9 @@ result change_kind(studio_session& on, const std::string& command, const json& a
         if (done && now.is_object() && !now.contains("burst"))
             for (const auto& script : used.scripts)
                 edit.say(script + " lets off a burst of the particles '" + name +
-                         "', which stops the scene unless they have a 'burst'.");
+                         (script == fight_effects_file
+                              ? "', and shows nothing of it unless they have a 'burst'."
+                              : "', which stops the scene unless they have a 'burst'."));
         const bool air = now.is_object() &&
                          (now.contains("fall") || now.contains("drag") || now.contains("sway"));
         if (air && !used.models.empty())

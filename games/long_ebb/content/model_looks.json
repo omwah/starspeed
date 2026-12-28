@@ -16,13 +16,39 @@
   {"id": "bell_left", "at": [-86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18},
   {"id": "bell_right", "at": [86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18}
 ]}},
- "emitters": {"tug": [
+ "emitters": {
+ "tug": [
   {"id": "specks", "effect": "drive_specks", "at": [0, -490, 26], "facing": [0, -1, 0], "drive": true},
   {"id": "trail_port", "effect": "drive_trail", "at": [-151, -490, 26], "facing": [0, -1, 0], "drive": true},
   {"id": "trail", "effect": "drive_trail", "at": [-50, -490, 26], "facing": [0, -1, 0], "drive": true},
   {"id": "trail_starboard", "effect": "drive_trail", "at": [50, -490, 26], "facing": [0, -1, 0], "drive": true},
-  {"id": "airlock", "effect": "airlock_air", "at": [-212, 200, 24], "facing": [-1, 0, 0], "from_damage": 70}
-]},
+  {"id": "airlock", "effect": "airlock_air", "at": [-212, 200, 24], "facing": [-1, 0, 0], "from_damage": 70},
+  {"id": "tank", "effect": "hull_vapour", "at": [172, -148, 100], "facing": [0.7, 0, 0.7], "from_damage": 35},
+  {"id": "cable", "effect": "cable_sparks", "at": [11, -275, 154], "facing": [0.4, -0.4, 0.8], "from_damage": 55}],
+ "hornet": [
+  {"id": "trail", "effect": "craft_trail", "at": [0, -60, -1], "facing": [0, -1, 0], "drive": true},
+  {"id": "cable", "effect": "cable_sparks", "at": [3, 0, 18], "facing": [0.3, 0, 1], "from_damage": 45}],
+ "hornet_flown": [
+  {"id": "trail", "effect": "craft_trail", "at": [0, -60, -1], "facing": [0, -1, 0], "drive": true},
+  {"id": "cable", "effect": "cable_sparks", "at": [3, 0, 18], "facing": [0.3, 0, 1], "from_damage": 45}],
+ "maul": [{"id": "trail", "effect": "craft_trail", "at": [0, -78, 0], "facing": [0, -1, 0], "drive": true}],
+ "gnat": [{"id": "trail", "effect": "craft_trail", "at": [0, -32, 0], "facing": [0, -1, 0], "drive": true}],
+ "missile": [{"id": "trail", "effect": "craft_trail", "at": [0, -32, 0], "facing": [0, -1, 0], "drive": true}],
+ "kite": [
+  {"id": "trail", "effect": "kite_trail", "at": [0, -780, -90], "facing": [0, -1, 0], "drive": true},
+  {"id": "belly", "effect": "hull_vapour", "at": [0, -41, -68], "facing": [0.4, 0, -0.9], "from_damage": 35},
+  {"id": "wing", "effect": "cable_sparks", "at": [444, -101, 36], "facing": [0.2, -0.2, 1], "from_damage": 60}],
+ "hammer": [
+  {"id": "bell_port", "effect": "hammer_embers", "at": [-180, -1745, -4], "facing": [0, -1, 0], "drive": true},
+  {"id": "bell", "effect": "hammer_embers", "at": [0, -1745, -4], "facing": [0, -1, 0], "drive": true},
+  {"id": "bell_starboard", "effect": "hammer_embers", "at": [180, -1745, -4], "facing": [0, -1, 0], "drive": true},
+  {"id": "shaft", "effect": "hull_smoulder", "at": [281, -224, 54], "facing": [0.7, -0.7, 0], "from_damage": 30},
+  {"id": "furnace", "effect": "hull_smoulder", "at": [54, -1164, 227], "facing": [0.4, -0.2, 0.9], "from_damage": 55},
+  {"id": "head", "effect": "cable_sparks", "at": [-567, 549, 145], "facing": [-0.5, 0, 0.8], "from_damage": 70}],
+ "skiff": [
+  {"id": "mist", "effect": "skiff_mist", "at": [0, -300, -20], "facing": [0, -1, 0], "drive": true},
+  {"id": "hull", "effect": "hull_vapour", "at": [-194, -52, -42], "facing": [-0.6, 0, -0.8], "from_damage": 40},
+  {"id": "mast", "effect": "cable_sparks", "at": [118, -109, 2], "facing": [0.9, 0.3, 0.2], "from_damage": 65}]},
  "parts": {
   "tug": {
     "all": {"texture": "steel", "size": 6, "strength": 22},

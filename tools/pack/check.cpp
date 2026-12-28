@@ -169,6 +169,7 @@ public:
             check_lighting_format();
             check_own_light();
             check_model_looks();
+            check_fight_particles();
             check_textures();
             check_even_light_format();
             check_cues();
@@ -1664,6 +1665,52 @@ private:
                                     "room. Space has no air, so they do nothing here. Use a kind "
                                     "without them for a model.");
             }
+    }
+
+    /// Each kind of particles the blows and blasts of `rules/fight_effects.json` let off is one the
+    /// pack has, with a burst; and the pack asks for the lighting they are drawn with (a warning).
+    void check_fight_particles() {
+        const std::string file(games::common::fight_effects_file);
+        const std::string kinds_file(games::supply::particles_path);
+        const auto& effects = game_->data().fight_effects;
+        const auto kinds = particle_kinds();
+        if (!kinds)
+            return;
+        std::string known;
+        for (const auto& [name, one] : *kinds)
+            if (one.burst > 0)
+                known += (known.empty() ? "" : ", ") + name;
+        bool any = false;
+        const auto judge = [&](const std::string& place, const std::vector<std::string>& names) {
+            for (const auto& name : names) {
+                any = true;
+                const auto kind = kinds->find(name);
+                if (kind != kinds->end() && kind->second.burst > 0)
+                    continue;
+                add(file, place + ".particles",
+                    (kind == kinds->end()
+                         ? kinds_file + " has no kind of particles '" + name + "'."
+                         : "the kind of particles '" + name + "' has no 'burst' in " + kinds_file +
+                               ", so a blow or a blast lets none of it off.") +
+                        (known.empty() ? " Add one there with a 'burst', for example 12."
+                                       : " The kinds that come in a burst are: " + known + "."));
+            }
+        };
+        static constexpr std::array<const char*, 5> weapons{"bolt", "missile", "ram", "beam",
+                                                            "ray"};
+        static constexpr std::array<const char*, 3> results{"hull", "shield", "turned"};
+        for (const bool ours : {false, true})
+            for (std::size_t w = 0; w < weapons.size(); ++w)
+                for (std::size_t r = 0; r < results.size(); ++r)
+                    judge(std::string(ours ? "taken" : "dealt") + "." + weapons[w] + "." +
+                              results[r],
+                          effects.look(static_cast<int>(w), static_cast<int>(r), ours).particles);
+        for (std::size_t k = 0; k < effects.destroyed.size(); ++k)
+            judge("destroyed[" + std::to_string(k) + "]", effects.destroyed[k].particles);
+        if (any && !files_.exists(std::string(games::supply::lighting_path)))
+            add_warning(file, "particles",
+                        "The pack has no " + std::string(games::supply::lighting_path) +
+                            ", so no particles are drawn. Add the file: {} is enough.");
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with

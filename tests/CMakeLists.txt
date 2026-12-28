@@ -170,6 +170,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sur
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_mouse_test.cpp) # the mouse steering its fights under the quick controls: finely, a pixel never lost, the same at the same ticks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_drawn_turn_test.cpp) # the ships of its fights drawn between the ticks turned as they are where they are drawn, the shield's boxes kept
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flight_lights_test.cpp) # how its flight is lit: the sun and the lamps, shots and blasts, the same fight at every choice
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flight_particles_test.cpp) # the particles of its flight: trails, leaks, bursts, the same fight at every choice
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_sockets_test.cpp) # a kind of part for each socket, saves from before, and the tug at its best speed
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_added_part_test.cpp) # a part and goods added to it without pictures: shown, fitted, knocked out and saved
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gunner_test.cpp) # the Gunner that works the turret by itself, the hornet left behind and the Warden's gift

@@ -17,7 +17,7 @@ target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present
 # blows' and bursts' effects.
 add_library(starspeed_game_wide_view STATIC screens/wide_combat_screen.cpp screens/combat_screen_wide.cpp screens/wide_marks.cpp screens/wide_fight_parts_maker.cpp screens/fight_view_wide.cpp screens/real_turns.cpp screens/cinematic_camera.cpp screens/free_camera.cpp screens/film_camera.cpp screens/free_input.cpp screens/photo.cpp screens/smoothed_places.cpp screens/port_readout.cpp
     screens/render_clock.cpp screens/view_banner.cpp screens/wide_view_painter.cpp screens/outside_view.cpp
-  screens/scenery_sun.cpp screens/scenery_models.cpp screens/view_lights.cpp screens/system_look.cpp screens/hit_effects.cpp screens/burst_effects.cpp screens/drive_burn.cpp screens/blow_art.cpp)
+  screens/scenery_sun.cpp screens/scenery_models.cpp screens/view_lights.cpp screens/flight_particles.cpp screens/system_look.cpp screens/hit_effects.cpp screens/burst_effects.cpp screens/drive_burn.cpp screens/blow_art.cpp)
 add_library(starspeed::game_wide_view ALIAS starspeed_game_wide_view)
 target_include_directories(starspeed_game_wide_view PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens starspeed::game_combat_screen starspeed::game_combat_wide)

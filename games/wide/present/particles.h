@@ -65,8 +65,13 @@ public:
     /// once), or was not told of for long, begins anew, and what it gave off before flies on: as if it had been running all along where it is now, or, near where it was last
     /// told of, as if since then alone. One not told of for a while that is still near (its body
     /// was hidden) goes on, having given nothing off meanwhile.
+    /// `body` is a number for the body it is on, for `at` to leave out (-1: none).
     void note(std::string_view name, const std::string& effect, std::int64_t tick,
-              const moment& now, bool jumped = false);
+              const moment& now, bool jumped = false, int body = -1);
+    /// The same for an emitter whose body has only now come to be: it gave nothing off before
+    /// `tick`, and what another of the name gave off before flies on.
+    void begin(std::string_view name, const std::string& effect, std::int64_t tick,
+               const moment& now, int body = -1);
     /// A burst of the kind `effect` at `tick`, from `from` and with the velocity `going` (units a
     /// second), `from.level` per cent of what the effect gives.
     void burst(const std::string& effect, std::int64_t tick, const moment& from, const vec& going);
@@ -75,9 +80,10 @@ public:
 
     /// The particles in flight at the moment `now` (in ticks, which may be between two), as seen
     /// from `eye`: `density` times as many as the effects say (at most 4), and about `most` of
-    /// them at the most.
+    /// them at the most. What the emitters on the body `without` gave off is left out (-1: none
+    /// is), as of a body looked out of.
     std::vector<view_particle> at(double now, const vec& eye, double density,
-                                  int most = most_worked_out) const;
+                                  int most = most_worked_out, int without = -1) const;
 
     /// The runs of emitters kept (each from where one began anew).
     std::size_t kept() const { return tracks_.size(); }
@@ -92,6 +98,7 @@ private:
         /// It gives nothing off before this tick: another run of the emitter did.
         std::int64_t since = 0;
         float strongest = 0; ///< the highest level it has had
+        int body = -1;       ///< the body it is on, as it was told
         std::deque<moment> moments;
         std::int64_t last() const { return first + static_cast<std::int64_t>(moments.size()) - 1; }
     };
@@ -102,6 +109,8 @@ private:
         moment from;
         vec going{};
     };
+    void begin_track(std::uint32_t number, const supply::particle_effect& effect, std::int64_t tick,
+                     const moment& now, std::int64_t since, int body);
     void steady_at(const track& t, double now, const vec& eye, double density,
                    std::vector<view_particle>& out) const;
 

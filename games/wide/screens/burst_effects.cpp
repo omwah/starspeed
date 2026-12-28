@@ -144,7 +144,8 @@ void burst_effects::step(const std::vector<blast>& blasts) {
 
 void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                          const flight::matrix& camera, const space3d::view_window& window,
-                         bool square_pixels, const std::array<std::int32_t, 9>* body_axes) const {
+                         bool square_pixels, const std::array<std::int32_t, 9>* body_axes,
+                         bool in_particles) const {
     if (!effects_ || !effects_->given || items_.empty())
         return;
     brush draw(r, window);
@@ -188,6 +189,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
     };
     for (const auto& it : items_) {
         const auto& look = effects_->destroyed[it.look];
+        const bool drawn_out = !in_particles || look.particles.empty(); ///< its dots and lines
         std::array<std::int64_t, 3> where = it.where;
         if (body_axes) {
             const auto world = combat::wide::rotate(*body_axes, {where[0], where[1], where[2]});
@@ -244,7 +246,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         }
 
         // The shell of gas, behind the rest: strokes round a ring, fewer every frame.
-        if (t < look.shell_frames && look.shell_dots > 0 && !look.shell_colours.empty()) {
+        if (drawn_out && t < look.shell_frames && look.shell_dots > 0 && !look.shell_colours.empty()) {
             const int ring = pixels(part(look.shell_start + look.shell_speed * (t + 1)), mid.ahead);
             const int gone = 256 * t / look.shell_frames;
             const int dash = std::clamp(ring / 16, 0, 5);
@@ -274,7 +276,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         }
 
         // The sparks: streaks along their flight, cooling.
-        if (!look.spark_colours.empty())
+        if (drawn_out && !look.spark_colours.empty())
             for (int i = 0; i < look.spark_count; ++i) {
                 const unsigned h = scatter(it.seed + 0x9E37u, static_cast<unsigned>(i));
                 const int life = std::max(2, look.spark_frames *
@@ -322,6 +324,8 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                 const blow_art::strip* const strip = strip_of(h);
                 if (size < 4 || !strip) {
                     // (Too small for its picture: a dot or two, and the last frames one in two.)
+                    if (!drawn_out)
+                        continue;
                     if (left <= 2 && ((i + t) & 1) != 0)
                         continue;
                     const int colour = dot_colour();

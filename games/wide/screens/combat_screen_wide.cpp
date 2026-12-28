@@ -76,6 +76,7 @@ void wide_combat_screen::bind_view() {
             return view_lights_.reaching(*sim_->wide(), item);
         };
     wide_view_.set_assets(std::move(view));
+    particles_.set_lighting(assets_.lighting);
 }
 
 flight_lights::source wide_combat_screen::lights_source() const {
@@ -382,6 +383,11 @@ void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int
                        present::model_painter& painter) {
             view_lights_.draw_beads(item, drawn, painter);
         };
+    scene_view_.particles.clear();
+    if (target.layer && particles_on()) {
+        scene_view_.particles = particles_seen(eye);
+        scene_view_.most_particles = most_particles(view_lights_.level());
+    }
     wide_view_.draw_objects(
         *sim_->wide(), eye, scene_view_, target,
         {view.wide_seen, view.beams, view.ray ? &*view.ray : nullptr, view.glare}, window, back,

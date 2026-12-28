@@ -13,6 +13,7 @@
 namespace starspeed::studio {
 
 inline constexpr const char* particles_file = "content/particles.json";
+inline constexpr const char* fight_effects_file = "rules/fight_effects.json";
 
 /// The emitters one model and one room may have.
 inline constexpr std::size_t emitters_a_model = 32, emitters_a_room = 64;
@@ -24,7 +25,7 @@ core::result<games::supply::particle_effects> particles_of(const project& pack);
 struct particle_users {
     std::vector<std::string> models;  ///< the models with an emitter of it, as the looks have them
     std::vector<std::string> rooms;   ///< the rooms with one
-    std::vector<std::string> scripts; ///< the scripts that let off a burst of it
+    std::vector<std::string> scripts; ///< the scripts, and the fights' effects, that let off a burst
     bool emitted() const { return !models.empty() || !rooms.empty(); }
     bool none() const { return !emitted() && scripts.empty(); }
 };

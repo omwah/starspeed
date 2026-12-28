@@ -352,3 +352,20 @@ TEST(particles, a_models_emitters_are_read_and_what_is_wrong_is_refused) {
             std::string::npos)
             << refused;
 }
+
+TEST(particles, one_whose_body_has_just_come_gave_nothing_off_before) {
+    const auto all = kinds();
+    particle_sources running(all, 13), made(all, 13);
+    for (std::int64_t t = 0; t < 3; ++t) {
+        running.note("a", "puffs", t, {{0, 0, 0}, {0, -1, 0}, 100}, false, 4);
+        if (t == 0)
+            made.begin("a", "puffs", t, {{0, 0, 0}, {0, -1, 0}, 100}, 4);
+        else
+            made.note("a", "puffs", t, {{0, 0, 0}, {0, -1, 0}, 100}, false, 4);
+    }
+    const auto before = running.at(2, {}, 2).size(), after = made.at(2, {}, 2).size();
+    EXPECT_GT(after, 0u);
+    EXPECT_GT(before, 3 * after);
+    EXPECT_TRUE(running.at(2, {}, 2, 1000, 4).empty()) << "left out with its body";
+    EXPECT_EQ(running.at(2, {}, 2, 1000, 5).size(), before);
+}

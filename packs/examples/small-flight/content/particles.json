@@ -8,5 +8,9 @@
   "wisp": {"shape": "puff", "colours": [[190, 200, 212]], "size": [1.5, 12], "life": 2.4, "speed": [24, 40],
            "spread": 12, "rate": 8, "fall": -10, "drag": 0.8, "sway": 3, "fade": [10, 80], "strength": 14},
   "drip": {"shape": "streak", "colours": [[150, 190, 220]], "size": [0.6, 0.6], "length": 6, "life": 0.8,
-           "rate": 0.4, "fall": 740, "fade": [0, 0], "strength": 70}
+           "rate": 0.4, "fall": 740, "fade": [0, 0], "strength": 70},
+  "leak_sparks": {"shape": "streak", "colours": [[236, 246, 255], [255, 206, 120]], "size": [0.8, 0.5], "length": 10,
+                  "life": 0.4, "speed": [80, 240], "spread": 40, "rate": 24, "gusts": 3},
+  "pieces": {"shape": "dot", "colours": [[200, 130, 90], [110, 108, 116]], "size": [2.5, 2.5], "life": 1.8,
+             "speed": [40, 240], "spread": 180, "burst": 10, "fade": [0, 40]}
 }

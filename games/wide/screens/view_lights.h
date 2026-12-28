@@ -30,6 +30,14 @@ namespace starspeed::games::screens {
 settings::lights_choice lights_level(bool asked, const settings::lights_choice* chosen,
                                      const present::presentation* drawing);
 
+/// The most particles in a picture lit at `level` (not off).
+constexpr int most_particles(settings::lights_choice level) {
+    return level == settings::lights_choice::high ? 4000 : 1000;
+}
+/// How many times the particles a pack's kinds give a picture lit at `level` has: High has twice as
+/// many as Medium, and the pack turns all of them up or down.
+double particle_density(const supply::pack_lighting& lighting, settings::lights_choice level);
+
 /// Gives `view` its lamps and how it is lit by them and by what shines, at `level` (not off).
 void light_view(present::view3d& view, const supply::pack_lighting& lighting,
                 settings::lights_choice level, std::vector<render::lamp> lamps);
@@ -132,6 +140,8 @@ public:
     };
     void set_source(source from);
     settings::lights_choice level() const;
+    /// The emitters of the model numbered `model` (null: it has none).
+    const std::vector<supply::model_emitter>* emitters_of(std::uint16_t model) const;
 
     /// What a picture is lit with besides the bodies' own lamps.
     struct moment {
@@ -155,6 +165,7 @@ private:
     /// What the pack says of a model, by its number.
     struct model_look {
         const std::vector<supply::model_light>* lamps = nullptr;
+        const std::vector<supply::model_emitter>* emitters = nullptr;
         bool own_light = false;
     };
     const model_look& look_of(std::uint16_t model) const;

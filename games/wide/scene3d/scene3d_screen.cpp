@@ -1437,28 +1437,17 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     return lamps.take();
 }
 
-namespace {
-
-/// The most particles in a picture at `level`.
-int most_particles(settings::lights_choice level) {
-    return level == settings::lights_choice::high ? 4000 : 1000;
-}
-
-} // namespace
-
 std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int32_t part) const {
     const auto level = lighting_level();
     if (!emitters_ || level == settings::lights_choice::off)
         return {};
     const auto& scene = *assets_.scene;
-    // (High has twice as many as Medium.)
-    const double density =
-        assets_.lighting->particles / 100.0 * (level == settings::lights_choice::high ? 2 : 1);
+    const double density = screens::particle_density(*assets_.lighting, level);
     double now = static_cast<double>(scene.shown_tick() + (photo_ ? photo_->stepped : 0));
     if (between_on_ && !photo_ && part >= 0 && part < 65536)
         now += part / 65536.0 - 1;
     return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density,
-                         2 * most_particles(level));
+                         2 * screens::most_particles(level));
 }
 
 present::lamp_levels screen::lamp_levels_of(int slot) const {
@@ -1714,7 +1703,7 @@ void screen::draw(ui::screen_context& ctx) {
             screens::light_view(view3d, *assets_.lighting, lit_at,
                                 lamps_of_scene(from, r.palette()));
             view3d.particles = particles_of_scene(from, ctx.sub_tick);
-            view3d.most_particles = most_particles(lit_at);
+            view3d.most_particles = screens::most_particles(lit_at);
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {

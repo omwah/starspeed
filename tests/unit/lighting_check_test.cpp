@@ -55,7 +55,7 @@ TEST(lighting_check, an_emitter_is_on_a_model_and_gives_off_a_kind_the_pack_has)
     EXPECT_TRUE(has(told("frigate", "vapour"), "'frigate' is not the name of a model"));
     EXPECT_TRUE(has(told("courier", "fog"),
                     "'courier': the emitter 'valve': content/particles.json has no kind of "
-                    "particles 'fog'. The kinds an emitter can give off are: drip, vapour, wake, "
+                    "particles 'fog'. The kinds an emitter can give off are: drip, leak_sparks, vapour, wake, "
                     "wisp."));
     EXPECT_TRUE(has(told("courier", "sparks"), "the kind of particles 'sparks' has no 'rate' in "
                                                "content/particles.json"));
@@ -131,4 +131,24 @@ TEST(lighting_check, a_scenes_own_strengths_need_the_packs_lighting) {
     EXPECT_TRUE(has(told(R"({"sun_from": [0, 0, 0]})"), "not all zero"));
     fs::remove(pack / "content/lighting.json");
     EXPECT_TRUE(has(told(R"({"shade": 140})"), "the pack does not ask for lighting"));
+}
+
+TEST(lighting_check, a_blow_lets_off_kinds_of_particles_the_pack_has_in_a_burst) {
+    const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "blows";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", pack,
+             fs::copy_options::recursive);
+    const auto told = [&](const std::string& kind) {
+        std::ofstream(pack / "rules/fight_effects.json", std::ios::binary)
+            << R"({"dealt": {"bolt": {"hull": {"colours": [95], "life": 5, "particles": [")" +
+                   kind + R"("]}}}})";
+        return check_pack(pack);
+    };
+    EXPECT_FALSE(has(told("sparks"), "fight_effects.json"));
+    EXPECT_TRUE(has(told("fog"), "content/particles.json has no kind of particles 'fog'. The kinds "
+                                 "that come in a burst are: pieces, sparks."));
+    EXPECT_TRUE(has(told("wake"), "the kind of particles 'wake' has no 'burst' in "
+                                  "content/particles.json, so a blow or a blast lets none of it "
+                                  "off."));
 }

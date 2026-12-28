@@ -328,6 +328,20 @@ void wide_combat_screen::death_bursts_step() {
             cues_.push_back(explosion_sound);
     }
     death_burst_.step(blasts);
+    if (!particles_on())
+        return;
+    // (Laid out about the wreck, or before the eye, whose picture the bursts are drawn in.)
+    const auto& world = wide->world_ref();
+    const bool outside = outside_now();
+    const auto from = outside ? world.bodies[0].at : world.view_eye_at(0);
+    const auto facing = outside ? world.bodies[0].facing : world.view_facing(0);
+    for (const auto& it : death_burst_.items()) {
+        if (it.age != 0)
+            continue;
+        const auto way = combat::wide::rotate(facing, {it.where[0], it.where[1], it.where[2]});
+        particles_.blast(assets_.effects->destroyed[it.look],
+                         {from.x + way.x, from.y + way.y, from.z + way.z}, {}, particle_frame());
+    }
 }
 
 void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_window& window) const {
@@ -335,7 +349,7 @@ void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_win
         return;
     // (The bursts are placed before the eye, whichever way it looks.)
     death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
-                      assets_.layout.square_models);
+                      assets_.layout.square_models, nullptr, particles_on());
 }
 
 bool wide_combat_screen::film_possible() const {
@@ -389,6 +403,8 @@ void wide_combat_screen::draw_view(screen_context& ctx) {
     // made.)
     const auto when = flown_view_place(ctx);
     const bool on_clock = when.has_value();
+    particles_at_ = on_clock ? static_cast<double>(when->from) + when->part / 65536.0
+                             : static_cast<double>(particle_frame());
     std::optional<smoothed_places::scope> on_the_clock;
     if (on_clock) {
         on_the_clock.emplace(sim_->wide()->world_ref(), smoothed_, *when, true);
@@ -528,6 +544,79 @@ void wide_combat_screen::note_frame_ran() {
     // (The frame the world now stands at, on the render clock.)
     if (sim_->wide())
         outside_clock_.frame_ran(smoothed_.frames(), outside_tick_);
+    note_particles();
+}
+
+std::int64_t wide_combat_screen::particle_frame() const {
+    return smoothed_.frames() + std::max(0, dying_) + photo_frames_;
+}
+
+bool wide_combat_screen::particles_on() const {
+    const auto* const drawing = assets_.player.presentation;
+    return particles_.has_kinds() && assets_.lighting->particles > 0 && sim_->wide() && drawing &&
+           drawing->draws_meshes() && view_lights_.level() != settings::lights_choice::off;
+}
+
+void wide_combat_screen::note_particles() {
+    if (!particles_on()) {
+        // (Switched on again, a steady emitter begins as if it had been running.)
+        particles_.clear();
+        return;
+    }
+    const auto* const ship = std::as_const(*ship_).declared();
+    const int damage = ship && ship->layout && ship->layout->hull
+                           ? std::clamp(combat::ship_shape::full_hull - ship->hull, 0, 100)
+                           : 0;
+    particles_.note(sim_->wide()->world_ref(), particle_frame(), damage,
+                    [this](std::uint16_t model) { return view_lights_.emitters_of(model); });
+}
+
+std::vector<burst_effects::blast> wide_combat_screen::blasts_now() const {
+    const auto& world = sim_->wide()->world_ref();
+    std::vector<burst_effects::blast> blasts;
+    for (int i = 0; i < world.count; ++i) {
+        const auto& b = world.bodies[static_cast<std::size_t>(i)];
+        if (b.state() != 0x8000)
+            continue;
+        const auto v = world.velocity_of(b);
+        blasts.push_back({i, b.timer, {b.at.x, b.at.y, b.at.z}, {v.x, v.y, v.z}, b.radius});
+    }
+    return blasts;
+}
+
+void wide_combat_screen::bursts_of_blasts(const burst_effects& shown) {
+    if (particles_on() && assets_.effects)
+        particles_.blasts(*assets_.effects, shown, particle_frame());
+}
+
+void wide_combat_screen::burst_of_blow(const combat::strike& blow) {
+    if (!particles_on())
+        return;
+    const auto& look = assets_.effects->look(static_cast<int>(blow.how),
+                                             static_cast<int>(blow.what), blow.ours);
+    if (look.particles.empty())
+        return;
+    const auto& world = sim_->wide()->world_ref();
+    const auto model = world.bodies[static_cast<std::size_t>(blow.victim)].model;
+    std::optional<combat::hit_box> box;
+    if (assets_.boxes && blow.box >= 0) {
+        const auto boxes =
+            assets_.boxes->boxes_for(model, wide_view_.assets().box_species_of(model));
+        if (static_cast<std::size_t>(blow.box) < boxes.size())
+            box = boxes[static_cast<std::size_t>(blow.box)];
+    }
+    particles_.blow(look.particles, blow, world, box, particle_frame());
+}
+
+std::vector<present::view_particle> wide_combat_screen::particles_seen(int eye) const {
+    // (Coming out of the drive everything is drawn farther on than it is.)
+    if (!particles_on() || held_back() != 0)
+        return {};
+    const auto& wide = *sim_->wide();
+    const auto level = view_lights_.level();
+    return particles_.at(particles_at_, wide.world_ref().view_eye_at(eye),
+                         particle_density(*assets_.lighting, level), 2 * most_particles(level),
+                         wide.eye_is_free(eye) ? -1 : eye < 2 ? 0 : eye);
 }
 
 bool wide_combat_screen::world_on_clock() const {
@@ -875,15 +964,8 @@ void wide_combat_screen::show_strikes() {
     // The blasts of the frame, for the bursts the pack's effects show in their place (they are
     // only read: where each is, how it moves and how large its body was).
     if (assets_.effects && assets_.effects->given && !assets_.effects->destroyed.empty()) {
-        std::vector<burst_effects::blast> blasts;
-        for (int i = 0; i < world.count; ++i) {
-            const auto& b = world.bodies[static_cast<std::size_t>(i)];
-            if (b.state() != 0x8000)
-                continue;
-            const auto v = world.velocity_of(b);
-            blasts.push_back({i, b.timer, {b.at.x, b.at.y, b.at.z}, {v.x, v.y, v.z}, b.radius});
-        }
-        burst_view_.step(blasts);
+        burst_view_.step(blasts_now());
+        bursts_of_blasts(burst_view_);
     }
     const bool shows = hit_effects_shown();
     if (!shows)
@@ -909,6 +991,7 @@ void wide_combat_screen::show_strikes() {
         in_view.direction = felt_in_view(blow.direction);
         if (shows) {
             blow_view_.add(blow, {victim.at.x, victim.at.y, victim.at.z});
+            burst_of_blow(blow);
             if (sim_->viewpoint() == 0)
                 blow_view_.mark_window(in_view);
         }
@@ -951,7 +1034,9 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // (A destroyed body's burst is how the fight shows its end, not a blow's mark: the player's
     // switch does not take it away.)
     const bool square = assets_.layout.square_models;
-    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
+    const bool in_particles = particles_on();
+    burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square, nullptr,
+                     in_particles);
     if (!hit_effects_shown())
         return;
     // (In a view from outside the bodies are drawn between the frames, a frame late: a mark follows
@@ -968,7 +1053,8 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
                 it.where = {b.at.x + it.offset[0], b.at.y + it.offset[1], b.at.z + it.offset[2]};
         }
     }
-    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square);
+    blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square,
+                          in_particles);
     if (follows) {
         std::size_t k = 0;
         for (auto& it : blow_view_.items())
@@ -1291,6 +1377,10 @@ void wide_combat_screen::leave_photo() {
     // (The moment as it was paused: the copy that was run on is thrown away.)
     if (photo_held_)
         sim_ = std::move(photo_held_);
+    if (photo_particles_held_)
+        particles_ = std::move(*photo_particles_held_);
+    photo_particles_held_.reset();
+    photo_frames_ = 0;
     photo_ = false;
     view_banner_.hide();
     if (photo_eye_before_)
@@ -1310,6 +1400,8 @@ void wide_combat_screen::step_photo_time() {
         photo_held_ = std::move(sim_);
         sim_ = photo_held_->clone();
         sim_->wide()->world_ref().env().rng = &photo_chance_;
+        photo_particles_held_ = particles_;
+        photo_bursts_ = burst_view_;
     }
     combat::frame_input in;
     in.shield_front = ship_->shield_front();
@@ -1321,8 +1413,19 @@ void wide_combat_screen::step_photo_time() {
     // (The copy's ships do not think: a species' own thinking may be a script's, whose memory and
     // random numbers are the real fight's, and the copy must leave no mark on them. So the ships
     // coast on as they were going, and what is in flight flies on.)
+    sim_->clear_strikes();
     sim_->step(in, nullptr);
     view_from_copy_ = true;
+    // (The particles fly on with it, and a blow or a blast in it lets off its own.)
+    ++photo_frames_;
+    if (assets_.effects && assets_.effects->given && !assets_.effects->destroyed.empty()) {
+        photo_bursts_.step(blasts_now());
+        bursts_of_blasts(photo_bursts_);
+    }
+    if (hit_effects_shown())
+        for (const auto& blow : sim_->strikes())
+            burst_of_blow(blow);
+    note_particles();
 }
 
 std::optional<ui::screen_action> wide_combat_screen::hold_for_photo(screen_context& ctx) {
@@ -1665,8 +1768,12 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const std::int32_t part = photo_ ? std::int32_t{render_clock::one} : picture_part(ctx);
     // (Photo mode's moment stands: the bodies are drawn where they are.)
     std::optional<smoothed_places::scope> drawn;
+    const auto when = outside_place(part);
     if (!photo_)
-        drawn.emplace(sim_->wide()->world_ref(), smoothed_, outside_place(part));
+        drawn.emplace(sim_->wide()->world_ref(), smoothed_, when);
+    particles_at_ = photo_ || dying_ >= 0
+                        ? static_cast<double>(particle_frame())
+                        : static_cast<double>(when.from) + when.part / 65536.0;
     // (Between the ticks what is seen keeps its parts of a unit, and the dust is seen from where
     // the camera is drawn.)
     const drawing_flag between(drawing_between_, part < render_clock::one);
@@ -1746,7 +1853,7 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
         const auto& body = world.bodies[static_cast<std::size_t>(viewer)];
         death_burst_.draw(r, {eye.x - body.at.x, eye.y - body.at.y, eye.z - body.at.z},
                           sim_->wide()->view_projection(viewer), whole,
-                          assets_.layout.square_models, &body.facing);
+                          assets_.layout.square_models, &body.facing, particles_on());
     }
     // What is drawn over the picture: the docking readout where the ship nears a port, and the
     // name of the view that has come up.

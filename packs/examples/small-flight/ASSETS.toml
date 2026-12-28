@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "96efd191b42728a73442408b673428ec05796ff03c8d5adc66bb5b5eb5e482ce"
+sha256 = "6eab26b434eb214cf4c689e1e1804b0ae2a3d78467cc8c6bc3affb6978b9003e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -63,13 +63,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "7651ff790e786a52b043d4b8d432b0cf5309c34ab29a35d7655758962d74eb00"
+sha256 = "7d83208959ab673a2186294fb4f8ba5d077a9a3e83b2c8914db550c501d7074c"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "d29a49ee2ee778f380ad92e7c70cab4f1008e963e805e7dfc8162f1775ea1840"
+sha256 = "7cd5e2c61553593cd94b92f62df963aec03a1acd52bb74af12a09b745aad9567"
 licence = "CC0-1.0"
 
 [[file]]
@@ -406,6 +406,12 @@ sha256 = "4cf85447b257dd14fcf1bc66a5f4a068086cea0e40da5d7413bd156e12d16c16"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/fight_effects.json"
+generator = "hand-written"
+sha256 = "0e5df1a6a82d5739696a81215d28b4e5038c299acfde2015769334d7c60b2e07"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
 sha256 = "2607dc51a08d1a3333a5026cb7c1b221b283eef3411fe66f9de485c556d10e53"
@@ -414,7 +420,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "9fc43a9c4d9a240b44e469f48d7ff8752917d8e0cf8be7ce2bfb6ec5136bd66e"
+sha256 = "69c30d21ee39a6d68378494d27c5a84137f50c57a29fef393ca21544692bf3d5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -466,15 +472,15 @@ sha256 = "2b5a2689a3ddf4bc0e87511ca43eb3dcde1d87b35a8536477f71825295ca66d6"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scripts/depot.lua"
-generator = "hand-written"
-sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
-licence = "CC0-1.0"
-
-[[file]]
 path = "scripts/behaviours/close_and_hold.lua"
 generator = "hand-written"
 sha256 = "347b202ab18170ce3bb35a2e19b6e0328f4d10f36427882d15a78166736b8e21"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/depot.lua"
+generator = "hand-written"
+sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
 licence = "CC0-1.0"
 
 [[file]]

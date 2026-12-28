@@ -65,11 +65,13 @@ public:
     /// what is already drawn. `square_pixels` as for `flight::project_point`. The bursts are laid
     /// out in the axes of the eye (right, ahead, up); `body_axes`, if given, is the rotation (as
     /// `combat::wide::mat`) that turns them into the world's, for a view from outside the body
-    /// they are laid out about.
+    /// they are laid out about. With `in_particles` the picture has particles, and a look that
+    /// names some (`burst_look::particles`) has them in place of its dots and lines: its flashes
+    /// and the pictures of its pieces are drawn alone.
     void draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
               const flight::matrix& camera, const space3d::view_window& window,
-              bool square_pixels = false,
-              const std::array<std::int32_t, 9>* body_axes = nullptr) const;
+              bool square_pixels = false, const std::array<std::int32_t, 9>* body_axes = nullptr,
+              bool in_particles = false) const;
 
 private:
     std::shared_ptr<const combat::fight_effects> effects_;

@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 namespace starspeed::studio {
@@ -39,6 +41,20 @@ core::result<std::map<std::string, particle_users>> users_of_particles(const pro
     for (const auto& [model, emitters] : looks->emitters)
         for (const auto& one : emitters)
             once(out[one.effect].models, model);
+    // (What the blows and blasts of a fight let off. A file of a wrong form is told of where the
+    // pack is read.)
+    if (const auto text = pack.read(fight_effects_file); text && *text) {
+        const auto names = [&](const auto& self, const nlohmann::json& at) -> void {
+            if (at.is_object() && at.contains("particles") && at["particles"].is_array())
+                for (const auto& name : at["particles"])
+                    if (name.is_string())
+                        once(out[name.get<std::string>()].scripts, fight_effects_file);
+            if (at.is_structured())
+                for (const auto& inner : at)
+                    self(self, inner);
+        };
+        names(names, nlohmann::json::parse(**text, nullptr, false));
+    }
     constexpr std::string_view folder = "rooms/", ending = ".json";
     for (const auto& path : pack.files()) {
         const bool room = path.starts_with(folder) && path.ends_with(ending);
