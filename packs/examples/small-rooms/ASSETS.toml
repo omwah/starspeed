@@ -17,7 +17,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "0d8e654094b75c9030ee386812484437b90e8be51380c0d2e28a43e3ba27311a"
+sha256 = "34d7645409802bf7ce1b20f8a9fcd7e6874ad3d7b3ea0827aa9938088f1b85ca"
 licence = "CC0-1.0"
 
 [[file]]
@@ -84,7 +84,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "a8d8c4bd4cb9631ee3e9105eb54eb348e04c2e012039c37ae9cdc81a4ce7017c"
+sha256 = "7562a9e36f23763f5436870ef3ee84f8defe42bf01cd40993a40f4a5930a1a5f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -232,7 +232,7 @@ path = "rooms/chandlery.json"
 generator = "starspeed-pack room import"
 command = "starspeed-pack room import rooms/chandlery.tmj"
 inputs = ["rooms/chandlery.tmj"]
-sha256 = "eb7ed0fde6439b568d1ad18a54b683a22a851c41df0aa5c8ef67e242437d1047"
+sha256 = "9399bd2fe8e675e6f6904d5dac73d78eb496bb8bd4991891dd098a0bea9aecc7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -240,7 +240,7 @@ path = "rooms/chandlery.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
 inputs = ["tools/pieces.json"]
-sha256 = "0086b07186b0017d1850d2e5f6ba4a818e58b5586e4c96191524f07c42291942"
+sha256 = "3cf5d9917a2c5079563226d337910c3fac4f1f1cb92050826270f788849dee3b"
 licence = "CC0-1.0"
 
 # rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
@@ -283,7 +283,7 @@ path = "rooms/workshop.json"
 generator = "starspeed-pack room import"
 command = "starspeed-pack room import rooms/workshop.tmj"
 inputs = ["rooms/workshop.tmj"]
-sha256 = "54c7db3ecdc88ea4811534e29792d30f354e7eb2006c67bd5a8eb5f99ab15add"
+sha256 = "784f2580a492d499d5375896e97f1cc9c7095b0931c97e01f1cc8548cc701572"
 licence = "CC0-1.0"
 
 [[file]]
@@ -291,7 +291,7 @@ path = "rooms/workshop.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
 inputs = ["tools/pieces.json"]
-sha256 = "0e62e2d004b8f94d0eb2b0ff967756e5bf302f1c6f15a9cb9dc8816606425ace"
+sha256 = "079625dba55c2d2aec5dfdcf695f9241f38ba54e64256b9da555f6caf8a89dc2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -327,7 +327,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/rooms.lua"
 generator = "hand-written"
-sha256 = "5ce686ef759ad132b8af95960d63468386366630665f9a3813228d269e2d7e0c"
+sha256 = "59219fac0de67ba32dc865f205ec56eee28bd60d179251d719da581281c621fb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -493,7 +493,7 @@ path = "tools/pieces.json"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "dbe0ead95d4a551c271bf3e7a5dccb5db910d45f59b13a1dffa11d48017a1a43"
+sha256 = "227877c84e15df83448761db27909d05e386b3821c207fc3dab5dab4e842f9fb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -529,7 +529,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/sheets.py"
 generator = "hand-written"
-sha256 = "d9222034814247e95e07930b2af0dad554d049956fa00ef6b98243f3472a2a5b"
+sha256 = "581d1534ac1f1db14ba6a1e92630889e84c61ec90d2b72b671af731da97ffead"
 licence = "CC0-1.0"
 
 [[file]]
@@ -541,7 +541,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/tiled_rooms.py"
 generator = "hand-written"
-sha256 = "5d4c0a144e0c3279c487ea3f408c3b05136d02da02eebfe7fffa8956fe16e821"
+sha256 = "63d2a79f16a2c55e34ea6699ee757eda13ba2d01616c946e58436236a57b42c4"
 licence = "CC0-1.0"
 
 [[file]]

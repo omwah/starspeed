@@ -32,7 +32,7 @@ shutter, and wind the clock. The game may be saved in either room and loaded bac
 | Trade over a room, and its trader told | `r.trade({species = 3, by = maren})`, `maren:on_trade` (she turns to her shelves, and nods after a deal) |
 | A walking player's actor | the captain, `actors` of each set file, `"player": true`; costume `sprites/captain.json` |
 | A walkable area with holes | each room's floor less the foot of each thing that stands on it (the table, the barrels, the workbench) |
-| Walk-behinds | the counter (Maren stands behind it), and each thing on the floor by its outline |
+| Walk-behinds | the counter (Maren stands behind it), and each thing on the floor by its shape (`tools/sheets.py`): a table is several, so that the captain's legs are seen between its legs |
 | Entries and exits between rooms | the curtain (`exit` to `workshop:shop`), the doorway (`chandlery:workshop`), the front door (`leave`); the entries `street`, `workshop` and `shop` |
 | A room entered by a script's request | `ss.room_open("chandlery", {}, {entry = "street"})`, as Tamsin's talk closes (`talk_closed`), after her line set `mod.small-rooms.go_in` (an effect of `dialog/harbour.json`) |
 | The rooms' events | `room_clicked` (a door's sound for each exit taken) |
@@ -84,8 +84,8 @@ screens and checks what each changed.
   one place) and the script. The menus and pages are laid out in 640 by 360 units, two
   pixels to a unit; both rooms in 1280 by 720, a pixel to a unit.
 - `species.json`, `clusters.json`, `clusters/1.json`, `prices.json`, `rules/items.json`, `rules/numbers.json`,
-  `content/`: the game's data. The harbourfolk (2) keep Hollin; the chandlers (3) are Maren's people, met only in
-  her shop.
+  `content/`: the game's data. The harbourfolk (2) keep Hollin; species 3 is Maren alone, met only in her shop, so that her name
+  heads her talk and her trade.
 - `dialog/`, `words/`, `scenes/2d/`: the two conversations, their words and their sprite speakers.
 - `menus.json`, `layouts/window_pages.json`: the title's menu, and where the Settings, the save and the load
   dialogs are drawn.
@@ -102,15 +102,15 @@ strip along the bottom. The tiles and the people were rendered mostly from [Kenn
 
 ## Change a room in Tiled
 
-You need [Tiled](https://www.mapeditor.org) (made with 1.12.2) and `starspeed-pack`. None of the scripts of `tools/`
-is needed.
+You need [Tiled](https://www.mapeditor.org) (made with 1.12.2) and `starspeed-pack`. Of the scripts of `tools/`
+only the ledger's is needed (step 6).
 
 1. Open `rooms/chandlery.tmj` in Tiled. The tiles come with it.
 2. Change what you like. The layers `floor`, `walls`, `fittings`, `furniture` and `goods` are the picture. Each thing
    is whole in the tile sheet: drag a box over it there to pick it up as a stamp, and click to put it down. The
    layers of objects are what the game knows of the room: where a click works (`objects`), where the captain may walk
    (`walkable`, whose holes are the feet of the furniture), and what he goes behind (`walk_behinds`). If you move a
-   barrel, move its hole and its walk-behind too.
+   barrel, move its hole and its walk-behinds too (a thing one sees through has several).
 3. Save (Ctrl+S), as it is: the game's tools read Tiled's own JSON maps.
 4. Import it, from the pack's folder. This draws the backdrop, `pictures/chandlery.png`, and writes
    `rooms/chandlery.json`:
@@ -121,6 +121,11 @@ is needed.
 
        starspeed-pack room preview rooms/chandlery.json --out ../preview.png
        starspeed --data . --room chandlery
+
+6. If you keep the ledger, write it anew, or `starspeed-pack check . --provenance ASSETS.toml` says that the map, the
+   set file and the backdrop are not the files it lists (Python alone):
+
+       python3 tools/ledger.py
 
 An import writes over the backdrop and the set file, so change the map and not those two. The one thing kept from the
 set file is the objects' `states` (the lantern's four shutters), which a map cannot hold: write those by hand, once.

@@ -44,7 +44,7 @@ SHOP = ["floor_by_wall", "floor_pool", "wall_plain", "wall_brace", "door_quay", 
         "bell", "books"] + ["loft_stores", "loft_goods"] * (WALL > 7) + ["ship_hung"] * (WALL > 8)
 WORK = ["sfloor", "sfloor_fire", "swall_plain", "swall_door", "swall_window", "swall_lamp", "pegboard", "wall_shelf",
         "stove", "bench", "anvil", "grindstone", "logs", "shavings"]
-# The things that stand on the floor or the counter: a map's hotspots, holes and walk-behinds follow their outlines.
+# The things that stand on the floor or the counter: a map's hotspots, holes and walk-behinds follow their shapes.
 STANDING = ["barrels", "barrel", "crates", "table", "chair", "stool", "rope_coil", "bucket", "bell", "bench", "anvil",
             "grindstone"]
 
@@ -97,19 +97,64 @@ def piece(name):
     return soft(lamp(name) if name in ("lamp_wall", "swall_lamp") else load(name))
 
 
-def outline(a):
-    """What a thing covers, its shadow left out: corners in bands of sixteen pixels."""
+def extent(a):
+    """The box about a thing, its shadow left out: x, y, width and height."""
     there = (a[..., 3] > .9) & ~is_shadow(a)
     ys = np.flatnonzero(there.sum(1) > 3)
-    left, right = [], []
-    for y in range(ys[0], ys[-1] + 1, 16):
-        xs = np.flatnonzero(there[y:y + 16].any(0))
-        end = min(y + 16, ys[-1] + 1)
-        left += [(xs[0], y), (xs[0], end)]
-        right += [(xs[-1] + 1, y), (xs[-1] + 1, end)]
-    p = [(int(x), int(y)) for x, y in left + right[::-1]]
-    p = [q for i, q in enumerate(p) if q != p[i - 1]]
-    return [q for i, q in enumerate(p) if not any(p[i - 1][k] == q[k] == p[(i + 1) % len(p)][k] for k in (0, 1))]
+    xs = np.flatnonzero(there[ys[0]:ys[-1] + 1].any(0))
+    return [int(v) for v in (xs[0], ys[0], xs[-1] + 1 - xs[0], ys[-1] + 1 - ys[0])]
+
+
+def runs(row, gap=3):
+    """The stretches of a row that are there, as (first, past the last); gaps and stretches under `gap` left out."""
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], row.astype(int), [0]])))
+    out = []
+    for a, b in edges.reshape(-1, 2).tolist():
+        if out and a - out[-1][1] < gap:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    return [r for r in out if r[1] - r[0] >= gap]
+
+
+def simpler(line, off=1.2):
+    """A side of a shape, (y, x) from the top down, without the corners that are less than `off` pixels from it."""
+    if len(line) < 3:
+        return line
+    (y0, x0), (y1, x1) = line[0], line[-1]
+    far, k = max((abs(x - x0 - (x1 - x0) * (y - y0) / max(1, y1 - y0)), i) for i, (y, x) in enumerate(line))
+    return [line[0], line[-1]] if far < off else simpler(line[:k + 1], off)[:-1] + simpler(line[k:], off)
+
+
+def shapes(a):
+    """What a thing covers, its shadow left out, as polygons that leave open what one sees through: under a table,
+    between a stool's legs. Each goes down the rows until the thing parts in two there, or two parts of it meet."""
+    there = (a[..., 3] >= .5) & ~is_shadow(a)
+    open_, done = [], []
+    for y in range(there.shape[0] + 1):
+        now = runs(there[y]) if y < there.shape[0] else []
+        meets = lambda r, s: r[0] < s[1] and s[0] < r[1]
+        going, fresh = [], []
+        for r in now:
+            over = [p for p in open_ if meets(p[-1][1], r)]
+            on = over[0] if len(over) == 1 and sum(meets(over[0][-1][1], q) for q in now) == 1 else None
+            # (A jump of a side, a table's top over its leg, begins another shape too: sides stay simple.)
+            if on and max(abs(on[-1][1][0] - r[0]), abs(on[-1][1][1] - r[1])) <= 6:
+                on.append((y, r))
+                going.append(on)
+            else:
+                fresh.append([(y, r)])
+        done += [p for p in open_ if not any(p is q for q in going)]
+        open_ = going + fresh
+    out = []
+    for p in done:
+        if sum(r[1] - r[0] for _, r in p) < 24:
+            continue
+        end = p[-1][0] + 1
+        left = simpler([(y, r[0]) for y, r in p] + [(end, p[-1][1][0])])
+        right = simpler([(y, r[1]) for y, r in p] + [(end, p[-1][1][1])])
+        out.append([(x, y) for y, x in left] + [(x, y) for y, x in right[::-1]])
+    return out
 
 
 def write_json(path, doc, **how):
@@ -140,7 +185,7 @@ def write_sheet(sheet, names, found):
         used = [[int(art[n][j * TH:(j + 1) * TH, i * TW:(i + 1) * TW, 3].any()) for i in range(w)] for j in range(h)]
         found[n] = {"sheet": sheet, "at": [c, r], "size": [w, h], "cells": ["".join(map(str, u)) for u in used]}
         if n in STANDING:
-            found[n]["outline"] = outline(art[n])
+            found[n]["box"], found[n]["shapes"] = extent(art[n]), shapes(art[n])
     os.makedirs(os.path.join(ROOT, "rooms/tiles"), exist_ok=True)
     Image.fromarray((out * 255 + .5).astype("u1")).save(os.path.join(ROOT, "rooms/tiles", sheet + ".png"), optimize=True)
     print("wrote rooms/tiles/%s.png: %d by %d" % (sheet, COLUMNS * TW, rows * TH))

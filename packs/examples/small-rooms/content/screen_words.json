@@ -1,7 +1,7 @@
 {
   "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is closing.", "Save game", "", "Load game", "",
                   "That is not a saved game.", "", "The game could not be saved."],
-  "species_names": ["Harbourfolk", "Chandlers"],
+  "species_names": ["Harbourfolk", "Maren"],
   "chart": {"labels": ["Fuel to cross: ", "Fuel aboard: ", "Uncharted", "Reading the chart", "Distance: "]},
   "system_page": {
     "owner": "Kept by: ",

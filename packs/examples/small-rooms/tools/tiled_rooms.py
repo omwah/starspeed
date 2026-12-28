@@ -11,7 +11,7 @@ This is how the maps were first laid out. A map is an ordinary one of Tiled's: o
 import it, and this script is not needed again (it would write the map as it was).
 
 Each map is 20 by 15 tiles of 64 by 48 pixels, the room's 1280 by 720 units (a pixel of the map is a unit of the room).
-The pieces' places in the sheets and their outlines are tools/pieces.json's, which tools/sheets.py wrote. The layers
+The pieces' places in the sheets and their shapes are tools/pieces.json's, which tools/sheets.py wrote. The layers
 (docs/modding/experimental/tiled-rooms.md), the lowest first:
 
     floor, walls, fittings, furniture, goods     tile layers: the backdrop
@@ -20,7 +20,7 @@ The pieces' places in the sheets and their outlines are tools/pieces.json's, whi
     marks          the points the objects' walk_to name
     entries        street and workshop (the chandlery), shop (the workshop)
     walkable       the floor (a polygon), and holes of the class "hole", the feet of what stands on it
-    walk_behinds   the counter, and each thing on the floor by its outline
+    walk_behinds   the counter, and each thing on the floor by its shape, in as many parts as it takes
     actors         the captain, the player's, where the room puts its feet with no entry
 
 The map's property seed is the room's. A map cannot hold
@@ -123,13 +123,10 @@ class Map:
         self.marks.append(mark)
         return [prop("walk_to", "object", mark["id"]), text("facing", facing)]
 
-    def outline(self, piece):
-        column, row = self.placed[piece]
-        return [(x + column * TW, min(y + row * TH, H * TH - 1)) for x, y in PIECES[piece]["outline"]]
-
     def box(self, piece):
-        xs, ys = zip(*self.outline(piece))
-        return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+        (column, row), (x, y, w, h) = self.placed[piece], PIECES[piece]["box"]
+        x, y = x + column * TW, y + row * TH
+        return x, y, w, min(y + h, H * TH - 1) - y
 
     def hole(self, piece, deep):
         """The floor under a thing `deep` units deep, a little more all round."""
@@ -139,8 +136,14 @@ class Map:
         return self.rect(piece + "_foot", (left, top, right - left, bottom - top), kind="hole")
 
     def behind(self, piece):
-        _, y, _, h = self.box(piece)
-        return self.polygon(piece, self.outline(piece), baseline(y + h))
+        """The walk-behinds of a thing: a polygon for each part of it, so that what is seen through it stays seen."""
+        (column, row), (_, y, _, h) = self.placed[piece], self.box(piece)
+        out = []
+        for shape in PIECES[piece]["shapes"]:
+            corners = [(x + column * TW, min(v + row * TH, H * TH - 1)) for x, v in shape]
+            if len({v for _, v in corners}) > 1:
+                out.append(self.polygon(piece, corners, baseline(y + h)))
+        return out
 
     def captain(self, x, y, facing):
         self.layer("actors", [self.point("captain", x, y, [text("costume", "captain"), text("facing", facing),
@@ -203,7 +206,7 @@ def chandlery():
                          m.hole("table", 1.5), m.hole("chair", .8), m.hole("barrels", 1.4), m.hole("crates", 1.3),
                          m.hole("stool", .5), m.hole("rope_coil", .6), m.hole("bucket", .5)])
     m.layer("walk_behinds", [m.rect("counter", counter, baseline(at(front) + 4))] +
-            [m.behind(p) for p in ("table", "chair", "barrels", "crates", "stool", "rope_coil", "bucket")])
+            [b for p in ("table", "chair", "barrels", "crates", "stool", "rope_coil", "bucket") for b in m.behind(p)])
     m.captain(192, at(1.7), "s")
     return m.json(5)
 
@@ -241,7 +244,7 @@ def workshop():
     m.layer("walkable", [m.polygon("floor", [(30, at(1.1)), (820, at(1.1)), (820, y), (1250, y), (1250, 708), (30, 708)]),
                          m.hole("bench", 1.5), m.hole("anvil", 1.3), m.hole("grindstone", 1.3), m.hole("stool", .5),
                          m.hole("barrel", 1.3), m.hole("crates", 1.3)])
-    m.layer("walk_behinds", [m.behind(p) for p in ("bench", "anvil", "grindstone", "barrel", "crates", "stool")])
+    m.layer("walk_behinds", [b for p in ("bench", "anvil", "grindstone", "barrel", "crates", "stool") for b in m.behind(p)])
     m.captain(64, at(1.7), "e")
     return m.json(9)
 

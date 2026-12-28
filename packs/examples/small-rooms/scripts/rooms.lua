@@ -46,7 +46,8 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
     clock:set_state(get(WOUND) >= 1 and "running" or "stopped")
     if ss.game.playing() then r.set_var("visits", r.var("visits") + 1) end
     if r.entry() == "street" then
-      r.say_background({ by = maren, text = r.var("visits") > 1 and "Back again? Shut the door, love."
+      -- (Set above the names of what stands along the wall, which the pointer may bring up while she speaks.)
+      r.say_background({ by = maren, box = { x = 960, y = 124 }, text = r.var("visits") > 1 and "Back again? Shut the door, love."
                                                                  or "Come in out of the wind!" })
     end
   end
@@ -153,7 +154,7 @@ ss.room("workshop", function(r, args)
   end
 
   function lantern:on_click()
-    local shutter = r.choice({ name = "shutter", by = lantern, words = "Which shutter?", default = 4,
+    local shutter = r.choice({ name = "shutter", by = captain, words = "Which shutter?", default = 4,
                                answers = { "Red.", "Green.", "White.", "Close it." } })
     r.set_var("shutter", shutter)
     r.sound("effect.room.shutter")
