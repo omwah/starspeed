@@ -201,6 +201,15 @@ public:
     /// Where a place of the world (whole units) falls in the picture of a camera, as shares of
     /// its width and height from its top left (none: behind the eye). Of the last picture drawn.
     std::optional<std::array<double, 2>> on_picture(const std::array<std::int64_t, 3>& at) const;
+    /// The part of the picture the world was last drawn in, in units of the scene's space, `across`
+    /// by `down`: a camera's fills it, a cockpit's is its window. `focal` is how far off a thing as
+    /// wide as half a unit would be to take one unit.
+    struct world_window {
+        int left = 0, top = 0, wide = 0, high = 0, middle_x = 0, middle_y = 0, focal = 0;
+        int across = 0, down = 0;
+    };
+    /// That of the last picture drawn (none: none has been).
+    const std::optional<world_window>& drawn_in() const { return drawn_in_; }
     /// Whether the scene has ended (its screen leaves at the update it ended in).
     bool over() const { return over_; }
     /// How it ended.
@@ -308,6 +317,7 @@ private:
     };
     std::unique_ptr<photo_state> photo_;
     screens::view_banner photo_banner_;
+    std::optional<world_window> drawn_in_;
     int picture_per_unit_ = 0; ///< while a picture is made to be saved (0: the screen's own)
     void enter_photo();
     void leave_photo();

@@ -535,6 +535,22 @@ std::optional<std::array<double, 2>> stage::on_picture(const stage_point& at) {
     return scene->on_picture(whole_units(at));
 }
 
+std::optional<stage::window> stage::seen_through() {
+    auto* const scene = state_->shown_scene();
+    if (!scene || !scene->drawn_in())
+        return std::nullopt;
+    const auto& w = *scene->drawn_in();
+    // (The game's focal length is twice the picture's.)
+    return window{static_cast<double>(w.left),
+                  static_cast<double>(w.top),
+                  static_cast<double>(w.wide),
+                  static_cast<double>(w.high),
+                  static_cast<double>(w.middle_x),
+                  static_cast<double>(w.middle_y),
+                  w.focal / 2.0,
+                  static_cast<double>(w.across),
+                  static_cast<double>(w.down)};
+}
 std::optional<stage_frame> stage::eye() {
     auto* const scene = state_->shown_scene();
     if (!scene || state_->ended)

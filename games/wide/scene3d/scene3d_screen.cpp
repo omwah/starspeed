@@ -1640,6 +1640,8 @@ void screen::draw(ui::screen_context& ctx) {
                                       looked_out ? (2 * left + wide - 1) / 2 : across / 2,
                                       looked_out ? (2 * top + high - 1) / 2 : down / 2,
                                       focal};
+    drawn_in_ =
+        world_window{left, top, wide, high, window.centre_x, window.centre_y, focal, across, down};
     if (scene.stars() || (scene.dust() && !photo_)) {
         screens::wide_sky_layers layers;
         if (scene.stars())

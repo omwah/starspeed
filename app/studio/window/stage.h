@@ -110,6 +110,17 @@ public:
     /// Where the scene's own camera is at the tick reached.
     std::optional<stage_point> own_eye();
 
+    /// The part of the last picture that shows the world, in units of the picture's space
+    /// (`width` by `height`): a camera's fills it, a cockpit's is its window.
+    struct window {
+        double left = 0, top = 0, wide = 0, high = 0;
+        double cx = 0, cy = 0; ///< where the way it looks meets the picture
+        double focal = 0;      ///< units of the picture for a unit of the world a unit away
+        double width = 0, height = 0;
+    };
+    /// (None: no scene is shown, or none has been drawn.)
+    std::optional<window> seen_through();
+
     std::int64_t at() const; ///< the tick reached (-1: none)
     bool ended() const;
 
