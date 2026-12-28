@@ -188,7 +188,8 @@ is clean has none. It reads and judges:
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with
     no backdrop, and, of a map of the Tiled editor beside a set file (`rooms/<name>.tmj`, see [`room
     import`](#room-import)): a set file that is not what the map imports to (`is not what rooms/store_room.tmj imports
-    to (they differ at /walk_behinds/0/baseline)`), a map that cannot be imported, and a map with no set file beside it.
+    to (they differ at /walk_behinds/0/baseline)`), a map that cannot be imported, a map with no set file beside it, and a backdrop that is
+    not what the map's tiles are drawn as.
   - **A terrain scene** (`kind: terrain`). *Warning*: a picture that is not the size of the scene's `size` note, or that
     is larger than the talk page's space from the layout's `scene` corner. The game does not refuse such a picture: it
     draws a terrain whole at its own size and what lies past the space is cut off (only the top left shows), and a
@@ -521,6 +522,10 @@ object's `states`, which a map cannot hold, are kept from the set file there bef
 refuses the import, and the set file is written whole (into a file beside it, then put in its place) or not at all. With `--ledger`, it also prints
 the set file's entry for the provenance ledger, naming the import as what made it and the map as its input, as `sprite
 import` does. `check` warns where a `rooms/<name>.tmj` beside a set file no longer imports to it.
+
+A map with tile layers has its backdrop drawn from them, from tilesets in the map or in `.tsj` and `.tsx` files, and
+written as `pictures/<name>.png` with an entry of its own for the ledger ([tiles](tiled-rooms.md#tiles)). A picture there
+that the import did not draw is never written over.
 
 ## `room preview`
 

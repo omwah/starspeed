@@ -149,7 +149,10 @@ tells it.
 | layers of a map | 256 | [Tiled](tiled-rooms.md#technical-ceilings) |
 | objects of a map | 8192 | [Tiled](tiled-rooms.md#technical-ceilings) |
 | properties of a map or of one object | 64 | [Tiled](tiled-rooms.md#technical-ceilings) |
-| cells of an (empty) tile layer | 1048576 | [Tiled](tiled-rooms.md#technical-ceilings) |
+| cells of a tile layer | 1048576 | [Tiled](tiled-rooms.md#technical-ceilings) |
+| tilesets of a map | 256 | [Tiled](tiled-rooms.md#technical-ceilings) |
+| the pictures of a map's tilesets, together | 16777216 pixels | [Tiled](tiled-rooms.md#technical-ceilings) |
+| pixels drawn for a map's layers, all together | 268435456 | [Tiled](tiled-rooms.md#technical-ceilings) |
 | a map's width and height in tiles, and its tiles' size | 65536 each | [Tiled](tiled-rooms.md#technical-ceilings) |
 | a whole number given as a property | 4294967296 either way | [Tiled](tiled-rooms.md#technical-ceilings) |
 | the preview's picture, and the backdrop it reads | 16777216 pixels each | [preview](tiled-rooms.md#the-preview) |
@@ -174,6 +177,7 @@ it; the start of each, as it says it:
 | `scenes/2d/<pan>.json: 'talk': the sprite <name> has no tag 'x'` | give the sprite the speaker's `idle` and `talk` tags, or name the ones it has |
 | `rules/saving.json: (file): the game says where it may be saved, but cannot show the save and load dialog` | give `layouts/window_pages.json` ([window pages](layouts-window-pages.md)), or a cockpit |
 | `warning: rooms/<room>.json: (file): is not what rooms/<room>.tmj imports to (they differ at /seed)` | import the map again, or take it away: the game reads the set file |
+| `warning: pictures/<room>.png: (file): is not what the tiles of rooms/<room>.tmj are drawn as` | import the map again: the game shows the picture |
 | `warning: rooms/<room>.tmj: (file): is a Tiled map with no set file rooms/<room>.json beside it` | import it (`starspeed-pack room import`), or take it away |
 | `warning: rooms/<room>.json: objects[2] (clock).walk_to: is outside every walkable area` | put the `walk_to` on the floor (the actor walks to the nearest point it can reach) |
 | `warning: sprites/<name>.json: (file): no speaker ..., no sprite's layer, no room's set file and no suit of pilot.json names it` | a room's script may still make an object of it (`r.object{...}`); else take it away |

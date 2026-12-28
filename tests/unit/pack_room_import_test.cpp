@@ -5,6 +5,7 @@
 // of a map its set file is no longer imported from, and the command line.
 #include "games/wide/room/room_set.h"
 #include "pack/pack_tool.h"
+#include "pack/tiled_tiles.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
@@ -18,6 +19,7 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <random>
+#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -511,7 +513,8 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     refused(
         map_of(json::array(
             {{{"type", "tilelayer"}, {"name", "Tile Layer 1"}, {"data", json::array({0, 0, 3})}}})),
-        {"layer 'Tile Layer 1': is a tile layer with tiles on it"});
+        {"layer 'Tile Layer 1': has 3 cells and is not of the map's size, which is 80 by 45 "
+         "cells"});
     EXPECT_TRUE(import(map_of(json::array(
         {{{"type", "tilelayer"}, {"name", "Tile Layer 1"}, {"data", json::array({0, 0, 0})}}}))));
     refused(map_of(json::array(
@@ -1221,7 +1224,8 @@ TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_deco
     EXPECT_NE(err.find("is 16384 by 4096 pixels, more than the preview reads"), std::string::npos)
         << err;
     EXPECT_FALSE(fs::exists(pack / "vast.png"));
-    // (The same backdrop as a map's image layer: judged by its header too, not decoded as the import judges it.)
+    // (The same backdrop as a map's image layer: judged by its header too, not decoded as the
+    // import judges it.)
     json m = map_of(json::array({{{"type", "imagelayer"},
                                   {"name", "backdrop"},
                                   {"image", "../pictures/vast.png"},
@@ -1242,17 +1246,21 @@ TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_deco
 }
 
 TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_words_not_drawn) {
-    // (Full colour, or a palette picture on another palette than the game's, that of the picture behind its menus:
-    // the import refuses either, so the preview of the map, which draws what the import would write, does too.)
+    // (Full colour, or a palette picture on another palette than the game's, that of the picture
+    // behind its menus: the import refuses either, so the preview of the map, which draws what the
+    // import would write, does too.)
     const fs::path pack = temp_root() / "tiled_preview_judged";
     fs::remove_all(pack);
     const auto pal = spread_palette();
     write_palette_picture(pack / "pictures/title.png", 64, 64, pal, [](int, int) { return 1; });
-    write_text(pack / "menus.json", R"({"pages": {"main_menu": {"background": "title", "choices": []}}})");
+    write_text(pack / "menus.json",
+               R"({"pages": {"main_menu": {"background": "title", "choices": []}}})");
     auto other = pal;
     other.colors[5] = {9, 9, 9};
-    write_palette_picture(pack / "pictures/odd.png", 64, 64, other, [](int x, int) { return x % 7; });
-    write_rgba_picture(pack / "pictures/full.png", 64, 64, [](int, int) { return std::array{1, 2, 3, 255}; });
+    write_palette_picture(pack / "pictures/odd.png", 64, 64, other,
+                          [](int x, int) { return x % 7; });
+    write_rgba_picture(pack / "pictures/full.png", 64, 64,
+                       [](int, int) { return std::array{1, 2, 3, 255}; });
     for (const auto& [picture, words] : std::vector<std::pair<std::string, std::string>>{
              {"full", "is a full-colour picture: a backdrop is a palette picture"},
              {"odd", "whose palette differs from the game's"}}) {
@@ -1267,8 +1275,8 @@ TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_wor
         m["height"] = 8;
         write_text(pack / "rooms" / (picture + ".tmj"), m.dump());
         std::string out, err;
-        EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms" / (picture + ".tmj")).string(), "--out",
-                            (pack / (picture + ".png")).string()},
+        EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms" / (picture + ".tmj")).string(),
+                            "--out", (pack / (picture + ".png")).string()},
                            &out, &err),
                   1)
             << picture;
@@ -1276,7 +1284,8 @@ TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_wor
         EXPECT_FALSE(fs::exists(pack / (picture + ".png")));
     }
     // (A good backdrop is drawn.)
-    write_palette_picture(pack / "pictures/good.png", 64, 64, pal, [](int x, int) { return x % 7; });
+    write_palette_picture(pack / "pictures/good.png", 64, 64, pal,
+                          [](int x, int) { return x % 7; });
     json m = map_of(json::array({{{"type", "imagelayer"},
                                   {"name", "backdrop"},
                                   {"image", "../pictures/good.png"},
@@ -1288,7 +1297,8 @@ TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_wor
     m["height"] = 8;
     write_text(pack / "rooms/good.tmj", m.dump());
     std::string out, err;
-    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/good.tmj").string(), "--out", (pack / "good.png").string()},
+    EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/good.tmj").string(), "--out",
+                        (pack / "good.png").string()},
                        &out, &err),
               0)
         << err;
@@ -1346,4 +1356,433 @@ TEST(room_import_check, a_map_that_cannot_be_read_is_told) {
                 p.what.find("cannot be read, so it cannot be imported again") != std::string::npos);
     fs::permissions(pack / "rooms/store_room.tmj", fs::perms::owner_all);
     EXPECT_TRUE(told);
+}
+
+// ------------------------------------------------------------------ tile layers
+
+namespace {
+
+/// A folder of a game with a palette behind its menus and a tileset's picture of `columns` by 2
+/// tiles of 8 pixels, each tile `n` (from 0) of the entry 10 + n, its top left pixel of the
+/// entry 1.
+fs::path tiles_pack(const std::string& name, int columns = 4) {
+    const fs::path pack = temp_root() / name;
+    fs::remove_all(pack);
+    const auto pal = spread_palette();
+    write_palette_picture(pack / "pictures/title.png", 16, 16, pal, [](int, int) { return 3; });
+    write_text(pack / "game.toml",
+               "id = \"x\"\nname = \"X\"\napi = 1\nformat = 6\n");
+    write_text(pack / "menus.json", R"({"first": "m", "pages": {"m": {"background": "title"}}})");
+    write_palette_picture(pack / "rooms/tiles/a.png", columns * 8, 16, pal, [&](int x, int y) {
+        return x % 8 == 0 && y % 8 == 0 ? 1 : 10 + x / 8 + y / 8 * columns;
+    });
+    return pack;
+}
+
+const json sheet_a = {{"firstgid", 1}, {"name", "a"},    {"image", "tiles/a.png"},
+                      {"columns", 4},  {"tilewidth", 8}, {"tileheight", 8},
+                      {"margin", 0},   {"spacing", 0},   {"tilecount", 8}};
+
+/// A tile layer of a map of 4 by 3 cells.
+json tiles_of(const std::string& name, const std::vector<std::uint32_t>& cells) {
+    return {{"type", "tilelayer"}, {"name", name},    {"width", 4}, {"height", 3}, {"data", cells},
+            {"opacity", 1},        {"visible", true}, {"x", 0},     {"y", 0}};
+}
+
+/// A map of 32 by 24, 4 by 3 cells of 8.
+json small_map(json layers, json tilesets = json::array({sheet_a}), json props = json::array()) {
+    auto m = map_of(std::move(layers), std::move(props));
+    m["width"] = 4, m["height"] = 3;
+    m["tilesets"] = std::move(tilesets);
+    return m;
+}
+
+core::result<tiled_room> import_in(const fs::path& pack, const json& map) {
+    auto c = context_in(pack / "rooms/test.tmj");
+    c.pack = pack;
+    c.palette = spread_palette();
+    c.palette_from = "the test's";
+    return room_from_tiled(map.dump(), c);
+}
+
+int at(const tiled_room& room, int x, int y) {
+    return room.drawn->pixels[static_cast<std::size_t>(y * room.drawn->width + x)];
+}
+
+/// That the map is refused with words that hold each of `words`.
+void refused_in(const fs::path& pack, const json& map, const std::vector<std::string>& words) {
+    const auto made = import_in(pack, map);
+    ASSERT_FALSE(made) << map.dump();
+    for (const auto& w : words)
+        EXPECT_NE(made.error().message.find(w), std::string::npos)
+            << "'" << w << "' not in: " << made.error().message;
+}
+
+constexpr std::uint32_t across = 0x80000000u, down = 0x40000000u, corner = 0x20000000u;
+
+} // namespace
+
+TEST(room_import_tiles, tile_layers_are_drawn_lowest_first_into_the_backdrop_named_as_the_room) {
+    const auto pack = tiles_pack("tiles_drawn");
+    const auto ground = tiles_of("ground", {1, 2, 3, 4, 5, 6, 7, 8, 1, 1, 1, 0});
+    const auto over = tiles_of("over", {0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto made = import_in(pack, small_map(json::array({ground, over})));
+    ASSERT_TRUE(made) << made.error().message;
+    ASSERT_TRUE(made->drawn);
+    EXPECT_EQ(json::parse(made->text)["backdrop"], "test");
+    EXPECT_EQ(made->drawn_name, "test");
+    EXPECT_EQ(made->drawn->width, 32);
+    EXPECT_EQ(made->drawn->height, 24);
+    EXPECT_EQ(at(*made, 4, 4), 10);
+    EXPECT_EQ(at(*made, 12, 4), 17) << "the upper layer's tile";
+    EXPECT_EQ(at(*made, 28, 12), 17);
+    EXPECT_EQ(at(*made, 0, 0), 1);
+    EXPECT_EQ(at(*made, 28, 20), 0) << "a cell of no tile is clear";
+    // (The property names the picture.)
+    const auto named =
+        import_in(pack, small_map(json::array({ground}), json::array({sheet_a}),
+                                  json::array({prop("backdrop", "string", "shop_drawn")})));
+    ASSERT_TRUE(named) << named.error().message;
+    EXPECT_EQ(json::parse(named->text)["backdrop"], "shop_drawn");
+    refused_in(pack,
+               small_map(json::array({ground}), json::array({sheet_a}),
+                         json::array({prop("backdrop", "string", "../title")})),
+               {"its property 'backdrop', '../title', is the name of the picture its tiles are "
+                "drawn into, and is not one the game takes"});
+    // (Drawn over an image layer's picture, in the order of the layers.)
+    write_palette_picture(pack / "pictures/wall.png", 32, 24, spread_palette(),
+                          [](int, int) { return 99; });
+    const json wall = {{"type", "imagelayer"}, {"name", "wall"}, {"image", "../pictures/wall.png"}};
+    const auto both = import_in(pack, small_map(json::array({wall, over})));
+    ASSERT_TRUE(both) << both.error().message;
+    EXPECT_EQ(at(*both, 4, 4), 99);
+    EXPECT_EQ(at(*both, 12, 4), 17);
+    EXPECT_EQ(both->drawn_from.size(), 2u);
+    refused_in(pack,
+               small_map(json::array({wall, over}), json::array({sheet_a}),
+                         json::array({prop("backdrop", "string", "wall")})),
+               {"its picture is pictures/wall.png, which the map's tiles are drawn into"});
+}
+
+TEST(room_import_tiles, a_map_saved_by_tiled_is_drawn_as_tiled_draws_it) {
+    // (Its sheet has a margin, a spacing and full colour; others are larger than the grid, moved,
+    // or single pictures; its tiles are flipped and turned in every way:
+    // tests/fixtures/tiled_tiles/make.py.)
+    const fs::path pack = source / "tests/fixtures/tiled_tiles";
+    const auto title = text_of(pack / "pictures/title.png");
+    const auto palette = formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(title.data()), title.size()));
+    ASSERT_TRUE(palette);
+    tiled_context c;
+    c.file = pack / "rooms/hall.tmj";
+    c.shown = "rooms/hall.tmj";
+    c.pack = pack;
+    c.palette = palette->pal;
+    const auto made = room_from_tiled(text_of(c.file), c);
+    ASSERT_TRUE(made) << made.error().message;
+    ASSERT_TRUE(made->drawn);
+    const auto bytes = text_of(pack / "hall_by_tiled.png");
+    const auto tiled = formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+    ASSERT_TRUE(tiled);
+    ASSERT_EQ(tiled->format, content::pixel_format::rgba8);
+    ASSERT_EQ(made->drawn->width, tiled->width);
+    ASSERT_EQ(made->drawn->height, tiled->height);
+    int differ = 0;
+    for (std::size_t i = 0; i < made->drawn->pixels.size(); ++i) {
+        const auto entry = made->drawn->pixels[i];
+        const auto& mine = palette->pal->colors[entry];
+        const auto* theirs = &tiled->pixels[i * 4];
+        const bool same = entry == 0 ? theirs[3] == 0
+                                     : theirs[3] == 255 && mine.r == theirs[0] &&
+                                           mine.g == theirs[1] && mine.b == theirs[2];
+        differ += same ? 0 : 1;
+    }
+    EXPECT_EQ(differ, 0);
+    std::string notes;
+    for (const auto& n : made->notes)
+        notes += n + "\n";
+    EXPECT_NE(notes.find("layer 'sketch' is hidden in Tiled"), std::string::npos) << notes;
+    EXPECT_NE(
+        notes.find("its picture sheet.png is a full-colour picture with alpha: each colour of it "
+                   "is drawn in the nearest one of the game's palette"),
+        std::string::npos)
+        << notes;
+}
+
+TEST(room_import_tiles, tilesets_are_read_from_the_map_a_tsj_or_a_tsx_the_same) {
+    const auto pack = tiles_pack("tiles_sets");
+    const auto layers = json::array({tiles_of("ground", {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4})});
+    const auto embedded = import_in(pack, small_map(layers));
+    ASSERT_TRUE(embedded) << embedded.error().message;
+    json tsj = sheet_a;
+    tsj.erase("firstgid");
+    tsj["type"] = "tileset", tsj["image"] = "a.png";
+    write_text(pack / "rooms/tiles/a.tsj", tsj.dump());
+    write_text(
+        pack / "rooms/tiles/a.tsx",
+        "\xEF\xBB\xBF<?xml version='1.0' encoding='UTF-8'?>\r\n<!-- <x> -->\n<tileset name='a "
+        "&lt;b&gt; "
+        "&#x41;&#233;' tilewidth='8' tileheight=\"8\" tilecount=\"8\" columns=\"4\">\n <properties>"
+        "<property name=\"x\"><![CDATA[</tileset>]]></property></properties><image "
+        "source=\"&#97;.png\" width=\"32\" height=\"16\"/>\n</tileset>\n");
+    for (const std::string file : {"tiles/a.tsj", "tiles/a.tsx"}) {
+        const auto made =
+            import_in(pack, small_map(layers, json::array({{{"firstgid", 1}, {"source", file}}})));
+        ASSERT_TRUE(made) << made.error().message;
+        EXPECT_EQ(made->drawn->pixels, embedded->drawn->pixels) << file;
+        ASSERT_EQ(made->drawn_from.size(), 2u);
+        EXPECT_EQ(made->drawn_from[0], pack / "rooms" / file);
+        EXPECT_EQ(made->drawn_from[1], pack / "rooms/tiles/a.png");
+    }
+    // (Two tilesets; the second is not read where no tile is of it.)
+    const json gone = {{"firstgid", 9}, {"source", "tiles/gone.tsx"}};
+    EXPECT_TRUE(import_in(pack, small_map(layers, json::array({gone, sheet_a}))));
+    refused_in(pack,
+               small_map(json::array({tiles_of("ground", {1, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}),
+                         json::array({gone, sheet_a})),
+               {"rooms/test.tmj: tileset tiles/gone.tsx: cannot be read"});
+}
+
+TEST(room_import_tiles, tiles_are_flipped_and_turned_and_a_turned_tile_must_be_square) {
+    const auto pack = tiles_pack("tiles_flips");
+    const auto made = import_in(
+        pack, small_map(json::array(
+                  {tiles_of("ground", {1, 1 | across, 1 | down, 1 | across | down, 1 | corner,
+                                       1 | corner | across, 0, 0, 0, 0, 0, 0})})));
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(at(*made, 0, 0), 1);
+    EXPECT_EQ(at(*made, 15, 0), 1);
+    EXPECT_EQ(at(*made, 16, 7), 1);
+    EXPECT_EQ(at(*made, 31, 7), 1);
+    EXPECT_EQ(at(*made, 0, 8), 1);
+    EXPECT_EQ(at(*made, 15, 8), 1);
+    json wide = sheet_a;
+    wide["tilewidth"] = 16, wide["columns"] = 2;
+    refused_in(
+        pack,
+        small_map(json::array({tiles_of("ground", {0, 0, 0, 0, 0, 1 | corner, 0, 0, 0, 0, 0, 0})}),
+                  json::array({wide})),
+        {"layer 'ground', the tile at column 1, row 1: is turned, and is 16 by 8 pixels: the "
+         "import turns only square tiles"});
+    refused_in(pack,
+               small_map(json::array(
+                   {tiles_of("ground", {1 | 0x10000000u, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})})),
+               {"is turned as a tile of a hexagonal map is"});
+}
+
+TEST(room_import_tiles, what_it_cannot_draw_is_refused_in_words) {
+    const auto pack = tiles_pack("tiles_refused");
+    const auto ground = tiles_of("ground", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto with_layer = [&](const char* key, json value) {
+        auto l = ground;
+        l[key] = std::move(value);
+        return small_map(json::array({l}));
+    };
+    const auto with_set = [&](const char* key, json value) {
+        auto t = sheet_a;
+        t[key] = std::move(value);
+        return small_map(json::array({ground}), json::array({t}));
+    };
+    refused_in(pack, with_layer("data", "AQAAAA=="),
+               {"has its tiles packed as base64", "set Tile Layer Format to CSV"});
+    refused_in(pack, with_layer("opacity", 0.5), {"its Opacity is not 1"});
+    refused_in(pack, with_layer("tintcolor", "#ff0000"), {"it has a Tint Color"});
+    refused_in(pack, with_layer("mode", "multiply"), {"its Blend Mode is not Normal"});
+    refused_in(pack, with_layer("data", json::array({1, 2})),
+               {"has 2 cells and is not of the map's size, which is 4 by 3 cells"});
+    refused_in(pack, with_layer("data", json::array({1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})),
+               {"its cell 1 is not the number of a tile"});
+    refused_in(
+        pack, with_layer("data", json::array({9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})),
+        {"the tile at column 0, row 0: is tile 8 of the tileset 'a', whose picture has 8 tiles"});
+    refused_in(pack, small_map(json::array({ground}), json::array()),
+               {"is of no tileset of the map"});
+    refused_in(pack, with_set("columns", 5), {"says it has 5 columns", "has 4"});
+    auto fitted = sheet_a;
+    fitted["tilerendersize"] = "grid", fitted["tileheight"] = 16;
+    refused_in(pack, small_map(json::array({ground}), json::array({fitted})),
+               {"has its Tile Render Size set to Map Grid Size"});
+    refused_in(pack, with_set("transparentcolor", "#ff00ff"), {"'Use transparent color'"});
+    refused_in(pack, with_set("tilewidth", 0),
+               {"'tilewidth' must be a whole number from 1 to 4096"});
+    refused_in(pack, with_set("image", "/etc/passwd"), {"by its whole path"});
+    refused_in(pack, with_set("image", "../../elsewhere.png"), {"lies outside the pack"});
+    refused_in(pack, with_set("image", "tiles/a.bmp"), {"is not a PNG file"});
+    refused_in(pack, with_set("image", "tiles/none.png"), {"tiles/none.png: cannot be read"});
+    refused_in(pack, with_set("source", "tiles/a.txt"), {"a tileset is a .tsx or a .tsj file"});
+    refused_in(pack, with_set("firstgid", 0), {"has no 'firstgid'"});
+    refused_in(pack, small_map(json::array({ground}), json::array({sheet_a, sheet_a})),
+               {"starts at the same number as another tileset"});
+    write_text(pack / "rooms/tiles/bad.png", "not a picture");
+    refused_in(pack, with_set("image", "tiles/bad.png"), {"is not a PNG picture"});
+}
+
+TEST(room_import_tiles, hostile_tilesets_are_refused_with_a_ceiling_and_never_crash) {
+    const auto pack = tiles_pack("tiles_hostile");
+    const auto ground = tiles_of("ground", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto with_file = [&](const std::string& name, const std::string& text) {
+        write_text(pack / "rooms/tiles" / name, text);
+        return small_map(json::array({ground}),
+                         json::array({{{"firstgid", 1}, {"source", "tiles/" + name}}}));
+    };
+    std::string deep;
+    for (int i = 0; i < 100; ++i)
+        deep += "<a>";
+    for (const auto& [text, words] : std::vector<std::pair<std::string, std::string>>{
+             {"<!DOCTYPE t [<!ENTITY a \"aaaa\"><!ENTITY b \"&a;&a;\">]><tileset name=\"&b;\"/>",
+              "declares a document type"},
+             {"<tileset name=\"&b;\"/>", "has an '&' that starts none of"},
+             {"<tileset name=\"&#0;\"/>", "has an '&' that starts none of"},
+             {"<tileset>" + deep, "more than 64 deep"},
+             {"<tileset><image source=\"a.png\"/>", "ends inside its part 'tileset'"},
+             {"<tileset", "is not whole XML"},
+             {"<tileset name", "is not whole XML"},
+             {"<tileset name=\"x", "is not between quotes"},
+             {"<tileset></map>", "does not end the part it stands in"},
+             {"<tileset name=\"a\" name=\"b\"/>", "gives 'name' twice"},
+             {"<tileset tilewidth=\"99999999999999999999\"/>", "is not a whole number"},
+             {"<tileset/><tileset/>", "must be one 'tileset'"},
+             {"<map/>", "its outer part is 'map'"},
+             {"<!-- ", "a '-->' is missing"},
+             {"", "holds no tileset"},
+             {"<tileset name=\"\xFF\"/>", "is not text of UTF-8"}})
+        refused_in(pack, with_file("x.tsx", text), {"tileset tiles/x.tsx: ", words});
+    refused_in(pack, with_file("x.tsj", std::string(200, '[')), {"deep inside each other"});
+    refused_in(pack, with_file("x.tsj", "{"), {"is not JSON"});
+    refused_in(pack, with_file("x.tsj", R"({"type": "map"})"), {"is not a tileset of Tiled's"});
+    // (A picture that says it is huge is refused by its first bytes.)
+    auto png = text_of(pack / "rooms/tiles/a.png");
+    png[17] = 0x01;
+    write_text(pack / "rooms/tiles/huge.png", png);
+    auto huge = sheet_a;
+    huge["image"] = "tiles/huge.png";
+    EXPECT_FALSE(import_in(pack, small_map(json::array({ground}), json::array({huge}))));
+    write_palette_picture(pack / "rooms/tiles/large.png", 4096, 4097, spread_palette(),
+                          [](int, int) { return 1; });
+    huge["image"] = "tiles/large.png";
+    refused_in(pack, small_map(json::array({ground}), json::array({huge})),
+               {"more than 16777216 pixels together"});
+    // (Many layers of large tiles are stopped by the pixels drawn.)
+    write_palette_picture(pack / "rooms/tiles/slab.png", 2048, 2048, spread_palette(),
+                          [](int, int) { return 1; });
+    auto slab = sheet_a;
+    slab["image"] = "tiles/slab.png", slab["columns"] = 1;
+    slab["tilewidth"] = 2048, slab["tileheight"] = 2048;
+    auto vast = map_of(json::array(), json::array());
+    vast["width"] = 256, vast["height"] = 256;
+    vast["tilesets"] = json::array({slab});
+    auto full = tiles_of("full", std::vector<std::uint32_t>(65536, 1));
+    full["width"] = 256, full["height"] = 256;
+    vast["layers"] = json::array({full});
+    refused_in(pack, vast, {"brings the pixels drawn for the map's layers to more than"});
+    // Mutated tileset files and maps.
+    const std::string tsx =
+        text_of(source / "tests/fixtures/tiled_tiles/rooms/tiles/furniture.tsx");
+    std::mt19937 random(20261227);
+    for (int round = 0; round < 3000; ++round) {
+        std::string text = tsx;
+        for (int k = 0; k < 3 && !text.empty(); ++k) {
+            const auto where = random() % text.size();
+            if (random() % 3 == 0)
+                text[where] = static_cast<char>(random() % 256);
+            else if (random() % 2 == 0)
+                text.erase(where, 1 + random() % 20);
+            else
+                text.insert(where, text.substr(random() % text.size(), random() % 60));
+        }
+        const auto read = tileset_of_xml(text);
+        if (!read) {
+            EXPECT_FALSE(read.error().message.empty());
+        }
+    }
+    const json base = small_map(json::array({ground}));
+    const std::vector<json> values = {json(),    json(true),    json(-1),
+                                      json(0),   json(1e300),   json(18446744073709551615u),
+                                      json("x"), json::array(), json::object(),
+                                      json(0.5), json(65537)};
+    for (int round = 0; round < 1500; ++round) {
+        json doc = base;
+        std::vector<json*> places;
+        const std::function<void(json&)> walk = [&](json& v) {
+            places.push_back(&v);
+            if (v.is_structured())
+                for (auto& child : v)
+                    walk(child);
+        };
+        walk(doc);
+        *places[random() % places.size()] = values[random() % values.size()];
+        const auto result = import_in(pack, doc);
+        if (!result) {
+            EXPECT_TRUE(result.error().message.starts_with("rooms/test.tmj: "))
+                << result.error().message;
+        }
+    }
+}
+
+TEST(room_import_tiles,
+     the_command_writes_both_files_their_ledger_entries_and_never_over_a_drawing) {
+    const auto pack = tiles_pack("tiles_written");
+    const auto map = small_map(json::array({tiles_of("g", {1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0})}));
+    const auto file = (pack / "rooms/shop.tmj").string();
+    write_text(file, map.dump());
+    std::string out, err;
+    ASSERT_EQ(run_tool({"room", "import", file, "--ledger", "--licence", "CC0-1.0"}, &out, &err), 0)
+        << err;
+    EXPECT_NE(
+        out.find("wrote pictures/shop.png: 32 by 24 pixels, the backdrop, drawn from the map's "
+                 "tiles on the game's palette"),
+        std::string::npos)
+        << out;
+    EXPECT_NE(out.find("path = \"pictures/shop.png\"\ngenerator = \"starspeed-pack room import\"\n"
+                       "command = \"starspeed-pack room import rooms/shop.tmj\"\n"
+                       "inputs = [\"rooms/shop.tmj\", \"rooms/tiles/a.png\"]\nsha256 = "),
+              std::string::npos)
+        << out;
+    const auto first = text_of(pack / "pictures/shop.png");
+    // (The same map draws the same bytes; a changed one is drawn over the import's own picture.)
+    ASSERT_EQ(run_tool({"room", "import", file}, &out, &err), 0) << err;
+    EXPECT_EQ(text_of(pack / "pictures/shop.png"), first);
+    auto changed = map;
+    changed["layers"][0]["data"][0] = 5;
+    write_text(file, changed.dump());
+    const auto warned = [&](const std::string& words) {
+        for (const auto& p : check_pack(pack))
+            if (p.warning && p.file == "pictures/shop.png" &&
+                p.what.find(words) != std::string::npos)
+                return true;
+        return false;
+    };
+    EXPECT_TRUE(
+        warned("is not what the tiles of rooms/shop.tmj are drawn as (they differ first at 1, 0)"));
+    ASSERT_EQ(run_tool({"room", "import", file}, &out, &err), 0) << err;
+    EXPECT_NE(text_of(pack / "pictures/shop.png"), first);
+    EXPECT_FALSE(warned("shop.tmj"));
+    // (The preview draws the tiles, writing neither file.)
+    const auto preview = (pack / "p.png").string();
+    fs::remove(pack / "pictures/shop.png");
+    EXPECT_TRUE(warned("is not there"));
+    ASSERT_EQ(run_tool({"room", "preview", file, "--out", preview, "--scale", "1"}, &out, &err), 0)
+        << err;
+    EXPECT_NE(out.find("over its backdrop"), std::string::npos) << out;
+    EXPECT_FALSE(fs::exists(pack / "pictures/shop.png"));
+    // A picture a person drew there is left alone, and nothing else is written.
+    write_palette_picture(pack / "pictures/shop.png", 32, 24, spread_palette(),
+                          [](int, int) { return 50; });
+    const auto drawing = text_of(pack / "pictures/shop.png");
+    const auto set_before = text_of(pack / "rooms/shop.json");
+    write_text(file, map.dump());
+    EXPECT_EQ(run_tool({"room", "import", file}, &out, &err), 1);
+    EXPECT_NE(err.find("the picture there is not one the import drew, or was changed since"),
+              std::string::npos)
+        << err;
+    EXPECT_EQ(text_of(pack / "pictures/shop.png"), drawing);
+    EXPECT_EQ(text_of(pack / "rooms/shop.json"), set_before);
+    // With --out both files go there; without it a map outside a folder rooms is refused.
+    ASSERT_EQ(run_tool({"room", "import", file, "--out", (pack / "made").string()}, &out, &err), 0)
+        << err;
+    EXPECT_EQ(text_of(pack / "made/shop.png"), first);
+    EXPECT_TRUE(fs::exists(pack / "made/shop.json"));
+    for (const auto& entry : fs::directory_iterator(pack / "made"))
+        EXPECT_FALSE(entry.path().filename().string().starts_with(".")) << entry.path();
 }

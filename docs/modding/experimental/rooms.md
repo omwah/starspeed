@@ -863,7 +863,7 @@ backdrop. A sprite that only an actor's `costume` names is not one "no one shows
 
 A map of the Tiled editor beside a set file (`rooms/<name>.tmj`, which the set file is imported from) is imported
 again as the check runs: a set file that is no longer what the map imports to is a warning, as are a map that cannot
-be imported and a map with no set file beside it ([rooms drawn in Tiled](tiled-rooms.md#room-import)).
+be imported, a map with no set file beside it, and a backdrop that is not what the map's tiles are drawn as ([rooms drawn in Tiled](tiled-rooms.md#room-import)).
 
 Entries and exits are judged too. Faults: a room named by an entry its set file has not (a talk's
 `room:<name>:<entry>`, a menu line's or a sequence step's `entry`, an exit's `entry`), an exit, a menu line or a sequence

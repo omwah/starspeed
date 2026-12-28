@@ -4601,6 +4601,13 @@ private:
                 context.kept_from = *base;
             }
         context.judge_backdrop = false; // (the pictures are judged as pictures)
+        // (Tiles are drawn as the import draws them, to be held to the picture there: not where the
+        // pack's pictures are not all fetched from Git LFS.)
+        context.draw_tiles = lfs_.empty();
+        if (auto pal = games::supply::game_palette_in(files_)) {
+            context.palette = pal->colours;
+            context.palette_from = pal->from;
+        }
         const auto made = room_from_tiled(*map, context);
         if (!made) {
             auto what = made.error().message;
@@ -4616,6 +4623,8 @@ private:
                 add_warning(set_path, "(file)", *told);
             return;
         }
+        if (made->drawn)
+            check_drawn_backdrop(path, *made);
         const auto then = json::parse(made->text, nullptr, false);
         if (now.is_discarded() || now == then)
             return; // (a set file that is not JSON is told as the game reads it)
@@ -4629,6 +4638,42 @@ private:
                         (where.empty() ? std::string("they differ") : "they differ at " + where) +
                         "), and the game reads this file, not the map: import it again (" + again +
                         "), or take the map away");
+    }
+
+    /// The backdrop the tiles of the map `path` are drawn into is the picture the pack has: one that
+    /// is not is a warning, as the game shows the picture.
+    void check_drawn_backdrop(const std::string& path, const tiled_room& made) {
+        const std::string picture = "pictures/" + made.drawn_name + ".png";
+        const std::string again = "starspeed-pack room import " + path;
+        const auto bytes = files_.read(picture);
+        if (!bytes) {
+            add_warning(picture, "(file)",
+                        "is not there, and is the picture the tiles of " + path +
+                            " are drawn into: import the map again (" + again + ")");
+            return;
+        }
+        const auto there = formats::decode_png(*bytes);
+        if (!there)
+            return; // (told as the pictures are read)
+        const auto& now = *made.drawn;
+        std::string how;
+        if (there->width != now.width || there->height != now.height)
+            how = "it is " + std::to_string(there->width) + " by " + std::to_string(there->height) +
+                  " pixels, and the map " + std::to_string(now.width) + " by " +
+                  std::to_string(now.height);
+        else if (!there->pal || !games::supply::differing_entries(*there->pal, *now.pal).empty())
+            how = "its palette is another";
+        else if (const auto at = std::ranges::mismatch(there->pixels, now.pixels).in1;
+                 at != there->pixels.end()) {
+            const auto index = at - there->pixels.begin();
+            how = "they differ first at " + std::to_string(index % now.width) + ", " +
+                  std::to_string(index / now.width);
+        }
+        if (!how.empty())
+            add_warning(picture, "(file)",
+                        "is not what the tiles of " + path + " are drawn as (" + how +
+                            "), and the game shows this picture, not the map: import the map again (" +
+                            again + ")");
     }
 
     /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every
@@ -6331,7 +6376,9 @@ private:
         if (path.ends_with(".json.base"))
             return true;
         // (A Tiled map a room's set file is imported from: the game reads the set file.)
-        if (path.ends_with(".tmj") &&
+        // (So are the tilesets such a map is drawn with, and their pictures.)
+        if ((path.ends_with(".tmj") || path.ends_with(".tsx") || path.ends_with(".tsj") ||
+             path.ends_with(".png")) &&
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;
         std::string lower = path;

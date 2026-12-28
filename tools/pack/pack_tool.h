@@ -238,6 +238,10 @@ struct tiled_room {
     std::vector<std::string> notes; ///< what is told beside it (a backdrop of another size)
     std::vector<std::string> kept;  ///< the keys kept from the set file there before, each told
     std::string backdrop_from;      ///< the backdrop's picture as found, or empty
+    /// The backdrop drawn from the map's tile layers (none: it has none, or `draw_tiles` is off).
+    std::optional<content::image> drawn;
+    std::string drawn_name; ///< its name in `pictures/`, without `.png`; empty with no tile layers
+    std::vector<std::filesystem::path> drawn_from; ///< the tilesets and pictures it is drawn from
 };
 
 /// What `room_from_tiled` is given beside the map's text.
@@ -251,6 +255,8 @@ struct tiled_context {
     std::string kept_shown; ///< that file as it is told in messages
     /// Whether the backdrop's picture is read and judged (a palette picture, on `palette`).
     bool judge_backdrop = true;
+    /// Whether the map's tile layers are drawn (`tiled_room::drawn`), which reads its tilesets.
+    bool draw_tiles = true;
     std::optional<content::palette> palette; ///< the game's palette, where it is known
     std::string palette_from;                ///< where it was found, in words
 };
@@ -261,8 +267,9 @@ struct tiled_context {
 core::result<tiled_room> room_from_tiled(std::string_view text, const tiled_context& context);
 
 /// Reads the Tiled map `tiled` (a `.tmj`, or a `.json` Tiled exported) and writes the room's set
-/// file `<name>.json` it makes, in its own folder or `options.out`. Returns the lines that say
-/// what was written (and the ledger's entry, where asked).
+/// file `<name>.json` it makes, in its own folder or `options.out`, and with it the backdrop its
+/// tile layers are drawn into, where it has any (in `pictures/`, or `options.out`). Returns the
+/// lines that say what was written (and the ledger's entry, where asked).
 core::result<std::string> import_room(const std::filesystem::path& tiled,
                                       const room_import_options& options);
 

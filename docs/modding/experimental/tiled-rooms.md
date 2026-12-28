@@ -8,7 +8,8 @@ tool:
     starspeed-pack room preview rooms/store_room.json --out store_room.png
 
 Tiled is only the tool the room is drawn with: the game never reads a map, only the set file the import writes, and
-no code of Tiled's is in starspeed (the import reads the map's JSON itself). Draw walkable floors, holes, hotspots and
+no code of Tiled's is in starspeed (the import reads the map's JSON itself). Paint the backdrop from
+[tilesets](#tiles), or put a finished picture behind the map. Draw walkable floors, holes, hotspots and
 walk-behinds as shapes over the backdrop, give the objects their names and properties, export the map as JSON (a
 `.tmj` file: Tiled 1.10 or later; Tiled's XML form, `.tmx`, is not read: File > Export As, JSON map files), and import
 it. What a set file says is told in [rooms](rooms.md); this page tells what each layer, shape and property of a map
@@ -19,10 +20,11 @@ it without starting the game.
 
 - **The map**: orthogonal, not infinite, of any tile size; its size in pixels (`width` times `tilewidth`, `height`
   times `tileheight`) is the room's `space`, 16 to 4096 each way. **A pixel of the map is a unit of the room.** Small
-  tiles (8 by 8) make the grid easy to snap to; the tiles themselves are not used.
+  tiles (8 by 8) make the grid easy to snap to.
 - **The backdrop**: an image layer whose picture is a PNG of the pack's `pictures/` folder (`../pictures/hall.png`
   from `rooms/`), a palette picture on the game's palette ([drawing](drawing.md)); its name is the set file's
   `backdrop`. Or, with no image layer, the map's property `backdrop` names it (a picture the import does not read).
+  Or **tile layers**, which the import draws into that picture ([tiles](#tiles)).
 - **Object layers**, each known by its name (one of each at most):
 
 | Layer | Its objects | Become |
@@ -35,6 +37,44 @@ it without starting the game.
 | `marks` | points that other objects' `walk_to` and `at` name (by Tiled's object reference) | nothing of their own |
 
 The objects of each layer are written in the layer's order (Tiled's order of them, bottom to top in its list).
+
+### Tiles
+
+The game shows one picture behind a room. A map's tile layers are drawn into that picture by the import, with an image
+layer's picture among them if the map has one, the lowest layer first: `pictures/<map's name>.png`, or the name the
+map's property `backdrop` gives. So a room can be painted tile by tile in Tiled, saved, and imported again:
+
+    starspeed-pack room import rooms/shop.tmj      # writes rooms/shop.json and pictures/shop.png
+
+- **Tilesets**: any number, each in the map or in a file of its own, a `.tsj` or a `.tsx` (the XML that Tiled saves by
+  default). A tileset is one picture cut into tiles, with Tiled's Margin and Spacing, or a collection of single
+  pictures. A tileset no tile is taken from is not read. Pictures are PNG files.
+- **Where they lie**: in the pack, best in `rooms/tiles/`, and the map names them by a path from its own folder. A file
+  outside the pack, or one named by its whole path (`/home/...`), is refused, as nobody else has it there.
+- **Colours**: a tileset's picture may be full colour, as most art comes. A palette picture on the game's palette is
+  drawn as it is, its entry 0 clear. In any other, each pixel takes the nearest colour among entries 1 to 239 of the
+  game's palette, and a pixel less than half opaque is clear, as [`starspeed-pack picture`](pack-tool.md#picture) does it;
+  the import says so. Keep the original picture in the tileset, so that Tiled shows its clear parts clear. A game whose
+  palette was made for the art shows it best.
+- **Flipped and turned tiles** are drawn as Tiled draws them. A turned tile must be square.
+- **Tiles larger or smaller than the map's grid** stand on the bottom left corner of their cell, moved by the tileset's
+  Drawing Offset, as in Tiled. An animated tile is drawn as it is in the tileset, not moving.
+- **A hidden layer** is not drawn, and the import says so: a sketch may be kept in one. A layer with no tiles is left
+  alone.
+- **A place with no tile** is clear, and shows the room's `colour`.
+- **Refused**, naming the layer and what to change in Tiled: tiles stored as base64 (set the map's Tile Layer Format to
+  CSV), a tile layer's opacity, tint or blend mode (a palette picture cannot mix colours), Tile Render Size set to Map
+  Grid Size where that would change a tile's size, a tileset's transparent colour, and a picture that is not a PNG.
+
+**The picture is the import's own.** It carries a mark that says so. Importing again draws over it; a picture of that name
+that a person drew, or changed since, is never written over: the import stops, says so and writes nothing. To paint over
+a picture of your own, put it in an image layer under the tiles and give the map the property `backdrop` with another
+name.
+
+**Round trip.** Open the `.tmj` in Tiled, paint, save (Tiled saves it as JSON again), and import. A map kept as `.tmx` is
+exported each time (File > Export As, or, in the folder `rooms/`, `tiled --export-map json shop.tmx shop.tmj`; from
+another folder Tiled 1.12.2 may write a wrong path of a picture). A test imports a map
+saved by Tiled 1.12.2, and the picture is Tiled's own, pixel for pixel.
 
 ### Names and properties
 
@@ -93,11 +133,10 @@ actor's place:
   template, an object that says two shapes at once (a point that has a polygon too), one of a size below nothing (a
   tile object of a negative width), and group layers are refused, naming the layer and the object. Draw a turned shape
   as a polygon.
-- **What Tiled shows only**: a layer's or object's visibility, opacity, tint and parallax, the tilesets, and the
-  map's other fields are the editor's, and are not read. A layer with properties (in either of Tiled's forms of
+- **What Tiled shows only**: a layer's or object's visibility, opacity, tint and parallax, and the
+  map's other fields are the editor's, and are not read (but for the layers [tiles](#tiles) are drawn from). A layer with properties (in either of Tiled's forms of
   them) is refused: put them on its objects, or on the map. A layer moved by an offset is refused (its objects would
-  not be where they are drawn). An empty tile layer (as a new map has, all its cells 0) is left alone; one with tiles
-  on it is refused: tiles are not drawn into a room (draw the backdrop as one picture).
+  not be where they are drawn).
 - A map has no windows: the import never writes a set file's [`windows`](rooms.md#windows), and a set file that a map is
   imported over loses those written into it by hand. A room with windows is one whose set file is written by hand, by a
   script or in the studio.
@@ -138,7 +177,8 @@ reads the map and writes `<name>.json` beside it (or in `--out`), `<name>` being
 would not be written over it (by any name: a link to the map is the map). The backdrop is held to `--palette` (a palette picture, or a `.json` list of colours),
 else, for a map in a pack's `rooms/` folder, the pack's palette as the game finds it (that of the picture behind its
 menus), else it need only be a palette picture. A backdrop of another size than the map is told (the game draws it
-from the top left corner). With `--ledger` it also prints the file's entry for the pack's [provenance
+from the top left corner). Of a map with [tiles](#tiles) it also writes the backdrop, into the folder `pictures` beside
+the map's folder `rooms`, or into `--out` beside the set file; either both files are written or neither. With `--ledger` it also prints the file's entry for the pack's [provenance
 ledger](pack-tool.md#--provenance), naming the import as what made it (its command with `--out` and `--palette` where
 they were given; control characters of the TOML strings as `\uXXXX`) and the map as its input:
 
@@ -150,18 +190,22 @@ they were given; control characters of the TOML strings as `\uXXXX`) and the map
     sha256 = "..."
     licence = "CC0-1.0"
 
+Of a map with tiles it prints a second entry, for the backdrop, whose `inputs` are the map, its tileset files and their
+pictures. List those in the ledger yourself, with where the art comes from and its licence.
+
 The map itself is listed in the ledger too (what made it: Tiled by hand, or a script). Keep it in `rooms/` beside its
 set file: [`starspeed-pack check`](pack-tool.md#check) then warns where the set file is no longer what the map
 imports to (the map was changed and not imported again, or the set file was changed by hand: `is not what
-rooms/store_room.tmj imports to (they differ at /walk_behinds/0/baseline)`), where the map cannot be imported, and of
-a map with no set file beside it. A map is the author's own file, which no run of the game reads (`check --unused`
-leaves it out).
+rooms/store_room.tmj imports to (they differ at /walk_behinds/0/baseline)`), where the map cannot be imported, of
+a map with no set file beside it, and where the backdrop is no longer what the map's tiles are drawn as (`is not what the
+tiles of rooms/shop.tmj are drawn as (they differ first at 120, 48)`). A map is the author's own file, which no run of the game reads (`check --unused`
+leaves it out, and the tilesets and pictures of `rooms/` with it).
 
 ## The preview
 
     starspeed-pack room preview <rooms/name.json | rooms/name.tmj> [--out <file.png>] [--scale 1-4]
 
-draws the room as its set file has it (a map is imported first, writing nothing, with the states of the set file
+draws the room as its set file has it (a map is imported first, writing nothing, its tiles drawn, with the states of the set file
 beside it kept as the import keeps them, so that it draws the room the import would write) and writes a PNG, by default
 `<name>_preview.png` in the folder it is run in, at `--scale` pixels to a unit (2 by default: 1280 by 720 for a room
 of 640 by 360). Over the backdrop (and the room's colour where it is clear, and where there is no backdrop; dark grey where no
@@ -228,7 +272,12 @@ most 256 corners, places within 65536 units either way.
 | layers of a map | 256 |
 | objects of a map, all its layers' together | 8192 |
 | properties of a map or of one object | 64 |
-| cells of an (empty) tile layer | 1048576 |
+| cells of a tile layer | 1048576 |
+| tilesets of a map | 256 |
+| a tileset file's size, and its parts inside each other | 16 MiB, 64 deep |
+| a tile's width and height, a tileset's margin and spacing | 4096 pixels each |
+| the pictures of a map's tilesets | 4096 of them, 16777216 pixels together, 64 MiB each file |
+| pixels drawn for a map's layers, all together | 268435456 |
 | a map's width and height, in tiles, and its tiles' size, in pixels | 65536 each (and the room's space, 16 to 4096 each way) |
 | a whole number given as a property | 4294967296 either way (and the set file's own range of each key) |
 | the corners of the walkable layer, its holes' counted | 256 (the room's), judged before the holes are fitted to their areas |

@@ -15,14 +15,14 @@ starspeed_copy_runtime_dlls(starspeed-import)
 
 # The pack tool: checks a pack with the readers the game uses, checks its provenance ledger, and writes
 # the smallest pack that starts. (A library so the tests can run it without a process.)
-add_library(starspeed_pack_tool STATIC pack/run.cpp pack/check.cpp pack/provenance.cpp pack/scaffold.cpp pack/picture.cpp pack/cuts.cpp pack/folders.cpp pack/sprite_import.cpp pack/room_import.cpp pack/room_preview.cpp)
+add_library(starspeed_pack_tool STATIC pack/run.cpp pack/check.cpp pack/provenance.cpp pack/scaffold.cpp pack/picture.cpp pack/cuts.cpp pack/folders.cpp pack/sprite_import.cpp pack/room_import.cpp pack/tiled_tiles.cpp pack/room_preview.cpp)
 add_library(starspeed::pack_tool ALIAS starspeed_pack_tool)
 target_include_directories(starspeed_pack_tool PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_pack_tool PUBLIC starspeed::core
                       PRIVATE starspeed::game_modules starspeed::game_campaign starspeed::game_dialog starspeed::game_sequence
                               starspeed::game_benchmark
                               starspeed::ext starspeed::formats starspeed::audio starspeed::render starspeed::vfs
-                              nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
+                              starspeed::lodepng nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 add_executable(starspeed-pack pack/main.cpp)
 target_link_libraries(starspeed-pack PRIVATE starspeed::pack_tool)

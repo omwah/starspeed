@@ -381,6 +381,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         }
         std::string set_text = *text;
         const std::string name = room.stem().string();
+        bool tiled_backdrop = false; // (a map whose tiles are its backdrop, drawn here and not read)
         std::optional<tiled_context> map_context; // (a map's, to judge its backdrop once its size is held)
         if (room.extension() == ".tmj" || is_tiled_map(*text)) {
             tiled_context context;
@@ -389,7 +390,9 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             context.shown = room.generic_string();
             // (The backdrop is not decoded to be judged: below, its size is read from its header and held to
             // the preview's ceiling first, as a set file's is.)
+            // (Nor are the map's tiles drawn yet, which reads their pictures.)
             context.judge_backdrop = false;
+            context.draw_tiles = false;
             if (palette) {
                 context.palette = palette->colours;
                 context.palette_from = palette->from;
@@ -410,6 +413,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             if (!made)
                 return std::unexpected(made.error());
             set_text = made->text;
+            tiled_backdrop = !made->drawn_name.empty();
             map_context = std::move(context);
         }
         const auto set = rm::read_set(set_text, "rooms/" + name + ".json");
@@ -421,7 +425,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         // (The size is known, and held to the ceiling, before the backdrop is decoded.)
         const fs::path backdrop_path =
             pack ? *pack / "pictures" / (set->backdrop + ".png") : fs::path();
-        const auto backdrop_size = !set->backdrop.empty() && pack
+        const auto backdrop_size = !set->backdrop.empty() && pack && !tiled_backdrop
                                        ? png_size(backdrop_path)
                                        : std::optional<std::pair<long long, long long>>();
         const long long wide = across ? across : backdrop_size ? backdrop_size->first : 320;
@@ -447,12 +451,15 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                                   std::to_string(preview_pixels) + ", a technical ceiling)");
         // (A map's backdrop, its size held to the ceiling, is judged as the import judges it: a picture the import
         // would refuse, full colour or on another palette, is refused in the import's words, not drawn.)
+        std::optional<content::image> backdrop;
         if (map_context) {
             map_context->judge_backdrop = true;
-            if (auto judged = room_from_tiled(*text, *map_context); !judged)
+            map_context->draw_tiles = true;
+            auto judged = room_from_tiled(*text, *map_context);
+            if (!judged)
                 return std::unexpected(judged.error());
+            backdrop = std::move(judged->drawn);
         }
-        std::optional<content::image> backdrop;
         if (backdrop_size)
             if (auto picture = read_png(backdrop_path))
                 backdrop = std::move(*picture);
