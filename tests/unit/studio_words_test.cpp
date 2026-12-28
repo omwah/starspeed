@@ -475,3 +475,14 @@ TEST(StudioWordsCommands, AListOfSameWordsWrittenWrongIsRefusedWithAnExample) {
     EXPECT_FALSE(row.contains("copies"));
     EXPECT_EQ(row["also_at"], json::array({"words/screens.json#fight/fleet_gone"}));
 }
+
+TEST(StudioWordsCommands, AFileOfListsWithoutEndIsNoWordsAndNoCrash) {
+    auto on = opened("studio_words_deep");
+    for (const char* const file : {"words/deep.json", "encounters/deep.json"})
+        spill(on.pack.dir() / file, std::string(300000, '[') + std::string(300000, ']'));
+    EXPECT_GT(run(on, "words.find")["found"].get<int>(), 600);
+    run(on, "item.add", {{"name", "Salt"}, {"like", "tide_chart"}, {"words", "Salt: it keeps."}});
+    run(on, "part.add", {{"name", "Far eye"}, {"like", "range_eye"}, {"words", "Far eye: new."}});
+    run(on, "part.mentions", {{"part", "far_eye"}});
+    EXPECT_TRUE(on.pack.unsaved());
+}

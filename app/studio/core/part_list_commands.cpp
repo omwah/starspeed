@@ -173,8 +173,9 @@ core::result<std::string> plain_id(const project& pack, const held_game& game,
             continue;
         if (file.ends_with(".lua"))
             words_in_script(**text, taken);
-        else
-            words_in(json::parse(**text, nullptr, false), taken);
+        else if (const auto doc = parse_json(**text))
+            words_in(*doc, taken);
+        // (One that cannot be read, or has lists in lists without end, has no words to go by.)
     }
     for (int n = 1;; ++n) {
         const auto id = n == 1 ? made : made + "_" + std::to_string(n);
