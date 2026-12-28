@@ -517,7 +517,7 @@ namespace {
 /// The dockspaces' names, in the order of `workspace`.
 constexpr const char* dock_names[] = {
     "dock_scene_2", "dock_talk_2", "dock_room_2",  "dock_encounter_2", "dock_system_3",
-    "dock_ship_2",  "dock_part_2", "dock_words_2", "dock_sound_2",     "dock_item_2"};
+    "dock_ship_3",  "dock_part_2", "dock_words_2", "dock_sound_2",     "dock_item_2"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -552,15 +552,13 @@ void app::dock() {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     // (In the order of `workspace`.)
-    const ImGuiID spaces[] = {ImGui::GetID(dock_names[0]), ImGui::GetID(dock_names[1]),
-                              ImGui::GetID(dock_names[2]), ImGui::GetID(dock_names[3]),
-                              ImGui::GetID(dock_names[4]), ImGui::GetID(dock_names[5]),
-                              ImGui::GetID(dock_names[6]), ImGui::GetID(dock_names[7])};
-    std::ranges::copy(spaces, dock_spaces_.begin());
-    const ImGuiID space = spaces[static_cast<int>(space_)];
+    static_assert(std::size(dock_names) == std::tuple_size_v<decltype(dock_spaces_)>);
+    std::ranges::transform(dock_names, dock_spaces_.begin(),
+                           [](const char* name) { return ImGui::GetID(name); });
+    const ImGuiID space = dock_spaces_[static_cast<std::size_t>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
     // left alone: keeping it would make it empty, and its panels would then float.)
-    for (const ImGuiID other : spaces)
+    for (const ImGuiID other : dock_spaces_)
         if (other != space && ImGui::DockBuilderGetNode(other))
             ImGui::DockSpace(other, ImVec2(0, 0), ImGuiDockNodeFlags_KeepAliveOnly);
     // (A layout the player arranged is kept; else, and when asked, the first one is made.)

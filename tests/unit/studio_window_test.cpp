@@ -260,7 +260,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships|parts|all_words|play|sounds)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts|all_words|play|sounds|items|phases)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -276,21 +276,57 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const auto kind : studio::resource_kinds)
         for (const char* key : {"assets.one.", "assets.many."})
             EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
-    for (const char* panel : {"browser",        "contents",        "preview",
-                              "inspector",      "playlist",        "talks",
-                              "graph",          "words",           "call",
-                              "line",           "things",          "room",
-                              "room_inspector", "systems",         "chart",
-                              "goods",          "star_map",        "system_bodies",
-                              "system_changes", "system_mentions", "system_inspector",
-                              "ships",          "ship_model",      "ship_compare",
-                              "fleets",         "ship_changes",    "try_fight",
-                              "ship_inspector", "parts",           "part_does",
-                              "part_sockets",   "part_changes",    "part_mentions",
-                              "part_inspector", "all_words",       "word_files",
-                              "word_changes",   "word_inspector",  "sounds",
-                              "sound_heard",    "sound_files",     "sound_changes",
-                              "sound_inspector"})
+    for (const char* panel : {"browser",
+                              "contents",
+                              "preview",
+                              "inspector",
+                              "playlist",
+                              "talks",
+                              "graph",
+                              "words",
+                              "call",
+                              "line",
+                              "things",
+                              "room",
+                              "room_inspector",
+                              "systems",
+                              "chart",
+                              "goods",
+                              "star_map",
+                              "system_bodies",
+                              "system_changes",
+                              "system_mentions",
+                              "system_inspector",
+                              "ships",
+                              "ship_model",
+                              "ship_compare",
+                              "fleets",
+                              "ship_changes",
+                              "try_fight",
+                              "ship_inspector",
+                              "parts",
+                              "part_does",
+                              "part_sockets",
+                              "part_changes",
+                              "part_mentions",
+                              "part_inspector",
+                              "all_words",
+                              "word_files",
+                              "word_changes",
+                              "word_inspector",
+                              "sounds",
+                              "sound_heard",
+                              "sound_files",
+                              "sound_changes",
+                              "sound_inspector",
+                              "items",
+                              "item",
+                              "item_changes",
+                              "item_mentions",
+                              "item_inspector",
+                              "ship_phases",
+                              "fight_feel",
+                              "kept_sets"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
