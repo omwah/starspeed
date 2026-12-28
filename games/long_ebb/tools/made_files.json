@@ -58,7 +58,6 @@
       "writes": ["models/ships.json", "models/fleet.*.json", "content/hit_boxes.json"],
       "reads": ["content/ships.json"]
     },
-    {"run": "python3 tools/cues_merge.py", "writes": ["cues.json"], "reads": ["tools/cues.fragment.json"]},
     {
       "run": "python3 tools/log_words.py",
       "writes": ["log_words.lua"],

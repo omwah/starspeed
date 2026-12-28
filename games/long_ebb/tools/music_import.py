@@ -22,8 +22,8 @@ piece this script
 
 It reads nothing else of the folders and writes nothing in them: the folders stay as they are, to be
 worked on and built again. It never reads a recording made on the MT-32: those are made with Roland's
-ROMs and are never shipped, and no ROM is needed here. After a run, the cues (tools/cues.fragment.json,
-then `python3 tools/cues_merge.py`) give each piece's `length_ticks` (the --list column), and the
+ROMs and are never shipped, and no ROM is needed here. After a run, the cues of cues.json (by
+hand, or `sound.set` of the studio) give each piece's `length_ticks` (the --list column), and the
 ledgers are written again: `python3 tools/check_ledger_audio.py --update`, then
 `python3 tools/assets_ledger.py`.
 

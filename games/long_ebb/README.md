@@ -578,7 +578,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
-| `cues.json` | `python3 tools/cues_merge.py` | below |
+| `cues.json` | by hand, or in the studio's Sounds workspace | below |
 | `ledger/*.toml` | the area's `*_ledger.py` or `check_ledger_audio.py --update` | |
 | `ASSETS.toml` | `python3 tools/assets_ledger.py` | the art and audio only: `tools/art_and_audio.toml` |
 
@@ -592,8 +592,8 @@ The ship models' colours are entries of the shared palette: `python3 tools/colou
 
 ## The sounds' names
 
-The sound notes name each effect for what it is; the program's screens ask for a sound by their own names, so
-`tools/cues_merge.py` writes `cues.json` from `tools/cues.fragment.json` with these:
+The sound notes name each effect for what it is, and the program's screens ask for a sound by their own names, which
+`cues.json` has:
 
 | Sound file | Name in the notes | Name in `cues.json` |
 |---|---|---|
@@ -618,5 +618,4 @@ The sound notes name each effect for what it is; the program's screens ask for a
 | `amb_cockpit.flac`, `amb_engine_room.flac`, `amb_bay.flac` | `amb_cockpit`, `amb_engine_room`, `amb_bay` | `ambience.cabin`, `ambience.engine_room`, `ambience.bay`: the background sounds of places, played where `"places"` says (see [the sound notes](tools/audio.md#the-background-sounds-of-places)) |
 
 `numbers` in `cues.json` are the program's own sound numbers (3 a craft's blasters, 5 launch, 6 main gun, 9 explosion, 10 a
-bump and 15 a heavy bump, which are all this game's fights send those two numbers for), not the notes' numbers
-1 to 5, which would have been read as the program's.
+bump and 15 a heavy bump, which are all this game's fights send those two numbers for).
