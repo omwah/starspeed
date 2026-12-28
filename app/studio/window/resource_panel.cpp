@@ -228,6 +228,7 @@ std::string resource_panel::shown_here() const {
         return "system:" + (app_.systems_ ? app_.systems_->system() : std::string());
     case workspace::ship: // (a ship is no resource: `in_tab` asks its view)
     case workspace::part:
+    case workspace::words:
         return {};
     case workspace::encounter:
         break;
@@ -239,7 +240,7 @@ std::string resource_panel::window_name(workspace which) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
     constexpr const char* ids[] = {"Browser",           "Browser talk",   "Browser room",
                                    "Browser encounter", "Browser system", "Browser ship",
-                                   "Browser part"};
+                                   "Browser part",      "Browser words"};
     return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
 }
 

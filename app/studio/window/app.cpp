@@ -11,6 +11,7 @@
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
+#include "studio/window/word_view.h"
 
 #include <algorithm>
 #include <cctype>
@@ -190,6 +191,14 @@ void app::open_parts(const std::string& name) {
     parts_->open(name);
 }
 
+void app::open_words(const std::string& name) {
+    leave_scene();
+    space_ = workspace::words;
+    if (!words_)
+        words_ = std::make_unique<word_view>(*this, on_);
+    words_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -351,6 +360,8 @@ void app::changed() {
             ships_->open({});
         else if (space_ == workspace::part)
             parts_->open({});
+        else if (space_ == workspace::words)
+            words_->open({});
         else
             room_->open({});
         return;
@@ -678,6 +689,8 @@ void app::frame() {
         ships_->frame();
     } else if (space_ == workspace::part) {
         parts_->frame();
+    } else if (space_ == workspace::words) {
+        words_->frame();
     } else {
         if (scene_stale_)
             changed();

@@ -39,11 +39,12 @@ class encounter_view;
 class ship_view;
 class part_view;
 class system_view;
+class word_view;
 class resource_panel;
 class particle_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk, room, encounter, system, ship, part };
+enum class workspace { scene, talk, room, encounter, system, ship, part, words };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -180,6 +181,8 @@ public:
     ship_view* ships() { return ships_.get(); }
     /// The Parts workspace, once it was opened.
     part_view* parts() { return parts_.get(); }
+    /// The Words workspace, once it was opened.
+    word_view* words() { return words_.get(); }
     /// The Room view (null: not opened yet).
     room_view* rooms() { return room_.get(); }
     /// The browser of everything the pack has.
@@ -224,6 +227,10 @@ public:
     /// Turns to the Parts workspace, with the part `name`: its id or its name (empty: the one it
     /// showed, else the first).
     void open_parts(const std::string& name);
+
+    /// Turns to the Words workspace: `name` is a place of words (`file#place`), else what is looked
+    /// for in them (empty: as it was, `all`: every word).
+    void open_words(const std::string& name);
 
     // ---- the interface's size ---------------------------------------------------------------
     /// The size the window starts at: the style is at `percent` already, `display` is the size of
@@ -419,6 +426,7 @@ private:
     std::unique_ptr<system_view> systems_;
     std::unique_ptr<ship_view> ships_;
     std::unique_ptr<part_view> parts_;
+    std::unique_ptr<word_view> words_;
     texture picture_;
     std::unique_ptr<resource_panel> resources_;
     std::unique_ptr<particle_view> particles_;
@@ -459,7 +467,7 @@ private:
     std::filesystem::path size_kept_in_;
     std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
-    std::array<ImGuiID, 7> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
+    std::array<ImGuiID, 8> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };
 
 } // namespace starspeed::studio

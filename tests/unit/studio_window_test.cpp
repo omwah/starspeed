@@ -26,6 +26,7 @@
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
+#include "studio/window/word_view.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
 
@@ -250,7 +251,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships|parts)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts|all_words|play)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -275,7 +276,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
           "ships",          "ship_model",     "ship_compare",    "fleets",
           "ship_changes",   "try_fight",      "ship_inspector",  "parts",
           "part_does",      "part_sockets",   "part_changes",    "part_mentions",
-          "part_inspector"})
+          "part_inspector", "all_words",      "word_files",      "word_changes",
+          "word_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
@@ -1544,6 +1546,9 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                     EXPECT_EQ(cut_off(), "") << part << ", tab " << static_cast<int>(tab);
                 }
             }
+            window.panels->open_words("content/fight_words.json#fleet_gone");
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << "words";
         }
     }
 }
@@ -4179,4 +4184,105 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
     shown.ask_removal();
     settle(window);
     window.save(out / "7_a_new_part.png");
+}
+
+// ---- the Words workspace -----------------------------------------------------------------------
+
+TEST(StudioWordsWindow, WordsAreLookedForAndChosenInTheList) {
+    auto on = laid_out("studio_words_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_words("all");
+    auto& shown = *window.panels->words();
+    settle(window);
+    const auto every = shown.listed();
+    EXPECT_GT(every, 600u);
+    const auto box = shown.field_place("find");
+    ASSERT_TRUE(box);
+    window.rest();
+    window.click(box->x, box->y);
+    ImGui::GetIO().AddInputCharactersUTF8("fleet has gone");
+    settle(window);
+    EXPECT_EQ(shown.listed(), 1u);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+    type_key(window, ImGuiKey_Enter);
+    shown.look_for({}, studio::word_view::which::all, "content/fight_words.json");
+    settle(window);
+    EXPECT_LT(shown.listed(), every);
+    const auto row = shown.row_place("content/fight_words.json#surrender");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#surrender");
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.place(), "content/fight_words.json#surrender");
+    // One far down is brought into sight.
+    shown.look_for({});
+    shown.choose("words/warden.json#labels/0");
+    settle(window);
+    EXPECT_TRUE(shown.row_place("words/warden.json#labels/0"));
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
+TEST(StudioWordsWindow, WordsTypedAreOneChangeOfBothCopiesAndAnUndoBringsThemBack) {
+    auto on = laid_out("studio_words_typed");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_words("content/fight_words.json#fleet_gone");
+    auto& shown = *window.panels->words();
+    settle(window);
+    const auto field = shown.field_place("words");
+    ASSERT_TRUE(field);
+    window.rest();
+    window.click(field->x, field->y);
+    type_key(window, ImGuiKey_End);
+    ImGui::GetIO().AddInputCharactersUTF8(" At last.");
+    settle(window);
+    type_key(window, ImGuiKey_Enter);
+    settle(window);
+    ASSERT_TRUE(shown.shown());
+    EXPECT_EQ(shown.shown()->words, "The fleet has gone. At last.") << window.panels->hint();
+    EXPECT_EQ(shown.shown()->at.size(), 2u);
+    EXPECT_TRUE(shown.shown()->alike());
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(shown.shown()->words, "The fleet has gone.");
+    EXPECT_EQ(shown.place(), "content/fight_words.json#fleet_gone");
+}
+
+TEST(StudioWordsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_words_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_words("all");
+    auto& shown = *window.panels->words();
+    shown.choose("content/fight_words.json#fleet_gone");
+    settle(window);
+    window.save(out / "1_every_word.png");
+    shown.look_for("margin");
+    shown.choose("content/screen_words.json#system_page/descriptions/1");
+    settle(window);
+    window.save(out / "2_looked_for.png");
+    shown.set("A Vellid copy house. It drowns on day 31.");
+    settle(window);
+    window.save(out / "3_a_day_that_is_wrong.png");
+    shown.set("A Vellid copy house. It drowns on day 30.");
+    shown.look_for("fleet");
+    shown.choose("content/fight_words.json#fleet_gone");
+    shown.set("The fleet has gone, and nobody aboard can say where it went, or why it was ever "
+              "here at all.");
+    shown.look_for({}, studio::word_view::which::too_long);
+    settle(window);
+    window.save(out / "4_words_that_do_not_fit.png");
+    shown.look_for({}, studio::word_view::which::all, "words/sesh.json");
+    shown.choose("words/sesh.json#nodes/0/prose");
+    settle(window);
+    window.save(out / "5_a_conversation.png");
+    shown.look_for({}, studio::word_view::which::all, "layouts/chart.json");
+    settle(window);
+    window.save(out / "6_words_of_a_tool.png");
 }
