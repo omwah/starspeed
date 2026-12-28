@@ -31,8 +31,10 @@ double round_step(double about);
 void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, float wrap = 0);
 /// Puts words in `room`, as near to `at` as they lie over none of those `taken`, and adds them to
 /// those: beside, above or below, each time a line further. (Where none is free: at `at`.)
+/// (With `own`, the words stay nearer to that point than to each of `others`, if there is room.)
 void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, const ImRect& room,
-                 std::vector<ImRect>& taken);
+                 std::vector<ImRect>& taken, const ImVec2* own = nullptr,
+                 const std::vector<ImVec2>& others = {});
 bool near_to(ImVec2 a, ImVec2 b, float within);
 std::string body_words(const std::string& id);
 ImU32 body_ink(const std::string& id);

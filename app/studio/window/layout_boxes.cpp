@@ -12,6 +12,7 @@
 #include <imgui_internal.h>
 #include <iterator>
 #include <numbers>
+#include <optional>
 
 namespace starspeed::studio {
 
@@ -587,8 +588,10 @@ void layout_view::draw_box(int number, ImVec2 size) {
         ImVec2 at;
         ImU32 ink;
         std::string text;
+        std::optional<ImVec2> ship; // (whose name it is)
     };
     std::vector<words_for> labels;
+    std::vector<ImVec2> ships;
     draw_camera(p, d, taken);
 
     // The sun and worlds: where they are, or at a flat box's edge the way to them, with how far
@@ -619,7 +622,7 @@ void layout_view::draw_box(int number, ImVec2 size) {
             if (r > px(12))
                 d->AddCircle(*seen, r, ink, 0, px(locked_ ? 2.0f : 3.0f));
             taken.emplace_back(c.x - px(9), c.y - px(9), c.x + px(9), c.y + px(9));
-            labels.push_back({ImVec2(c.x + px(14), c.y - px(7)), ink, text});
+            labels.push_back({ImVec2(c.x + px(14), c.y - px(7)), ink, text, {}});
             continue;
         }
         marks_.push_back({grip::body, static_cast<int>(i), number, c});
@@ -628,7 +631,7 @@ void layout_view::draw_box(int number, ImVec2 size) {
             continue;
         d->AddCircle(c, r, ink, 0, px(locked_ ? 2.0f : 3.0f));
         taken.emplace_back(c.x - px(8), c.y - px(8), c.x + px(8), c.y + px(8));
-        labels.push_back({ImVec2(c.x + px(12), c.y - px(7)), ink, text});
+        labels.push_back({ImVec2(c.x + px(12), c.y - px(7)), ink, text, {}});
     }
 
     // The ships.
@@ -693,12 +696,14 @@ void layout_view::draw_box(int number, ImVec2 size) {
                               picked     ? colour::cream
                               : p.flat() ? colour::dim
                                          : ink,
-                              text});
+                              text, c});
+        ships.push_back(c);
         marks_.push_back({grip::move, who, number, c});
     }
     draw_handles(p, d, taken);
     for (const auto& one : labels)
-        words_clear(d, one.at, one.ink, one.text, p.inside(), taken);
+        words_clear(d, one.at, one.ink, one.text, p.inside(), taken,
+                    one.ship ? &*one.ship : nullptr, ships);
     for (std::size_t i = 0; i < ring_at.size(); ++i)
         if (ring_at[i])
             words_clear(d, ImVec2(ring_at[i]->x + px(5), ring_at[i]->y - px(7)), rings_[i].ink,

@@ -65,7 +65,7 @@ void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, float w
 }
 
 void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, const ImRect& room,
-                 std::vector<ImRect>& taken) {
+                 std::vector<ImRect>& taken, const ImVec2* own, const std::vector<ImVec2>& others) {
     const ImVec2 size = ImGui::CalcTextSize(text.c_str());
     const auto held = [&](ImVec2 p) {
         return ImVec2(std::max(std::min(p.x, room.Max.x - size.x), room.Min.x),
@@ -74,15 +74,21 @@ void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, c
     const auto box = [&](ImVec2 p) {
         return ImRect(p.x - px(3), p.y, p.x + size.x + px(3), p.y + size.y);
     };
+    const auto seems_of_another = [&](const ImRect& r) {
+        const ImVec2 c = r.GetCenter();
+        const auto away = [&](ImVec2 p) { return std::hypot(p.x - c.x, p.y - c.y); };
+        return own && std::ranges::any_of(others, [&](ImVec2 p) { return away(p) < away(*own); });
+    };
     ImVec2 best = held(at);
     float least = 1e30f;
     const float line = size.y / 2;
     for (int down = -40; down <= 40; ++down)
         for (const float across :
              {0.0f, -size.x / 4, size.x / 4, -size.x / 2, size.x / 2, -size.x - px(30),
-              -size.x - px(21)}) {
+              -size.x - px(21), -size.x - px(60), -size.x - px(80), -size.x - px(100)}) {
             const ImVec2 p = held(ImVec2(at.x + across, at.y + static_cast<float>(down) * line));
-            const float far = std::hypot((p.x - at.x) / 2, p.y - at.y);
+            const float far = std::hypot((p.x - at.x) / 2, p.y - at.y) +
+                              (seems_of_another(box(p)) ? px(1000) : 0.0f);
             if (far < least &&
                 std::ranges::none_of(taken, [&](const ImRect& r) { return r.Overlaps(box(p)); }))
                 best = p, least = far;
