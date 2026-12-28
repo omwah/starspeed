@@ -68,7 +68,8 @@ layouts is an entry of it. So the menu's `background`, `pictures/systems/*`, the
 engine room's backdrop, `pictures/ending.png` and every picture a `scenes/2d/*.json` names must be
 **8-bit palette PNGs carrying the same 256 entries**. A full-colour one (RGB or RGBA) is not drawn:
 the system page and the map are left out, and a menu's words come out in the wrong colours. (The
-backdrop of a room is the exception: it [may be in full colour](rooms.md#a-backdrop-in-full-colour).)
+backdrop of a room is the exception: it [may be in full
+colour](rooms.md#a-backdrop-in-full-colour).)
 
 An image generator gives full-colour pictures, far larger than the screen. Scale each to its place
 (640 by 360 for a background) and put it on the palette (the example's scenic colours are entries
