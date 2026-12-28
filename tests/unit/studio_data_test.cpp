@@ -2407,7 +2407,7 @@ TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     const json renamed = run(on, "part.rename", {{"part", "lance_lens"}, {"name", "Lance glass"}});
     EXPECT_EQ(changed_data(renamed), json::array({"layouts/engine_room.json", "layouts/trade.json",
                                                   "rules/items.json", "words/screens.json"}));
-    EXPECT_TRUE(says(renamed, "still find the part as lance_lens"));
+    EXPECT_TRUE(says(renamed, "still find the item as lance_lens"));
     EXPECT_TRUE(says(renamed, "The word for several of them is still Lance lenses."));
     bool about = false;
     for (const auto& one : renamed["still_say"])
@@ -2904,9 +2904,13 @@ TEST(StudioItems, WhatAnItemCannotBeIsRefusedInWords) {
     EXPECT_TRUE(has(set("fuel", {{"currency", true}}), "cannot be the money"));
     EXPECT_FALSE(on.pack.unsaved());
     // One money at a time.
-    run(on, "item.set", {{"item", "tea"}, {"values", {{"currency", true}}}});
+    const auto money = [](bool is) {
+        return json{{"item", "tea"}, {"values", {{"currency", is}}}, {"breaks_saves", true}};
+    };
+    EXPECT_TRUE(has(set("tea", {{"currency", true}}), "give breaks_saves=true"));
+    run(on, "item.set", money(true));
     EXPECT_TRUE(has(set("oil", {{"currency", true}}), "The pack's money is tea"));
-    run(on, "item.set", {{"item", "tea"}, {"values", {{"currency", false}}}});
+    run(on, "item.set", money(false));
     EXPECT_EQ(held_file(on, "rules/items.json"),
               json::parse(slurp(on.pack.dir() / "rules/items.json")));
 }

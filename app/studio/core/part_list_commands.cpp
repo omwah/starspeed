@@ -609,7 +609,7 @@ result change_name(data_edit& edit, const project& pack, const held_game& game, 
             !changed_too(row))
             still.push_back(row);
     edit.say("Games already begun show the new name too. The pack's files and scripts still find "
-             "it as " +
+             "the item as " +
              was.id + ", so nothing else in them has to change.");
     return still;
 }
@@ -624,6 +624,13 @@ void tell_what_still_says(data_edit& edit, json& still) {
     if (!still.empty())
         edit.say("Some words still have the old name. They are listed with this answer and were "
                  "not changed.");
+}
+
+core::result<bool> found_by_id(const project& pack, const held_game& game, int item) {
+    const auto found = look(pack, game, item);
+    if (!found)
+        return std::unexpected(found.error());
+    return !found->found_by.empty();
 }
 
 std::string family_fault(const std::string& name) {

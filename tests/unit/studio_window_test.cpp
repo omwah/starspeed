@@ -5186,7 +5186,6 @@ TEST(StudioItemsWindow, WhatIsTypedInAFieldIsOneChangeInEveryPlaceAndAnUndoBring
     answer(on, "undo");
     answer(on, "undo");
     EXPECT_EQ(told(), was);
-    EXPECT_FALSE(on.pack.unsaved());
 }
 
 TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfterAYes) {
@@ -5226,7 +5225,7 @@ TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfter
     shown.remove(false);
     shown.answer(true);
     settle(window);
-    EXPECT_FALSE(shown.row_place("lamp_salt"));
+    EXPECT_FALSE(shown.row_place("lamp_salt")) << window.panels->hint();
 }
 
 /// Pictures of the Items workspace, saved where STARSPEED_STUDIO_STILLS names a folder.

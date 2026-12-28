@@ -2,6 +2,7 @@
 
 #include "studio/core/data_edit.h"
 #include "studio/core/hold_slots.h"
+#include "studio/core/item_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
 #include "studio/core/trade_page.h"
@@ -180,15 +181,16 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
                        ", and run the tool: " + page->tool + "."));
     }
     const bool fitted = one.kind == item_kind::fitted;
-    if (fitted && data.ship_layout && !has_column(game, item))
+    const auto slots = hold_slots_of(pack, game, one.id);
+    if (!slots)
+        return std::unexpected(slots.error());
+    // (The room may show a part among what is in the hold.)
+    if (fitted && data.ship_layout && !slots->entry && !has_column(game, item))
         out.push_back(
             "The engine room has no picture and no words for it, so a player does not see "
             "it there. They go in layouts/engine_room.json, which the studio does not "
             "change for a part.");
     if (!fitted) {
-        const auto slots = hold_slots_of(pack, game, one.id);
-        if (!slots)
-            return std::unexpected(slots.error());
         if (slots->there && !slots->entry)
             out.push_back("The engine room does not show it among what is in the hold. " +
                           (slots->full
@@ -199,18 +201,26 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
         else if (slots->entry && !slots->pictured)
             out.push_back("The engine room shows it with a plain mark, because it has no picture "
                           "there. A picture is given in layouts/engine_room.json, under "
-                          "keepsakes.");
+                          "keepsakes. Where a tool writes that file, the tool must give it.");
     }
     // (That a part has a use without a socket is for the game to say: a craft is one.)
     if (fitted && data.ship_layout && one.added_later && sockets_taking(game, item) == 0)
         out.push_back("No socket of the ship takes it. If it is to be fitted, say which sockets "
                       "take it with part.sockets.");
     if (one.kind != item_kind::tank && !is_sold(game, item) && in_new_game(game, item) == 0 &&
-        in_new_ship(game, item) == 0 && mined_from(game, one.id).empty())
-        out.push_back("Nobody sells " + name +
-                      ", no deposit gives it, and a new game does not have it. A player gets it "
-                      "only if a conversation or a script gives it. Set prices or in_new_game with "
-                      "item.set.");
+        in_new_ship(game, item) == 0 && mined_from(game, one.id).empty()) {
+        // (What another file asks for by its id may be given there, or by the program.)
+        const auto known = found_by_id(pack, game, item);
+        if (!known)
+            return std::unexpected(known.error());
+        if (!*known)
+            out.push_back(
+                "Nobody sells " + name +
+                ", no deposit gives it, and a new game does not have it. A player gets it "
+                "only if a conversation or a script gives it. Have a people sell it, or put "
+                "some in a new game's hold (the values prices and in_new_game of "
+                "item.set).");
+    }
     return out;
 }
 

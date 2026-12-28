@@ -1074,11 +1074,13 @@ TEST_F(lua_mods, are_refused_actions_that_are_not_theirs_to_add) {
 }
 
 TEST_F(lua_mods, are_told_of_the_games_items_by_the_numbers_that_events_give) {
-    trade::item fuel{.id = "fuel", .family = "ship", .name = "Fuel"};
-    trade::item salt{.id = "salt", .family = "cargo", .name = ""};
-    auto table = trade::item_table::make({fuel, salt});
+    using starspeed::games::trade::item_table;
+    starspeed::games::trade::item fuel, salt;
+    fuel.id = "fuel", fuel.family = "ship", fuel.name = "Fuel";
+    salt.id = "salt", salt.family = "cargo";
+    auto table = item_table::make({fuel, salt});
     ASSERT_TRUE(table) << table.error().message;
-    data_.items = std::make_shared<const trade::item_table>(std::move(*table));
+    data_.items = std::make_shared<const item_table>(std::move(*table));
     const auto loaded = load_one(R"(
         for _, item in ipairs(starspeed.game.items) do print(item.number, item.id, item.name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;

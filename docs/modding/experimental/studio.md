@@ -500,7 +500,7 @@ starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "pri
   mark in place of a picture. The room has at most 16 such entries.
 - The kind of an item is not changed, because saved games count an item by its kind.
 - A saved game from before an item was added still loads. One from before an item was removed does not, so `item.remove`
-  asks for `breaks_saves=true`.
+  asks for `breaks_saves=true`, and so does a change of `currency`.
 - What a part does in the ship is changed with [the commands for parts](#the-parts-of-the-ship). `part.add` and
   `part.remove` do for a part what these do.
 

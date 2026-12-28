@@ -25,6 +25,10 @@ core::result<nlohmann::ordered_json> change_name(data_edit& edit, const project&
 /// changed too, as `still_say` of an answer lists them, and says so where there are any.
 void tell_what_still_says(data_edit& edit, nlohmann::ordered_json& still);
 
+/// Whether anything else in the pack's files finds the item by its id, as a conversation that asks
+/// for it does.
+core::result<bool> found_by_id(const project& pack, const held_game& game, int item);
+
 /// Why the family `name` cannot be an item's (empty: it can).
 std::string family_fault(const std::string& name);
 
