@@ -92,6 +92,16 @@ void starmap_screen::open_space() {
         space_->lines.push_back(line);
 }
 
+void starmap_screen::look_from(const star_map::camera& eye) {
+    if (!is_space())
+        return;
+    auto dots = std::move(space_->dots);
+    open_space();
+    space_->dots = std::move(dots);
+    space_->motion.set_turning(false);
+    space_->motion.look_from(eye);
+}
+
 starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) const {
     using shape = supply::star_map_look::shape;
     const auto& space = map_->space;
@@ -101,24 +111,12 @@ starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) co
     made.key = trade::system_key(s.key()), made.holder = s.species;
     const auto* own = look.of(made.key);
     const auto palette = map_->picture->pal.value_or(content::palette{});
-    // Its colour: the one set by hand, else its sun's, its holder's (a colour of its own where the
-    // game gives none), and for a system nobody holds one picked by its name.
-    const auto automatic = [&]() -> content::rgb {
-        std::optional<content::rgb> sun, holder;
-        if (const auto entry = space.sun_colours.find(made.key); entry != space.sun_colours.end())
-            sun = palette.colors[static_cast<std::size_t>(entry->second & 0xFF)];
-        if (s.species != 0) {
-            const std::size_t number = s.species;
-            const int entry =
-                number < space.holder_colours.size() ? space.holder_colours[number] : 0;
-            holder = entry != 0 ? palette.colors[static_cast<std::size_t>(entry)]
-                                : star_map::colour_picked_for("species " + std::to_string(number));
-        }
-        const auto& first = common.holder_first ? holder : sun;
-        const auto& second = common.holder_first ? sun : holder;
-        return first ? *first : second ? *second : star_map::colour_picked_for(made.key);
-    };
-    const auto colour = own && own->colour ? *own->colour : automatic();
+    const auto colour =
+        own && own->colour
+            ? *own->colour
+            : star_map::automatic_colour_of(made.key, s.species, common.holder_first,
+                                            space.sun_colours, space.holder_colours, palette)
+                  .colour;
     made.colour = colour;
     const auto usual =
         layout_.map->dots ? layout_.map->dots->radius * 2.0 : 8 * layout_.view.width / 640.0;

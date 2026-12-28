@@ -55,6 +55,13 @@ void add_system_commands(std::vector<command>& all);
 /// Adds the commands that add, rename and remove star systems (system_list_commands.cpp).
 void add_system_list_commands(std::vector<command>& all);
 
+/// Adds the commands that move star systems and tell how far apart they are
+/// (system_move_commands.cpp).
+void add_system_move_commands(std::vector<command>& all);
+
+/// Adds the commands of how the star map looks (star_map_commands.cpp).
+void add_star_map_commands(std::vector<command>& all);
+
 /// Adds the commands of prices (price_commands.cpp).
 void add_price_commands(std::vector<command>& all);
 

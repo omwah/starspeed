@@ -1071,6 +1071,8 @@ const std::vector<command>& commands() {
         add_body_commands(made);
         add_system_commands(made);
         add_system_list_commands(made);
+        add_system_move_commands(made);
+        add_star_map_commands(made);
         add_price_commands(made);
         add_people_commands(made);
         add_ship_commands(made);

@@ -17,6 +17,7 @@
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
 #include "studio/core/sounds.h"
+#include "studio/core/star_map.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/word_links.h"
@@ -197,6 +198,12 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     };
     if (!change.after)
         return refuse("the studio takes no file away");
+    if (is_sun_picture(path)) {
+        for (const auto& bytes : {change.before.value_or(*change.after), *change.after})
+            if (!is_png(bytes))
+                return refuse("it is not a PNG picture");
+        return {};
+    }
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
         return refuse("it is not text the studio can read (UTF-8)");
     if (is_ledger(path)) {
@@ -240,10 +247,10 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     }
     if (is_data_file(path)) {
         // (Whether the game reads it is judged with the rest of the change.)
-        // (What asks for lighting, what gives models their lamps, what particles there are and what
-        // the sounds are, are the four it makes.)
+        // (What asks for lighting, what gives models their lamps, what particles there are, what
+        // the sounds are and how the star map looks are the five it makes.)
         if (!change.before && path != lighting_file && path != looks_file &&
-            path != particles_file && path != cues_file)
+            path != particles_file && path != cues_file && path != star_map_file)
             return refuse("the studio makes no new data file");
         for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)

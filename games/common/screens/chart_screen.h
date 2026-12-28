@@ -44,29 +44,29 @@ public:
 
     /// What the chart shows of the ship, asked on every frame of the chart's loop.
     struct state {
-        std::array<std::int16_t, 3> ship{};      ///< where the ship is (a system, or on the way)
-        entt::entity here = entt::null;          ///< the system the journey began at (boxed)
+        std::array<std::int16_t, 3> ship{}; ///< where the ship is (a system, or on the way)
+        entt::entity here = entt::null;     ///< the system the journey began at (boxed)
         instrument_readings instruments{.fuel = 0,
                                         .missiles = 0,
                                         .compass = {},
                                         .clock = {},
                                         .true_speed = {},
                                         .throttle = {}}; ///< what the panels show
-        std::function<bool(int species)> species_met;  ///< the species has been talked to
+        std::function<bool(int species)> species_met;    ///< the species has been talked to
     };
     /// What is needed to show the chart as the ship does (without it the chart is a plain list).
     struct assets {
         cockpit_panel::assets cockpit;
         content::palette palette;
         std::shared_ptr<const flight::flight_math> math;
-        content::font font;                      ///< the small font the lines are set in
+        content::font font; ///< the small font the lines are set in
         std::string fuel_required, fuel_onboard, unknown_system, gathering;
         /// What the information key shows.
         struct information {
-            std::vector<content::image> pictures;   ///< the big pictures (the star's, the planets')
-            std::vector<int> planet_picture;         ///< the picture for each temperature class
-            std::vector<std::string> words;          ///< the labels and answers, in the program's order
-            std::vector<std::string> names;          ///< star kinds, temperatures, atmospheres, planet kinds
+            std::vector<content::image> pictures; ///< the big pictures (the star's, the planets')
+            std::vector<int> planet_picture;      ///< the picture for each temperature class
+            std::vector<std::string> words; ///< the labels and answers, in the program's order
+            std::vector<std::string> names; ///< star kinds, temperatures, atmospheres, planet kinds
         } info;
     };
     void set_assets(assets a);
@@ -119,6 +119,9 @@ public:
     }
     /// How that map is seen now (none on any other chart).
     const star_map::motion* space_motion() const { return space_ ? &space_->motion : nullptr; }
+    /// For a program that changes the cluster while it shows it: the map is measured again from
+    /// where the systems are now, stands still and is seen from `eye`.
+    void look_from(const star_map::camera& eye);
     /// Where the small sign is that stops and starts its turning, in the chart's units.
     render::rect turning_sign() const;
     /// Where a system is in the view now, from the view's top left (none without the angle
@@ -132,8 +135,8 @@ public:
     /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
     void move_eye(int by) { camera_.zoom = static_cast<std::int16_t>(camera_.zoom + by); }
     void set_fuel_cost(std::function<int(entt::entity)> cost) { fuel_cost_ = std::move(cost); }
-    /// The words that stand before the numbers the plain list tells of the chosen journey (where its
-    /// layout places them).
+    /// The words that stand before the numbers the plain list tells of the chosen journey (where
+    /// its layout places them).
     struct journey_words {
         std::string fuel_required = "FUEL TO CROSS: ", fuel_onboard = "FUEL ABOARD: ",
                     distance = "DISTANCE: ";
@@ -175,7 +178,9 @@ public:
     using mine_fn = std::function<std::string(entt::entity system, int body)>;
     void set_mine(mine_fn mine) { mine_ = std::move(mine); }
     /// Called with the system whenever the player moves the cursor to another.
-    void set_remember(std::function<void(entt::entity)> remember) { remember_ = std::move(remember); }
+    void set_remember(std::function<void(entt::entity)> remember) {
+        remember_ = std::move(remember);
+    }
     /// Opens on the information page of `system` (the way the probe shows what it found).
     void show_information(entt::entity system);
     /// Asked on each tick: when it says yes the chart closes (it was over a fight that is leaving).
@@ -205,10 +210,12 @@ public:
     /// How many times the chart's loop has run.
     int loops() const { return loops_; }
 
-    /// The deposit under a body of the information page: planet 1 has the system's first (the star, body 0,
-    /// has none: 0xFF). The page names it and the mine key takes it.
+    /// The deposit under a body of the information page: planet 1 has the system's first (the star,
+    /// body 0, has none: 0xFF). The page names it and the mine key takes it.
     static int deposit_of(std::span<const std::uint8_t> slots, int body) {
-        return body >= 1 && static_cast<std::size_t>(body) <= slots.size() ? slots[static_cast<std::size_t>(body - 1)] : 0xFF;
+        return body >= 1 && static_cast<std::size_t>(body) <= slots.size()
+                   ? slots[static_cast<std::size_t>(body - 1)]
+                   : 0xFF;
     }
     /// The body the information page's choice moves to from `body` (0 the star, 1 to 10 its
     /// planets): the next one there is in the system's row, `direction` forward or back.
@@ -287,7 +294,8 @@ private:
         std::size_t first = 0;
     };
     plain_rows plain_rows_for(int line_height);
-    std::size_t list_first_ = 0; ///< the position of the list's top line, moved only to keep the chosen in view
+    std::size_t list_first_ =
+        0; ///< the position of the list's top line, moved only to keep the chosen in view
     /// The position of the list's line at (x, y) of the page, if one is there.
     std::optional<std::size_t> plain_line_at(int x, int y, int line_height);
     void draw_information(screen_context& ctx);
@@ -360,17 +368,19 @@ private:
     int wait_ = 0; ///< ticks left of the wait for a system's data
     bool informing_ = false;
     int body_ = 0;
-    int blink_ = 0;  ///< ticks until the chosen body blinks again
+    int blink_ = 0;      ///< ticks until the chosen body blinks again
     bool flash_ = false; ///< this time round the loop the chosen body is hidden
     std::string status_;
     int status_ticks_ = 0;
     std::optional<std::size_t> hover_;  ///< the system the roaming pointer is over
     int pointer_x_ = 0, pointer_y_ = 0; ///< where the roaming pointer is, in the chart's units
     bool pointer_seen_ = false;         ///< whether the roaming pointer has been seen yet
-    int motion_x_ = 0, motion_y_ = 0; ///< how far the pointer has moved since the last time round the loop
+    int motion_x_ = 0,
+        motion_y_ = 0; ///< how far the pointer has moved since the last time round the loop
     // What the keys asked for since the last time round the loop.
     struct wants {
-        bool left = false, right = false, up = false, down = false, zoom_in = false, zoom_out = false;
+        bool left = false, right = false, up = false, down = false, zoom_in = false,
+             zoom_out = false;
         bool next = false, previous = false, home = false, drive = false;
     } wants_;
 };

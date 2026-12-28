@@ -13,6 +13,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/system_file.h"
+#include "studio/core/system_journeys.h"
 
 #include <algorithm>
 #include <cctype>
@@ -336,6 +337,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
                     line.find(own) == std::string::npos)
                     to.say(line);
         }
+        for (const auto& line : costs_changed(game, after))
+            to.say(line);
         const int holder = place.in(after).species;
         if (holder != system.species && holder > 1 &&
             !after.data().prices.contains(after.species_name(holder)))

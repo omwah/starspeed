@@ -167,6 +167,11 @@ public:
         : motion(in, std::move(places), turning, start{}) {}
     motion(const window& in, std::vector<vec3> places, bool turning, const start& from);
     const camera& eye() const { return eye_; }
+    /// Puts the eye there at once.
+    void look_from(const camera& eye) {
+        leave_above();
+        eye_ = eye;
+    }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }
 

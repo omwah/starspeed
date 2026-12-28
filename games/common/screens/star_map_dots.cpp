@@ -94,6 +94,25 @@ std::map<std::string, int, std::less<>> sun_colours_of(const supply::cockpit_con
     return out;
 }
 
+automatic_colour automatic_colour_of(std::string_view key, std::size_t holder, bool holder_first,
+                                     const std::map<std::string, int, std::less<>>& suns,
+                                     const std::vector<std::uint8_t>& holders,
+                                     const content::palette& colours) {
+    using source = automatic_colour::source;
+    std::optional<automatic_colour> of_sun, of_holder;
+    if (const auto entry = suns.find(key); entry != suns.end())
+        of_sun = {colours.colors[static_cast<std::size_t>(entry->second & 0xFF)], source::sun};
+    if (holder != 0) {
+        const int entry = holder < holders.size() ? holders[holder] : 0;
+        of_holder = {entry != 0 ? colours.colors[static_cast<std::size_t>(entry)]
+                                : colour_picked_for("species " + std::to_string(holder)),
+                     source::holder};
+    }
+    const auto& first = holder_first ? of_holder : of_sun;
+    const auto& second = holder_first ? of_sun : of_holder;
+    return first ? *first : second ? *second : automatic_colour{colour_picked_for(key)};
+}
+
 content::rgb dimmed(const content::rgb& colour) {
     const double grey = .3 * colour.r + .59 * colour.g + .11 * colour.b;
     const auto part = [&](std::uint8_t c) {

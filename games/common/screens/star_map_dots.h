@@ -7,6 +7,8 @@
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/star_map_look.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -25,6 +27,21 @@ content::rgb colour_picked_for(std::string_view key);
 /// their dots on the radar, of the fight's sky where it has the sun, else of the places' models. A
 /// system whose sun has none is not in it.
 std::map<std::string, int, std::less<>> sun_colours_of(const supply::cockpit_content& cockpit);
+
+/// The colour a system has on the map where the look file sets none, and what gives it.
+struct automatic_colour {
+    enum class source { sun, holder, name };
+    content::rgb colour;
+    source from = source::name;
+};
+/// That of the system the game's files call `key`, held by the species `holder` (0: nobody): its
+/// sun's (`suns`, see `sun_colours_of`), else its holder's, or with `holder_first` the other way
+/// round. A holder the game gives no entry in `holders` has a colour picked by its number, and a
+/// system with neither one picked by its name. The entries are those of `colours`.
+automatic_colour automatic_colour_of(std::string_view key, std::size_t holder, bool holder_first,
+                                     const std::map<std::string, int, std::less<>>& suns,
+                                     const std::vector<std::uint8_t>& holders,
+                                     const content::palette& colours);
 
 /// `colour` as a place that has gone dark is drawn: dull and dark.
 content::rgb dimmed(const content::rgb& colour);

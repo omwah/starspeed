@@ -869,6 +869,8 @@
   "systems.its_own": "Its own, and stays in the pack with it ({0})",
   "systems.another_cluster": "Cluster {0} has a system called {1} too. The lines may mean that one.",
   "systems.bodies_save_first": "Save first: where the sun and worlds stand is read from the files of the pack.",
+  "systems.map.no_map": "This pack's chart is not the star map in three dimensions. That one needs \"mode\": \"space\" and a \"map\" with a picture in layouts/chart.json, and format = 10 in game.toml. The chart beside this one shows the systems.",
+  "systems.map.sun_not_seen": "No picture was made, because nothing bright was seen of the model {0}. Choose a system whose sun shines, or draw the picture in another program.",
   "goods.no_file": "This pack has no price list. Its peoples trade nothing by a list.",
   "goods.hint": "Click a price to change it above. The arrow keys go from price to price, + and - change one by 1, Enter types one, and Delete ends the trade or takes the change away.",
   "goods.item": "Item",

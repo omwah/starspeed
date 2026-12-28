@@ -60,6 +60,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `encounter.list`, `encounter.show` and the others | the [encounters](#encounters) |
 | `body.list`, `body.move`, `body.reset` | where a system's [bodies](#where-a-systems-bodies-stand) stand |
 | `system.list`, `system.show` and the others | the [star systems](#star-systems) |
+| `starmap.show`, `starmap.set` and the others | [how the star map looks](#how-the-star-map-looks) |
 | `price.show`, `price.set`, `price.adjust` | the [prices](#prices) |
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
@@ -118,6 +119,8 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 
 - Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
+- Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
+  again, or brings back the one it was put in the place of.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
   other.
@@ -252,6 +255,9 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.list` | the systems, each with its place, its holder and its kind |
 | `system.show system=S` | all of one system: each value with its file, what it may be and the command that changes it; the lengths and the legs of the journeys from it |
 | `system.set system=S values={...}` | `position`, `kind`, `holder` and the pack's own fields |
+| `system.move systems=[...] by=[x,y,z]` | moves one system or several together, across, down and up |
+| `system.distances` | every two systems with their distance and the legs, the fuel and the days of the journey between them; `system=S` only the journeys of one |
+| `system.set_distance system=S from=T distance=N` | moves `S` along the line from `T` until it is so far away. `legs=N` in place of the distance moves it no farther than it must to have so many legs. Refused where the two are at one place |
 | `system.set_deposits system=S deposits=[...]` | what the scoop finds there, five places at most |
 | `system.set_words system=S text=T` | what the system's page says of it |
 | `system.add name=N position=[x,y,z]` | a new system at the end of the list, so that no number changes. With `like=S` it gets the look (that on the star map too, unless `content/star_map.json` has one for the new name already), the docking terms and the page line of that system; without, it has none. A name with blanks or other signs in it gets a plain `id` for the files (`Far Reach`: `far_reach`). `cluster=C` where the pack has several. The answer says so where `starspeed-pack check` fails until the system has a picture |
@@ -260,7 +266,10 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 | `system.remove system=S` | takes it out of new games ([`retired`](packs.md#a-systems-id-and-systems-taken-out)). Refused while anything mentions it, and for the system a game begins at |
 | `system.restore system=S` | brings it back |
 
-The answer to a change tells the journeys whose legs it changes, and a number the words still have. What a new game
+The answer to a change tells the journeys whose legs, fuel and days it changes, those that a full tank no longer pays,
+and a number the words still have. With `preview=true` it tells this and changes nothing. The fuel is what the ship of a
+new game burns, by the game's own rules. The days are known where the pack has a `numbers.lua` with a line such as
+`days_a_leg = 2`; elsewhere they are `null`. What a new game
 copies from a system (its place, kind, holder, deposits and fields) reaches new games only; a game already begun keeps
 the system as it was: it has no system added since, and keeps one removed since, with its look.
 
@@ -288,6 +297,34 @@ Two clusters may each have a system of one name. The commands then ask for `clus
 so give one of them an `id` of its own where they are to be told apart.
 
 With `preview=true` each of the commands of this section and the next three says all of this and writes nothing.
+
+## How the star map looks
+
+These commands change `content/star_map.json`, which says how [the star map in three
+dimensions](layouts-chart.md#how-the-star-map-looks) looks. A pack that has no such file gets one with the first change
+(it needs `format = 10` in `game.toml`).
+
+```
+starspeed-studio my-pack starmap.show
+starspeed-studio my-pack starmap.set values='{"dots": {"shape": "ball", "size": 12}, "turn": {"yaw": 30}}'
+starspeed-studio my-pack starmap.set_system system=Harbour values='{"colour": [255, 214, 150], "size": 14}'
+starspeed-studio my-pack starmap.set_system system=Harbour values='{"colour": null}'
+starspeed-studio my-pack starmap.set_line from=Harbour to=Margin values='{"dashed": true}'
+starspeed-studio my-pack starmap.picture out=/tmp/map.png yaw=60 tilt=40
+```
+
+| Command | What it does |
+|---|---|
+| `starmap.show` | the file as it is (`look`); each system's colour, size, shape, picture and frame, and what sets each (`set_by`: `hand`, `all dots`, `usual`, and for a colour `sun`, `holder` or `name`); the lines |
+| `starmap.set values={...}` | the look of the whole map: `dots`, `lines`, `course`, `grid`, `names` and `turn` with the keys of the file; `turn` has the angle the map opens at (`yaw`, `tilt`) |
+| `starmap.set_system system=S values={...}` | one system's `colour`, `size`, `shape`, `picture`, `frame` and `frame_colour` |
+| `starmap.set_line from=S to=T values={...}` | draws a line between two systems, or changes the `colour`, `width` and `dashed` of the one there |
+| `starmap.remove_line from=S to=T` | takes a line of the list away |
+| `starmap.keep_colours by=sun` | writes the automatic colours into the file, so that they no longer change by themselves; `by=holder` takes those of whoever holds each system. Colours set by hand stay |
+| `starmap.make_picture system=S` | makes a small round picture of the system's sun from its model (`sun` under `scenery/models/places` in `content/cockpit.json`), saves it as `pictures/suns/<name>.png` and shows it on the map. A picture of that name is written over only with `replace=true` |
+| `starmap.picture out=F.png` | the map as the game draws it, for a first look at a change: `yaw=` and `tilt=` in degrees, `size=` the longer side in pixels |
+
+In each of them `null` in place of a value makes it automatic, or the usual one, again.
 
 ## Prices
 

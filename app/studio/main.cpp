@@ -8,6 +8,7 @@
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/map_scene.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/talk_stage.h"
 #include "studio/window/theme.h"
@@ -262,6 +263,8 @@ int main(int argc, char** argv) {
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
     on.draw_talk = studio::draw_talk;
     on.draw_resource = studio::draw_resource;
+    on.draw_star_map = studio::draw_star_map;
+    on.draw_sun = studio::draw_sun;
 #endif
     const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
 

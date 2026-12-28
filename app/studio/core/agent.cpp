@@ -149,17 +149,18 @@ std::optional<std::string> agent_reply(studio_session& on, std::string_view line
             std::ranges::find(versions, params["protocolVersion"].get<std::string>()) !=
                 versions.end())
             version = params["protocolVersion"].get<std::string>();
-        result = {{"protocolVersion", version},
-                  {"capabilities", {{"tools", json::object()}}},
-                  {"serverInfo", {{"name", "starspeed-studio"}, {"version", "1"}}},
-                  {"instructions",
-                   "The tools look at and change one Starspeed pack. Every change is saved at once "
-                   "and undo takes it back. Look before you change: pack_list, then scene_show, "
-                   "encounter_options, talk_show, system_list, price_show, people_show, "
-                   "journey_show, ship_show, craft_show, fleet_list or data_fields. After a "
-                   "change, read its problems, run check, "
-                   "and use render to see a moment as the game draws it. Give render's `out` as a "
-                   "full path outside the pack."}};
+        result = {
+            {"protocolVersion", version},
+            {"capabilities", {{"tools", json::object()}}},
+            {"serverInfo", {{"name", "starspeed-studio"}, {"version", "1"}}},
+            {"instructions",
+             "The tools look at and change one Starspeed pack. Every change is saved at once "
+             "and undo takes it back. Look before you change: pack_list, then scene_show, "
+             "encounter_options, talk_show, system_list, starmap_show, price_show, people_show, "
+             "journey_show, ship_show, craft_show, fleet_list or data_fields. After a "
+             "change, read its problems, run check, "
+             "and use render to see a moment as the game draws it. Give render's `out` as a "
+             "full path outside the pack."}};
     } else if (method == "ping") {
         result = json::object();
     } else if (method == "tools/list") {

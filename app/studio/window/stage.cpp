@@ -22,6 +22,7 @@
 #include "games/wide/scene3d/scene3d_track.h"
 #include "settings/settings.h"
 #include "studio/core/held_game.h"
+#include "studio/core/star_map.h"
 #include "studio/window/strings.h"
 #include "vfs/vfs.h"
 
@@ -270,15 +271,16 @@ core::result<void> stage::state::load(const project& pack, std::shared_ptr<rende
     if (!source)
         return std::unexpected(source.error());
     files.mount("game", std::move(*source));
-    // (The set files, scripts and data files as the project has them, over the pack's own: so
-    // changes not yet saved are seen. Nothing else is ever changed by the studio.)
+    // (The set files, scripts, data files and pictures of suns as the project has them, over the
+    // pack's own: so changes not yet saved are seen. Nothing else is ever changed by the studio.)
     auto held = std::make_unique<vfs::memory_source>();
     for (const auto& path : pack.files()) {
         if (!(path.ends_with(".lua") || is_data_file(path) ||
               (path.ends_with(".json") &&
                (path.starts_with("scenes/3d/") || path.starts_with("rooms/") ||
                 path.starts_with("dialog/") || path.starts_with("words/") ||
-                path.starts_with("encounters/") || path.starts_with("bodies/")))))
+                path.starts_with("encounters/") || path.starts_with("bodies/"))) ||
+              is_sun_picture(path)))
             continue;
         const auto text = pack.read(path);
         if (!text)

@@ -10,7 +10,9 @@
 //   - in the pack's other files that have words for the player (word_places.h), as `menus.json` and
 //     `layouts/`, nothing but those words is changed, and in a file of a tool's nothing but the
 //     words it copies there (word_links.h);
-//   - no data file is made but the two of lighting (looks.h);
+//   - no data file is made but the two of lighting (looks.h), the one of particles (particles.h),
+//     the one of sounds (sounds.h) and the one of the star map (star_map.h);
+//   - no picture is written but the small ones of suns for the star map (`pictures/suns/*.png`);
 //   - a data file is changed only if the game, read whole with the change, takes it;
 //   - a file, or a part of one, that a tool of the pack's writes (made_files.h) is only read;
 //   - an encounter or a layout is written only if the studio wrote it and it is unchanged since;
