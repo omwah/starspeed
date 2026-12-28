@@ -157,7 +157,8 @@ double least_distance(const window& in, const camera& from, std::span<const vec3
                  right = room(in.width - free.sides - in.centre_x, in.width),
                  up = room(in.centre_y - free.above, in.height),
                  down = room(in.height - free.below - in.centre_y, in.height);
-    double least = 1;
+    // (Never beside the systems, however few they are or near to each other.)
+    double least = extent_of(places).reach * .5;
     auto turned = from;
     for (int step = 0; step < (all_round ? 72 : 1); ++step) {
         turned.turn = from.turn + step * 5;
@@ -179,6 +180,13 @@ double least_distance(const window& in, const camera& from, std::span<const vec3
 }
 
 } // namespace
+
+bool leaves_a_map(const window& in, const margins& free) {
+    const double left = free.sides, right = in.width - free.sides, top = free.above,
+                 bottom = in.height - free.below;
+    return right - left >= in.width * least_part && bottom - top >= in.height * least_part &&
+           left < in.centre_x && in.centre_x < right && top < in.centre_y && in.centre_y < bottom;
+}
 
 camera largest_fit(const window& in, camera from, std::span<const vec3> places, const margins& free,
                    bool all_round, bool upright_only) {
@@ -374,17 +382,20 @@ void draw_grid(render::renderer& r, const render::view& cut, const view& v, cons
     }
 }
 
-/// Draws the systems, the far ones first, `part` as strongly as they are, in a view that begins
-/// `up` units below the window's top.
+/// Draws the systems, the far ones first, `part` as strongly as they are and, seen `through`
+/// something, none more faintly than its least, in a view that begins `up` units below the window's
+/// top.
 void draw_dots(render::renderer& r, const render::view& cut, const view& v, const picture& p,
-               double part, double up = 0) {
+               double part, bool through = false, double up = 0) {
     const falls seen_now(v, p.systems);
     // What is at the back of the cluster is drawn half as strong as what is at its front, or less.
     const double lost = 1 - std::pow(.5, v.from().depth);
     for (const auto i : seen_now.nearest | std::views::reverse) {
         const auto& s = *seen_now.places[i];
         const auto& system = p.systems[i];
-        const double strength = (1 - (1 - nearness(v, p, s.depth)) * lost) * system.strength * part,
+        const double strength = std::max((1 - (1 - nearness(v, p, s.depth)) * lost) *
+                                             system.strength * part,
+                                         through ? system.least_through : 0),
                      radius = drawn_radius(v.in(), system, s);
         if (const auto& shown = system.picture; shown && shown->width > 0)
             r.smooth_picture(cut, *shown, s.x, s.y - up, 2 * radius,
@@ -460,7 +471,7 @@ void draw_over(render::renderer& r, const view& v, const picture& p, int top, do
         x0 += right * before, y0 += down * before, x1 -= right * after, y1 -= down * after;
         r.smooth_line(cut, l.colour, x0, y0 - top, x1, y1 - top, l.width);
     }
-    draw_dots(r, cut, v, p, dots, top);
+    draw_dots(r, cut, v, p, dots, true, top);
 }
 
 void draw_signs(render::renderer& r, const content::font& font, const view& v, const picture& p,
@@ -693,7 +704,7 @@ motion::motion(const window& in, std::vector<vec3> places, bool turning, const s
     } else
         targets_ = {extent_.middle}, usual_ = distance_to_fit(window_, eye_, places_, true);
     const auto first = fit_at(eye_.tilt);
-    eye_.target = first.target, eye_.distance = first.distance;
+    eye_.target = middle_ = first.target, eye_.distance = first.distance;
 }
 
 vec3 motion::target_at(double tilt) const {
@@ -712,11 +723,14 @@ motion::fit motion::fit_at(double tilt) const {
 }
 
 void motion::settle() {
-    if (nearer_ == 1)
+    const double off = orbit_view::length(aside_);
+    if (nearer_ == 1 && off == 0)
         return;
-    const double next =
-        std::abs(1 - nearer_) < .002 ? 1 : std::min(nearer_ + (1 - nearer_) * .08, nearer_ * 1.03);
-    const double left = (1 - next) / (1 - nearer_);
+    const bool near = std::abs(1 - nearer_) < .002;
+    const bool beside = off > extent_.reach * .002;
+    const double next = near ? 1 : std::min(nearer_ + (1 - nearer_) * .08, nearer_ * 1.03);
+    // (The way to the side goes with the way nearer, and by itself where there is none.)
+    const double left = !near ? (1 - next) / (1 - nearer_) : beside ? .92 : 0;
     eye_.distance *= next / nearer_;
     eye_.target = eye_.target - aside_ * (1 - left);
     aside_ = aside_ * left, nearer_ = next;
@@ -747,12 +761,13 @@ void motion::wait() {
 }
 
 void motion::leave_above() {
-    // (The view from above is nearer than one that turns can be. Left for a turn or a tilt, it goes
-    // back little by little.)
-    if (fill_ && before_ && !goal_) {
-        const auto usual = fit_at(eye_.tilt);
-        nearer_ = std::min(eye_.distance / usual.distance, 1.0);
-        aside_ = nearer_ < 1 ? eye_.target - usual.target : vec3{};
+    // (The view from above is nearer than one that turns can be, and on the way to it or from it
+    // the eye is somewhere between. Left there for a turn or a tilt, it goes little by little to
+    // where the player had it: as near, and as far along, as before the view from above.)
+    if (const auto& back = before_ ? before_ : goal_; fill_ && back) {
+        const auto had = fit_at(back->tilt), usual = fit_at(eye_.tilt);
+        nearer_ = eye_.distance / (usual.distance * (back->distance / had.distance));
+        aside_ = eye_.target - (usual.target + (back->target - had.target));
     }
     before_.reset();
     goal_.reset();
@@ -806,10 +821,9 @@ void motion::go_above() {
     }
     // (Pressed on the way back, it goes back to where that way was going.)
     before_ = goal_ ? *goal_ : eye_;
-    if (nearer_ != 1) { // (left a moment ago: it goes back to where that was going)
-        before_->distance /= nearer_, before_->target = before_->target - aside_;
-        nearer_ = 1, aside_ = {};
-    }
+    // (Left a moment ago: it goes back to where that was going.)
+    before_->distance /= nearer_, before_->target = before_->target - aside_;
+    nearer_ = 1, aside_ = {};
     camera above{fit_at(most_tilt).target, 0, most_tilt, 1, eye_.depth};
     if (fill_)
         above = largest_fit(window_, above, places_, *fill_, false, false);

@@ -26,6 +26,7 @@
 #include "games/common/old_names.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/scenery_bodies.h"
+#include "games/common/screens/star_map_view.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/screens/trade_page_record.h"
@@ -5923,6 +5924,7 @@ private:
                         "]. Leave one of the two out: which way round a line is given does not "
                         "matter.");
         }
+        check_star_map_room(file, *look, layout);
         check_star_map_picture(file, "dots.picture", look->dots.picture);
         for (const auto& [name, system] : look->systems)
             check_star_map_picture(file, "systems." + name + ".picture", system.picture);
@@ -5939,6 +5941,29 @@ private:
         if (look->lines.which == games::supply::star_map_look::which_lines::near)
             check_star_map_near_lines(file);
         check_star_map_colours(file, *look, layout);
+    }
+
+    /// The room left free at the view's edges leaves some for the map.
+    void check_star_map_room(const std::string& file, const games::supply::star_map_look& look,
+                             const games::screens::chart_layout& layout) {
+        namespace star_map = games::screens::star_map;
+        const auto& room = look.turn.room;
+        const auto& v = layout.view;
+        if (!room || star_map::leaves_a_map({v.x, v.y, v.width, v.height,
+                                             static_cast<double>(layout.centre.x),
+                                             static_cast<double>(layout.centre.y)},
+                                            {room->sides, room->above, room->below}))
+            return;
+        const auto told = [](double units) { return std::to_string(std::max(0L, std::lround(units))); };
+        add(file, "turn.room",
+            "The room left free at the edges leaves too little of the view for the map: " +
+                told(v.width - 2 * room->sides) + " units across and " +
+                told(v.height - room->above - room->below) + " down, of " +
+                std::to_string(v.width) + " by " + std::to_string(v.height) +
+                ". Leave at least a quarter of the view each way, with the map's middle ('centre' "
+                "of layouts/chart.json) inside it, for example {\"sides\": " +
+                told(v.width / 16.0) + ", \"above\": " + told(v.height / 10.0) +
+                ", \"below\": " + told(v.height / 18.0) + "}.");
     }
 
     /// Lines between all systems one leg apart: in a large cluster they hide it, and take long.
@@ -6030,6 +6055,8 @@ private:
         near("course.colour", look.course.colour);
         if (look.grid.show)
             near("grid.colour", look.grid.colour);
+        if (look.dust.count > 0)
+            near("dust.colour", look.dust.colour);
         if (look.lines.which != games::supply::star_map_look::which_lines::none)
             near("lines.colour", look.lines.colour);
         for (std::size_t i = 0; i < look.lines.list.size(); ++i)

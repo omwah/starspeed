@@ -94,7 +94,7 @@
         "tilt": {"description": "How steeply it is looked down on as it opens, in degrees (default 30; 90 is from straight above).", "type": "number", "minimum": 4, "maximum": 90},
         "height_drawn": {"description": "How large the systems' heights are drawn, in per cent (default 100). It changes the drawing alone, not how far a journey is.", "type": "number", "minimum": 0, "maximum": 1000},
         "room": {
-          "description": "With this key the map is as large as the view lets it be: at every turn and tilt all the systems are inside the view, less the room given here for the names and the marks about them, in the chart's units. Without it the map keeps well away from the edges.",
+          "description": "With this key the map is as large as the view lets it be: at every turn and tilt all the systems are inside the view, less the room given here for the names and the marks about them, in the chart's units. At least a quarter of the view must be left each way, with the map's middle in it. Without it the map keeps well away from the edges.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

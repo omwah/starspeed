@@ -236,6 +236,9 @@ TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
     told(R"({"grid": {"level": 3}})", "'grid.level'");
     told(R"({"dots": {"depth": 0.5}})", "'dots.depth'");
     told(R"({"dust": {"count": 5000}})", "'dust.count'");
+    told(R"({"dust": {"count": 2.5}})",
+         "'dust.count': The value 2.5 is not accepted. Give how many small lights turn with the "
+         "map, a whole number from 0 to 1000, for example 150.");
     told(R"({"systems": {"a": {"picture": "../x"}}})", "'systems.a.picture'");
     told(R"({"systems": {"a": {"frame": "round"}}})", "'systems.a': 'frame' and 'frame_colour'");
     told(R"({"systems": {"a": {}, "A": {}}})", "'systems.a': The system is given twice.");
@@ -588,6 +591,22 @@ TEST(star_map_look, the_tide_dulls_the_systems_and_covers_neither_the_course_nor
     s.overlay.tide = 0;
     EXPECT_LT(apart(under, course()), 40);
     EXPECT_GT(apart(under, water), 60);
+}
+
+TEST(star_map_look, a_drowned_system_at_the_back_is_still_seen_through_the_tide) {
+    looked s(R"({"dots": {"shape": "dot", "size": 40, "depth": 3},
+                 "systems": {"deep": {"colour": [250, 250, 250]}}})");
+    screens::chart_mark drowned;
+    drowned.system = s.rig.systems[4], drowned.dim = true;
+    s.overlay.marks = {drowned};
+    const auto dry = s.dot(4);
+    s.overlay.tide = 100;
+    const rgb water{10, 60, 200};
+    // (Its own dull colour, eight tenths as strong over the water's.)
+    const auto wet = s.dot(4), own = star_map::dimmed({250, 250, 250});
+    EXPECT_NEAR(wet.r, water.r + (own.r - water.r) * .8, 6);
+    EXPECT_NEAR(wet.b, water.b + (own.b - water.b) * .8, 6);
+    EXPECT_GT(apart(dry, water), 20);
 }
 
 TEST(star_map_look, a_system_that_lost_its_name_keeps_the_look_of_the_one_in_its_file) {

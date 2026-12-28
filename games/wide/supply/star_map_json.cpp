@@ -4,6 +4,7 @@
 #include "games/common/trade/trade.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
@@ -92,6 +93,19 @@ public:
                               ", for example " + example);
         }
         out = value->get<double>();
+        return true;
+    }
+    bool whole_number(const json& in, const char* key, int low, int high, int& out,
+                      const std::string& at, const std::string& what, const std::string& example) {
+        const auto* value = find(in, key);
+        if (!value)
+            return true;
+        const double given = value->is_number() ? value->get<double>() : low - 1.0;
+        if (given < low || given > high || given != std::floor(given))
+            return refuse(under(at, key), *value,
+                          what + ", a whole number from " + std::to_string(low) + " to " +
+                              std::to_string(high) + ", for example " + example);
+        out = static_cast<int>(given);
         return true;
     }
     template <typename T>
@@ -277,14 +291,13 @@ public:
                 return false;
         }
         if (const auto* dust = find(in, "dust")) {
-            double count = 150;
+            out.dust.count = 150;
             if (!keys(*dust, "dust", {"count", "colour"},
                       "{\"count\": 150, \"colour\": [120, 130, 160]}") ||
-                !number(*dust, "count", 0, 1000, count, "dust",
-                        "how many small lights turn with the map", "150") ||
+                !whole_number(*dust, "count", 0, 1000, out.dust.count, "dust",
+                              "how many small lights turn with the map", "150") ||
                 !colour(*dust, "colour", out.dust.colour, "dust"))
                 return false;
-            out.dust.count = static_cast<int>(count);
         }
         if (const auto* names = find(in, "names"))
             if (!keys(*names, "names", {"colour", "chosen_colour"},

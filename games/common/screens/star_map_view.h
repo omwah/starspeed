@@ -104,6 +104,10 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
 struct margins {
     double sides = 0, above = 0, below = 0;
 };
+/// The least part of the window, across and down, that the room left free leaves for the map.
+inline constexpr double least_part = .25;
+/// Whether that much is left, with the window's middle in it.
+bool leaves_a_map(const window& in, const margins& free);
 /// The place to look at, and the distance from it, that show the places as large as they can be
 /// with `free` left at the edges: however the map is turned (`all_round`), else as `from` is. The
 /// search begins at the place `from` looks at; `upright_only` moves it up and down alone, so that
@@ -121,7 +125,9 @@ struct system {
     /// The RGBA picture drawn for its dot, twice the radius wide (none: a dot in `colour`).
     std::shared_ptr<const content::image> picture = nullptr;
     double strength = 1; ///< how strongly it is drawn (less than 1: dimmed)
-    std::string note{};  ///< words under its name (a warning)
+    /// The least strength it is drawn with through what lies over the map (`draw_over`).
+    double least_through = 0;
+    std::string note{}; ///< words under its name (a warning)
     render::color_index note_colour = 15;
 };
 /// A line between two places, `width` units wide.
@@ -183,7 +189,8 @@ std::optional<std::size_t> under(const view& v, std::span<const system> systems,
 /// Draws the grid, the lines and the systems (the far ones first, smaller and fainter).
 void draw_cluster(render::renderer& r, const view& v, const picture& p);
 /// Draws again what is to be seen through something that was drawn over the window from `top` units
-/// down: the ship's way as it is, and the systems `dots` as strongly as they are.
+/// down: the ship's way as it is, and the systems `dots` as strongly as they are, but none more
+/// faintly than its `least_through`.
 void draw_over(render::renderer& r, const view& v, const picture& p, int top, double dots);
 /// Which of the places by its system each name had in the last picture (-1: none).
 struct name_places {
@@ -223,8 +230,8 @@ public:
     }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }
-    /// The middle of what is shown: the map turns about the upright through it.
-    vec3 middle() const { return target_at(eye_.tilt); }
+    /// The middle of the map as it opened, on the upright it turns about: the same at every tilt.
+    const vec3& middle() const { return middle_; }
 
     /// One tick of the game goes by.
     void tick();
@@ -261,12 +268,13 @@ private:
     window window_;
     std::vector<vec3> places_;
     extent extent_;
+    vec3 middle_;
     camera eye_;
     std::vector<vec3> targets_; ///< from the least tilt to the most, evenly (one: for every tilt)
     double usual_ = 1;          ///< the distance of a map that does not fill its window
     std::optional<margins> fill_;
-    /// How much nearer and to the side the view from above was, which goes little by little once it
-    /// is left.
+    /// How much nearer and to the side the eye was as the view from above, or the way to it or
+    /// from it, was left: it goes little by little.
     double nearer_ = 1;
     vec3 aside_;
     double seconds_round_ = 40;

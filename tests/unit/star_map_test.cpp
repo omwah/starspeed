@@ -203,6 +203,74 @@ TEST(star_map, a_map_that_fills_its_window_goes_back_from_above_little_by_little
     EXPECT_NEAR(orbit_view::length(m.eye().target - opened.target), 0, 1e-6);
 }
 
+TEST(star_map, pushed_on_the_way_to_the_view_from_above_or_back_it_goes_where_the_player_had_it) {
+    auto level = cluster();
+    for (auto& p : level)
+        p.z = 10 + p.z / 10; // (as in a game saved while the systems lay nearly level)
+    star_map::motion::start start;
+    start.fill = star_map::margins{50, 40, 24};
+    for (const auto& places : {cluster(), level})
+        for (const bool moved : {false, true})
+            for (const bool back : {false, true})
+                for (const int ticks : {0, 1, 7, 14, 21, 27, 28, 40}) {
+                    star_map::motion m(page, places, false, start);
+                    const auto fitted = m.eye();
+                    if (moved)
+                        m.zoom(.7), m.slide(40, -25);
+                    const auto had = m.eye();
+                    if (back) {
+                        m.go_above();
+                        for (int i = 0; i < 60; ++i)
+                            m.tick();
+                    }
+                    m.go_above();
+                    for (int i = 0; i < ticks; ++i)
+                        m.tick();
+                    const auto left = m.eye();
+                    m.push(0, 0);
+                    EXPECT_NEAR(m.eye().distance, left.distance, 1e-9) << "no jump";
+                    m.push(3, fitted.tilt - left.tilt);
+                    for (int i = 0; i < 300; ++i)
+                        m.tick();
+                    const std::string when = std::string(moved ? "moved " : "") +
+                                             (back ? "back " : "there ") + std::to_string(ticks);
+                    EXPECT_NEAR(m.eye().tilt, fitted.tilt, 1e-6) << when;
+                    EXPECT_NEAR(m.eye().distance, had.distance, 1e-6) << when;
+                    EXPECT_NEAR(orbit_view::length(m.eye().target - had.target), 0, 1e-6) << when;
+                }
+}
+
+TEST(star_map, the_middle_stays_where_it_is_however_the_map_is_moved) {
+    star_map::motion::start start;
+    start.fill = star_map::margins{50, 40, 24};
+    star_map::motion m(page, cluster(), false, start);
+    const auto middle = m.middle();
+    EXPECT_NEAR(orbit_view::length(middle - m.eye().target), 0, 1e-9);
+    EXPECT_GE(middle.z, 10);
+    EXPECT_LE(middle.z, 90);
+    for (const double down : {-20., 30., 40.}) {
+        m.push(0, down);
+        EXPECT_NEAR(orbit_view::length(m.middle() - middle), 0, 1e-9);
+    }
+}
+
+TEST(star_map, one_system_alone_is_not_looked_at_from_beside_it) {
+    star_map::motion::start start;
+    start.fill = star_map::margins{50, 40, 24};
+    const std::vector<vec3> one{{5, 6, 7}};
+    const star_map::motion m(page, one, false, start);
+    EXPECT_NEAR(m.eye().distance, star_map::motion(page, one, false).eye().distance, .5);
+    EXPECT_GT(m.eye().distance, 12);
+}
+
+TEST(star_map, the_room_left_free_leaves_a_quarter_of_the_window_with_its_middle) {
+    EXPECT_TRUE(star_map::leaves_a_map(page, {50, 40, 24}));
+    EXPECT_TRUE(star_map::leaves_a_map(page, {240, 40, 24}));
+    EXPECT_FALSE(star_map::leaves_a_map(page, {241, 40, 24}));
+    EXPECT_FALSE(star_map::leaves_a_map(page, {50, 400, 24}));
+    EXPECT_FALSE(star_map::leaves_a_map(page, {50, 200, 24})) << "the middle is not in it";
+}
+
 TEST(star_map, depth_tells_near_from_far_more_strongly) {
     star_map::camera eye{{0, 0, 0}, 0, 30, 300};
     const auto apart = [&] {

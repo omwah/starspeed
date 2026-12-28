@@ -96,7 +96,7 @@ high as its `z`; the nearer a system is to the eye, the larger and brighter it i
 - What the rules put on it wins over how it looks: a mark's words stand under the system's name, its ring is a box about
   the system however large that is drawn, a `dim` system is drawn dark and dull in place of its colour, and the tide
   covers the lower part of the view, the grid and the lines between systems included. The course, the way come, the
-  boxes and the names are drawn over it, and the systems show through it, a little under half as strongly.
+  boxes and the names are drawn over it, and the systems show through it, a little under half as strongly, and a `dim` one, which is dark already, more.
 - In the view's top right corner is a sign that stops and starts the turning: two bars while the map turns, an
   arrowhead while it stands. Keep the corner free (26 units of a view 640 wide).
 - Its keys are its own, [listed with the others](../../controls.md#the-star-map-in-three-dimensions): the arrows
@@ -131,7 +131,7 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
 | `grid` | a level grid in `colour`, at the height of the lowest system or, with `"level": "middle"`, through the middle of the map; with `uprights` (true unless given) a thin line goes from each system to it. `shape` is `squares` (without the key), `disc` (three rings with spokes) or `ring` (one ring with marks round it); the last two are fainter at the back. Without the key, or with `"show": false`, there is none |
 | `dust` | small lights about the systems that turn with the map, the near ones larger and brighter: `count` of them (0 to 1000, 150 unless given) in `colour`. Without the key there are none |
 | `names` | the `colour` of the names and the `chosen_colour`, in place of those of `map.names` |
-| `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels. `room` (`sides`, `above` and `below`, in the chart's units) makes the map fill the view but for that much at its edges, which the names and the marks need |
+| `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels. `room` (`sides`, `above` and `below`, in the chart's units) makes the map fill the view but for that much at its edges, which the names and the marks need. At least a quarter of the view must be left each way, with `centre` in it |
 
 - **Names.** A system is named as other files find it: by its [`id`](packs.md#a-systems-id-and-systems-taken-out), or by
   its name where it has none. Large and small letters count the same. A system that gets another name as the game goes
@@ -160,7 +160,7 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
   `starspeed-pack check` names a colour that has none near it.
 
 `starspeed-pack check` also reports a system the pack does not have, a line given twice, a picture that is missing, a
-colour that a picture leaves unused, more than 400 lines drawn by `near`, a file that no chart uses, and a cluster whose systems all have the same height.
+colour that a picture leaves unused, more than 400 lines drawn by `near`, a file that no chart uses, a `room` that leaves too little for the map, and a cluster whose systems all have the same height.
 
 **The plain chart** (the list: drawn by `"mode": "plain"`, or, with no mode, when the game has no map that can be drawn and either no cockpit or fewer than four `chart.labels`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to

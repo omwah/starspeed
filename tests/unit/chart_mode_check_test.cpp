@@ -182,6 +182,35 @@ TEST(chart_mode_check, what_the_star_maps_look_names_is_the_packs) {
     EXPECT_EQ(lines.size(), 5u) << joined(lines);
 }
 
+TEST(chart_mode_check, a_room_that_leaves_no_map_and_a_colour_of_the_lights_are_said) {
+    const auto lines = chart_problems([](nlohmann::json& layout) { layout["mode"] = "space"; }, 0,
+                                      R"({"turn": {"room": {"sides": 900, "above": 36, "below": 20}}})");
+    ASSERT_EQ(lines.size(), 1u) << joined(lines);
+    EXPECT_NE(lines[0].find("turn.room: The room left free at the edges leaves too little of the "
+                            "view for the map: 0 units across and "),
+              std::string::npos)
+        << lines[0];
+    EXPECT_NE(lines[0].find("Leave at least a quarter of the view each way"), std::string::npos);
+
+    // (A pack that is not in true colour draws the lights in palette entries.)
+    namespace fs = std::filesystem;
+    const fs::path to = starspeed::test_files::temp_root() / "starspeed_star_map_dust_check";
+    fs::remove_all(to);
+    fs::copy(source_dir + "/packs/examples/small-flight", to, fs::copy_options::recursive);
+    auto manifest = read_text((to / "game.toml").string());
+    const std::string true_colour = "truecolour = true";
+    ASSERT_NE(manifest.find(true_colour), std::string::npos);
+    manifest.replace(manifest.find(true_colour), true_colour.size(), "truecolour = false");
+    std::ofstream(to / "game.toml") << manifest;
+    std::ofstream(to / "content/star_map.json") << R"({"dust": {"colour": [255, 0, 255]}})";
+    std::vector<std::string> flat;
+    for (const auto& p : tools::pack::check_pack(to))
+        flat.push_back(tools::pack::format(p));
+    EXPECT_NE(joined(flat).find("dust.colour: The colour [255, 0, 255] is drawn as ["),
+              std::string::npos)
+        << joined(flat);
+}
+
 TEST(chart_mode_check, a_look_without_the_map_it_is_for_is_said) {
     namespace fs = std::filesystem;
     const fs::path to = starspeed::test_files::temp_root() / "starspeed_star_map_look_check";

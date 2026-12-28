@@ -20,7 +20,9 @@ constexpr double key_turn = 1.2, key_tip = .8; ///< degrees a tick a key held tu
 constexpr double key_slide = 1 / 160.0;        ///< and the part of the window it slides by
 constexpr double key_zoom = 1.015, wheel_zoom = 1.12;
 constexpr double seen_through_tide = .45; ///< how much of a system shows through the tide
-constexpr int click_slack = 4;            ///< units (of 640) a click may move before it is a drag
+/// And at the least, however far it is; and one that is dim, whose colour is dark already.
+constexpr double least_through_tide = .4, least_dim_through_tide = .8;
+constexpr int click_slack = 4; ///< units (of 640) a click may move before it is a drag
 } // namespace
 
 star_map::window starmap_screen::space_window() const {
@@ -191,6 +193,7 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
         star_map::system shown;
         shown.at = space_place(s.x, s.y, s.z);
         shown.name = s.name;
+        shown.least_through = least_through_tide;
         const space_dot* dot = file ? &dot_of(i) : nullptr;
         if (dot) {
             shown.colour = dot->colour, shown.radius = dot->radius;
@@ -216,7 +219,7 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
                                      : ctx->renderer.palette().colors[shown.colour.entry]);
                 if (dot && dot->picture)
                     shown.picture = dot->picture->dim();
-                shown.strength = .8;
+                shown.strength = .8, shown.least_through = least_dim_through_tide;
             }
         }
         shown.name_colour = entry(colour);
