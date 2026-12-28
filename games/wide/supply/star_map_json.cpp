@@ -113,8 +113,9 @@ public:
         const auto* value = find(in, key);
         if (!value)
             return true;
+        const auto* said = value->template get_ptr<const std::string*>();
         for (const auto& [word, meaning] : all)
-            if (*value == word) {
+            if (said && *said == word) {
                 out = meaning;
                 return true;
             }
