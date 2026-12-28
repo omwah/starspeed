@@ -5,10 +5,12 @@
 #include "formats/modern/png.h"
 #include "full_colour_room.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
+#include "games/wide/pack/pack_game.h"
 #include "games/wide/room/full_colour.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "temp_root.h"
+#include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
@@ -18,6 +20,7 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <random>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -159,43 +162,124 @@ TEST(room_full_colour, a_picture_in_full_colour_is_drawn_as_it_is_blended_pixel_
     }
 }
 
-TEST(room_full_colour, the_example_packs_room_shows_it_as_the_launcher_plays_it) {
-    // The chandlery of small-rooms, its backdrop put in full colour with colours that are on no
-    // palette of the pack's.
+namespace {
+
+/// The example pack small-rooms in a folder of its own; with `full`, the chandlery's backdrop put
+/// in full colour (`painted`), in colours on no palette of the pack's.
+fs::path rooms_pack(const std::string& name, bool full, bool truecolour, content::image& painted) {
     const fs::path source = STARSPEED_SOURCE_DIR;
-    const fs::path pack = test_files::temp_root() / "room_full_colour_pack";
+    const fs::path pack = test_files::temp_root() / name;
     fs::remove_all(pack);
     fs::copy(source / "packs/examples/small-rooms", pack, fs::copy_options::recursive);
     const auto file = pack / "pictures/chandlery.png";
-    std::ifstream in(file, std::ios::binary);
-    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                          std::istreambuf_iterator<char>()};
-    in.close();
-    const auto read = formats::decode_png(bytes);
-    ASSERT_TRUE(read) << read.error().message;
-    ASSERT_TRUE(read->pal);
-    content::image full{read->width, read->height, content::pixel_format::rgba8, {}, {}};
+    const auto text_of = [](const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    };
+    const auto bytes = text_of(file);
+    const auto read = formats::decode_png(std::span<const std::uint8_t>(
+        reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+    EXPECT_TRUE(read && read->pal);
+    painted = {read->width, read->height, content::pixel_format::rgba8, {}, {}};
     for (std::size_t i = 0; i < read->pixels.size(); ++i) {
         const auto c = read->pal->colors[read->pixels[i]];
-        full.pixels.insert(full.pixels.end(),
-                           {c.r, c.g, static_cast<std::uint8_t>(c.b ^ (i & 7)), 255});
+        painted.pixels.insert(painted.pixels.end(),
+                              {c.r, c.g, static_cast<std::uint8_t>(c.b ^ (i & 7)), 255});
     }
-    const auto made = formats::encode_png(full);
-    ASSERT_TRUE(made);
-    std::ofstream(file, std::ios::binary)
-        .write(reinterpret_cast<const char*>(made->data()),
-               static_cast<std::streamsize>(made->size()));
+    if (full) {
+        const auto made = formats::encode_png(painted);
+        EXPECT_TRUE(made);
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(made->data()),
+                   static_cast<std::streamsize>(made->size()));
+    }
+    if (!truecolour) {
+        auto toml = text_of(pack / "game.toml");
+        const std::string says = "truecolour = true";
+        const auto at = toml.find(says);
+        EXPECT_NE(at, std::string::npos);
+        toml.erase(at, says.size());
+        std::ofstream(pack / "game.toml", std::ios::binary) << toml;
+    }
+    return pack;
+}
 
+/// The picture of the pack's room `room`, entered (none: of the page the game begins on), in red,
+/// green, blue and alpha.
+content::image played(const fs::path& pack, const std::string& room) {
     long_ebb_tests::long_ebb_run run(test_files::temp_root() / "room_full_colour", pack.string());
-    ASSERT_TRUE(run.start());
-    std::string why;
-    auto room = run.game->make_room("chandlery", "{}", why);
-    ASSERT_NE(room, nullptr) << why;
-    run.session->screens().push(std::move(room));
+    EXPECT_TRUE(run.start());
+    if (!room.empty()) {
+        std::string why;
+        auto made = run.game->make_room(room, "{}", why);
+        EXPECT_NE(made, nullptr) << why;
+        run.session->screens().push(std::move(made));
+    }
     games::headless_run walk(*run.session, [&run] { return run.game->state_hash(); });
     walk.run_ticks(5);
-    ASSERT_EQ(walk.screen_name(), "room.chandlery");
-    const auto picture = run.session->draw(0);
+    auto picture = run.session->draw(0);
+    if (picture.format == content::pixel_format::rgba8)
+        return picture;
+    content::image out{picture.width, picture.height, content::pixel_format::rgba8, {}, {}};
+    for (const auto entry : picture.pixels) {
+        const auto c = picture.pal->colors[entry];
+        out.pixels.insert(out.pixels.end(), {c.r, c.g, c.b, 255});
+    }
+    return out;
+}
+
+} // namespace
+
+TEST(room_full_colour, a_game_that_does_not_say_truecolour_shows_it_and_all_else_as_before) {
+    content::image painted;
+    const auto before = rooms_pack("full_colour_before", false, false, painted);
+    const auto after = rooms_pack("full_colour_after", true, false, painted);
+    const auto room = played(after, "chandlery");
+    ASSERT_EQ(room.width, painted.width) << "a pixel to a unit, as the game's other pictures";
+    ASSERT_EQ(room.height, painted.height);
+    std::size_t same = 0;
+    for (int y = 0; y < room.height; ++y)
+        for (int x = 0; x < room.width; ++x)
+            same += shown(room, x, y) == shown(painted, x, y);
+    EXPECT_GT(same, room.pixels.size() / 4 * 9 / 10);
+    // (The other room, on the palette, and the page the game begins on.)
+    for (const std::string other : {"workshop", ""}) {
+        const auto was = played(before, other), is = played(after, other);
+        EXPECT_EQ(was.width, is.width) << other;
+        EXPECT_EQ(was.pixels, is.pixels) << other;
+    }
+}
+
+TEST(room_full_colour, only_a_backdrop_in_full_colour_changes_what_a_game_is_drawn_with) {
+    content::image painted;
+    const auto has = [&](const fs::path& pack) {
+        vfs::vfs files;
+        files.mount("pack", std::move(*vfs::directory_source::open(pack.string())));
+        return pack::has_full_colour_room(files);
+    };
+    const auto plain = rooms_pack("full_colour_none", false, false, painted);
+    // (A picture in full colour that no room is over is not one.)
+    fs::create_directories(plain / "pictures/other");
+    const auto file = formats::encode_png(painted);
+    ASSERT_TRUE(file);
+    const auto put = [&](const fs::path& path) {
+        std::ofstream(path, std::ios::binary)
+            .write(reinterpret_cast<const char*>(file->data()),
+                   static_cast<std::streamsize>(file->size()));
+    };
+    put(plain / "pictures/unused.png");
+    EXPECT_FALSE(has(plain));
+    // (One that may stand in for a room's backdrop is.)
+    fs::create_directories(plain / "content");
+    std::ofstream(plain / "content/stand_ins.json")
+        << R"({"pictures": {"chandlery": {"var": "late", "of": ["chandlery", "unused"]}}})";
+    EXPECT_TRUE(has(plain));
+    EXPECT_TRUE(has(rooms_pack("full_colour_one", true, false, painted)));
+}
+
+TEST(room_full_colour, the_example_packs_room_shows_it_as_the_launcher_plays_it) {
+    content::image full;
+    const auto picture = played(rooms_pack("room_full_colour_pack", true, true, full), "chandlery");
     ASSERT_EQ(picture.format, content::pixel_format::rgba8);
     const int k = picture.width / full.width;
     ASSERT_EQ(picture.height, full.height * k);

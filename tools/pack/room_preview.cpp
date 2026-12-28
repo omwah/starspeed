@@ -426,7 +426,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             // (Nor are the map's tiles drawn yet, which reads their pictures.)
             context.judge_backdrop = false;
             context.draw_tiles = false;
-            context.full_colour = options.full_colour;
+            context.paletted = options.paletted;
             if (palette) {
                 context.palette = palette->colours;
                 context.palette_from = palette->from;

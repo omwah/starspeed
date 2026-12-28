@@ -200,8 +200,8 @@ A room is a picture the player points into, its objects run by a short Lua scrip
 2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, on the pack's palette and in
    entries 1 to 239 (a room gives 240 to 255 to the toolkit's colours). Bring a picture there with
    `starspeed-pack picture art/shop.png mygame/pictures/shop.png --palette
-   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5). In a game with
-   `truecolour = true` it may be a full-colour picture as it is.
+   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5). Or leave it in full
+   colour as it is, scaled to 640 by 360: a backdrop may be.
 3. Its set file, `rooms/shop.json`: the room's space, its backdrop and a hotspot (a box and a
    name). Or draw it in the Tiled editor and `starspeed-pack room import rooms/shop.tmj`
    ([Tiled](tiled-rooms.md)).

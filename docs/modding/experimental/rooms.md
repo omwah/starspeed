@@ -845,9 +845,10 @@ colour they have. Nothing is said in the set file: the picture `pictures/<backdr
 pixel is shown in its own colour, by a graphics card and without one, and everything of the room is drawn over it as
 over any other backdrop: windows, actors, walk-behinds, particles, words and photo mode.
 
-- **The game must be drawn in true colour**: `truecolour = true` under `[display]` in `game.toml`
-  ([the display](packs.md#the-window-and-the-picture-display)). A game drawn in 256 colours shows each colour of the
-  picture as the nearest one of the game's palette, and `starspeed-pack check` warns of it.
+- **The game need not say `truecolour`** (under `[display]` in `game.toml`, see [the
+  display](packs.md#the-window-and-the-picture-display)). One that does not shows the backdrop in its own colours all the
+  same, a pixel to a unit, and is drawn as before everywhere else: its pages, its letters and its rooms on the palette
+  do not change. It still has none of what `truecolour` brings, such as [particles](#particles).
 - **The palette of the rest** is the game's (that of the picture behind the menus): the sprites, the room's `colour` and
   the words are drawn in it. Sprites stay palette pictures.
 - **Clear pixels** (alpha 0) show the room's `colour`. A half-clear pixel is laid on that colour as the room is entered, and a
@@ -861,7 +862,7 @@ over any other backdrop: windows, actors, walk-behinds, particles, words and pho
 
 `starspeed-pack check` reads every set file of `rooms/` (the pack's and its bundled mods') as the game reads it and
 judges it against the pack: its backdrop is a picture the pack has (a warning where the room says a space of another
-size, and where the picture is in full colour and the game is drawn in 256 colours), each object's sprite is one it has, with every tag its states play, and an object wholly off the room's space is
+size), each object's sprite is one it has, with every tag its states play, and an object wholly off the room's space is
 a warning. With the game's scripts loaded as the launcher loads them, it refuses a room registered with a set file that
 is not there and a conversation action that names a room no script registers, and warns of a set file no room is
 entered with. A pack with rooms (a set file, or a room its scripts register) that does not say `format = 4` is a fault.

@@ -4609,15 +4609,19 @@ private:
             context.palette = pal->colours;
             context.palette_from = pal->from;
         }
-        // (A backdrop in full colour that the map does not ask for was asked for as the map was
-        // imported, with --full-colour.)
+        // (A backdrop on the palette that the map does not ask for was asked for as the map was
+        // imported, with --paletted, or was drawn before full colour was the way.)
         if (now.is_object() && now.contains("backdrop") && now.at("backdrop").is_string())
             if (const auto f =
                     facts_of("pictures/" + now.at("backdrop").get<std::string>() + ".png"))
-                context.full_colour = !is_8_bit(f->kind);
-        const auto made = room_from_tiled(*map, context);
-        if (made && context.full_colour && !made->asks_full_colour)
-            again += " --full-colour";
+                context.paletted = is_8_bit(f->kind);
+        auto made = room_from_tiled(*map, context);
+        if (!made && context.paletted) {
+            context.paletted = false; // (as with a layer half clear, which no palette picture has)
+            made = room_from_tiled(*map, context);
+        }
+        if (made && made->drawn && context.paletted && !made->asks_paletted)
+            again += " --paletted";
         if (!made) {
             auto what = made.error().message;
             if (what.starts_with(path + ": "))
@@ -4671,7 +4675,7 @@ private:
                   " pixels, and the map " + std::to_string(now.width) + " by " +
                   std::to_string(now.height);
         else if (now.format == content::pixel_format::rgba8 && there->format != now.format)
-            how = "it is " + kind_words(kind_of(*there)) + ", and the map asks for full colour";
+            how = "it is " + kind_words(kind_of(*there)) + ", and the map is drawn in full colour";
         else if (now.format != content::pixel_format::rgba8 &&
                  there->format == content::pixel_format::rgba8)
             how = "it is " + kind_words(kind_of(*there)) + ", and the map is drawn on the palette";
@@ -5175,14 +5179,6 @@ private:
                                 std::to_string(set.space.height) +
                                 ": it is drawn at its own size from the top left corner");
             }
-            if (image && image->format == content::pixel_format::rgba8 && manifest_ &&
-                !(manifest_->display && manifest_->display->truecolour))
-                add_warning(file, "backdrop",
-                            picture + " is " + kind_words(kind_of(*image)) +
-                                ", and the game is drawn in 256 colours, so the room shows each "
-                                "of its colours as the nearest one of the game's palette. To show "
-                                "it in its own colours, say in game.toml, under [display], "
-                                "truecolour = true.");
         }
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];

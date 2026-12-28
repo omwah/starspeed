@@ -90,7 +90,8 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   Shown at half size (the default for a game that names its own picture size), each pixel of the window is then the
   mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
-  picks what it draws, and the window follows.
+  picks what it draws, and the window follows. Only a [room's backdrop in full
+  colour](rooms.md#a-backdrop-in-full-colour) is shown in colours of its own.
 
 The original games take none of this: their pictures are the same at every window size.
 

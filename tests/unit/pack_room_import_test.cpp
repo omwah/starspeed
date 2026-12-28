@@ -387,7 +387,11 @@ TEST(room_import, the_backdrop_is_a_palette_picture_of_pictures_on_the_games_pal
     auto c = context_in(pack / "rooms/hall.tmj");
     c.palette = pal;
     c.palette_from = "the test's";
-    auto made = room_from_tiled(with_image("../pictures/hall.png").dump(), c);
+    auto made = room_from_tiled(with_image("../pictures/full.png").dump(), c);
+    ASSERT_TRUE(made) << "in full colour, unless it is said not to be: " << made.error().message;
+    EXPECT_TRUE(made->backdrop_in_full_colour);
+    c.paletted = true;
+    made = room_from_tiled(with_image("../pictures/hall.png").dump(), c);
     ASSERT_TRUE(made) << made.error().message;
     EXPECT_EQ(json::parse(made->text)["backdrop"], "hall");
     EXPECT_TRUE(made->notes.empty());
@@ -397,10 +401,10 @@ TEST(room_import, the_backdrop_is_a_palette_picture_of_pictures_on_the_games_pal
     EXPECT_NE(made->notes[0].find("is 320 by 200, and the room's space 640 by 360"),
               std::string::npos);
     for (const auto& [image, words] : std::vector<std::pair<std::string, std::string>>{
-             {"../pictures/full.png", "is a full-colour picture: a backdrop is a palette picture"},
+             {"../pictures/full.png", "is a full-colour picture, and this map is imported with a "
+                                      "palette picture as its backdrop"},
              {"../pictures/full.png",
-              "give the map the property full_colour, a bool set to true, or "
-              "run starspeed-pack room import with --full-colour"},
+              "leave out --paletted, and take the property paletted off the map"},
              {"../elsewhere/hall.png", "is not in a folder pictures"},
              {"../pictures/hall.bmp", "is not a PNG file"},
              {"../pictures/none.png", "cannot be read"}}) {
@@ -565,7 +569,7 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     refused(bad, {"(map): is not orthogonal"});
     refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
             {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, "
-             "backdrop, full_colour, "
+             "backdrop, paletted, "
              "scale_far, scale_near)"});
     refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
             {"give both (\"y, percent\" each) or neither"});
@@ -1252,9 +1256,9 @@ TEST(room_preview, a_picture_past_the_ceiling_is_refused_before_anything_is_deco
 }
 
 TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_words_not_drawn) {
-    // (Full colour, or a palette picture on another palette than the game's, that of the picture
-    // behind its menus: the import refuses either, so the preview of the map, which draws what the
-    // import would write, does too.)
+    // (Full colour where the backdrop is to be paletted, or a palette picture on another palette
+    // than the game's, that of the picture behind its menus: the import refuses either, so the
+    // preview of the map, which draws what the import would write, does too.)
     const fs::path pack = temp_root() / "tiled_preview_judged";
     fs::remove_all(pack);
     const auto pal = spread_palette();
@@ -1268,7 +1272,7 @@ TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_wor
     write_rgba_picture(pack / "pictures/full.png", 64, 64,
                        [](int, int) { return std::array{1, 2, 3, 255}; });
     for (const auto& [picture, words] : std::vector<std::pair<std::string, std::string>>{
-             {"full", "is a full-colour picture: a backdrop is a palette picture"},
+             {"full", "is a full-colour picture, and this map is imported with a palette picture"},
              {"odd", "whose palette differs from the game's"}}) {
         json m = map_of(json::array({{{"type", "imagelayer"},
                                       {"name", "backdrop"},
@@ -1282,12 +1286,21 @@ TEST(room_preview, a_maps_backdrop_the_import_would_refuse_is_refused_in_its_wor
         write_text(pack / "rooms" / (picture + ".tmj"), m.dump());
         std::string out, err;
         EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms" / (picture + ".tmj")).string(),
-                            "--out", (pack / (picture + ".png")).string()},
+                            "--paletted", "--out", (pack / (picture + ".png")).string()},
                            &out, &err),
                   1)
             << picture;
         EXPECT_NE(err.find(words), std::string::npos) << err;
         EXPECT_FALSE(fs::exists(pack / (picture + ".png")));
+    }
+    // (Not said to be paletted, the one in full colour is drawn.)
+    {
+        std::string out, err;
+        EXPECT_EQ(run_tool({"room", "preview", (pack / "rooms/full.tmj").string(), "--out",
+                            (pack / "full.png").string()},
+                           &out, &err),
+                  0)
+            << err;
     }
     // (A good backdrop is drawn.)
     write_palette_picture(pack / "pictures/good.png", 64, 64, pal,
@@ -1402,8 +1415,10 @@ json small_map(json layers, json tilesets = json::array({sheet_a}), json props =
     return m;
 }
 
-core::result<tiled_room> import_in(const fs::path& pack, const json& map) {
+/// (On the palette, but where `paletted` is false: the tests of the tiles read their entries.)
+core::result<tiled_room> import_in(const fs::path& pack, const json& map, bool paletted = true) {
     auto c = context_in(pack / "rooms/test.tmj");
+    c.paletted = paletted;
     c.pack = pack;
     c.palette = spread_palette();
     c.palette_from = "the test's";
@@ -1415,8 +1430,9 @@ int at(const tiled_room& room, int x, int y) {
 }
 
 /// That the map is refused with words that hold each of `words`.
-void refused_in(const fs::path& pack, const json& map, const std::vector<std::string>& words) {
-    const auto made = import_in(pack, map);
+void refused_in(const fs::path& pack, const json& map, const std::vector<std::string>& words,
+                bool paletted = true) {
+    const auto made = import_in(pack, map, paletted);
     ASSERT_FALSE(made) << map.dump();
     for (const auto& w : words)
         EXPECT_NE(made.error().message.find(w), std::string::npos)
@@ -1483,6 +1499,7 @@ TEST(room_import_tiles, a_map_saved_by_tiled_is_drawn_as_tiled_draws_it) {
     c.shown = "rooms/hall.tmj";
     c.pack = pack;
     c.palette = palette->pal;
+    c.paletted = true;
     const auto made = room_from_tiled(text_of(c.file), c);
     ASSERT_TRUE(made) << made.error().message;
     ASSERT_TRUE(made->drawn);
@@ -1578,7 +1595,7 @@ TEST(room_import_tiles, tiles_are_flipped_and_turned_and_a_turned_tile_must_be_s
 
 namespace {
 
-const json in_full_colour = json::array({prop("full_colour", "bool", true)});
+const json on_the_palette = json::array({prop("paletted", "bool", true)});
 
 /// The pixel at (x, y) of the backdrop drawn in full colour.
 std::array<int, 4> colour_at(const content::image& p, int x, int y) {
@@ -1614,12 +1631,11 @@ TEST(room_import_full_colour, tiles_keep_their_colours_and_half_clear_ones_are_b
     const auto pack = colour_pack("tiles_full");
     const auto ground = tiles_of("ground", {1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0});
     const auto shade = tiles_of("shade", {0, 2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0});
-    const auto map =
-        small_map(json::array({ground, shade}), json::array({sheet_a}), in_full_colour);
-    const auto made = import_in(pack, map);
+    const auto map = small_map(json::array({ground, shade}), json::array({sheet_a}));
+    const auto made = import_in(pack, map, false);
     ASSERT_TRUE(made) << made.error().message;
     ASSERT_TRUE(made->drawn);
-    EXPECT_TRUE(made->asks_full_colour);
+    EXPECT_FALSE(made->asks_paletted);
     EXPECT_FALSE(made->drawn->pal);
     EXPECT_TRUE(made->notes.empty()) << made->notes.front();
     const auto& p = *made->drawn;
@@ -1629,26 +1645,30 @@ TEST(room_import_full_colour, tiles_keep_their_colours_and_half_clear_ones_are_b
     EXPECT_EQ(colour_at(p, 16, 0), (std::array{0, 0, 0, 128})) << "a shadow over nothing";
     EXPECT_EQ(colour_at(p, 24, 0), (std::array{201, 103, 7, 255})) << "a clear tile over it";
     EXPECT_EQ(colour_at(p, 0, 20)[3], 0);
-    // (Asked for by the option, the same; and with no palette known, too.)
+    // (With no palette known, the same.)
     auto c = context_in(pack / "rooms/test.tmj");
     c.pack = pack;
-    c.full_colour = true;
+
     const auto asked = room_from_tiled(small_map(json::array({ground, shade})).dump(), c);
     ASSERT_TRUE(asked) << asked.error().message;
-    EXPECT_FALSE(asked->asks_full_colour);
+
     EXPECT_EQ(asked->drawn->pixels, p.pixels);
     EXPECT_EQ(asked->text, made->text) << "the set file does not differ";
-    // (Not asked for, and with the property false: on the palette, as ever.)
-    for (const auto& props : {json::array(), json::array({prop("full_colour", "bool", false)})}) {
-        const auto plain =
-            import_in(pack, small_map(json::array({ground, shade}), json::array({sheet_a}), props));
-        ASSERT_TRUE(plain) << plain.error().message;
-        EXPECT_EQ(plain->drawn->format, content::pixel_format::indexed8);
-    }
+    // (On the palette by the option, and by the map's property; the property false is as none.)
+    const auto of = [&](const json& props, bool paletted) {
+        const auto plain = import_in(
+            pack, small_map(json::array({ground, shade}), json::array({sheet_a}), props), paletted);
+        EXPECT_TRUE(plain) << plain.error().message;
+        return plain ? plain->drawn->format : content::pixel_format{};
+    };
+    EXPECT_EQ(of(json::array(), true), content::pixel_format::indexed8);
+    EXPECT_EQ(of(on_the_palette, false), content::pixel_format::indexed8);
+    EXPECT_EQ(of(json::array({prop("paletted", "bool", false)}), false),
+              content::pixel_format::rgba8);
     refused_in(pack,
                small_map(json::array({ground}), json::array({sheet_a}),
-                         json::array({prop("full_colour", "string", "yes")})),
-               {"full_colour", "bool"});
+                         json::array({prop("paletted", "string", "yes")})),
+               {"paletted", "bool"});
 }
 
 TEST(room_import_full_colour, a_layers_opacity_is_kept_and_what_is_not_drawn_is_refused_in_words) {
@@ -1659,25 +1679,25 @@ TEST(room_import_full_colour, a_layers_opacity_is_kept_and_what_is_not_drawn_is_
     const auto with = [&](const json& layer, const json& props) {
         return small_map(json::array({ground, layer}), json::array({sheet_a}), props);
     };
-    const auto made = import_in(pack, with(over, in_full_colour));
+    const auto made = import_in(pack, with(over, json::array()), false);
     ASSERT_TRUE(made) << made.error().message;
     // (191 of 255 at 128 of 255 is 96.)
     EXPECT_EQ(colour_at(*made->drawn, 16, 0), (std::array{10, 20, 250, 96}));
     EXPECT_EQ(colour_at(*made->drawn, 8, 0), (std::array{129, 72, 98, 255}));
-    refused_in(pack, with(over, json::array()),
-               {"its Opacity is not 1", "give the map the property full_colour"});
+    refused_in(pack, with(over, on_the_palette), {"its Opacity is not 1", "leave out --paletted"},
+               false);
     auto tinted = ground;
     tinted["tintcolor"] = "#ff0000";
-    refused_in(pack, with(tinted, in_full_colour),
-               {"it has a Tint Color", "which the import does not draw", "for example 50"});
+    refused_in(pack, with(tinted, json::array()),
+               {"it has a Tint Color", "which the import does not draw", "for example 50"}, false);
     auto mixed = ground;
     mixed["mode"] = "multiply";
-    refused_in(pack, with(mixed, in_full_colour), {"its Blend Mode is not Normal"});
+    refused_in(pack, with(mixed, json::array()), {"its Blend Mode is not Normal"}, false);
     // (A picture on the game's palette has its entry 0 clear, as the game draws it.)
     write_palette_picture(pack / "rooms/tiles/a.png", 32, 16, spread_palette(),
                           [](int x, int) { return x % 8 == 0 ? 0 : 9; });
     const auto entries =
-        import_in(pack, small_map(json::array({ground}), json::array({sheet_a}), in_full_colour));
+        import_in(pack, small_map(json::array({ground}), json::array({sheet_a})), false);
     ASSERT_TRUE(entries) << entries.error().message;
     EXPECT_EQ(colour_at(*entries->drawn, 0, 0)[3], 0);
     EXPECT_EQ(colour_at(*entries->drawn, 1, 0), (std::array{9, 246, 63, 255}));
@@ -1688,25 +1708,25 @@ TEST(room_import_full_colour, an_image_layer_is_the_backdrop_itself_or_is_drawn_
     write_rgba_picture(pack / "pictures/wall.png", 32, 24,
                        [](int x, int y) { return std::array{x * 7, y * 9, 77, 255}; });
     const json wall = {{"type", "imagelayer"}, {"name", "wall"}, {"image", "../pictures/wall.png"}};
-    const auto alone =
-        import_in(pack, small_map(json::array({wall}), json::array(), in_full_colour));
+    const auto alone = import_in(pack, small_map(json::array({wall}), json::array()), false);
     ASSERT_TRUE(alone) << alone.error().message;
     EXPECT_FALSE(alone->drawn) << "nothing is drawn: the picture is shown as it is";
     EXPECT_EQ(json::parse(alone->text)["backdrop"], "wall");
     const auto shade = tiles_of("shade", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
-    const auto both = import_in(
-        pack, small_map(json::array({wall, shade}), json::array({sheet_a}), in_full_colour));
+    const auto both =
+        import_in(pack, small_map(json::array({wall, shade}), json::array({sheet_a})), false);
     ASSERT_TRUE(both) << both.error().message;
     EXPECT_EQ(colour_at(*both->drawn, 20, 10), (std::array{140, 90, 77, 255}));
     EXPECT_EQ(colour_at(*both->drawn, 7, 0), (std::array{24, 0, 38, 255}));
-    refused_in(pack, small_map(json::array({wall}), json::array()),
-               {"is a full-colour picture", "--full-colour"});
+    refused_in(pack, small_map(json::array({wall}), json::array(), on_the_palette),
+               {"is a full-colour picture", "leave out --paletted"}, false);
     // (A palette picture as the backdrop is still one on the game's palette.)
     auto other = spread_palette();
     other.colors[5] = {9, 9, 9};
     write_palette_picture(pack / "pictures/wall.png", 32, 24, other, [](int, int) { return 5; });
-    refused_in(pack, small_map(json::array({wall}), json::array(), in_full_colour),
-               {"whose palette differs from the game's"});
+    refused_in(pack, small_map(json::array({wall}), json::array()),
+               {"whose palette differs from the game's", "or save it in full colour, as RGB"},
+               false);
 }
 
 TEST(room_import_full_colour, the_tool_writes_it_draws_over_it_and_the_check_and_preview_know_it) {
@@ -1717,19 +1737,18 @@ TEST(room_import_full_colour, the_tool_writes_it_draws_over_it_and_the_check_and
     write_text(file, small_map(json::array({ground, shade})).dump());
     const auto drawn = pack / "pictures/test.png";
     std::string out, err;
-    ASSERT_EQ(run_tool({"room", "import", file.string(), "--full-colour", "--ledger", "--licence",
-                        "CC0-1.0"},
-                       &out, &err),
-              0)
+    ASSERT_EQ(
+        run_tool({"room", "import", file.string(), "--ledger", "--licence", "CC0-1.0"}, &out, &err),
+        0)
         << err;
     EXPECT_NE(out.find("drawn from the map's tiles in full colour"), std::string::npos) << out;
-    EXPECT_NE(out.find("room import rooms/test.tmj --full-colour\""), std::string::npos) << out;
+    EXPECT_NE(out.find("room import rooms/test.tmj\""), std::string::npos) << out;
     const auto picture = picture_of(drawn);
     EXPECT_EQ(colour_at(picture, 1, 0), (std::array{100, 51, 3, 255}));
     EXPECT_EQ(colour_at(picture, 9, 0), (std::array{201, 103, 7, 255}));
     const auto first = text_of(drawn);
     // (Imported again: over its own picture, the same bytes; and back to the palette.)
-    ASSERT_EQ(run_tool({"room", "import", file.string(), "--full-colour"}, &out, &err), 0) << err;
+    ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
     EXPECT_EQ(text_of(drawn), first);
     const auto of_check = [&] {
         std::string found;
@@ -1739,23 +1758,48 @@ TEST(room_import_full_colour, the_tool_writes_it_draws_over_it_and_the_check_and
         return found;
     };
     EXPECT_EQ(of_check().find("is not what the tiles"), std::string::npos) << of_check();
-    EXPECT_NE(of_check().find("the game is drawn in 256 colours"), std::string::npos) << of_check();
+    EXPECT_EQ(of_check().find("256 colours"), std::string::npos)
+        << "a game that says nothing of truecolour shows it all the same: " << of_check();
     // (The map painted on and not imported again: told, with the command that made the picture.)
     write_text(file, small_map(json::array({ground})).dump());
     EXPECT_NE(of_check().find("they differ first at 0, 0"), std::string::npos) << of_check();
-    EXPECT_NE(of_check().find("room import rooms/test.tmj --full-colour)"), std::string::npos)
-        << of_check();
-    // (The map asking for it, and a picture on the palette there.)
-    ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
+    EXPECT_NE(of_check().find("room import rooms/test.tmj)"), std::string::npos) << of_check();
+    write_text(file, small_map(json::array({ground, shade})).dump());
+    // (On the palette, and the check takes the picture there for what was meant.)
+    ASSERT_EQ(run_tool({"room", "import", file.string(), "--paletted", "--ledger", "--licence",
+                        "CC0-1.0"},
+                       &out, &err),
+              0)
+        << err;
+    EXPECT_NE(out.find("room import rooms/test.tmj --paletted\""), std::string::npos) << out;
     EXPECT_EQ(picture_of(drawn).format, content::pixel_format::indexed8);
-    write_text(
-        file,
-        small_map(json::array({ground, shade}), json::array({sheet_a}), in_full_colour).dump());
-    EXPECT_NE(of_check().find("it is a palette picture, and the map asks for full colour"),
+    EXPECT_EQ(of_check().find("is not what the tiles"), std::string::npos) << of_check();
+    write_text(file, small_map(json::array({ground})).dump());
+    EXPECT_NE(of_check().find("room import rooms/test.tmj --paletted)"), std::string::npos)
+        << of_check();
+    // (A layer half clear, which no palette picture has: the picture there is not the map's.)
+    auto faint = shade;
+    faint["opacity"] = 0.5;
+    write_text(file, small_map(json::array({ground, faint})).dump());
+    EXPECT_NE(of_check().find("it is a palette picture, and the map is drawn in full colour"),
               std::string::npos)
         << of_check();
+    // (A palette picture that comes to be in full colour is told of, once.)
+    write_text(file, small_map(json::array({ground, shade})).dump());
     ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
+    EXPECT_NE(out.find("note: pictures/test.png was a palette picture before"), std::string::npos)
+        << out;
     EXPECT_EQ(text_of(drawn), first);
+    ASSERT_EQ(run_tool({"room", "import", file.string()}, &out, &err), 0) << err;
+    EXPECT_EQ(out.find("was a palette picture before"), std::string::npos) << out;
+    // (A map that says it is paletted, over a picture in full colour.)
+    write_text(
+        file,
+        small_map(json::array({ground, shade}), json::array({sheet_a}), on_the_palette).dump());
+    EXPECT_NE(of_check().find("it is a full-colour picture, and the map is drawn on the palette"),
+              std::string::npos)
+        << of_check();
+    write_text(file, small_map(json::array({ground, shade})).dump());
     // (The preview, of the set file and of the map, is the picture where nothing is over it.)
     for (const auto* name : {"rooms/test.json", "rooms/test.tmj"}) {
         ASSERT_EQ(run_tool({"room", "preview", (pack / name).string(), "--scale", "1", "--out",
@@ -1776,7 +1820,7 @@ TEST(room_import_full_colour, few_colours_or_greys_stay_a_full_colour_picture) {
     });
     write_text(pack / "rooms/test.tmj",
                small_map(json::array({tiles_of("g", {1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4})}),
-                         json::array({sheet_a}), in_full_colour)
+                         json::array({sheet_a}))
                    .dump());
     std::string out, err;
     ASSERT_EQ(run_tool({"room", "import", (pack / "rooms/test.tmj").string()}, &out, &err), 0)
@@ -1945,7 +1989,7 @@ TEST(room_import_tiles,
         << err;
     EXPECT_NE(
         out.find("wrote pictures/shop.png: 32 by 24 pixels, the backdrop, drawn from the map's "
-                 "tiles on the game's palette"),
+                 "tiles in full colour"),
         std::string::npos)
         << out;
     EXPECT_NE(out.find("path = \"pictures/shop.png\"\ngenerator = \"starspeed-pack room import\"\n"

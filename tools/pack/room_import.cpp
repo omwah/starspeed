@@ -180,8 +180,7 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
         {"walk_behinds", {"baseline"}},
         {"marks", {}},
         {"(map)",
-         {"seed", "colour", "outline", "shape", "backdrop", "full_colour", "scale_far",
-          "scale_near"}},
+         {"seed", "colour", "outline", "shape", "backdrop", "paletted", "scale_far", "scale_near"}},
     };
     return allowed;
 }
@@ -197,7 +196,7 @@ std::string_view kind_of_property(std::string_view name) {
         {"walk_to", "place"},    {"layer", "int"},         {"baseline", "int"},
         {"speed", "int"},        {"seed", "int"},          {"colour", "int"},
         {"outline", "bool"},     {"shown", "bool"},        {"player", "bool"},
-        {"scaled", "bool"},      {"scale_speed", "bool"},  {"full_colour", "bool"},
+        {"scaled", "bool"},      {"scale_speed", "bool"},  {"paletted", "bool"},
     };
     const auto at = kinds.find(name);
     return at == kinds.end() ? std::string_view("string") : std::string_view(at->second);
@@ -546,9 +545,9 @@ private:
         map_properties_ = std::move(*props);
         if (auto ok = allowed(map_properties_, "(map)", "(map)"); !ok)
             return ok;
-        if (const auto* p = find(map_properties_, "full_colour"))
-            asks_full_colour_ = p->value.get<bool>();
-        grid_.full_colour = asks_full_colour_ || context_.full_colour;
+        if (const auto* p = find(map_properties_, "paletted"))
+            asks_paletted_ = p->value.get<bool>();
+        grid_.full_colour = !asks_paletted_ && !context_.paletted;
 
         const auto layers = map.find("layers");
         if (layers == map.end() || !layers->is_array())
@@ -698,8 +697,8 @@ private:
                                ", which a palette picture, as a backdrop is, cannot be: set the "
                                "layer's Opacity to 100, its Blend Mode to Normal and its Tint "
                                "Color to none. (A backdrop in full colour can have a layer of "
-                               "any Opacity: " +
-                               std::string(ask_full_colour) + ")");
+                               "any Opacity: for one, " +
+                               std::string(not_paletted) + ")");
     }
 
     /// Reads a tile layer. One with no tile on it, as a new map has, is left alone.
@@ -1270,7 +1269,8 @@ private:
         out.drawn = std::move(drawn_picture_);
         out.drawn_name = drawn_name_;
         out.drawn_from = std::move(drawn_from_);
-        out.asks_full_colour = asks_full_colour_;
+        out.asks_paletted = asks_paletted_;
+        out.backdrop_in_full_colour = backdrop_in_full_colour_;
         const std::string set_name = "rooms/" + out.name + ".json";
         const auto check = rm::read_set(out.text, set_name);
         if (!check) {
@@ -1387,12 +1387,13 @@ private:
             return fail(told, "is not a picture the game reads (" + picture.error().message + ")");
         const auto kind = kind_of(*picture);
         const bool colour = kind == picture_kind::full_colour || kind == picture_kind::rgba;
+        backdrop_in_full_colour_ = colour;
         if (colour && !grid_.full_colour)
             return fail(told, "is " + kind_words(kind) +
-                                  ": a backdrop is a palette picture on the game's palette (bring "
-                                  "it there with starspeed-pack picture), unless the map is "
-                                  "imported in full colour: " +
-                                  std::string(ask_full_colour));
+                                  ", and this map is imported with a palette picture as its "
+                                  "backdrop: bring it to the game's palette with starspeed-pack "
+                                  "picture, or, to have it in full colour, " +
+                                  std::string(not_paletted));
         if (kind == picture_kind::grey && !(drawn && grid_.full_colour))
             return fail(told, "is " + kind_words(kind) +
                                   ": a backdrop is a palette picture on the game's palette "
@@ -1403,9 +1404,11 @@ private:
         if (kind == picture_kind::palette && context_.palette && !(drawn && grid_.full_colour)) {
             if (const auto runs = differing_entries(*picture->pal, *context_.palette);
                 !runs.empty())
-                return fail(told, "is a palette picture whose palette differs from the game's (" +
-                                      context_.palette_from + ") in entries " + runs_text(runs) +
-                                      " (bring it there with starspeed-pack picture --palette)");
+                return fail(told,
+                            "is a palette picture whose palette differs from the game's (" +
+                                context_.palette_from + ") in entries " + runs_text(runs) +
+                                " (bring it there with starspeed-pack picture --palette" +
+                                (grid_.full_colour ? ", or save it in full colour, as RGB)" : ")"));
         }
         if (picture->width != across_ || picture->height != down_)
             notes_.push_back("note: the backdrop " + backdrop_from_ + " is " +
@@ -1422,11 +1425,10 @@ private:
     std::map<std::string, std::vector<tiled_object>, std::less<>> layers_;
     std::map<long long, std::string> ids_;
     std::map<long long, std::pair<int, int>> marks_;
-    /// How a map is imported in full colour, for the messages.
-    static constexpr std::string_view ask_full_colour =
-        "give the map the property full_colour, a bool set to true, or run starspeed-pack room "
-        "import with --full-colour";
-    bool asks_full_colour_ = false;
+    /// How a map is imported in full colour after all, for the messages.
+    static constexpr std::string_view not_paletted =
+        "leave out --paletted, and take the property paletted off the map";
+    bool asks_paletted_ = false, backdrop_in_full_colour_ = false;
     std::string image_, image_layer_, backdrop_from_;
     bool image_shown_ = true, has_tiles_ = false;
     std::string image_faded_;
@@ -1603,7 +1605,7 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
                               utf8_of_path(set_path) +
                               " is the map): name the map .tmj, or give --out");
 
-    context.full_colour = options.full_colour;
+    context.paletted = options.paletted;
     // The palette the backdrop is held to: the one asked for, else the pack's, else none.
     if (!options.palette.empty()) {
         const auto pal = read_palette(options.palette);
@@ -1660,6 +1662,7 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
     // rooms, or in --out beside the set file. One that a person drew is never written over.)
     fs::path picture_path;
     std::string picture;
+    bool was_paletted = false; // (the picture there before, where this one is in full colour)
     if (room->drawn) {
         if (options.out.empty()) {
             const auto rooms = fs::absolute(tiled).lexically_normal().parent_path();
@@ -1703,6 +1706,11 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
                                       "changed since: move it away, or give the map the property "
                                       "backdrop with another name, as " +
                                       room->drawn_name + "_drawn; nothing is written");
+            if (there && room->drawn->format == content::pixel_format::rgba8) {
+                const auto before = formats::decode_png(std::span<const std::uint8_t>(
+                    reinterpret_cast<const std::uint8_t*>(there->data()), there->size()));
+                was_paletted = before && before->format == content::pixel_format::indexed8;
+            }
         }
         if (taken)
             picture_path += ".new";
@@ -1751,12 +1759,12 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
                       " (" + count(holes, "hole", "holes") + "), " +
                       count(set ? set->walk_behinds.size() : 0, "walk-behind", "walk-behinds") +
                       ", from " + context.shown;
-    const bool full_colour = context.full_colour || room->asks_full_colour;
+    const bool full_colour = !context.paletted && !room->asks_paletted;
     if (!room->backdrop_from.empty())
         out += " (backdrop " + room->backdrop_from +
-               (full_colour       ? std::string(", which may be in full colour")
-                : context.palette ? ", on the game's palette, " + context.palette_from
-                                  : std::string(", a palette picture")) +
+               (room->backdrop_in_full_colour ? std::string(", in full colour")
+                : context.palette             ? ", on the game's palette, " + context.palette_from
+                                              : std::string(", a palette picture")) +
                ")";
     const std::string drawn_as = room->drawn ? shown(picture_path, context.pack) : std::string();
     if (room->drawn)
@@ -1767,6 +1775,12 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
                 : context.palette ? " on the game's palette, " + context.palette_from
                                   : std::string());
     out += "\n";
+    if (was_paletted)
+        out +=
+            "note: " + drawn_as +
+            " was a palette picture before, and is now in full colour. To have a palette picture "
+            "again, give the map the property paletted, a bool set to true, or run "
+            "starspeed-pack room import with --paletted\n";
     if (taken) {
         const std::string name_of = shown(set_path, context.pack);
         out += name_of +
@@ -1793,7 +1807,7 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
             (options.out.empty() ? std::string() : " --out " + utf8_of_path(options.out)) +
             (options.palette.empty() ? std::string()
                                      : " --palette " + utf8_of_path(options.palette)) +
-            (options.full_colour ? " --full-colour" : "");
+            (options.paletted ? " --paletted" : "");
         const auto entry = [&](const std::string& path, const std::string& inputs,
                                const std::vector<std::uint8_t>& of) {
             return "\n[[file]]\npath = " + toml_string(path) +

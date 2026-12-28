@@ -15,8 +15,8 @@ reason the game would give.
     starspeed-pack cuts <dir> <out dir>
     starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
     starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
-    starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--full-colour] [--ledger --licence <id>]
-    starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4] [--full-colour]
+    starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--paletted] [--ledger --licence <id>]
+    starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4] [--paletted]
 
 | Exit status | Meaning |
 |---|---|
@@ -183,7 +183,7 @@ is clean has none. It reads and judges:
     about the corners; a `system` the pack has not, or a body it has not there; and a set file of format 4 in a pack
     that does not say `format = 7`.
     *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
-    room's space, a backdrop in full colour in a game drawn in 256 colours (`truecolour` is not true), a set file no room is entered with, a room's talk said by an object its set file has not (its script
+    room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with
     no backdrop, and, of a map of the Tiled editor beside a set file (`rooms/<name>.tmj`, see [`room
@@ -512,26 +512,26 @@ lists the two files the import writes).
 
 ## `room import`
 
-`starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--full-colour] [--ledger --licence <id>]` reads a map
+`starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--paletted] [--ledger --licence <id>]` reads a map
 drawn in the Tiled editor and exported as JSON, and writes the room's set file `<name>.json` it makes, beside the map or
 in `--out` ([rooms drawn in Tiled](tiled-rooms.md) tells what each layer, shape and property becomes). What is written
 is first read by the game's reader of set files, and nothing is written where the game would refuse it: the reader's
-words are told with where in the map the part came from. The backdrop (the map's image layer) must be a palette
-picture of the pack's `pictures/`, on `--palette`, else on the pack's palette (for a map in a pack's `rooms/`), or with
-`--full-colour` one in [full colour](tiled-rooms.md#full-colour). An
+words are told with where in the map the part came from. The backdrop (the map's image layer) must be a
+picture of the pack's `pictures/`: in [full colour](tiled-rooms.md#full-colour), or a palette picture on `--palette`, else
+on the pack's palette (for a map in a pack's `rooms/`); with `--paletted` only a palette picture will do. An
 object's `states`, which a map cannot hold, are kept from the set file there before; one there that cannot be read
 refuses the import, and the set file is written whole (into a file beside it, then put in its place) or not at all. With `--ledger`, it also prints
 the set file's entry for the provenance ledger, naming the import as what made it and the map as its input, as `sprite
 import` does. `check` warns where a `rooms/<name>.tmj` beside a set file no longer imports to it.
 
 A map with tile layers has its backdrop drawn from them, from tilesets in the map or in `.tsj` and `.tsx` files, and
-written as `pictures/<name>.png` with an entry of its own for the ledger ([tiles](tiled-rooms.md#tiles)): on the
-palette, or with `--full-colour` (or the map's property `full_colour`) in full colour. A picture there
+written as `pictures/<name>.png` with an entry of its own for the ledger ([tiles](tiled-rooms.md#tiles)): in full
+colour, or with `--paletted` (or the map's property `paletted`) [on the palette](tiled-rooms.md#on-the-palette). A picture there
 that the import did not draw is never written over.
 
 ## `room preview`
 
-`starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4] [--full-colour]` draws a room's backdrop with
+`starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4] [--paletted]` draws a room's backdrop with
 its sprites as the room is entered and, over them, its walkable areas and holes, objects' areas, hotspots, exits,
 entries, windows, walk-behinds, baselines and scale line, each in a colour of its own with a small label, and writes it as a
 full-colour PNG (by default `<name>_preview.png` here; 2 pixels to a unit unless `--scale` says otherwise). It is a

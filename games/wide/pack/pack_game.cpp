@@ -15,7 +15,9 @@
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/ports_json.h"
+#include "games/wide/supply/stand_ins_json.h"
 #include "games/wide/supply/textures_json.h"
+#include "render/two_plane_renderer.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/png_read.h"
 
@@ -28,6 +30,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -426,11 +429,82 @@ private:
     mutable pack_textures textures_;
 };
 
+/// The presentation of a game of 256 colours that has a room in full colour: what is drawn with
+/// holds the room's own colours beside the palette's entries, a pixel to a unit. Everything else is
+/// the presentation's below, and what a screen draws by entries comes out as it does without.
+class full_colour_rooms final : public present::presentation {
+public:
+    explicit full_colour_rooms(std::unique_ptr<present::presentation> below)
+        : below_(std::move(below)) {}
+    std::unique_ptr<render::renderer> make_renderer() override {
+        auto drawn = std::make_unique<render::two_plane_renderer>(1);
+        // (Soft fonts are drawn in whole pixels, as in every game of 256 colours.)
+        drawn->set_soft_text(false);
+        return drawn;
+    }
+    int pixels_per_unit(const core::layout_space& /*space*/) const override { return 1; }
+    std::unique_ptr<present::model_painter> make_painter(const space3d::trig& trig) override {
+        return below_->make_painter(trig);
+    }
+    bool wants_gpu() const override { return below_->wants_gpu(); }
+    bool draws_meshes() const override { return below_->draws_meshes(); }
+    bool meshes_on_gpu() const override { return below_->meshes_on_gpu(); }
+    void show_surface_detail(std::optional<bool> shown) override {
+        below_->show_surface_detail(shown);
+    }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
+        below_->use_gpu(std::move(gpu));
+    }
+
+private:
+    std::unique_ptr<present::presentation> below_;
+};
+
 } // namespace
 
+bool has_full_colour_room(const vfs::vfs& files) {
+    const auto object_in = [&](const std::string& path) {
+        const auto bytes = files.read(path);
+        // (One that cannot be read is told of where the game reads it.)
+        return bytes ? nlohmann::json::parse(bytes->begin(), bytes->end(), nullptr, false)
+                     : nlohmann::json();
+    };
+    std::set<std::string> pictures;
+    for (const auto& path : files.list()) {
+        if (!path.starts_with("rooms/") || !path.ends_with(".json"))
+            continue;
+        const auto set = object_in(path);
+        if (set.is_object() && set.contains("backdrop") && set["backdrop"].is_string())
+            pictures.insert(set["backdrop"].get<std::string>());
+    }
+    if (pictures.empty())
+        return false;
+    if (const auto bytes = files.read("content/stand_ins.json"))
+        if (const auto lists = supply::read_stand_ins_json(
+                std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()),
+                "content/stand_ins.json"))
+            for (const auto& [name, list] : lists->pictures)
+                if (pictures.contains(name))
+                    pictures.insert(list.of.begin(), list.of.end());
+    return std::ranges::any_of(pictures, [&](const std::string& name) {
+        const auto bytes = files.read("pictures/" + name + ".png");
+        const auto picture =
+            bytes ? formats::decode_png(*bytes)
+                  : core::result<content::image>(core::fail(core::errc::not_found, name));
+        return picture && picture->format == content::pixel_format::rgba8;
+    });
+}
+
 void apply_display(ext::registry& services, const pack_manifest& manifest, const vfs::vfs* files) {
-    if (!manifest.display || !manifest.display->truecolour)
+    if (!manifest.display || !manifest.display->truecolour) {
+        if (files && has_full_colour_room(*files))
+            services.decorate<present::presentation>(
+                "starspeed.display", [](std::unique_ptr<present::presentation> below) {
+                    return std::unique_ptr<present::presentation>(
+                        std::make_unique<full_colour_rooms>(std::move(below)));
+                });
         return;
+    }
     const auto shown = *manifest.display;
     auto meshes = std::make_shared<pack_meshes>(files);
     services.decorate<present::presentation>(
