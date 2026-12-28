@@ -5005,13 +5005,14 @@ TEST(long_ebb_cockpit, the_tugs_lamps_shine_from_just_off_the_glasses_the_model_
     const auto looks = json::parse(text_of("content/model_looks.json")).at("lamps");
     const auto& lights = looks.at("tug").at("lights");
     // The way each looks out, in the model's axes (x to port, y up, z ahead), and its glass.
+    // (The side lamps stand square to a panel that is turned in to the bow.)
     struct lamp {
         std::array<double, 3> way;
         std::string glass;
     };
     const std::map<std::string, lamp> lamps{{"work", {{0, 0, 1}, "tug_lamp_white"}},
-                                            {"port", {{1, 0, 0}, "tug_lamp_red"}},
-                                            {"starboard", {{-1, 0, 0}, "tug_lamp_green"}},
+                                            {"port", {{0.9806, 0, 0.1961}, "tug_lamp_red"}},
+                                            {"starboard", {{-0.9806, 0, 0.1961}, "tug_lamp_green"}},
                                             {"stern", {{0, 0, -1}, "tug_lamp_white"}}};
     ASSERT_EQ(lights.size(), lamps.size());
     for (const auto& light : lights) {

@@ -125,8 +125,9 @@ winch on the starboard shoulder of the forecastle with its cable led to two bitt
 the bells, a fender strake along each side where the hull meets its keel, a belt round the bow and two push knees
 on its face. The wheelhouse has a mast with a yard and a lamp, a scanner's dome and two searchlights on its roof.
 
-**Its four lamps** are round glasses of twelve sides set into raised collars (`round_lamp` in `ships.py`): red on the
-port flank and green on the starboard one, under the fender forward of the lock and the hatch (collars 0.8 m across);
+**Its four lamps** are round glasses of twelve sides set into raised collars (`round_lamp` in `ships.py`): red to
+port and green to starboard, each in the middle of the first panel of the flank that turns in to the bow, square to it
+(collars 0.8 m across);
 a white one on the bow between the push knees (1.16 m), and a white one astern on the heat shield, between the bells and
 inside the skirt (0.84 m). Their glasses are materials with an emissive factor, so the game shows them alight however
 the light falls and lays a soft glow about them. The light each casts is in `content/model_looks.json`, a third of a

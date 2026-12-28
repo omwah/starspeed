@@ -90,7 +90,7 @@ generator = "tools/ships.py"
 command = "blender --background --factory-startup --python tools/ships.py -- tug"
 inputs = ["tools/ships_colours.json"]
 seed = 0
-sha256 = "51563c98f6f42f42d0ca6eb7ae0c6bdb520719871d1c23212376ac8f36271fac"
+sha256 = "cbb2c6ad5503c17b3d58790a836ecab2b7df4b2697721d94d929f75bd628f186"
 licence = "CC0-1.0"
 
 [[file]]
@@ -621,7 +621,7 @@ generator = "tools/detail_levels.py"
 command = "python3 tools/detail_levels.py ."
 inputs = ["models/tug.glb"]
 seed = 0
-sha256 = "3daaad1e75e75e9769c675e7cf04f641bfa2a2d06cbeccf859ff82c72183c6af"
+sha256 = "b935140b90fa15c388c311fdcdd214f84094651d47aa680557580c81bf9ea439"
 licence = "CC0-1.0"
 
 [[file]]

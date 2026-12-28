@@ -105,8 +105,8 @@ def inlay(centre, size, way, depth):
 
 def round_lamp(centre, radius, glass, facing, sides=12):
     """A round lamp: a collar of `radius` whose rim slopes in to a low dome of glass of radius `glass`, set in below
-    the rim. `centre` is the middle of the collar's front and `facing` the axis it looks along ("+x", "-x", "+z",
-    "-z"). The collar runs back to one point deep in the hull, so what stands out of the hull is all but straight-sided.
+    the rim. `centre` is the middle of the collar's front and `facing` the way it looks, in degrees round from the
+    bow towards the port side. The collar runs back to one point deep in the hull, so what stands out of the hull is all but straight-sided.
     Returns the shape and which of its faces are glass (its colours are given to a face each)."""
     deep, inset = 8.0, 0.24 * radius
     rings = [(-deep, 0.0), (0.0, radius), (-inset, glass), (-inset + 0.3 * glass, 0.0)]
@@ -121,9 +121,8 @@ def round_lamp(centre, radius, glass, facing, sides=12):
         faces += [(0, 1 + n, 1 + k), (1 + k, 1 + n, 1 + sides + n, 1 + sides + k),
                   (1 + sides + k, 1 + sides + n, 1 + 2 * sides)]
         lens += [False, False, True]
-    turn = {"+z": lambda p: p, "-z": lambda p: (-p[0], p[1], -p[2]),
-            "+x": lambda p: (p[2], p[1], -p[0]), "-x": lambda p: (-p[2], p[1], p[0])}[facing]
-    return move(([turn(p) for p in points], faces), centre), lens
+    c, s = math.cos(math.radians(facing)), math.sin(math.radians(facing))
+    return move(([(x * c + z * s, y, z * c - x * s) for x, y, z in points], faces), centre), lens
 
 
 def ball(centre, radius, sides=8, bands=4, stretch=(1.0, 1.0, 1.0)):
@@ -1060,7 +1059,7 @@ def tug():
     m.pair(beam((7.1, belt, 19.7), (5.35, belt, 21.55), 0.45), dark, "hull")
     m.add(box((0, belt, 21.55), (10.9, 0.45, 0.45)), dark, "hull")
     m.pair(lathe(4, [(21.4, 0.8, 1.7, 2.6, 0.9), (22.0, 0.6, 1.4, 2.6, 0.9)]), dark, "hull")
-    m.lamp((0, 0.95, 21.86), 0.58, 0.43, "+z", grey, "tug_lamp_white", "hull")
+    m.lamp((0, 0.95, 21.86), 0.58, 0.43, 0, grey, "tug_lamp_white", "hull")
 
     # Doors: the crew's lock in the port side under a hazard lintel with a step, and the pod's round hatch to
     # starboard.
@@ -1080,12 +1079,17 @@ def tug():
     m.pair(box((8.4, 2.6, -16.0), (0.6, 0.8, 1.4)), dark, "hull")
     m.pair(box((8.2, ledge + 0.3, 15.2), (0.6, 0.7, 1.3)), dark, "hull")
     # The lamps a ship is known by, each a round glass set into a raised collar: red to port and green to starboard
-    # on the flanks under the fender, forward of the lock and the hatch, and a white one astern on the heat shield,
-    # between the bells and inside the skirt. (The bow's is between the push knees, above.) content/model_looks.json
+    # in the middle of the first panel of the flank that turns in to the bow (from 15.0 to 17.5 along, and from its
+    # lower chamfer, 0.8 under the middle, to the underside of the fender's belt), square to the panel, and a white one
+    # astern on the heat shield, between the bells and inside the skirt. (The bow's is between the push knees, above.) content/model_looks.json
     # puts the light each of them casts just off its glass.
-    m.lamp((8.8, 1.35, 14.62), 0.4, 0.3, "+x", grey, "tug_lamp_red", "hull")
-    m.lamp((-8.8, 1.35, 14.62), 0.4, 0.3, "-x", grey, "tug_lamp_green", "hull")
-    m.lamp((0, 3.25, -19.15), 0.42, 0.31, "-z", grey, "tug_lamp_white", "stern")
+    turned = math.degrees(math.atan2(8.5 - 8.0, 17.5 - 15.0))  # how far the panel is turned in to the bow
+    proud = 0.3
+    side = [(8.5 + 8.0) / 2 + proud * math.cos(math.radians(turned)), (-0.8 + belt - 0.225) / 2,
+            (15.0 + 17.5) / 2 + proud * math.sin(math.radians(turned))]
+    m.lamp(side, 0.4, 0.3, 90 - turned, grey, "tug_lamp_red", "hull")
+    m.lamp([-side[0]] + side[1:], 0.4, 0.3, turned - 90, grey, "tug_lamp_green", "hull")
+    m.lamp((0, 3.25, -19.15), 0.42, 0.31, 180, grey, "tug_lamp_white", "stern")
 
     # What has rusted through and what was patched: darker paint on the flanks, bright paint and grey plate
     # bolted on the keels and the decks.
