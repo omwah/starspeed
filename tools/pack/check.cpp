@@ -169,6 +169,7 @@ public:
             check_own_light();
             check_model_looks();
             check_textures();
+            check_even_light_format();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1239,6 +1240,54 @@ private:
                 add_warning(file, "'" + name + "'",
                             "No model wears this texture. Name it in " + looks_file +
                                 ", or leave it out of the pack.");
+    }
+
+    /// A pack with evenly lit meshes, or textures stronger than 100 per cent, says the format that
+    /// brought them.
+    void check_even_light_format() {
+        if (!manifest_ || manifest_->format >= gp::even_light_format)
+            return;
+        const auto need = [&](const std::string& what) {
+            add(std::string(gp::manifest_file), "format",
+                "This pack has " + what + ", which needs pack format " +
+                    std::to_string(gp::even_light_format) +
+                    ", but game.toml asks for an earlier format or for none. Set format = " +
+                    std::to_string(gp::even_light_format) +
+                    ", so that an earlier starspeed says that it needs a newer one.");
+        };
+        const auto text = [&](const std::string& path) {
+            const auto bytes = files_.read(path);
+            return bytes ? std::string(bytes->begin(), bytes->end()) : std::string();
+        };
+        // (A file of a wrong form is told of where the pack's content is read.)
+        for (const auto& path : in_folder("models", ".json"))
+            if (const auto list = games::supply::read_mesh_list_json(text(path), path))
+                for (const auto& entry : list->entries)
+                    if (entry.smooth) {
+                        need(path + " with 'smooth' on the mesh '" + entry.name + "'");
+                        break;
+                    }
+        const std::string looks_file(games::supply::looks_path);
+        if (!files_.exists(looks_file))
+            return;
+        const auto looks = games::supply::read_model_looks_json(text(looks_file), looks_file);
+        if (!looks)
+            return;
+        const auto strong = [](const games::supply::texture_look& look) {
+            return look.strength.value_or(0) > games::supply::most_strength_on_plain;
+        };
+        std::set<std::string> models;
+        for (const auto& [name, parts] : looks->parts)
+            for (const auto& [part, look] : parts)
+                if (look.texture && strong(*look.texture))
+                    models.insert(name);
+        for (const auto& [name, areas] : looks->areas)
+            for (const auto& area : areas)
+                if (strong(area.look))
+                    models.insert(name);
+        if (!models.empty())
+            need(looks_file + " with a texture's 'strength' above 100 on '" + *models.begin() +
+                 "'");
     }
 
     /// A pack that has textures says the format that brought them.

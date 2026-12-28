@@ -160,3 +160,37 @@ TEST(textures_check, a_pack_with_textures_says_the_format_that_brought_them) {
     pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 9\n");
     EXPECT_FALSE(told(check_pack(pack.dir), "needs pack format 9"));
 }
+
+TEST(textures_check,
+     a_pack_with_even_light_or_a_strength_past_100_says_the_format_that_brought_them) {
+    const pack_copy pack("even_format");
+    const auto format = [&](int n) {
+        pack.write("game.toml",
+                   "id = \"p\"\nname = \"P\"\napi = 1\nformat = " + std::to_string(n) + "\n");
+        return check_pack(pack.dir);
+    };
+    pack.draw("plate", 32, 32, [](int x, int) { return grey(x % 8 < 4 ? 118 : 138); });
+    pack.write("textures/textures.json", R"({"textures": {"plate": {"kind": "detail"}}})");
+    const auto looks = [&](const std::string& strength, bool area) {
+        const std::string look = R"("texture": "plate", "strength": )" + strength;
+        pack.write("content/model_looks.json",
+                   area ? R"({"areas": {"courier": [{"part": "hull", "min": [-900, -900, -900],
+                              "max": [900, 900, 900], )" +
+                              look + "}]}}"
+                        : R"({"parts": {"courier": {"all": {)" + look + "}}}}");
+    };
+    for (const bool area : {false, true}) {
+        looks("100", area);
+        EXPECT_FALSE(told(format(9), "'strength' above 100"));
+        looks("101", area);
+        EXPECT_TRUE(
+            told(format(9), "'strength' above 100 on 'courier', which needs pack format 10"));
+        EXPECT_FALSE(told(format(10), "needs pack format 10"));
+    }
+    looks("100", false);
+    pack.write("models/globes.json", R"({"meshes": [{"name": "moon", "file": "moon.glb",
+                                         "radius": 100, "smooth": true}]})");
+    EXPECT_TRUE(told(format(9), "models/globes.json with 'smooth' on the mesh 'moon', which needs "
+                                "pack format 10"));
+    EXPECT_FALSE(told(format(10), "needs pack format 10"));
+}

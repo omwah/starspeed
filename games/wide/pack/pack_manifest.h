@@ -135,6 +135,11 @@ inline constexpr int textures_format = 9;
 /// `layouts/chart.json`): a pack that has it needs it, as a starspeed from before refuses the mode.
 inline constexpr int star_map_format = 10;
 
+/// The pack format that brought even light on meshes (`smooth` in a list of `models/`) and a
+/// texture's `strength` past 100 in `content/model_looks.json`: a pack that has either needs it, as
+/// a starspeed from before refuses the list or the looks.
+inline constexpr int even_light_format = 10;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

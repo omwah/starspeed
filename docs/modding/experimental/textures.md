@@ -59,7 +59,7 @@ A part is named by its material; `all` stands for every part that is not named i
 | Key | What it is |
 | --- | --- |
 | `size` | how much of the model one repeat covers, in place of the texture's own |
-| `strength` | how far a `detail` texture may go, in per cent: of the brightness of a plain colour (15 if absent), or of the way to the next colour of a part with a colour run (50 if absent). On a run up to 400, over up to four of its colours; a plain colour stops at 100 |
+| `strength` | how far a `detail` texture may go, in per cent: of the brightness of a plain colour (15 if absent), or of the way to the next colour of a part with a colour run (50 if absent). On a run up to 400, over up to four of its colours; a plain colour stops at 100. A pack that gives more than 100 must say `format = 10`, or `starspeed-pack check` reports it |
 | `turn` | degrees |
 | `shift` | repeats along and across, for example `[0.5, 0]` |
 | `lay` | `faces`: on each flat face, along the length of the ship and across it, so that seams run on round the hull. `round`: by the direction from the model's middle, for a world. `sun`: the same for a body that gives light. `file`: where the model's file has them (its texture coordinates) |
