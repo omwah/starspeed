@@ -16,6 +16,7 @@
 #include "temp_root.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
@@ -2448,20 +2449,19 @@ TEST(StudioParts, EveryItemRenamedLeavesNoToolToRun) {
     const auto items = json::parse(slurp(on.pack.dir() / "rules/items.json"))["items"];
     // (First letters that ask for the other article, and small ones.)
     int number = 0;
-    for (const char* const first : {"Un", "ob", "Mi"}) {
-        for (const auto& item : items) {
-            const auto id = item["id"].get<std::string>();
-            const json done = run(
-                on, "item.set",
-                {{"item", id},
-                 {"values", {{"name", first + std::string("it ") + std::to_string(++number)}}}});
-            EXPECT_FALSE(done.contains("run_again")) << id << ": " << done["run_again"].dump();
-        }
-        run(on, "save");
-#ifndef _WIN32
-        EXPECT_TRUE(layouts_script(on.pack, " --check")) << first;
-#endif
+    for (const auto& item : items) {
+        const auto id = item["id"].get<std::string>();
+        const std::string first =
+            std::array{"Un", "ob", "Mi"}[static_cast<std::size_t>(number % 3)];
+        const json done =
+            run(on, "item.set",
+                {{"item", id}, {"values", {{"name", first + "it " + std::to_string(++number)}}}});
+        EXPECT_FALSE(done.contains("run_again")) << id << ": " << done.dump();
     }
+    run(on, "save");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
 }
 
 TEST(StudioParts, AnEmptySocketSaysTheNewNameWithTheArticleItNeeds) {

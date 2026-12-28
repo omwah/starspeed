@@ -54,7 +54,4 @@ core::result<void> change_socket_words(data_edit& edit, const project& pack, con
 std::string with_part_name(const std::string& words, const std::string& old_name,
                            const std::string& name);
 
-/// Whether the engine room `after` is `before` but for what it says of its empty sockets.
-bool only_socket_words_differ(std::string_view before, std::string_view after);
-
 } // namespace starspeed::studio

@@ -262,9 +262,6 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
                 continue;
             if (one.hold_slots && path == engine_room_file && only_hold_slots_differ(before, after))
                 continue;
-            if (one.socket_words && path == engine_room_file &&
-                only_socket_words_differ(before, after))
-                continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "
                 "the tool in the pack's folder";

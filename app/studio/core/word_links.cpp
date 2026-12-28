@@ -1,6 +1,7 @@
 #include "studio/core/word_links.h"
 
 #include "core/utf8.h"
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 
 #include <algorithm>
@@ -385,6 +386,14 @@ bool only_copied_words_differ(const maker& tool, std::string_view path, std::str
         std::erase_if(left, [&](const difference& one) {
             return one.words && touches(at, "", one.at) &&
                    place_parts(one.at).size() >= place_parts(at).size();
+        });
+    }
+    // (What the engine room says of its empty sockets has a part's name in it.)
+    if (tool.socket_words && path == engine_room_file) {
+        if (!std::exchange(copies, true))
+            left = differences(before, after);
+        std::erase_if(left, [](const difference& one) {
+            return one.words && touches("board/*/empty_about", "", one.at);
         });
     }
     return copies && left.empty();

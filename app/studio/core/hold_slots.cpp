@@ -157,17 +157,4 @@ core::result<void> change_socket_words(data_edit& edit, const project& pack, con
     return {};
 }
 
-bool only_socket_words_differ(std::string_view before, std::string_view after) {
-    auto was = parse_json(before), is = parse_json(after);
-    if (!was || !is)
-        return false;
-    for (auto* const doc : {&*was, &*is})
-        if (doc->is_object() && doc->contains("board") && doc->at("board").is_array())
-            for (auto& one : doc->at("board"))
-                if (one.is_object() && one.contains("empty_about") &&
-                    one["empty_about"].is_string())
-                    one["empty_about"] = "";
-    return *was == *is;
-}
-
 } // namespace starspeed::studio
