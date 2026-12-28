@@ -4021,6 +4021,7 @@ TEST(StudioFeelWindow, IsPicturedForApproval) {
             ImGui::GetIO().AddMousePosEvent(at->x, at->y);
         settle(window);
         window.save(out / "2_values_found_by_a_word.png");
+        ImGui::GetIO().AddMousePosEvent(4, 4);
         shown.feel().keep("as it was");
         shown.change("fight.set", {{"values",
                                     {{"gun_speed", 200},
