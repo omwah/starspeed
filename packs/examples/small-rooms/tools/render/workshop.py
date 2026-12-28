@@ -100,7 +100,7 @@ def anvil(): put('surv', 'workbench-anvil', 1, 1, h=1.5, w=1.5, dep=1.3); catche
 @piece
 def grindstone(): put('surv', 'workbench-grind', 1, 1, h=1.6, w=1.5, dep=1.3); catcher(); shoot('grindstone', 2, 4, bottom=2, free=True)
 @piece
-def logs(): 
+def logs():
     put('surv', 'resource-wood', 1, .9, h=.7, w=1.7, dep=1.0); put('surv', 'resource-wood', 1.05, .85, .62, h=.55, w=1.3, dep=.8); catcher(); shoot('logs', 2, 4, bottom=2, free=True)
 @piece
 def shavings():

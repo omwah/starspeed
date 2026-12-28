@@ -38,9 +38,11 @@
 #include "games/wide/room/room_particles.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/window_glass.h"
+#include "games/wide/room/words_font.h"
 #include "games/wide/screens/view_banner.h"
 #include "settings/settings.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -91,6 +93,9 @@ public:
         std::function<void(const std::string& choice, int answer)> chose;
         /// A font of the game's by name, for a box that names one (none, or null: the screen's).
         std::function<std::shared_ptr<const content::font>(std::string_view)> font;
+        /// How much larger than they are cut the screen's fonts are drawn here, so that the words
+        /// are as large as on the game's pages (a font a box names is drawn as it is cut).
+        words_scale words;
         /// Makes the talk with the species `species` to be shown in the room through `presenter`,
         /// or, with none, on its own page over the room: its screen, or null with `why` (none: the
         /// game has no talks for rooms).
@@ -304,6 +309,10 @@ private:
     /// goes on.
     void end_talk();
     const content::font& font_of(const ui::screen_context& ctx, const std::string& name);
+    /// The screen's font, or its small one, at the size of this room's words (`assets::words`).
+    const content::font& words_font(const ui::screen_context& ctx, bool small = false) const;
+    /// Those two fonts enlarged, made as each is first drawn (none: not enlarged).
+    mutable std::array<std::optional<content::font>, 2> enlarged_;
     /// The measures of the boxes for `font`, from the default talk page's.
     struct box_base {
         int text = 9, row = 10, margin = 6, pad = 4, button_h = 14, step = 16;

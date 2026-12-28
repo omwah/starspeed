@@ -39,7 +39,7 @@ by key where the two are of the same name and kind.
 | Key | What it is |
 |---|---|
 | `x`, `y`, `w`, `h` | the box |
-| `font` | a font of the pack by name, `fonts/<font>.json`, the first it lists (default: the game's body font); a pack whose box names a font it has not is refused |
+| `font` | a font of the pack by name, `fonts/<font>.json`, the first it lists (default: the game's body font, in a room [as large as on the game's pages](rooms.md#words-and-choices); a font named here is drawn as it is cut); a pack whose box names a font it has not is refused |
 | `colour`, `speaker_colour`, `pages_colour` | the words, the speaker's name and the page count |
 | `panel`, `frame` | the fill and the frame (-1: none) |
 | `align` | `left` (the default), `centre` or `right` |

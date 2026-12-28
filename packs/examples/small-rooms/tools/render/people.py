@@ -73,7 +73,7 @@ class Person:
             for n in M:
                 if any(k in n for k in ('UpLeg', 'LeftLeg', 'RightLeg', 'Foot', 'Toes')): M[n] = M[n].lerp(Matrix.Identity(4), .7)
         for pb in self.arm.pose.bones: pb.matrix_basis = M[pb.name]
-        c = chin if chin is not None else 20-14*(1-math.cos(math.radians(turn)))/2     
+        c = chin if chin is not None else 20-14*(1-math.cos(math.radians(turn)))/2
         c *= KD/.75         # the chin up, as the view is from above
         tweak = dict(tweak or {}); hx, hy, hz = tweak.get('Head', (0, 0, 0)); tweak['Head'] = (hx-c, hy, hz)
         for bone, (x, y, z) in tweak.items():

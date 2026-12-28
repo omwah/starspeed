@@ -384,6 +384,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         self->publish(hooks::room_choice{room_name, choice, answer});
     };
     a.font = font_of;
+    // (As large as on the pages the game is laid out with, however fine the room's units are.)
+    if (self->default_pages_)
+        a.words = room::words_scale_for(*self->default_pages_, self->font_, a.room->setup().space);
     a.talk = [self](int species, std::shared_ptr<screens::talk_presenter> presenter,
                     std::string& why) {
         return self->make_room_talk(species, std::move(presenter), why);

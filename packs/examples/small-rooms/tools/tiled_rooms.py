@@ -23,7 +23,7 @@ The pieces' places in the sheets and their outlines are tools/pieces.json's, whi
     walk_behinds   the counter, and each thing on the floor by its outline
     actors         the captain, the player's, where the room puts its feet with no entry
 
-The map's property full_colour has its backdrop drawn in the tiles' own colours; seed is the room's. A map cannot hold
+The map's property seed is the room's. A map cannot hold
 an object's states: they are written once by hand in the set file, and each import keeps them. The same bytes come out
 on every run.
 """
@@ -149,7 +149,7 @@ class Map:
     def json(self, seed):
         return {"compressionlevel": -1, "height": H, "infinite": False, "layers": self.layers,
                 "nextlayerid": len(self.layers) + 1, "nextobjectid": self.next_object, "orientation": "orthogonal",
-                "properties": [prop("full_colour", "bool", True), prop("seed", "int", seed)],
+                "properties": [prop("seed", "int", seed)],
                 "renderorder": "right-down", "tiledversion": "1.12.2", "tileheight": TH, "tilesets": self.tilesets,
                 "tilewidth": TW, "type": "map", "version": "1.10", "width": W}
 

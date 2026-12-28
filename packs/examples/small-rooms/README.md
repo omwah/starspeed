@@ -20,7 +20,7 @@ shutter, and wind the clock. The game may be saved in either room and loaded bac
 | Mirrored tags | `sprites/captain.json`: each `_e` tag makes its `_w` (`mirror_as`) |
 | Two rooms, each painted with tiles and laid out as a map of the Tiled editor, and imported | `rooms/chandlery.tmj`, `rooms/workshop.tmj` and their tiles, `rooms/tiles/`, imported to `rooms/chandlery.json` and `rooms/workshop.json`; `starspeed-pack check` imports them again and warns where a set file is not what its map imports to |
 | Objects with states, and `on_click` handlers that wait | the tide clock (`stopped`, `winding`, `running`, `chime`), Maren (`idle`, `shelf`, `reach`, `back`, `back_nod`, `nod`, some going on to another by `next`), the lantern (`dark`, `red`, `green`, `white`), the fire (`low`, `high`); their states written once by hand in the set files, kept by each import; `scripts/rooms.lua` |
-| Backdrops in full colour, drawn by the import from the map's tiles | `pictures/chandlery.png`, `pictures/workshop.png` (the maps' property `full_colour`; `truecolour` in `game.toml`) |
+| Backdrops in full colour, drawn by the import from the map's tiles | `pictures/chandlery.png`, `pictures/workshop.png` (how an import draws one unless it is asked otherwise) |
 | Hotspots | the door, the window, the curtain, the barrels, the bell and the ship in a bottle; the workshop's doorway, pegboard, stove, workbench and high window |
 | An object pointed at by its pixels | the brass key (`sprites/key.json`, `"hit": "pixels"`): the pegboard behind its ring is the pegboard |
 | Words said over an object, words in the background, captions | `r.say` (the captain, Maren), `r.say_background` (Maren's greeting), `r.caption` (the high window) |

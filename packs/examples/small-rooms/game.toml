@@ -16,8 +16,8 @@ script = "scripts/rooms.lua"
 [program]
 conversations = "conversations"
 
-# The picture is 1280 by 720 in true colour, which the rooms' full-colour backdrops need. The menus and pages are laid
-# out in 640 by 360 units, drawn two pixels to a unit; both rooms in 1280 by 720, a pixel to a unit.
+# The picture is 1280 by 720 in true colour. The menus and pages are laid out in 640 by 360 units, drawn two pixels to
+# a unit; both rooms in 1280 by 720, a pixel to a unit (their words are as large as the pages' all the same).
 [display]
 width = 1280
 height = 720

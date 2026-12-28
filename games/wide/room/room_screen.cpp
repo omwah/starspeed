@@ -238,11 +238,21 @@ bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& 
 
 const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
     if (name.empty() || !assets_.font)
-        return ctx.font;
+        return words_font(ctx);
     auto at = fonts_.find(name);
     if (at == fonts_.end())
         at = fonts_.emplace(name, assets_.font(name)).first;
-    return at->second ? *at->second : ctx.font;
+    return at->second ? *at->second : words_font(ctx);
+}
+
+const content::font& screen::words_font(const ui::screen_context& ctx, bool small) const {
+    const auto& cut = small && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    if (assets_.words.as_cut())
+        return cut;
+    auto& made = enlarged_[small ? 1 : 0];
+    if (!made)
+        made = enlarged(cut, assets_.words);
+    return *made;
 }
 
 screen::box_base screen::base_of(const content::font& font) const {
@@ -1206,12 +1216,12 @@ void screen::draw(ui::screen_context& ctx) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(c.colour & 0xFF);
         int x = c.x;
-        const int width = r.text_width(ctx.font, c.text);
+        const int width = r.text_width(words_font(ctx), c.text);
         if (c.align == sequence::align::centre)
             x -= width / 2;
         else if (c.align == sequence::align::right)
             x -= width;
-        r.draw_text({}, ctx.font, style, x, c.y, c.text);
+        r.draw_text({}, words_font(ctx), style, x, c.y, c.text);
     }
     // The words said, each in its box over who says it, and a choice's answers in the strip.
     for (const auto& said : d.lines()) {
@@ -1240,9 +1250,10 @@ void screen::draw(ui::screen_context& ctx) {
     const std::string& text = *d.at(pointed_).record.name;
     if (silent_name(text))
         return; // pointable, but with no tip to show: no box
-    const int w = r.text_width(ctx.font, text) + 12;
+    const auto& font = words_font(ctx);
+    const int w = r.text_width(font, text) + 12;
     // (As high as the letters of its font, where they are higher than the screen's lines.)
-    const int h = std::max(ctx.line_height, ctx.font.rows_in_units()) + 4;
+    const int h = std::max(ctx.line_height, font.rows_in_units()) + 4;
     int x = b->x + b->w / 2 - w / 2;
     int y = b->y - h - 2;
     if (y < 0)
@@ -1253,7 +1264,7 @@ void screen::draw(ui::screen_context& ctx) {
     ui::draw_frame(r, {}, {x, y, w, h}, colours.frame);
     render::text_style style;
     style.fg = colours.text;
-    r.draw_text({}, ctx.font, style, x + 6, y + 2, text);
+    r.draw_text({}, font, style, x + 6, y + 2, text);
 }
 
 // The small line at the foot of a room, naming the control that skips it (where it is watched) or
@@ -1278,7 +1289,7 @@ void screen::draw_foot_hint(ui::screen_context& ctx) const {
         said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
     auto& r = ctx.renderer;
     // (Small under what is watched; as large as the things' names where the player goes about.)
-    const auto& font = skips && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const auto& font = words_font(ctx, skips);
     const auto& space = assets_.room->setup().space;
     const int high = std::max(ctx.line_height, font.rows_in_units());
     const int x = std::max(0, (space.width - r.text_width(font, said)) / 2);

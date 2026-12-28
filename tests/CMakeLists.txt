@@ -112,6 +112,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
 target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
 target_sources(starspeed_unit_tests PRIVATE unit/room_full_colour_test.cpp) # rooms over a backdrop in full colour: its pixels unchanged, what is drawn over it, a game of 256 colours
+target_sources(starspeed_unit_tests PRIVATE unit/room_words_test.cpp) # the size of a room's words: as large as on the game's pages, in the example packs' rooms
 target_sources(starspeed_wide_tests PRIVATE unit/lighting_test.cpp) # a surface's colour and content/lighting.json
 target_sources(starspeed_wide_tests PRIVATE unit/textures_test.cpp) # patterns and markings on models: their files, laid on faces, drawn by the processor
 target_sources(starspeed_wide_tests PRIVATE unit/ports_json_test.cpp) # the docking ports' record, a body's list of ports and several ports in the wide world

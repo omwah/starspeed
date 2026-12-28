@@ -129,11 +129,6 @@
  "orientation": "orthogonal",
  "properties": [
   {
-   "name": "full_colour",
-   "type": "bool",
-   "value": true
-  },
-  {
    "name": "seed",
    "type": "int",
    "value": 5

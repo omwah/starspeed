@@ -17,7 +17,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "8bb45c0bf02a5ccf5868af3091373c673ed27916f48015498536cc0b7f90fd2c"
+sha256 = "0d8e654094b75c9030ee386812484437b90e8be51380c0d2e28a43e3ba27311a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -147,7 +147,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "506e701ed0fa797bfcd24204b937220d0d73534c62d51780742549d8eecd4192"
+sha256 = "d4774523fee86764804f7def149fcc0d73e3c63f1b7cb20a4ec8ce76a2a651d0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -240,7 +240,7 @@ path = "rooms/chandlery.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
 inputs = ["tools/pieces.json"]
-sha256 = "ca528e18e4a1f50d4cfb7b167df4d7b5b39e811723ec700ea876512b5e99cb22"
+sha256 = "0086b07186b0017d1850d2e5f6ba4a818e58b5586e4c96191524f07c42291942"
 licence = "CC0-1.0"
 
 # rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
@@ -291,7 +291,7 @@ path = "rooms/workshop.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
 inputs = ["tools/pieces.json"]
-sha256 = "151e9c1de10599748266a28bc5b0323902cbe568e3542f57f121c67d28a0ac95"
+sha256 = "0e62e2d004b8f94d0eb2b0ff967756e5bf302f1c6f15a9cb9dc8816606425ace"
 licence = "CC0-1.0"
 
 [[file]]
@@ -505,7 +505,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/render/people.py"
 generator = "hand-written"
-sha256 = "9b82b292a96d2a2dba3dc5ab4af66e376daff892c0d1062a8fc74c42b98f20c3"
+sha256 = "02d92a40b4b9ec8c33e32e5ca14a0e805b105e4b6474f32bf3deaeea93eda591"
 licence = "CC0-1.0"
 
 [[file]]
@@ -523,7 +523,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/render/workshop.py"
 generator = "hand-written"
-sha256 = "67f4582c8b48d88b45be5815580f7bc9a3f96c3f8650505768edb5fa265e38de"
+sha256 = "da710fd3148cc7447654bdafe73b309ddb98b0207ba3d5cb5fe3240882dff844"
 licence = "CC0-1.0"
 
 [[file]]
@@ -541,7 +541,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/tiled_rooms.py"
 generator = "hand-written"
-sha256 = "67319b7cd4c58e00791246a8b7d89cc014a683c16a479976ba4d333fd71014c1"
+sha256 = "5d4c0a144e0c3279c487ea3f408c3b05136d02da02eebfe7fffa8956fe16e821"
 licence = "CC0-1.0"
 
 [[file]]
