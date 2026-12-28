@@ -17,6 +17,7 @@
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/screens/drive_burn.h"
 #include "games/wide/supply/cinematic_layout_json.h"
+#include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "wide/formats/gltf_read.h"
 
@@ -591,6 +592,54 @@ TEST(long_ebb_scene3d, the_lamps_glow_softly_and_the_same_in_every_list_of_meshe
     ASSERT_TRUE(layout) << layout.error().message;
     EXPECT_EQ(layout->burn_glow.look, expected);
     EXPECT_TRUE(layout->burn_glow.each_lamp);
+}
+
+TEST(long_ebb_scene3d, each_lamp_of_the_tug_has_its_glass_and_no_window_of_the_ark_is_one) {
+    // Near and far: a glass each, of the lamp's own colour. The ark's lamps shine from beside her
+    // and off her hull: none of her windows goes dark with them.
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto looks = games::supply::read_model_looks_json(text_of("content/model_looks.json"),
+                                                            "content/model_looks.json");
+    ASSERT_TRUE(looks) << looks.error().message;
+    const auto list =
+        games::supply::read_mesh_list_json(text_of("models/ships.json"), "models/ships.json");
+    ASSERT_TRUE(list) << list.error().message;
+    for (const auto& entry : list->entries) {
+        const auto* const lamps = games::supply::look_of(looks->lamps, "ships:" + entry.name);
+        if (!lamps)
+            continue;
+        std::vector<std::string> files{entry.file};
+        for (const auto& level : entry.levels)
+            files.push_back(level.file);
+        for (const auto& file : files) {
+            SCOPED_TRACE(entry.name + " " + file);
+            const auto bytes = text_of("models/" + file);
+            const auto model = formats::decode_gltf(
+                {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            ASSERT_TRUE(model);
+            auto mesh = games::present::make_mesh_model(*model, entry.scale);
+            std::vector<games::present::lamp_place> places;
+            for (const auto& l : *lamps)
+                places.push_back({{l.at[0], l.at[2], -l.at[1]}, static_cast<int>(places.size())});
+            games::present::find_glass(mesh, places);
+            const bool tug = entry.name.starts_with("tug");
+            for (std::size_t k = 0; k < lamps->size(); ++k) {
+                SCOPED_TRACE((*lamps)[k].id);
+                const auto is_its = [k](const auto& part) {
+                    return part.lit_by == std::uint32_t{1} << k;
+                };
+                ASSERT_EQ(std::ranges::count_if(mesh.parts, is_its), tug ? 1 : 0);
+                if (!tug)
+                    continue;
+                const auto& glass = *std::ranges::find_if(mesh.parts, is_its);
+                const auto& c = (*lamps)[k].colour;
+                EXPECT_EQ(std::ranges::max_element(c) - c.begin(),
+                          std::ranges::max_element(glass.colour.begin(), glass.colour.begin() + 3) -
+                              glass.colour.begin())
+                    << "its strongest colour";
+            }
+        }
+    }
 }
 
 TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it) {

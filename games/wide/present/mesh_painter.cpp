@@ -27,6 +27,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -721,6 +722,16 @@ float edge_share(const std::array<double, 3>& eye,
     return lengths > 0 ? sun_share(turned / lengths) : 0;
 }
 
+/// The glass of a lamp that is out: its own colour, dark, shaded as the hull about it is.
+render::surface unlit_glass(const render::surface& glass) {
+    constexpr float left = 0.25f; // (of its colour)
+    render::surface out;
+    for (std::size_t ch = 0; ch < 3; ++ch)
+        out.colour[ch] = std::clamp(glass.colour[ch], 0.0f, 1.0f) * left;
+    out.colour[3] = glass.colour[3];
+    return out;
+}
+
 /// Calls `fill(a, b, c, colour, laid)` for each triangle to be filled of the triangles `first` to
 /// `last - 1` of `part` (a well formed one) of a model placed so, in their order: those turned
 /// away left out where `cull` says, those reaching nearer than the original draws cut there.
@@ -729,11 +740,14 @@ template <class Fill>
 void part_triangles(const mesh_model& model, const mesh_model::part& part,
                     const mesh_placement& place, bool lit, bool cull, std::size_t first,
                     std::size_t last, Fill&& fill) {
+    const bool dark = place.dark(part);
+    const render::surface glass = dark ? unlit_glass(part) : render::surface{};
+    const render::surface& shown = dark ? glass : part;
     laid_piece laid;
     laid.paint.of = &part;
     laid.paint.lay = part.lay;
     laid.paint.lit = lit;
-    if (place.details) {
+    if (place.details && !dark) {
         laid.paint.pattern = pattern_of(model, part);
         if (laid.paint.pattern && laid.paint.pattern->what == render::pattern::kind::detail &&
             !(place.patterned > 0))
@@ -743,7 +757,7 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         laid.paint.mark_share = static_cast<float>(place.patterned);
     }
     // (Lit evenly, a face is painted pixel by pixel as one with a pattern is.)
-    laid.paint.from_corners = part.smooth && part.stepped(lit);
+    laid.paint.from_corners = shown.smooth && shown.stepped(lit);
     const bool wears = laid.paint.pattern || laid.paint.mark || laid.paint.from_corners;
     for (std::size_t t = first * 3; t < last * 3 && t + 2 < part.indices.size(); t += 3) {
         std::array<std::array<double, 3>, 3> cam{};
@@ -767,7 +781,7 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         // (The light amount: how far the face is turned to the light. Its colour follows from
         // that: see `render::surface`.)
         std::optional<double> towards;
-        if (lit && !part.lamp) {
+        if (lit && !shown.lamp) {
             auto normal =
                 cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
                       {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
@@ -782,7 +796,7 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
                           length * (sense < 0 ? -1 : 1);
             }
         }
-        const std::array<std::uint8_t, 3> colour = render::face_colour(part, lit, towards);
+        const std::array<std::uint8_t, 3> colour = render::face_colour(shown, lit, towards);
         std::array<laid_corner, 3> worn{};
         if (wears) {
             laid.paint.towards = towards;
@@ -950,7 +964,7 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
         return cx >= cut.x && cy >= cut.y && cx < cut.x + cut.w && cy < cut.y + cut.h;
     };
     for (const auto& part : model.parts) {
-        if (!part.lamp || !well_formed(part))
+        if (!part.lamp || place.dark(part) || !well_formed(part))
             continue;
         std::array<std::uint8_t, 3> colour{};
         for (std::size_t ch = 0; ch < 3; ++ch)
@@ -2367,6 +2381,7 @@ private:
                      ambient};
         for (std::size_t p = 0; p < model.parts.size() && p < kept.meshes.size(); ++p) {
             const auto& part = model.parts[p];
+            const bool dark = place.dark(part), lamp = part.lamp && !dark;
             render::gpu_draw d;
             d.mesh = kept.meshes[p];
             d.texture =
@@ -2410,9 +2425,9 @@ private:
                 for (std::size_t c = 0; c < 3; ++c)
                     d.eye[c] = static_cast<float>(place.eye[c]);
             }
-            d.light = part.lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
-            d.colour = part.colour;
-            if (part.stepped(lit)) {
+            d.light = lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
+            d.colour = dark ? unlit_glass(part).colour : part.colour;
+            if (!dark && part.stepped(lit)) {
                 // (A colour run: the shader is given the way to the light as it is, and picks.)
                 d.light = {place.light[0], place.light[1], place.light[2], 0};
                 d.steps = static_cast<int>(std::min<std::size_t>(part.run.size(), 8));
@@ -2421,9 +2436,10 @@ private:
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
             }
-            give_details(model, part, place, d);
+            if (!dark)
+                give_details(model, part, place, d);
             // (A lamp is never shaded, nor a sun.)
-            if (sun_body && !part.lamp && !(part.gives_light && d.laid.any())) {
+            if (sun_body && !lamp && !(part.gives_light && d.laid.any())) {
                 sample.in_sun.emplace_back(sample.draws.size(), *sun_body);
                 if (part.shine > 0 && view_.shine > 0)
                     d.shine = std::min(part.shine, 1.0f);
@@ -2810,6 +2826,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
 
     out.nearer = std::clamp(object.nearer, 1e-9, 1.0);
     out.eye = eye_of(out);
+    out.lamps_out = object.lamps_out;
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 1 at the nearest the original draws toward 0 far off, and w = z (the depth is near / z,
@@ -3262,6 +3279,67 @@ vec3 nearest_on_triangle(const vec3& q, const vec3& a, const vec3& b, const vec3
 
 } // namespace
 
+namespace {
+
+/// The triangles of `part` whose first indices are `firsts`, in their order, as a part of its own,
+/// with those of its lamps (`mesh_model::part::lamps`) that are among them.
+mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::size_t>& firsts) {
+    mesh_model::part made;
+    static_cast<render::surface&>(made) = part;
+    made.texture = part.texture;
+    made.glow = part.glow;
+    made.raised = part.raised;
+    made.lit_by = part.lit_by;
+    made.pattern = part.pattern, made.mark = part.mark;
+    made.lay = part.lay, made.strength = part.strength;
+    std::map<std::uint32_t, std::uint32_t> kept;
+    std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
+    for (const std::size_t t : firsts) {
+        first_now[t] = static_cast<std::uint32_t>(made.indices.size());
+        for (std::size_t n = 0; n < 3; ++n) {
+            const auto index = part.indices[t + n];
+            const auto [at, added] =
+                kept.try_emplace(index, static_cast<std::uint32_t>(made.points.size()));
+            if (added)
+                made.points.push_back(part.points[index]);
+            made.indices.push_back(at->second);
+        }
+    }
+    for (const auto& lamp : part.lamps) {
+        if (lamp.triangles.empty() || !first_now.contains(lamp.triangles.front()))
+            continue;
+        auto moved = lamp;
+        for (auto& first : moved.triangles)
+            first = first_now.at(first);
+        made.lamps.push_back(std::move(moved));
+    }
+    return made;
+}
+
+/// Sets of numbers from 0 up, each by itself at first, that are joined.
+class joined_sets {
+public:
+    explicit joined_sets(std::size_t count) : in_(count) {
+        for (std::size_t n = 0; n < count; ++n)
+            in_[n] = n;
+    }
+    /// The least number of the set `n` is in.
+    std::size_t root(std::size_t n) {
+        while (in_[n] != n)
+            n = in_[n] = in_[in_[n]];
+        return n;
+    }
+    void join(std::size_t a, std::size_t b) {
+        a = root(a), b = root(b);
+        in_[std::max(a, b)] = std::min(a, b);
+    }
+
+private:
+    std::vector<std::size_t> in_;
+};
+
+} // namespace
+
 std::size_t raise_decals(mesh_model& model, double gap) {
     if (!(gap > 0))
         return 0;
@@ -3413,35 +3491,8 @@ std::size_t raise_decals(mesh_model& model, double gap) {
             continue;
         }
         for (const auto& [raised, firsts] : by_layer) {
-            mesh_model::part made;
-            static_cast<render::surface&>(made) = part;
-            made.texture = part.texture;
-            made.glow = part.glow;
-            made.raised = raised;
-            made.pattern = part.pattern, made.mark = part.mark;
-            made.lay = part.lay, made.strength = part.strength;
-            std::map<std::uint32_t, std::uint32_t> kept;
-            std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
-            for (const std::size_t t : firsts) {
-                first_now[t] = static_cast<std::uint32_t>(made.indices.size());
-                for (std::size_t n = 0; n < 3; ++n) {
-                    const auto index = part.indices[t + n];
-                    const auto [at, added] =
-                        kept.try_emplace(index, static_cast<std::uint32_t>(made.points.size()));
-                    if (added)
-                        made.points.push_back(part.points[index]);
-                    made.indices.push_back(at->second);
-                }
-            }
-            for (const auto& lamp : part.lamps) {
-                if (lamp.triangles.empty() || !first_now.contains(lamp.triangles.front()))
-                    continue;
-                auto moved = lamp;
-                for (auto& first : moved.triangles)
-                    first = first_now.at(first);
-                made.lamps.push_back(std::move(moved));
-            }
-            parts.push_back(std::move(made));
+            parts.push_back(piece_of(part, firsts));
+            parts.back().raised = raised;
         }
     }
     model.parts = std::move(parts);
@@ -3502,28 +3553,18 @@ void glow_each_lamp(mesh_model& model) {
             continue;
         // (Triangles meet where a corner of one is at the place of a corner of the other.)
         const std::size_t triangles = part.indices.size() / 3;
-        std::vector<std::size_t> joined(triangles);
-        for (std::size_t t = 0; t < triangles; ++t)
-            joined[t] = t;
-        const auto root = [&](std::size_t t) {
-            while (joined[t] != t)
-                t = joined[t] = joined[joined[t]];
-            return t;
-        };
+        joined_sets joined(triangles);
         std::map<std::array<float, 3>, std::size_t> first_at;
         for (std::size_t t = 0; t < triangles; ++t)
             for (std::size_t n = 0; n < 3; ++n) {
                 const auto& p = part.points[part.indices[t * 3 + n]];
                 const auto [at, added] = first_at.try_emplace({p.x, p.y, p.z}, t);
-                if (!added) {
-                    const auto a = root(at->second), b = root(t);
-                    if (a != b)
-                        joined[std::max(a, b)] = std::min(a, b);
-                }
+                if (!added)
+                    joined.join(at->second, t);
             }
         std::map<std::size_t, std::size_t> number;
         for (std::size_t t = 0; t < triangles; ++t) {
-            const auto [at, added] = number.try_emplace(root(t), part.lamps.size());
+            const auto [at, added] = number.try_emplace(joined.root(t), part.lamps.size());
             if (added)
                 part.lamps.emplace_back();
             part.lamps[at->second].triangles.push_back(static_cast<std::uint32_t>(t * 3));
@@ -3588,6 +3629,104 @@ void glow_each_lamp(mesh_model& model) {
                                   static_cast<float>(taken[k][2])};
         }
     }
+}
+
+void find_glass(mesh_model& model, std::span<const lamp_place> lamps) {
+    if (lamps.empty() || model.ball)
+        return;
+    // The triangles of all the lamp parts, joined where they meet: a glass may be in more than one
+    // part, its faces raised differently.
+    struct triangle {
+        std::size_t part = 0, first = 0;
+    };
+    std::vector<triangle> all;
+    for (std::size_t p = 0; p < model.parts.size(); ++p)
+        if (const auto& part = model.parts[p]; part.lamp && well_formed(part))
+            for (std::size_t t = 0; t < part.indices.size(); t += 3)
+                all.push_back({p, t});
+    if (all.empty())
+        return;
+    using corner = std::tuple<std::string_view, std::array<float, 4>, std::array<float, 3>>;
+    joined_sets joined(all.size());
+    std::map<corner, std::size_t> first_at;
+    const auto point = [&](const triangle& t, std::size_t n) {
+        const auto& part = model.parts[t.part];
+        const auto& p = part.points[part.indices[t.first + n]];
+        return std::array<float, 3>{p.x, p.y, p.z};
+    };
+    for (std::size_t t = 0; t < all.size(); ++t)
+        for (std::size_t n = 0; n < 3; ++n) {
+            const auto& part = model.parts[all[t].part];
+            const auto [at, added] =
+                first_at.try_emplace({part.material, part.colour, point(all[t], n)}, t);
+            if (!added)
+                joined.join(at->second, t);
+        }
+    struct glass {
+        std::array<float, 3> lo, hi;
+        std::uint32_t lit_by = 0;
+    };
+    std::map<std::size_t, glass> found; // by the set's least triangle
+    for (std::size_t t = 0; t < all.size(); ++t)
+        for (std::size_t n = 0; n < 3; ++n) {
+            const auto p = point(all[t], n);
+            auto& of = found.try_emplace(joined.root(t), glass{p, p}).first->second;
+            for (std::size_t k = 0; k < 3; ++k)
+                of.lo[k] = std::min(of.lo[k], p[k]), of.hi[k] = std::max(of.hi[k], p[k]);
+        }
+    bool any = false;
+    for (const auto& lamp : lamps) {
+        if (lamp.number < 0 || lamp.number >= 32)
+            continue;
+        glass* nearest = nullptr;
+        double least = std::numeric_limits<double>::infinity();
+        for (auto& [root, of] : found) {
+            std::array<double, 3> off{}, across{};
+            for (std::size_t k = 0; k < 3; ++k) {
+                off[k] =
+                    std::max({0.0, double{of.lo[k]} - lamp.at[k], lamp.at[k] - double{of.hi[k]}});
+                across[k] = double{of.hi[k]} - of.lo[k];
+            }
+            const double away = std::hypot(off[0], off[1], off[2]);
+            if (away < least && away <= std::hypot(across[0], across[1], across[2]))
+                least = away, nearest = &of;
+        }
+        if (nearest) {
+            nearest->lit_by |= std::uint32_t{1} << lamp.number;
+            any = true;
+        }
+    }
+    if (!any)
+        return;
+    // Each part with some glass split into a part for each glass and one for the rest, in the
+    // order of their first triangles.
+    std::vector<mesh_model::part> parts;
+    std::size_t next = 0; // (in `all`, which has the parts' triangles in their order)
+    for (std::size_t p = 0; p < model.parts.size(); ++p) {
+        auto& part = model.parts[p];
+        struct piece {
+            std::uint32_t lit_by = 0;
+            std::vector<std::size_t> firsts;
+        };
+        std::vector<piece> pieces;
+        for (; next < all.size() && all[next].part == p; ++next) {
+            const auto lit_by = found.at(joined.root(next)).lit_by;
+            auto at = std::ranges::find(pieces, lit_by, &piece::lit_by);
+            if (at == pieces.end())
+                at = pieces.insert(at, piece{lit_by, {}});
+            at->firsts.push_back(all[next].first);
+        }
+        if (pieces.size() <= 1) {
+            part.lit_by = pieces.empty() ? 0 : pieces.front().lit_by;
+            parts.push_back(std::move(part));
+            continue;
+        }
+        for (const auto& one : pieces) {
+            parts.push_back(piece_of(part, one.firsts));
+            parts.back().lit_by = one.lit_by;
+        }
+    }
+    model.parts = std::move(parts);
 }
 
 std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail) {

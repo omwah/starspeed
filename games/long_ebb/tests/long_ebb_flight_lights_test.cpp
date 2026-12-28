@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -41,6 +42,7 @@ struct painted {
         int model = 0;
         bool sunlit = false, own_mesh = false, unlit = false;
         float share = 1;
+        std::uint32_t lamps_out = 0;
     };
     std::vector<object> objects;
 };
@@ -56,7 +58,7 @@ public:
     void draw(const present::draw_object& o) override {
         const bool unlit = o.light && *o.light == games::space3d::vec3{0, 0, 0};
         noted_.back().objects.push_back({std::string(o.model.catalog), o.model.object, o.sunlit,
-                                         o.mesh != nullptr, unlit, o.sun_share});
+                                         o.mesh != nullptr, unlit, o.sun_share, o.lamps_out});
         below_->draw(o);
     }
     void end() override { below_->end(); }
@@ -193,6 +195,8 @@ TEST(long_ebb_flight_lights, the_sun_and_the_tugs_lamps_light_a_fight_where_the_
             const auto seen = f.draw();
             ASSERT_FALSE(seen.objects.empty());
             const auto lit = std::ranges::count_if(seen.objects, &painted::object::sunlit);
+            EXPECT_TRUE(std::ranges::none_of(seen.objects, &painted::object::lamps_out))
+                << "no lamp is out in flight";
             if (level == choice::off) {
                 EXPECT_FALSE(seen.view.sun);
                 EXPECT_TRUE(seen.view.lamps.empty());
@@ -207,6 +211,64 @@ TEST(long_ebb_flight_lights, the_sun_and_the_tugs_lamps_light_a_fight_where_the_
             EXPECT_FALSE(seen.view.lamps.empty()) << "the tug's own";
         }
     }
+}
+
+TEST(long_ebb_flight_lights, a_scene_that_turns_a_lamp_off_has_its_glass_drawn_dark) {
+    // The tug's lamps in the order of content/model_looks.json: work, port, starboard, stern. Its
+    // port lamp goes out and comes back at a part of its strength, at every choice of the lights.
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = test_files::temp_root() / "starspeed_scene_lamp_glass";
+    for (const auto level : {choice::off, choice::medium}) {
+        SCOPED_TRACE(settings::lights_word(level));
+        std::vector<painted> noted;
+        long_ebb_run run(fresh_dir("starspeed_scene_lamp_glass_saves"));
+        run.more_mods.push_back(script_mod(root, R"(
+            starspeed.scene3d("lamps", { set = false }, function(s)
+                local tug = s.spawn({ id = "tug", model = "ships:tug", at = { 0, 2000, 0 } })
+                s.wait(10)
+                tug:light("port", 0)
+                s.wait(10)
+                tug:light("port", 30)
+                s.wait(100)
+            end)
+        )"));
+        run.change_services = [&noted](ext::registry& services) {
+            services.decorate<present::presentation>(
+                "test.noting", [&noted](std::unique_ptr<present::presentation> below) {
+                    return std::unique_ptr<present::presentation>(
+                        std::make_unique<noting_presentation>(std::move(below), noted));
+                });
+        };
+        ASSERT_TRUE(run.start());
+        run.preferences->change([level](settings::settings& s) { s.video.lights = level; });
+        std::string why;
+        auto scene = run.game->make_scene3d("lamps", "{}", why);
+        ASSERT_NE(scene, nullptr) << why;
+        auto& stack = run.session->screens();
+        while (!stack.empty())
+            stack.pop();
+        stack.push(std::move(scene));
+        games::headless_run walk(*run.session);
+        // The lamps out of the one ship drawn.
+        const auto out = [&] {
+            noted.clear();
+            run.session->draw();
+            std::vector<std::uint32_t> found;
+            for (const auto& picture : noted)
+                for (const auto& o : picture.objects)
+                    if (o.catalog == "ships")
+                        found.push_back(o.lamps_out);
+            return found;
+        };
+        using lamps = std::vector<std::uint32_t>;
+        walk.run_ticks(5);
+        EXPECT_EQ(out(), lamps{0});
+        walk.run_ticks(10);
+        EXPECT_EQ(out(), lamps{0b0010});
+        walk.run_ticks(10);
+        EXPECT_EQ(out(), lamps{0});
+    }
+    std::filesystem::remove_all(root);
 }
 
 TEST(long_ebb_flight_lights, a_shot_and_a_blast_give_light_and_take_none) {

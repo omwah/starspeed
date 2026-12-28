@@ -143,6 +143,8 @@ struct draw_object {
     bool sunlit = false;
     /// How much of the sun reaches it, 0 to 1 (less behind a world).
     float sun_share = 1.0f;
+    /// The model's own lamps that are out, a bit each: their glass is drawn dark (a mesh only).
+    std::uint32_t lamps_out = 0;
     /// A mesh the program made itself, drawn by the painters of meshes in place of the one `model`
     /// names (null: that one). It is the caller's, and is to stay where it is while a painter that
     /// drew it lives, as a game's own meshes do (one changed in place is drawn anew). The

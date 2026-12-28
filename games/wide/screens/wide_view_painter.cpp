@@ -189,6 +189,8 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
         model.animation = animation;
         model.lit = item.lit, model.plain = plain;
         light_by_sun(item, model);
+        if (assets_.lamps_out && item.how == seen_object::as::ship)
+            model.lamps_out = assets_.lamps_out(item);
         painter_->draw(model);
         if (after && *after)
             (*after)(item, model, *painter_);

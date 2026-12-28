@@ -1487,6 +1487,147 @@ present::mesh_model ring_lamp(float inner, float outer, bool arc) {
 
 } // namespace
 
+namespace {
+
+/// Two lamps of one part and one colour, each 12 units wide, 20 to the left and to the right.
+present::mesh_model pair_of_lamps() {
+    const auto at = [](float x) {
+        return std::array<std::array<float, 2>, 4>{
+            {{x - 6, -6}, {x + 6, -6}, {x + 6, 6}, {x - 6, 6}}};
+    };
+    return lamp_of_quads({at(-20), at(20)});
+}
+
+/// Draws `model`, 300 units off, with the lamps `out` out.
+void paint_with_out(present::model_painter& painter, rgba_canvas& canvas,
+                    const present::view3d& view, std::uint32_t out) {
+    auto object = test::object_at(0, 300, 0, test::identity_q15());
+    object.lamps_out = out;
+    painter.begin(view, canvas.target());
+    painter.draw(object);
+    painter.end();
+}
+
+} // namespace
+
+TEST(mesh_painter, the_glass_of_a_lamp_is_the_nearest_no_farther_off_than_it_is_across) {
+    // Lamp 0 just off the left glass, lamps 1 and 4 off the right one, lamp 2 far from both (a
+    // flood with no glass on the model), and lamp 3 nearer to the left one than it is across but
+    // nearer still to the right one.
+    auto model = pair_of_lamps();
+    present::glow_each_lamp(model);
+    const std::vector<present::lamp_place> lamps{
+        {{-20, 0, 5}, 0}, {{20, 0, 5}, 1}, {{0, 90, 0}, 2}, {{1, 0, 0}, 3}, {{20, 8, 0}, 4}};
+    present::find_glass(model, lamps);
+    ASSERT_EQ(model.parts.size(), 2u) << "a part for each glass";
+    EXPECT_EQ(model.parts[0].lit_by, 0b00001u);
+    EXPECT_EQ(model.parts[1].lit_by, 0b11010u);
+    for (const auto& part : model.parts) {
+        EXPECT_TRUE(part.lamp);
+        EXPECT_EQ(part.indices.size(), 6u);
+        EXPECT_EQ(part.lamps.size(), 1u) << "it keeps its glow";
+    }
+    // With no lamp near, nothing changes.
+    auto plain = pair_of_lamps();
+    present::find_glass(plain, std::vector<present::lamp_place>{{{0, 90, 0}, 0}});
+    ASSERT_EQ(plain.parts.size(), 1u);
+    EXPECT_EQ(plain.parts[0].lit_by, 0u);
+}
+
+TEST(mesh_painter, a_glass_whose_faces_are_raised_differently_is_one_glass) {
+    // Half of the glass lies over a plate and is raised, a part of its own: both halves are the
+    // lamp's.
+    present::mesh_model model;
+    model.parts.push_back(test::solid({{0, -20, 0}, {40, -20, 0}, {40, 20, 0}, {0, 20, 0}},
+                                      {0, 1, 2, 0, 2, 3}, {0, 0, 1, 1}));
+    model.parts.push_back(test::solid(
+        {{-6, -6, 0.01f}, {-1, -6, 0.01f}, {-1, 6, 0.01f}, {6, -6, 0.01f}, {6, 6, 0.01f}},
+        {0, 1, 2, 1, 3, 4}, {1, 1, 0, 1}));
+    model.parts[1].points[1].x = model.parts[1].points[2].x = -0.5f;
+    model.parts[1].lamp = true;
+    for (auto& part : model.parts)
+        for (auto& point : part.points)
+            point.nz = 1;
+    present::raise_decals(model, 0.05);
+    ASSERT_EQ(model.parts.size(), 3u);
+    present::find_glass(model, std::vector<present::lamp_place>{{{-6, 0, 2}, 0}});
+    ASSERT_EQ(model.parts.size(), 3u);
+    EXPECT_EQ(model.parts[0].lit_by, 0u);
+    EXPECT_EQ(model.parts[1].lit_by, 1u);
+    EXPECT_EQ(model.parts[2].lit_by, 1u);
+}
+
+TEST(mesh_painter, the_glass_of_a_lamp_is_dark_while_it_is_out_and_as_it_was_while_it_is_lit) {
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    const auto before = pair_of_lamps();
+    auto model = before;
+    present::find_glass(model, std::vector<present::lamp_place>{{{-20, 0, 5}, 0}, {{20, 0, 5}, 1}});
+    const auto painted = [&](const present::mesh_model& of, std::uint32_t out) {
+        const present::mesh_model* shown = &of;
+        rgba_canvas canvas(64, 40, 1);
+        paint_with_out(*present::make_software_painter(always(shown)), canvas, view, out);
+        return canvas;
+    };
+    const auto lit = painted(model, 0);
+    EXPECT_EQ(lit.rgba, painted(before, 0).rgba);
+    EXPECT_EQ(lit.rgba, painted(before, 3).rgba) << "a model whose glass was not looked for";
+    // (The pixel of the right glass's middle, from the picture's own.)
+    const auto place =
+        present::place_mesh(view, test::object_at(0, 300, 0, test::identity_q15()), 64, 40, 1);
+    const auto middle = place.project({20, 0, 0});
+    ASSERT_TRUE(middle);
+    const int off = static_cast<int>((*middle)[0]) - 32;
+    ASSERT_GT(off, 0);
+    const std::array<std::uint8_t, 4> bright{255, 255, 0, 255};
+    ASSERT_EQ(lit.at(32 - off, 20), bright);
+    ASSERT_EQ(lit.at(32 + off, 20), bright);
+    const auto left_out = painted(model, 1);
+    EXPECT_EQ(left_out.at(32 + off, 20), bright) << "the other stays lit";
+    EXPECT_LE(left_out.at(32 - off, 20)[0], 64) << "dark";
+    EXPECT_GT(left_out.at(32 - off, 20)[0], 0) << "of its own colour";
+    EXPECT_EQ(left_out.at(32 - off, 20)[3], 255) << "and still there";
+    const auto count = [](const rgba_canvas& c, int from, int to) {
+        int n = 0;
+        for (int y = 0; y < 40; ++y)
+            for (int x = from; x < to; ++x)
+                n += c.at(x, y)[3] != 0;
+        return n;
+    };
+    EXPECT_LT(count(left_out, 0, 32), count(lit, 0, 32)) << "with no glow about it";
+    // What the GPU is given: the dark glass is a surface like the hull's, with no glow.
+    const auto gpu = std::make_shared<recording_gpu>();
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_gpu_painter(always(shown), gpu);
+    const auto glows = [&](std::uint32_t out) {
+        render::mesh_layer layer;
+        layer.start(64, 40);
+        rgba_canvas canvas(64, 40, 1);
+        auto target = canvas.target();
+        target.rgba = layer.pixels();
+        target.layer = &layer;
+        auto object = test::object_at(0, 300, 0, test::identity_q15());
+        object.lamps_out = out;
+        painter->begin(view, target);
+        painter->draw(object);
+        painter->end();
+        EXPECT_EQ(layer.passes().size(), 1u);
+        const auto& pass = layer.passes().front();
+        EXPECT_EQ(pass.draws.size(), 2u);
+        for (std::size_t n = 0; n < pass.draws.size(); ++n) {
+            const bool dark = (out >> n) & 1;
+            EXPECT_EQ(pass.draws[n].colour[0] < 0.5f, dark) << n;
+            EXPECT_EQ(pass.draws[n].light != (std::array<float, 4>{0, 0, 0, 1}), dark) << n;
+        }
+        return pass.glows.size();
+    };
+    const auto all = glows(0);
+    EXPECT_EQ(glows(1), all / 2);
+    EXPECT_EQ(glows(3), 0u);
+    EXPECT_EQ(glows(0), all) << "lit again";
+}
+
 TEST(mesh_painter, a_lamp_whose_middle_is_off_it_glows_where_it_is_in_sight) {
     // A ring, an arc and an L: the middle of the box about each is not on the lamp (the picture
     // there is not its colour), yet each glows, in software and for the GPU, looked for at points

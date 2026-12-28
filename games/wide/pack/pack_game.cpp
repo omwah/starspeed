@@ -354,9 +354,27 @@ private:
                 for (auto& level : made.levels)
                     present::dress_model(level.model, dress, entry.scale, find);
             }
+            if (const auto* const lamps = supply::look_of(looks().lamps, whole)) {
+                const auto places = lamps_with_glass(*lamps);
+                present::find_glass(made, places);
+                for (auto& level : made.levels)
+                    present::find_glass(level.model, places);
+            }
             models.push_back(std::move(made));
         }
         return models;
+    }
+
+    /// Where those of a model's `lamps` are that may have a glass of the model's own: one with a
+    /// `halo` is drawn as a bead of its own.
+    static std::vector<present::lamp_place>
+    lamps_with_glass(const std::vector<supply::model_light>& lamps) {
+        std::vector<present::lamp_place> out;
+        for (std::size_t k = 0; k < lamps.size(); ++k)
+            // (In the mesh's space: x right, y up, z astern.)
+            if (const auto& l = lamps[k]; !(l.halo > 0))
+                out.push_back({{l.at[0], l.at[2], -l.at[1]}, static_cast<int>(k)});
+        return out;
     }
 
     /// Gives the parts of `made` the shine `parts` has for their materials. (Only lighting draws

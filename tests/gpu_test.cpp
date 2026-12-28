@@ -1713,3 +1713,48 @@ TEST_F(gpu, a_turning_ship_far_off_flickers_no_more_for_its_pattern) {
     };
     EXPECT_LT(changes(worn), changes(plain) + 0.25);
 }
+
+TEST_F(gpu, the_glass_of_a_lamp_that_is_out_is_dark_and_takes_the_light_as_a_hull_does) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto glass = test::square(40, {1, 0.2f, 0.2f, 1});
+    glass.parts[0].lamp = true;
+    glass.box = {{-40, -40, -1}, {40, 40, 1}};
+    for (auto& point : glass.parts[0].points)
+        point.nz = 1;
+    present::find_glass(glass, std::vector<present::lamp_place>{{{0, 0, 10}, 0}});
+    ASSERT_EQ(glass.parts[0].lit_by, 1u);
+    const present::mesh_model* shown = &glass;
+    // The red in the glass's middle, drawn on the card or by the processor.
+    const auto red = [&](bool on_card, std::uint32_t out) {
+        auto painter = on_card ? present::make_gpu_painter(always(shown), device)
+                               : present::make_software_painter(always(shown));
+        rgba_canvas canvas(320, 200, 1);
+        auto object = test::object_at(0, 260, 0, test::identity_q15());
+        object.sunlit = true;
+        object.lamps_out = out;
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        return int{canvas.at(160, 100)[0]};
+    };
+    for (const bool on_card : {true, false}) {
+        SCOPED_TRACE(on_card ? "card" : "processor");
+        EXPECT_EQ(red(on_card, 0), 255);
+        EXPECT_LE(red(on_card, 1), 64);
+        EXPECT_GT(red(on_card, 1), 0);
+        EXPECT_EQ(red(on_card, 0), 255) << "lit again";
+    }
+    // With a sun: full where it is lit, and in shade darker than facing the sun where it is out.
+    render::sun_light sun;
+    sun.toward = {0, 0, 1};
+    view.sun = sun;
+    EXPECT_EQ(red(true, 0), 255);
+    const int facing = red(true, 1);
+    EXPECT_LE(facing, 64);
+    view.sun->toward = {0, 0, -1};
+    EXPECT_EQ(red(true, 0), 255);
+    EXPECT_LT(red(true, 1), facing);
+    EXPECT_FALSE(device->lost());
+}

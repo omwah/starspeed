@@ -444,6 +444,9 @@ private:
     /// The scene's particles, `part` 65536ths of the way from the tick before to the last where
     /// the picture is between them, for a view from the body `eye`.
     std::vector<present::view_particle> particles_of_scene(int eye, std::int32_t part) const;
+    /// The lamps a script has turned off of the body in `slot`, a bit each in the order of its
+    /// model's lamps.
+    std::uint32_t lamps_out(int slot) const;
     /// The glowing beads of the lamps that are on of the body in `slot`, as meshes in the model's
     /// space.
     std::vector<const present::mesh_model*> beads_of(int slot);

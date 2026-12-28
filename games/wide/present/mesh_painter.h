@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace starspeed::games::present {
@@ -52,6 +53,9 @@ struct mesh_model {
         float strength = 0;
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
+        /// The lamps of the model whose glass this is, a bit each (`find_glass`; 0: none's). It is
+        /// dark while all of them are out (`draw_object::lamps_out`).
+        std::uint32_t lit_by = 0;
     };
     /// The box about all its points, in model space, and the radius of the sphere about the box's
     /// middle that holds them.
@@ -143,6 +147,21 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
 
+/// A lamp put on a model: its place in the model's space, and its number (0 to 31), the bit it has
+/// in `mesh_model::part::lit_by` and `draw_object::lamps_out`.
+struct lamp_place {
+    std::array<float, 3> at{};
+    int number = 0;
+};
+
+/// Finds the glass of each of `lamps` on `model`: of the lamps the model is made with (a set of
+/// triangles of one material that meet at their corners, as `glow_each_lamp` has it) the one whose
+/// box is nearest to the lamp, where it is no farther off than the box is across. Each glass is
+/// made a part of its own, with `lit_by` set, and is drawn as it was while a lamp of it is lit. A
+/// lamp with nothing so near has no glass, and nothing changes for it. Run last, after
+/// `raise_decals` and `dress_model`.
+void find_glass(mesh_model& model, std::span<const lamp_place> lamps);
+
 /// Has the light move evenly over `model`, which is a world: along its colour runs, and from face
 /// to face, each point's normal made the mean of those of the points in its place that are turned
 /// to within 60 degrees of it. Lamps stay as they are, and so do parts with no colour run.
@@ -200,6 +219,13 @@ struct mesh_placement {
     /// 1: less as the model is smaller on the picture, see `pattern_share`).
     bool details = false;
     double patterned = 0;
+    /// The lamps of the model that are out (`draw_object::lamps_out`).
+    std::uint32_t lamps_out = 0;
+
+    /// Whether `part` is the glass of lamps that are all out: it gives no light and has no glow.
+    bool dark(const mesh_model::part& part) const {
+        return part.lit_by != 0 && (part.lit_by & ~lamps_out) == 0;
+    }
 
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans
     /// n to n + 1), and its depth; nothing if it is nearer than the original draws.
