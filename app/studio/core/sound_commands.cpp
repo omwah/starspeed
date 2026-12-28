@@ -562,18 +562,21 @@ core::result<void> sound_change::tell_left(const json& was) const {
             checks.push_back(file);
     }
     const auto listed_in = [&](const std::string& path) {
+        std::vector<std::string> out;
         for (const auto& [ledger, text] : ledgers)
             if (checksum_in(text, path))
-                return ledger;
-        return std::string();
+                out.push_back(ledger);
+        return out;
     };
-    // (The ledger that lists the sound's file so far, where the pack has more than one.)
-    std::string of_sounds = ledgers.empty() ? std::string() : ledgers.begin()->first;
+    // (Those that list the sound's file so far, where the pack has more than one.)
+    std::vector<std::string> of_sounds;
+    if (!ledgers.empty())
+        of_sounds.push_back(ledgers.begin()->first);
     const json before = was.value("sources", json::array());
     for (const auto& source : before)
         if (const auto key = key_of(source); key != "driver" && source[key].is_string())
-            if (const auto ledger = listed_in(source[key].get<std::string>()); !ledger.empty())
-                of_sounds = ledger;
+            if (const auto held = listed_in(source[key].get<std::string>()); !held.empty())
+                of_sounds = held;
     bool other_file = false;
     for (const char* const key : file_keys) {
         if (!gives(key))
@@ -583,16 +586,22 @@ core::result<void> sound_change::tell_left(const json& was) const {
             at >= 0 && before[static_cast<std::size_t>(at)][key] == path)
             continue;
         other_file = true;
-        if (ledgers.empty() || !listed_in(path).empty())
+        auto lacking = of_sounds;
+        for (const auto& ledger : listed_in(path))
+            std::erase(lacking, ledger);
+        if (lacking.empty())
             continue;
+        std::string files;
+        for (const auto& ledger : lacking)
+            files += (files.empty() ? "" : " and ") + ledger;
         std::string sum;
         if (const auto bytes = on.pack.read(path); bytes && *bytes)
             sum = " Its sha256 is " +
                   core::sha256_hex(core::byte_view(
                       reinterpret_cast<const std::uint8_t*>((*bytes)->data()), (*bytes)->size())) +
                   ".";
-        edit.say("The pack lists its files, with where each comes from, in " + of_sounds +
-                 ", and " + path +
+        edit.say("The pack lists its files, with where each comes from, in " + files + ", and " +
+                 path +
                  " is not listed. The studio does not know where it comes from, so add it there by "
                  "hand as the others are." +
                  sum);

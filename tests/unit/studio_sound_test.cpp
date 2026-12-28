@@ -290,7 +290,8 @@ TEST(StudioSounds, WhatAPacksOwnChecksStillAskForIsSaid) {
     record(file, 2.0);
     const json given = set(on, "effect.cockpit.klaxon", {{"recording", "audio/hum.wav"}});
     const auto bytes = slurp(file);
-    EXPECT_TRUE(says(given, "in ledger/audio.toml, and audio/hum.wav is not listed."));
+    EXPECT_TRUE(says(given, "in ASSETS.toml and ledger/audio.toml, and audio/hum.wav is not "
+                            "listed."));
     EXPECT_TRUE(
         says(given, "Its sha256 is " +
                         starspeed::core::sha256_hex(std::span(
