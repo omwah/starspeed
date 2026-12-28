@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::studio {
@@ -26,6 +27,14 @@ struct layout_item {
     unsigned ink = 0xFFFFFFFF;
     int size = 300; ///< its radius in units
     bool wrong = false;
+};
+
+/// A distance from the middle of the player's ship, drawn round it: a circle on the maps, and on
+/// the level of the ship in the 3D view.
+struct layout_ring {
+    double radius = 0; ///< in units, as flown
+    std::string label;
+    unsigned ink = 0xFFFFFFFF;
 };
 
 /// What the pointer asked for.
@@ -74,6 +83,9 @@ public:
     void fix_ships(bool fixed) { ships_fixed_ = fixed; }
     /// Only ships are laid out, round the player's, which stays where it is.
     void fix_player(bool fixed) { player_fixed_ = fixed; }
+    /// The distances shown round the player's ship, from the next frame on.
+    void set_rings(std::vector<layout_ring> rings) { rings_ = std::move(rings); }
+    const std::vector<layout_ring>& rings() const { return rings_; }
     /// Where the picture has the sun and worlds, where that is not where the pack's files put
     /// them; the game is loaded again where this has changed.
     void place_bodies(const games::supply::body_places& places);
@@ -136,6 +148,7 @@ private:
     games::supply::body_places places_;
     std::array<flat, 2> maps_;
 
+    std::vector<layout_ring> rings_;
     std::set<int> picked_;
     int last_chosen_ = -1;
 

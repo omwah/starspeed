@@ -1,7 +1,7 @@
 # starspeed-studio, the editor of packs' scenes: its core, which has no window, and its command line.
 add_library(starspeed_studio_core STATIC
     core/agent.cpp core/commands.cpp core/json_edit.cpp core/ownership.cpp core/preview.cpp core/project.cpp core/video_jobs.cpp
-    core/run_program.cpp core/movements.cpp core/timeline_commands.cpp core/timeline_script.cpp
+    core/run_program.cpp core/movements.cpp core/behaviours.cpp core/behaviour_commands.cpp core/timeline_commands.cpp core/timeline_script.cpp
     core/camera_plan.cpp
     core/ship_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
@@ -85,7 +85,7 @@ if(TARGET starspeed::platform)
               window/video_panel.cpp window/resource_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
               window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
-              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp
+              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp window/ship_behaviour.cpp
               window/value_field.cpp window/part_view.cpp window/part_form.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui

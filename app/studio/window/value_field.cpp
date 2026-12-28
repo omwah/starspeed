@@ -53,7 +53,7 @@ std::string about(const named_value& value, const data_field& f, const json& now
         if (!what.empty())
             out += (out.empty() ? "" : ". ") + what;
     };
-    const auto unit = unit_of(value.name, value.file);
+    const auto unit = f.title.empty() ? unit_of(value.name, value.file) : f.unit;
     // (Told of what the file has: while it is dragged, the pace is not known.)
     if (now.is_number() && now == f.value)
         if (const auto known = in_known_units(unit, flies ? *flies : now.get<double>()))
@@ -79,7 +79,7 @@ std::optional<json> value_field(const std::string& reading, const named_value& v
                                 std::optional<int> flies, std::map<std::string, ImVec2>& places) {
     ImGui::PushID((reading + "/" + value.name).c_str());
     ImGui::BeginDisabled(!why.empty());
-    const auto words = words_of_value(value.name);
+    const auto words = f.title.empty() ? words_of_value(value.name) : f.title;
     const ImVec2 at = ImGui::GetCursorScreenPos();
     json now = f.value;
     bool changed = false;

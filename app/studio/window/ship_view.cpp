@@ -1,5 +1,6 @@
 #include "studio/window/ship_view.h"
 
+#include "studio/core/behaviours.h"
 #include "studio/core/fight_units.h"
 #include "studio/core/trial.h"
 #include "studio/window/app.h"
@@ -134,7 +135,8 @@ void ship_view::read() {
     fields_.clear();
     fleets_.clear();
     encounters_.clear();
-    own_ = craft_ = compared_ = peoples_ = json();
+    own_ = craft_ = compared_ = peoples_ = behaviours_ = json();
+    behaviours_trouble_.clear();
     game_.reset();
     moved_.reset();
     layout_->cancel();
@@ -170,6 +172,10 @@ void ship_view::read() {
                             {}});
         }
     }
+    if (auto behaviours = read_behaviours(on_.pack, game_->data().fleet_ships))
+        behaviours_ = std::move(*behaviours);
+    else
+        behaviours_trouble_ = behaviours.error().message;
     peoples_ = fleets_listed(*game_)["peoples"];
     for (const auto& people : peoples_) {
         const auto name = people["people"].get<std::string>();
@@ -187,7 +193,7 @@ void ship_view::read() {
                             kind.get<std::string>(),
                             plain_words(kind.get<std::string>()),
                             {}});
-        if (const auto fleet = fleet_shown(*game_, name))
+        if (const auto fleet = fleet_shown(*game_, name, &behaviours_))
             fleets_[name] = *fleet;
     }
     compared_ = ships_compared(*game_);

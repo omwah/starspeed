@@ -3333,6 +3333,73 @@ TEST(StudioShipsWindow, AValueDraggedInItsFieldIsOneChangeOfThatShipAlone) {
     EXPECT_EQ(shown.ship(), "orrow/hammer");
 }
 
+TEST(StudioShipsWindow, AShipsBehaviourAndItsValuesAreChangedInItsForm) {
+    auto on = laid_out("studio_ships_behaviour");
+    panels_alone window(on, 1600, 1400);
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    const auto behaviour = [&] { return value_of(on, "sesh", "skiff", "behaviour"); };
+    // A value dragged is one change.
+    const auto at = shown.field_place("behaviour.circle_gap");
+    ASSERT_TRUE(at);
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(behaviour()["values"]["circle_gap"], 2600);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(behaviour()["values"]["circle_gap"], 2600);
+    // The list: the first of it is the hammer's, which a skiff can have too.
+    const auto list = shown.field_place("behaviour");
+    ASSERT_TRUE(list);
+    window.rest();
+    window.click(list->x, list->y);
+    type_key(window, ImGuiKey_Escape);
+    EXPECT_EQ(behaviour()["name"], "ebb.circle_and_dart");
+    EXPECT_TRUE(shown.behave("ebb.charge_and_pass", 1));
+    settle(window);
+    EXPECT_EQ(behaviour()["name"], "ebb.charge_and_pass");
+    EXPECT_TRUE(shown.field_place("behaviour.pass_gap"));
+    EXPECT_FALSE(shown.field_place("behaviour.circle_gap"));
+    EXPECT_TRUE(shown.set_behaviour_value("pass_gap", 900));
+    EXPECT_TRUE(shown.set_behaviour_value("pass_gap", nullptr));
+    EXPECT_EQ(behaviour()["values"]["pass_gap"], 1400);
+    // One it cannot have is refused, and the ship stays as it was.
+    EXPECT_FALSE(shown.behave("ebb.escort", 1));
+    EXPECT_EQ(behaviour()["name"], "ebb.charge_and_pass");
+}
+
+TEST(StudioShipsWindow, TheDistancesOfABehaviourAreDrawnRoundThePlayersShip) {
+    auto on = laid_out("studio_ships_rings");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "sesh/skiff");
+    const auto rings = [&] {
+        settle(window);
+        std::map<std::string, double> out;
+        for (const auto& one : shown.layout().rings())
+            out[one.label] = one.radius;
+        return out;
+    };
+    // (Gaps as flown, at a pace of 200, and the radii of the two ships, 512 and 410.)
+    const std::map<std::string, double> skiff{{"Fires from  gap 4800", 5722},
+                                              {"Circles at  gap 5200", 6122},
+                                              {"Breaks off at  gap 2800", 3722},
+                                              {"Breaks off for certain at  gap 1800", 2722}};
+    EXPECT_EQ(rings(), skiff);
+    // The ship chosen in the fleet has its own.
+    shown.open("orrow/spark");
+    shown.show(ship_tab::fleets);
+    EXPECT_EQ(rings().size(), 3u);
+    shown.show_fleet(1);
+    settle(window);
+    shown.choose_in_fleet(1);
+    EXPECT_TRUE(rings().contains("Stops charging at  gap 2800"));
+    // Kites go by no distance.
+    shown.open("vellid/kite");
+    EXPECT_TRUE(rings().empty());
+}
+
 TEST(StudioShipsWindow, WhatIsBeingTypedNeverLandsOnAnotherShip) {
     for (const std::string way : {"click", "open", "undo"}) {
         SCOPED_TRACE(way);
@@ -3717,6 +3784,48 @@ TEST(StudioShipsWindow, TryAFightStartsTheGameOnACopyWithTheChangesHeld) {
     EXPECT_FALSE(fs::exists(args[1])) << "the copy is left behind";
 }
 #endif
+
+/// Pictures of how a ship behaves, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioShipsWindow, BehavioursArePicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_behaviour_stills");
+    panels_alone window(on, 1600, 1400);
+    window.paint();
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    window.save(out / "1_how_a_ship_behaves.png");
+    shown.open("vellid/kite");
+    settle(window);
+    const auto list = shown.field_place("behaviour");
+    ASSERT_TRUE(list);
+    window.rest();
+    window.click(list->x, list->y);
+    settle(window);
+    ImGui::GetIO().AddMousePosEvent(list->x, list->y + 60);
+    settle(window);
+    window.save(out / "2_choosing_with_the_reasons.png");
+    type_key(window, ImGuiKey_Escape);
+    shown.open("sesh/skiff");
+    settle(window);
+    shown.set_behaviour_value("break_gap", 3000);
+    settle(window);
+    window.save(out / "3_values_that_do_not_go_together.png");
+    window.panels->undo();
+    settle(window);
+    shown.behave("ebb.charge_and_pass", 1);
+    settle(window);
+    window.save(out / "4_another_behaviour.png");
+    window.panels->undo();
+    shown.show(ship_tab::fleets);
+    settle(window);
+    shown.layout().set_mode(studio::layout_view::mode::both);
+    settle(window);
+    window.save(out / "5_its_distances_round_your_ship.png");
+}
 
 /// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioShipsWindow, IsPicturedForApproval) {

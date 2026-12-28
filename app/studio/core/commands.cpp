@@ -1071,6 +1071,7 @@ const std::vector<command>& commands() {
         add_part_commands(made);
         add_part_list_commands(made);
         add_fleet_commands(made);
+        add_behaviour_commands(made);
         add_ship_tool_commands(made);
         add_data_commands(made);
         add_light_commands(made);

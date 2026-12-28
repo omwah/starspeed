@@ -1544,12 +1544,220 @@ TEST(StudioShips, EnginesAtTheirLimitsAreShownAsFlown) {
         return run(on, "fleet.set",
                    {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"accel", accel}}}});
     };
+    // (What its behaviour needs it keeps, so it is given one first that needs nothing.)
+    EXPECT_TRUE(
+        has(refused(on, "fleet.set",
+                    {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"accel", 0}}}}),
+            "The behaviour \"Escort another ship\" (ebb.escort) needs engines, and the ship "
+            "\"spark\" of \"orrow\" has none: its accel is 0."));
+    run(on, "fleet.set_behaviour",
+        {{"people", "orrow"}, {"kind", "spark"}, {"behaviour", "ebb.hold_station"}});
     EXPECT_TRUE(says(thrust(0), "The spark no longer flies by thrust, because its accel is 0."));
     EXPECT_TRUE(says(thrust(4), "The spark now flies by thrust."));
     EXPECT_TRUE(says(run(on, "ship.set", {{"values", {{"thrust_accel", 0}}}}),
                      "A new game's ship no longer flies by thrust, because thrust_accel is 0."));
     EXPECT_TRUE(says(run(on, "ship.set", {{"values", {{"thrust_accel", 64}}}}),
                      "A new game's ship now flies by thrust. Its thrust as flown is 128."));
+}
+
+// ---- how the ships behave
+// ------------------------------------------------------------------------
+
+const std::string ships_file = "rules/fleet_ships.json";
+
+TEST(StudioBehaviours, TheListTellsEachWithItsNeedsAndWhoHasIt) {
+    auto on = opened("starspeed_studio_behaviours_list");
+    const json all = run(on, "behaviour.list")["behaviours"];
+    EXPECT_EQ(all.size(), 4u);
+    const json dart = entry_of(all, "name", "ebb.circle_and_dart");
+    EXPECT_EQ(dart["title"], "Circle, then dart in");
+    EXPECT_EQ(dart["ships"], json::array({"sesh/skiff"}));
+    EXPECT_EQ(dart["needs"].size(), 3u);
+    const json shown = run(on, "behaviour.show", {{"behaviour", "ebb.circle_and_dart"}});
+    const json gap = entry_of(shown["values"], "name", "circle_gap");
+    EXPECT_EQ(gap["default"], 2600);
+    EXPECT_EQ(gap["unit"], "distance");
+    EXPECT_TRUE(has(shown["ships_that_cannot"]["vellid/kite"].get<std::string>(),
+                    "needs engines, and the ship \"kite\" of \"vellid\" has none"));
+    EXPECT_TRUE(has(refused(on, "behaviour.show", {{"behaviour", "ebb.dance"}}),
+                    "The pack has no behaviour named ebb.dance. It has: ebb.charge_and_pass"));
+    // (Every value a script gives has words, and its unit is one the studio knows.)
+    for (const char* const pack : {"games/long_ebb", small_flight}) {
+        auto own = opened("starspeed_studio_behaviours_all", pack);
+        for (const auto& one : run(own, "behaviour.list")["behaviours"]) {
+            EXPECT_FALSE(one["title"].empty());
+            EXPECT_FALSE(one["ships"].empty()) << one["name"];
+        }
+    }
+}
+
+TEST(StudioBehaviours, AValueIsSetAndUndoneByteForByteAndSaidAsFlown) {
+    auto on = opened("starspeed_studio_behaviours_value");
+    const auto skiff = [](const json& values) {
+        return json{{"people", "sesh"}, {"kind", "skiff"}, {"values", values}};
+    };
+    EXPECT_EQ(
+        there_and_back(on, "fleet.set_behaviour", skiff({{"circle_gap", 3000}}), {ships_file}), 1);
+    const json wide = run(on, "fleet.set_behaviour", skiff({{"circle_gap", 3000}}));
+    EXPECT_TRUE(says(wide, "The value \"Circles at\" (circle_gap) of the skiff is 3000, which is "
+                           "6000 at the pace of the fights."));
+    json shown = run(on, "fleet.show", {{"people", "sesh"}})["ships"]["skiff"]["behaviour"];
+    EXPECT_EQ(shown["values"]["circle_gap"], 3000);
+    EXPECT_EQ(shown["values"]["break_gap"], 1400);
+    EXPECT_EQ(shown["as_flown"]["circle_gap"], 6000);
+    EXPECT_FALSE(shown.contains("notes"));
+
+    // What does not go together is said, once, whatever brings it about.
+    const json odd = run(on, "fleet.set_behaviour", skiff({{"break_gap", 3200}}));
+    EXPECT_TRUE(says(odd, "It breaks off at 3200 and circles at 3000"));
+    EXPECT_FALSE(says(run(on, "fleet.set_behaviour", skiff({{"dart_speed", 60}})), "breaks off"));
+    EXPECT_TRUE(
+        says(run(on, "fleet.set",
+                 {{"people", "sesh"}, {"kind", "skiff"}, {"values", {{"dart.reach", 500}}}}),
+             "About the skiff: Its weapon reaches 500"));
+
+    // The usual value need not be in the file: null or the value itself takes it out again.
+    run(on, "fleet.set_behaviour", skiff({{"break_gap", nullptr}, {"dart_speed", 75}}));
+    run(on, "fleet.set_behaviour", skiff({{"circle_gap", nullptr}}));
+    run(on, "save");
+    const json file = json::parse(slurp(on.pack.dir() / ships_file));
+    EXPECT_EQ(file["peoples"]["sesh"]["ships"]["skiff"]["behaviour"],
+              (json{{"name", "ebb.circle_and_dart"}, {"version", 1}}));
+
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", skiff({{"circle_gap", 20001}})),
+                    "and it must be a whole number from 0 to 20000, for example 2600."));
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", skiff({{"gap", 1}})),
+                    "has no value named gap. Its values are: weapon, fire_within, circle_gap"));
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", {{"people", "sesh"}, {"kind", "skiff"}}),
+                    "Say what to change"));
+}
+
+TEST(StudioBehaviours, AShipIsGivenAnotherBehaviourOnlyWhereItHasWhatThatNeeds) {
+    auto on = opened("starspeed_studio_behaviours_swap");
+    const auto give = [](const char* people, const char* kind, const char* behaviour) {
+        return json{{"people", people}, {"kind", kind}, {"behaviour", behaviour}};
+    };
+    const auto before = slurp(on.pack.dir() / ships_file);
+    EXPECT_TRUE(
+        has(refused(on, "fleet.set_behaviour", give("vellid", "kite", "ebb.circle_and_dart")),
+            "needs engines, and the ship \"kite\" of \"vellid\" has none: its top_speed is "
+            "0. Give it a top_speed above 0, or choose another behaviour for it. Nothing was "
+            "written."));
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", give("sesh", "skiff", "ebb.escort")),
+                    "needs another kind of ship to go with, and \"sesh\" has no other"));
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", give("orrow", "hammer", "ebb.escort")),
+                    "the ships follow each other in a ring"));
+    EXPECT_TRUE(has(refused(on, "fleet.set_behaviour", give("orrow", "hammer", "ebb.dance")),
+                    "The pack has no behaviour named ebb.dance."));
+    run(on, "save");
+    EXPECT_EQ(slurp(on.pack.dir() / ships_file), before);
+
+    there_and_back(on, "fleet.set_behaviour", give("sesh", "skiff", "ebb.charge_and_pass"),
+                   {ships_file});
+    // Its values are the new behaviour's own usual ones: none of the old goes over.
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"values", {{"run_after", 2}}}});
+    const json swapped =
+        run(on, "fleet.set_behaviour", give("sesh", "skiff", "ebb.charge_and_pass"));
+    EXPECT_TRUE(says(swapped, "The skiff now has the behaviour \"Charge, then pass\" "
+                              "(ebb.charge_and_pass, version 1). It had \"Circle, then dart in\""));
+    EXPECT_EQ(run(on, "fleet.show",
+                  {{"people", "sesh"}})["ships"]["skiff"]["behaviour"]["values"]["run_after"],
+              0);
+}
+
+TEST(StudioBehaviours, AKindThatAnotherFollowsMayNotBeMoreThanOnceInAFleet) {
+    auto on = opened("starspeed_studio_behaviours_leader");
+    // The hammer is let go of its escort, which then could be followed itself.
+    run(on, "fleet.set_behaviour",
+        {{"people", "orrow"}, {"kind", "spark"}, {"behaviour", "ebb.circle_and_dart"}});
+    const auto why =
+        refused(on, "fleet.set_behaviour",
+                {{"people", "orrow"}, {"kind", "hammer"}, {"behaviour", "ebb.escort"}});
+    EXPECT_TRUE(has(why, "Fleet 1 has 2 ships of the kind spark, and the script of this people "
+                         "takes at most 1 of it."))
+        << why;
+    EXPECT_TRUE(has(why, "Nothing was written."));
+}
+
+TEST(StudioBehaviours, WhereThereAreSeveralWeaponsOneIsNamed) {
+    auto on = opened("starspeed_studio_behaviours_weapons");
+    const auto path = on.pack.dir() / ships_file;
+    json file = json::parse(slurp(path));
+    auto& weapons = file["peoples"]["sesh"]["ships"]["skiff"]["weapons"];
+    weapons["lamp"] = weapons["dart"];
+    file["peoples"]["sesh"]["ships"]["skiff"]["behaviour"]["values"] = {{"weapon", "lamp"}};
+    spill(path, file.dump(2));
+    const json swapped =
+        run(on, "fleet.set_behaviour",
+            {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.charge_and_pass"}});
+    EXPECT_TRUE(says(swapped, "There are several to choose from for \"Fires\" (weapon), and it was "
+                              "set to dart."));
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"values", {{"weapon", "lamp"}}}});
+    EXPECT_TRUE(
+        has(refused(on, "fleet.set_behaviour",
+                    {{"people", "sesh"}, {"kind", "skiff"}, {"values", {{"weapon", nullptr}}}}),
+            "has several to choose from: dart, lamp. Say which with the value"));
+}
+
+TEST(StudioBehaviours, ANewerVersionIsTakenOnlyWhereItIsAskedFor) {
+    auto on = opened("starspeed_studio_behaviours_version", small_flight);
+    const auto file = on.pack.dir() / "scripts/behaviours/close_and_hold.lua";
+    auto text = slurp(file);
+    const auto replace = [&](const std::string& was, const std::string& now) {
+        const auto at = text.find(was);
+        ASSERT_NE(at, std::string::npos) << was;
+        text.replace(at, was.size(), now);
+    };
+    const auto first = text;
+    replace("version = 1", "version = 2");
+    replace("default = 250", "default = 900");
+    text = first + text;
+    spill(file, text);
+    const auto now = [&] {
+        return run(on, "fleet.show", {{"people", "raiders"}})["ships"]["raider"]["behaviour"];
+    };
+    EXPECT_EQ(now()["values"]["stand_off"], 250);
+    const json raider{{"people", "raiders"}, {"kind", "raider"}};
+    json tuned = raider;
+    tuned["values"] = {{"fire_within", 900}};
+    run(on, "fleet.set_behaviour", tuned);
+    EXPECT_EQ(now()["version"], 1);
+    json newer = raider;
+    newer["version"] = 2;
+    run(on, "fleet.set_behaviour", newer);
+    EXPECT_EQ(now()["version"], 2);
+    EXPECT_EQ(now()["values"]["stand_off"], 900);
+}
+
+TEST(StudioBehaviours, AShipAScriptFliesItselfIsToldAndLeftAlone) {
+    auto on = opened("starspeed_studio_behaviours_scripted", small_flight);
+    const auto path = on.pack.dir() / ships_file;
+    json file = json::parse(slurp(path));
+    file["peoples"]["raiders"]["ships"]["raider"].erase("behaviour");
+    spill(path, file.dump(2));
+    spill(on.pack.dir() / "scripts/raiders.lua",
+          slurp(fs::path(STARSPEED_SOURCE_DIR) /
+                "tests/fixtures/fleet_scripts/small_flight_raiders.lua"));
+    fs::remove_all(on.pack.dir() / "scripts/behaviours");
+    EXPECT_EQ(run(on, "fleet.show", {{"people", "raiders"}})["ships"]["raider"]["behaviour"],
+              "written in the pack's script");
+    EXPECT_TRUE(says(run(on, "behaviour.list"), "written in its script"));
+    EXPECT_TRUE(
+        has(refused(on, "fleet.set_behaviour",
+                    {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"stand_off", 100}}}}),
+            "What the raider does is written in the pack's script"));
+    run(on, "fleet.set", {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"hull", 90}}}});
+}
+
+TEST(StudioBehaviours, AFileThatDoesMoreThanRegisterIsNamed) {
+    auto on = opened("starspeed_studio_behaviours_wrong", small_flight);
+    spill(on.pack.dir() / "scripts/behaviours/other.lua", "fight.object(0).speed = 3\n");
+    const auto why = refused(on, "behaviour.list", json::object());
+    EXPECT_TRUE(has(why, "The studio cannot read the behaviours of scripts/behaviours/other.lua. A "
+                         "file there may only register behaviours"))
+        << why;
 }
 
 // ---- the parts of the ship ----------------------------------------------------------------------

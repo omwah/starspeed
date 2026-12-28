@@ -6,6 +6,7 @@
 #include "games/common/combat/placed_ship.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/wide/combat/wide_species.h"
+#include "studio/core/behaviours.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
@@ -89,6 +90,18 @@ core::result<people_asked> asked_for(const held_game& game, const json& name) {
     return people_asked{*number, traits->name, &found->second};
 }
 
+/// That the people have no ship of the kind, and which they have (none: they have it).
+std::optional<std::string> no_such_kind(const held_game& game, const people_asked& people,
+                                        const std::string& kind) {
+    if (people.ships->ships.contains(kind))
+        return std::nullopt;
+    std::vector<std::string> kinds;
+    for (const auto& [name, ship] : people.ships->ships)
+        kinds.push_back(name);
+    return "The " + people_words(game, people.number) + " have no ship of the kind " + kind +
+           ". Their kinds are: " + listed(kinds) + ".";
+}
+
 /// The kinds of ship the people's script says it can set up (empty: it does not say).
 std::vector<games::combat::fleet_kind> kinds_of_script(const held_game& game, int number) {
     auto& services = game.host->services();
@@ -115,6 +128,40 @@ json shown_weapon(const held_game& game, const pace_of_people& pace, const fleet
             {"model", weapon.model},
             {"as_flown",
              {{"reach", pace.distance(weapon.reach)}, {"speed", pace.shot_speed(game, weapon)}}}};
+}
+
+/// What the reading of the behaviours (null: none was made) tells of the ship: its behaviour, all
+/// its values, those that are flown at the pace of the fights as they are then, and what of them
+/// does not go together.
+json shown_behaviour(const held_game& game, const fleet_people& people, const std::string& name,
+                     const std::string& kind, const json* reading) {
+    const auto& own = people.ships.at(kind).behaviour;
+    if (!own)
+        return "written in the pack's script";
+    json out{{"name", own->name}, {"version", own->version}};
+    const auto* const def =
+        reading ? behaviour_of((*reading)["behaviours"], own->name, own->version) : nullptr;
+    const json none = json::object();
+    const auto& told = def ? (*reading)["peoples"][name] : none;
+    if (!def || !told.contains("ships"))
+        return out;
+    const auto& ship = told["ships"][kind];
+    out["title"] = (*def)["title"];
+    out["values"] = json::object();
+    json as_flown = json::object();
+    for (const auto& param : (*def)["params"]) {
+        const auto called = param["name"].get<std::string>();
+        const auto& value = ship["values"][called];
+        out["values"][called] = value;
+        if (const auto flies = behaviour_value_flown(game, people, param, value);
+            flies && *flies != value)
+            as_flown[called] = *flies;
+    }
+    if (!as_flown.empty())
+        out["as_flown"] = std::move(as_flown);
+    if (!ship["notes"].empty())
+        out["notes"] = ship["notes"];
+    return out;
 }
 
 json shown_ship(const held_game& game, const fleet_people& people, const fleet_ship_kind& ship) {
@@ -186,13 +233,16 @@ json fleets_told(const held_game& game) {
     return json{{"file", ships_file}, {"pace", pace_shown(game)}, {"peoples", std::move(all)}};
 }
 
-result fleet_told(const held_game& game, const json& name) {
+result fleet_told(const held_game& game, const json& name, const json* reading) {
     const auto people = asked_for(game, name);
     if (!people)
         return std::unexpected(people.error());
     json ships = json::object(), fleets = json::array(), most = json::object();
-    for (const auto& [kind, ship] : people->ships->ships)
+    for (const auto& [kind, ship] : people->ships->ships) {
         ships[kind] = shown_ship(game, *people->ships, ship);
+        ships[kind]["behaviour"] =
+            shown_behaviour(game, *people->ships, people->name, kind, reading);
+    }
     for (std::size_t i = 0; i < people->ships->fleets.size(); ++i)
         fleets.push_back(shown_fleet(game, *people->ships, i));
     for (const auto& kind : kinds_of_script(game, people->number))
@@ -226,7 +276,11 @@ result list_fleets(studio_session& on, const std::string&, const json&) {
 
 result show_fleet(studio_session& on, const std::string&, const json& args) {
     const auto game = read_game(on.pack);
-    return game ? fleet_told(*game, args["people"]) : result(std::unexpected(game.error()));
+    if (!game)
+        return std::unexpected(game.error());
+    const auto reading = read_behaviours(on.pack, game->data().fleet_ships);
+    return reading ? fleet_told(*game, args["people"], &*reading)
+                   : result(std::unexpected(reading.error()));
 }
 
 /// The values of a ship and of its weapons that the file gives or may give, by plain name: `hull`,
@@ -296,6 +350,19 @@ std::optional<std::string> new_wrong_model(const held_game& game, const people_a
     return std::nullopt;
 }
 
+/// Says what does not go together now in the behaviour of the ship, and did not before.
+void say_new_notes(data_edit& to, const json& before, const json& after, const std::string& people,
+                   const std::string& kind) {
+    const auto notes = [&](const json& reading) {
+        const json at = reading["peoples"].value(people, json::object());
+        return at.contains("ships") ? at["ships"][kind]["notes"] : json::array();
+    };
+    const auto was = notes(before);
+    for (const auto& note : notes(after))
+        if (std::ranges::find(was, note) == was.end())
+            to.say("About the " + kind + ": " + note.get<std::string>());
+}
+
 result set_fleet_ship(studio_session& on, const std::string& command, const json& args) {
     const auto game = read_game(on.pack);
     if (!game)
@@ -304,14 +371,8 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
     if (!people)
         return std::unexpected(people.error());
     const auto kind = args["kind"].get<std::string>();
-    if (!people->ships->ships.contains(kind)) {
-        std::vector<std::string> kinds;
-        for (const auto& [name, ship] : people->ships->ships)
-            kinds.push_back(name);
-        return core::fail(core::errc::not_found, "The " + people_words(*game, people->number) +
-                                                     " have no ship of the kind " + kind +
-                                                     ". Their kinds are: " + listed(kinds) + ".");
-    }
+    if (const auto why = no_such_kind(*game, *people, kind))
+        return core::fail(core::errc::not_found, *why);
     const auto values = values_of(*people, kind);
     if (args["values"].empty())
         return refuse("Give at least one value, for example values={\"hull\": 900}. The values "
@@ -337,9 +398,25 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
             ship.model = now.get<int>();
         else if (dot != std::string::npos && name.substr(dot) == ".model")
             ship.weapons.at(name.substr(0, dot)).model = now.get<int>();
+        else if (name == "top_speed" && now.is_number_integer())
+            ship.top_speed = now.get<int>();
+        else if (name == "accel")
+            ship.accel = now.is_number_integer() ? now.get<int>() : 0;
+        else if (name == "turn_rate" && now.is_number_integer())
+            ship.turn_rate = now.get<int>();
     }
     if (const auto wrong = new_wrong_model(*game, *people, changed))
         return refuse(*wrong + " Nothing was written.");
+    const auto reading = read_behaviours(on.pack, game->data().fleet_ships);
+    if (!reading)
+        return std::unexpected(reading.error());
+    // (What its behaviour needs of the ship it must keep.)
+    games::combat::fleet_ships asked;
+    asked.peoples[people->name] = changed;
+    if (const auto now = read_behaviours(on.pack, asked))
+        if (const json told = (*now)["peoples"].value(people->name, json::object());
+            told.contains("why"))
+            return refuse(told["why"].get<std::string>() + " Nothing was written.");
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         const auto& its = after.data().fleet_ships.peoples.at(people->name);
         const auto& ship = its.ships.at(kind);
@@ -370,12 +447,210 @@ result set_fleet_ship(studio_session& on, const std::string& command, const json
                          pace.shot_speed(after, weapon));
         }
         say_who_is_faster(to, *game, after, people->name, kind);
+        if (const auto now = read_behaviours(on.pack, after.data().fleet_ships))
+            say_new_notes(to, *reading, *now, people->name, kind);
         for (const auto& name : added)
             to.say("The file did not give " + name + " for the " + kind +
                    " before. It counts only if the pack's script reads it, so try a fight.");
         if (given.contains("radius"))
             to.say("The boxes that shots hit are not changed by radius. They are in "
                    "content/hit_boxes.json.");
+    });
+}
+
+/// What of the people's fleets and of the pack's encounters has more ships of a kind than the
+/// scripts take of it in `after`, which it had not before (none: nothing). A kind that another
+/// follows may be taken once only.
+std::optional<std::string> too_many_now(const studio_session& on, const held_game& before,
+                                        const held_game& after, const people_asked& people) {
+    const auto kinds = kinds_of_script(after, people.number);
+    const auto was =
+        games::combat::fleets_beyond(*people.ships, kinds_of_script(before, people.number));
+    for (const auto& wrong :
+         games::combat::fleets_beyond(after.data().fleet_ships.peoples.at(people.name), kinds))
+        if (std::ranges::find(was, wrong) == was.end())
+            return wrong + " Take the others out of that fleet with fleet.set_ships first.";
+    for (const auto& path : on.pack.files()) {
+        if (!path.starts_with("encounters/") || !path.ends_with(".json"))
+            continue;
+        const auto text = text_of(on.pack, path);
+        const auto file = text ? json::parse(*text, nullptr, false) : json();
+        if (!file.is_object() || !file.contains("ships") || !file["ships"].is_array())
+            continue;
+        for (const auto& kind : kinds) {
+            const auto count = std::ranges::count_if(file["ships"], [&](const json& ship) {
+                return ship.is_object() && ship.value("species", json()) == people.name &&
+                       ship.value("kind", json()) == kind.name;
+            });
+            if (kind.most > 0 && count > kind.most)
+                return path + " places " + std::to_string(count) + " ships of the kind " +
+                       kind.name + ", and the script of this people would take at most " +
+                       std::to_string(kind.most) + " of it.";
+        }
+    }
+    return std::nullopt;
+}
+
+/// The behaviours by name, with what a person calls each.
+std::string behaviours_listed(const json& behaviours) {
+    std::vector<std::string> names;
+    for (const auto& one : behaviours)
+        names.push_back(one["name"].get<std::string>() + " (" + one["title"].get<std::string>() +
+                        ", version " + one["version"].dump() + ")");
+    return listed(names);
+}
+
+result set_behaviour(studio_session& on, const std::string& command, const json& args) {
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    const auto people = asked_for(*game, args["people"]);
+    if (!people)
+        return std::unexpected(people.error());
+    const auto kind = args["kind"].get<std::string>();
+    if (const auto why = no_such_kind(*game, *people, kind))
+        return core::fail(core::errc::not_found, *why);
+    const auto& own = people->ships->ships.at(kind).behaviour;
+    if (!own)
+        return refuse("What the " + kind +
+                      " does is written in the pack's script, so the studio "
+                      "cannot change it. A script that flies its ships by behaviours lets it: "
+                      "docs/modding/experimental/packs.md says how to write one.");
+    const auto reading = read_behaviours(on.pack, game->data().fleet_ships);
+    if (!reading)
+        return std::unexpected(reading.error());
+    const auto& all = (*reading)["behaviours"];
+    if (!args.contains("behaviour") && !args.contains("version") &&
+        (!args.contains("values") || args["values"].empty()))
+        return refuse("Say what to change: another behaviour, or values of the one the " + kind +
+                      " has. The behaviours are: " + behaviours_listed(all) + ".");
+    const auto name = args.value("behaviour", own->name);
+    // (A ship keeps the version it has, until it is asked for another behaviour or version.)
+    const int version = args.value("version", name == own->name ? own->version : 0);
+    const auto* const def = behaviour_of(all, name, version);
+    if (!def)
+        return core::fail(core::errc::not_found,
+                          "The pack has no behaviour named " + name +
+                              (version ? " of version " + std::to_string(version) : "") +
+                              ". It has: " + behaviours_listed(all) + ".");
+    const bool swapped = name != own->name || (*def)["version"] != own->version;
+    json values = json::object();
+    json chosen = json::object();
+    if (swapped) {
+        // (Where there are several weapons to choose from, one is named to begin with.)
+        const auto& can = (*reading)["peoples"][people->name]["can"][kind];
+        for (const auto& one : can)
+            if (one["name"] == name && one["version"] == (*def)["version"] &&
+                one.contains("values"))
+                values = chosen = one["values"];
+    } else {
+        for (const auto& [called, value] : own->values)
+            std::visit([&, &at = called](const auto& v) { values[at] = v; }, value);
+    }
+    const json given = args.value("values", json::object());
+    std::vector<std::string> names;
+    for (const auto& param : (*def)["params"])
+        names.push_back(param["name"].get<std::string>());
+    for (const auto& [called, value] : given.items()) {
+        const auto param = std::ranges::find((*def)["params"], json(called),
+                                             [](const json& one) { return one["name"]; });
+        if (param == (*def)["params"].end())
+            return refuse("The behaviour \"" + (*def)["title"].get<std::string>() + "\" (" + name +
+                          ") has no value named " + called +
+                          (names.empty() ? ". It has no values."
+                                         : ". Its values are: " + listed(names) + "."));
+        chosen.erase(called);
+        // (One that is as usual need not be in the file.)
+        if (value.is_null() || value == param->value("default", json()))
+            values.erase(called);
+        else if (value.is_boolean() || value.is_string() ||
+                 whole_from(value, -1000000000, 1000000000))
+            values[called] = value;
+        else
+            return refuse("The value of " + called +
+                          " must be a whole number, true, false or a name.");
+    }
+    // (The scripts' own library says whether the ship can behave so.)
+    auto changed = game->data().fleet_ships;
+    auto& asked = *changed.peoples.at(people->name).ships.at(kind).behaviour;
+    asked = {name, (*def)["version"].get<int>(), {}};
+    for (const auto& [called, value] : values.items()) {
+        if (value.is_boolean())
+            asked.values[called] = value.get<bool>();
+        else if (value.is_string())
+            asked.values[called] = value.get<std::string>();
+        else
+            asked.values[called] = value.get<std::int32_t>();
+    }
+    const auto after_it = read_behaviours(on.pack, changed);
+    if (!after_it)
+        return std::unexpected(after_it.error());
+    if (const auto& told = (*after_it)["peoples"][people->name]; told.contains("why"))
+        return refuse(told["why"].get<std::string>() + " Nothing was written.");
+
+    data_edit edit(on);
+    const std::string at =
+        "peoples/" + place_part(people->name) + "/ships/" + place_part(kind) + "/behaviour";
+    if (from_program(*game, ships_file))
+        return refuse(copy_it_first(*game, ships_file));
+    core::result<void> ok;
+    if (swapped) {
+        json now{{"name", name}, {"version", (*def)["version"]}};
+        if (!values.empty())
+            now["values"] = values;
+        ok = edit.set(ships_file, at, now);
+    } else {
+        for (const auto& [called, value] : given.items()) {
+            const auto place = at + "/values/" + place_part(called);
+            if (values.contains(called))
+                ok = edit.set(ships_file, place, values[called]);
+            else if (!edit.value(ships_file, place).is_null())
+                ok = edit.remove(ships_file, place, true);
+            if (!ok)
+                break;
+        }
+    }
+    if (!ok)
+        return std::unexpected(ok.error());
+    if (swapped) {
+        const auto text = edit.text(ships_file);
+        if (!text)
+            return std::unexpected(text.error());
+        if (const auto after = read_held_game(on.pack, {{ships_file, *text}}))
+            if (const auto wrong = too_many_now(on, *game, *after, *people))
+                return refuse(*wrong + " Nothing was written.");
+    }
+    return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
+        const auto called = [&](const json& one) {
+            return "\"" + one["title"].get<std::string>() + "\" (" +
+                   one["name"].get<std::string>() + ", version " + one["version"].dump() + ")";
+        };
+        if (swapped) {
+            const auto* const was = behaviour_of(all, own->name, own->version);
+            to.say("The " + kind + " now has the behaviour " + called(*def) + "." +
+                   (was ? " It had " + called(*was) + "." : ""));
+            if ((*def).contains("about"))
+                to.say((*def)["about"].get<std::string>());
+            to.say("Every fight with it, in encounters too, has the ship behave so. The values not "
+                   "given here are the usual ones of the behaviour.");
+        }
+        const auto& its = after.data().fleet_ships.peoples.at(people->name);
+        const auto& now = (*after_it)["peoples"][people->name]["ships"][kind]["values"];
+        for (const auto& param : (*def)["params"]) {
+            const auto one = param["name"].get<std::string>();
+            const auto title = "\"" + param["title"].get<std::string>() + "\" (" + one + ")";
+            if (chosen.contains(one))
+                to.say("There are several to choose from for " + title + ", and it was set to " +
+                       chosen[one].get<std::string>() + ". Change it if you want another.");
+            if (!given.contains(one))
+                continue;
+            if (const auto flies = behaviour_value_flown(after, its, param, now[one]);
+                flies && *flies != now[one])
+                to.say("The value " + title + " of the " + kind + " is " + now[one].dump() +
+                       ", which is " + std::to_string(*flies) + " at the pace of the fights.");
+        }
+        say_new_notes(to, swapped ? json{{"peoples", json::object()}} : *reading, *after_it,
+                      people->name, kind);
     });
 }
 
@@ -456,14 +731,8 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
             !one.contains("place") || !one["place"].is_array() || one["place"].size() != 3)
             return refuse(how);
         const auto kind = one["kind"].get<std::string>();
-        if (!people->ships->ships.contains(kind)) {
-            std::vector<std::string> kinds;
-            for (const auto& [name, ship] : people->ships->ships)
-                kinds.push_back(name);
-            return refuse("The " + people_words(*game, people->number) +
-                          " have no ship of the kind " + kind +
-                          ". Their kinds are: " + listed(kinds) + ".");
-        }
+        if (const auto why = no_such_kind(*game, *people, kind))
+            return refuse(*why);
         fleet.push_back({kind, {}, 0, 0});
         json ship = json::object();
         for (const auto& [name, value] : one.items())
@@ -536,11 +805,21 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
 
 } // namespace
 
+std::optional<int> behaviour_value_flown(const held_game& game, const fleet_people& people,
+                                         const json& param, const json& value) {
+    const pace_of_people pace(game, people);
+    const auto unit = param.value("unit", std::string());
+    if (!value.is_number_integer() || (unit != "distance" && unit != "speed"))
+        return std::nullopt;
+    const int written = value.get<int>();
+    return pace.distance(unit == "speed" ? at_pace(written, pace.ships) : written);
+}
+
 json fleets_listed(const held_game& game) {
     return fleets_told(game);
 }
-result fleet_shown(const held_game& game, const json& people) {
-    return fleet_told(game, people);
+result fleet_shown(const held_game& game, const json& people, const json* behaviours) {
+    return fleet_told(game, people, behaviours);
 }
 std::vector<named_value> fleet_ship_values(const held_game& game, const std::string& people,
                                            const std::string& kind) {
@@ -585,6 +864,23 @@ void add_fleet_commands(std::vector<command>& all) {
                "hold_mass, and those of a weapon with its name before them, as heavy.damage: "
                "damage, reach, cooldown, speed, life, model"}}),
          set_fleet_ship});
+    all.push_back(
+        {"fleet.set_behaviour", true,
+         "gives one kind of ship of a people another behaviour, or changes the values of the one "
+         "it "
+         "has",
+         with_data_arguments(
+             {people,
+              {"kind", type::text, true, "the kind of ship, as fleet.list tells it"},
+              {"behaviour", type::text, false,
+               "the behaviour's name, as behaviour.list tells it (left out: the one the ship has)"},
+              {"version", type::whole, false,
+               "which version of it (left out: the one the ship has, or of another behaviour the "
+               "newest)"},
+              {"values", type::object, false,
+               "the values to change, as behaviour.show tells them, for example {\"circle_gap\": "
+               "3000}. null puts one back to the usual"}}),
+         set_behaviour});
     all.push_back(
         {"fleet.set_ships", true,
          "says which ships come in a people's fleet of one size, and where they start",

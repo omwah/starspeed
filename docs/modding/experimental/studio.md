@@ -65,6 +65,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
 | `part.list`, `part.show`, `part.set` and the others | what the [parts of the player's ship](#the-parts-of-the-ship) do |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
+| `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
@@ -444,6 +445,31 @@ that start inside each other. Journeys meet only the first two fleets, small and
 a fight that asks for a larger one, such as a practice fight, and the answer says so. A fleet with more of a kind than the
 pack's script can set up is refused, and so is a model that is not in the list it is drawn from. Games already begun take
 these changes too, at their next fight.
+
+### How a ship behaves
+
+What a kind of ship does in a fight is a behaviour, with values, where the pack's script
+[flies its ships so](packs.md#how-a-ship-behaves). The studio reads the behaviours from the pack's `scripts/behaviours/`.
+Where the script has it all itself, `fleet.show` says "written in the pack's script", and the studio does not change it.
+
+| Command | What it does |
+|---|---|
+| `behaviour.list` | the behaviours of the pack, what each needs of a ship, and which ships have it |
+| `behaviour.show behaviour=B` | one behaviour: its values, what each may be, and why a ship cannot have it |
+| `fleet.set_behaviour people=P kind=K values={...}` | changes values of the behaviour a ship has; null puts one back to the usual |
+| `fleet.set_behaviour people=P kind=K behaviour=B` | gives the ship another behaviour, with the usual values and those in `values`; `version` asks for another version than the newest |
+
+```
+starspeed-studio my-pack behaviour.show behaviour=ebb.circle_and_dart
+starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff values='{"circle_gap": 3000}'
+starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff behaviour=ebb.charge_and_pass
+```
+
+A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also says
+what does not go together, for example a ship that breaks off further out than it circles. A behaviour that needs what
+the ship has not got (engines, a weapon, another ship to follow) is refused, and so is a change of the ship that takes away
+what its behaviour needs. Encounters fly their ships by the same behaviours. The studio chooses among the behaviours there
+are; a new one is written in Lua.
 
 ## Comparing ships and trying a fight
 
@@ -942,12 +968,15 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
 - Your ship also has a choice for each socket: what a new game's ship has fitted there.
 - A model is chosen by name, in the Browser, or by dragging it from there onto the field.
 - **Model** shows the ship. Drag it or use the arrow keys to turn it.
+- **Behaviour**, in the Inspector of another people's ship, is [what the ship does in a fight](#how-a-ship-behaves): choose
+  another in the list, where those the ship cannot have are grey and say why when you point at them, or change its values.
 - **Compare** has all ships in one table, as they fly.
 - **Fleets** has the layout views of the Encounter workspace for the ships of a small and a full fleet, with your ship
   where it is in every fight. Drag a ship to place it, and double-click or **Place a ship** to add one. The arrow keys choose a
   ship. With Shift they move it by 100, Page Up and Page Down raise and lower it, and it is one change once Shift is let
   go. Delete takes a ship out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
   the inspector has the numbers of the file.
+  The distances that the behaviour of the ship chosen goes by are drawn as circles round your ship.
 - **Try a fight**, below, starts the game in a practice fight or an encounter, as **Play in the game** does here. It plays
   [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
 - A change after which saved games would no longer load is asked about before it is made.

@@ -23,6 +23,9 @@ struct data_field {
     bool there = false;
     bool needed = false;  ///< the file must give it
     bool or_null = false; ///< it may be null too, which is a value of its own
+    /// What a script calls it and the unit it says it is in, as `unit_of` names units (empty: the
+    /// studio's own words by its name).
+    std::string title, unit;
 };
 
 /// The schema of the data file `path`, or null where there is none.

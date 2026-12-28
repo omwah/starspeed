@@ -307,6 +307,15 @@ void ship_view::fleet_panel() {
         one.ink = ink_of({of::people, fleet_people_, one.kind, {}, {}});
         items.push_back(std::move(one));
     }
+    // (Of the ship chosen in the fleet, else of the one the list shows.)
+    if (in_fleet_ >= 1 && in_fleet_ <= static_cast<int>(ships.size()))
+        layout_->set_rings(
+            rings_of(fleet_people_,
+                     ships[static_cast<std::size_t>(in_fleet_) - 1]["kind"].get<std::string>()));
+    else if (shown() && shown()->what == of::people && shown()->people == fleet_people_)
+        layout_->set_rings(rings_of(fleet_people_, shown()->name));
+    else
+        layout_->set_rings({});
     const layout_edit edit = layout_->frame(items, {}, true, in_fleet_);
     ImGui::End();
     switch (edit.kind) {

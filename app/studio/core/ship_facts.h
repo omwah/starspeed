@@ -2,6 +2,7 @@
 // What the commands of ships tell, worked out from a game already read: for the commands, and for
 // a window that shows several of them after one reading.
 
+#include "games/common/combat/fleet_ships.h"
 #include "games/common/combat/ship_model.h"
 #include "studio/core/fight_values.h"
 
@@ -40,9 +41,17 @@ std::vector<named_value> craft_values_of(const held_game& game, std::size_t inde
 
 /// The peoples as `fleet.list` tells them.
 nlohmann::ordered_json fleets_listed(const held_game& game);
-/// The answer of `fleet.show`.
-core::result<nlohmann::ordered_json> fleet_shown(const held_game& game,
-                                                 const nlohmann::ordered_json& people);
+/// The answer of `fleet.show`; without `behaviours` (behaviours.h, `read_behaviours`) only the name
+/// of each ship's behaviour is told of it.
+core::result<nlohmann::ordered_json>
+fleet_shown(const held_game& game, const nlohmann::ordered_json& people,
+            const nlohmann::ordered_json* behaviours = nullptr);
+/// What a value of a behaviour comes to at the pace of the fights: a distance or a speed that
+/// `param` describes (none: it is neither).
+std::optional<int> behaviour_value_flown(const held_game& game,
+                                         const games::combat::fleet_people& people,
+                                         const nlohmann::ordered_json& param,
+                                         const nlohmann::ordered_json& value);
 /// Every value `fleet.set` changes of one kind of ship of a people that `fleets_listed` calls
 /// editable.
 std::vector<named_value> fleet_ship_values(const held_game& game, const std::string& people,

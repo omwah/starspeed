@@ -143,9 +143,16 @@ void ship_view::sockets() {
 void ship_view::fields() {
     std::string group, why;
     bool open = false;
+    // (How a people's ship behaves comes after how it flies, before its weapons.)
+    bool behaves = shown()->what == of::people;
     for (std::size_t i = 0; i < fields_.size(); ++i) {
         const auto& one = fields_[i];
         if (i == 0 || one.group != group) {
+            if (behaves && one.group != "hull" && one.group != "flight" && one.group != "turning") {
+                behaves = false;
+                if (behaviour_group())
+                    return;
+            }
             group = one.group;
             why.clear();
             // (The player's ship has many groups: the first are open.)
@@ -173,6 +180,25 @@ void ship_view::fields() {
     }
 }
 
+/// The number a fight has for a value of the ship shown, where that is another.
+std::optional<int> ship_view::flown_as(const named_value& value) const {
+    const auto& one = *shown();
+    const auto people = fleets_.find(one.people);
+    if (one.what != of::people || people == fleets_.end())
+        return number_as_flown(*game_, value);
+    // (A people's ships are taken at the pace by its script.)
+    json at = people->second["ships"][one.name];
+    auto name = value.name;
+    if (const auto dot = name.find('.'); dot != std::string::npos) {
+        at = json(at["weapons"][name.substr(0, dot)]);
+        name = name.substr(dot + 1);
+    }
+    const json flown = at.value("as_flown", json::object());
+    if (!flown.contains(name) || flown[name] == at[name])
+        return std::nullopt;
+    return flown[name].get<int>();
+}
+
 bool ship_view::field(const form_field& one) {
     if (!one.field)
         return false;
@@ -188,7 +214,7 @@ bool ship_view::field(const form_field& one) {
         return changed;
     }
     const auto now = value_field(std::to_string(opened_), one.value, *one.field, one.why,
-                                 number_as_flown(*game_, one.value), field_places_);
+                                 flown_as(one.value), field_places_);
     // (Refused, the value stays as it was; the form is drawn as before.)
     if (now)
         set(value, *now);

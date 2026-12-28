@@ -470,6 +470,26 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
              faded(colour::dim, std::abs(y) < 1 ? .55f : .22f));
     }
 
+    // The distances round the player's ship, on its level.
+    for (std::size_t i = 0; i < rings_.size() && !seat_; ++i) {
+        const auto& ring = rings_[i];
+        const vec3 middle = at_of(shown.front());
+        constexpr int parts = 72;
+        const auto along = [&](int part) {
+            const double angle = layout::rad(part * 360.0 / parts);
+            return middle + vec3{std::sin(angle) * ring.radius, std::cos(angle) * ring.radius, 0};
+        };
+        for (int part = 0; part < parts; ++part)
+            line(along(part), along(part + 1), faded(ring.ink, .8f), 1.5f);
+        // (Each at another place round, so that no words lie over another's.)
+        if (const auto p = screen(along(static_cast<int>(5 + i * 7) % parts)))
+            words(d,
+                  ImVec2(std::min(p->x + px(5),
+                                  end.x - ImGui::CalcTextSize(ring.label.c_str()).x - px(4)),
+                         p->y - px(7)),
+                  ring.ink, ring.label);
+    }
+
     const ImVec2 mouse = io.MousePos;
     int under = -1;
     grip on = grip::none;
@@ -768,6 +788,10 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         for (const auto& b : worlds)
             if (layout::length(at_of(b)) <= reach)
                 all.push_back(at_of(b));
+        for (const auto& ring : rings_)
+            for (const vec3& way : {right, up})
+                for (const double far : {ring.radius, -ring.radius})
+                    all.push_back(at_of(shown.front()) + way * far);
         double lx = 1e30, hx = -1e30, ly = 1e30, hy = -1e30;
         for (const auto& p : all) {
             lx = std::min(lx, layout::dot(p, right)), hx = std::max(hx, layout::dot(p, right));
@@ -815,6 +839,21 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
     }
     words(d, ImVec2(at.x + px(8), at.y + px(6)), colour::faint,
           tr("layout.map_grid", {distance_words(step)}));
+
+    // The distances round the player's ship: the same from every side.
+    for (std::size_t i = 0; i < rings_.size(); ++i) {
+        const auto& ring = rings_[i];
+        const ImVec2 c = screen(at_of(shown.front()));
+        const auto r = static_cast<float>(ring.radius * m.scale);
+        d->AddCircle(c, r, faded(ring.ink, .8f), 0, px(1.5f));
+        const auto angle = static_cast<float>(layout::rad(25 + 35.0 * static_cast<double>(i)));
+        // (Its words beside it, and all of them on the map.)
+        const ImVec2 text = ImGui::CalcTextSize(ring.label.c_str());
+        const float x = std::min(c.x + r * std::sin(angle) + px(5), end.x - text.x - px(4)),
+                    y = std::min(c.y - r * std::cos(angle) - px(7), end.y - text.y - px(4));
+        words(d, ImVec2(std::max(x, at.x + px(4)), std::max(y, at.y + px(22))), ring.ink,
+              ring.label);
+    }
 
     const ImVec2 mouse = io.MousePos;
     int under = -1, under_body = -1;

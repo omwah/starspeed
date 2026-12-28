@@ -25,6 +25,7 @@ namespace starspeed::studio {
 class app;
 class layout_view;
 class resource_viewer;
+struct layout_ring;
 struct studio_session;
 
 class ship_view {
@@ -81,6 +82,10 @@ public:
     /// Runs a command that changes the pack and reads the pack again. Its answer is kept, to be
     /// told in the panel What changed; a refusal for the sake of saved games is asked about.
     bool change(const std::string& command, const nlohmann::ordered_json& args);
+    /// Gives the ship shown another behaviour, or its own one another value (null: the usual), as
+    /// the form does.
+    bool behave(const std::string& behaviour, int version);
+    bool set_behaviour_value(const std::string& value, nlohmann::ordered_json now);
     /// Fits `part` (null: none) in a socket of a new game's ship, as the choice for it does.
     bool fit(const std::string& bay, std::size_t socket, nlohmann::ordered_json part);
     /// Whether it is asked if a change that breaks saved games is to be made, and the answer.
@@ -139,7 +144,16 @@ private:
     void fields();
     /// One value: what it is, what it may be and what it means. True where the pack was changed.
     bool field(const form_field& one);
+    std::optional<int> flown_as(const named_value& value) const;
     bool model_field(const form_field& one);
+
+    // ship_behaviour.cpp
+    /// How the ship shown behaves in a fight: which behaviour it has, and its values. True where
+    /// the pack was changed.
+    bool behaviour_group();
+    bool behaviour_choice(const json& ship);
+    /// The distances the behaviour of a kind of ship goes by, round the player's ship.
+    std::vector<layout_ring> rings_of(const std::string& people, const std::string& kind) const;
 
     // ship_fleet.cpp
     void fleet_panel();
@@ -172,6 +186,8 @@ private:
     std::size_t at_ = 0;
     json own_, craft_, compared_, peoples_; ///< as the commands tell them (null: refused)
     std::map<std::string, json> fleets_;    ///< by the people's name, as `fleet.show` tells them
+    json behaviours_;                       ///< as `read_behaviours` tells them (null: refused)
+    std::string behaviours_trouble_;        ///< why they could not be read
     std::vector<form_field> fields_;        ///< of the ship shown
     int reads_ = 0;                         ///< how often the pack was read
     /// Counts the times the pack was read for another reason than a change made here. The fields
