@@ -101,9 +101,8 @@ TEST(StudioResources, EveryKindOfThingAPackHasIsListed) {
     std::set<std::string> kinds;
     for (const auto& one : all["resources"])
         kinds.insert(one["kind"].get<std::string>());
-    // (This pack has no particles; what a pack with some lists is tested with their commands.)
     for (const auto kind : studio::resource_kinds)
-        EXPECT_EQ(kinds.contains(std::string(kind)), kind != "particle") << kind;
+        EXPECT_TRUE(kinds.contains(std::string(kind))) << kind;
     const auto known = names(all);
     EXPECT_EQ(known.size(), all["resources"].size()) << "two resources have one name";
     for (const char* one : {"scene:first_sight", "model:ships:tug", "room:bridge", "system:Harbour",
