@@ -67,6 +67,24 @@ void part_view::does_panel() {
     ImGui::End();
 }
 
+/// The parts of the list `ids` by name, each once and with how many of it there are.
+std::string part_view::names_of(const json& ids) const {
+    std::vector<std::pair<std::string, int>> all;
+    for (const auto& one : ids) {
+        const auto name = name_of(one.get<std::string>());
+        const auto held =
+            std::ranges::find(all, name, [](const auto& known) -> auto& { return known.first; });
+        if (held == all.end())
+            all.emplace_back(name, 1);
+        else
+            ++held->second;
+    }
+    std::string out;
+    for (const auto& [name, count] : all)
+        out += (out.empty() ? "" : ", ") + (count > 1 ? std::to_string(count) + " " : "") + name;
+    return out;
+}
+
 /// A row for each number of the part fitted, a column for each thing it changes.
 void part_view::results_table() {
     const auto& rows = shown_["with_so_many_fitted"];
@@ -96,8 +114,11 @@ void part_view::results_table() {
             if (usual)
                 ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, colour::teal_dark);
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(usual ? tr("parts.new_ship_has", {row["fitted"].dump()}).c_str()
-                                         : row["fitted"].dump().c_str());
+            std::string fitted =
+                usual ? tr("parts.new_ship_has", {row["fitted"].dump()}) : row["fitted"].dump();
+            if (row.contains("in_place_of"))
+                fitted = tr("parts.in_place_of", {fitted, names_of(row["in_place_of"])});
+            ImGui::TextUnformatted(fitted.c_str());
             for (const auto& [name, value] : row["gives"].items()) {
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(words(value).c_str());
@@ -105,6 +126,11 @@ void part_view::results_table() {
         }
         ImGui::EndTable();
     }
+    if (rows.back().contains("in_place_of"))
+        wrapped(tr("parts.replaces"));
+    if (shown_.contains("table_stops_at"))
+        wrapped(tr("parts.table_stops",
+                   {shown_["table_stops_at"].dump(), shown_["fits_sockets"].dump()}));
     std::string from;
     for (const auto& one : fields_)
         if (one.value.group == "parts" || one.value.group == "extra parts" ||

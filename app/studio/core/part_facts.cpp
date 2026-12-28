@@ -45,18 +45,20 @@ std::vector<socket_at> sockets_to_fill(const ship_layout& layout, int item) {
     return out;
 }
 
-/// A new game's ship of `layout` with `count` of the part fitted and working, and the other parts
-/// as they are.
+/// A new game's ship of `layout` with `count` of the part fitted and working. The other parts are
+/// as they are, except those whose sockets it is put in; `alone`: the sockets that take the part
+/// have no other.
 declared_ship_model ship_with(const std::shared_ptr<const ship_layout>& layout,
                               const games::combat::ship_rules& rules,
-                              const std::vector<socket_at>& sockets, int item, std::size_t count) {
+                              const std::vector<socket_at>& sockets, int item, std::size_t count,
+                              bool alone = false) {
     declared_ship_model ship(layout, rules);
     auto& held = *ship.declared();
     for (std::size_t i = 0; i < sockets.size(); ++i) {
         auto& socket = held.bays[sockets[i].bay][sockets[i].socket];
         if (i < count)
             socket.part = item;
-        else if (socket.part == item)
+        else if (alone || socket.part == item)
             socket.part = -1;
     }
     held.refresh();
@@ -110,13 +112,16 @@ json gives(const held_game& game, const declared_ship_model& ship) {
     return out;
 }
 
-/// The numbers of the ship's file that a part's results are worked out from: those that change a
-/// result which the count of the part changes too.
-std::set<std::string> numbers_behind(const held_game& game, int item) {
-    std::set<std::string> out;
+/// What a part changes by itself, whatever part its sockets had before it.
+struct own_results {
+    std::set<std::string> numbers; ///< of the ship's file, that its results are worked out from
+    bool power = false;            ///< whether the ship's power is one of its results
+};
+
+/// The numbers that count are those that change a result which the count of the part changes too.
+own_results results_of(const held_game& game, int item) {
+    own_results out;
     const auto& layout = game.data().ship_layout;
-    if (layout->numbers.empty())
-        return out;
     const auto sockets = sockets_to_fill(*layout, item);
     const auto& rules = rules_of(game);
     auto bare = std::make_shared<ship_layout>(*layout);
@@ -124,7 +129,7 @@ std::set<std::string> numbers_behind(const held_game& game, int item) {
     const auto measured = [&](const std::shared_ptr<const ship_layout>& with) {
         std::vector<json> all;
         for (std::size_t n = 0; n <= std::min(sockets.size(), most_counts); ++n)
-            all.push_back(ship_comes_to(game, ship_with(with, rules, sockets, item, n)));
+            all.push_back(ship_comes_to(game, ship_with(with, rules, sockets, item, n, true)));
         return all;
     };
     const auto usual = measured(bare);
@@ -134,6 +139,7 @@ std::set<std::string> numbers_behind(const held_game& game, int item) {
             varies.push_back(name);
     if (varies.empty())
         return out;
+    out.power = std::ranges::find(varies, "power") != varies.end();
     for (const auto& [name, number] : layout->numbers)
         for (const int other : {number + 1, number * 2 + 1, number > 1 ? number / 2 : number + 2}) {
             auto changed = std::make_shared<ship_layout>(*bare);
@@ -145,14 +151,15 @@ std::set<std::string> numbers_behind(const held_game& game, int item) {
                     return now[n][result] != usual[n][result];
                 });
             if (any) {
-                out.insert(name);
+                out.numbers.insert(name);
                 break;
             }
         }
     return out;
 }
 
-/// What each number of the part fitted gives, with only the results that the number changes.
+/// What each number of the part fitted gives, with only the results that the number changes, and
+/// the parts of a new game's ship whose sockets it is in then.
 json table_of(const held_game& game, int item) {
     const auto& layout = game.data().ship_layout;
     const auto sockets = sockets_to_fill(*layout, item);
@@ -171,7 +178,17 @@ json table_of(const held_game& game, int item) {
         json gives = json::object();
         for (const auto& name : varies)
             gives[name] = all[n][name];
-        rows.push_back({{"fitted", n}, {"new_ship", n == usual}, {"gives", std::move(gives)}});
+        json row{{"fitted", n}, {"new_ship", n == usual}, {"gives", std::move(gives)}};
+        json replaced = json::array();
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto [b, s] = sockets[i];
+            if (b < layout->new_fitted.size() && s < layout->new_fitted[b].size())
+                if (const int held = layout->new_fitted[b][s]; held >= 0 && held != item)
+                    replaced.push_back(part_id(game, held));
+        }
+        if (!replaced.empty())
+            row["in_place_of"] = std::move(replaced);
+        rows.push_back(std::move(row));
     }
     return rows;
 }
@@ -341,9 +358,7 @@ std::vector<grouped_value> part_values(const held_game& game, int item) {
     const auto& data = game.data();
     const auto& layout = *data.ship_layout;
     const auto& id = part_id(game, item);
-    const auto numbers = numbers_behind(game, item);
-    const auto table = table_of(game, item);
-    const bool powers = !table.empty() && table.front()["gives"].contains("power");
+    const auto own = results_of(game, item);
     const bool barrel = in_a_barrel(game, item);
     const auto extra = [&](const std::string& at) {
         const auto& above = data.ship.above;
@@ -360,7 +375,7 @@ std::vector<grouped_value> part_values(const held_game& game, int item) {
     const auto belongs = [&](const grouped_value& one) {
         const auto& [group, value] = one;
         if (group == "parts")
-            return numbers.contains(value.name);
+            return own.numbers.contains(value.name);
         if (group == "extra parts")
             return extra(value.at);
         if (group == "gunner")
@@ -374,7 +389,7 @@ std::vector<grouped_value> part_values(const held_game& game, int item) {
         if (group == "hull")
             return layout.hull && layout.hull->plating == item &&
                    value.name == "hull_plating_percent";
-        return powers && of_power.contains(value.name);
+        return own.power && of_power.contains(value.name);
     };
     for (auto& one : player_ship_values(game))
         if (belongs(one))
@@ -505,10 +520,18 @@ core::result<json> part_shown(const held_game& game, int item) {
     out["values"] = std::move(values);
     out["says"] = json::array(
         {"with_so_many_fitted is measured by the game's own rules on a new game's ship, with that "
-         "many of the part fitted and working and the other parts as they are. How the rules work "
+         "many of the part fitted and working and the other parts as they are. Where it needs the "
+         "socket of another part, in_place_of names the part it replaces. How the rules work "
          "it out is in the game's code, and only the values listed here can be changed.",
          "Only the player's ship has parts. The ships of other peoples and the launched craft have "
          "values of their own, which ship.compare lists."});
+    if (const auto taking = static_cast<std::size_t>(sockets_taking(game, item));
+        taking > most_counts) {
+        out["table_stops_at"] = most_counts;
+        out["says"].push_back("with_so_many_fitted stops at " + std::to_string(most_counts) +
+                              " fitted, and " + std::to_string(taking) +
+                              " sockets of the ship take the part.");
+    }
     return out;
 }
 

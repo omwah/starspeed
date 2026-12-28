@@ -1568,6 +1568,35 @@ TEST(StudioParts, WhatAPartDoesIsMeasuredByTheGamesOwnRules) {
     EXPECT_TRUE(buoy["with_so_many_fitted"].empty());
 }
 
+TEST(StudioParts, ThePartsWhoseSocketsItTakesInTheTableAreNamed) {
+    auto on = opened("starspeed_studio_parts_shared");
+    run(on, "part.sockets", {{"part", "cell_stack"}, {"bay", "eyes"}, {"sockets", {1, 2}}});
+    const json shown = run(on, "part.show", {{"part", "cell_stack"}});
+    const json& rows = shown["with_so_many_fitted"];
+    ASSERT_EQ(rows.size(), 7u); // (none to six)
+    // (Two it has in a new game's ship, and three are empty.)
+    for (int n = 0; n <= 5; ++n)
+        EXPECT_FALSE(rows[n].contains("in_place_of")) << rows[n];
+    EXPECT_EQ(rows[6]["in_place_of"], json::array({"range_eye"}));
+    EXPECT_EQ(rows[5]["gives"]["radar_percent"], 150);
+    EXPECT_EQ(rows[6]["gives"]["radar_percent"], 100);
+    // What the eye gave is no result of the cells: its number is not one of theirs.
+    EXPECT_EQ(shown["values"]["parts"].size(), 1u) << shown["values"].dump(1);
+    EXPECT_TRUE(shown["values"]["parts"].contains("power_per_cell"));
+    EXPECT_FALSE(shown.contains("table_stops_at"));
+
+    // A ship with more such sockets than the table has rows for says so.
+    auto many = opened("starspeed_studio_parts_many", small_flight);
+    const auto file = many.pack.dir() / "rules/ship.json";
+    json ship = json::parse(slurp(file));
+    ship["bays"][0]["sockets"][0]["repeat"] = 18;
+    spill(file, ship.dump(2));
+    const json cells = run(many, "part.show", {{"part", "cell"}});
+    EXPECT_EQ(cells["with_so_many_fitted"].size(), 17u);
+    EXPECT_EQ(cells["table_stops_at"], 16);
+    EXPECT_TRUE(says(cells, "stops at 16 fitted, and 18 sockets of the ship take the part."));
+}
+
 TEST(StudioParts, ATimeIsToldAsLongAsTheFightsMakeIt) {
     const auto seconds = [](const char* name, double value) {
         const auto known =

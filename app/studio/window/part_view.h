@@ -93,6 +93,7 @@ private:
     void read_part();
     const entry* shown() const { return at_ < all_.size() ? &all_[at_] : nullptr; }
     std::string name_of(const std::string& id) const;
+    std::string names_of(const json& ids) const;
     void choose(std::size_t at);
     /// Whether the sockets are still as they are shown: a change writes a whole bay, and what
     /// something else changed in it since stays. Else it says so and shows them as they are now.
