@@ -16,7 +16,7 @@ is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `seco
 | `body_radius` (the model's unit) | 33,500 | 59,000 | 30,000 |
 | Size across, high, along the spine | 40,456 x 39,530 x 64,320 | 20,804 x 23,418 x 112,690 | 51,797 x 56,116 (its stalk) x 49,385 |
 | Longest, in tug lengths (1,040) and at 24 units a metre | 62; 2.7 km | 108; 4.7 km | 54; 2.3 km |
-| Triangles, colours | 1,750, 13 | 15,342, 19 | 117,444 near by, 33,468 where the tug arrives, 21 |
+| Triangles, colours | 1,750, 13 | 15,344, 19 | 117,444 near by, 33,468 where the tug arrives, 21 |
 | Hit boxes | 61 | 59 | 112 |
 | Share of its surface in a box | 0.994 | 0.932 | 0.924 |
 | Lamps | 30 | 50 | 39 |
@@ -189,7 +189,7 @@ it, it turns with the station.
 | Lectern | between the first bulb and the second | the necklace's cells, 16,600 units forward of the cradle |
 | Shepherd | no boom: the stalk's foot | the lower domes, their glass 5,000 units above the mouth and 9,000 to the side |
 
-**Anvil's dock is flush in a wall** (`Station.alongside`, `berth` in `anvil_station.py`): a round hatch with a painted ring
+**Anvil's dock is flush in a wall** (`Station.alongside`, `berth` in `anvil_station.py`): a square hatch of two leaves in a round-cornered painted frame, a row of lit windows over it
 and four lamps, low in the back wall of the after bay on the right. Nothing stands out of the wall. The bay is 3,984
 deep, 8,832 along the spine and 7,072 high. The tug lies along the back wall as it lies at the ark: its nose along the
 spine (to the heel), its left side the ark's `DOCK_GAP` (170) off the wall and its underside as far off the floor, the

@@ -550,16 +550,30 @@ def deck(s):
 
 def berth(s):
     """Where the tug docks: at the back wall of the after bay on the right, low over the floor, its left side to the wall
-    and its nose to the heel. Nothing stands out of the wall: a round hatch in it, a painted ring and four lamps."""
+    and its nose to the heel. Nothing stands out of the wall: a square hatch in it of two leaves in a round-cornered
+    painted frame, the shape of the radiators' own, with a row of lit windows over it and four lamps."""
     y0, y1 = BAYS[0]
     y, z = s.alongside((BACK, WIDE), (y0, y1), (FLOOR, BELT))
-    x, sides = BACK + 0.0010, 24
-    ring = [(np.cos(2 * np.pi * k / sides), np.sin(2 * np.pi * k / sides)) for k in range(sides + 1)]
-    face(s, [(x, y + 0.0026 * c, z + 0.0026 * d) for c, d in ring[:-1:2]], (1, 0, 0), EMBER)
-    for (c0, d0), (c1, d1) in zip(ring, ring[1:]):
-        face(s, [(x, y + r * c, z + r * d) for r, c, d in ((0.0036, c0, d0), (0.0044, c0, d0), (0.0044, c1, d1), (0.0036, c1, d1))], (1, 0, 0), LINE)
+    x, side = BACK + 0.0010, (1, 0, 0)
+    # the frame, and the dark gap between it and the leaves
+    outer, inner = rounded(0.0052, 0.0050, 0.0014, 2), rounded(0.0042, 0.0040, 0.0008, 2)
+    for k in range(len(outer)):
+        (a, b), (c, d) = outer[k], outer[(k + 1) % len(outer)]
+        (e, f), (g, h) = inner[k], inner[(k + 1) % len(inner)]
+        face(s, ((x, y + a, z + b), (x, y + c, z + d), (x, y + g, z + h), (x, y + e, z + f)), side, LINE)
+    face(s, [(x, y + a, z + b) for a, b in inner], side, SOOT)
+    # the two leaves with the light between them, each of two plates, the upper with a small window
+    x += 0.0004
+    panel(s, 1, x, y, z, 0.00012, 0.0036, FLAME)
+    for way in (-1, 1):
+        middle = y + way * 0.00205
+        panel(s, 1, x, middle, z - 0.0021, 0.0017, 0.0015, HULL)
+        panel(s, 1, x, middle, z + 0.0016, 0.0017, 0.0020, HULL)
+        panel(s, 1, x + 0.0004, middle, z + 0.0020, 0.0006, 0.0006, WINDOW)
+    for k in range(6):
+        panel(s, 1, BACK + 0.0010, y - 0.0040 + 0.0016 * k, z + 0.0064, 0.0005, 0.0004, WINDOW if k % 3 else WINDOW_DIM)
     for along, up in ((-0.0125, 0), (0.0125, 0), (-0.0125, 0.0100), (0.0125, 0.0100)):
-        s.lamp(at(x, y + along, z + up), np.array([0, 0.0009, 0]), np.array([0, 0, 0.0009]), at(1, 0, 0), EDGE_LAMP)
+        s.lamp(at(x - 0.0004, y + along, z + up), np.array([0, 0.0009, 0]), np.array([0, 0, 0.0009]), at(1, 0, 0), EDGE_LAMP)
 
 
 def anvil(s):
