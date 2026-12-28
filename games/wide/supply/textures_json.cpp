@@ -76,9 +76,10 @@ core::result<bool> read_lay(const std::string& key, const json& value, const std
                            "of the model's file, a number from 0.0001 to 1000000, for example 16");
         out.size = value.get<float>();
     } else if (key == "strength") {
-        if (!value.is_number_unsigned() || value.get<unsigned long long>() > 100)
+        if (!value.is_number_unsigned() || value.get<unsigned long long>() > most_strength)
             return refused("how far the texture may change the colour, a whole number from 0 (not "
-                           "at all) to 100 in per cent, for example 15");
+                           "at all) to " +
+                           std::to_string(most_strength) + " in per cent, for example 15");
         out.strength = value.get<int>();
     } else if (key == "turn") {
         if (!number_in(value, -360, 360))

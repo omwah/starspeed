@@ -79,9 +79,9 @@ enum class pattern_lay : std::uint8_t { faces, round, sun, whole };
 float lowest_on_run(const surface& of);
 
 /// The colour of a face of `of` (0 to 1) with `detail` (how far its pattern takes it: its greys
-/// times its strength, -1 to 1), a picture `over` it (its colour times its alpha, and that; a
-/// marking or a colour pattern) where the view is `lit` and the face turned `towards` the light.
-/// Without either it is `face_colour`'s, to the byte.
+/// times its strength: entries of a run, or shares of a plain colour), a picture `over` it (its
+/// colour times its alpha, and that; a marking or a colour pattern) where the view is `lit` and the
+/// face turned `towards` the light. Without either it is `face_colour`'s, to the byte.
 std::array<std::uint8_t, 3> patterned_colour(const surface& of, bool lit,
                                              std::optional<double> towards, float detail,
                                              const pattern_value& over);

@@ -143,6 +143,11 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
 
+/// Has the light move evenly over `model`, which is a world: along its colour runs, and from face
+/// to face, each point's normal made the mean of those of the points in its place that are turned
+/// to within 60 degrees of it. Lamps stay as they are.
+void light_evenly(mesh_model& model);
+
 /// A lamp by itself: a round ball of one colour (0 to 1) and of `radius` about `at` (in the model's
 /// space), with one glow (see `glow_each_lamp`).
 mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
@@ -279,6 +284,7 @@ struct laid_corner {
     double nearness = 0;
     std::array<double, 3> on{};
     std::array<double, 2> mark{};
+    double towards = 0; ///< how far the point is turned to the light (of a `smooth` surface)
 };
 
 /// What a triangle with a pattern or a marking is painted with.
@@ -291,6 +297,7 @@ struct laid_paint {
     float mark_share = 1; ///< how much of the marking shows
     bool lit = false;
     std::optional<double> towards; ///< how far the face is turned to the light
+    bool from_corners = false;     ///< the corners' own `towards` is taken in its place
 };
 
 /// `fill_triangle` for a triangle with a pattern or a marking: the same pixels and depths, each

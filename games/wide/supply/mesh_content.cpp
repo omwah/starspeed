@@ -118,7 +118,8 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             return std::unexpected(bad(where, here + " must be an object"));
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
-                key != "decal_gap" && key != "closed" && key != "ball" && key != "levels")
+                key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
+                key != "levels")
                 return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
@@ -159,6 +160,14 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                     where, here + ": 'closed' must be true or false, for example \"closed\": true "
                                   "for a mesh whose surface closes on itself everywhere"));
             made.closed = entry.at("closed").get<bool>();
+        }
+        if (entry.contains("smooth")) {
+            if (!entry.at("smooth").is_boolean())
+                return std::unexpected(
+                    bad(where, here + ": 'smooth' must be true or false, for example \"smooth\": "
+                                      "true for a world, over which the light moves evenly and "
+                                      "not in steps"));
+            made.smooth = entry.at("smooth").get<bool>();
         }
         if (entry.contains("ball")) {
             if (!entry.at("ball").is_string() ||

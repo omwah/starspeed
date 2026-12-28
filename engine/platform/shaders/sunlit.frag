@@ -1,7 +1,5 @@
 #version 450
-#ifdef PATTERNED
 #extension GL_GOOGLE_include_directive : require
-#endif
 // The mesh painter's fragment shader for a face lit by a sun: as mesh.frag, with the light amount
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
@@ -36,6 +34,7 @@ layout(set = 3, binding = 0) uniform paint {
     float turned; // how far along a run facing the sun takes a face
     float share;  // how much of the sun reaches the body at all
     float soft;  // texels the edges are spread over (0: sharp)
+    int evenly;  // 1: the light moves evenly along the run
     vec4 bias;   // x, y, z: of each map
     float fill;  // how far along a run a face in shade still is
     int lamps;   // how many lamps light the body
@@ -50,6 +49,7 @@ layout(set = 3, binding = 0) uniform paint {
     vec4 lamp_texel;        // x, y: a texel of each lamp map, for each unit away from the lamp
     mat4 to_lamp_map[2];    // model to each lamp map's clip space (depth: near over the distance)
 };
+#include "run_place.glsl"
 #ifdef PATTERNED
 #define PATTERN_BINDING 6
 #include "pattern.glsl"
@@ -169,7 +169,14 @@ void main() {
             at = 1 + min(steps - 2, int(floor(t * float(steps - 1))));
         // The sun takes the run's steps. A lamp moves evenly from that step towards the brighter
         // ones, so its light fades out with no edge where a step would change.
-        float along = min(float(at) + lamp * float(steps - 1), float(max(steps - 1, 0)));
+        float base = float(at);
+        if (evenly == 1) {
+            // (In shadow it is taken back to where the night begins: see run_place.)
+            float even = mix(-0.5 / float(max(steps - 1, 1)), towards * turned,
+                             towards > 0.0 ? lit * share : share);
+            base = run_place(steps, fill > 0.0 ? max(even, fill) : even);
+        }
+        float along = min(base + lamp * float(steps - 1), float(max(steps - 1, 0)));
         // (The run's own colour, tinted a little by a lamp near by.)
 #ifdef PATTERNED
         vec3 c = over_run(run_moved(along, pattern_detail(found, max(t, along / float(steps)))), over);

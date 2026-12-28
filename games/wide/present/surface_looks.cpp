@@ -415,9 +415,11 @@ void lay(mesh_model& model, mesh_model::part& part, const supply::texture_look& 
         return;
     const bool on_run = !part.run.empty() || model.ball.has_value();
     part.pattern = pattern_number(model, found.pattern);
-    part.strength = static_cast<float>(look.strength.value_or(
-                        on_run ? supply::usual_strength_on_run : supply::usual_strength)) /
-                    100.0f;
+    const int strength =
+        look.strength.value_or(on_run ? supply::usual_strength_on_run : supply::usual_strength);
+    part.strength =
+        static_cast<float>(on_run ? strength : std::min(strength, supply::most_strength_on_plain)) /
+        100.0f;
     if (round) {
         part.lay = lay == way::sun ? render::pattern_lay::sun : render::pattern_lay::round;
         part.gives_light = lay == way::sun;

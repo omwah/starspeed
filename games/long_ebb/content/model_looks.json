@@ -24,6 +24,61 @@
   {"id": "airlock", "effect": "airlock_air", "at": [-212, 200, 24], "facing": [-1, 0, 0], "from_damage": 70}
 ]},
  "parts": {
-  "tug": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}},
-  "tug_beside_ark": {"tug_cabin": {"shine": 70}, "tug_tank": {"shine": 45}, "tug_steel": {"shine": 25}}
-}}
+  "tug": {
+    "all": {"texture": "steel", "size": 6, "strength": 22},
+    "tug_paint": {"texture": "tug_plate", "size": 20, "strength": 26},
+    "tug_rust": {"texture": "tug_plate", "size": 20, "strength": 32, "shift": [0.3, 0.4]},
+    "human_white": {"texture": "tug_plate", "size": 20, "strength": 18},
+    "tug_tank": {"shine": 45, "texture": "steel", "size": 8, "strength": 19},
+    "human_hazard": {"texture": null},
+    "tug_burn": {"texture": null},
+    "tug_core": {"texture": null},
+    "tug_cabin": {"shine": 70, "texture": null},
+    "tug_steel": {"shine": 25, "texture": "steel", "size": 6, "strength": 22}},
+  "hammer": {
+    "all": {"texture": "hammered", "size": 9, "strength": 29},
+    "orrow_plate": {"texture": "soot_plate", "size": 22, "strength": 29},
+    "orrow_ember": {"texture": null},
+    "orrow_glow": {"texture": null},
+    "orrow_slag": {"texture": null}},
+  "skiff": {
+    "all": {"texture": "cloth", "size": 8, "strength": 19},
+    "sesh_sail": {"texture": "cloth", "size": 7, "strength": 24},
+    "sesh_trim": {"texture": null},
+    "sesh_kelp": {"texture": null}},
+  "kite": {
+    "all": {"texture": "paper", "size": 12, "strength": 24},
+    "vellid_frame": {"texture": null},
+    "vellid_vein": {"texture": null},
+    "vellid_eye": {"texture": null}},
+  "ark": {
+    "all": {"texture": "large_plate", "size": 0.12, "strength": 80}},
+  "lectern_station": {
+    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+  "anvil_station": {
+    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+  "shepherd_station": {
+    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+  "tug_beside_ark": {
+    "tug_cabin": {"shine": 70},
+    "tug_tank": {"shine": 45},
+    "tug_steel": {"shine": 25}}},
+ "marks": {
+  "tug": [
+    {"texture": "tug_number", "at": [6.9, 18.3, 0.5], "facing": [0.8, 0.6, 0], "size": [2.6, 2.6], "parts": ["tug_paint"]},
+    {"texture": "tug_number", "at": [-6.9, 18.3, 0.5], "facing": [-0.8, 0.6, 0], "size": [2.6, 2.6], "parts": ["tug_paint"]}],
+  "hammer": [
+    {"texture": "orrow_emblem", "at": [5.4, 17.2, 7.1], "facing": "up", "size": [4.6, 4.6], "turn": 90, "parts": ["orrow_iron"]},
+    {"texture": "orrow_emblem", "at": [-5.4, 17.2, 7.1], "facing": "up", "size": [4.6, 4.6], "turn": -90, "parts": ["orrow_iron"]}],
+  "skiff": [
+    {"texture": "sesh_emblem", "at": [3.3, -1.9, 3.75], "facing": [0.91, 0.37, -0.19], "size": [2.1, 2.1], "parts": ["sesh_sail"]},
+    {"texture": "sesh_emblem", "at": [-3.3, -1.9, 3.75], "facing": [-0.91, 0.37, -0.19], "size": [2.1, 2.1], "parts": ["sesh_sail"]}],
+  "kite": [
+    {"texture": "vellid_emblem", "at": [4.0, 4.0, 1.9], "facing": [-0.5, -0.18, 0.85], "size": [2.8, 2.8], "parts": ["vellid_wing"]},
+    {"texture": "vellid_emblem", "at": [-4.0, 4.0, 1.9], "facing": [0.5, -0.18, 0.85], "size": [2.8, 2.8], "parts": ["vellid_wing"]}],
+  "ark": [
+    {"texture": "ark_emblem", "at": [0.0, 0.04, 0.104], "facing": "up", "size": [0.12, 0.12], "parts": ["e18_20_21_23_24", "e18_21_23_24_26", "e19_21_24_26_28"]}],
+  "anvil_station": [
+    {"texture": "dock_sign", "at": [0.24, 0.86, 0.0], "facing": "right", "size": [0.15, 0.15]}]},
+ "same_as": {"tug_beside_ark": "tug", "ark_chart": "ark", "ark_weld": "ark", "ark_chart_weld": "ark", "ark_line": "ark", "ark_chart_line": "ark", "ark_weld_line": "ark", "ark_chart_weld_line": "ark", "ark_unfurled": "ark"}
+}

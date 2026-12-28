@@ -41,8 +41,8 @@ static_assert(sizeof(ball_block) == 32);
 struct paint_block {
     float colour[4];
     float run[8][4];
-    std::int32_t steps;
-    std::int32_t unused[3];
+    std::int32_t steps, smooth;
+    std::int32_t unused[2];
 };
 static_assert(sizeof(paint_block) == 160);
 
@@ -63,7 +63,7 @@ struct sunlit_paint_block {
     std::int32_t steps;
     float ambient, diffuse, turned;
     float share, soft;
-    std::int32_t unused[2];
+    std::int32_t smooth, unused;
     float bias[4];
     float fill;
     std::int32_t lamps;
@@ -1021,6 +1021,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
             std::memcpy(paint.run, d.run.data(), sizeof paint.run);
             paint.steps = std::clamp(d.steps, 0, 8);
+            paint.smooth = d.smooth ? 1 : 0;
             paint.ambient = d.light[3];
             paint.diffuse = d.sun->diffuse;
             paint.turned = d.sun->turned;
@@ -1083,6 +1084,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         std::memcpy(paint.colour, d.colour.data(), sizeof paint.colour);
         std::memcpy(paint.run, d.run.data(), sizeof paint.run);
         paint.steps = std::clamp(d.steps, 0, 8);
+        paint.smooth = d.smooth ? 1 : 0;
         SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
         if (laid.any())
             bind_laid(cmd, pass, d, laid, 1);

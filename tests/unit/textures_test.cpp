@@ -208,11 +208,18 @@ TEST(textures, a_pattern_keeps_a_run_to_its_colours_and_leaves_its_night_alone) 
     EXPECT_EQ(render::patterned_colour(of, true, 0.5, 0.5f, {}),
               (std::array<std::uint8_t, 3>{160, 135, 115}))
         << "half way to the next";
+    of.run = {{0, 0, 0}, {40, 40, 40}, {80, 80, 80}, {120, 120, 120}, {160, 160, 160}};
+    EXPECT_EQ(render::patterned_colour(of, true, 0.5, 1.5f, {}),
+              (std::array<std::uint8_t, 3>{160, 160, 160}))
+        << "past the next, to the last";
+    EXPECT_EQ(render::patterned_colour(of, true, 0.99, -2.5f, {}),
+              (std::array<std::uint8_t, 3>{60, 60, 60}))
+        << "two and a half back";
     // A night colour that is brighter (a lamp lit at night) is not shown by day.
     of.run[0] = {250, 250, 100};
     EXPECT_EQ(render::lowest_on_run(of), 1.0f);
     EXPECT_EQ(render::patterned_colour(of, true, 0.05, -0.9f, {}),
-              (std::array<std::uint8_t, 3>{60, 40, 30}));
+              (std::array<std::uint8_t, 3>{40, 40, 40}));
 }
 
 TEST(textures, the_list_is_read_and_what_is_wrong_is_refused) {
@@ -274,7 +281,8 @@ TEST(textures, what_models_wear_is_read_and_what_is_wrong_is_refused) {
     EXPECT_TRUE(says(part("{}"), "'shine', 'texture' or both"));
     EXPECT_TRUE(says(part(R"({"shine": 4, "size": 4})"), "Give 'texture' too"));
     EXPECT_TRUE(says(part(R"({"texture": null, "strength": 4})"), "Give 'texture' too"));
-    EXPECT_TRUE(says(part(R"({"texture": "plate", "strength": 101})"), "from 0 (not at all) to 100"));
+    EXPECT_TRUE(
+        says(part(R"({"texture": "plate", "strength": 401})"), "from 0 (not at all) to 400"));
     EXPECT_TRUE(says(part(R"({"texture": "plate", "lay": "box"})"), "\"faces\""));
     EXPECT_TRUE(says(looks_failure(R"({"parts": {"tug": {"all": {"shine": 4}}}})"),
                      "'all' stands for every part"));
@@ -567,6 +575,47 @@ TEST(textures, a_pattern_that_repeats_finely_settles_to_the_plain_colour) {
     for (std::size_t i = 0; i < a.rgba.size(); ++i)
         most = std::max(most, std::abs(int{a.rgba[i]} - int{b.rgba[i]}));
     EXPECT_LE(most, 12);
+}
+
+TEST(textures, an_evenly_lit_run_has_no_steps_and_ends_where_the_steps_do) {
+    render::surface of;
+    of.run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {160, 130, 110}, {200, 180, 160}};
+    const auto stepped = [&](double t) { return render::face_colour(of, true, t)[0]; };
+    std::set<int> colours, steps;
+    of.smooth = false;
+    for (int t = -10; t <= 1000; ++t)
+        steps.insert(stepped(t / 1000.0));
+    EXPECT_EQ(steps.size(), 5u);
+    of.smooth = true;
+    EXPECT_EQ(render::face_colour(of, true, -0.2), render::face_colour(of, true, -1));
+    int last = 10;
+    for (int t = -200; t <= 1000; ++t) {
+        const auto c = render::face_colour(of, true, t / 1000.0);
+        EXPECT_EQ(render::patterned_colour(of, true, t / 1000.0, 0, {}), c) << t;
+        EXPECT_GE(c[0], last) << t;
+        EXPECT_LE(c[0], last + 2) << t << ": no step";
+        last = c[0];
+        colours.insert(last);
+    }
+    EXPECT_EQ(*colours.begin(), 10);
+    EXPECT_EQ(*colours.rbegin(), 200);
+    EXPECT_GT(colours.size(), 180u);
+    // The middle of a step's stretch has the step's colour.
+    EXPECT_EQ(render::face_colour(of, true, 0.375)[0], 120);
+}
+
+TEST(textures, a_strength_past_100_goes_farther_on_a_run_and_no_farther_on_a_plain_colour) {
+    auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    const auto round = one(chequer(28, 228, 8, 6));
+    auto once = *ball, thrice = *ball;
+    present::dress_model(once, all_of("p", 100), 1, round);
+    present::dress_model(thrice, all_of("p", 300), 1, round);
+    EXPECT_FLOAT_EQ(once.parts[0].strength, 1);
+    EXPECT_FLOAT_EQ(thrice.parts[0].strength, 3);
+    auto plain = test::cube(45, {0.5f, 0.5f, 0.5f, 1});
+    present::dress_model(plain, all_of("p", 300), 1, one(chequer(28, 228)));
+    EXPECT_FLOAT_EQ(plain.parts[0].strength, 1);
 }
 
 TEST(textures, a_ball_wears_a_round_pattern_on_its_lit_side_alone) {

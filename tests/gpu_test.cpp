@@ -4,12 +4,12 @@
 // On Linux they run on SDL's `offscreen` video driver (under `dummy` there is no device) and, if
 // VK_ICD_FILENAMES is not set already, on lavapipe where it is installed; on Windows on the
 // `windows` driver (it has no headless surface).
+#include "games/wide/present/surface_looks.h"
+#include "gpu_frame_check.h"
 #include "platform/gpu.h"
 #include "platform/gpu_layer.h"
 #include "platform/sdl_gpu.h"
 #include "platform/sdl_platform.h"
-#include "games/wide/present/surface_looks.h"
-#include "gpu_frame_check.h"
 #include "render/pattern.h"
 #include "unit/mesh_scenes.h"
 
@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -1326,9 +1327,14 @@ TEST_F(gpu, draws_patterns_and_markings_as_the_software_painter_does) {
     stepped.parts[0].run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {200, 180, 160}};
     const auto ball = present::make_ball_model(test::face_picture(64), 60);
     ASSERT_TRUE(ball) << ball.error().message;
-    const std::vector<const present::mesh_model*> models{&plain, &stepped, &*ball};
+    auto even = stepped;
+    even.parts[0].smooth = true;
+    const std::vector<const present::mesh_model*> models{&plain, &stepped, &even, &*ball};
     for (const auto* model : models) {
-        SCOPED_TRACE(model == &plain ? "plain" : model == &stepped ? "run" : "ball");
+        SCOPED_TRACE(model == &plain     ? "plain"
+                     : model == &stepped ? "run"
+                     : model == &even    ? "run, lit evenly"
+                                         : "ball");
         const auto worn = dressed(*model, 40, 60, !model->ball);
         const auto choice =
             std::make_shared<const present::surface_detail>(present::surface_detail::on);
@@ -1350,6 +1356,38 @@ TEST_F(gpu, draws_patterns_and_markings_as_the_software_painter_does) {
     EXPECT_FALSE(device->lost());
 }
 
+TEST_F(gpu, lights_a_world_evenly_as_the_software_painter_does) {
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    auto mesh = *ball;
+    mesh.ball.reset(), mesh.textures.clear();
+    mesh.parts[0].run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {200, 180, 160}};
+    present::light_evenly(mesh);
+    auto view = test::straight_view(160, 100);
+    view.shaded = true;
+    view.light = {900, 200, 300};
+    for (const auto* model : {&*ball, &std::as_const(mesh)}) {
+        SCOPED_TRACE(model->ball ? "ball" : "mesh");
+        const auto draw = [&](bool software) {
+            const present::mesh_model* shown = model;
+            auto painter = software ? present::make_software_painter(always(shown))
+                                    : present::make_gpu_painter(always(shown), device);
+            rgba_canvas canvas(160, 100, 3);
+            painter->begin(view, canvas.target());
+            painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+            painter->end();
+            return canvas;
+        };
+        const auto hard = draw(false), soft = draw(true);
+        EXPECT_LT(apart(hard, soft).first, 0.2) << "the same but at the edge";
+        std::set<std::array<int, 3>> colours;
+        for (std::size_t i = 0; i < hard.rgba.size(); i += 4)
+            colours.insert({hard.rgba[i], hard.rgba[i + 1], hard.rgba[i + 2]});
+        EXPECT_GT(colours.size(), 60u) << "no bands";
+    }
+    EXPECT_FALSE(device->lost());
+}
+
 TEST_F(gpu, draws_round_patterns_as_the_software_painter_does_lit_or_not) {
     const auto plain = test::cube(45, {0.5f, 0.5f, 0.5f, 1});
     const auto ball = present::make_ball_model(test::face_picture(64), 60);
@@ -1367,7 +1405,8 @@ TEST_F(gpu, draws_round_patterns_as_the_software_painter_does_lit_or_not) {
                 auto worn = *model;
                 present::model_dress dress;
                 games::supply::texture_look look;
-                look.texture = "waves", look.strength = 100, look.lay = lay;
+                look.texture = "waves", look.lay = lay;
+                look.strength = shaded ? 300 : 100; // (over one colour of the run, and over three)
                 dress.parts.emplace(games::supply::all_parts, look);
                 present::dress_model(worn, dress, 1, [&](const std::string&) {
                     return present::found_texture{pattern, 1};

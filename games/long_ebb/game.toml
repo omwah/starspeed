@@ -7,8 +7,10 @@ api = 1
 # of a new game (pilot.json), the stand-ins (content/stand_ins.json), the calls over the cockpit (layouts/talk.json's
 # `live_call`) and the room's keys `outline` and `pilot` came with format 7.
 # (Lighting in 3D scenes, content/lighting.json, the tug's lamps, content/model_looks.json, and the rooms' dust and
-# steam, content/particles.json, came with format 8.)
-format = 8
+# steam, content/particles.json, came with format 8. The surfaces of the ships, the ark and the stations, textures/ and
+# the textures and markings of content/model_looks.json, came with format 9, and the even light on the worlds, `smooth` in
+# models/bodies.json, with format 10.)
+format = 10
 module = "starspeed.long_ebb"
 # The game's rules are its own: the numbers, items, ship, species' fields and systems are in
 # rules/*.json, and what only code can say is in scripts/main.lua and the module. A rule of the

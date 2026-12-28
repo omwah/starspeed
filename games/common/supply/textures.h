@@ -42,6 +42,11 @@ struct texture_look {
 /// brightness, and on a colour run, in per cent of the way to the next colour.
 inline constexpr int usual_strength = 15, usual_strength_on_run = 50;
 
+/// The most a look may ask for. Past 100 a pattern goes over more than one colour of a run (the
+/// steps of a world's run lie close together: one is hardly seen); a plain colour stops at 100,
+/// where the darkest grey is black.
+inline constexpr int most_strength = 400, most_strength_on_plain = 100;
+
 /// The part's name that stands for every part that can wear a texture and is not named itself.
 inline constexpr const char* all_parts = "all";
 

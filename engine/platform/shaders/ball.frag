@@ -1,10 +1,8 @@
 #version 450
-#ifdef PATTERNED
 #extension GL_GOOGLE_include_directive : require
-#endif
 // The fragment shader of a ball painted from a picture: the side of a cube the pixel's place lies
-// towards, the ground the picture has there, and the tone of that ground's run for how far the
-// ball faces the light there (the brightest where the view is not lit), as it stands. The picture
+// towards, the ground the picture has there, and the place on that ground's run of eight tones for how
+// far the ball faces the light there (the brightest where the view is not lit), evenly from tone to tone. The picture
 // is as present::ball_levels makes it: four grounds to a texel, then the colours.
 
 layout(location = 0) in vec3 at;
@@ -16,6 +14,7 @@ layout(set = 3, binding = 0) uniform ball {
     vec4 light; // xyz: towards the light in model space (length 1); w above 0: not lit
     int side;   // pixels of each side of the cube
 };
+#include "run_place.glsl"
 #ifdef PATTERNED
 #define PATTERN_BINDING 1
 #include "pattern.glsl"
@@ -47,30 +46,21 @@ void main() {
     }
     ivec2 place = clamp(ivec2((on + along) * (0.5 * float(side) / along)), ivec2(0), ivec2(side - 1));
     int ground = int(texelFetch(picture, ivec2(place.x >> 2, face * side + place.y), 0)[place.x & 3] * 255.0 + 0.5);
-    int tone = 7;
-#ifdef PATTERNED
+    // (The light moves evenly from tone to tone: a world has no bands.)
+    float reached = 7.0;
     float facing = 1.0;
-#endif
     if (light.w == 0.0) {
-        float towards = dot(n, light.xyz);
-        tone = towards > 0.0 ? 1 + min(6, int(floor(towards * 7.0))) : 0;
-#ifdef PATTERNED
-        facing = towards;
-#endif
+        facing = dot(n, light.xyz);
+        reached = run_place(8, facing);
     }
 #ifdef PATTERNED
-    float reached = float(tone);
-    if (tone > 0)
-        reached = clamp(reached + pattern_detail(found, facing), 1.0, 7.0);
-    tone = int(reached);
-    int next = (ground + min(tone + 1, 7)) % 256;
+    if (reached > 0.0)
+        reached = clamp(reached + pattern_detail(found, facing), min(1.0, reached), 7.0);
 #endif
-    int entry = (ground + tone) % 256;
+    int tone = int(reached);
+    int entry = (ground + tone) % 256, next = (ground + min(tone + 1, 7)) % 256;
     int wide = side / 4;
-    colour_out = vec4(texelFetch(picture, ivec2(entry % wide, 6 * side + entry / wide), 0).rgb, 1.0);
-#ifdef PATTERNED
-    colour_out.rgb = mix(colour_out.rgb,
-                         texelFetch(picture, ivec2(next % wide, 6 * side + next / wide), 0).rgb,
-                         reached - float(tone));
-#endif
+    vec3 low = texelFetch(picture, ivec2(entry % wide, 6 * side + entry / wide), 0).rgb;
+    vec3 high = texelFetch(picture, ivec2(next % wide, 6 * side + next / wide), 0).rgb;
+    colour_out = vec4(mix(low, high, reached - float(tone)), 1.0);
 }

@@ -42,6 +42,9 @@ struct mesh_entry {
     /// Its surface closes on itself everywhere, each face's corners running anticlockwise as seen
     /// from outside: the painters leave out the faces turned away from the eye.
     bool closed = false;
+    /// A world: the light moves evenly over it, in place of a step to a face
+    /// (`present::light_evenly`).
+    bool smooth = false;
     /// The picture the mesh is painted from as a smooth ball (a plain name, a `.png`; see
     /// `present::ball_levels`), or none: its radius is that of the mesh's farthest point from its
     /// middle, and the mesh's own triangles and colours are not drawn.

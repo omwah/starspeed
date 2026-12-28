@@ -557,12 +557,12 @@ stroke lists, and their soft edges are computed from them: no typeface is used, 
 record), but for some of the sound effects, which layer short stretches of field recordings under synthesis: their
 authors dedicated them to the public domain (CC0 1.0; they are of the FSD50K set of Freesound recordings), and
 `tools/audio.md` lists which recordings are in which effects. `ASSETS.toml` is the provenance ledger of the **art and
-the audio**: each picture, scene, font atlas, model, sound and piece of music with the script that made it (or
+the audio**: each picture, scene, font atlas, model, texture, sound and piece of music with the script that made it (or
 `hand-written`), the command that makes it again, its SHA-256 and its licence, and over a sound that layers
 recordings a `# recording:` line naming each, with its author. Nothing else is in it: tests, tools,
 documents, layouts, rules, words and scripts are neither listed nor hashed, so editing one of them does not make the
 ledger stale. Which files are art or audio is one table, `tools/art_and_audio.toml` (a directory and the extensions of
-its art): `pictures/`, `scenes/2d/`, `sprites/` and `fonts/` `*.png`, `models/*.glb`, `audio/*.wav` and `*.ogg`, `music/*.mid` and `*.sf2`. The
+its art): `pictures/`, `scenes/2d/`, `sprites/` and `fonts/` `*.png`, `models/*.glb`, `textures/*.png`, `audio/*.wav` and `*.ogg`, `music/*.mid` and `*.sf2`. The
 ledger's scripts and the unit test read that table, and a file of a new kind of art is added there.
 
 ## Rebuilding the files
@@ -574,6 +574,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/*.glb`, `content/ships.json` | `blender --background --factory-startup --python tools/ships.py` | [models](tools/models.md) |
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay; not placed in a fight yet |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/2d/`, `sprites/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py` (which runs `speaker_sprites.py` for the speakers' sprites; `python3 tools/speaker_sprites.py .` writes them alone from the sheets there are), `sheets.py` | [pictures](tools/pictures.md) |
+| `textures/` | `blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates .` | [surfaces](tools/textures.md); which model wears what is in `content/model_looks.json`, by hand |
 | `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |

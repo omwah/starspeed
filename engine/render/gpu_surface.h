@@ -70,6 +70,9 @@ struct gpu_draw {
     /// (which is then of length 1; w is not used).
     std::array<std::array<float, 4>, 8> run{};
     int steps = 0;
+    /// The light moves evenly along the run (`run_place` of surface.h) in place of its steps. (A
+    /// ball's always does.)
+    bool smooth = false;
     /// Lit by a sun (null: not): then `light`'s x, y, z are the way to the sun in model space, of
     /// length 1, and w the light where it does not reach. A device that cannot draw the shadows
     /// draws the face lit by the same way, without them.

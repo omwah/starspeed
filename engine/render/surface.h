@@ -38,6 +38,9 @@ struct surface {
     /// So a face has a night colour of its own, and a lamp on a night side is a bright first
     /// entry. Not used by a lamp, nor where the view is not lit.
     std::vector<std::array<std::uint8_t, 3>> run;
+    /// The light moves evenly along the run (`run_place`), and from point to point as their normals
+    /// have it, in place of a step to a face: a world, whose light has no bands.
+    bool smooth = false;
     /// A lamp: drawn at full brightness, and given a soft glow by the painters.
     bool lamp = false;
     /// It gives light itself (a sun): no lamp or shadow falls on it. Only a surface with a pattern
@@ -64,6 +67,17 @@ inline std::size_t run_entry(std::size_t steps, double towards) {
     return 1 + std::min(steps - 2, step);
 }
 
+/// The place on a run of `steps` (its entries at whole numbers) of a `smooth` surface turned
+/// `towards` the light: evenly from the first entry, its night, to the last, through the middle of
+/// each stretch `run_entry` gives one entry to. So the light begins half a step before the edge of
+/// the night, and the edge is not seen as a line.
+inline double run_place(std::size_t steps, double towards) {
+    if (steps < 2)
+        return 0;
+    const auto last = static_cast<double>(steps - 1);
+    return std::clamp(towards * last + 0.5, 0.0, last);
+}
+
 /// The colour (red, green, blue) of a flat face of `of`, where the view is `lit` and the face is
 /// turned `towards` the light (none: it has no facing, as a triangle with no area, and is taken at
 /// full light, or at the first entry of its run). `towards` is not used for a lamp nor where the
@@ -71,6 +85,17 @@ inline std::size_t run_entry(std::size_t steps, double towards) {
 inline std::array<std::uint8_t, 3> face_colour(const surface& of, bool lit,
                                                std::optional<double> towards) {
     const bool shaded = lit && !of.lamp && towards.has_value();
+    if (of.stepped(lit) && of.smooth && shaded) {
+        const auto steps = std::min(of.run.size(), most_run_steps);
+        const double along = run_place(steps, *towards);
+        const auto low = static_cast<std::size_t>(along);
+        const auto &a = of.run[low], &b = of.run[std::min(low + 1, steps - 1)];
+        std::array<std::uint8_t, 3> colour{};
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            colour[ch] = static_cast<std::uint8_t>(
+                std::lround(a[ch] + (b[ch] - a[ch]) * (along - static_cast<double>(low))));
+        return colour;
+    }
     if (of.stepped(lit)) // (a colour run's entry is written as it stands)
         return of.run[shaded ? run_entry(std::min(of.run.size(), most_run_steps), *towards) : 0];
     const float light =

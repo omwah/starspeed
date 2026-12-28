@@ -1,0 +1,15 @@
+{"textures": {
+  "tug_plate": {"kind": "detail", "title": "Worn riveted plate"},
+  "steel": {"kind": "detail", "title": "Brushed steel"},
+  "large_plate": {"kind": "detail", "title": "Large hull plates"},
+  "hammered": {"kind": "detail", "title": "Hammered iron"},
+  "soot_plate": {"kind": "detail", "title": "Hammered plate with rivets"},
+  "cloth": {"kind": "detail", "title": "Battened cloth"},
+  "paper": {"kind": "detail", "title": "Creased paper"},
+  "tug_number": {"kind": "mark", "title": "The tug's number"},
+  "ark_emblem": {"kind": "mark", "title": "The ark's emblem"},
+  "orrow_emblem": {"kind": "mark", "title": "The Orrow's emblem"},
+  "sesh_emblem": {"kind": "mark", "title": "The Sesh's emblem"},
+  "vellid_emblem": {"kind": "mark", "title": "The Vellid's emblem"},
+  "dock_sign": {"kind": "mark", "title": "A docking sign"}
+}}

@@ -249,7 +249,8 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
     }
     // What is in proportion on the picture: one over the depth, and each place times that. The
     // weights grow evenly across and down, so these do too.
-    constexpr std::size_t values = 6; // (one over the depth, three places, two of the marking)
+    // (One over the depth, three places, two of the marking, how far it is turned to the light.)
+    constexpr std::size_t values = 7;
     std::array<std::array<double, values>, 3> at{};
     for (std::size_t n = 0; n < 3; ++n) {
         const auto& k = laid[n];
@@ -258,7 +259,8 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                  k.on[1] * k.nearness,
                  k.on[2] * k.nearness,
                  k.mark[0] * k.nearness,
-                 k.mark[1] * k.nearness};
+                 k.mark[1] * k.nearness,
+                 k.towards * k.nearness};
     }
     const std::array<double, 3> across{b.y - c.y, c.y - a.y, a.y - b.y};
     const std::array<double, 3> down{c.x - b.x, a.x - c.x, b.x - a.x};
@@ -286,6 +288,7 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                 const auto most = static_cast<float>(std::max(x2, y2));
                 return most > 1.0f ? about_log2(most) / 2 : 0.0f;
             };
+            const auto towards = paint.from_corners ? std::optional(place(6)) : paint.towards;
             float detail = 0;
             render::pattern_value over{};
             if (paint.pattern) {
@@ -315,7 +318,10 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                                            level(moved(0), moved(1)));
                 }
                 if (pattern.what == what::detail)
-                    detail = found[0] * paint.strength;
+                    detail = found[0] * paint.strength *
+                             (paint.from_corners && paint.lay == render::pattern_lay::round
+                                  ? static_cast<float>(std::clamp(*towards * 4, 0.0, 1.0))
+                                  : 1.0f);
                 else
                     over = found;
             }
@@ -334,14 +340,12 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                                over[ch] * (1 - mark[3] * paint.mark_share);
             }
             const auto colour =
-                render::patterned_colour(*paint.of, paint.lit, paint.towards, detail, over);
+                render::patterned_colour(*paint.of, paint.lit, towards, detail, over);
             p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
         });
 }
 
 namespace {
-
-using render::run_entry;
 
 /// Whether a part can be drawn: whole triangles, each index one of its points. Both painters
 /// leave out a part that is not.
@@ -389,7 +393,7 @@ std::uint64_t shape_of(const mesh_model& model) {
             static_cast<std::uint64_t>(part.mark + 1));
         for (const float c : part.colour)
             mix_float(c);
-        mix(part.run.size());
+        mix(part.run.size() << 1 | (part.smooth ? 1u : 0u));
         for (const auto& c : part.run)
             mix((std::uint64_t{c[0]} << 16) | (std::uint64_t{c[1]} << 8) | c[2]);
         for (const std::size_t at :
@@ -602,10 +606,11 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
             depth[i] = d;
             const vec at{eye[0] + t * ray[0], eye[1] + t * ray[1], eye[2] + t * ray[2]};
             const double facing = lit ? dot(at, light) / radius : 1;
-            const std::size_t tone = lit ? run_entry(ball_tones, facing) : ball_tones - 1;
+            // (Evenly from tone to tone: a world's light has no bands.)
+            auto along = static_cast<float>(lit ? render::run_place(ball_tones, facing)
+                                                : static_cast<double>(ball_tones - 1));
             // (The picture's axes are the file's: half a turn about the up axis from the game's.)
-            auto colour = ball_colour(level, -at[0], at[1], -at[2], tone);
-            if (strength > 0 && tone > 0) {
+            if (strength > 0 && along > 0) {
                 // (A pixel's way along the ball, in pixels of the pattern: longer where the ball
                 // turns away.)
                 const double leans = -dot(at, ray) / (radius * std::sqrt(length));
@@ -617,16 +622,18 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
                                          texels > 1 ? about_log2(static_cast<float>(texels))
                                                     : 0)[0] *
                     strength * (sun ? sun_share(leans) : lit_share(facing));
-                const float along = std::clamp(static_cast<float>(tone) + detail, 1.0f,
-                                               static_cast<float>(ball_tones - 1));
-                const auto low = static_cast<std::size_t>(along);
-                const auto a = ball_colour(level, -at[0], at[1], -at[2], low);
-                const auto b = ball_colour(level, -at[0], at[1], -at[2],
-                                           std::min(low + 1, ball_tones - 1));
+                along = std::clamp(along + detail, std::min(1.0f, along),
+                                   static_cast<float>(ball_tones - 1));
+            }
+            const auto low = static_cast<std::size_t>(along);
+            const float share = along - static_cast<float>(low);
+            auto colour = ball_colour(level, -at[0], at[1], -at[2], low);
+            if (share > 0) {
+                const auto next = ball_colour(level, -at[0], at[1], -at[2], low + 1);
                 for (std::size_t ch = 0; ch < 3; ++ch)
                     colour[ch] = static_cast<std::uint8_t>(std::lround(
-                        a[ch] + (static_cast<float>(b[ch]) - static_cast<float>(a[ch])) *
-                                    (along - static_cast<float>(low))));
+                        static_cast<float>(colour[ch]) +
+                        (static_cast<float>(next[ch]) - static_cast<float>(colour[ch])) * share));
             }
             auto* p = target.rgba + i * 4;
             p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
@@ -647,6 +654,7 @@ laid_corner between(const laid_corner& a, const laid_corner& b, double k) {
         out.on[n] = a.on[n] + (b.on[n] - a.on[n]) * k;
     for (std::size_t n = 0; n < out.mark.size(); ++n)
         out.mark[n] = a.mark[n] + (b.mark[n] - a.mark[n]) * k;
+    out.towards = a.towards + (b.towards - a.towards) * k;
     return out;
 }
 
@@ -684,7 +692,9 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
             laid.paint.mark = mark_of(model, part);
         laid.paint.mark_share = static_cast<float>(place.patterned);
     }
-    const bool wears = laid.paint.pattern || laid.paint.mark;
+    // (Lit evenly, a face is painted pixel by pixel as one with a pattern is.)
+    laid.paint.from_corners = part.smooth && part.stepped(lit);
+    const bool wears = laid.paint.pattern || laid.paint.mark || laid.paint.from_corners;
     for (std::size_t t = first * 3; t < last * 3 && t + 2 < part.indices.size(); t += 3) {
         std::array<std::array<double, 3>, 3> cam{};
         std::array<std::array<double, 3>, 3> at{};
@@ -727,7 +737,7 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         if (wears) {
             laid.paint.towards = towards;
             laid.paint.strength = part.strength * static_cast<float>(place.patterned);
-            if (part.lay == render::pattern_lay::round && towards)
+            if (part.lay == render::pattern_lay::round && towards && !laid.paint.from_corners)
                 laid.paint.strength *= lit_share(*towards);
             if (part.lay == render::pattern_lay::sun)
                 laid.paint.strength *= edge_share(place.eye, at);
@@ -737,6 +747,8 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
                                  ? std::array<double, 3>{p.s, p.t, 0}
                                  : at[n];
                 worn[n].mark = {p.u, p.v};
+                worn[n].towards =
+                    p.nx * place.light[0] + p.ny * place.light[1] + p.nz * place.light[2];
             }
         }
         // (A triangle reaching nearer than the original draws is cut at that depth, so that
@@ -2323,6 +2335,7 @@ private:
                 // (A colour run: the shader is given the way to the light as it is, and picks.)
                 d.light = {place.light[0], place.light[1], place.light[2], 0};
                 d.steps = static_cast<int>(std::min<std::size_t>(part.run.size(), 8));
+                d.smooth = part.smooth;
                 for (std::size_t k = 0; k < static_cast<std::size_t>(d.steps); ++k)
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
@@ -2828,6 +2841,32 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
     }
     bound_mesh(out);
     return out;
+}
+
+void light_evenly(mesh_model& model) {
+    using place = std::array<float, 3>;
+    std::map<place, std::vector<place>> normals;
+    for (const auto& part : model.parts)
+        if (!part.lamp)
+            for (const auto& p : part.points) {
+                auto& there = normals[{p.x, p.y, p.z}];
+                there.push_back({p.nx, p.ny, p.nz});
+            }
+    for (auto& part : model.parts) {
+        if (part.lamp)
+            continue;
+        part.smooth = true;
+        for (auto& p : part.points) {
+            place sum{};
+            for (const auto& n : normals[{p.x, p.y, p.z}])
+                if (n[0] * p.nx + n[1] * p.ny + n[2] * p.nz > 0.5f)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        sum[k] += n[k];
+            const float length = std::sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+            if (length > 0)
+                p.nx = sum[0] / length, p.ny = sum[1] / length, p.nz = sum[2] / length;
+        }
+    }
 }
 
 core::result<mesh_model> make_ball_model(const content::image& picture, float radius) {

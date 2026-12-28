@@ -1820,6 +1820,55 @@ TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
     EXPECT_EQ(drawn(whole, inside).second, drawn(box, inside).second);
 }
 
+TEST(mesh_painter, a_world_lit_evenly_has_no_bands_and_a_lamp_on_it_stays) {
+    auto made = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(made) << made.error().message;
+    // The ball's own triangles as a mesh of flat faces with a run, one of them a lamp.
+    present::mesh_model world;
+    auto& ground = world.parts.emplace_back();
+    ground.run = {{10, 10, 10}, {60, 60, 60}, {110, 110, 110}, {160, 160, 160}, {210, 210, 210}};
+    const auto& from = made->parts[0];
+    for (std::size_t t = 0; t < from.indices.size(); t += 3) {
+        std::array<float, 3> n{};
+        for (std::size_t c = 0; c < 3; ++c) {
+            const auto& p = from.points[from.indices[t + c]];
+            n[0] += p.nx / 3, n[1] += p.ny / 3, n[2] += p.nz / 3;
+        }
+        for (std::size_t c = 0; c < 3; ++c) {
+            auto p = from.points[from.indices[t + c]];
+            p.nx = n[0], p.ny = n[1], p.nz = n[2];
+            ground.indices.push_back(static_cast<std::uint32_t>(ground.points.size()));
+            ground.points.push_back(p);
+        }
+    }
+    auto lamp = ground;
+    lamp.lamp = true;
+    lamp.points.resize(3), lamp.indices.resize(3);
+    world.parts.push_back(lamp);
+    auto even = world;
+    present::light_evenly(even);
+    EXPECT_FALSE(even.parts[1].smooth);
+    EXPECT_EQ(even.parts[1].points[0].nx, world.parts[1].points[0].nx);
+    world.parts.pop_back(), even.parts.pop_back();
+    auto view = test::straight_view(160, 100);
+    view.shaded = true;
+    view.light = {1000, 0, 300};
+    const auto greys = [&](const present::mesh_model& m) {
+        const present::mesh_model* shown = &m;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(160, 100, 2);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+        painter->end();
+        std::set<int> found;
+        for (std::size_t i = 0; i < canvas.rgba.size(); i += 4)
+            found.insert(canvas.rgba[i]);
+        return found.size();
+    };
+    EXPECT_LE(greys(world), 6u);
+    EXPECT_GT(greys(even), 120u);
+}
+
 TEST(mesh_painter, a_ball_picture_of_another_form_is_refused_and_small_copies_are_made) {
     auto picture = test::face_picture(64);
     const auto levels = present::ball_levels(picture);

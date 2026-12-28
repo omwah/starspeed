@@ -31,6 +31,10 @@ directory = "models"            # the ships, stations and worlds, and the pictur
 extensions = [".glb", ".png"]
 
 [[rule]]
+directory = "textures"          # the patterns and markings the models wear (textures.json is their list, not art)
+extensions = [".png"]
+
+[[rule]]
 directory = "audio"             # the sounds, and the composed pieces' recordings
 extensions = [".wav", ".ogg", ".flac"]
 

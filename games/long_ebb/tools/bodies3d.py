@@ -898,6 +898,10 @@ def closed(name):
     return name not in ARKS and name != "lowwater" and not name.endswith("_station") and name != "harbour_world"
 
 
+# The worlds that are meshes of their own colours: the light moves evenly over them, with no bands (a mesh's `smooth`; a
+# ball is always lit so).
+SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+
 # The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
 BALLS = ("harbour_world",)
 
@@ -914,6 +918,7 @@ def set_list():
     rows = ["  {\"name\": \"%s\", \"file\": \"%s.glb\", \"scale\": %.1f, \"radius\": %d%s}"
             % (m, m, SCALE, SCALE, (", \"decal_gap\": %s" % DECAL_GAP[m] if m in DECAL_GAP else "") +
                (", \"closed\": true" if closed(m) else "") +
+               (", \"smooth\": true" if m in SMOOTH else "") +
                (", \"ball\": \"%s_ball.png\"" % m if m in BALLS else "") + levels(m)) for m in MODELS]
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lamp_glow.json"), encoding="utf-8") as f:
         glow = json.load(f)

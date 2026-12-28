@@ -333,6 +333,21 @@ TEST(mesh_list, reads_a_meshs_decal_gap_and_how_the_lamps_glow) {
         EXPECT_TRUE(supply::read_mesh_list_json(glow(R"("most": )" + std::to_string(bound)), "x"));
 }
 
+TEST(mesh_list, reads_whether_the_light_moves_evenly_over_a_mesh) {
+    const auto read = [](const std::string& value) {
+        return supply::read_mesh_list_json(
+            R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5, "smooth": )" + value + "}]}",
+            "x");
+    };
+    EXPECT_FALSE(supply::read_mesh_list_json(two_meshes, "x")->entries[0].smooth);
+    ASSERT_TRUE(read("true"));
+    EXPECT_TRUE(read("true")->entries[0].smooth);
+    const auto bad = read("1");
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("mesh 0: 'smooth' must be true or false"), std::string::npos)
+        << bad.error().message;
+}
+
 TEST(mesh_list, reads_whether_a_mesh_is_closed) {
     const auto plain = supply::read_mesh_list_json(two_meshes, "models/ships.json");
     ASSERT_TRUE(plain) << plain.error().message;

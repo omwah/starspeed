@@ -393,6 +393,8 @@ private:
             present::glow_each_lamp(made);
         present::raise_decals(made, entry.decal_gap * entry.scale);
         made.closed = entry.closed;
+        if (entry.smooth)
+            present::light_evenly(made);
         return made;
     }
 

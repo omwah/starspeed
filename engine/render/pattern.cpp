@@ -230,10 +230,12 @@ std::array<std::uint8_t, 3> patterned_colour(const surface& of, bool lit,
     float light = 1;
     if (of.stepped(lit)) {
         const auto steps = std::min(of.run.size(), most_run_steps);
-        const auto at = shaded ? run_entry(steps, *towards) : 0;
-        shown = entry_of(of, at);
+        const float at = !shaded     ? 0.0f
+                         : of.smooth ? static_cast<float>(run_place(steps, *towards))
+                                     : static_cast<float>(run_entry(steps, *towards));
+        shown = entry_of(of, 0);
         if (at > 0) {
-            const float along = std::clamp(static_cast<float>(at) + detail, lowest_on_run(of),
+            const float along = std::clamp(at + detail, std::min(lowest_on_run(of), at),
                                            static_cast<float>(steps - 1));
             const auto low = static_cast<std::size_t>(along);
             const auto a = entry_of(of, low), b = entry_of(of, std::min(low + 1, steps - 1));

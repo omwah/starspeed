@@ -2052,3 +2052,120 @@ inputs = ["tools/warden_body/figure.py", "tools/warden_body/owl.py", "tools/ward
 seed = 621
 sha256 = "698dc3d6068bc5ebe778914e35b3bbc844b5f3032ad9c585e21ef685f323f00f"
 licence = "CC0-1.0"
+
+[[file]]
+path = "textures/ark_emblem.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "f092b9c40d0d368a4162d46bb05fd3306b8cf3cfe437fb8cbe1b64e497eae6d7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/cloth.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "65b2205d95332430e36f7bb8e612e28277fe0498f92d4514ec9317d8f56332c8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/dock_sign.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "70c1d9c0d2f93884cc9de85ba25d753a220a8225b6b06fb16eec77e5f3637cf0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/hammered.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "7117760e22f64589a13067afeddf504a6c5d4cc7e924cceda33900ab9d7885db"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/large_plate.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "fe85bf8ef02cd7fc4ba0cc20ba031c5a8dbb37adfcb3461129293d8ad4d6bb05"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/orrow_emblem.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "a8611d1f87cd91bef10c2da2a99ddac6bd25c38c7027b814163ff502dc70763f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/paper.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "0f6c774766acea26ebf3332cfff8855f09fc39d2f9e1d85d353af99bd6690c0e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/sesh_emblem.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "f67162d6c52677816d2383831f6ddf69d96dfff1e153b6566c44aef265752430"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/soot_plate.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "d818d2bd632f38245dd752cf2f05bd576b7a409c306d83edf845874f82d4c4ed"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/steel.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "b6cd82fcc2196b17d2ec2218c129402a253dd0044f16db687bd1bcfe503d5b93"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/tug_number.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "04e39eaebfcd049c26b4b808585803e894ddf3d3acad45c26e1f19de88195542"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/tug_plate.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "baa5170214202f3b631b13da7470738b8d38f377e94185fd0df100459a997b3c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/vellid_emblem.png"
+generator = "tools/textures.py"
+command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
+inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+seed = 0
+sha256 = "157a9edd556d92ef52ec54934708d3b14e3230d8af467e24aadfe6239bad2633"
+licence = "CC0-1.0"
