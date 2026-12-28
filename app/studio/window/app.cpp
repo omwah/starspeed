@@ -401,6 +401,12 @@ void app::changed() {
 void app::put_waiting() {
     if (systems_)
         systems_->put_waiting();
+    if (encounters_)
+        encounters_->put_waiting();
+    if (ships_)
+        ships_->put_waiting();
+    if (room_)
+        room_->put_waiting();
 }
 
 void app::show_scene() {
@@ -706,6 +712,13 @@ void app::frame() {
     watch_files();
     resources_->act();
     keys();
+    // (A press of any button may choose something else, or start the game: a move by the arrow keys
+    // that is held is of what is chosen now.)
+    for (int button = 0; button < ImGuiMouseButton_COUNT; ++button)
+        if (ImGui::IsMouseClicked(button)) {
+            put_waiting();
+            break;
+        }
     advance();
     menu_and_transport();
     hint_bar();

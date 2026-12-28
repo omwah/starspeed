@@ -106,6 +106,9 @@ public:
     bool change_built(const std::string& command, nlohmann::ordered_json args);
     /// Fits `part` (null: none) in a socket of a new game's ship, as the choice for it does.
     bool fit(const std::string& bay, std::size_t socket, nlohmann::ordered_json part);
+    /// Makes a move of a fleet's ships by the arrow keys, which is held until the keys rest, a
+    /// change at once: before the pack is saved, closed or changed otherwise.
+    void put_waiting() { put_moved(); }
     /// Whether it is asked if a change that breaks saved games is to be made, and the answer.
     bool asking() const { return question_.has_value(); }
     void answer(bool make_it);

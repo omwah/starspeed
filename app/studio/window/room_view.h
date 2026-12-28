@@ -31,6 +31,9 @@ public:
     void select(const std::string& id);
     /// Reads the room again (the pack has changed).
     void read();
+    /// Makes a move by the arrow keys, which is held until the keys rest, a change at once: before
+    /// the pack is saved, closed or changed otherwise, and before something else is chosen.
+    void put_waiting();
     /// The panels of the workspace.
     void frame();
     /// Puts them in the space `space` of size `size`, where no arrangement is kept.
@@ -70,6 +73,7 @@ private:
     void inspector_panel();
     /// The keys of the picture: they move, take out and centre what is chosen.
     void picture_keys();
+    void put_dragged(int dx, int dy);
     /// Takes the chosen thing, way in or emitter out of the room.
     void take_out();
     void thing_inspector(const json& thing);

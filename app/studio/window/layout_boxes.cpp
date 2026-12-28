@@ -798,9 +798,9 @@ void layout_view::take_pointer(pane& p, bool hovered, bool activated, bool let_g
         held_add_ = io.KeyShift || io.KeyCtrl;
         held_picked_ = false;
         const auto button = pull_of_click();
-        if (button == pull::hold && put_nudged()) {
+        if (put_nudged()) {
             // (What the keys moved is given first; the pointer takes hold at the next press.)
-            if (on == grip::move)
+            if (button == pull::hold && on == grip::move)
                 click(under, false);
             grip_ = grip::none;
         } else if (button == pull::slide) {

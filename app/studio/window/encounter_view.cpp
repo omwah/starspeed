@@ -121,6 +121,8 @@ void encounter_view::open(const std::string& name) {
 }
 
 void encounter_view::select(const std::string& what) {
+    put_waiting();
+    bodies_->choose({});
     chosen_ = the_encounter;
     if (what == "player")
         chosen_ = the_player;
@@ -237,7 +239,7 @@ void encounter_view::add_ship(std::array<int, 3> at) {
                                       {"kind", kind},
                                       {"place", {at[0], at[1], at[2]}},
                                       {"heading", turn / 2}}))
-        chosen_ = static_cast<int>(ships());
+        chosen_ = static_cast<int>(ships()), bodies_->choose({});
 }
 
 void encounter_view::try_it() {

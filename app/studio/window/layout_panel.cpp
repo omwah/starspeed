@@ -20,7 +20,20 @@ using json = nlohmann::ordered_json;
 
 } // namespace
 
+void encounter_view::move_ships(const layout_edit& edit) {
+    change("encounter.move",
+           {{"name", name_}, {"ships", edit.who}, {"by", {edit.by[0], edit.by[1], edit.by[2]}}});
+}
+
+void encounter_view::put_waiting() {
+    if (const auto moved = layout_->take_nudged(); moved.kind == layout_edit::what::move)
+        move_ships(moved);
+}
+
 void encounter_view::begin_layout() {
+    // (Either a ship is chosen or a sun or world: the keys are for what the inspector shows.)
+    if (!bodies_->chosen().empty())
+        chosen_ = the_encounter;
     before_ = chosen_;
     if (info_.is_null()) {
         layout_->begin({}, {}, false, chosen_);
@@ -89,9 +102,7 @@ void encounter_view::end_layout() {
         add_ship(edit.by);
         break;
     case layout_edit::what::move:
-        change("encounter.move", {{"name", name_},
-                                  {"ships", edit.who},
-                                  {"by", {edit.by[0], edit.by[1], edit.by[2]}}});
+        move_ships(edit);
         break;
     case layout_edit::what::remove:
         chosen_ = the_encounter;

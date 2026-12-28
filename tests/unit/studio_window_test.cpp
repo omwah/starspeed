@@ -2997,6 +2997,88 @@ TEST(StudioRoomWindow, ThePictureComesNearerAndTheKeysMoveWhatIsChosen) {
     EXPECT_NE(window.panels->hint().find("was not removed"), std::string::npos);
 }
 
+TEST(StudioRoomWindow, AMoveByTheKeysIsOfWhatWasChosenAndIsMadeBeforeAnythingElse) {
+    auto on =
+        on_pack(fresh("studio_room_waits"), "packs/examples/small-flight", STARSPEED_LAUNCHER);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_room("berth", "seal");
+    settle(window);
+    auto& shown = *window.panels->rooms();
+    const auto place = [&](std::size_t n) -> json {
+        return json::parse(on.pack.read("rooms/berth.json").value().value())["emitters"][n]["at"];
+    };
+    const json seal = place(0), pipe = place(1);
+    const auto to = [&](int by) { return json{seal[0].get<int>() + by, seal[1]}; };
+    ImGuiIO& io = ImGui::GetIO();
+    const auto held = [&] {
+        const auto at = shown.emitter_place("seal");
+        ASSERT_TRUE(at);
+        io.AddMousePosEvent(at->x + 60, at->y);
+        window.frame();
+        const json was = place(0);
+        type_key(window, ImGuiKey_RightArrow);
+        ASSERT_EQ(place(0), was) << "it was not held";
+    };
+    // Another is chosen in the list, with the keyboard and by the command that opens the room.
+    held();
+    press_button(window, studio::panel("things"), "      pipe##emitter");
+    EXPECT_EQ(shown.emitter_chosen(), "pipe");
+    window.rest();
+    window.rest();
+    EXPECT_EQ(place(0), to(1));
+    EXPECT_EQ(place(1), pipe);
+    shown.select("seal");
+    window.frame();
+    held();
+    shown.select("pipe");
+    window.rest();
+    window.rest();
+    EXPECT_EQ(place(0), to(2));
+    EXPECT_EQ(place(1), pipe);
+    // And by a click on its mark.
+    shown.select("seal");
+    window.frame();
+    held();
+    const auto other = shown.emitter_place("pipe");
+    ASSERT_TRUE(other);
+    window.click(other->x, other->y);
+    EXPECT_EQ(shown.emitter_chosen(), "pipe");
+    EXPECT_EQ(place(0), to(3));
+    EXPECT_EQ(place(1), pipe);
+
+    // Saving has it in, and the picture takes the pointer afterwards.
+    shown.select("seal");
+    window.frame();
+    held();
+    press(window, ImGuiKey_S);
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(place(0), to(4));
+    settle(window);
+    const auto at = shown.emitter_place("seal");
+    ASSERT_TRUE(at);
+    window.drag(*at, ImVec2(at->x + 40, at->y - 30));
+    EXPECT_NE(place(0), to(4)) << "the picture takes no click";
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(place(0), to(4));
+
+    // An undo takes back the move itself; reading again and closing keep it.
+    held();
+    window.panels->undo();
+    EXPECT_EQ(place(0), to(4));
+    settle(window);
+    held();
+    window.panels->reload();
+    EXPECT_EQ(place(0), to(5));
+    settle(window);
+    window.panels->save();
+    held();
+    window.panels->close_asked();
+    EXPECT_TRUE(on.pack.unsaved());
+    EXPECT_TRUE(window.panels->open()) << "it closed without asking";
+    EXPECT_EQ(place(0), to(6));
+}
+
 /// Where a ship may be put in the box shown on top with no other near: a point of it with nothing.
 ImVec2 empty_place(panels_alone& window) {
     window.frame();
@@ -3271,6 +3353,84 @@ std::optional<std::array<int, 4>> differs(const starspeed::content::image& a,
             o = {std::min(o[0], x), std::min(o[1], y), std::max(o[2], x), std::max(o[3], y)};
         }
     return out;
+}
+
+TEST(StudioLayout, AMoveByTheKeysIsMadeBeforeAnythingElse) {
+    auto on = laid_out("studio_layout_waits", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& view = window.panels->encounters()->layout();
+    int x = place(laid(on), 2)[0];
+    const auto now = [&] { return place(laid(on), 2)[0]; };
+    const auto hold = [&] {
+        view.fit();
+        settle(window);
+        const auto at = held(window, grip::move, 2);
+        window.rest();
+        window.click(at.x, at.y);
+        type_key(window, ImGuiKey_RightArrow);
+        ASSERT_EQ(now(), x) << "it was not held";
+        x += 10;
+    };
+    // Any button, in an editing box and in the composed view.
+    for (const int number : {0, 1, 2})
+        for (const int button : {1, 2}) {
+            SCOPED_TRACE(number * 10 + button);
+            hold();
+            const auto at = held(window, grip::move, 1, number);
+            window.drag(ImVec2(at.x + 20, at.y + 30), ImVec2(at.x + 40, at.y + 40), button);
+            EXPECT_EQ(now(), x);
+            settle(window);
+        }
+    hold();
+    type_key(window, ImGuiKey_F5);
+    EXPECT_EQ(now(), x);
+    settle(window);
+    hold();
+    press(window, ImGuiKey_S);
+    EXPECT_EQ(now(), x);
+    EXPECT_FALSE(on.pack.unsaved());
+    hold();
+    window.panels->undo();
+    x -= 10;
+    EXPECT_EQ(now(), x) << "the move was not the one undone";
+    settle(window);
+    window.panels->save();
+    hold();
+    window.panels->close_asked();
+    EXPECT_EQ(now(), x);
+    EXPECT_TRUE(window.panels->open()) << "it closed without asking";
+}
+
+TEST(StudioLayout, TheKeysLeaveTheShipsAloneWhileASunOrWorldIsChosen) {
+    auto on = laid_out("studio_layout_body_keys");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& shown = *window.panels->encounters();
+    const auto was = laid(on);
+    const auto at = held(window, grip::move, 2);
+    window.click(at.x, at.y);
+    ASSERT_EQ(shown.chosen(), 2);
+    shown.bodies().choose("sys.sun");
+    window.frame();
+    for (const auto key : {ImGuiKey_RightArrow, ImGuiKey_PageUp, ImGuiKey_Delete})
+        type_key(window, key);
+    window.rest();
+    window.rest();
+    EXPECT_EQ(laid(on), was);
+    EXPECT_EQ(shown.bodies().chosen(), "sys.sun");
+    // The same ship takes the inspector back.
+    window.click(at.x, at.y);
+    EXPECT_EQ(shown.chosen(), 2);
+    EXPECT_EQ(shown.bodies().chosen(), "");
+    shown.bodies().choose("sys.sun");
+    window.frame();
+    shown.select("ship:1");
+    window.frame();
+    EXPECT_EQ(shown.chosen(), 1);
+    EXPECT_EQ(shown.bodies().chosen(), "");
 }
 
 TEST(StudioLayout, TheMarksOfTheComposedViewLieWhereThePictureDrawsTheShip) {

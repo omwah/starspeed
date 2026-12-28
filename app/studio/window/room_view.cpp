@@ -139,8 +139,7 @@ void room_view::open(const std::string& name) {
 }
 
 void room_view::select(const std::string& id) {
-    if (std::exchange(nudging_, 0.0f) > 0)
-        drag_ = drag::none;
+    put_waiting(); // (the move is of what was chosen)
     chosen_ = id;
     chosen_entry_ = !thing(id) && entry(id);
     chosen_emitter_.clear();
@@ -157,6 +156,7 @@ void room_view::read() {
     stale_ = true;
     clicked_picture_ = false;
     drag_ = drag::none;
+    nudging_ = 0;
     if (room_.empty())
         return;
     const auto made = owner_.run("room.info", {{"room", room_}}, false);
@@ -330,7 +330,8 @@ void room_view::things_panel() {
         open(room);
     if (info_.is_object()) {
         heading(tr("rooms.things"));
-        for (const auto& one : info_["things"]) {
+        const json things = info_["things"]; // (a choice may have the room read again)
+        for (const auto& one : things) {
             const auto id = one["id"].get<std::string>();
             const auto& does = one["does"];
             std::string note = one.contains("warning") ? tr("rooms.does_nothing")
@@ -354,6 +355,7 @@ void room_view::things_panel() {
         for (const auto& one : info_["set"].value("entries", json::array())) {
             const auto id = one.value("id", std::string());
             if (ImGui::Selectable((id + "##entry").c_str(), chosen_entry_ && chosen_ == id)) {
+                put_waiting();
                 chosen_ = id;
                 chosen_entry_ = true;
                 chosen_emitter_.clear();
@@ -366,6 +368,7 @@ void room_view::things_panel() {
             adding_emitter_ = false;
         }
         if (ImGui::Button(tr("rooms.the_room").c_str(), ImVec2(-1, 0))) {
+            put_waiting();
             chosen_.clear();
             chosen_emitter_.clear();
             chosen_entry_ = false;
@@ -381,8 +384,10 @@ void room_view::emitters_list() {
     for (const auto& one : emitters) {
         const auto id = one.value("id", std::string());
         const ImVec2 at = ImGui::GetCursorScreenPos();
-        if (ImGui::Selectable(("      " + id + "##emitter").c_str(), chosen_emitter_ == id))
+        if (ImGui::Selectable(("      " + id + "##emitter").c_str(), chosen_emitter_ == id)) {
+            put_waiting();
             chosen_.clear(), chosen_entry_ = false, chosen_emitter_ = id;
+        }
         ImGui::GetWindowDrawList()->AddNgonFilled(
             ImVec2(at.x + px(10), at.y + ImGui::GetTextLineHeight() / 2), px(6),
             owner_.particles().ink(one.value("effect", std::string())), 4);
@@ -589,11 +594,7 @@ void room_view::picture_panel() {
     ImGui::SetCursorScreenPos(low_edge);
     ImGui::InvisibleButton("##picture", ImVec2(std::max(high_edge.x - low_edge.x, 1.f),
                                                std::max(high_edge.y - low_edge.y, 1.f)));
-    bool pressed = ImGui::IsItemClicked();
-    if (nudging_ > 0 && pressed) {
-        nudging_ = 1e-6f; // (what the keys move is put there first)
-        pressed = false;
-    }
+    const bool pressed = ImGui::IsItemClicked();
     if (over || ImGui::IsWindowFocused())
         picture_keys();
     if (info_.is_null()) {
@@ -930,50 +931,64 @@ void room_view::picture_panel() {
         } else if (drag_ == drag::new_box) {
             d->AddRect(to_screen(drag_from_), mouse, colour::cream, 0.0f, 0, px(2));
         }
-        if (keys ? nudging_ <= 0 : !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            const drag done = drag_;
-            const json result = dragged_;
-            drag_ = drag::none;
-            const bool moved_at_all = dx != 0 || dy != 0;
-            if (done == drag::new_box) {
-                adding_ = false;
-                const int left = whole(std::min(drag_from_.x, here.x)),
-                          top = whole(std::min(drag_from_.y, here.y));
-                const int w = std::abs(dx), h = std::abs(dy);
-                if (w >= 4 && h >= 4) {
-                    std::string id;
-                    for (int i = 1; id.empty() || thing(id); ++i)
-                        id = "thing_" + std::to_string(i);
-                    json values{{"name", tr("rooms.new_name")},
-                                {"area", {{"box", json::array({left, top, w, h})}}}};
-                    if (change("room.set_thing", {{"room", room_}, {"id", id}, {"values", values}}))
-                        select(id);
-                }
-            } else if (moved_at_all && done == drag::floor) {
-                change("room.set", {{"room", room_}, {"values", {{"walkable", result}}}});
-            } else if (moved_at_all && done == drag::hides) {
-                change("room.set", {{"room", room_}, {"values", {{"walk_behinds", result}}}});
-            } else if (moved_at_all && given_off) {
-                const char* const key = done == drag::way     ? "facing"
-                                        : done == drag::reach ? "area"
-                                                              : "at";
-                if (result.contains(key))
-                    change("emitter.set", {{"room", room_},
-                                           {"id", chosen_emitter_},
-                                           {"values", {{key, result[key]}}}});
-            } else if (moved_at_all) {
-                const char* key = done == drag::stand                        ? "walk_to"
-                                  : done == drag::area || done == drag::size ? "area"
-                                                                             : "at";
-                json args{{"room", room_}, {"id", chosen_}, {"values", {{key, result[key]}}}};
-                if (done == drag::entry)
-                    args["entry"] = true;
-                change("room.set_thing", args);
-            }
+        if (keys) {
+            if (nudging_ <= 0)
+                put_dragged(dx, dy);
+        } else if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            put_dragged(dx, dy);
         }
     }
     ImGui::PopClipRect();
     ImGui::End();
+}
+
+/// Makes what was dragged, or moved by the keys, by (`dx`, `dy`) a change.
+void room_view::put_dragged(int dx, int dy) {
+    const drag done = drag_;
+    const json result = dragged_;
+    drag_ = drag::none;
+    nudging_ = 0;
+    if (done == drag::new_box) {
+        adding_ = false;
+        const int left = whole(std::min(drag_from_.x, drag_to_.x)),
+                  top = whole(std::min(drag_from_.y, drag_to_.y));
+        const int w = std::abs(dx), h = std::abs(dy);
+        if (w >= 4 && h >= 4) {
+            std::string id;
+            for (int i = 1; id.empty() || thing(id); ++i)
+                id = "thing_" + std::to_string(i);
+            json values{{"name", tr("rooms.new_name")},
+                        {"area", {{"box", json::array({left, top, w, h})}}}};
+            if (change("room.set_thing", {{"room", room_}, {"id", id}, {"values", values}}))
+                select(id);
+        }
+        return;
+    }
+    if (dx == 0 && dy == 0)
+        return;
+    if (done == drag::floor) {
+        change("room.set", {{"room", room_}, {"values", {{"walkable", result}}}});
+    } else if (done == drag::hides) {
+        change("room.set", {{"room", room_}, {"values", {{"walk_behinds", result}}}});
+    } else if (emitter(chosen_emitter_)) {
+        const char* const key = done == drag::way ? "facing" : done == drag::reach ? "area" : "at";
+        if (result.contains(key))
+            change("emitter.set",
+                   {{"room", room_}, {"id", chosen_emitter_}, {"values", {{key, result[key]}}}});
+    } else {
+        const char* const key = done == drag::stand                        ? "walk_to"
+                                : done == drag::area || done == drag::size ? "area"
+                                                                           : "at";
+        json args{{"room", room_}, {"id", chosen_}, {"values", {{key, result[key]}}}};
+        if (done == drag::entry)
+            args["entry"] = true;
+        change("room.set_thing", args);
+    }
+}
+
+void room_view::put_waiting() {
+    if (nudging_ > 0 && drag_ != drag::none)
+        put_dragged(whole(nudged_.x), whole(nudged_.y));
 }
 
 void room_view::take_out() {

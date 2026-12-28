@@ -17,6 +17,7 @@ namespace starspeed::studio {
 class app;
 class body_panel;
 class layout_view;
+struct layout_edit;
 struct studio_session;
 
 class encounter_view {
@@ -34,6 +35,9 @@ public:
     body_panel& bodies() { return *bodies_; }
     /// Reads the encounter again (the pack has changed).
     void read();
+    /// Makes a move by the arrow keys, which is held until the keys rest, a change at once: before
+    /// the pack is saved, closed or changed otherwise, and before something else is chosen.
+    void put_waiting();
     /// The panels of the workspace.
     void frame();
     /// Puts them in the space `space` of size `size`, where no arrangement is kept: beside each
@@ -76,6 +80,7 @@ private:
     void player_inspector();
     void ship_inspector(std::size_t index);
     void add_ship(std::array<int, 3> at);
+    void move_ships(const layout_edit& edit);
     bool change(const std::string& command, json args);
     /// `encounter.set` of one member; null takes it away.
     void set(const char* key, json value);
