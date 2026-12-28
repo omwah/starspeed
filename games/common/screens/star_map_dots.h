@@ -9,9 +9,12 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::screens::star_map {
 
@@ -36,5 +39,40 @@ content::image dot_picture(supply::star_map_look::shape form, const content::rgb
 /// with an edge in `edge` if given. A picture that is not whole gives an empty one.
 content::image framed_picture(const content::image& picture, const content::palette& colours,
                               bool round, const std::optional<content::rgb>& edge);
+
+/// The pictures of a game's dots, each made once for all the systems that look alike and kept for
+/// as long as the game is played, so that the map opens at once the next time.
+class dot_store {
+public:
+    /// What a picture is made of: a shape in a colour, or a game's picture and how it is framed.
+    struct recipe {
+        supply::star_map_look::shape form = supply::star_map_look::shape::ball;
+        content::rgb colour;
+        std::string picture;
+        bool round = false;
+        std::optional<content::rgb> edge;
+        friend bool operator==(const recipe&, const recipe&) = default;
+    };
+    class dot {
+    public:
+        explicit dot(content::image shown)
+            : shown_(std::make_shared<const content::image>(std::move(shown))) {}
+        const std::shared_ptr<const content::image>& shown() const { return shown_; }
+        /// The same dimmed, made when it is first asked for.
+        const std::shared_ptr<const content::image>& dim();
+
+    private:
+        std::shared_ptr<const content::image> shown_, dim_;
+    };
+    using picture_source = std::function<std::shared_ptr<const content::image>(const std::string&)>;
+    /// The dot of a recipe (null: it wants a picture that is not there or is not whole). `colours`
+    /// is the palette of a palette picture that has none; the dots are made anew when it changes.
+    std::shared_ptr<dot> of(const recipe& wanted, const content::palette& colours,
+                            const picture_source& picture_of);
+
+private:
+    std::vector<std::pair<recipe, std::shared_ptr<dot>>> made_;
+    content::palette colours_;
+};
 
 } // namespace starspeed::games::screens::star_map

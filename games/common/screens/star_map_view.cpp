@@ -185,6 +185,13 @@ struct falls {
     }
 };
 
+/// How large a system's dot is drawn at a place: a picture near the eye grows to half the window's
+/// height at the most (a larger one would hide the cluster, and take long to draw).
+double drawn_radius(const window& in, const system& one, const seen& at) {
+    const double radius = one.radius * at.size;
+    return one.picture ? std::min(radius, in.height / 4.0) : radius;
+}
+
 /// A round number near `wanted`: 1, 2 or 5 and noughts.
 double round_step(double wanted) {
     const double ten = std::pow(10, std::floor(std::log10(std::max(wanted, 1e-3))));
@@ -260,7 +267,8 @@ void draw_cluster(render::renderer& r, const view& v, const picture& p) {
         const auto& s = *seen_now.places[i];
         const auto& system = p.systems[i];
         const double back = std::clamp((s.depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
-        const double strength = (1 - back / 2) * system.strength, radius = system.radius * s.size;
+        const double strength = (1 - back / 2) * system.strength,
+                     radius = drawn_radius(v.in(), system, s);
         if (const auto& shown = system.picture; shown && shown->width > 0)
             r.smooth_picture(cut, *shown, s.x, s.y, 2 * radius,
                              2 * radius * shown->height / shown->width, strength);
@@ -290,14 +298,15 @@ void draw_signs(render::renderer& r, const content::font& font, const view& v, c
         double h = b.half;
         for (std::size_t i = 0; i < p.systems.size(); ++i)
             if (places[i] && orbit_view::length(p.systems[i].at - b.at) < 1e-9)
-                h = std::max(h, p.systems[i].radius * places[i]->size + 2 * thin);
+                h = std::max(h, drawn_radius(in, p.systems[i], *places[i]) + 2 * thin);
         line(-h, -h, h, -h);
         line(h, -h, h, h);
         line(h, h, -h, h);
         line(-h, h, -h, -h);
     }
-    // The chosen system's name first, then those with a note, then the nearest's: one that would
-    // lie over another is left out.
+    // The chosen system's name first, then those with a note, then the nearest's: a name that would
+    // lie over another is left out. A note never is: it goes with its name to the first place that
+    // is free, else alone to one, else it is written where it belongs, over what is there.
     std::ranges::stable_partition(nearest,
                                   [&](std::size_t i) { return !p.systems[i].note.empty(); });
     if (p.chosen)
@@ -313,28 +322,59 @@ void draw_signs(render::renderer& r, const content::font& font, const view& v, c
             continue;
         const int name_w = p.names ? r.text_width(font, system.name) : 0,
                   note_w = noted ? r.text_width(font, system.note) : 0;
-        const int w = std::max(name_w, note_w);
-        // (Kept inside the window at its edges.)
-        const int middle = std::clamp(static_cast<int>(std::lround(s.x)) + (p.names ? p.name_x : 0),
-                                      w / 2, std::max(w / 2, in.width - (w - w / 2)));
-        const int lines = noted ? 2 : 1;
-        const int y = std::clamp(static_cast<int>(std::lround(s.y)) + (p.names ? p.name_y : 0), 0,
-                                 std::max(0, in.height - high - (lines - 1) * step));
-        const double left = middle - w / 2.0, top = p.names ? y : y + step;
-        const name_place at{left - 2 * thin, top - thin, left + w + 2 * thin,
-                            y + (lines - 1) * step + high + thin};
-        if (std::ranges::any_of(taken, [&](const name_place& t) { return t.meets(at); }))
+        const int x = static_cast<int>(std::lround(s.x)), y = static_cast<int>(std::lround(s.y));
+        const int off_x = p.names ? p.name_x : 0, off_y = p.names ? p.name_y : 0;
+        // Writes the name, the note or both about `middle` from `top` down, kept inside the window
+        // at its edges; false if they would lie over another (unless `over`).
+        const auto write = [&](bool name, bool note, int middle, int top, bool over) {
+            const int w = std::max(name ? name_w : 0, note ? note_w : 0);
+            const int lines = static_cast<int>(name) + static_cast<int>(note);
+            middle = std::clamp(middle, w / 2, std::max(w / 2, in.width - (w - w / 2)));
+            top = std::clamp(top, 0, std::max(0, in.height - high - (lines - 1) * step));
+            const double left = middle - w / 2.0;
+            const name_place at{left - 2 * thin, top - thin, left + w + 2 * thin,
+                                top + (lines - 1) * step + high + thin};
+            if (!over &&
+                std::ranges::any_of(taken, [&](const name_place& t) { return t.meets(at); }))
+                return false;
+            taken.push_back(at);
+            render::text_style style;
+            if (name) {
+                style.fg = system.name_colour;
+                r.draw_text({}, font, style, in.x + middle - name_w / 2, in.y + top, system.name);
+            }
+            if (note) {
+                style.fg = system.note_colour;
+                r.draw_text(cut, font, style, middle - note_w / 2, top + (name ? step : 0),
+                            system.note);
+            }
+            return true;
+        };
+        if (!noted) {
+            write(true, false, x + off_x, y + off_y, false);
             continue;
-        taken.push_back(at);
-        render::text_style style;
-        if (p.names) {
-            style.fg = system.name_colour;
-            r.draw_text({}, font, style, in.x + middle - name_w / 2, in.y + y, system.name);
         }
-        if (noted) {
-            style.fg = system.note_colour;
-            r.draw_text(cut, font, style, middle - note_w / 2, y + step, system.note);
-        }
+        const auto placed = [&](bool name) {
+            const int w = std::max(name ? name_w : 0, note_w), lines = name ? 2 : 1;
+            const int tall = (lines - 1) * step + high;
+            // (Where it belongs; on the other side of the system; beside it; then farther up and
+            // down, a line at a time.)
+            const int own = y + off_y + (name || !p.names ? 0 : step);
+            const int beside = static_cast<int>(std::lround(drawn_radius(in, system, s))) + w / 2 +
+                               static_cast<int>(std::ceil(4 * thin));
+            if (write(name, true, x + off_x, own, false) ||
+                write(name, true, x + off_x, 2 * y - own - tall, false) ||
+                write(name, true, x + beside, y - tall / 2, false) ||
+                write(name, true, x - beside, y - tall / 2, false))
+                return true;
+            for (int far = 1; far <= 6; ++far)
+                if (write(name, true, x + off_x, own - far * step, false) ||
+                    write(name, true, x + off_x, own + far * step, false))
+                    return true;
+            return false;
+        };
+        if ((!p.names || !placed(true)) && !placed(false))
+            write(false, true, x + off_x, y + off_y + (p.names ? step : 0), true);
     }
 }
 

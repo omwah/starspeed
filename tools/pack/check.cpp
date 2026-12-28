@@ -14,6 +14,7 @@
 #include "games/common/campaign/fleet_models.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/subsystem.h"
+#include "games/common/campaign/travel.h"
 #include "games/common/combat/fleet_ships.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
@@ -5811,7 +5812,53 @@ private:
         check_star_map_picture(file, "dots.picture", look->dots.picture);
         for (const auto& [name, system] : look->systems)
             check_star_map_picture(file, "systems." + name + ".picture", system.picture);
+        for (const auto& [name, system] : look->systems)
+            if (system.colour &&
+                look->shape_of(&system) == games::supply::star_map_look::shape::picture)
+                add_warning(file, "systems." + name + ".colour",
+                            "The colour is not used, because the system is drawn as the picture " +
+                                (system.picture.empty()
+                                     ? "'" + look->dots.picture + "' that 'dots' gives all systems"
+                                     : "'" + system.picture + "'") +
+                                ". Leave the colour out, or give the system a shape too, for "
+                                "example \"shape\": \"ball\".");
+        if (look->lines.which == games::supply::star_map_look::which_lines::near)
+            check_star_map_near_lines(file);
         check_star_map_colours(file, *look, layout);
+    }
+
+    /// Lines between all systems one leg apart: in a large cluster they hide it, and take long.
+    void check_star_map_near_lines(const std::string& file) {
+        constexpr std::size_t most = 400;
+        namespace common = games::common;
+        const auto* const game = loaded_game();
+        for (const int n : cluster_numbers_) {
+            const auto name = "clusters/" + std::to_string(n) + ".json";
+            if (lfs_.contains(vfs::normalise_path(name)))
+                continue;
+            const auto cluster = lazy_->cluster(n);
+            if (!cluster || !*cluster)
+                continue;
+            const auto* const table = game && game->data().rules.journey_meetings
+                                          ? game->data().encounters_of(n)
+                                          : nullptr;
+            auto systems = (*cluster)->systems;
+            std::erase_if(systems, [](const auto& one) { return one.retired; });
+            std::size_t lines = 0;
+            for (std::size_t i = 0; i < systems.size(); ++i)
+                for (std::size_t j = i + 1; j < systems.size(); ++j) {
+                    const auto &a = systems[i], &b = systems[j];
+                    const int far = common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+                    const auto legs = table ? common::even_journey_legs(far, table->leg_length)
+                                            : common::journey_legs(far);
+                    lines += static_cast<std::size_t>(legs.size() <= 1);
+                }
+            if (lines > most)
+                add_warning(file, "lines.which",
+                            "\"near\" draws " + std::to_string(lines) + " lines in " + name +
+                                ", which hide the systems and are slow to draw. Give the lines "
+                                "that matter in 'list', with \"which\": \"listed\".");
+        }
     }
 
     void check_star_map_picture(const std::string& file, const std::string& place,

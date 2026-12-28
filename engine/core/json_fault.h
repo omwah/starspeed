@@ -1,6 +1,7 @@
 #pragma once
 // Where a text that is not JSON goes wrong, told so that a person can find the place: the line,
-// the column and the words around it. Shared by the readers of a game's and a pack's files.
+// the column and the words around it; and a value that is refused, told in a few words. Shared by
+// the readers of a game's and a pack's files.
 
 #include <algorithm>
 #include <cstddef>
@@ -26,6 +27,38 @@ inline std::string json_excerpt(std::string_view text, std::size_t at) {
     const bool cut_front = from > 0 && text[from - 1] != '\n';
     const bool cut_back = to < text.size() && text[to] != '\n';
     return (cut_front ? "..." : "") + out + (cut_back ? "..." : "");
+}
+
+/// A value of a file as a message tells it: short, however long or deep the value is. A text is
+/// cut after 40 bytes, a list of at most four plain values is told whole, and any other list or
+/// object by its size.
+template <typename Json> std::string json_told(const Json& value) {
+    const auto plain = [](const Json& one) {
+        const auto* text = one.template get_ptr<const std::string*>();
+        if (!text || text->size() <= 40)
+            return one.dump(-1, ' ', false, Json::error_handler_t::replace);
+        std::size_t end = 40;
+        while (end > 0 && (static_cast<unsigned char>((*text)[end]) & 0xC0) == 0x80)
+            --end; // (not within a character)
+        const auto cut =
+            Json(text->substr(0, end)).dump(-1, ' ', false, Json::error_handler_t::replace);
+        return cut.substr(0, cut.size() - 1) + "...\"";
+    };
+    if (!value.is_structured())
+        return plain(value);
+    if (value.empty())
+        return value.is_array() ? "[]" : "{}";
+    if (value.is_object())
+        return "(an object of " + std::to_string(value.size()) +
+               (value.size() == 1 ? " key)" : " keys)");
+    if (value.size() > 4 || std::any_of(value.begin(), value.end(),
+                                        [](const Json& one) { return one.is_structured(); }))
+        return "(a list of " + std::to_string(value.size()) +
+               (value.size() == 1 ? " value)" : " values)");
+    std::string out;
+    for (const auto& one : value)
+        out += (out.empty() ? "[" : ",") + plain(one);
+    return out + "]";
 }
 
 /// What to add after "is not JSON" for `text`, which a JSON parser refused: " (line 3, column 7,

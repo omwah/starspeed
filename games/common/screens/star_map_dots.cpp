@@ -190,4 +190,27 @@ content::image framed_picture(const content::image& picture, const content::pale
     });
 }
 
+const std::shared_ptr<const content::image>& dot_store::dot::dim() {
+    if (!dim_)
+        dim_ = std::make_shared<const content::image>(dimmed(*shown_));
+    return dim_;
+}
+
+std::shared_ptr<dot_store::dot> dot_store::of(const recipe& wanted, const content::palette& colours,
+                                              const picture_source& picture_of) {
+    if (colours_.colors != colours.colors)
+        made_.clear(), colours_ = colours;
+    if (const auto known = std::ranges::find(made_, wanted, &decltype(made_)::value_type::first);
+        known != made_.end())
+        return known->second;
+    content::image shown;
+    if (wanted.form != supply::star_map_look::shape::picture)
+        shown = dot_picture(wanted.form, wanted.colour);
+    else if (const auto picture = picture_of ? picture_of(wanted.picture) : nullptr)
+        shown = framed_picture(*picture, colours, wanted.round, wanted.edge);
+    auto dot = shown.pixels.empty() ? nullptr : std::make_shared<dot_store::dot>(std::move(shown));
+    made_.emplace_back(wanted, dot);
+    return dot;
+}
+
 } // namespace starspeed::games::screens::star_map

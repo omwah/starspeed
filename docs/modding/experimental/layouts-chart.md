@@ -87,7 +87,8 @@ high as its `z`; the nearer a system is to the eye, the larger and brighter it i
 - `map.dots`, `map.names` and `map.pointer` are as on the flat map. The systems are always drawn as dots and the
   pointer always roams; the keys give their colours and sizes. [`content/star_map.json`](#how-the-star-map-looks)
   gives the systems shapes, pictures and colours of their own. A name that would lie over another is left out until
-  there is room; the chosen system's is always there, and then those with a warning come first. The course, the way come and the boxes have the colours of `marks`.
+  there is room; the chosen system's is always there, and then those with a warning come first. A warning's words are never left
+  out: they go to another place by the system, without its name where there is no room for both. The course, the way come and the boxes have the colours of `marks`.
 - The page round it is the flat map's: the title and help words, the fuel lines, the chosen system's name and
   distance in `bar`, and the dial.
 - What the rules put on it wins over how it looks: a mark's words stand under the system's name, its ring is a box about
@@ -132,12 +133,13 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
   its name where it has none. Large and small letters count the same.
 - **Sizes.** `size` is how wide a dot is and `width` how wide a line is, in the chart's units (`space` of
   `layouts/chart.json`), for what is in the middle of the map. Nearer systems are drawn larger. Without `size` a dot is
-  twice `map.dots.radius` wide.
+  twice `map.dots.radius` wide. The largest `size` is 128, and a dot near the eye grows to half the height of the view
+  at the most.
 - **Shapes** are `dot` (flat and round), `ball` (shaded, like a small sun), `ring`, `square`, `star` (four points) and
   `picture`.
 - **Pictures.** `"picture": "suns/slag"` shows `pictures/suns/slag.png`, which always faces the player. It may have full
   colour and clear parts; 128 by 128 is large enough. `"frame": "round"` cuts it to a circle, `"square"` shows it whole,
-  and `frame_colour` draws a line round it. A picture that is not there is told of on the error output, and a ball is
+  and `frame_colour` draws a line round it. A system drawn as a picture does not use its `colour`. A picture that is not there is told of on the error output, and a ball is
   drawn.
 - **Automatic colours.** A system without a `colour` has the first of these: its sun's colour (in
   [`content/cockpit.json`](ship-content.md), the sun's `radar_colour` in `scenery.sky`, or `sun_radar_colour` in
@@ -153,7 +155,7 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
   `starspeed-pack check` names a colour that has none near it.
 
 `starspeed-pack check` also reports a system the pack does not have, a line given twice, a picture that is missing, a
-file that no chart uses, and a cluster whose systems all have the same height.
+colour that a picture leaves unused, more than 400 lines drawn by `near`, a file that no chart uses, and a cluster whose systems all have the same height.
 
 **The plain chart** (the list: drawn by `"mode": "plain"`, or, with no mode, when the game has no map that can be drawn and either no cockpit or fewer than four `chart.labels`) has a `title` and a `help`
 line (`x`, `y` and `words`; a refusal takes the help line's place), and the systems listed from `list` (`x`, `y`) down to

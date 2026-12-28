@@ -613,10 +613,15 @@ void renderer::smooth_picture(const view& v, const content::image& picture, doub
     view cut = v;
     cut.clip_lines = true;
     const double left = x + .5 - w / 2, top = y + .5 - h / 2;
-    // (A shaded ball has few colours: the entries found are kept.)
-    std::vector<std::pair<content::rgb, color_index>> found;
-    for (int row = static_cast<int>(std::floor(top)); row < top + h; ++row)
-        for (int col = static_cast<int>(std::floor(left)); col < left + w; ++col) {
+    if (picture_palette_.colors != palette().colors || picture_entries_.size() > 1u << 17) {
+        picture_palette_ = palette();
+        picture_entries_.clear();
+    }
+    // (Only the units inside the view are gone through.)
+    const int row_end = static_cast<int>(std::min<double>(std::ceil(top + h) - 1, cut.max_y)),
+              col_end = static_cast<int>(std::min<double>(std::ceil(left + w) - 1, cut.max_x));
+    for (int row = std::max(0, static_cast<int>(std::floor(top))); row <= row_end; ++row)
+        for (int col = std::max(0, static_cast<int>(std::floor(left))); col <= col_end; ++col) {
             const double u = (col + .5 - left) / w, t = (row + .5 - top) / h;
             if (u < 0 || t < 0 || u >= 1 || t >= 1)
                 continue;
@@ -626,11 +631,11 @@ void renderer::smooth_picture(const view& v, const content::image& picture, doub
                                             4];
             if (c[3] < 128)
                 continue;
-            const content::rgb wanted{c[0], c[1], c[2]};
-            auto known =
-                std::ranges::find(found, wanted, &std::pair<content::rgb, color_index>::first);
-            if (known == found.end())
-                known = found.insert(found.end(), {wanted, nearest_entry(palette(), wanted)});
+            const auto [known, fresh] =
+                picture_entries_.try_emplace(static_cast<std::uint32_t>(c[0]) << 16 |
+                                             static_cast<std::uint32_t>(c[1]) << 8 | c[2]);
+            if (fresh)
+                known->second = nearest_entry(picture_palette_, {c[0], c[1], c[2]});
             plot(cut, {known->second, color_op::replace}, col, row);
         }
 }

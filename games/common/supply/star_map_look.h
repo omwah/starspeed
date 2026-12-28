@@ -71,6 +71,14 @@ struct star_map_look {
         double height_drawn = 100; ///< per cent of the systems' heights
     } turn;
 
+    /// The shape a system is drawn in, `own` being what the file says of it (null: nothing).
+    shape shape_of(const system_look* own) const {
+        return own && own->form               ? *own->form
+               : own && !own->picture.empty() ? shape::picture
+               : dots.form                    ? *dots.form
+               : !dots.picture.empty()        ? shape::picture
+                                              : shape::ball;
+    }
     /// What the file says of the system the game's files call `key` (null: nothing).
     const system_look* of(std::string_view key) const {
         const auto found = systems.find(key);

@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <unordered_map>
 
 namespace starspeed::render {
 
@@ -221,6 +222,12 @@ public:
     virtual const content::image& screen_image() = 0;
     /// The screen as a picture of a pixel to a unit, for a screen that draws it again.
     virtual content::image snapshot() = 0;
+
+private:
+    /// The palette entries nearest to the colours of the smoothed pictures drawn so far, by red,
+    /// green and blue in one number, and the palette they are of: each is looked for once.
+    std::unordered_map<std::uint32_t, color_index> picture_entries_;
+    content::palette picture_palette_;
 };
 
 } // namespace starspeed::render

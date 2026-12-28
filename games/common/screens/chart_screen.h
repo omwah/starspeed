@@ -6,6 +6,7 @@
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/star_map_dots.h"
 #include "games/common/screens/star_map_view.h"
 #include "games/common/supply/star_map_look.h"
 #include "games/common/ui/scroll_bar.h"
@@ -95,6 +96,9 @@ public:
             std::function<std::shared_ptr<const content::image>(const std::string&)> picture_of;
             /// Whether a journey between two systems is one leg.
             std::function<bool(entt::entity, entt::entity)> one_leg;
+            /// The dots' pictures, kept from one opening of the chart to the next (null: the chart
+            /// has its own).
+            std::shared_ptr<star_map::dot_store> dots;
         } space;
     };
     /// Draws the chart as the layout's map (nothing changes unless the layout has a map and the
@@ -253,7 +257,7 @@ private:
         int holder = -1;
         render::ink colour = 15;
         double radius = 0;
-        std::shared_ptr<const content::image> picture, dim_picture;
+        std::shared_ptr<star_map::dot_store::dot> picture; ///< none: a plain dot
     };
     const space_dot& dot_of(std::size_t system) const;
     space_dot make_dot(const star_system_info& s) const;

@@ -14,7 +14,7 @@
       "additionalProperties": false,
       "properties": {
         "shape": {"description": "dot: flat and round. ball: a shaded ball, like a small sun. ring, square and star (four points): flat. picture: the picture that 'picture' names, which is also the shape where only 'picture' is given.", "enum": ["dot", "ball", "ring", "square", "star", "picture"]},
-        "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 512},
+        "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 128},
         "colours": {"description": "Where a system's automatic colour is from. sun (without the key): its sun's colour (sun_radar_colour in content/cockpit.json), else that of whoever holds it. holder: the other way round. A system with neither has one of a fixed list, always the same.", "enum": ["sun", "holder"]},
         "picture": {"description": "A small picture, as suns/harbour for pictures/suns/harbour.png. It may have full colour and clear parts, and always faces the player.", "type": "string", "minLength": 1, "maxLength": 200},
         "frame": {"description": "round: the picture is cut to a circle. square (without the key): it is shown whole.", "enum": ["round", "square"]},
@@ -92,7 +92,7 @@
         "properties": {
           "colour": {"description": "The system's colour, in place of the automatic one.", "$ref": "#/$defs/colour"},
           "shape": {"description": "dot: flat and round. ball: a shaded ball, like a small sun. ring, square and star (four points): flat. picture: the picture that 'picture' names, which is also the shape where only 'picture' is given.", "enum": ["dot", "ball", "ring", "square", "star", "picture"]},
-          "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 512},
+          "size": {"description": "How wide it is, in the chart's units, for a system in the middle of the map (nearer ones are drawn larger). Without the key: twice map.dots.radius of layouts/chart.json.", "type": "number", "minimum": 1, "maximum": 128},
           "picture": {"description": "A small picture, as suns/harbour for pictures/suns/harbour.png. It may have full colour and clear parts, and always faces the player.", "type": "string", "minLength": 1, "maxLength": 200},
           "frame": {"description": "round: the picture is cut to a circle. square (without the key): it is shown whole.", "enum": ["round", "square"]},
           "frame_colour": {"description": "The colour of a line round the picture (none without the key).", "$ref": "#/$defs/colour"}

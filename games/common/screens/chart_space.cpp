@@ -54,7 +54,9 @@ void starmap_screen::open_space() {
         places.push_back(space_place(s.x, s.y, s.z));
         keys.push_back(trade::system_key(s.key()));
     }
-    const auto& space = map_->space;
+    auto& space = map_->space;
+    if (!space.dots)
+        space.dots = std::make_shared<star_map::dot_store>();
     star_map::motion::start start;
     if (space.look)
         start = {space.look->turn.seconds, space.look->turn.yaw, space.look->turn.tilt};
@@ -121,28 +123,22 @@ starmap_screen::space_dot starmap_screen::make_dot(const star_system_info& s) co
     const auto usual =
         layout_.map->dots ? layout_.map->dots->radius * 2.0 : 8 * layout_.view.width / 640.0;
     made.radius = (own && own->size ? *own->size : common.size.value_or(usual)) / 2;
-    auto form = own && own->form               ? *own->form
-                : own && !own->picture.empty() ? shape::picture
-                : common.form                  ? *common.form
-                : !common.picture.empty()      ? shape::picture
-                                               : shape::ball;
-    content::image shown;
-    if (form == shape::picture) {
-        const auto& name = own && !own->picture.empty() ? own->picture : common.picture;
+    star_map::dot_store::recipe recipe;
+    recipe.form = look.shape_of(own);
+    if (recipe.form == shape::picture) {
         const auto framed = own && own->framed ? own->framed : common.framed;
-        const auto edge = own && own->frame_colour ? own->frame_colour : common.frame_colour;
-        if (const auto picture = space.picture_of ? space.picture_of(name) : nullptr)
-            shown = star_map::framed_picture(*picture, palette,
-                                             framed == supply::star_map_look::frame::round, edge);
-        if (shown.pixels.empty())
-            form = shape::ball; // (a picture that is not there: the usual ball stands for it)
+        recipe.picture = own && !own->picture.empty() ? own->picture : common.picture;
+        recipe.round = framed == supply::star_map_look::frame::round;
+        recipe.edge = own && own->frame_colour ? own->frame_colour : common.frame_colour;
+        made.picture = space.dots->of(recipe, palette, space.picture_of);
+        if (made.picture)
+            return made;
+        recipe = {}; // (a picture that is not there: the usual ball stands for it)
     }
-    if (form == shape::dot)
+    if (recipe.form == shape::dot)
         return made;
-    if (form != shape::picture)
-        shown = star_map::dot_picture(form, colour);
-    made.dim_picture = std::make_shared<const content::image>(star_map::dimmed(shown));
-    made.picture = std::make_shared<const content::image>(std::move(shown));
+    recipe.colour = colour;
+    made.picture = space.dots->of(recipe, palette, space.picture_of);
     return made;
 }
 
@@ -178,7 +174,8 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
         shown.name = s.name;
         const space_dot* dot = file ? &dot_of(i) : nullptr;
         if (dot) {
-            shown.colour = dot->colour, shown.radius = dot->radius, shown.picture = dot->picture;
+            shown.colour = dot->colour, shown.radius = dot->radius;
+            shown.picture = dot->picture ? dot->picture->shown() : nullptr;
         } else {
             shown.colour = look.dots && look.dots->colour ? entry(*look.dots->colour) : text;
             shown.radius = look.dots ? look.dots->radius : 4 * layout_.view.width / 640.0;
@@ -198,8 +195,8 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
                 shown.colour = star_map::dimmed(
                     shown.colour.own ? *shown.colour.own
                                      : ctx->renderer.palette().colors[shown.colour.entry]);
-                if (dot)
-                    shown.picture = dot->dim_picture;
+                if (dot && dot->picture)
+                    shown.picture = dot->picture->dim();
                 shown.strength = .8;
             }
         }

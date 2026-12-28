@@ -1,13 +1,16 @@
 // How the star map in three dimensions looks (content/star_map.json): what the file may say and how
 // a fault is told, the pictures of its shapes, a system's automatic colour, its lines and grid, and
 // the rules' warnings, dimming and tide on it.
+#include "core/json_fault.h"
 #include "games/common/screens/star_map_dots.h"
+#include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/star_map_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "unit/chart_rig.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -17,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -175,7 +179,7 @@ TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
     told(R"({"dots": {"shape": "blob"}})", "'dots.shape': The value \"blob\" is not accepted.");
     told(R"({"dots": {"shape": "picture"}})", "'dots': The shape \"picture\" needs");
     told(R"({"dots": {"size": 0}})", "'dots.size': The value 0 is not accepted. Give how wide the "
-                                     "dot is, in the chart's units, a number from 1 to 512, for "
+                                     "dot is, in the chart's units, a number from 1 to 128, for "
                                      "example 10.");
     told(R"({"grid": {"colour": [1, 2, 256]}})", "'grid.colour': The value [1,2,256]");
     told(R"({"grid": {"colour": [1, 2]}})", "'grid.colour'");
@@ -191,7 +195,58 @@ TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
     told(R"({"systems": {"a": {}, "A": {}}})", "'systems.a': The system is given twice.");
 }
 
+TEST(star_map_look, a_refused_value_is_told_in_a_few_words_however_deep_or_long) {
+    const std::string deep = std::string(200000, '[') + std::string(200000, ']');
+    for (const auto& text :
+         {"{\"dots\": {\"size\": " + deep + "}}", "{\"dots\": " + deep + "}",
+          "{\"dots\": {\"picture\": " + deep + "}}", "{\"systems\": {\"a\": " + deep + "}}"}) {
+        const auto read = supply::read_star_map_json(text, "content/star_map.json");
+        ASSERT_FALSE(read);
+        EXPECT_NE(read.error().message.find("The value (a list of 1 value) is not accepted."),
+                  std::string::npos);
+        EXPECT_LT(read.error().message.size(), 400u);
+    }
+    const auto lighting =
+        supply::read_lighting_json("{\"sun\": " + deep + "}", "content/lighting.json");
+    ASSERT_FALSE(lighting);
+    EXPECT_LT(lighting.error().message.size(), 400u);
+    using nlohmann::json;
+    EXPECT_EQ(core::json_told(json(std::string(39, 'a') + "\u00e9 and more")),
+              "\"" + std::string(39, 'a') + "...\"");
+    EXPECT_EQ(core::json_told(json{{"a", 1}, {"b", 2}}), "(an object of 2 keys)");
+    EXPECT_EQ(core::json_told(json{1, "b", nullptr}), "[1,\"b\",null]");
+    EXPECT_EQ(core::json_told(json(-2.5)), "-2.5");
+}
+
 // ------------------------------------------------------------------ the pictures
+
+TEST(star_map_dots, a_dot_is_made_once_for_all_that_look_alike_and_dimmed_when_asked) {
+    using shape = star_map_look::shape;
+    star_map::dot_store store;
+    content::palette pal;
+    int asked = 0;
+    const star_map::dot_store::picture_source source = [&](const std::string& name) {
+        ++asked;
+        auto image = std::make_shared<content::image>();
+        image->width = image->height = 4;
+        image->pixels.assign(16, 7);
+        return name == "sun" ? image : nullptr;
+    };
+    const auto sun = store.of({shape::picture, {}, "sun", true, {}}, pal, source);
+    ASSERT_TRUE(sun);
+    EXPECT_EQ(store.of({shape::picture, {}, "sun", true, {}}, pal, source), sun);
+    EXPECT_EQ(asked, 1);
+    EXPECT_NE(store.of({shape::picture, {}, "sun", false, {}}, pal, source), sun);
+    EXPECT_FALSE(store.of({shape::picture, {}, "none", false, {}}, pal, source));
+    EXPECT_FALSE(store.of({shape::picture, {}, "none", false, {}}, pal, source));
+    EXPECT_EQ(asked, 3) << "a picture that is not there is looked for once";
+    const auto ball = store.of({shape::ball, {200, 100, 50}, {}, false, {}}, pal, source);
+    EXPECT_NE(store.of({shape::ball, {200, 100, 51}, {}, false, {}}, pal, source), ball);
+    EXPECT_EQ(ball->dim(), ball->dim());
+    EXPECT_NE(ball->dim(), ball->shown());
+    pal.colors[7] = {9, 9, 9};
+    EXPECT_NE(store.of({shape::picture, {}, "sun", true, {}}, pal, source), sun);
+}
 
 TEST(star_map_dots, a_ball_is_light_above_on_the_left_dark_below_and_clear_about_it) {
     const auto ball = star_map::dot_picture(star_map_look::shape::ball, {200, 120, 40});
@@ -270,6 +325,11 @@ TEST(smooth_picture, in_palette_entries_the_nearest_is_drawn_and_never_the_clear
         red.pixels.insert(red.pixels.end(), {200, 0, 0, 255});
     r.smooth_picture({}, red, 20, 20, 6, 6);
     EXPECT_EQ(std::ranges::count(r.screen_image().pixels, std::uint8_t{5}), 36);
+    // The entries found are kept for the palette they are of.
+    colours[5] = {255, 255, 255}, colours[9] = {190, 10, 10};
+    r.set_palette(0, colours);
+    r.smooth_picture({}, red, 20, 20, 6, 6);
+    EXPECT_EQ(std::ranges::count(r.screen_image().pixels, std::uint8_t{9}), 36);
 }
 
 // ------------------------------------------------------------------ on the chart
@@ -404,6 +464,52 @@ TEST(star_map_look, a_dim_system_is_dark_and_a_warned_one_has_a_box_about_its_do
     mark.dim = false, mark.ring = 4, mark.colour = 0x74;
     s.overlay.marks = {mark};
     EXPECT_GE(yellow(), 2);
+}
+
+TEST(star_map_signs, a_warning_is_written_whatever_lies_near_and_only_its_name_may_give_way) {
+    // (Each name and each warning in a palette entry of its own: its pixels tell whether it is
+    // there, and as many as when it is alone, that nothing lies over it.)
+    constexpr int name_ink = 100, note_ink = 200;
+    const auto font = test::chart_font();
+    const auto pixels = [&](int height, int from, int to) {
+        render::indexed_renderer r;
+        r.begin_frame({320, 200, core::layout_space::pixel_shape::square});
+        const star_map::window in{0, 0, 320, height, 160, height / 2.0, 1};
+        star_map::picture p;
+        p.names = true, p.name_y = -14;
+        static const std::vector<std::string> names{"MARGIN", "HARBOUR", "SLAG", "ANVIL", "REACH"};
+        for (int i = from; i < to; ++i) {
+            star_map::system s;
+            s.at = {i * .5, 0, 0};
+            s.name = names[static_cast<std::size_t>(i)];
+            s.name_colour = static_cast<render::color_index>(name_ink + i);
+            s.note = "WARNING " + std::to_string(i);
+            s.note_colour = static_cast<render::color_index>(note_ink + i);
+            p.systems.push_back(std::move(s));
+        }
+        star_map::draw_signs(r, font, star_map::view(in, {{0, 0, 0}, 0, 30, 100}), p);
+        std::array<int, 256> count{};
+        for (const auto pixel : r.screen_image().pixels)
+            ++count[pixel];
+        return count;
+    };
+    const auto whole = [&](const std::array<int, 256>& all, int i, int ink) {
+        const auto alone = pixels(200, i, i + 1)[static_cast<std::size_t>(ink + i)];
+        EXPECT_GT(alone, 0);
+        return all[static_cast<std::size_t>(ink + i)] == alone;
+    };
+    const auto two = pixels(200, 0, 2);
+    for (int i = 0; i < 2; ++i)
+        EXPECT_TRUE(whole(two, i, name_ink) && whole(two, i, note_ink)) << i;
+    const auto five = pixels(200, 0, 5);
+    for (int i = 0; i < 5; ++i)
+        EXPECT_TRUE(whole(five, i, note_ink)) << i;
+    // In a window with room for hardly any, every warning is written all the same.
+    for (const int height : {40, 14}) {
+        const auto crowd = pixels(height, 0, 5);
+        for (int i = 0; i < 5; ++i)
+            EXPECT_GT(crowd[static_cast<std::size_t>(note_ink + i)], 0) << height << " " << i;
+    }
 }
 
 TEST(star_map_look, the_tide_covers_the_systems_in_the_lower_part_and_not_the_boxes) {

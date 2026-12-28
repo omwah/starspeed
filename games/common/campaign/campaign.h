@@ -960,6 +960,8 @@ private:
     void tell_set_out(int from, entt::entity to);
     std::set<std::string>
         missing_pictures_; ///< system pictures the layout asks for that are not there, told of once
+    /// The pictures of the star map's dots, kept while the game is played.
+    std::shared_ptr<screens::star_map::dot_store> star_map_dots_;
     hooks::talk_actions& talk_service() const {
         return *ext::service_ref<hooks::talk_actions>(*services_);
     }

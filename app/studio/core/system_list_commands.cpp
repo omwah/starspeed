@@ -261,21 +261,28 @@ core::result<bool> copy_look(data_edit& edit, const std::string& from, const std
 }
 
 /// Gives the system `to` the look on the star map (`content/star_map.json`) that `from` has there.
-/// Whether it has one.
-core::result<bool> copy_map_look(data_edit& edit, const std::string& from, const std::string& to) {
+/// What there is to say of it (empty: `from` has none, and nothing is changed). A look the file has
+/// for `to` already, as for a system of that name taken out by hand, is kept.
+core::result<std::string> copy_map_look(data_edit& edit, const std::string& from,
+                                        const std::string& from_name, const std::string& to) {
     constexpr const char* file = "content/star_map.json";
     if (!edit.text(file))
-        return false;
+        return std::string{};
     const auto systems = edit.value(file, "systems");
-    if (systems.is_object())
-        for (const auto& [name, look] : systems.items())
-            if (in_small_letters(name) == from) {
-                const auto ok = edit.set(file, "systems/" + place_part(to), look);
-                if (!ok)
-                    return std::unexpected(ok.error());
-                return true;
-            }
-    return false;
+    if (!systems.is_object())
+        return std::string{};
+    for (const auto& [name, look] : systems.items())
+        if (in_small_letters(name) == to)
+            return std::string(file) + " has a look for " + name +
+                   " already. It is kept, and that of " + from_name + " is not copied.";
+    for (const auto& [name, look] : systems.items())
+        if (in_small_letters(name) == from) {
+            const auto ok = edit.set(file, "systems/" + place_part(to), look);
+            if (!ok)
+                return std::unexpected(ok.error());
+            return "On the star map it looks as " + from_name + " does.";
+        }
+    return std::string{};
 }
 
 /// Gives the system `to` docking places on the terms of those of `from`; their names.
@@ -380,11 +387,11 @@ result add(studio_session& on, const std::string& command, const json& args) {
                      ? name + " looks like " + from.name + " from a ship there."
                      : from.name + " has no look of its own in content/cockpit.json, so there was "
                                    "none to copy.");
-        const auto on_map = copy_map_look(edit, from_key, key);
+        const auto on_map = copy_map_look(edit, from_key, from.name, in_small_letters(key));
         if (!on_map)
             return std::unexpected(on_map.error());
-        if (*on_map)
-            edit.say("On the star map it looks as " + from.name + " does.");
+        if (!on_map->empty())
+            edit.say(*on_map);
         if (!ports->empty())
             edit.say("Its docking places have the terms of those of " + from.name + ": " +
                      listed(*ports) + ".");

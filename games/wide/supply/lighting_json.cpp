@@ -36,13 +36,14 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
             const std::string names = "Give a list of models, each as <set>:<mesh>, for example "
                                       "{\"own_light\": [\"ships:far_world\"]}.";
             if (!value.is_array())
-                return bad("'own_light': The value " + value.dump() + " is not accepted. " + names);
+                return bad("'own_light': The value " + core::json_told(value) +
+                           " is not accepted. " + names);
             for (const auto& name : value) {
                 const auto* const text_of = name.get_ptr<const std::string*>();
                 const auto colon = text_of ? text_of->find(':') : std::string::npos;
                 if (colon == std::string::npos || colon == 0 || colon + 1 == text_of->size())
-                    return bad("'own_light': The model " + name.dump() + " is not accepted. " +
-                               names);
+                    return bad("'own_light': The model " + core::json_told(name) +
+                               " is not accepted. " + names);
                 out.own_light.push_back(*text_of);
             }
             continue;
@@ -57,7 +58,7 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
                 for (std::size_t k = 0; k < 3; ++k)
                     out.sun_from[k] = value[k].get<int>();
             if (!whole || out.sun_from == std::array<int, 3>{})
-                return bad("'sun_from': The value " + value.dump() +
+                return bad("'sun_from': The value " + core::json_told(value) +
                            " is not accepted. Give the way to the sun as three whole numbers, not "
                            "all zero, for example {\"sun_from\": [-600, -500, 600]}.");
             continue;
@@ -73,7 +74,7 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
                        form + ".");
         // (A negative number is not an unsigned one, so it is refused here too.)
         if (!value.is_number_unsigned() || value.get<unsigned long long>() > 200)
-            return bad("'" + key + "': The value " + value.dump() +
+            return bad("'" + key + "': The value " + core::json_told(value) +
                        " is not accepted. Give a whole number from 0 to 200, in per cent of the "
                        "usual strength, " +
                        form + ".");
@@ -168,7 +169,7 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                 return bad(of + "Two lights of the model have this 'id'. Give each its own.");
             for (const auto& [key, value] : entry.items()) {
                 const auto refused = [&](const std::string& accepted) {
-                    return bad(of + "'" + key + "': The value " + value.dump() +
+                    return bad(of + "'" + key + "': The value " + core::json_told(value) +
                                " is not accepted. Give " + accepted + ".");
                 };
                 const auto number = [&](double low, double high, float& to) {
@@ -254,7 +255,7 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                 return bad(of + "Two emitters of the model have this 'id'. Give each its own.");
             for (const auto& [key, value] : entry.items()) {
                 const auto refused = [&](const std::string& accepted) {
-                    return bad(of + "'" + key + "': The value " + value.dump() +
+                    return bad(of + "'" + key + "': The value " + core::json_told(value) +
                                " is not accepted. Give " + accepted + ".");
                 };
                 if (key == "id") {
@@ -332,7 +333,7 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
         particle_effect made;
         for (const auto& [key, value] : entry.items()) {
             const auto refused = [&](const std::string& accepted) {
-                return bad(of + "'" + key + "': The value " + value.dump() +
+                return bad(of + "'" + key + "': The value " + core::json_told(value) +
                            " is not accepted. Give " + accepted + ".");
             };
             const auto within = [](const json& v, double low, double high, float& to) {

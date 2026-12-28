@@ -27,7 +27,8 @@ public:
         return false;
     }
     bool refuse(const std::string& at, const json& value, const std::string& accepted) {
-        return fail(at, "The value " + value.dump() + " is not accepted. Give " + accepted + ".");
+        return fail(at, "The value " + core::json_told(value) + " is not accepted. Give " +
+                            accepted + ".");
     }
     /// Whether `in` is an object that has no keys but `known`.
     bool keys(const json& in, const std::string& at, std::initializer_list<std::string_view> known,
@@ -136,7 +137,7 @@ public:
         if (!one_of(in, "shape", shapes, out.form, at,
                     "\"dot\" (flat and round), \"ball\" (a shaded ball), \"ring\", \"square\", "
                     "\"star\" (four points) or \"picture\" (with the key 'picture')") ||
-            !number(in, "size", 1, 512, out.size, at, "how wide the dot is, in the chart's units",
+            !number(in, "size", 1, 128, out.size, at, "how wide the dot is, in the chart's units",
                     "10") ||
             !one_of(in, "frame", frames, out.framed, at,
                     "\"round\" (the picture is cut to a circle) or \"square\" (it is shown "

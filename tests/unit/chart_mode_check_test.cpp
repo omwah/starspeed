@@ -196,3 +196,34 @@ TEST(chart_mode_check, a_look_without_the_map_it_is_for_is_said) {
     EXPECT_EQ(lines.size(), 1u) << joined(lines);
     EXPECT_NE(joined(lines).find("The file is not used"), std::string::npos) << joined(lines);
 }
+
+TEST(chart_mode_check, a_colour_a_picture_leaves_unused_and_a_net_of_near_lines_are_said) {
+    const auto mode = [](nlohmann::json& layout) { layout["mode"] = "space"; };
+    const auto lines = chart_problems(mode, 0,
+                                      R"({"dots": {"picture": "suns/ashgate"}, "systems": {
+        "haven": {"colour": [200, 100, 50]}, "gaunt": {"colour": [200, 100, 50], "shape": "ball"}},
+        "lines": {"which": "near"}})");
+    EXPECT_EQ(lines.size(), 1u) << joined(lines);
+    EXPECT_NE(joined(lines).find("systems.haven.colour: The colour is not used, because the system "
+                                 "is drawn as the picture 'suns/ashgate' that 'dots' gives all "
+                                 "systems."),
+              std::string::npos)
+        << joined(lines);
+
+    namespace fs = std::filesystem;
+    const fs::path to = starspeed::test_files::temp_root() / "starspeed_star_map_near_check";
+    fs::remove_all(to);
+    fs::copy(source_dir + "/packs/examples/small-flight", to, fs::copy_options::recursive);
+    auto cluster = nlohmann::json::parse(read_text((to / "clusters/1.json").string()));
+    for (int i = 0; i < 30; ++i)
+        cluster["systems"].push_back(
+            {{"name", "Rock " + std::to_string(i)}, {"position", {60 + i % 6, 120 + i / 6, 20}}});
+    std::ofstream(to / "clusters/1.json") << cluster.dump(1);
+    std::ofstream(to / "content/star_map.json") << R"({"lines": {"which": "near"}})";
+    std::vector<std::string> net;
+    for (const auto& p : tools::pack::check_pack(to))
+        net.push_back(tools::pack::format(p));
+    EXPECT_NE(joined(net).find("lines.which: \"near\" draws "), std::string::npos) << joined(net);
+    EXPECT_NE(joined(net).find(" lines in clusters/1.json, which hide the systems"),
+              std::string::npos);
+}

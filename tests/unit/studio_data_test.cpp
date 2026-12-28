@@ -897,6 +897,17 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
     EXPECT_TRUE(says(added, "On the star map it looks as Star does.")) << added.dump(1);
     EXPECT_EQ(json::parse(**on.pack.read(look))["systems"]["far_reach"], json({{"shape", "star"}}));
 
+    // One the file has for the new name, however it is spelled, is kept.
+    run(on, "data.set", {{"file", look}, {"at", "systems/Deep"}, {"value", {{"shape", "ring"}}}});
+    const json kept =
+        run(on, "system.add", {{"name", "deep"}, {"position", {70, 90, 5}}, {"like", "Star"}});
+    EXPECT_TRUE(says(kept, "content/star_map.json has a look for Deep already. It is kept, and "
+                           "that of Star is not copied."))
+        << kept.dump(1);
+    const json looks = json::parse(**on.pack.read(look))["systems"];
+    EXPECT_EQ(looks["Deep"], json({{"shape", "ring"}}));
+    EXPECT_FALSE(looks.contains("deep"));
+
     const auto before = **on.pack.read(look);
     const json gone = run(on, "system.remove", {{"system", "Star"}});
     EXPECT_EQ(gone["changed"], json({cluster}));

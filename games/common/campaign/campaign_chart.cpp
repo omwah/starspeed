@@ -685,6 +685,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 map.space.look = std::move(file);
                 map.space.sun_colours = screens::star_map::sun_colours_of(content_->cockpit());
                 map.space.holder_colours = species_symbols_;
+                if (!star_map_dots_)
+                    star_map_dots_ = std::make_shared<screens::star_map::dot_store>();
+                map.space.dots = star_map_dots_;
                 map.space.picture_of = [this](const std::string& name) {
                     auto picture = content_->picture(name);
                     if (!picture && missing_pictures_.insert(name).second)
