@@ -1800,6 +1800,75 @@ TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
                     "Leave picture= out"));
 }
 
+TEST(StudioParts, APartCalledAsABayOrAKeyOfTheShipsFileTakesOnlyItsOwnAway) {
+    auto on = opened("starspeed_studio_parts_names", small_flight);
+    json ship = json::parse(slurp(on.pack.dir() / "rules/ship.json"));
+    // (Every place of the file that can name a part, and a bay and a number called as one.)
+    ship["numbers"] = {{"cells", 3}, {"part", 4}, {"mind", 5}};
+    ship["above_count"] = {{"drive", {{"part", "coil"}, {"above", 3}, {"percent", 15}}}};
+    ship["practice"] = {{"stores", {{"cell", 2}}}, {"without", {"eye"}}};
+    ship["roles"] = {{"gauges", {"drive", "lance"}},
+                     {"turret", {{"bay", "lance"}, {"heavy", {"emitter"}}}},
+                     {"refit", {{"bays", {"drive"}}, {"spares", {"coil"}}}}};
+    spill(on.pack.dir() / "rules/ship.json", ship.dump(2));
+    const auto held = [](const studio::studio_session& of, const char* file) {
+        return json::parse(*of.pack.read(file).value());
+    };
+    // The studio never makes an id that the file has as another word.
+    for (const auto& [name, id] :
+         std::map<std::string, std::string>{{"Drive", "drive_2"},
+                                            {"Hull", "hull_2"},
+                                            {"Part", "part_2"},
+                                            {"Bays", "bays_2"},
+                                            {"\u0411\u0430\u043a", "part_2"}}) {
+        run(on, "part.add", {{"name", name}, {"like", "coil"}, {"breaks_saves", true}});
+        EXPECT_EQ(held(on, "rules/items.json")["items"].back()["id"], id) << name;
+        run(on, "part.remove", {{"part", id}, {"breaks_saves", true}});
+        EXPECT_EQ(held(on, "rules/ship.json"), ship) << name;
+    }
+    // One the pack has by hand, at every place: only what names the part goes.
+    for (const std::string id : {"drive", "part", "sells", "new_ship"}) {
+        auto by_hand = opened("starspeed_studio_parts_names_" + id, small_flight);
+        json with = ship, items = held(by_hand, "rules/items.json"),
+             prices = held(by_hand, "prices.json");
+        const json items_were = items, prices_were = prices;
+        items["items"].push_back({{"id", id},
+                                  {"family", "ship"},
+                                  {"kind", "fitted"},
+                                  {"name", "Odd one"},
+                                  {"added_later", true}});
+        with["bays"][3]["sockets"][0]["takes"].push_back(id);
+        with["bays"][4]["sockets"][0]["takes"].push_back(id);
+        with["new_ship"]["fitted"]["drive"][4] = id;
+        with["new_ship"]["spares"][id] = 1;
+        with["above_count"]["turn"] = {{"part", id}, {"above", 3}, {"percent", 15}};
+        with["practice"]["stores"][id] = 1;
+        with["practice"]["without"].push_back(id);
+        with["roles"]["turret"]["heavy"].push_back(id);
+        with["roles"]["turret"]["mind"] = id;
+        with["roles"]["fighter"] = {{"mind", id}};
+        with["roles"]["weapon_jam"] = {{"bay", "drive"}, {"socket", 0}, {"part", id}};
+        with["roles"]["refit"]["spares"].push_back(id);
+        prices["species"]["wardens"]["sells"][id] = 3;
+        spill(by_hand.pack.dir() / "rules/ship.json", with.dump(2));
+        spill(by_hand.pack.dir() / "rules/items.json", items.dump(2));
+        spill(by_hand.pack.dir() / "prices.json", prices.dump(2));
+        const json found = run(by_hand, "part.mentions", {{"part", id}});
+        for (const auto& one : found["found_by"])
+            EXPECT_FALSE(one["file"] == "rules/ship.json" || one["file"] == "prices.json")
+                << found.dump(1);
+        run(by_hand, "part.remove",
+            {{"part", id}, {"breaks_saves", true}, {"mentions_checked", true}});
+        EXPECT_EQ(held(by_hand, "rules/ship.json"), ship) << id;
+        EXPECT_EQ(held(by_hand, "rules/items.json"), items_were) << id;
+        EXPECT_EQ(held(by_hand, "prices.json"), prices_were) << id;
+        run(by_hand, "undo");
+        EXPECT_EQ(held(by_hand, "rules/ship.json"), with) << id;
+        run(by_hand, "redo");
+        EXPECT_EQ(held(by_hand, "rules/ship.json"), ship) << id;
+    }
+}
+
 TEST(StudioParts, WhatHoldsAPartInThePackIsSaid) {
     auto small = opened("starspeed_studio_parts_held", small_flight);
     EXPECT_TRUE(has(refused(small, "part.remove", {{"part", "eye"}}),

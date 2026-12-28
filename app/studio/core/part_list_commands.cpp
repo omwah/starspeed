@@ -14,6 +14,8 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <ranges>
+#include <set>
 
 namespace starspeed::studio {
 
@@ -69,7 +71,22 @@ std::optional<std::string> name_fault(const held_game& game, const std::string& 
     return std::nullopt;
 }
 
-/// `name` as an id may be: small letters, digits and `_`, and a letter first.
+/// Every key and text of the JSON `doc`.
+void words_in(const json& doc, std::set<std::string>& to) {
+    if (doc.is_string())
+        to.insert(doc.get<std::string>());
+    if (!doc.is_structured())
+        return;
+    for (const auto& [key, held] : doc.items()) {
+        if (doc.is_object())
+            to.insert(key);
+        words_in(held, to);
+    }
+}
+
+/// `name` as an id may be: small letters, digits and `_`, and a letter first. It is none of the
+/// words that the lists of items and the ship's file have already: a bay's name or `hull` would be
+/// told apart from the part by its place alone, and a former id of an item stays that item's.
 std::string plain_id(const held_game& game, const std::string& name) {
     std::string made;
     for (const char c : in_small_letters(name))
@@ -82,9 +99,27 @@ std::string plain_id(const held_game& game, const std::string& name) {
         made.pop_back();
     if (made.empty())
         made = "part";
+    // (The keys of the ship's file, which this pack's may leave out.)
+    std::set<std::string> taken{"above",        "above_count", "bay",
+                                "bays",         "cooled",      "craft",
+                                "drive",        "fighter",     "fitted",
+                                "gauges",       "gun_rate",    "heavy",
+                                "hit_table",    "hull",        "lights",
+                                "low",          "mind",        "name",
+                                "navigator",    "new_ship",    "numbers",
+                                "part",         "percent",     "plating",
+                                "practice",     "refit",       "refit_saved_ships",
+                                "repeat",       "roles",       "shield_back",
+                                "shield_front", "socket",      "sockets",
+                                "spares",       "stores",      "takes",
+                                "turn",         "turret",      "volley",
+                                "weapon_jam",   "without"};
+    for (const char* const file : {items_file, ship_rules_file})
+        if (const auto text = game.texts->find(file); text != game.texts->end())
+            words_in(json::parse(text->second, nullptr, false), taken);
     for (int n = 1;; ++n) {
         const auto id = n == 1 ? made : made + "_" + std::to_string(n);
-        if (game.data().items->find(id) < 0)
+        if (game.data().items->find(id) < 0 && !taken.contains(id))
             return id;
     }
 }
@@ -104,6 +139,45 @@ struct mentions_of_part {
 
 bool under(const value_in& one, std::initializer_list<std::string_view> keys) {
     return one.path.size() >= keys.size() && std::equal(keys.begin(), keys.end(), one.path.begin());
+}
+
+/// What becomes of a place of rules/ship.json that names a part when the part is removed.
+enum class ship_place {
+    none,       ///< it names no part: a bay's name, a file's key
+    listed,     ///< an entry of a list, or a count by the part's id: it goes
+    socket,     ///< a socket of a new game's ship: it is empty then
+    alone,      ///< it goes, with the objects that hold nothing more
+    whole_entry ///< the object it is in is of no use without it, and goes
+};
+
+/// What the place of a key or a text of rules/ship.json is. A part is named only at these places:
+/// by a key where parts are counted, and by a text at the others.
+ship_place place_in_ship(const value_in& one) {
+    static const std::vector<std::pair<std::vector<std::string_view>, ship_place>> all{
+        {{"bays", "*", "sockets", "*", "takes", "*"}, ship_place::listed},
+        {{"new_ship", "fitted", "*", "*"}, ship_place::socket},
+        {{"new_ship", "spares", "*"}, ship_place::alone},
+        {{"above_count", "*", "part"}, ship_place::whole_entry},
+        {{"practice", "stores", "*"}, ship_place::alone},
+        {{"practice", "without", "*"}, ship_place::listed},
+        {{"roles", "turret", "heavy", "*"}, ship_place::listed},
+        {{"roles", "turret", "mind"}, ship_place::alone},
+        {{"roles", "fighter", "mind"}, ship_place::alone},
+        {{"roles", "weapon_jam", "part"}, ship_place::whole_entry},
+        {{"roles", "refit", "spares", "*"}, ship_place::listed}};
+    for (const auto& [keys, what] : all)
+        if (one.key == (keys.back() == "*" && (keys[1] == "spares" || keys[1] == "stores")) &&
+            std::ranges::equal(one.path, keys, [](const std::string& a, std::string_view b) {
+                return b == "*" || a == b;
+            }))
+            return what;
+    return ship_place::none;
+}
+
+/// Whether the place is a price by an item's id.
+bool is_a_price(const std::vector<std::string>& path) {
+    return path.size() >= 2 &&
+           (path[path.size() - 2] == "sells" || path[path.size() - 2] == "buys");
 }
 
 /// Whether what a file has there goes with the part when it is removed.
@@ -126,7 +200,13 @@ bool goes_with_it(const std::string& file, const value_in& one, const held_game&
     }
     if (file == items_file)
         return under(one, {"items", place});
-    return file == ship_rules_file || file == starting_goods_file ||
+    if (one.text != part_id(game, item))
+        return false;
+    if (file == ship_rules_file)
+        return place_in_ship(one) != ship_place::none;
+    if (file == starting_goods_file)
+        return one.key && one.path.size() == 1;
+    return one.key && is_a_price(one.path) &&
            std::ranges::find(price_files, file) != std::end(price_files);
 }
 
@@ -140,9 +220,10 @@ bool says_id(const value_in& one, const std::string& id) {
         static constexpr std::string_view of_items[] = {"items", "sells",  "buys",  "stores",
                                                         "about", "spares", "price", "refusals"};
         return one.text == id &&
-               (!common || std::ranges::any_of(one.path, [&](const std::string& key) {
-                   return std::ranges::find(of_items, key) != std::end(of_items);
-               }));
+               (!common || std::ranges::any_of(
+                               one.path.begin(), one.path.end() - 1, [&](const std::string& key) {
+                                   return std::ranges::find(of_items, key) != std::end(of_items);
+                               }));
     }
     if (one.text == id || !common)
         return true;
@@ -190,6 +271,10 @@ core::result<mentions_of_part> look(const project& pack, const held_game& game, 
             const bool own = !script && goes_with_it(file, one, game, item, *page);
             // (Another item that has this one's picture keeps it when this one goes.)
             if (!own && !page->tool.empty() && file == page->reads.pictures_file)
+                continue;
+            // (Nowhere else does the ship's file name a part: a bay may be called as one.)
+            if (!own && file == ship_rules_file && one.text == id &&
+                one.path != std::vector<std::string>{"hull", "plating"})
                 continue;
             const bool found = says_id(one, id);
             const bool said = !one.key && !name.empty() && has_word(one.text, name);
@@ -413,6 +498,20 @@ std::vector<std::string> price_lists(const data_edit& edit, const char* file, st
     return out;
 }
 
+/// The prices in `file` that go by the id `id`: the place of the list, and the price.
+std::vector<std::pair<std::string, json>> prices_by_id(const data_edit& edit, const char* file,
+                                                       const std::string& id) {
+    std::vector<std::pair<std::string, json>> out;
+    if (!edit.text(file))
+        return out;
+    each_place(edit.value(file, ""), "", [&](const json& held, const std::string& at) {
+        if (held.is_object() && held.contains(id) && held[id].is_number() &&
+            (at.ends_with("/sells") || at.ends_with("/buys")))
+            out.emplace_back(at, held[id]);
+    });
+    return out;
+}
+
 result add(studio_session& on, const std::string& command, const json& args) {
     const auto game = read_pack_with_parts(on);
     if (!game)
@@ -500,18 +599,10 @@ result add(studio_session& on, const std::string& command, const json& args) {
                 return std::unexpected(ok.error());
     if (like) {
         const auto& like_id = part_id(*game, *like);
-        for (const char* const file : price_files) {
-            if (!edit.text(file))
-                continue;
-            std::vector<std::pair<std::string, json>> priced;
-            each_place(edit.value(file, ""), "", [&](const json& held, const std::string& at) {
-                if (held.is_object() && held.contains(like_id) && held[like_id].is_number())
-                    priced.emplace_back(at + "/" + place_part(id), held[like_id]);
-            });
-            for (const auto& [at, price] : priced)
-                if (const auto ok = edit.set(file, at, price); !ok)
+        for (const char* const file : price_files)
+            for (const auto& [at, price] : prices_by_id(edit, file, like_id))
+                if (const auto ok = edit.set(file, at + "/" + place_part(id), price); !ok)
                     return std::unexpected(ok.error());
-        }
         if (!from_program(*game, ship_rules_file)) {
             const auto bays = edit.value(ship_rules_file, "bays");
             for (std::size_t b = 0; b < bays.size(); ++b)
@@ -550,32 +641,21 @@ result add(studio_session& on, const std::string& command, const json& args) {
 /// Takes the part out of the ship's file: out of what its sockets take, a new game's ship, the
 /// stores, and what it does there.
 core::result<void> take_from_ship(data_edit& edit, const std::string& id) {
-    struct step {
-        std::string at;
-        bool empty_socket = false, emptied = false;
-    };
-    std::vector<step> steps;
-    each_place(edit.value(ship_rules_file, ""), "", [&](const json& held, const std::string& at) {
-        if (held.is_array()) {
-            for (std::size_t i = 0; i < held.size(); ++i)
-                if (held[i] == id)
-                    steps.push_back(
-                        {at + "/" + std::to_string(i), at.starts_with("new_ship/fitted/")});
-            return;
-        }
-        // (A bonus or a jam that names it is of no use without it.)
-        if (held.contains("part") && held["part"] == id) {
-            steps.push_back({at, false, true});
-            return;
-        }
-        for (const auto& [key, value] : held.items())
-            if (key == id || (key == "mind" && value == id))
-                steps.push_back({at + "/" + place_part(key), false, true});
-    });
+    std::vector<std::pair<std::vector<std::string>, ship_place>> places;
+    for (const auto& one : values_of(edit.text(ship_rules_file).value_or(std::string())))
+        if (!one.number && one.text == id)
+            if (const auto what = place_in_ship(one); what != ship_place::none)
+                places.emplace_back(one.path, what);
     // (From the last to the first, so that the places of a list stay as they were found.)
-    for (auto one = steps.rbegin(); one != steps.rend(); ++one) {
-        const auto ok = one->empty_socket ? edit.set(ship_rules_file, one->at, nullptr)
-                                          : edit.remove(ship_rules_file, one->at, one->emptied);
+    for (auto& [path, what] : std::views::reverse(places)) {
+        if (what == ship_place::whole_entry)
+            path.pop_back();
+        std::string at;
+        for (const auto& key : path)
+            at += (at.empty() ? "" : "/") + place_part(key);
+        const auto ok = what == ship_place::socket
+                            ? edit.set(ship_rules_file, at, nullptr)
+                            : edit.remove(ship_rules_file, at, what != ship_place::listed);
         if (!ok)
             return ok;
     }
@@ -612,15 +692,8 @@ result remove(studio_session& on, const std::string& command, const json& args) 
         for (const auto& at : price_lists(edit, file, count))
             if (ok = edit.remove(file, at + "/" + place); !ok)
                 return std::unexpected(ok.error());
-        if (!edit.text(file))
-            continue;
-        std::vector<std::string> priced;
-        each_place(edit.value(file, ""), "", [&](const json& held, const std::string& at) {
-            if (held.is_object() && held.contains(id) && held[id].is_number())
-                priced.push_back(at + "/" + place_part(id));
-        });
-        for (const auto& at : priced)
-            if (ok = edit.remove(file, at); !ok)
+        for (const auto& [at, price] : prices_by_id(edit, file, id))
+            if (ok = edit.remove(file, at + "/" + place_part(id)); !ok)
                 return std::unexpected(ok.error());
     }
     if (edit.text(starting_goods_file) &&
