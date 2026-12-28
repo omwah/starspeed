@@ -41,17 +41,26 @@
       ],
       "reads": [
         "rules/items.json", "rules/ship.json", "tools/trade_pictures.json", "words/screens.json#trade/about",
-        "words/screens.json#names/items", "words/screens.json#names/about"
+        "words/screens.json#names/items/spin_coil", "words/screens.json#names/items/thrust_bell",
+        "words/screens.json#names/items/lance_emitter", "words/screens.json#names/items/lance_lens",
+        "words/screens.json#names/items/fore_screen", "words/screens.json#names/items/aft_screen",
+        "words/screens.json#names/items/cell_stack", "words/screens.json#names/items/star_compass",
+        "words/screens.json#names/items/range_eye", "words/screens.json#names/items/plating",
+        "words/screens.json#names/items/gun_mind", "words/screens.json#names/items/wing_mind",
+        "words/screens.json#names/about"
       ],
       "trade_page": {"words": "words/screens.json#trade/about", "pictures": "tools/trade_pictures.json"},
       "words": [
         ["words/screens.json#trade/about", "layouts/trade.json#words/about"],
+        ["rules/items.json#items/*/name", "layouts/trade.json#words/items"],
+        ["rules/items.json#items/*/name", "layouts/engine_room.json#keepsakes/slots/*/name"],
         ["words/screens.json#names/items/*/0", "layouts/engine_room.json#columns/*/tiers/*/one"],
         ["words/screens.json#names/items/*/1", "layouts/engine_room.json#columns/*/tiers/*/many"],
         ["words/screens.json#names/about", "layouts/engine_room.json#columns/*/about"],
         ["words/screens.json#names/about", "layouts/engine_room.json#keepsakes/slots/*/about"]
       ],
-      "hold_slots": true
+      "hold_slots": true,
+      "socket_words": true
     },
     {
       "run": "python3 tools/fight_tables.py",

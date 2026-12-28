@@ -7,6 +7,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/data_fields.h"
 #include "studio/core/held_game.h"
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
@@ -2416,12 +2417,14 @@ TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     EXPECT_EQ(page["words"]["about"][3], "Lance glass: makes the lance hit harder.");
     run(on, "save");
     expect_true_ledgers(on.pack, {"words/screens.json"});
+    // (The engine room says the name of the empty sockets too, so no tool is left to be run.)
+    const auto room = json::parse(*on.pack.read("layouts/engine_room.json").value());
+    EXPECT_EQ(room["board"][11]["empty_about"],
+              "This socket takes a lance glass. Click to fit a spare.");
+    EXPECT_FALSE(renamed.contains("run_again")) << renamed["run_again"].dump();
+    for (const auto& one : renamed["still_say"])
+        EXPECT_NE(one["file"], "layouts/engine_room.json") << one.dump();
 #ifndef _WIN32
-    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
-    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
-    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
-    EXPECT_TRUE(layouts_script(on.pack, ""));
-    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
     EXPECT_TRUE(layouts_script(on.pack, " --check"));
 #endif
     EXPECT_TRUE(
@@ -2438,6 +2441,39 @@ TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     EXPECT_EQ(run(on, "part.show", {{"part", "Lance glass"}})["part"], "lance_lens");
     EXPECT_TRUE(has(refused(on, "part.rename", {{"part", "lance_lens"}, {"name", "range eye"}}),
                     "The pack has an item called Range eye already."));
+}
+
+TEST(StudioParts, EveryItemRenamedLeavesNoToolToRun) {
+    auto on = opened("starspeed_studio_items_rename_all");
+    const auto items = json::parse(slurp(on.pack.dir() / "rules/items.json"))["items"];
+    // (First letters that ask for the other article, and small ones.)
+    int number = 0;
+    for (const char* const first : {"Un", "ob", "Mi"}) {
+        for (const auto& item : items) {
+            const auto id = item["id"].get<std::string>();
+            const json done = run(
+                on, "item.set",
+                {{"item", id},
+                 {"values", {{"name", first + std::string("it ") + std::to_string(++number)}}}});
+            EXPECT_FALSE(done.contains("run_again")) << id << ": " << done["run_again"].dump();
+        }
+        run(on, "save");
+#ifndef _WIN32
+        EXPECT_TRUE(layouts_script(on.pack, " --check")) << first;
+#endif
+    }
+}
+
+TEST(StudioParts, AnEmptySocketSaysTheNewNameWithTheArticleItNeeds) {
+    const auto named = [](const std::string& old_name, const std::string& name,
+                          const std::string& was) {
+        return studio::with_part_name("It takes " + was + ".", old_name, name);
+    };
+    EXPECT_EQ(named("Spin coil", "Eddy coil", "a spin coil"), "It takes an eddy coil.");
+    EXPECT_EQ(named("Aft screen", "Back screen", "an aft screen"), "It takes a back screen.");
+    EXPECT_EQ(named("Ebb clock", "Tide clock", "an Ebb clock"), "It takes a Tide clock.");
+    EXPECT_EQ(named("Gunner", "Aimer", "the Gunner"), "It takes the Aimer.");
+    EXPECT_EQ(named("Coil", "Bell", "a recoil or coils"), "It takes a recoil or coils.");
 }
 
 TEST(StudioParts, APartIsAddedLikeAnotherAndRemovedWithAllItHas) {

@@ -754,6 +754,11 @@ A pack whose script lists the ids of all its items, one to a line in quotes, nam
 A tool that writes `layouts/engine_room.json`, and makes the entries under `keepsakes` from the pack's list of items, says so
 with `"hold_slots": true` beside its `writes`. Only then does the studio add, change or remove those entries.
 
+Such a tool may also make what the engine room says of each empty socket (`empty_about` under `board`) with the name of the
+part the socket takes, as in "This socket takes a spin coil." It says so with `"socket_words": true`, and a renamed part is
+then renamed there. The studio writes `a` or `an` as the new name needs it, and its first letter small or large as the old
+name's was, so the tool must do the same.
+
 ### Checksums of files
 
 A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change

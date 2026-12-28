@@ -152,7 +152,7 @@ core::result<list> list_of(const project& pack) {
         if (!one.is_object() || !one.contains("run") || !one.at("run").is_string() ||
             !one.contains("writes"))
             return wrong("each tool must have \"run\", a text, and \"writes\", a list of files.");
-        maker made{one.at("run").get<std::string>(), {}, {}, {}, {}, false};
+        maker made{one.at("run").get<std::string>(), {}, {}, {}, {}, false, false};
         for (const auto& [key, value] : one.items()) {
             if (key == "run")
                 continue;
@@ -180,9 +180,15 @@ core::result<list> list_of(const project& pack) {
                 made.hold_slots = value.get<bool>();
                 continue;
             }
+            if (key == "socket_words") {
+                if (!value.is_boolean())
+                    return wrong("\"socket_words\" must be true or false.");
+                made.socket_words = value.get<bool>();
+                continue;
+            }
             if (key != "writes" && key != "reads")
                 return wrong("a tool has \"run\", \"writes\", \"reads\", \"trade_page\", "
-                             "\"words\" and \"hold_slots\", and not \"" +
+                             "\"words\", \"hold_slots\" and \"socket_words\", and not \"" +
                              key + "\".");
             if (!value.is_array() || !std::ranges::all_of(value, [](const json& v) {
                     return v.is_string() && !v.get<std::string>().empty();
@@ -255,6 +261,9 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
             if (only_copied_words_differ(one, path, before, after))
                 continue;
             if (one.hold_slots && path == engine_room_file && only_hold_slots_differ(before, after))
+                continue;
+            if (one.socket_words && path == engine_room_file &&
+                only_socket_words_differ(before, after))
                 continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "

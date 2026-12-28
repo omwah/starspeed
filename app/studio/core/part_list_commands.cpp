@@ -584,6 +584,9 @@ result change_name(data_edit& edit, const project& pack, const held_game& game, 
             !ok)
             return std::unexpected(ok.error());
     }
+    if (!was.name.empty())
+        if (const auto ok = change_socket_words(edit, pack, game, was.name, name); !ok)
+            return std::unexpected(ok.error());
     auto words = found->prose;
     words.insert(words.end(), found->made.begin(), found->made.end());
     std::ranges::copy_if(found->own, std::back_inserter(words), [](const mention& one) {

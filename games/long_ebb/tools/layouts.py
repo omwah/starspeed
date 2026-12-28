@@ -197,13 +197,16 @@ def trade():
 
 
 def takes_words(item):
-    """What the tip says of an empty socket for this part."""
+    """What the tip says of an empty socket for this part. (starspeed-studio puts a part's new name here in the
+    same way: the article fits it, and its first letter is as small or large as the old one's was.)"""
     name = {i["id"]: i["name"] for i in ITEMS}[item]
-    if item not in ("gun_mind", "wing_mind"):  # (the minds' names are names: the others are things)
-        name = ("an " if name[0] in "AEIOU" else "a ") + name[0].lower() + name[1:]
+    article = "an " if name[0] in "AEIOUaeiou" else "a "
+    if item in ("gun_mind", "wing_mind"):  # (the minds' names are names: the others are things)
+        name = "the " + name[0].upper() + name[1:]
+    elif item == "star_compass":  # (named after the Ebb)
+        name = article + name[0].upper() + name[1:]
     else:
-        name = "the " + name
-    name = name.replace("ebb clock", "Ebb clock")
+        name = article + name[0].lower() + name[1:]
     return "This socket takes %s. Click to fit a spare." % name
 
 
