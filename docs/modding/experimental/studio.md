@@ -69,6 +69,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
+| `words.find`, `words.set` | the [words the player reads](#the-words-the-player-reads), all in one list |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
 | `scene.video` | a [video](scenes-3d.md#making-a-video-of-a-scene) of a 3D scene with its sound: `scene=`, `out=`, `size=`, `fps=`, `args=`, `answers=` (needs FFmpeg) |
 | `scene.video_start`, `scene.video_status`, `scene.video_stop` | the same video started and left to be made, in a studio that stays open (`agent`, `session`): `start` takes what `scene.video` takes and answers with a `job` number; `status job=` says `making`, `done`, `failed` or `stopped`; `stop job=` gives it up. The videos end with the studio |
@@ -124,7 +125,10 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 - A change after which saved games would no longer load is refused, unless it is given `breaks_saves=true`. So is one
   that takes away a checkpoint, or what lets earlier games be read (`added_later` and `formerly` of an item,
   `refit_saved_ships`).
-- A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)).
+- A file that a tool of the pack writes is only read ([the list of such files](#files-that-a-tool-writes)), but for
+  words the tool copies as they are, which change with the words it reads.
+- In the pack's other files with words for the player, as `menus.json`, `sequences/`, `pilot.json` and `layouts/`, only
+  those words are changed.
 - A file something else changed since it was read is not written over.
 - The undo history is kept outside the pack: in `starspeed-studio` in the user's state folder
   (`XDG_STATE_HOME`, `~/.local/state`, `%LOCALAPPDATA%`), or `STARSPEED_STUDIO_STATE`, or `--history`.
@@ -496,6 +500,69 @@ Ctrl+C ends the game and deletes the copy. The copy is made in the system's temp
 `TMP`) names and which must not be inside the pack. In a studio that stays open it answers at once, one fight can be
 open at a time, and closing the studio ends the game.
 
+## The words the player reads
+
+| Command | What it does |
+|---|---|
+| `words.find` | the words the player reads, from every file of the pack |
+| `words.set place= text=` | changes words, at every place that keeps a copy of them |
+
+```
+starspeed-studio my-pack words.find text="fleet has gone"
+starspeed-studio my-pack words.find too_long=true
+starspeed-studio my-pack words.set place=content/fight_words.json#fleet_gone text="The fleet turns for home."
+```
+
+`words.find` looks for `text` in the words, in where they are shown and in their places; capital letters do not count.
+`place=content/fight_words.json` keeps to one file. It lists 100 unless `most=` says more. Each row has:
+
+- `place`: the file, `#` and the place in it. `words.set` takes it.
+- `shows`: where the game shows the words, as "Said in the cockpit when a fleet has gone."
+- `fits` and `room`: whether they fit there, and about how many letters there is room for. What the game fills in counts
+  as its longest name or as two figures. `fits` is `null` where the studio does not know the room. What is said in a
+  conversation always fits, and `room` says how many captions it makes. `too_long=true` lists only what does not fit.
+- `copies`: the other places that have the same words, by hand or written by a tool. They change together.
+  `copies_differ=true` lists only words whose copies do not say the same.
+- `also_at`: other places that say the same and are not known to be copies. They do not change.
+- `days`: the days they say, also in words ("day thirty"). A day in a sentence that names a star system is compared with
+  that system's own values that are days, those whose names end in `_on` or have `day` in them. `wrong_days=true` lists
+  only words that say another day than the system has. `system.set` names such words too, when it changes the day.
+- `can_change` and `why`: words in a script a person wrote, words that a tool makes, and the names in a room that
+  something else makes are only listed.
+
+`words.set` takes one line of English letters, digits and signs. What the game fills in, as `%d` or `{pilot}`, must stay.
+Words that do not fit are taken, and the answer says so. The name of a star system or a part is changed by
+`system.rename` or `part.rename`, which it runs. Undo takes all the places back at once.
+
+### Words a pack has twice
+
+A pack that keeps the same words in two files says so in `tools/made_files.json`, beside `tools`:
+
+```json
+"same_words": [
+  ["words/screens.json#fight/*", "content/fight_words.json#*"],
+  ["rules/items.json#items/*/name", "words/screens.json#names/items/*/0"]
+]
+```
+
+Each pair is two places. All the words at the place or below it are meant. A `*` stands for any part, and for the same one in
+both: a key, or the id or the number of a thing in a list. Any command that changes one of the two changes the other,
+where they said the same.
+
+A tool that copies words as they are says from where and to where, as `words` in its own entry:
+
+```json
+"words": [["words/screens.json#log", "log_words.lua"]]
+```
+
+A script has no places, so all its texts in quotes are meant. The words are matched by what they say. Where a text is
+not there as often as where it is read, the studio leaves it, and the answer names the tool to run again. `reads` may
+name a place too, as `words/screens.json#log`, so that the tool is named only after a change there.
+
+Where the studio does not know how much room words have, the pack can say it: `"word_rooms": [{"words":
+"words/screens.json#log", "font": "body", "size": 0, "width": 560, "lines": 1}]`. `font` is the name of one of the pack's
+fonts and `size` its number in that file, `width` is in the units of the page, and `lines` may be left out.
+
 ## Any value of a data file
 
 The data files are `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`,
@@ -542,7 +609,7 @@ A pack whose script lists the ids of all its items, one to a line in quotes, nam
 
 A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change
 to the pack's data brings the checksums of the changed files up to date there, and the answer says so. One that was wrong
-before the change is left as it is, and the answer names it. Changes to rooms, conversations and sounds do not do this.
+before the change is left as it is, and the answer names it. Changes to rooms and sounds, and those of the `talk.` commands, do not do this.
 
 A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
 
@@ -832,10 +899,11 @@ starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
 starspeed-studio [options] my-pack window system=NAME
 starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 starspeed-studio [options] my-pack window part=NAME
+starspeed-studio [options] my-pack window words=all|WORDS TO LOOK FOR|FILE#PLACE
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships and parts, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships, parts and words, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
@@ -996,6 +1064,18 @@ Choose one in the list or with the up and down arrow keys.
 - **See what mentions it**, at the end of the inspector, lists every place in the pack that mentions the part, and has the
   button that removes it.
 
+**Words** (at the top) has [every word the player reads](#the-words-the-player-reads) in one list.
+
+- Type above the list to look for words, for where they are shown or for a file. Beside it, choose to see only those that
+  do not fit, those that say a day, those whose day is wrong or those whose copies differ. The files at the left each list
+  their own.
+- Choose a row, also with the up and down arrow keys. The inspector has where the game shows the words, the place in the
+  pack, their copies, the days they say, and the places that say the same and do not change with them; click one of
+  these to go there.
+- Type in the field and press Enter. A click elsewhere takes what was typed too. **What changed**, below, tells every
+  place that has the new words.
+- Grey rows are only read. The inspector says why, and where to change them.
+
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
@@ -1021,8 +1101,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `select=body:ID` or `select=clip:NUMBER`, `width=N`, `height=N`, `scale=N`, `language=CODE`), with
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
 `encounter=NAME [select=ship:N]` the Encounter workspace, with
-`system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace, and
-with `part=NAME` the Parts workspace.
+`system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace,
+with `part=NAME` the Parts workspace, and with `words=all`, words to look for or a place the Words workspace.
 
 ### Words
 

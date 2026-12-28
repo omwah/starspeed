@@ -38,8 +38,10 @@ public:
         const auto found = files_.find(path);
         if (found == files_.end())
             return core::fail(core::errc::not_found, "there is no " + path);
-        if (const auto given = with_.find(found->second); given != with_.end())
+        if (const auto given = with_.find(found->second); given != with_.end()) {
+            texts_->emplace(found->second, given->second);
             return vfs::bytes(given->second.begin(), given->second.end());
+        }
         const auto text = pack_.read(found->second);
         if (!text)
             return std::unexpected(text.error());

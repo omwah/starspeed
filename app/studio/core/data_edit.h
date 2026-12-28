@@ -5,6 +5,7 @@
 
 #include "studio/core/command_table.h"
 #include "studio/core/held_game.h"
+#include "studio/core/word_links.h"
 
 #include <functional>
 #include <map>
@@ -43,6 +44,10 @@ public:
     void put(const std::string& file, std::string text, const std::string& at,
              nlohmann::ordered_json was, nlohmann::ordered_json now);
 
+    /// Whether the change makes another text of one of the file's that was `words` (the start of
+    /// it, where it is long: `shortened`).
+    bool changed_text(const std::string& file, const std::string& words) const;
+
     /// Adds a sentence to the answer (once).
     void say(const std::string& sentence);
 
@@ -65,10 +70,22 @@ private:
     std::map<std::string, std::string> texts_;        ///< the files changed, as they are to be
     std::vector<change> changes_;
     std::vector<std::string> says_;
+    std::vector<word_link> links_;
 
     void note(const std::string& file, const std::string& at, nlohmann::ordered_json was,
               nlohmann::ordered_json now);
     void say_who_gets_it(const held_game& before);
+    /// Makes a change of words at the other places that have the same words (word_links.h), and
+    /// keeps the links as they were before it.
+    core::result<void> carry_words(const std::vector<maker>& makers);
+    /// What the file held before the change, but for the words that a tool copies there from words
+    /// the change has made the same.
+    std::string but_for_copies(const std::string& file, const std::string& was) const;
+    /// The tools that read what the change changes, but for those whose files have the change
+    /// already.
+    std::vector<std::string> tools_to_run(const std::vector<maker>& makers) const;
+    /// The text at a place as the change leaves it.
+    std::optional<std::string> now_at(const word_at& place) const;
     /// Brings the checksums that the pack's ledgers have of the changed files up to date.
     core::result<void> bring_ledgers_up_to_date();
 };

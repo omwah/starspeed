@@ -8,6 +8,8 @@
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
 #include "studio/core/data_edit.h"
+#include "studio/core/file_words.h"
+#include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/system_file.h"
@@ -323,6 +325,17 @@ result set(studio_session& on, const std::string& command, const json& args) {
     return edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
         for (const auto& line : journeys_changed(game, after))
             to.say(line);
+        // (Any words of the pack that say a day the system no longer has.)
+        if (const auto were = words_of(on.pack, game), are = words_of(on.pack, after);
+            were && are) {
+            const auto before = days_wrong(*were, system.name);
+            // (The line on its own page is told of with its other numbers.)
+            const auto own = "\"" + shortened(page_line(after, place.index)) + "\"";
+            for (const auto& line : days_wrong(*are, system.name))
+                if (std::ranges::find(before, line) == before.end() &&
+                    line.find(own) == std::string::npos)
+                    to.say(line);
+        }
         const int holder = place.in(after).species;
         if (holder != system.species && holder > 1 &&
             !after.data().prices.contains(after.species_name(holder)))

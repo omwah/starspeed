@@ -538,6 +538,12 @@ result rename(studio_session& on, const std::string& command, const json& args) 
         to.say("Games already begun show the new name too. The pack's files and scripts still find "
                "the part as " +
                was.id + ", so nothing else in them has to change.");
+        // (The other places of the same words have the new name by now.)
+        json left = json::array();
+        std::ranges::copy_if(still, std::back_inserter(left), [&](const json& row) {
+            return !to.changed_text(row["file"].get<std::string>(), row["text"].get<std::string>());
+        });
+        still = std::move(left);
         if (!still.empty())
             to.say("Some words still have the old name. They are listed with this answer and were "
                    "not changed.");

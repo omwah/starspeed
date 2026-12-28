@@ -97,6 +97,12 @@ struct edited {
 /// What the state says. `everywhere` states that share the node change with it.
 core::result<edited> set_words(const conversation& talk, const std::string& state,
                                const std::string& text);
+/// The words file `words` with `text` as what the node `node` says, broken into lines as it was.
+core::result<std::string> with_said(const std::string& words, std::size_t node,
+                                    const std::string& text);
+/// The words file `words` with `text` as its reply `label`, where the nodes name it too.
+core::result<std::string> with_reply(const std::string& words, std::size_t label,
+                                     const std::string& text);
 /// Changes the answer `answer` of the state: keys `text`, `target`, `actions`, `effects`, `when`
 /// (a null takes one away).
 core::result<edited> set_answer(const conversation& talk, const std::string& state,

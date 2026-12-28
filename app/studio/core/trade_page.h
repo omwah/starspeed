@@ -39,6 +39,14 @@ std::optional<std::string> trade_source_fault(const std::vector<maker>& makers,
                                               const std::string& file, std::string_view before,
                                               std::string_view after);
 
+/// The room the pack's trading page has for a line about an item or for its name; none where the
+/// pack has no page of its own.
+struct line_room {
+    std::string font;
+    int size = 0, width = 0;
+};
+std::optional<line_room> trade_line_room(const held_game& game);
+
 /// The item files or the player call `name` (capital letters do not count); an error that names
 /// those there are.
 core::result<int> item_called(const held_game& game, const std::string& name);

@@ -34,7 +34,8 @@ struct held_game {
     std::map<int, content::cluster> clusters;
     /// The files the game asked for while it was read, as paths in small letters.
     std::set<std::string> asked;
-    /// The text of each of the pack's files as it was read, by its path.
+    /// The text of each of the pack's files as it was read, by its path: of one read with another
+    /// text in its place, that text.
     std::shared_ptr<std::map<std::string, std::string>> texts;
 
     const games::hooks::game_data& data() const { return host->data(); }

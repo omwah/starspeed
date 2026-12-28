@@ -9,6 +9,7 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/supply/ports_json.h"
 #include "studio/core/data_edit.h"
+#include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_mentions.h"
@@ -470,6 +471,10 @@ result rename(studio_session& on, const std::string& command, const json& args) 
         if (now.name != now.key())
             to.say("The pack's files and scripts still find the system as " + now.key() +
                    ", so nothing else in them has to change.");
+        // (The other places of the same words have the new name by now.)
+        std::erase_if(prose, [&](const system_mention& one) {
+            return to.changed_text(one.file, shortened(one.text));
+        });
         if (!prose.empty())
             to.say(
                 "Some words still have the old name. They are listed with this answer and were not "

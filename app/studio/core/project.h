@@ -7,6 +7,9 @@
 //     `words/*.json`), encounters (`encounters/*.json`), systems' layouts (`bodies/*.json`), data
 //     files (`is_data_file` of held_game.h), scripts, and what the trading page has for each item
 //     with the files its tool reads that from (trade_page.h), are ever written;
+//   - in the pack's other files that have words for the player (word_places.h), as `menus.json` and
+//     `layouts/`, nothing but those words is changed, and in a file of a tool's nothing but the
+//     words it copies there (word_links.h);
 //   - no data file is made but the two of lighting (looks.h);
 //   - a data file is changed only if the game, read whole with the change, takes it;
 //   - a file, or a part of one, that a tool of the pack's writes (made_files.h) is only read;

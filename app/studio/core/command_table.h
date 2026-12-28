@@ -79,6 +79,9 @@ void add_behaviour_commands(std::vector<command>& all);
 /// Adds the commands that compare the ships and try a fight (ship_tool_commands.cpp).
 void add_ship_tool_commands(std::vector<command>& all);
 
+/// Adds the commands of the words the player reads (word_commands.cpp).
+void add_word_commands(std::vector<command>& all);
+
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
 

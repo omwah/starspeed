@@ -8,7 +8,8 @@ add_library(starspeed_studio_core STATIC
     core/encounter_commands.cpp core/body_commands.cpp
     core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
-    core/system_mentions.cpp core/file_words.cpp core/price_commands.cpp core/people_commands.cpp
+    core/system_mentions.cpp core/file_words.cpp core/word_links.cpp core/word_places.cpp core/game_words.cpp core/word_commands.cpp
+    core/price_commands.cpp core/people_commands.cpp
     core/fight_values.cpp core/value_units.cpp core/ship_commands.cpp core/fleet_commands.cpp
     core/part_facts.cpp core/part_commands.cpp core/part_list_commands.cpp core/trade_page.cpp core/pack_lists.cpp
     core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp

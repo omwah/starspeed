@@ -830,16 +830,17 @@ TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
 
 TEST(StudioSystems, ARenamedOneIsStillFoundByWhatItWasCalled) {
     auto on = opened("starspeed_studio_systems_rename");
-    const std::string cluster = "clusters/1.json";
-    EXPECT_EQ(
-        there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}}, {cluster}),
-        1);
+    // (The pack keeps the systems' names a second time, which changes along.)
+    const std::string cluster = "clusters/1.json", copy = "words/screens.json";
+    EXPECT_EQ(there_and_back(on, "system.rename", {{"system", "Harbour"}, {"name", "Haven"}},
+                             {cluster, copy}),
+              2);
     const json answer = run(on, "system.rename", {{"system", "harbour"}, {"name", "Haven"}});
-    EXPECT_EQ(answer["changed"], json({cluster}));
+    EXPECT_EQ(changed_data(answer), json({cluster, copy}));
     EXPECT_TRUE(says(answer, "Games already begun keep the name Harbour."));
     EXPECT_FALSE(answer["still_say"].empty());
     // (The words that say the old name still count as saying the system.)
-    EXPECT_EQ(run(on, "system.mentions", {{"system", "Haven"}})["said_in_words"].size() + 1,
+    EXPECT_EQ(run(on, "system.mentions", {{"system", "Haven"}})["said_in_words"].size(),
               answer["still_say"].size());
     const json first = run(on, "system.list")["systems"][0];
     EXPECT_EQ(first["system"], "Haven");
@@ -2206,8 +2207,8 @@ bool layouts_script(const studio::project& pack, const std::string& arguments) {
 TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     auto on = opened("starspeed_studio_parts_rename");
     const json renamed = run(on, "part.rename", {{"part", "lance_lens"}, {"name", "Lance glass"}});
-    EXPECT_EQ(changed_data(renamed),
-              json::array({"layouts/trade.json", "rules/items.json", "words/screens.json"}));
+    EXPECT_EQ(changed_data(renamed), json::array({"layouts/engine_room.json", "layouts/trade.json",
+                                                  "rules/items.json", "words/screens.json"}));
     EXPECT_TRUE(says(renamed, "still find the part as lance_lens"));
     EXPECT_TRUE(says(renamed, "The word for several of them is still Lance lenses."));
     bool about = false;

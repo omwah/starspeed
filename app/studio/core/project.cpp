@@ -2,6 +2,8 @@
 
 #include "core/sha256.h"
 #include "core/utf8.h"
+#include "games/common/sequence/menus.h"
+#include "games/common/sequence/sequence.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/body_layout_json.h"
@@ -16,6 +18,8 @@
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
+#include "studio/core/word_links.h"
+#include "studio/core/word_places.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -151,6 +155,37 @@ bool takes_over(std::string_view after) {
     return set && set->is_object() && set->contains("improved_from") && !set->contains("made_by");
 }
 
+/// Why the game would not read the text of one of the files that only their words are changed in
+/// and that no other reader judges; nothing where it would.
+std::optional<std::string> unreadable_words(const std::string& path, const std::string& text) {
+    if (path == "menus.json") {
+        if (const auto read = games::sequence::read_menus(text, path); !read)
+            return read.error().message;
+    } else if (path.starts_with("sequences/")) {
+        if (const auto read = games::sequence::read_sequence(text, path); !read)
+            return read.error().message;
+    } else if (is_encounter_file(path)) {
+        const auto name = path.substr(11, path.size() - 16);
+        if (const auto read = games::supply::read_place_encounter(text, name, path); !read)
+            return read.error().message;
+    }
+    return std::nullopt;
+}
+
+/// Whether the change is only of words for the player: of a file that a person wrote, or of the
+/// copies that a tool of the pack's makes in a file of its own.
+bool changes_words_alone(const file_change& change, const std::vector<maker>& makers) {
+    if (!change.before || is_set_file(change.path))
+        return false;
+    if (is_encounter_file(change.path) &&
+        owner_of_encounter(*change.before) == script_owner::studio)
+        return false; // (its checksum changes too)
+    return only_words_differ(change.path, *change.before, *change.after) ||
+           std::ranges::any_of(makers, [&](const maker& one) {
+               return only_copied_words_differ(one, change.path, *change.before, *change.after);
+           });
+}
+
 /// Whether the studio may make `change` (see project.h).
 core::result<void> judge(const file_change& change, const std::vector<maker>& makers,
                          const std::string& item_list) {
@@ -171,6 +206,11 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     if (!item_list.empty() && path == item_list) {
         if (!change.before || !only_ids_differ(*change.before, *change.after))
             return refuse("the studio changes only the lines of the items' ids in it");
+        return {};
+    }
+    if (changes_words_alone(change, makers)) {
+        if (const auto why = unreadable_words(path, *change.after))
+            return refuse("the game would not read it (" + *why + ")");
         return {};
     }
     if (path == trade_page_file) {
@@ -550,13 +590,13 @@ std::vector<std::string> project::files() const {
 
 namespace {
 
-/// Whether the change of a pack's data files and trading page leaves a game the program reads: the
+/// Whether the change of a pack's data files and layouts leaves a game the program reads: the
 /// game's own readers judge the pack as a whole, since the files name what is in each other.
 core::result<void> judge_data(const project& pack, const step& change) {
     std::map<std::string, std::string> after;
     std::string named;
     for (const auto& file : change.changes)
-        if ((is_data_file(file.path) || file.path == trade_page_file) && file.after) {
+        if ((is_data_file(file.path) || file.path.starts_with("layouts/")) && file.after) {
             after.emplace(file.path, *file.after);
             named += (named.empty() ? "" : ", ") + file.path;
         }

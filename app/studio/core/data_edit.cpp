@@ -2,12 +2,14 @@
 
 #include "core/bytes.h"
 #include "core/sha256.h"
+#include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/pack_lists.h"
 
 #include <algorithm>
 #include <cctype>
+#include <set>
 
 namespace starspeed::studio {
 
@@ -164,6 +166,117 @@ void data_edit::put(const std::string& file, std::string text, const std::string
     note(file, at, std::move(was), std::move(now));
 }
 
+std::optional<std::string> data_edit::now_at(const word_at& place) const {
+    const auto now = text(place.file);
+    return now ? text_at(place.file, *now, place.at) : std::nullopt;
+}
+
+bool data_edit::changed_text(const std::string& file, const std::string& words) const {
+    return std::ranges::any_of(changes_, [&](const change& one) {
+        return one.file == file && one.was.is_string() && one.was != one.now &&
+               shortened(one.was.get<std::string>()) == words;
+    });
+}
+
+core::result<void> data_edit::carry_words(const std::vector<maker>& makers) {
+    const auto same = same_words_of(on_.pack);
+    if (!same)
+        return std::unexpected(same.error());
+    if (same->empty() &&
+        std::ranges::all_of(makers, [](const maker& one) { return one.words.empty(); }))
+        return {};
+    links_ = links_of(makers, *same, [&](const std::string& file) -> const std::string* {
+        // (As the files were before the change.)
+        if (!read_.contains(file) && !text(file))
+            return nullptr;
+        const auto found = read_.find(file);
+        return found == read_.end() ? nullptr : &found->second;
+    });
+    struct moved {
+        word_at place;
+        std::string was, now;
+    };
+    std::vector<moved> queue;
+    std::set<word_at> done;
+    for (const auto& [file, now] : texts_)
+        if (const auto read = read_.find(file); read != read_.end() && file.ends_with(".json"))
+            for (const auto& one : differences(read->second, now))
+                if (one.words) {
+                    queue.push_back({{file, one.at}, one.was, one.now});
+                    done.insert(queue.back().place);
+                }
+    for (std::size_t i = 0; i < queue.size(); ++i) {
+        const auto from = queue[i];
+        for (const auto& link : links_) {
+            const auto* const other = link.from == from.place ? &link.to
+                                      : link.to == from.place ? &link.from
+                                                              : nullptr;
+            if (!other || done.contains(*other))
+                continue;
+            // (One that says something else, or has been moved, is left.)
+            if (now_at(*other) != from.was)
+                continue;
+            const auto held = text(other->file);
+            if (!held)
+                return std::unexpected(held.error());
+            auto made = with_text_at(other->file, *held, other->at, from.now);
+            if (!made)
+                return core::fail(made.error().code,
+                                  other->file + ": " + made.error().message + ".");
+            texts_[other->file] = std::move(*made);
+            note(other->file, other->at, from.was, from.now);
+            done.insert(*other);
+            queue.push_back({*other, from.was, from.now});
+        }
+    }
+    return {};
+}
+
+std::string data_edit::but_for_copies(const std::string& file, const std::string& was) const {
+    std::string out = was;
+    for (const auto& link : links_) {
+        if (link.tool.empty() || link.to.file != file)
+            continue;
+        const auto now = now_at(link.to);
+        if (!now || now != now_at(link.from) || text_at(file, out, link.to.at) == now)
+            continue;
+        if (auto made = with_text_at(file, out, link.to.at, *now))
+            out = std::move(*made);
+    }
+    return out;
+}
+
+std::vector<std::string> data_edit::tools_to_run(const std::vector<maker>& makers) const {
+    std::vector<std::string> out;
+    for (const auto& tool : makers) {
+        const auto has_it = [&](const std::string& file, const difference& one) {
+            bool copied = false;
+            for (const auto& link : links_)
+                if (one.words && link.tool == tool.run && link.from == word_at{file, one.at}) {
+                    if (now_at(link.to) != one.now)
+                        return false;
+                    copied = true;
+                }
+            return copied;
+        };
+        const bool run = std::ranges::any_of(texts_, [&](const auto& each) {
+            const auto& [file, now] = each;
+            const auto read = read_.find(file);
+            const auto changed =
+                differences(read == read_.end() ? std::string("null") : read->second, now);
+            return std::ranges::any_of(tool.reads, [&](const std::string& pattern) {
+                return names_path(parts_of_place(pattern).first, file) &&
+                       std::ranges::any_of(changed, [&](const difference& one) {
+                           return touches(pattern, file, one.at) && !has_it(file, one);
+                       });
+            });
+        });
+        if (run && std::ranges::find(out, tool.run) == out.end())
+            out.push_back(tool.run);
+    }
+    return out;
+}
+
 core::result<void> data_edit::bring_ledgers_up_to_date() {
     const auto sum = [](const std::string& text) {
         return core::sha256_hex(
@@ -290,6 +403,8 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     const auto makers = makers_of(on_.pack);
     if (!makers)
         return std::unexpected(makers.error());
+    if (const auto ok = carry_words(*makers); !ok)
+        return std::unexpected(ok.error());
     if (const auto ok = bring_ledgers_up_to_date(); !ok)
         return std::unexpected(ok.error());
     for (const auto& [file, now] : texts_) {
@@ -300,7 +415,7 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         if (const auto seen = before.texts->find(file);
             seen != before.texts->end() && seen->second != was)
             return refuse(file + " was changed by something else while the command ran.");
-        if (const auto why = written_by_a_tool(*makers, file, was, now))
+        if (const auto why = written_by_a_tool(*makers, file, but_for_copies(file, was), now))
             return refuse("of " + file + ": " + *why + ".");
     }
     const auto after = read_held_game(on_.pack, texts_);
@@ -328,14 +443,9 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     for (const auto& one : changes_)
         out["changes"].push_back(
             {{"file", one.file}, {"at", one.at}, {"was", one.was}, {"now", one.now}});
-    std::vector<std::string> run;
-    for (const auto& [file, now] : texts_) {
+    for (const auto& [file, now] : texts_)
         out["changed"].push_back(file);
-        for (const auto& tool : tools_to_run(*makers, file))
-            if (std::ranges::find(run, tool) == run.end())
-                run.push_back(tool);
-    }
-    if (!run.empty()) {
+    if (const auto run = tools_to_run(*makers); !run.empty()) {
         out["run_again"] = run;
         say("Files made from what changed may now be out of date. Run the tools listed "
             "with this answer again, in the pack's folder.");
