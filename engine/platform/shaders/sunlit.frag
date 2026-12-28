@@ -3,7 +3,8 @@
 // The mesh painter's fragment shader for a face lit by a sun: as mesh.frag, with the light amount
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
-// read. Lamps add their light to the sun's, on the side of a face turned to them and up to their
+// read. Where the pass asks for it a weak light from the eye keeps the form of what is in shade.
+// Lamps add their light to the sun's, on the side of a face turned to them and up to their
 // reach, with a faint tint of their colour; the strongest cones throw shadows of their own. Last, a
 // face that shines catches the sun and the lamps in hard glints of two steps: towards the light's
 // colour, or, on a colour run, towards the run's last entry, so that no colour comes in that the
@@ -42,7 +43,8 @@ layout(set = 3, binding = 0) uniform paint {
     vec4 lamp_colour[8]; // rgb; w: the strength
     vec4 lamp_facing[8]; // xyz: the way a cone points; w: the cosine of its half angle, -2: none
     vec4 eye;     // xyz: the eye in model space; w: how much the face shines (0: dull)
-    vec4 light_way; // xyz: the way to the sun in model space
+    vec4 light_way; // xyz: the way to the sun in model space; w: what a weak light from the eye
+                    // adds in shade (0: there is none)
     vec4 glints;  // x: how strong the sun's glints are, y: the lamps'
     vec4 thrown;  // x, y: which lamp of the body throws the shadows of each lamp map (-1: none);
                   // z, w: how dark they are (1: whole)
@@ -154,6 +156,10 @@ void main() {
     float sun = max(towards, 0.0) * lit * share;
     vec3 n = normalize(at_normal);
     vec3 to_eye = eye.w > 0.0 ? normalize(eye.xyz - at_point) : vec3(0.0);
+    // (The light from the eye and the sun's do not add up: the stronger is taken.)
+    float seen = light_way.w > 0.0
+                     ? light_way.w * max(dot(n, normalize(eye.xyz - at_point)), 0.0)
+                     : 0.0;
     vec3 glow, caught;
     float lamp = lamplight(n, to_eye, glow, caught);
     if (eye.w > 0.0) {
@@ -164,7 +170,7 @@ void main() {
     }
     if (steps > 0) {
         int at = 0;
-        float t = max(sun * turned, fill);
+        float t = max(sun * turned, max(fill, seen));
         if (steps > 1 && t > 0.0)
             at = 1 + min(steps - 2, int(floor(t * float(steps - 1))));
         // The sun takes the run's steps. A lamp moves evenly from that step towards the brighter
@@ -196,7 +202,7 @@ void main() {
 #else
     vec4 c = texture(picture, uv) * colour;
 #endif
-    vec3 shown = min(c.rgb * (vec3(min(ambient + diffuse * sun, 1.0)) + glow) + glow * 0.06,
+    vec3 shown = min(c.rgb * (vec3(min(ambient + max(diffuse * sun, seen), 1.0)) + glow) + glow * 0.06,
                      vec3(1.0));
     colour_out = vec4(shown + caught * (vec3(1.0) - shown), c.a);
 }

@@ -8,6 +8,7 @@
     "properties": {
         "sun": {"description": "The light of the sun, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "shade": {"description": "How dark it is where the sun does not reach, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
+        "flight_shade": {"description": "How dark it is in flight where the sun does not reach, per cent. The usual look is lighter than a 3D scene's, so that a ship in shade is easy to see.", "type": "integer", "minimum": 0, "maximum": 200},
         "lamps": {"description": "The light of lamps, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "shine": {"description": "How much smooth surfaces catch the light, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "particles": {"description": "How many particles there are, per cent.", "type": "integer", "minimum": 0, "maximum": 200},

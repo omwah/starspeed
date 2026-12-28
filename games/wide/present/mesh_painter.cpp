@@ -2222,6 +2222,7 @@ private:
         pass->turned = sun.turned;
         pass->soft = sun.soft;
         pass->fill = sun.fill;
+        pass->from_eye = sun.from_eye;
         // (The sun glints as strongly as it shines.)
         pass->sun_glint = view_.shine * sun.turned;
         pass->lamp_glint = view_.shine;
@@ -2398,11 +2399,11 @@ private:
             // (A lamp is never shaded, nor a sun.)
             if (sun_body && !part.lamp && !(part.gives_light && d.laid.any())) {
                 sample.in_sun.emplace_back(sample.draws.size(), *sun_body);
-                if (part.shine > 0 && view_.shine > 0) {
+                if (part.shine > 0 && view_.shine > 0)
                     d.shine = std::min(part.shine, 1.0f);
+                if (d.shine > 0 || (view_.sun && view_.sun->from_eye > 0))
                     for (std::size_t c = 0; c < 3; ++c)
                         d.eye[c] = static_cast<float>(place.eye[c]);
-                }
             }
             sample.draws.push_back(d);
         }

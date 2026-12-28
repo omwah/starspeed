@@ -91,6 +91,11 @@ std::optional<content::image> outside_view(combat::wide_fight& fight, const outs
     view.layout = &layout;
     view.presentation = assets.presentation;
     view.bursts = nullptr;
+    flight_lights lights;
+    lights.set_source(assets.lights);
+    view.sunlit = [&lights, &fight](const seen_wide& item) { return lights.reaching(fight, item); };
+    const placed_bodies placed{view.scenery_bodies, view.scenery_sky, view.scenery_index,
+                               view.sky_index};
     cockpit_compositor under(layout, true);
     under.clear();
     const auto painter = present::make_painter(assets.presentation, *assets.trig);
@@ -129,7 +134,12 @@ std::optional<content::image> outside_view(combat::wide_fight& fight, const outs
     target.width = place.width, target.height = place.height;
     target.per_unit = 1;
     target.layer = &meshes;
-    drawn.draw_objects(fight, 0, view3d, target, {seen.seen, {}, nullptr, false}, window, 0, false);
+    wide_view_painter::body_drawn beads;
+    if (lights.light(view3d, fight, placed, seen.seen, {}))
+        beads = [&lights](const seen_wide& item, const present::draw_object& body,
+                          present::model_painter& with) { lights.draw_beads(item, body, with); };
+    drawn.draw_objects(fight, 0, view3d, target, {seen.seen, {}, nullptr, false}, window, 0, false,
+                       beads ? &beads : nullptr);
 
     // The stars in the flight's colours on black, and the meshes over them.
     auto colours = assets.colours;

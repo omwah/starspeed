@@ -8,6 +8,7 @@
 #include "content/content.h"
 #include "games/common/present/presentation.h"
 #include "games/wide/combat/wide_fight.h"
+#include "games/wide/screens/view_lights.h"
 #include "games/wide/screens/wide_view_painter.h"
 
 #include <array>
@@ -34,6 +35,8 @@ struct outside_assets {
     content::palette
         colours{}; ///< the flight's (the stars' own, where the layout gives them, over)
     tipped_ships tipped{};
+    /// The lighting it is drawn by, as the flight's is (none of it given: it is not lit).
+    flight_lights::source lights;
 };
 
 /// What the place is on: a body of the world, which is left out of the picture (with the player's

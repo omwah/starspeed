@@ -244,8 +244,11 @@ void app::strengths_inspector() {
         lights_.whole_pack = true;
     const json strengths = lights_.told.value("strengths", json::object());
     std::optional<std::pair<std::string, json>> change;
-    for (const char* key : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"}) {
-        if (!strengths.contains(key))
+    for (const char* key :
+         {"sun", "shade", "flight_shade", "lamps", "shine", "particles", "shadow_edge"}) {
+        // (The flight's shade is the pack's alone.)
+        if (!strengths.contains(key) ||
+            (!lights_.whole_pack && key == std::string_view("flight_shade")))
             continue;
         const json& one = strengths[key];
         if (!one["value"].is_number() || !one["of_pack"].is_number())

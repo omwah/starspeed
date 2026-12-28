@@ -6,7 +6,7 @@ Experimental. A pack asks for lighting with one file, `content/lighting.json`, a
 
 ## What is lit
 
-In a [3D scene](scenes-3d.md), drawn by a graphics card:
+In a [3D scene](scenes-3d.md) and in [flight](#flight), drawn by a graphics card:
 
 - **One sun.** The ships and the star system's second body (a station or a hull docked at) are lit from the way to the
   sun the system shows, and throw shadows on each other and on themselves. Where the system shows no sun, `sun_from`
@@ -14,8 +14,7 @@ In a [3D scene](scenes-3d.md), drawn by a graphics card:
 - **Worlds and suns keep their own light** and throw no shadow. A ship behind a world is in its shade.
 - **Lamps are never shaded.** A face of a [colour run](ship-content.md) in shadow takes one of its darkest colours (see Shade).
 
-Without a graphics card the sun lights nothing and no shadows are thrown (see Lamps for their beads). The flying
-views are not lit by it.
+Without a graphics card the sun lights nothing and no shadows are thrown (see Lamps for their beads).
 
 A model that stands for a world or a sun in a scene (a far-off world drawn as a body) is named in `own_light`, so
 that the sun does not light it:
@@ -42,6 +41,23 @@ a face in shade has about a quarter of the full light and a face of a colour run
 is darker: the darkest colour of a run, and about an eighth of the light. 0 is lighter: as light as a face turned from
 the light is without lighting, and a run further up.
 
+## Flight
+
+The cockpit's view, fights, the views from outside, the free camera, photo mode and the pictures of outside in a room's
+windows are lit as a 3D scene is, by the same sun, lamps and shine: a pack does nothing more for it.
+
+- **Shade is lighter there**, and a weak light from the eye keeps the form of a hull in it, so that an enemy is easy to
+  see from its dark side. `flight_shade` in `content/lighting.json` says how dark it is, 0 to 200 per cent; `shade` is
+  for 3D scenes alone. 0 is lighter still, 200 darker.
+- Shots, blasts and the flash of a blow light the hulls near them, and so do the lamps of `content/model_looks.json`,
+  those of the player's own ship among them.
+- The panel's picture of the target and the worlds and suns of the sky keep their own light.
+- Particles are not drawn in flight.
+
+```json
+{"shade": 120, "flight_shade": 80}
+```
+
 ## Lamps
 
 `content/model_looks.json` puts lamps on models without changing them (its keys are in
@@ -66,7 +82,8 @@ the model has no part for. Where the model has a glass of its own, give its mate
 by itself (see [Drawing](drawing.md)), leave `halo` out and put the lamp just off the glass. A script turns a lamp down or
 up with `b:light(id, level)`, and a timeline with a `light` clip (see [3D scenes](scenes-3d.md)).
 
-In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.
+In a lit 3D scene and in flight these also shine by themselves: shots, the flash of a blow, a blast and, in a scene, a
+drive's flame.
 One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first, out of 32 in a picture. Worlds and
 suns are lit by none. Without a graphics card no lamp lights a surface and nothing glints; the beads and their glow are drawn where the
 player chose Medium or High.

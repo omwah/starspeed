@@ -160,6 +160,18 @@ std::optional<content::image> wide_campaign_scenes::outside_of(campaign& game,
     with.presentation = &self->presentation_service();
     with.trig = ship->trig.get();
     with.colours = ship->palette;
+    if (auto lighting = self->content_->lighting()) {
+        with.lights.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
+        with.lights.chosen = self->lights_;
+        with.lights.drawing = with.presentation;
+        with.lights.catalogs = with.view.catalogs;
+        with.lights.names = [self](const std::string& set) {
+            std::vector<std::string> names;
+            for (const auto& [name, radius] : self->content_->mesh_names(set))
+                names.push_back(name);
+            return names;
+        };
+    }
     return screens::outside_view(world.fight(), with, host, place);
 }
 

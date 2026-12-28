@@ -563,7 +563,7 @@ scene's set file.
 | Command | What it does |
 |---|---|
 | `lighting.show` | how strong the pack's lighting is; with `scene=S`, the scene's: each strength, whether it is the scene's own, and which lights its bodies have |
-| `lighting.set values={...}` | sets `sun`, `shade`, `lamps`, `shine`, `particles`, `shadow_edge` (per cent), `sun_from` and `own_light` of the pack; with `scene=S`, the scene's own (all but `own_light`). `null` takes one away: the scene then has the pack's |
+| `lighting.set values={...}` | sets `sun`, `shade`, `lamps`, `shine`, `particles`, `shadow_edge`, `flight_shade` (per cent), `sun_from` and `own_light` of the pack; with `scene=S`, the scene's own (all but `flight_shade` and `own_light`). `null` takes one away: the scene then has the pack's |
 | `light.list` | the models with lights; with `model=M`, its lights and the scenes that have a body of it |
 | `light.add model=M light={...}` | puts a light on the model. Only `at` is needed; the light is then warm white, reaches as far as the model is large and is named by its number |
 | `light.set model=M id=I values={...}` | changes one; `null` takes a key away |

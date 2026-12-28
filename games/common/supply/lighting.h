@@ -1,6 +1,7 @@
 #pragma once
 // What a game's `content/lighting.json` says: that its 3D pictures are to be lit, and how strongly
-// (see `games/wide/supply/lighting_json.h`). The packs' 3D scenes are drawn by it on a graphics card.
+// (see `games/wide/supply/lighting_json.h`). The packs' 3D scenes and flight are drawn by it on a
+// graphics card.
 
 #include "games/common/supply/textures.h"
 
@@ -115,6 +116,9 @@ struct pack_lighting {
     int shine = 100;       ///< how much smooth surfaces catch the light
     int particles = 100;   ///< how many particles there are
     int shadow_edge = 100; ///< how soft the edges of shadows are
+    /// `shade` for the flight, which has a lighter one, so that a ship in it is easy to see: a 3D
+    /// scene has none of it.
+    int flight_shade = 100;
     /// Models (`<set>:<mesh>`) that keep their own light: the sun neither lights them nor has them
     /// throw shadows (a world or a sun that stands in a scene as a body).
     std::vector<std::string> own_light;

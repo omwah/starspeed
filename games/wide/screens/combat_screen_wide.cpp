@@ -70,7 +70,23 @@ void wide_combat_screen::bind_view() {
     view.scenery_index = &scenery_index_;
     view.sky_index = &sky_index_;
     view.bursts = &burst_view_;
+    view_lights_.set_source(lights_source());
+    if (assets_.lighting)
+        view.sunlit = [this](const seen_wide& item) {
+            return view_lights_.reaching(*sim_->wide(), item);
+        };
     wide_view_.set_assets(std::move(view));
+}
+
+flight_lights::source wide_combat_screen::lights_source() const {
+    flight_lights::source from{assets_.lighting,
+                               assets_.lighting_chosen,
+                               assets_.player.presentation,
+                               {assets_.player.models.get(), assets_.enemy.get()},
+                               assets_.model_names};
+    for (const auto& one : assets_.allies)
+        from.catalogs.push_back(one.models.get());
+    return from;
 }
 
 /// What the controls need to know of what is flown, from the wide world's body.
@@ -357,10 +373,19 @@ void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int
     const int back = held_back();
     present::paint_target target{pixels, stride};
     use_mesh_layer(target, true);
+    // (Lit where the meshes are drawn on a layer: with a sun, lamps and shadows by a graphics card,
+    // and with the lamps' beads alone by the processor.)
+    wide_view_painter::body_drawn beads;
+    if (target.layer && view_lights_.light(scene_view_, *sim_->wide(), bodies_placed(),
+                                           view.wide_seen, {eye, back, blows_seen()}))
+        beads = [this](const seen_wide& item, const present::draw_object& drawn,
+                       present::model_painter& painter) {
+            view_lights_.draw_beads(item, drawn, painter);
+        };
     wide_view_.draw_objects(
         *sim_->wide(), eye, scene_view_, target,
         {view.wide_seen, view.beams, view.ray ? &*view.ray : nullptr, view.glare}, window, back,
-        plain);
+        plain, beads ? &beads : nullptr);
 }
 
 /// The marks of the radar for a wide fight seen from `eye` (see `wide_view_painter::radar_marks`).

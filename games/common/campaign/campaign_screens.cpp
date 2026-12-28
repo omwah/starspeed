@@ -341,6 +341,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     combat::apply_pace(a.numbers, a.world_numbers, a.shape);
     a.effects = std::make_shared<const combat::fight_effects>(data().fight_effects);
     a.hit_effects_on = hit_effects_;
+    if (auto lighting = content_->lighting()) {
+        a.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
+        a.lighting_chosen = lights_;
+        a.model_names = [this](const std::string& set) {
+            std::vector<std::string> names;
+            for (const auto& [name, radius] : content_->mesh_names(set))
+                names.push_back(name);
+            return names;
+        };
+    }
     a.sprites = blow_art_for(data().fight_effects);
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())

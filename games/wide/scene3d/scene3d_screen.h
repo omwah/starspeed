@@ -11,18 +11,15 @@
 // stopped is stopped. It takes no page and no request, and is no place to save from: what a
 // script asks to be opened waits until it has gone.
 
-#include "settings/settings.h"
-#include "games/common/supply/lighting.h"
-#include "games/common/screens/cinematic_layout.h"
-#include "games/wide/screens/free_camera.h"
-#include "games/wide/screens/view_banner.h"
 #include "content/content.h"
 #include "formats/original/model.h"
 #include "games/common/flight/sky.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/cinematic_layout.h"
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/scene3d/scene3d_between.h"
@@ -31,9 +28,13 @@
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/drive_burn.h"
+#include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/view_banner.h"
+#include "games/wide/screens/view_lights.h"
 #include "games/wide/screens/wide_view_painter.h"
 #include "render/frame.h"
+#include "settings/settings.h"
 
 #include <array>
 #include <cstdint>
@@ -363,9 +364,7 @@ private:
     };
     std::map<std::pair<int, int>, burn_made> burns_;
     /// The beads of the models' lamps, one for a lamp and a step of its brightness, each made once.
-    static constexpr int bead_steps = 8;
-    std::map<std::pair<const games::supply::model_light*, int>, std::unique_ptr<present::mesh_model>>
-        beads_;
+    screens::lamp_beads beads_;
     std::unique_ptr<present::model_painter> painter_;
     screens::cockpit_compositor compositor_;
     screens::wide_view_painter view_;
@@ -434,10 +433,8 @@ private:
                                             std::span<const screens::seen_wide> seen);
     /// How much of the sun reaches `item` (none: it keeps its own light).
     std::optional<float> sun_reaching(const screens::seen_wide& item) const;
-    /// The way to the sun of this picture, along the world's axes, and the worlds: their middles
-    /// from the eye and their radii, whole units.
-    std::array<double, 3> sun_way_{};
-    std::vector<std::array<double, 4>> worlds_;
+    /// The sun of this picture, and the worlds that may hide it.
+    screens::view_sun sun_;
     /// The burn of the glows at `level` and flicker `phase`, in the colours `palette` has for them.
     const present::mesh_model* burn_of(int level, int phase, const content::palette& palette);
 };

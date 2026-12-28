@@ -197,6 +197,10 @@ TEST(StudioLight, WhatCannotBeIsRefusedInWords) {
             "sun_from");
     refused(on, "lighting.set", {{"values", {{"own_light", {"ships:ark"}}}}},
             "no model named ships:ark");
+    refused(on, "lighting.set", {{"scene", "ashgate_hail"}, {"values", {{"flight_shade", 60}}}},
+            "flight_shade");
+    run(on, "lighting.set", {{"values", {{"flight_shade", 60}}}});
+    EXPECT_EQ(run(on, "lighting.show", json::object())["strengths"]["flight_shade"]["value"], 60);
     refused(on, "render", {{"scene", "ashgate_hail"}, {"out", "x.png"}, {"lights", "low"}},
             "off, medium, high and no-card");
 }

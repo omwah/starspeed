@@ -2,6 +2,7 @@
 
 #include "audio/mixer.h"
 #include "content/content.h"
+#include "engine/settings/settings.h"
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
@@ -41,6 +42,7 @@
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_lines.h"
 #include "games/common/supply/fight_words.h"
+#include "games/common/supply/lighting.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
@@ -1221,6 +1223,12 @@ public:
         /// the numbers' `hit_effects` for any of it.
         std::shared_ptr<const combat::fight_effects> effects;
         std::shared_ptr<bool> hit_effects_on;
+        /// The lighting the game asks for (null: none), which the wide world's views are drawn by,
+        /// the player's choice of it (null: none was made), and the names of the models of a set in
+        /// their order, by which it speaks of them.
+        std::shared_ptr<const supply::pack_lighting> lighting;
+        std::shared_ptr<const settings::lights_choice> lighting_chosen;
+        std::function<std::vector<std::string>(const std::string& set)> model_names;
         /// The sprites the effects' pictures are cut from (null: the pack has none, or they
         /// are missing).
         std::shared_ptr<const screens::blow_art> sprites;

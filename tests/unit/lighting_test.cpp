@@ -39,15 +39,16 @@ TEST(lighting, an_empty_file_is_the_usual_look_and_each_strength_is_read) {
     const auto usual = supply::read_lighting_json("{}", "content/lighting.json");
     ASSERT_TRUE(usual) << usual.error().message;
     for (const int strength : {usual->sun, usual->shade, usual->lamps, usual->shine,
-                               usual->particles, usual->shadow_edge})
+                               usual->particles, usual->shadow_edge, usual->flight_shade})
         EXPECT_EQ(strength, 100);
     const auto read = supply::read_lighting_json(
-        R"({"sun": 0, "shade": 200, "lamps": 1, "shine": 2, "particles": 3, "shadow_edge": 4})",
+        R"({"sun": 0, "shade": 200, "lamps": 1, "shine": 2, "particles": 3, "shadow_edge": 4,
+            "flight_shade": 5})",
         "content/lighting.json");
     ASSERT_TRUE(read) << read.error().message;
-    EXPECT_EQ((std::array<int, 6>{read->sun, read->shade, read->lamps, read->shine, read->particles,
-                                  read->shadow_edge}),
-              (std::array<int, 6>{0, 200, 1, 2, 3, 4}));
+    EXPECT_EQ((std::array<int, 7>{read->sun, read->shade, read->lamps, read->shine, read->particles,
+                                  read->shadow_edge, read->flight_shade}),
+              (std::array<int, 7>{0, 200, 1, 2, 3, 4, 5}));
 }
 
 TEST(lighting, what_is_wrong_with_the_file_is_refused_saying_what_is_accepted) {

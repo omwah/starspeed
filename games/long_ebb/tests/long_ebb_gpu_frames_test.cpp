@@ -413,6 +413,9 @@ TEST_F(long_ebb_gpu_frames, the_windows_of_the_rooms_show_the_same_on_the_gpu_as
                     });
             };
             ASSERT_TRUE(c.run.start());
+            // (Unlit on both: the sun and the lamps light what a graphics card draws alone.)
+            c.run.preferences->change(
+                [](settings::settings& to) { to.video.lights = settings::lights_choice::off; });
             static_cast<void>(c.run.game->start_new_game(1));
             c.run.host->requests()->drop_openings();
             std::string why;
@@ -443,6 +446,76 @@ TEST_F(long_ebb_gpu_frames, the_windows_of_the_rooms_show_the_same_on_the_gpu_as
             EXPECT_LT(off, one.pixels.size() / 500) << "pane " << i;
         }
     }
+}
+
+TEST_F(long_ebb_gpu_frames, the_flight_and_the_windows_are_lit_where_the_player_has_them_lit) {
+    // A fight's first picture and the bridge's window, at each choice: Off is the picture of a
+    // game that asks for no lighting, and at Medium the ships in them are lit by the sun. The fight
+    // flown on from there with each picture made is the same at every choice.
+    SKIP_WITHOUT_LARGE_FILES();
+    using choice = settings::lights_choice;
+    struct seen {
+        content::image flight, window;
+        std::vector<std::uint64_t> states;
+    };
+    const auto shown = [&](std::optional<choice> level) {
+        seen out;
+        checked_run c("gpu_frames_flight_lights", game_dir);
+        check_on_gpu(c, true);
+        std::vector<content::image> kept;
+        keep_made = &kept;
+        EXPECT_TRUE(c.run.start());
+        if (level)
+            c.run.preferences->change([&](settings::settings& to) { to.video.lights = *level; });
+        static_cast<void>(c.run.game->start_new_game(1));
+        c.run.host->requests()->drop_openings();
+        auto& stack = c.run.session->screens();
+        const auto put = [&](std::unique_ptr<games::ui::screen> made) {
+            while (!stack.empty())
+                stack.pop();
+            stack.push(std::move(made));
+            static_cast<void>(c.run.session->tick());
+        };
+        std::string why;
+        auto room = c.run.game->make_room("bridge", "{}", why, {});
+        auto* const bridge = dynamic_cast<games::room::screen*>(room.get());
+        EXPECT_NE(bridge, nullptr) << why;
+        put(std::move(room));
+        c.run.session->draw();
+        if (bridge && bridge->panes() && !bridge->panes()->empty())
+            out.window = bridge->panes()->front().picture;
+        entt::entity here = entt::null;
+        for (const auto e : c.run.game->world().view<games::player_tag, games::location>())
+            here = c.run.game->world().get<games::location>(e).system;
+        put(c.run.game->make_combat(2, 1, false, here));
+        c.log.where = "flight";
+        c.run.session->draw();
+        if (!kept.empty())
+            out.flight = kept.back();
+        kept.clear();
+        games::headless_run walk(*c.run.session);
+        for (int n = 0; n < 24; ++n) {
+            walk.feed(key("key:return", n % 2 == 0));
+            walk.run_ticks(5);
+            c.run.session->draw();
+            kept.clear();
+            out.states.push_back(
+                games::check_hash(*c.run.session, [&c] { return c.run.game->state_hash(); }));
+        }
+        keep_made = nullptr;
+        return out;
+    };
+    const auto off = shown(choice::off), medium = shown(choice::medium), usual = shown({}),
+               high = shown(choice::high);
+    ASSERT_FALSE(off.flight.pixels.empty());
+    ASSERT_FALSE(off.window.pixels.empty());
+    EXPECT_NE(medium.window.pixels, off.window.pixels);
+    EXPECT_NE(medium.flight.pixels, off.flight.pixels);
+    EXPECT_EQ(medium.states, off.states);
+    EXPECT_EQ(high.states, off.states);
+    EXPECT_EQ(usual.window.pixels, medium.window.pixels) << "Medium is the usual with a card";
+    EXPECT_EQ(usual.flight.pixels, medium.flight.pixels);
+    EXPECT_TRUE(tally.trouble.empty()) << tally.told();
 }
 
 TEST_F(long_ebb_gpu_frames, the_drives_burn_is_hidden_by_the_hull_on_the_gpu_as_in_software) {

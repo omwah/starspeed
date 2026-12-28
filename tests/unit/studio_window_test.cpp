@@ -277,7 +277,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
           "part_does",      "part_sockets",   "part_changes",    "part_mentions",
           "part_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
-    for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
+    for (const char* strength :
+         {"sun", "shade", "flight_shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
     EXPECT_TRUE(studio::has_words("clip.particles"));
     for (const char* fact : {"surveyed", "visited", "taken"})

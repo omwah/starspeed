@@ -1032,6 +1032,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.eye, d.eye.data(), 3 * sizeof(float));
             paint.eye[3] = std::clamp(d.shine, 0.0f, 1.0f);
             std::memcpy(paint.light_way, d.light.data(), 3 * sizeof(float));
+            paint.light_way[3] = d.sun->from_eye;
             paint.glints[0] = d.sun->sun_glint;
             paint.glints[1] = d.sun->lamp_glint;
             for (std::size_t n = 0; n < render::lamp_maps; ++n) {

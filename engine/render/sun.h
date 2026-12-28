@@ -19,6 +19,10 @@ struct sun_light {
     float diffuse = 0.88f; ///< what facing the sun adds
     float turned = 1.0f;   ///< how far a face of a colour run is taken along it, facing the sun
     float fill = 0.0f;     ///< how far along it a face in shade still is (0: its first colour)
+    /// What a weak light from the eye adds, in shade alone, to a face turned to it (0: there is
+    /// none): what the sun does not reach keeps its form by it. (It and the sun do not add up: the
+    /// stronger is taken.)
+    float from_eye = 0.0f;
     int map_size = 1024;   ///< the pixels of each side of a shadow map
     float soft = 0.0f;     ///< texels the edges of shadows are spread over (0: sharp)
 };
@@ -49,7 +53,7 @@ struct sun_caster {
 struct sun_pass {
     std::uint64_t number = 0; ///< no two passes of a run have the same (0: never used)
     int map_size = 1024;
-    float diffuse = 0.88f, turned = 1.0f, soft = 0.0f, fill = 0.0f;
+    float diffuse = 0.88f, turned = 1.0f, soft = 0.0f, fill = 0.0f, from_eye = 0.0f;
     std::array<float, sun_maps> bias{}; ///< of each map, in its depth
     /// The map that serves as map n: itself, or an earlier one that covers the same, which is
     /// then drawn once for both.

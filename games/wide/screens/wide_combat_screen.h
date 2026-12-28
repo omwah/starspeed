@@ -14,6 +14,7 @@
 #include "games/wide/screens/render_clock.h"
 #include "games/wide/screens/smoothed_places.h"
 #include "games/wide/screens/view_banner.h"
+#include "games/wide/screens/view_lights.h"
 #include "games/wide/screens/wide_view_painter.h"
 
 #include <array>
@@ -305,6 +306,17 @@ private:
     static std::unique_ptr<combat::fight_sim> make_fight(const assets& a, core::rng* rng);
     /// Draws the view of the fight (with `painter_` and `compositor_`).
     wide_view_painter wide_view_;
+    /// The lighting of its views, where the pack asks for one.
+    flight_lights view_lights_;
+    flight_lights::source lights_source() const;
+    placed_bodies bodies_placed() const {
+        return {&assets_.scenery_bodies, &assets_.scenery_sky, &scenery_index_, &sky_index_};
+    }
+    /// Where the blows shown are drawn in the picture being made, and how old each is, for their
+    /// light.
+    std::vector<std::pair<std::array<std::int32_t, 3>, int>> blows_seen() const;
+    /// Whether the blows' marks go with their victims as they are drawn (see `draw_hit_effects`).
+    bool blows_follow() const { return (outside_now() && !photo_) || drawing_on_clock_; }
     int frame_view_eye() const override { return view_.eye; }
     void take_frame_view(const scene_eye& from) override;
     /// What the objects are drawn from has changed between two frames (a cinematic view began or

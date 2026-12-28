@@ -172,6 +172,7 @@
   "lights.whole_pack_note": "In per cent of the usual look, for every scene that has no strength of its own.",
   "lights.sun": "Sun",
   "lights.shade": "Darkness of shade",
+  "lights.flight_shade": "Darkness of shade in flight",
   "lights.lamps": "Lights",
   "lights.shine": "Shine",
   "lights.particles": "Particles",

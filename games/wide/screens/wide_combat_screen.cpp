@@ -432,6 +432,7 @@ std::optional<content::image> wide_combat_screen::outside_picture(std::string_vi
         return std::nullopt;
     outside_assets with;
     with.view = wide_view_.assets();
+    with.lights = lights_source();
     with.presentation = assets_.player.presentation;
     with.trig = assets_.player.trig.get();
     with.colours = palette_colours_;
@@ -922,6 +923,24 @@ void wide_combat_screen::show_strikes() {
     }
 }
 
+std::vector<std::pair<std::array<std::int32_t, 3>, int>> wide_combat_screen::blows_seen() const {
+    std::vector<std::pair<std::array<std::int32_t, 3>, int>> out;
+    // (Not in a moment photo mode has stepped on from: its flashes are not drawn there.)
+    if (!hit_effects_shown() || photo_held_)
+        return out;
+    const auto& world = sim_->wide()->world_ref();
+    for (const auto& it : blow_view_.items()) {
+        const auto& b = world.bodies[static_cast<std::size_t>(it.victim)];
+        const bool carried = blows_follow() && b.state() != 0;
+        out.emplace_back(carried ? std::array<std::int32_t, 3>{b.at.x + it.offset[0],
+                                                               b.at.y + it.offset[1],
+                                                               b.at.z + it.offset[2]}
+                                 : it.where,
+                         it.age);
+    }
+    return out;
+}
+
 void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
                                           const space3d::view_window& window) {
     if (!sim_->wide())
@@ -939,7 +958,7 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // its victim as it is drawn. The world's bodies are at their drawn places while the picture of
     // the view is made.)
     std::vector<std::array<std::int32_t, 3>> placed;
-    const bool follows = (outside_now() && !photo_) || drawing_on_clock_;
+    const bool follows = blows_follow();
     if (follows) {
         const auto& world = wide.world_ref();
         for (auto& it : blow_view_.items()) {

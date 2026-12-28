@@ -213,7 +213,7 @@ const written_kind written[] = {
      "system_names glow_shades scenery"},
     {"lighting", "the lighting", "lighting.schema.json", "content/lighting.json", false, "", "",
      "sun:integer shade:integer lamps:integer shine:integer particles:integer "
-     "shadow_edge:integer own_light:array sun_from:array"},
+     "shadow_edge:integer flight_shade:integer own_light:array sun_from:array"},
     {"model looks", "what a pack adds to its models", "model_looks.schema.json",
      "content/model_looks.json", false, "", "",
      "lamps:object parts:object emitters:object marks:object areas:object same_as:object"},

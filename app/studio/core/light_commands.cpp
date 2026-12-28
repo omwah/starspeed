@@ -24,7 +24,10 @@ namespace {
 namespace s3 = games::scene3d;
 namespace supply = games::supply;
 
-constexpr const char* strengths[] = {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"};
+// (The last is the pack's alone: a scene has no flight.)
+constexpr const char* flight_shade = "flight_shade";
+constexpr const char* strengths[] = {"sun",       "shade",       "lamps",     "shine",
+                                     "particles", "shadow_edge", flight_shade};
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
@@ -147,13 +150,15 @@ result set_lighting(studio_session& on, const std::string& command, const json& 
     const json& values = args["values"];
     const std::string scene = text_arg(args, "scene");
     for (const auto& [key, value] : values.items()) {
-        const bool strength = std::ranges::find(strengths, key) != std::end(strengths);
+        const bool strength = std::ranges::find(strengths, key) != std::end(strengths) &&
+                              (key != flight_shade || scene.empty());
         if (!strength && key != "sun_from" && (key != "own_light" || !scene.empty()))
-            return refuse("The lighting of a " + std::string(scene.empty() ? "pack" : "scene") +
-                          " has no value named '" + key +
-                          "'. It takes sun, shade, lamps, shine, particles, shadow_edge" +
-                          (scene.empty() ? ", sun_from and own_light" : " and sun_from") +
-                          ", for example values={\"shade\": 140}. Null takes a value away.");
+            return refuse(
+                "The lighting of a " + std::string(scene.empty() ? "pack" : "scene") +
+                " has no value named '" + key +
+                "'. It takes sun, shade, lamps, shine, particles, shadow_edge" +
+                (scene.empty() ? ", flight_shade, sun_from and own_light" : " and sun_from") +
+                ", for example values={\"shade\": 140}. Null takes a value away.");
         if (strength && !value.is_null() && !whole_from(value, 0, 200))
             return refuse("'" + key +
                           "' must be a whole number from 0 to 200, in per cent of the "
@@ -509,8 +514,8 @@ void add_light_commands(std::vector<command>& all) {
          with_preview(
              {{"values", type::object, true,
                "sun, shade, lamps, shine, particles and shadow_edge in per cent (100 is the usual "
-               "look), sun_from, and for the pack own_light; null takes one away, so that a scene "
-               "has the pack's"},
+               "look), sun_from, and for the pack flight_shade (per cent too) and own_light; null "
+               "takes one away, so that a scene has the pack's"},
               {"scene", type::text, false, "the 3D scene they are for (else the whole pack)"}}),
          set_lighting});
     all.push_back({"light.list",

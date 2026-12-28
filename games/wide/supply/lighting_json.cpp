@@ -24,13 +24,14 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
     if (!in.is_object())
         return bad("The file must hold an object, " + form + ", or {} for the usual look.");
     pack_lighting out;
-    const std::array<std::pair<std::string_view, int*>, 6> strengths{
+    const std::array<std::pair<std::string_view, int*>, 7> strengths{
         {{"sun", &out.sun},
          {"shade", &out.shade},
          {"lamps", &out.lamps},
          {"shine", &out.shine},
          {"particles", &out.particles},
-         {"shadow_edge", &out.shadow_edge}}};
+         {"shadow_edge", &out.shadow_edge},
+         {"flight_shade", &out.flight_shade}}};
     for (const auto& [key, value] : in.items()) {
         if (key == "own_light") {
             const std::string names = "Give a list of models, each as <set>:<mesh>, for example "
@@ -70,7 +71,7 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
         if (!to)
             return bad("The key '" + key +
                        "' is not known here. The file may give 'sun', 'shade', 'lamps', 'shine', "
-                       "'particles', 'shadow_edge', 'own_light' and 'sun_from', " +
+                       "'particles', 'shadow_edge', 'flight_shade', 'own_light' and 'sun_from', " +
                        form + ".");
         // (A negative number is not an unsigned one, so it is refused here too.)
         if (!value.is_number_unsigned() || value.get<unsigned long long>() > 200)
