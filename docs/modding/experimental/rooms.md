@@ -355,10 +355,10 @@ pointed at meanwhile.
 
 **The size of the words.** What a room says, its answers, its captions, the names over its things and the line at its foot
 are as large as the words on the game's [default pages](packs.md#the-pages-a-pack-gets-by-default), however fine the room's
-units are: in a 1280 by 720 game a room of 1280 by 720 units has letters as many pixels high as one of 640 by 360. So a room
+units are (to the nearest quarter of the font's size): in a 1280 by 720 game a room of 1280 by 720 units has letters as many pixels high as one of 640 by 360. So a room
 finer than the pages has its letters take more of its units: count on that for a caption's place and a box's `w`. A room as coarse as
-the pages, or coarser, has them as the font is cut. So has a game that runs on a module of its own, which has no default
-pages, and so has a box that names a `font`: it is drawn as cut, its measures in the room's units.
+the pages, or coarser, has them as the font is cut. So have a game without `truecolour`,
+a game that runs on a module of its own, which has no default pages, and a box that names a `font`: it is drawn as cut, its measures in the room's units.
 
 **The boxes.** The words are in the default talk page's words box: a panel with a frame, the speaker's name on its
 first line where there is one, as wide as the longest line needs and at most two fifths of the room's width, or 160

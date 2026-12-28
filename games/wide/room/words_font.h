@@ -17,9 +17,9 @@ struct words_scale {
     friend constexpr bool operator==(const words_scale&, const words_scale&) = default;
 };
 
-/// The scale at which words in `body` are as many pixels high in a room of `space` as on the pages
-/// of a game drawn in `frame`: never smaller than the font is cut, so a room as coarse as the
-/// pages, or coarser, keeps its words as they are.
+/// The scale at which words in `body` are shown as high in a room of `space` as on the pages of a
+/// game drawn in `frame`, each filling it, to the nearest quarter: never smaller than the font is
+/// cut, so a room as coarse as the pages, or coarser, keeps its words as they are.
 words_scale words_scale_for(const screens::default_page_frame& frame, const content::font& body,
                             const core::layout_space& space);
 

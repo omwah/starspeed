@@ -106,6 +106,11 @@ TEST(room_words, are_scaled_only_where_the_rooms_units_are_finer_than_the_pages)
     const screens::default_page_frame large{1920, 1080, true};
     EXPECT_EQ(room::words_scale_for(large, plain, {1920, 1080}), (words_scale{3, 1}));
     EXPECT_EQ(room::words_scale_for(large, plain, {960, 540}), (words_scale{3, 2}));
+    // (Rooms that do not divide the frame are stretched to it, and their words with them.)
+    EXPECT_EQ(room::words_scale_for(large, plain, {1280, 720}), (words_scale{2, 1}));
+    EXPECT_EQ(room::words_scale_for({2560, 1440, true}, plain, {1920, 1080}), (words_scale{3, 1}));
+    EXPECT_EQ(room::words_scale_for(large, plain, {800, 450}), (words_scale{5, 4}));
+    EXPECT_TRUE(room::words_scale_for(large, plain, {660, 371}).as_cut()) << "all but as coarse";
     EXPECT_TRUE(room::words_scale_for(large, plain, {640, 360}).as_cut());
     // (A game that is not drawn in true colour: a pixel to a unit, pages and rooms alike.)
     EXPECT_TRUE(room::words_scale_for({}, plain, {640, 360}).as_cut());
@@ -138,6 +143,9 @@ TEST(room_words, a_font_with_no_pixels_to_spare_has_each_made_a_block) {
                 << x << ", " << y;
         }
     // One and a half times: blocks of three, two to a unit.
+    const auto wide = room::enlarged(one_letter(60, 12, 1), {9, 4});
+    EXPECT_EQ(wide.advance('A'), 120) << "blocks of nine would not go into a letter's byte";
+    EXPECT_EQ(wide.detail, 1);
     const auto half = room::enlarged(cut, {3, 2});
     EXPECT_EQ(half.detail, 2);
     EXPECT_EQ(half.rows_in_units(), 18);

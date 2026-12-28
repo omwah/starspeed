@@ -1,8 +1,7 @@
 #include "games/wide/room/words_font.h"
 
-#include "games/common/present/presentation.h"
-
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 
 namespace starspeed::games::room {
@@ -56,13 +55,25 @@ content::font blocks(const content::font& font, int n) {
 
 words_scale words_scale_for(const screens::default_page_frame& frame, const content::font& body,
                             const core::layout_space& space) {
-    const auto page = screens::default_metrics_for(frame, body).space;
-    const int on_pages = present::pixels_per_unit_filling(frame.width, frame.height, page);
-    const int in_room = present::pixels_per_unit_filling(frame.width, frame.height, space);
-    if (in_room >= on_pages)
+    // (A game that is not drawn in true colour draws its rooms, like its pages, a pixel to a unit
+    // in its fonts as they are cut.)
+    if (!frame.square)
         return {};
-    const int common = std::gcd(on_pages, in_room);
-    return {on_pages / common, in_room / common};
+    const auto page = screens::default_metrics_for(frame, body).space;
+    if (page.width < 1 || page.height < 1 || space.width < 1 || space.height < 1)
+        return {};
+    // (Each space is shown as large as goes into the frame, stretched where it does not divide it:
+    // a unit of it is the smaller of the frame over it across and down. To the nearest quarter,
+    // which keeps the blocks of a font's pixels small.)
+    const auto shown = [&](const core::layout_space& of) {
+        return std::min(static_cast<double>(frame.width) / of.width,
+                        static_cast<double>(frame.height) / of.height);
+    };
+    const int quarters = static_cast<int>(std::lround(4 * shown(page) / shown(space)));
+    if (quarters <= 4)
+        return {};
+    const int common = std::gcd(quarters, 4);
+    return {quarters / common, 4 / common};
 }
 
 content::font enlarged(const content::font& font, const words_scale& scale) {
@@ -76,6 +87,13 @@ content::font enlarged(const content::font& font, const words_scale& scale) {
         return out;
     }
     const int common = std::gcd(scale.times, scale.over * detail);
+    // (A letter's advance is kept in a byte: letters too wide for it are drawn a whole number of
+    // times as large, which takes smaller blocks.)
+    int widest = font.fixed_width;
+    for (const auto w : font.widths)
+        widest = std::max<int>(widest, w);
+    if (scale.over > 1 && widest * (scale.times / common) > 255)
+        return enlarged(font, {(scale.times + scale.over / 2) / scale.over, 1});
     content::font out = blocks(font, scale.times / common);
     out.fine = nullptr;
     out.detail = scale.over * detail / common;
