@@ -340,7 +340,7 @@ TEST(StudioFeel, TheNameOfASetIsCountedInLetters) {
     auto on = opened("starspeed_studio_feel_letters");
     std::string name;
     for (int i = 0; i < 60; ++i)
-        name += "\u00e9";
+        name += "\xC3\xA9";
     run(on, "fight.keep", {{"name", name}});
     EXPECT_TRUE(has(refused(on, "fight.keep", {{"name", name + "e"}}), "1 to 60"));
 }
