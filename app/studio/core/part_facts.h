@@ -29,6 +29,14 @@ std::string part_name(const held_game& game, int item);
 int sockets_taking(const held_game& game, int item);
 int fitted_in_new_ship(const held_game& game, int item);
 
+/// A socket that an encounter fits the player's ship's part in, from 0.
+struct encounter_fit {
+    std::string encounter, bay;
+    std::size_t socket = 0;
+};
+/// Where the pack's encounters fit the player's ship with the part `id`, encounter by encounter.
+std::vector<encounter_fit> encounters_fitting(const held_game& game, const std::string& id);
+
 /// Every value `part.set` changes of the part, in the order they are shown.
 std::vector<grouped_value> part_values(const held_game& game, int item);
 

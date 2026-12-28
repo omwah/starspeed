@@ -1619,6 +1619,29 @@ TEST(StudioParts, WhichSocketsTakeAPartIsChangedAndABayOfEqualSocketsIsSplit) {
     EXPECT_EQ(run(small, "part.show", {{"part", "eye"}})["fits_sockets"], 4);
 }
 
+TEST(StudioParts, ASocketThatAnEncounterFitsThePartInKeepsIt) {
+    auto on = opened("starspeed_studio_parts_encounter");
+    run(on, "encounter.new", {{"name", "eyeless"}, {"at", "Margin"}});
+    run(on, "save");
+    const auto file = on.pack.dir() / "encounters/eyeless.json";
+    json doc = json::parse(slurp(file));
+    doc["player"]["fitted"] = {{"eyes", {nullptr, nullptr, "range_eye"}}};
+    spill(file, doc.dump(2));
+    auto again = studio::project::open(on.pack.dir(),
+                                       starspeed::test_files::temp_root() / "parts_fits_state");
+    ASSERT_TRUE(again);
+    studio::studio_session now{std::move(*again), STARSPEED_LAUNCHER, "test"};
+    const auto sockets = [&](const json& list) {
+        return json{{"part", "range_eye"}, {"bay", "eyes"}, {"sockets", list}};
+    };
+    run(now, "part.sockets", sockets({1, 3}));
+    const auto why = refused(now, "part.sockets", sockets({1, 2}));
+    EXPECT_TRUE(has(why, "fit the player's ship with range_eye in a socket of the bay eyes that is "
+                         "not to take it any more: eyeless (socket 3)."))
+        << why;
+    run(now, "part.sockets", sockets({1, 2, 3}));
+}
+
 TEST(StudioParts, WhatMoreOfAPartAddsIsGivenToAnotherAndTakenAway) {
     auto on = opened("starspeed_studio_parts_bonus");
     const json turned =

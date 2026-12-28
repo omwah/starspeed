@@ -169,6 +169,17 @@ result change_sockets(studio_session& on, const std::string& command, const json
             takes[s].erase(found);
         }
     }
+    // (Such an encounter could not be played any more.)
+    std::vector<std::string> fitted_by;
+    for (const auto& one : encounters_fitting(game, id))
+        if (one.bay == name && !wanted.contains(one.socket))
+            fitted_by.push_back(one.encounter + " (socket " + std::to_string(one.socket + 1) + ")");
+    if (!fitted_by.empty())
+        return refuse(std::string("These encounters fit the player's ship with ") + id +
+                      " in a socket of the bay " + name +
+                      " that is not to take it any more: " + listed(fitted_by) +
+                      ". Such an encounter would not start. Change the player's parts in the "
+                      "encounter first, or leave the socket as it is. Nothing was written.");
     data_edit edit(on);
     const auto place = "bays/" + std::to_string(b) + "/sockets";
     const auto entries = entries_of(edit.value(ship_rules_file, place));

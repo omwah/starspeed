@@ -206,19 +206,9 @@ bool in_a_barrel(const held_game& game, int item) {
 /// The encounters that fit the player's ship with the part.
 json encounters_with(const held_game& game, const std::string& id) {
     json out = json::array();
-    for (const auto& [path, text] : *game.texts) {
-        if (!path.starts_with("encounters/") || !path.ends_with(".json"))
-            continue;
-        const auto doc = json::parse(text, nullptr, false);
-        if (!doc.is_object() || !doc.contains("player") || !doc["player"].is_object() ||
-            !doc["player"].contains("fitted") || !doc["player"]["fitted"].is_object())
-            continue;
-        for (const auto& [bay, parts] : doc["player"]["fitted"].items())
-            if (parts.is_array() && std::ranges::find(parts, json(id)) != parts.end()) {
-                out.push_back(path.substr(11, path.size() - 16));
-                break;
-            }
-    }
+    for (const auto& one : encounters_fitting(game, id))
+        if (out.empty() || out.back() != one.encounter)
+            out.push_back(one.encounter);
     return out;
 }
 
@@ -259,6 +249,24 @@ json sockets_of(const held_game& game, int item) {
 }
 
 } // namespace
+
+std::vector<encounter_fit> encounters_fitting(const held_game& game, const std::string& id) {
+    std::vector<encounter_fit> out;
+    for (const auto& [path, text] : *game.texts) {
+        if (!path.starts_with("encounters/") || !path.ends_with(".json"))
+            continue;
+        const auto doc = json::parse(text, nullptr, false);
+        if (!doc.is_object() || !doc.contains("player") || !doc["player"].is_object() ||
+            !doc["player"].contains("fitted") || !doc["player"]["fitted"].is_object())
+            continue;
+        for (const auto& [bay, parts] : doc["player"]["fitted"].items())
+            if (parts.is_array())
+                for (std::size_t s = 0; s < parts.size(); ++s)
+                    if (parts[s] == id)
+                        out.push_back({path.substr(11, path.size() - 16), bay, s});
+    }
+    return out;
+}
 
 std::string no_parts_of_its_own(const held_game& game) {
     if (!game.data().ship_layout)
