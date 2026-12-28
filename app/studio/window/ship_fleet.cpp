@@ -23,7 +23,6 @@ constexpr int turn = 65536;
 constexpr int usual_heading = 0x8000;
 constexpr std::size_t most_fleets = 4;
 /// How far an arrow key moves a ship, as it is flown.
-constexpr int key_step = 100;
 
 /// A ship as the file is to have it: without what it need not say.
 json plain_ship(const json& ship) {
@@ -110,20 +109,25 @@ bool ship_view::put_fleet(json ships, std::size_t fleet) {
 }
 
 bool ship_view::put_moved() {
-    const auto by = std::exchange(moved_, std::nullopt);
+    const auto moved = layout_->take_nudged();
+    return moved.kind != layout_edit::what::move || move_ships(moved.who, moved.by);
+}
+
+bool ship_view::move_ships(const std::vector<int>& who, const std::array<int, 3>& by) {
     auto ships = fleet_ships();
-    if (!by || *by == std::array<int, 3>{} || in_fleet_ < 1 ||
-        in_fleet_ > static_cast<int>(ships.size()))
-        return true;
-    auto& ship = ships[static_cast<std::size_t>(in_fleet_) - 1];
-    std::array<long long, 3> to{};
-    for (std::size_t k = 0; k < 3; ++k)
-        to[k] = ship["place_as_flown"][k].get<long long>() + (*by)[k];
-    ship["place"] = written(to);
+    for (const int one : who) {
+        if (one < 1 || one > static_cast<int>(ships.size()))
+            continue; // (the player's ship is where the fleet is measured from)
+        auto& ship = ships[static_cast<std::size_t>(one) - 1];
+        std::array<long long, 3> to{};
+        for (std::size_t k = 0; k < 3; ++k)
+            to[k] = ship["place_as_flown"][k].get<long long>() + by[k];
+        ship["place"] = written(to);
+    }
     return put_fleet(std::move(ships), fleet_);
 }
 
-void ship_view::add_ship(int across, int ahead) {
+void ship_view::add_ship(const std::array<int, 3>& at) {
     const auto* const people = people_shown();
     if (!people)
         return;
@@ -131,22 +135,25 @@ void ship_view::add_ship(int across, int ahead) {
     // (The kind chosen beside the button.)
     const auto& kinds = (*people)["ships"];
     const auto kind = kinds.contains(new_kind_) ? new_kind_ : kinds.begin().key();
-    ships.push_back({{"kind", kind}, {"place", written({across, ahead, 0})}});
+    ships.push_back({{"kind", kind}, {"place", written({at[0], at[1], at[2]})}});
     const auto count = static_cast<int>(ships.size());
     if (put_fleet(std::move(ships), fleet_))
         in_fleet_ = count;
 }
 
-void ship_view::remove_ship() {
-    auto ships = fleet_ships();
-    if (in_fleet_ < 1 || in_fleet_ > static_cast<int>(ships.size()))
+void ship_view::remove_ships(const std::vector<int>& who) {
+    const auto ships = fleet_ships();
+    json left = json::array();
+    for (std::size_t i = 0; i < ships.size(); ++i)
+        if (std::ranges::find(who, static_cast<int>(i) + 1) == who.end())
+            left.push_back(ships[i]);
+    if (left.size() == ships.size())
         return;
-    if (ships.size() == 1) {
+    if (left.empty()) {
         owner_.tell(tr("ships.last_ship"));
         return;
     }
-    ships.erase(static_cast<std::size_t>(in_fleet_) - 1);
-    if (put_fleet(std::move(ships), fleet_))
+    if (put_fleet(std::move(left), fleet_))
         in_fleet_ = -1;
 }
 
@@ -217,50 +224,8 @@ void ship_view::fleet_bar() {
     if (ImGui::Button(tr("encounter.add_ship").c_str())) {
         // (Ahead of the player, each further along the row than the last.)
         if (put_moved())
-            add_ship(static_cast<int>(fleet_ships().size()) * 1600, 6000);
+            add_ship({static_cast<int>(fleet_ships().size()) * 1600, 6000, 0});
     }
-}
-
-/// The arrow keys: the next or the last ship, or with Shift the ship chosen moved that way, which
-/// is one change once Shift is let go or the pointer takes hold of something.
-void ship_view::fleet_keys() {
-    const auto& io = ImGui::GetIO();
-    const bool here = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !io.WantTextInput;
-    if (here && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-        moved_.reset();
-        layout_->cancel();
-    }
-    if (moved_ && (!here || !io.KeyShift || ImGui::IsAnyMouseDown()))
-        put_moved();
-    if (!here || io.KeyCtrl || io.KeyAlt || ImGui::IsAnyMouseDown())
-        return;
-    const int count = static_cast<int>(fleet_ships().size());
-    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && in_fleet_ >= 1) {
-        if (put_moved())
-            remove_ship();
-        return;
-    }
-    const int across = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) -
-                       (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
-    const int ahead = (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0) -
-                      (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1 : 0);
-    const int up = (ImGui::IsKeyPressed(ImGuiKey_PageUp) ? 1 : 0) -
-                   (ImGui::IsKeyPressed(ImGuiKey_PageDown) ? 1 : 0);
-    if (across == 0 && ahead == 0 && up == 0)
-        return;
-    if (io.KeyShift) {
-        if (in_fleet_ < 1)
-            return;
-        auto by = moved_.value_or(std::array<int, 3>{});
-        by[0] += across * key_step;
-        by[1] += ahead * key_step;
-        by[2] += up * key_step;
-        moved_ = by;
-        return;
-    }
-    const int way = across != 0 ? across : -ahead;
-    if (count > 0 && way != 0)
-        in_fleet_ = in_fleet_ < 1 ? 1 : (in_fleet_ - 1 + way + count) % count + 1;
 }
 
 void ship_view::fleet_panel() {
@@ -279,7 +244,6 @@ void ship_view::fleet_panel() {
         ImGui::End();
         return;
     }
-    fleet_keys();
     if (people_shown())
         fleet_bar();
     if (!people_shown()) { // (something else took them out of the pack)
@@ -299,8 +263,7 @@ void ship_view::fleet_panel() {
         one.kind = ship["kind"].get<std::string>();
         one.label = std::to_string(i + 1) + "  " + plain_words(one.kind);
         for (std::size_t k = 0; k < 3; ++k)
-            one.place[k] = ship["place_as_flown"][k].get<int>() +
-                           (moved_ && in_fleet_ == static_cast<int>(i) + 1 ? (*moved_)[k] : 0);
+            one.place[k] = ship["place_as_flown"][k].get<int>();
         one.heading = ship["heading"].get<int>() & (turn - 1);
         one.pitch = ship["pitch"].get<int>() & (turn - 1);
         one.size = people["ships"][one.kind]["radius"].get<int>();
@@ -323,22 +286,14 @@ void ship_view::fleet_panel() {
     case layout_edit::what::body:
         break;
     case layout_edit::what::add:
-        add_ship(edit.by[0], edit.by[1]);
+        add_ship(edit.by);
         break;
-    case layout_edit::what::move: {
-        auto to = ships;
-        for (const int who : edit.who) {
-            if (who < 1 || who > static_cast<int>(to.size()))
-                continue; // (the player's ship is where the fleet is measured from)
-            auto& ship = to[static_cast<std::size_t>(who) - 1];
-            std::array<long long, 3> place{};
-            for (std::size_t k = 0; k < 3; ++k)
-                place[k] = ship["place_as_flown"][k].get<long long>() + edit.by[k];
-            ship["place"] = written(place);
-        }
-        put_fleet(std::move(to), fleet_);
+    case layout_edit::what::remove:
+        remove_ships(edit.who);
         break;
-    }
+    case layout_edit::what::move:
+        move_ships(edit.who, edit.by);
+        break;
     case layout_edit::what::heading:
         turn_ship(edit.who.front(), "heading", edit.value);
         break;
@@ -430,7 +385,7 @@ void ship_view::fleet_form() {
     if (changed)
         put_fleet(std::move(to), fleet_);
     else if (gone)
-        remove_ship();
+        remove_ships({in_fleet_});
 }
 
 } // namespace starspeed::studio

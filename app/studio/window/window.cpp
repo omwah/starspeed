@@ -4,6 +4,8 @@
 #include "formats/modern/png.h"
 #include "studio/core/project.h"
 #include "studio/window/app.h"
+#include "studio/window/encounter_view.h"
+#include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
 
@@ -155,6 +157,13 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_room(options.room, options.select);
         if (!options.encounter.empty())
             panels.open_encounter(options.encounter, options.select);
+        if (auto* const shown = panels.encounters()) {
+            if (const auto from = look_called(options.view))
+                shown->layout().look(*from);
+            for (int i = 0; i < 2; ++i)
+                if (const auto box = box_called(options.boxes[static_cast<std::size_t>(i)]))
+                    shown->layout().show(i, *box);
+        }
         if (!options.system.empty())
             panels.open_system(options.system);
         if (!options.ship.empty())

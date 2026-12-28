@@ -2,9 +2,11 @@
 
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/placed_ship.h"
-#include "games/common/hooks/game_data.h"
 #include "games/common/hooks/fight_rules.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/host/game_host.h"
+#include "games/common/screens/cinematic_layout.h"
+#include "games/common/supply/content_source.h"
 #include "games/common/ui/screen.h"
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/combat/wide_species.h"
@@ -12,6 +14,7 @@
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 
+#include <chrono>
 #include <map>
 #include <optional>
 #include <span>
@@ -141,34 +144,64 @@ private:
         add(d, "player", "ships", "1", "player", true);
         eye_ = add(d, "studio.eye", "ships", "1", "none", false);
         aim_ = add(d, "studio.aim", "ships", "1", "none", false);
-        s3d::camera_record camera;
-        camera.id = "studio";
-        camera.of = "studio.eye";
-        camera.look = "studio.aim";
-        camera.view.fov = 50; // (`layout::lens::fov`)
-        camera.view.avoid_hulls = false;
-        camera.view.shake = 0;
-        camera.view.at = {0, 0, 0};
-        if (const auto made = d.add_camera(camera))
-            d.view(*made);
+        s3d::cockpit_record seat;
+        seat.id = "studio.seat";
+        seat.of = "player";
+        seat.layout = s3d::cockpit_record::layout_kind::ship;
+        seat.new_ship = true;
+        auto made = d.add_cockpit(seat);
+        if (!made) {
+            // (A pack without a cockpit of its own shows the plain view in its fights.)
+            seat.layout = s3d::cockpit_record::layout_kind::none;
+            seat.hud = s3d::cockpit_record::hud_kind::plain;
+            made = d.add_cockpit(seat);
+        }
+        if (made)
+            seat_ = *made;
         else
             on_->trouble = made.error().message;
     }
 
+    /// The camera of `fov` degrees across: each width of view has one, made as it is asked for.
+    int camera_of(s3d::director& d, int fov) {
+        if (const auto found = cameras_.find(fov); found != cameras_.end())
+            return found->second;
+        s3d::camera_record camera;
+        camera.id = "studio." + std::to_string(fov);
+        camera.of = "studio.eye";
+        camera.look = "studio.aim";
+        camera.view.fov = fov;
+        camera.view.avoid_hulls = false;
+        camera.view.shake = 0;
+        camera.view.at = {0, 0, 0};
+        const auto made = d.add_camera(camera);
+        if (!made)
+            on_->trouble = made.error().message;
+        return cameras_[fov] = made ? *made : -1;
+    }
+
+    /// `heading` and `pitch` as an encounter has them: 65536 is a full turn.
     static void put(s3d::director& d, int slot, const std::array<int, 3>& at, int heading,
                     int pitch) {
         if (slot < 0)
             return;
+        const auto fine = [](int turn) { return static_cast<s3d::angle>(turn) << 16; };
         d.bodies().place(slot, s3d::fine_place({at[0], at[1], at[2]}),
-                         std::array<s3d::angle, 3>{static_cast<s3d::angle>(heading),
-                                                   static_cast<s3d::angle>(pitch), 0},
-                         d.tick());
+                         std::array<s3d::angle, 3>{fine(heading), fine(pitch), 0}, d.tick());
     }
 
     void sync(s3d::director& d) {
         const auto& shot = on_->shot;
         put(d, eye_, shot.eye, 0, 0);
         put(d, aim_, shot.aim, 0, 0);
+        if (const int seen = shot.cockpit ? -1 : camera_of(d, shot.fov);
+            shot.cockpit ? seat_ >= 0 && viewed_ != seat_view : seen >= 0 && viewed_ != seen) {
+            viewed_ = shot.cockpit ? seat_view : seen;
+            if (shot.cockpit)
+                d.view_cockpit(seat_);
+            else
+                d.view(seen);
+        }
         const std::size_t others = shot.ships.empty() ? 0 : shot.ships.size() - 1;
         for (std::size_t i = others; i < placed_.size(); ++i)
             if (const int slot = d.bodies().slot_of("ship." + std::to_string(i + 1)); slot >= 0)
@@ -203,7 +236,9 @@ private:
     std::string name_ = "studio_layout";
     s3d::scene_options options_;
     bool begun_ = false;
-    int eye_ = -1, aim_ = -1;
+    static constexpr int seat_view = -2;
+    int eye_ = -1, aim_ = -1, seat_ = -1, viewed_ = -1;
+    std::map<int, int> cameras_;      ///< by their width of view
     std::vector<std::string> placed_; ///< the model each ship's body was made with
 };
 
@@ -212,10 +247,16 @@ private:
 struct layout_scene::state {
     std::unique_ptr<stage> on;
     std::shared_ptr<shared> with = std::make_shared<shared>();
-    std::optional<layout_shot> last;
-    const content::image* picture = nullptr;
-    double squash = 1;
-    int drawn = 0;
+    struct view {
+        std::optional<layout_shot> last;
+        content::image picture;
+        bool there = false;
+        int drawn = 0;
+    };
+    std::array<view, layout_scene::most_views> views;
+    std::optional<layout_cockpit> cockpit;
+    bool cockpit_asked = false;
+    double squash = 1, took = 0;
 };
 
 layout_scene::layout_scene(std::unique_ptr<state> held) : state_(std::move(held)) {}
@@ -251,23 +292,67 @@ layout_scene::open(const project& pack, const std::string& system,
     return std::unique_ptr<layout_scene>(new layout_scene(std::move(held)));
 }
 
-const content::image* layout_scene::picture(const layout_shot& shot) {
+const content::image* layout_scene::picture(const layout_shot& shot, int view) {
     state& s = *state_;
-    if (s.last && *s.last == shot)
-        return s.picture;
-    s.last = shot;
+    auto& mine = s.views[static_cast<std::size_t>(view)];
+    if (mine.last && *mine.last == shot)
+        return mine.there ? &mine.picture : nullptr;
+    mine.last = shot;
+    mine.there = false;
     s.with->shot = shot;
+    const auto began = std::chrono::steady_clock::now();
     if (const auto ran = s.on->seek(s.on->at() + 1); !ran) {
         s.with->trouble = ran.error().message;
-        return s.picture = nullptr;
+        return nullptr;
     }
-    ++s.drawn;
-    return s.picture = s.on->picture();
+    const auto* const drawn = s.on->picture();
+    s.took =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    if (!drawn)
+        return nullptr;
+    ++mine.drawn;
+    mine.picture = *drawn;
+    mine.there = true;
+    return &mine.picture;
 }
 
-int layout_scene::drawn() const {
-    return state_->drawn;
+int layout_scene::drawn(int view) const {
+    return state_->views[static_cast<std::size_t>(view)].drawn;
 }
+double layout_scene::took() const {
+    return state_->took;
+}
+
+const std::optional<layout_cockpit>& layout_scene::cockpit() {
+    state& s = *state_;
+    if (std::exchange(s.cockpit_asked, true))
+        return s.cockpit;
+    // (From a ship in the middle that faces ahead: where the eye is then is how far it is from the
+    // ship's middle.)
+    layout_shot alone;
+    alone.ships.emplace_back();
+    alone.cockpit = true;
+    if (picture(alone, most_views - 1)) {
+        const auto eye = s.on->eye();
+        const auto through = s.on->seen_through();
+        if (eye && through)
+            s.cockpit = layout_cockpit{eye->origin, *through};
+    }
+    return s.cockpit;
+}
+
+layout_behind layout_scene::behind(int size) const {
+    if (const auto& views = state_->with->host->campaign()->content_of_game().cinematic_layout())
+        if (const auto* const chase = views->find("chase"))
+            return {{static_cast<double>(chase->at.x), static_cast<double>(chase->at.y),
+                     static_cast<double>(chase->at.z)},
+                    {static_cast<double>(chase->look_at.x), static_cast<double>(chase->look_at.y),
+                     static_cast<double>(chase->look_at.z)},
+                    chase->fov};
+    const double r = size;
+    return {{0, -6.4 * r, 1.44 * r}, {0, 2.4 * r, 0}, 45};
+}
+
 const std::string& layout_scene::trouble() const {
     return state_->with->trouble;
 }

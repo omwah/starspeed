@@ -45,6 +45,9 @@ void add_timeline_commands(std::vector<command>& all);
 
 /// Adds the commands of encounters (encounter_commands.cpp).
 void add_encounter_commands(std::vector<command>& all);
+/// `render` with an encounter and a `view`: the encounter as the window shows it.
+core::result<nlohmann::ordered_json> draw_encounter_view(studio_session& on,
+                                                         const nlohmann::ordered_json& args);
 
 /// Adds the commands of where a system's bodies stand (body_commands.cpp).
 void add_body_commands(std::vector<command>& all);

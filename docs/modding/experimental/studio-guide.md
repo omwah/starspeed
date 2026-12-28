@@ -112,17 +112,17 @@ is playing.
 
 Two raiders will wait at Gaunt and attack as you arrive.
 
-1. Choose **Encounter** at the top. On the left, under **New**, type `ambush` and click **Make an encounter**. It is
+1. Choose **Encounter** at the top. Under **Encounters**, at the right, type `ambush` and click **Make an encounter**. It is
    made at the pack's first system.
 2. In the Inspector, set **Where** to `Gaunt`.
-3. Click **Place a ship** twice. Each click puts one more raider ahead of your ship. (You can also double-click the
-   grid.)
-4. Drag each ship where you want it, over the grid of the 3D view; the double arrow above the chosen ship raises it.
-   **Flat maps** (at the top of the view) shows the same from above and from the side. A new ship points back at yours;
-   drag the knob on the ring about it (on a flat map, the dot at its nose) to turn it.
+3. Click **Place a ship** twice. Each click puts one more raider ahead of your ship. (You can also double-click
+   empty space in one of the two boxes.)
+4. Drag each ship where you want it, over the 3D grid or in the box below, which shows the same from above; the double
+   arrow above the chosen ship raises it. A new ship points back at yours; drag the knob on the ring about it to turn it.
+   At the left, **Composed view** shows what the player will see as you drag.
 5. In the Inspector, set **They** to **attack at once**.
-6. Read **Will it happen?**: it should end "So it could happen on the next arrival, if the chance passes." The picture
-   in **Wheelhouse** is what you will see.
+6. Read **Will it happen?**: it should end "So it could happen on the next arrival, if the chance passes." **As the
+   game draws it**, over the composed view, plays the first two seconds and shows that picture.
 7. Press Ctrl+S, then click **Try it now**. The game starts in the fight, in a new game that is thrown away.
 
 In the pack's own game you meet it when you set out from Haven for Gaunt: first the raiders that run alongside on the

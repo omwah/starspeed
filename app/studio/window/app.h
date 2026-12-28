@@ -13,6 +13,7 @@
 #include "studio/window/theme.h"
 #include "studio/window/timeline.h"
 #include "studio/window/video_panel.h"
+#include "studio/window/view_controls.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -102,6 +103,8 @@ struct path_view {
     double yaw = 35, down = 30, distance = 3000; ///< where it is looked at from
     stage_point centre{};                        ///< in the path's own axes
     std::string handle;                          ///< the circle held (empty: none)
+    std::string last;                            ///< the one last held, which F looks at
+    std::optional<pull> pulled;                  ///< what the pointer does with the view
     json changed;                                ///< the values with it where it is
 };
 
@@ -159,6 +162,8 @@ struct light_view {
     bool around = false;         ///< the preview looks at the body from outside
     std::string fitted;          ///< the scene, body and model that view was fitted to
     double yaw = 215, down = 25, distance = 2000;
+    stage_point centre{};       ///< what it looks at, in the body's axes
+    std::optional<pull> pulled; ///< what the pointer does with that view
     std::string held; ///< `light:` or `emitter:` and the id of what the pointer holds (or empty)
     bool turning = false;
     double tip_depth = 0;
@@ -251,6 +256,10 @@ public:
     /// The size the window starts at: the style is at `percent` already, `display` is the size of
     /// the display, and a choice made from here on is kept in `keep` (empty: not kept).
     void start_size(int percent, int display, std::filesystem::path keep);
+    /// The folder such choices are kept in (empty: they are not kept).
+    const std::filesystem::path& kept_in() const { return size_kept_in_; }
+    /// Whether the Encounter workspace has its panels under tabs, for want of room.
+    bool narrow() const { return narrow_; }
     /// Shows the whole interface at `percent` (none: the display's own size) from the next frame,
     /// and keeps the choice.
     void choose_size(std::optional<int> percent);
@@ -399,6 +408,8 @@ private:
     void emitters_inspector();
     void put_on_hull(const hull_place& place, const std::string& effect);
     bool lights_shown() const;
+    /// Looks at all there is again, in the view from outside.
+    void show_all_outside();
     bool aim_at_lights();
     std::optional<hull_place> hull_under(const std::array<double, 2>& share);
     void lights_over_preview(ImVec2 at, ImVec2 size);
@@ -489,7 +500,8 @@ private:
     std::filesystem::path size_kept_in_;
     std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
-    std::array<ImGuiID, 10> dock_spaces_{};  ///< the workspaces' dockspaces, once drawn
+    std::array<ImGuiID, 11> dock_spaces_{};  ///< the workspaces' dockspaces, once drawn
+    bool narrow_ = false;                    ///< the Encounter workspace's panels are under tabs
 };
 
 } // namespace starspeed::studio

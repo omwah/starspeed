@@ -40,6 +40,7 @@ system_view::system_view(app& owner, studio_session& on, SDL_Renderer* renderer)
                                            [this] { bodies_stale_ = true; })) {
     layout_->set_bodies(listed_bodies(*bodies_));
     layout_->fix_ships(true);
+    layout_->remember_in(owner_.kept_in());
 }
 
 system_view::~system_view() = default;

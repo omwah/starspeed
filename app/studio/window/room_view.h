@@ -40,6 +40,11 @@ public:
     /// The emitter chosen (empty: none), and one put where the picture is next clicked.
     const std::string& emitter_chosen() const { return chosen_emitter_; }
     void add_emitter() { adding_emitter_ = true; }
+    /// How much nearer than the whole room the picture is, and where the room's (x, y) is drawn.
+    float nearer() const { return nearer_; }
+    ImVec2 place_of(ImVec2 at) const {
+        return {origin_.x + at.x * scale_, origin_.y + at.y * scale_};
+    }
     /// Where an emitter's mark was last drawn, or (`way`) the end of its line (none: it was not).
     std::optional<ImVec2> emitter_place(const std::string& id, bool way = false) const;
 
@@ -63,6 +68,10 @@ private:
     void things_panel();
     void picture_panel();
     void inspector_panel();
+    /// The keys of the picture: they move, take out and centre what is chosen.
+    void picture_keys();
+    /// Takes the chosen thing, way in or emitter out of the room.
+    void take_out();
     void thing_inspector(const json& thing);
     void entry_inspector(const json& entry);
     void emitter_inspector(const json& emitter);
@@ -107,6 +116,12 @@ private:
     drag drag_ = drag::none;
     std::size_t drag_ring_ = 0, drag_corner_ = 0;
     ImVec2 drag_from_{}, drag_to_{};
+    float nearer_ = 1; ///< how much nearer than the whole room
+    ImVec2 middle_{};  ///< the room's place in the middle of the panel, where it is nearer
+    ImVec2 origin_{};  ///< where the picture was last drawn, and how large a point of it
+    float scale_ = 1;
+    ImVec2 nudged_{};   ///< how far the arrow keys moved the thing chosen
+    float nudging_ = 0; ///< seconds until that is put there (0: the keys move nothing)
     json dragged_; ///< the record or the shape as it is dragged
 
     json steps_;    ///< the steps being edited of the thing chosen

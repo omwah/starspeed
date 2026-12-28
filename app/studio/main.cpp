@@ -8,6 +8,8 @@
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
+#include "studio/window/encounter_picture.h"
+#include "studio/window/layout_view.h"
 #include "studio/window/map_scene.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/talk_stage.h"
@@ -56,6 +58,9 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
     "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
     "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
+    "           [view=behind|cockpit|free] [top=BOX] [bottom=BOX], where BOX is grid, above, "
+    "side,\n"
+    "           front or composed_edit\n"
     "       starspeed-studio [options] <pack dir> window system=NAME\n"
     "       starspeed-studio [options] <pack dir> window ship=player|CRAFT|PEOPLE/KIND\n"
     "       starspeed-studio [options] <pack dir> window part=NAME\n"
@@ -172,6 +177,10 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.room = value;
         else if (key == "encounter")
             options.encounter = value;
+        else if (key == "view" && studio::look_called(value))
+            options.view = value;
+        else if ((key == "top" || key == "bottom") && studio::box_called(value))
+            options.boxes[key == "top" ? 0 : 1] = value;
         else if (key == "system")
             options.system = value;
         else if (key == "ship")
@@ -268,6 +277,7 @@ int main(int argc, char** argv) {
     on.draw_resource = studio::draw_resource;
     on.draw_star_map = studio::draw_star_map;
     on.draw_sun = studio::draw_sun;
+    on.look_at_encounter = studio::look_at_encounter;
 #endif
     const std::string name = args.size() > at + 1 ? args[at + 1] : "window";
 

@@ -189,10 +189,17 @@ is grey, point at it to read why: there are changes to save first, or the game w
 | `encounter.improve name=N`, `encounter.merge name=M`, `encounter.seen_new name=M` | an improved version of a hand-written one; takes what changed in the original; says you have looked |
 | `encounter.set name=N values={...}` | any member but the ships; `player`, `keeps` and `bodies` are merged, and `null` takes a member away |
 | `encounter.add_ship name=N species=S kind=K place=[x,y,z]` | one more ship, with `heading` and `pitch` if wanted |
-| `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them |
+| `encounter.set_ship name=N ship=1 values={...}`, `encounter.remove_ship name=N ship=1` | ships are counted from 1, as the checker counts them. `ships=[1,3]` takes several out as one step |
 | `encounter.move name=N ships=[0,2] by=[x,y,z]` | several ships moved together as far, as one step; 0 is your ship |
 | `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
 | `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
+| `render encounter=N view=behind out=FILE.png` | the ships where they are placed, as the window's composed view shows them: `behind`, `cockpit` or `free`, the last with `eye=[x,y,z] aim=[x,y,z]` if wanted |
+| `render encounter=N view=grid select=ship:2 out=FILE.png` | an editing box: `grid`, `above`, `side`, `front` or `composed_edit`, the last with `of=behind`, `cockpit` or `free` |
+| `encounter.in_view name=N view=behind` | for each ship, the sun and the worlds: whether it is in the composed view, where in it, how large, how far off, and which way |
+
+`encounter.in_view` gives `at` and `width` as parts of the whole picture (`[0.5, 0.5]` is its middle), and
+`degrees_right` and `degrees_up` from the way the view looks. In a cockpit `window` is the part of the picture that shows
+the world. These pictures need a studio that has its window, though none is opened.
 
 The studio changes an encounter only if it wrote the file: it says so under the key `_studio`, with a checksum of the
 rest. A file written or changed by hand is only read. To try one, run `starspeed --data <pack> --encounter N`.
@@ -1016,7 +1023,7 @@ starspeed-studio my-pack clip.add scene=fly_by clip='{"at": 0, "beats": 8, "kind
 In the window, right-click the camera's row and choose *Move the camera*. With the clip chosen, the preview shows
 the scene at that moment seen from outside, with the camera's path over it: a grid at the target's level, a line
 dropped to it from each point, and where the scene's camera is now. Drag a circle to move that point, with Shift to
-raise or lower it; drag with the right button to turn the view, and use the wheel to come nearer. Take the tick from
+raise or lower it; drag with the right button to slide the view and with the middle one to turn it, and use the wheel to come nearer. Take the tick from
 *Show the camera's path from outside*, or play the scene, to see what the camera sees. The inspector shows the same
 path from above and from the side, with the same circles. A pack's own camera movements (`moves = "camera"`) play
 and have their form, but no path is drawn for them.
@@ -1103,7 +1110,7 @@ starspeed-studio my-pack
 starspeed-studio [options] my-pack window [scene=NAME] [tick=N]
 starspeed-studio [options] my-pack window talk=NAME [state=NAME]
 starspeed-studio [options] my-pack window room=NAME [select=ID]
-starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N]
+starspeed-studio [options] my-pack window encounter=NAME [select=player|ship:N] [view=behind|cockpit|free] [top=BOX] [bottom=BOX]
 starspeed-studio [options] my-pack window system=NAME
 starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 starspeed-studio [options] my-pack window part=NAME
@@ -1168,7 +1175,7 @@ In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
 - With a body chosen, the inspector has its model's lights and how much each of its parts shines. The lights are circles
   over the picture: drag one along the hull, or the square at the end of its line to turn it. **Add a light**, then a
   click on the hull, puts one there that shines away from it. **Look around it** looks at the body from outside:
-  right-drag to turn, wheel to come nearer.
+  right-drag slides, Shift with a right-drag turns, and the wheel comes nearer.
 - Below the lights are the model's emitters of particles, with **Add an emitter**. They are the diamonds over the
   picture, moved and turned as the lights are. Choose one to say what it gives off, with a small moving picture of each
   kind, and when it runs: all the time, with the drive, or once the hull is damaged.
@@ -1178,38 +1185,66 @@ In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
 pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
 to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
 click does draws the room after the click. The room's emitters of particles are listed below its things and are the diamonds
-over the picture: drag one, or the end of its line to turn it. **Add an emitter**, then a click on the picture, puts one
+over the picture: drag one, or the end of its line to turn it. The wheel comes nearer, a right-drag slides, and Home shows
+the whole room. The arrow keys move what is chosen by 1, with Shift by 10, F looks at it, and Delete takes it out. **Add an emitter**, then a click on the picture, puts one
 there. The particles move over the picture; untick **Moving particles** to see the game's own picture, with them standing
 still behind and before the things they belong among. With no thing chosen, the inspector has the room's outline setting, what
 happens by itself and Copy. What the studio may not change is greyed, with the reason.
 
-**Encounter** (at the top) shows where your ship and each enemy ship stand, in a **3D view** and on **flat maps**, one
-of them or **Both** side by side (both at first where the window is wide enough). The ships chosen stay chosen from one
-view to the other.
+**Encounter** (at the top) has what the player will see at the left, and beside it two boxes to place the ships in. The
+ships chosen stay chosen from one to the other. With little room there is one box, and with less still the three share
+one place under tabs.
 
-- The 3D view draws the ships with their models. Drag empty space to look around, right-drag to slide, turn the wheel
-  to come nearer. **From above**, **From the side**, **From the front** and **Your seat** look from there; **Show all**
-  comes back. A level grid lies at height 0, with a line from each ship down to it and the ship's height beside it.
-  Drag a ship to move it over the grid. The chosen ship has three handles: the double arrow above it raises and lowers
-  it, the knob on the level ring turns it, and the square on the arc puts its nose up or down.
-- The flat maps are for placing many ships. Each is seen from above, the side or the front, or at **Any angle** (turned
-  and tilted), and dragging moves along the map as it is seen. Shift-click, or Shift-drag a box over empty space, to
-  choose several and move them together. Drag the dot at a ship's nose to turn it, and double-click a map seen from
-  above (or the grid) to place one more.
-- The sun and worlds are shown with how far they are from your ship, at a map's edge when they are off it; **Show sun
-  and worlds** draws the map to take them in. **Lock sun and worlds** is ticked, so that placing ships cannot disturb
-  them; opening another encounter ticks it again. Unticked, they can be dragged: in an encounter that moves
-  them only while it lasts. On the flat maps and in the 3D view each stands at its
+- **Composed view** shows the ships as they stand, before anything moves: **From behind** your ship (the pack's `chase`
+  [view](layouts-cinematic.md), where it has one), from the **Cockpit**, or **Free**, from wherever you look. It opens with the
+  one you used last. Looking changes nothing in the pack, and a ship is only chosen here: click it, or the arrow at the
+  edge that stands for a ship outside the picture. Under it stands how many ships are in the picture, and where the
+  others are.
+- The view from the cockpit leaves out what the game draws only as it plays: the ships' first moves, the message line,
+  the name of the view and the marks round the target. **As the game draws it** plays two seconds and shows that
+  picture instead, which stands still while you edit.
+- **Edit** has two boxes, each with a list of what it shows: the **3D grid**, **From above**, **From the side**, **From
+  the front** or **Composed edit**. The last is flat and faces the way the composed view looks, with a cross where that view
+  looks at: a ship dragged in it stays as far from the camera, so it goes across the picture as the pointer does. In the
+  others a blue mark is the camera, with lines round what it sees. **Show sun and worlds** draws a box to take them
+  in, and **Show all** comes back to the ships.
+- Drag a ship to move it, and Shift-drag it to raise or lower it. Double-click empty space to place one more there. The
+  chosen ship has three handles: the double arrow above it raises and lowers it, the knob on the level ring turns it,
+  and the square on the arc puts its nose up or down. A flat box has those that can be told apart from its side.
+- The sun and worlds are shown with how far they are from your ship, at a box's edge when they are off it. **Lock sun
+  and worlds** is ticked, so that placing ships cannot disturb them; opening another encounter ticks it again. Unticked,
+  they can be dragged: an encounter moves them only while it lasts. In the boxes each stands at its
   [place](system-bodies.md), and the picture draws it that way from the middle.
 - Choose the sun or a world in the inspector's list (or take hold of it) to type its distance from the middle, its
   degrees round from ahead (to the right is above 0) and its degrees above level, for what is too far off to drag
   finely. **Put it back** takes the move away.
 
+The views take the same buttons and keys everywhere, as far as they fit what is shown: here, in **Systems** and **Ships**, on
+the star map, over the preview of a scene and over a room.
+
+| With | It does |
+|---|---|
+| Click; with Shift or Ctrl | chooses; adds to the chosen or takes from them |
+| Drag a thing; with Shift | moves it; raises or lowers it |
+| Drag empty space | chooses all in the box you draw |
+| Right-drag | slides the view |
+| Middle-drag, Shift with a right-drag, or the ball in the corner | turns the view; a click on an end of the ball looks from there |
+| Wheel | nearer to what the pointer is on, and farther from it |
+| Double-click a ship, or F | puts it in the middle of the boxes |
+| Arrow keys, Page Up, Page Down; with Shift | move the chosen by 10; by 100. Keys pressed one after the other are one change |
+| Tab, Shift+Tab | the next ship, the one before |
+| Delete | takes the chosen ships out, as one change |
+| Escape | drops a drag; else chooses nothing |
+| Home | shows all; from behind, back behind your ship |
+| C | the next of the three composed views |
+
+The keys go to the view the pointer is over or that was clicked last, and never while you type.
+
 Where the sun and worlds stand in every flight at a system is changed in the Systems workspace, with the same views.
 
 The inspector holds the ship or yours, or with neither chosen the encounter: where, how often, the
 conditions, what stays and what is changed while it lasts. **Would it happen?** answers each question with the values
-you give it, under what the checker says. The wheelhouse picture is the game's own. **Try it now** (or Play in the
+you give it, under what the checker says. **Try it now** (or Play in the
 game) starts the game on the encounter, once it is saved. The [body commands](#where-a-systems-bodies-stand) do what
 the views do with the sun and worlds.
 
@@ -1225,12 +1260,13 @@ the old and the new value and says whether games already begun take it. The [sys
 - **Star map** shows the [star map in three dimensions](layouts-chart.md) as the game draws it, for a pack that has it,
   with handles over it:
   - Drag a system to move it at its height: a disc shows the level, and a thin line how high it is. The double arrow over it
-    changes the height alone. Escape drops the move, and each drag is one undo step. A view that is nearly level cannot
+    changes the height alone, as Shift-drag does. Escape drops the move, and each drag is one undo step. A view that is nearly level cannot
     tell how far away the pointer means; the studio then says so. Tilt the map, or use the Chart.
   - The arrow keys move the system by 1, with Shift by 10, and Page Up and Page Down change its height. Keys pressed one
     after the other are one change, made when the keys rest, and at once where the pack is saved or something else is done.
-  - A click with Shift takes one more system. They then move together.
-  - Drag beside the systems to turn the map, with the right button to slide it. The wheel comes nearer. **As it opens**,
+  - A click with Shift takes one more system, and a drag beside the systems takes all in its box. They then move together.
+  - Right-drag slides the map; Shift with a right-drag, or the ball in the corner, turns it; the wheel comes nearer. F looks
+    at the system chosen, and Tab goes to the next. **As it opens** (or Home),
     **From above**, **From the front** and **From the side** look from there. The map stands still here; **Turn by
     itself** shows how it turns in the game.
   - Click a system and then another: the line between them says how far apart they are, with the legs, the fuel and
@@ -1271,9 +1307,9 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   another in the list, where those the ship cannot have are grey and say why when you point at them, or change its values.
 - **Compare** has all ships in one table, as they fly.
 - **Fleets** has the layout views of the Encounter workspace for the ships of a small and a full fleet, with your ship
-  where it is in every fight. Drag a ship to place it, and double-click or **Place a ship** to add one. The arrow keys choose a
-  ship. With Shift they move it by 100, Page Up and Page Down raise and lower it, and it is one change once Shift is let
-  go. Delete takes a ship out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
+  where it is in every fight. Drag a ship to place it, and double-click or **Place a ship** to add one. Tab chooses
+  the next ship, the arrow keys, Page Up and Page Down move those chosen by 10 (with Shift by 100), and Delete takes them
+  out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
   the inspector has the numbers of the file.
   The distances that the behaviour of the ship chosen goes by are drawn as circles round your ship.
 - **Fight feel** has [the numbers of every fight](#how-fights-feel) in groups, with what they come to at the top. Type a word
@@ -1341,7 +1377,7 @@ Ctrl plus and Ctrl minus go one step, and Ctrl 0 goes back to the display's usua
 the system scales by a fifth or more, the nearest step to it. The choice is kept for the next run, in
 `interface.json` beside the panel layout. Text is drawn anew at each size, so it stays sharp, and at 75% no text is
 drawn smaller than 11 points and nothing has to be pointed at more exactly than usual. The pictures the game draws
-(the preview, a room, the wheelhouse, the 3D view) are not scaled: they fit their panels as ever.
+(the preview, a room, the composed view, the 3D grid) are not scaled: they fit their panels as ever.
 
 At a new size the side panels grow or shrink with it, though in a narrow window no further than leaves the middle
 its room. Rows of buttons and fields wrap onto more lines, and a panel too narrow or too short for what is in it

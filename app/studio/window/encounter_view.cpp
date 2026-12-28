@@ -2,6 +2,8 @@
 
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
+#include "studio/window/encounter_picture.h"
+#include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/strings.h"
@@ -31,38 +33,6 @@ constexpr int turn = 65536;
 std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
     return {text.begin(), text.end()};
-}
-
-void dim(const std::string& words) {
-    ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
-    ImGui::TextWrapped("%s", words.c_str());
-    ImGui::PopStyleColor();
-}
-
-void coloured(ImU32 ink, const std::string& words) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ink);
-    ImGui::TextWrapped("%s", words.c_str());
-    ImGui::PopStyleColor();
-}
-
-void heading(const std::string& words) {
-    ImGui::Dummy(px(0, 4));
-    ImGui::SeparatorText(words.c_str());
-}
-
-/// One colour for each enemy species, in the order the pack lists them.
-ImU32 species_colour(const json& options, const std::string& name) {
-    constexpr ImU32 inks[] = {colour::craft, colour::effect, colour::sound, colour::words,
-                              colour::camera};
-    std::size_t at = 0;
-    for (const auto& one : options.value("species", json::array())) {
-        if (one["kinds"].empty())
-            continue;
-        if (one["species"] == name)
-            return inks[at % std::size(inks)];
-        ++at;
-    }
-    return colour::bad;
 }
 
 int degrees_of(int angle) {
@@ -115,6 +85,7 @@ encounter_view::encounter_view(app& owner, studio_session& on, SDL_Renderer* ren
       layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())),
       bodies_(std::make_unique<body_panel>(owner, *layout_, "encounter", [this] { read(); })) {
     layout_->set_bodies(listed_bodies(*bodies_));
+    layout_->remember_in(owner_.kept_in());
 }
 
 encounter_view::~encounter_view() {
@@ -137,9 +108,12 @@ void encounter_view::open(const std::string& name) {
         bodies_->choose({});
         layout_->lock(true);
         layout_->fit();
+        layout_->fit_composed();
+        layout_->ask_still(false);
         draw_picture_ = true;
         tried_.clear();
         seen_ = 0;
+        picture_trouble_.clear();
         SDL_DestroyTexture(picture_);
         picture_ = nullptr;
     }
@@ -236,33 +210,11 @@ std::array<int, 3> encounter_view::place_of(int who) const {
     return at;
 }
 
-long long encounter_view::size_of(const json& ship) const {
-    for (const auto& one : options_.value("species", json::array()))
-        if (one["species"] == ship.value("species", std::string()))
-            for (const auto& kind : one["kinds"])
-                if (kind["kind"] == ship.value("kind", std::string()))
-                    return kind["size"].get<long long>();
-    return 0;
-}
-
-ImU32 encounter_view::species_ink(const std::string& name) const {
-    return species_colour(options_, name);
-}
-
 void encounter_view::forget_layout() {
     layout_->forget();
 }
 
-/// Whether the checker says something is wrong of ship `who`.
-bool encounter_view::wrong(int who) const {
-    const std::string place = "'ships', entry " + std::to_string(who);
-    for (const auto& one : info_.value("problems", json::array()))
-        if (one["place"] == place && !one["warning"].get<bool>())
-            return true;
-    return false;
-}
-
-void encounter_view::add_ship(int x, int y) {
+void encounter_view::add_ship(std::array<int, 3> at) {
     // (The kind of the ship last placed, else the first that can be.)
     std::string species, kind;
     if (ships() > 0) {
@@ -283,7 +235,7 @@ void encounter_view::add_ship(int x, int y) {
     if (change("encounter.add_ship", {{"name", name_},
                                       {"species", species},
                                       {"kind", kind},
-                                      {"place", {x, y, 0}},
+                                      {"place", {at[0], at[1], at[2]}},
                                       {"heading", turn / 2}}))
         chosen_ = static_cast<int>(ships());
 }
@@ -307,33 +259,81 @@ void encounter_view::try_it() {
     }
 }
 
-void encounter_view::arrange(ImGuiID space, ImVec2 size) {
+bool encounter_view::narrow(ImVec2 size) {
+    return size.x - panel_px(380, size.x) < px(560);
+}
+
+std::string encounter_view::named(const char* which) const {
+    return panel(which) + (owner_.narrow() ? " narrow" : "");
+}
+
+void encounter_view::arrange(ImGuiID space, ImVec2 size, bool narrow) {
     ImGuiID middle = space;
-    const ImGuiID left = ImGui::DockBuilderSplitNode(
-        middle, ImGuiDir_Left, panel_px(232, size.x) / size.x, nullptr, &middle);
     const ImGuiID right = ImGui::DockBuilderSplitNode(
-        middle, ImGuiDir_Right, panel_px(380, size.x) / (size.x - panel_px(232, size.x)), nullptr,
-        &middle);
-    ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .38f, nullptr, &middle);
-    const ImGuiID picture =
-        ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, .48f, nullptr, &bottom);
-    resource_panel::dock(left, workspace::encounter, "encounters");
-    ImGui::DockBuilderDockWindow(panel("map").c_str(), middle);
-    ImGui::DockBuilderDockWindow(panel("wheelhouse").c_str(), picture);
-    ImGui::DockBuilderDockWindow(panel("happens").c_str(), bottom);
-    ImGui::DockBuilderDockWindow(panel("encounter_inspector").c_str(), right);
+        middle, ImGuiDir_Right, panel_px(380, size.x) / size.x, nullptr, &middle);
+    for (const auto& one : {resource_panel::window_name(workspace::encounter, narrow),
+                            named("encounters"), named("encounter_inspector")})
+        ImGui::DockBuilderDockWindow(one.c_str(), right);
+    front_ = named("encounter_inspector");
+    if (narrow) {
+        for (const char* one : {"composed", "edit", "happens"})
+            ImGui::DockBuilderDockWindow(named(one).c_str(), middle);
+        front_too_ = named("composed");
+        return;
+    }
+    const float wide = (size.x - panel_px(380, size.x)) * .52f;
+    ImGuiID composed = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, .52f, nullptr, &middle);
+    // (As low as a picture of the usual shape leaves it, with its words.)
+    const float tall = std::clamp((wide * 9 / 16 + px(112)) / size.y, .4f, .75f);
+    const ImGuiID below =
+        ImGui::DockBuilderSplitNode(composed, ImGuiDir_Down, 1 - tall, nullptr, &composed);
+    ImGui::DockBuilderDockWindow(named("composed").c_str(), composed);
+    ImGui::DockBuilderDockWindow(named("happens").c_str(), below);
+    ImGui::DockBuilderDockWindow(named("edit").c_str(), middle);
+    share_ = 0;
+}
+
+void encounter_view::keep_shares(ImGuiID space, ImVec2 size) {
+    const float scale = ui_scale();
+    const bool other = size.x != wide_was_ || scale != scale_was_;
+    wide_was_ = size.x, scale_was_ = scale;
+    const auto* const shown = ImGui::FindWindowByName(named("composed").c_str());
+    ImGuiDockNode* column = shown ? shown->DockNode : nullptr;
+    while (column && column->ParentNode && column->ParentNode->SplitAxis != ImGuiAxis_X)
+        column = column->ParentNode;
+    ImGuiDockNode* const both = column ? column->ParentNode : nullptr;
+    // (Only as they are first laid out, the side panel at the right of both: another arrangement is
+    // the player's own.)
+    if (!both || both->ChildNodes[0] != column || !both->ParentNode ||
+        both->ParentNode->ID != space || both->ParentNode->SplitAxis != ImGuiAxis_X ||
+        both->Size.x <= 0) {
+        share_ = 0;
+        return;
+    }
+    if (!other || share_ <= 0) {
+        share_ = column->Size.x / both->Size.x;
+        return;
+    }
+    const auto* const side = both->ParentNode->ChildNodes[both->ParentNode->ChildNodes[0] == both];
+    const float room = size.x - side->SizeRef.x - ImGui::GetStyle().DockingSeparatorSize;
+    column->SizeRef.x = std::floor(std::max(room, px(100)) * share_);
 }
 
 void encounter_view::frame() {
     list_panel();
-    inspector_panel();
-    map_panel();
+    begin_layout();
+    inspector_panel(); // (which points at ships, and chooses them)
+    composed_panel();
+    edit_panel();
+    end_layout();
     happens_panel();
-    picture_panel();
+    for (auto* const one : {&front_, &front_too_})
+        if (!one->empty() && in_front(*one))
+            one->clear();
 }
 
 void encounter_view::list_panel() {
-    ImGui::Begin(panel("encounters").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::Begin(named("encounters").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     for (const auto& one : names_)
         if (ImGui::Selectable(one.c_str(), one == name_))
             open(one);
@@ -429,7 +429,7 @@ void encounter_view::link_panel() {
 }
 
 void encounter_view::inspector_panel() {
-    ImGui::Begin(panel("encounter_inspector").c_str(), nullptr,
+    ImGui::Begin(named("encounter_inspector").c_str(), nullptr,
                  ImGuiWindowFlags_HorizontalScrollbar);
     if (owner_.resources().inspecting()) {
         owner_.resources().inspector();
@@ -449,6 +449,8 @@ void encounter_view::inspector_panel() {
         chosen_ = the_encounter, bodies_->choose({});
     if (ImGui::Selectable(tr("encounter.your_ship").c_str(), !body && chosen_ == the_player))
         chosen_ = the_player, bodies_->choose({});
+    if (ImGui::IsItemHovered())
+        layout_->point_at(the_player);
     for (std::size_t i = 0; i < ships(); ++i) {
         const auto& ship = doc_["ships"][i];
         const std::string words = std::to_string(i + 1) + "  " +
@@ -456,6 +458,8 @@ void encounter_view::inspector_panel() {
                                   ship.value("kind", std::string());
         if (ImGui::Selectable(words.c_str(), !body && chosen_ == static_cast<int>(i + 1)))
             chosen_ = static_cast<int>(i + 1), bodies_->choose({});
+        if (ImGui::IsItemHovered())
+            layout_->point_at(static_cast<int>(i + 1));
     }
     bodies_->rows();
     ImGui::Separator();
@@ -527,7 +531,7 @@ void encounter_view::ship_inspector(std::size_t index) {
         apply({{"pitch", angle_of(pitch)}});
         return;
     }
-    dim(tr("encounter.size", {std::to_string(size_of(ship))}));
+    dim(tr("encounter.size", {std::to_string(ship_size(options_, ship))}));
     ImGui::Dummy(px(0, 6));
     if (ImGui::Button(tr("encounter.remove_ship").c_str(), ImVec2(-1, 0))) {
         chosen_ = the_encounter;
@@ -784,7 +788,7 @@ void encounter_view::encounter_inspector() {
 }
 
 void encounter_view::happens_panel() {
-    ImGui::Begin(panel("happens").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::Begin(named("happens").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     if (info_.is_null()) {
         ImGui::End();
         return;
@@ -862,55 +866,38 @@ void encounter_view::happens_panel() {
     ImGui::End();
 }
 
-void encounter_view::picture_panel() {
-    ImGui::Begin(panel("wheelhouse").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
-    if (info_.is_null()) {
-        ImGui::End();
-        return;
-    }
-    if (draw_picture_) {
-        draw_picture_ = false;
-        picture_old_ = false;
-        std::error_code error;
-        const fs::path out = fs::temp_directory_path(error) /
-                             ("starspeed-studio-encounter-" +
-                              std::to_string(SDL_GetPerformanceCounter()) + ".png");
-        const std::string said = owner_.hint();
-        if (owner_.run("render", {{"encounter", name_}, {"out", utf8(out)}}, false)) {
-            std::ifstream in(out, std::ios::binary);
-            const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                                  std::istreambuf_iterator<char>()};
-            const auto read = formats::decode_png(bytes);
-            if (read && read->format == content::pixel_format::rgba8) {
-                SDL_DestroyTexture(picture_);
-                picture_w_ = read->width;
-                picture_h_ = read->height;
-                picture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
-                                             SDL_TEXTUREACCESS_STATIC, picture_w_, picture_h_);
-                if (picture_)
-                    SDL_UpdateTexture(picture_, nullptr, read->pixels.data(), picture_w_ * 4);
-            }
+/// The picture the game makes when it plays the encounter, as `render` draws it.
+void encounter_view::draw_still() {
+    draw_picture_ = false;
+    picture_old_ = false;
+    picture_trouble_.clear();
+    std::error_code error;
+    const fs::path out =
+        fs::temp_directory_path(error) /
+        ("starspeed-studio-encounter-" + std::to_string(SDL_GetPerformanceCounter()) + ".png");
+    const std::string said = owner_.hint();
+    if (owner_.run("render", {{"encounter", name_}, {"out", utf8(out)}}, false)) {
+        std::ifstream in(out, std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                              std::istreambuf_iterator<char>()};
+        const auto read = formats::decode_png(bytes);
+        if (read && read->format == content::pixel_format::rgba8) {
+            SDL_DestroyTexture(picture_);
+            picture_w_ = read->width;
+            picture_h_ = read->height;
+            picture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
+                                         SDL_TEXTUREACCESS_STATIC, picture_w_, picture_h_);
+            if (picture_)
+                SDL_UpdateTexture(picture_, nullptr, read->pixels.data(), picture_w_ * 4);
         }
+        in.close();
         fs::remove(out, error);
-    }
-    if (ImGui::Button(tr("encounter.draw_again").c_str()))
-        draw_picture_ = true;
-    if (picture_old_) {
-        ImGui::SameLine();
-        dim(tr("encounter.picture_old"));
-    }
-    if (picture_) {
-        ImVec2 room = ImGui::GetContentRegionAvail();
-        room.y = std::max(room.y, px(120));
-        const float by = std::min(room.x / static_cast<float>(picture_w_),
-                                  room.y / static_cast<float>(picture_h_));
-        ImGui::Image(reinterpret_cast<ImTextureID>(picture_),
-                     ImVec2(static_cast<float>(picture_w_) * by,
-                            static_cast<float>(picture_h_) * by));
     } else {
-        dim(tr("encounter.no_picture"));
+        picture_trouble_ = owner_.hint();
+        owner_.say(said);
     }
-    ImGui::End();
+    if (!picture_ && picture_trouble_.empty())
+        picture_trouble_ = tr("encounter.no_picture");
 }
 
 } // namespace starspeed::studio

@@ -517,13 +517,15 @@ bool app::aim_at_lights() {
         lights_.fitted != now) {
         lights_.fitted = now;
         lights_.distance = std::max(lights_.shape.radius, 20) * 2.6;
+        lights_.centre = {};
     }
     const double yaw = lights_.yaw * std::numbers::pi / 180,
                  down = lights_.down * std::numbers::pi / 180;
-    const stage_point eye{-std::sin(yaw) * std::cos(down) * lights_.distance,
-                          -std::cos(yaw) * std::cos(down) * lights_.distance,
-                          std::sin(down) * lights_.distance};
-    stage_->look_from(stage_viewpoint{in_world(*frame, eye), frame->origin, view_fov});
+    const auto& at = lights_.centre;
+    const stage_point eye{at[0] - std::sin(yaw) * std::cos(down) * lights_.distance,
+                          at[1] - std::cos(yaw) * std::cos(down) * lights_.distance,
+                          at[2] + std::sin(down) * lights_.distance};
+    stage_->look_from(stage_viewpoint{in_world(*frame, eye), in_world(*frame, at), view_fov});
     return true;
 }
 
@@ -624,9 +626,31 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
         return;
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetCursorScreenPos(at);
-    ImGui::InvisibleButton("##lamps", size,
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-    const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
+    ImGui::InvisibleButton("##lamps", size, view_buttons);
+    bool hovered = ImGui::IsItemHovered();
+    // The view around the body takes the pointer first where it is on the ball.
+    if (lights_.around && stage_->looking_from()) {
+        if (hovered && !io.WantTextInput) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                lights_.held.clear();
+                lights_.moved = json::object();
+            }
+            if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+                const std::string id = lights_.light.empty() ? lights_.emitter : lights_.light;
+                if (id.empty())
+                    show_all_outside();
+                for (const auto& piece : lights_.light.empty() ? lights_.emitters : lights_.lights)
+                    if (!id.empty() && piece.value("id", std::string()) == id)
+                        lights_.centre = point_of(piece["at"]);
+            }
+        }
+        const auto window = stage_->seen_through();
+        if (look_about({lights_.yaw, lights_.down, lights_.distance, lights_.centre, lights_.pulled,
+                        std::max(lights_.shape.radius, 20) * .3,
+                        lights_.shape.radius * 40.0 + 2000},
+                       hovered, at, size, window ? window->focal * size.x / window->width : size.x))
+            hovered = false;
+    }
     // (Particles held over the hull are let go on it as an emitter of theirs.)
     const auto* const dragged = resources_->dragged();
     const bool bringing = dragged && dragged->kind == "particle" &&
@@ -750,21 +774,8 @@ void app::lights_over_preview(ImVec2 at, ImVec2 size) {
                                 : lights_.emitters.empty() ? "lights.over"
                                                            : "particles.over");
     d->AddText(nullptr, 0, ImVec2(at.x + px(8), at.y + px(6)), colour::dim, hint.c_str(), nullptr,
-               size.x - px(16));
+               size.x - px(32) - (lights_.around ? 2 * ball_radius() : 0));
     d->PopClipRect();
-
-    // Turning and nearing, in the view around the body.
-    if (lights_.around && stage_->looking_from()) {
-        if (active && ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
-            lights_.yaw += static_cast<double>(io.MouseDelta.x) * .4;
-            lights_.down =
-                std::clamp(lights_.down + static_cast<double>(io.MouseDelta.y) * .3, -85.0, 85.0);
-        }
-        if (hovered && io.MouseWheel != 0)
-            lights_.distance = std::clamp(
-                lights_.distance * std::pow(0.87, static_cast<double>(io.MouseWheel)),
-                std::max(lights_.shape.radius, 20) * 1.1, lights_.shape.radius * 40.0 + 2000);
-    }
 
     if (lights_.held.empty())
         return;

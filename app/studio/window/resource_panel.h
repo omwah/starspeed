@@ -50,7 +50,7 @@ public:
     /// The browser as a window of the workspace shown.
     void browser();
     /// The browser's window in the workspace `which`.
-    static std::string window_name(workspace which);
+    static std::string window_name(workspace which, bool narrow = false);
     /// Puts it in the dock node `left`, above the workspace's own list `list` (a panel's name).
     static void dock(ImGuiID left, workspace which, const char* list);
 

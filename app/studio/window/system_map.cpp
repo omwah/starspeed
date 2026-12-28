@@ -12,6 +12,7 @@
 #include "studio/window/form_parts.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/system_view.h"
+#include "studio/window/view_controls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -335,6 +336,26 @@ void system_view::map_keys() {
         return;
     }
     if (here && m.held == hold::none && !io.KeyCtrl && !io.KeyAlt) {
+        auto& eye = m.scene->eye();
+        if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+            auto from = eye.eye();
+            from.target = m.scene->place_of(decimal(map_at(at_)));
+            eye.look_from(from);
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+            eye.look_from(*m.first);
+        if (ImGui::IsKeyPressed(ImGuiKey_Tab, false)) {
+            if (m.nudged > 0) {
+                put_map();
+                return;
+            }
+            const auto all = on_chart();
+            const auto one = std::ranges::find(all, at_);
+            const auto n = static_cast<std::size_t>(one - all.begin());
+            if (one != all.end())
+                pick_on_map(all[(n + (io.KeyShift ? all.size() - 1 : 1)) % all.size()], false);
+            return;
+        }
         const auto way = [](ImGuiKey more, ImGuiKey less) {
             return (ImGui::IsKeyPressed(more) ? 1 : 0) - (ImGui::IsKeyPressed(less) ? 1 : 0);
         };
@@ -355,14 +376,23 @@ void system_view::map_keys() {
         put_map();
 }
 
+/// The wheel: nearer to what is under the pointer, `at` in the map's own units, or farther from it.
+void system_view::near_map(const std::array<double, 2>& at,
+                           const std::optional<std::array<double, 2>>& middle) {
+    auto& eye = map_->scene->eye();
+    const double was = eye.eye().distance;
+    eye.zoom(1 / nearer_by(ImGui::GetIO().MouseWheel));
+    const double by = 1 - was / eye.eye().distance;
+    if (middle && by != 0)
+        eye.slide((at[0] - (*middle)[0]) * by, (at[1] - (*middle)[1]) * by);
+}
+
 void system_view::map_picture(ImVec2 size) {
     auto& m = *map_;
     auto& scene = *m.scene;
     const ImGuiIO& io = ImGui::GetIO();
     const ImVec2 corner = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton("##map", size,
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
-                               ImGuiButtonFlags_MouseButtonMiddle);
+    ImGui::InvisibleButton("##map", size, view_buttons);
     const bool hovered = ImGui::IsItemHovered(), pressed = ImGui::IsItemActivated(),
                let_go = ImGui::IsItemDeactivated();
     const ImVec2 mouse = io.MousePos;
@@ -565,7 +595,22 @@ void system_view::map_picture(ImVec2 size) {
             nearest = away;
             under = i;
         }
-    const bool on_arrow = hovered && m.arrow && off_line(mouse, low_end, high_end) <= hit(8);
+    const layout::orbit looks{eye.eye().target, eye.eye().turn, eye.eye().tilt, 1};
+    const ImVec2 ball(end.x - ball_radius() - px(10), at.y + ball_radius() + px(10));
+    const bool over_ball = hovered && on_ball(ball, mouse);
+    draw_ball(d, ball, looks.right(), looks.up(), looks.forward(), over_ball);
+    if (over_ball)
+        under.reset();
+    const auto raise = [&](std::size_t i) {
+        m.held = hold::height;
+        // (A unit up at the system, in points of the screen.)
+        const vec3 is = place(i);
+        const double far = extent_is.reach * .05;
+        const auto a = screen(is), b = screen(is + vec3{0, 0, far});
+        m.up_a_unit = a && b ? std::max((a->y - b->y) / far * scene.height_drawn(), .02) : 1;
+    };
+    const bool on_arrow =
+        hovered && !over_ball && m.arrow && off_line(mouse, low_end, high_end) <= hit(8);
     if (hovered && m.held == hold::none) {
         if (on_arrow)
             ImGui::SetTooltip("%s", tr("systems.map.arrow_tip").c_str());
@@ -577,8 +622,11 @@ void system_view::map_picture(ImVec2 size) {
                                         .c_str());
         }
     }
-    if (hovered && io.MouseWheel != 0)
-        eye.zoom(std::pow(1.12, -static_cast<double>(io.MouseWheel)));
+    if (hovered && io.MouseWheel != 0) {
+        const auto middle = now.at(eye.eye().target);
+        near_map(units(mouse),
+                 middle ? std::optional(std::array{middle->x, middle->y}) : std::nullopt);
+    }
     const auto level = [&](ImVec2 p) {
         const auto u = units(p);
         return now.on_level(u[0], u[1],
@@ -596,21 +644,32 @@ void system_view::map_picture(ImVec2 size) {
         m.with_shift = io.KeyShift;
         m.under = under;
         m.by = {};
-        if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-            m.held = hold::slide;
+        if (const auto what = pull_of_click(); what != pull::hold) {
+            m.held = what == pull::slide ? hold::slide : hold::turn;
+        } else if (over_ball) {
+            const auto& from = eye.eye();
+            if (const auto way =
+                    ball_end(ball, looks.right(), looks.up(), looks.forward(), mouse)) {
+                const auto seen = seen_from_end(*way, from.turn);
+                eye.set_turning(false);
+                eye.look_from(
+                    {from.target, seen.yaw,
+                     std::clamp(seen.down, star::motion::least_tilt, star::motion::most_tilt),
+                     from.distance});
+            }
+            m.held = hold::turn;
         } else if (on_arrow) {
-            m.held = hold::height;
-            // (A unit up at the system, in points of the screen.)
-            const vec3 is = place(at_);
-            const double far = extent_is.reach * .05;
-            const auto a = screen(is), b = screen(is + vec3{0, 0, far});
-            m.up_a_unit = a && b ? std::max((a->y - b->y) / far * scene.height_drawn(), .02) : 1;
+            raise(at_);
         } else {
             m.held = hold::press;
         }
     }
     if (m.held == hold::press && apart(mouse, m.pressed_at) > px(4)) {
-        if (m.under && !m.with_shift && !places_[*m.under].in(*game_).retired) {
+        if (m.under && m.with_shift && !places_[*m.under].in(*game_).retired) {
+            if (!m.picked.contains(*m.under))
+                pick_on_map(*m.under, true);
+            raise(*m.under);
+        } else if (m.under && !places_[*m.under].in(*game_).retired) {
             // (One of those picked takes the others with it; another is taken alone.)
             if (m.picked.contains(*m.under)) {
                 m.last = *m.under;
@@ -626,7 +685,28 @@ void system_view::map_picture(ImVec2 size) {
                 m.held = hold::none;
             }
         } else {
-            m.held = hold::turn;
+            m.held = hold::choose;
+        }
+    }
+    if (m.held == hold::choose) {
+        const ImVec2 low(std::min(mouse.x, m.pressed_at.x), std::min(mouse.y, m.pressed_at.y)),
+            high(std::max(mouse.x, m.pressed_at.x), std::max(mouse.y, m.pressed_at.y));
+        d->AddRectFilled(low, high, faded(colour::cream, .08f));
+        d->AddRect(low, high, faded(colour::cream, .8f), 0, 0, px(1));
+        eye.wait();
+        if (let_go) {
+            std::set<std::size_t> in;
+            for (const auto& [i, c] : m.places)
+                if (c.x >= low.x && c.x <= high.x && c.y >= low.y && c.y <= high.y)
+                    in.insert(i);
+            if (m.with_shift)
+                in.insert(m.picked.begin(), m.picked.end());
+            // (One is always chosen: a box round none leaves things as they are.)
+            if (!in.empty()) {
+                m.picked = in;
+                m.last = in.contains(at_) ? at_ : *in.begin();
+                choose(m.last);
+            }
         }
     }
     if (m.held == hold::level) {

@@ -1,0 +1,46 @@
+#pragma once
+// What the layout views draw with: words that keep clear of each other, marks and distances.
+
+#include "studio/window/layout_scene.h"
+#include "studio/window/layout_view.h"
+
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <string>
+#include <vector>
+
+namespace starspeed::studio::drawn {
+
+inline constexpr int turn = 65536;
+inline constexpr double farthest = 1000000; ///< the game's own limit of a place
+
+layout::vec3 at_of(const layout_item& one);
+layout::vec3 at_of(const layout_body& one);
+/// Degrees of a 16-bit angle, from -180 to 180.
+double degrees(int angle);
+/// The angle of `deg` degrees, to the nearest 5.
+int snapped(double deg);
+/// A distance to the nearest 10 units, as ships have always been put.
+double tens(double v);
+std::string whole(double v);
+/// How far something is, in words short enough for a map.
+std::string distance_words(double v);
+/// A round distance for the grid's lines, `about` or more.
+double round_step(double about);
+/// Words with a shadow, over several lines where they are wider than `wrap` (0: never).
+void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, float wrap = 0);
+/// Puts words in `room`, as near to `at` as they lie over none of those `taken`, and adds them to
+/// those: beside, above or below, each time a line further. (Where none is free: at `at`.)
+void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, const ImRect& room,
+                 std::vector<ImRect>& taken);
+bool near_to(ImVec2 a, ImVec2 b, float within);
+std::string body_words(const std::string& id);
+ImU32 body_ink(const std::string& id);
+/// An arrow's head at `at` that points the way (`dx`, `dy`), a point long.
+void arrow_head(ImDrawList* d, ImVec2 at, float dx, float dy, ImU32 ink);
+
+/// The whole of `texture` from `at` to `end`, in tiles: SDL's drawing without a graphics card
+/// leaves out a triangle as large as half a large picture.
+void picture(ImDrawList* d, ImTextureID texture, ImVec2 at, ImVec2 end);
+
+} // namespace starspeed::studio::drawn

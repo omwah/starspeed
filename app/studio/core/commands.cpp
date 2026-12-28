@@ -647,6 +647,14 @@ core::result<void> take_lights(const json& args, preview_of& what) {
 }
 
 result draw(studio_session& on, const json& args) {
+    if (args.contains("encounter") && args.contains("view") && !args.contains("scene") &&
+        !args.contains("room"))
+        return draw_encounter_view(on, args);
+    for (const char* key : {"view", "of", "eye", "aim", "select"})
+        if (args.contains(key))
+            return refuse("'" + std::string(key) +
+                          "' is for a view of an encounter: give encounter and view too, for "
+                          "example encounter=slag_ambush view=cockpit.");
     auto what = what_to_play(args);
     if (what)
         if (auto ok = take_lights(args, *what); !ok)
@@ -845,6 +853,19 @@ const std::vector<command>& commands() {
         std::vector<argument> drawn = play;
         drawn.push_back({"encounter", type::text, false,
                          "an encounter's name: its cockpit as the game draws it, 140 ticks in"});
+        drawn.push_back({"view", type::text, false,
+                         "an encounter only: the ships where they are placed, as the window shows "
+                         "them: behind, cockpit or free (the composed view), or grid, above, side, "
+                         "front or composed_edit (an editing box)"});
+        drawn.push_back({"of", type::text, false,
+                         "an editing box: where the composed view looks from, behind, cockpit or "
+                         "free"});
+        drawn.push_back(
+            {"eye", type::list, false, "free: where it looks from, [across, ahead, up]"});
+        drawn.push_back(
+            {"aim", type::list, false, "free: what it looks at (the player's ship, left out)"});
+        drawn.push_back({"select", type::text, false,
+                         "an editing box: the ship chosen in it, player or ship:N"});
         drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
         drawn.push_back(
             {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});

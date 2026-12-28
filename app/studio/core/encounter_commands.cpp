@@ -9,12 +9,17 @@
 #include "games/wide/supply/place_encounter_json.h"
 #include "pack/pack_tool.h"
 #include "studio/core/command_table.h"
+#include "studio/core/commands.h"
+#include "studio/core/encounter_look.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -599,10 +604,26 @@ result set_ship(studio_session& on, const std::string& command, const json& args
 
 result remove_ship(studio_session& on, const std::string& command, const json& args) {
     return change(on, command, args, [&](json& doc) -> core::result<void> {
-        const auto at = ship_of(doc, args);
-        if (!at)
-            return std::unexpected(at.error());
-        doc["ships"].erase(*at);
+        if (args.contains("ship") == args.contains("ships"))
+            return refuse("Give either 'ship', the number of one ship, or 'ships', a list of "
+                          "several, counted from 1, for example ship=2 or ships=[1,3].");
+        // (The last first, so that the others keep their numbers.)
+        std::set<std::size_t, std::greater<>> gone;
+        for (const json& one :
+             args.contains("ships") ? args["ships"] : json::array({args["ship"]})) {
+            if (!one.is_number_integer())
+                return refuse("Each entry of 'ships' must be a ship's number, counted from 1, for "
+                              "example [1, 3]. The player's ship cannot be taken out.");
+            const auto at = ship_of(doc, json{{"ship", one}});
+            if (!at)
+                return std::unexpected(at.error());
+            gone.insert(*at);
+        }
+        if (gone.empty())
+            return refuse("The list 'ships' is empty. Name at least one ship by its number, for "
+                          "example ships=[1,3].");
+        for (const auto at : gone)
+            doc["ships"].erase(at);
         // (A hail cannot be answered by a species that has no ship there.)
         if (doc.contains("speaks") &&
             std::ranges::none_of(doc["ships"], [&](const json& ship) {
@@ -645,6 +666,79 @@ result move_ships(studio_session& on, const std::string& command, const json& ar
         }
         return {};
     });
+}
+
+core::result<std::array<double, 3>> place_arg(const json& args, const char* key) {
+    const json& given = args[key];
+    std::array<double, 3> out{};
+    bool good = given.is_array() && given.size() == 3;
+    for (std::size_t i = 0; good && i < 3; ++i) {
+        good = given[i].is_number() && std::abs(given[i].get<double>()) <= 10000000;
+        if (good)
+            out[i] = given[i].get<double>();
+    }
+    if (!good)
+        return refuse("'" + std::string(key) +
+                      "' must be a place [across, ahead, up]: three numbers, each at most 10000000 "
+                      "either way, for example " +
+                      key + "=[-4000,-2000,3000].");
+    return out;
+}
+
+/// The composed view `from` (behind, cockpit or free, with `eye` and `aim`) of an encounter.
+core::result<encounter_look> look_of(studio_session& on, const json& args, const std::string& name,
+                                     const std::string& from) {
+    encounter_look out;
+    out.from = from;
+    if (from != "behind" && from != "cockpit" && from != "free")
+        return refuse("'" + from +
+                      "' is not a way the composed view looks. The ways are behind, cockpit and "
+                      "free, for example " +
+                      (args.contains("of") ? "of" : "view") + "=cockpit.");
+    for (const char* key : {"eye", "aim"})
+        if (args.contains(key)) {
+            if (from != "free")
+                return refuse("'" + std::string(key) + "' is for the free view only: the view " +
+                              from +
+                              " has its place by the player's ship. Leave it out, or give "
+                              "free, for example view=free eye=[-4000,-2000,3000] aim=[0,4000,0].");
+            const auto at = place_arg(args, key);
+            if (!at)
+                return std::unexpected(at.error());
+            (key == std::string("eye") ? out.eye : out.aim) = *at;
+        }
+    if (out.aim && !out.eye)
+        return refuse("'aim' says what the free view looks at, and needs 'eye', the place it looks "
+                      "from, for example eye=[-4000,-2000,3000].");
+    if (out.eye && out.aim && *out.eye == *out.aim)
+        return refuse(
+            "'eye' and 'aim' are the same place, so the view has no way to look. Give two "
+            "places, for example eye=[-4000,-2000,3000] aim=[0,4000,0].");
+    auto shown = run_command(on, "encounter.show", {{"name", name}});
+    if (!shown)
+        return std::unexpected(shown.error());
+    out.shown = std::move(*shown);
+    auto known = run_command(on, "encounter.options", json::object());
+    if (!known)
+        return std::unexpected(known.error());
+    out.options = std::move(*known);
+    if (auto bodies = run_command(on, "body.list", {{"encounter", name}}))
+        out.bodies = std::move(*bodies);
+    if (!on.look_at_encounter)
+        return core::fail(core::errc::unsupported,
+                          "This copy of the studio was built without its window, so it cannot show "
+                          "an encounter as the window does. Use a copy that has the window, or "
+                          "leave 'view' out of render for the game's own picture.");
+    return out;
+}
+
+result in_view(studio_session& on, const std::string&, const json& args) {
+    const auto view = args.contains("view") ? text_arg(args, "view") : std::string("behind");
+    auto look = look_of(on, args, text_arg(args, "name"), view);
+    if (!look)
+        return std::unexpected(look.error());
+    look->view = view;
+    return on.look_at_encounter(on.pack, *look, {});
 }
 
 /// Whether the encounter would happen, question by question, with the values given.
@@ -714,6 +808,60 @@ result why(studio_session& on, const std::string&, const json& args) {
 
 } // namespace
 
+result draw_encounter_view(studio_session& on, const json& args) {
+    const auto view = args["view"].get<std::string>();
+    const bool looks = view == "behind" || view == "cockpit" || view == "free";
+    const bool box = view == "composed_edit" || view == "grid" || view == "above" ||
+                     view == "side" || view == "front";
+    if (!looks && !box)
+        return refuse("'" + view +
+                      "' is not a view of an encounter. The views are behind, cockpit, free, "
+                      "composed_edit, grid, above, side and front, for example view=cockpit.");
+    if (looks && args.contains("of"))
+        return refuse("'of' says where the composed view looks from, for a picture of an editing "
+                      "box: leave it out with view=" +
+                      view + ", or give for example view=composed_edit of=cockpit.");
+    if (looks && args.contains("select"))
+        return refuse("'select' chooses a ship in an editing box only: leave it out with view=" +
+                      view + ", or give for example view=grid select=ship:2.");
+    for (const char* key : {"tick", "size", "lights", "args", "answers"})
+        if (args.contains(key))
+            return refuse("A view shows the ships where they are placed, before anything moves: "
+                          "leave '" +
+                          std::string(key) +
+                          "' out, or leave 'view' out for the game's own picture.");
+    const auto name = args["encounter"].get<std::string>();
+    auto look = look_of(on, args, name,
+                        looks                 ? view
+                        : args.contains("of") ? args["of"].get<std::string>()
+                                              : std::string("behind"));
+    if (!look)
+        return std::unexpected(look.error());
+    look->view = view;
+    if (args.contains("select")) {
+        const auto select = args["select"].get<std::string>();
+        const auto& doc = look->shown["encounter"];
+        const std::size_t count = doc.contains("ships") ? doc["ships"].size() : 0;
+        if (select == "player") {
+            look->chosen = 0;
+        } else {
+            for (std::size_t i = 1; i <= count; ++i)
+                if (select == "ship:" + std::to_string(i))
+                    look->chosen = static_cast<int>(i);
+            if (look->chosen < 0)
+                return refuse("'" + select +
+                              "' is no ship of the encounter. Give player, or ship: and a number "
+                              "from 1 to " +
+                              std::to_string(count) + ", for example select=ship:1.");
+        }
+    }
+    const auto text = args["out"].get<std::string>();
+    const std::filesystem::path out(std::u8string(text.begin(), text.end()));
+    if (auto ok = may_draw(on.pack, out); !ok)
+        return std::unexpected(ok.error());
+    return on.look_at_encounter(on.pack, *look, out);
+}
+
 void add_encounter_commands(std::vector<command>& all) {
     static const argument name{"name", type::text, true, "the encounter's name"};
     static const argument ship{"ship", type::whole, true, "which ship, counted from 1"};
@@ -777,7 +925,13 @@ void add_encounter_commands(std::vector<command>& all) {
                    "changes a ship: species, kind, place, heading or pitch",
                    {name, ship, values},
                    set_ship});
-    all.push_back({"encounter.remove_ship", true, "takes a ship out", {name, ship}, remove_ship});
+    all.push_back({"encounter.remove_ship",
+                   true,
+                   "takes a ship out, or several as one step",
+                   {name,
+                    {"ship", type::whole, false, "which ship, counted from 1"},
+                    {"ships", type::list, false, "or several, for example [1,3]"}},
+                   remove_ship});
     all.push_back({"encounter.move",
                    true,
                    "moves ships together by the same distance, as one step",
@@ -785,6 +939,16 @@ void add_encounter_commands(std::vector<command>& all) {
                     {"ships", type::list, true, "their numbers from 1; 0 is the player's ship"},
                     {"by", type::list, true, "[across, ahead, up] in units"}},
                    move_ships});
+    all.push_back(
+        {"encounter.in_view",
+         false,
+         "whether each ship, the sun and the worlds are in the composed view, where in it, how "
+         "large, how far off and which way",
+         {name,
+          {"view", type::text, false, "behind (as it comes), cockpit or free"},
+          {"eye", type::list, false, "free: where it looks from, [across, ahead, up]"},
+          {"aim", type::list, false, "free: what it looks at (the player's ship, left out)"}},
+         in_view});
     all.push_back({"encounter.why",
                    false,
                    "whether an encounter would happen with these variables, question by question",

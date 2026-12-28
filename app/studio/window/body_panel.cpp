@@ -1,6 +1,7 @@
 #include "studio/window/body_panel.h"
 
 #include "studio/window/app.h"
+#include "studio/window/encounter_picture.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/strings.h"
 
@@ -88,14 +89,7 @@ bool body_panel::read() {
         if (const auto made = owner_.run("body.list", subject_, false))
             list_ = *made;
     // (The picture has them where the pack puts them, but for those moved.)
-    games::supply::body_places moved;
-    if (list_.is_object())
-        for (const auto& one : list_["bodies"])
-            if (one["from"] != "scenery")
-                moved[one["id"].get<std::string>()] = {one["place"][0].get<int>(),
-                                                       one["place"][1].get<int>(),
-                                                       one["place"][2].get<int>()};
-    layout_.place_bodies(moved);
+    layout_.place_bodies(moved_bodies(list_));
     return list_.is_object();
 }
 

@@ -137,6 +137,8 @@ private:
     void map_ready();
     void map_keys();
     void map_picture(ImVec2 size);
+    void near_map(const std::array<double, 2>& at,
+                  const std::optional<std::array<double, 2>>& middle);
     void map_measure();
     void map_form(const json& who, const content::star_system& system);
     void map_whole(const json& look, const std::vector<std::pair<json, std::string>>& shapes);

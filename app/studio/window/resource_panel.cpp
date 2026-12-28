@@ -225,12 +225,12 @@ std::string resource_panel::shown_here() const {
     return "encounter:" + (app_.encounters_ ? app_.encounters_->encounter() : std::string());
 }
 
-std::string resource_panel::window_name(workspace which) {
+std::string resource_panel::window_name(workspace which, bool narrow) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
     constexpr const char* ids[] = {
         "Browser",      "Browser talk", "Browser room",  "Browser encounter", "Browser system",
         "Browser ship", "Browser part", "Browser words", "Browser sound",     "Browser item"};
-    return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
+    return tr("panel.browser") + "###" + ids[static_cast<int>(which)] + (narrow ? " narrow" : "");
 }
 
 void resource_panel::dock(ImGuiID left, workspace which, const char* list) {
@@ -265,7 +265,8 @@ void resource_panel::browser() {
     over_ = false;
     places_.clear();
     waiting_.clear();
-    ImGui::Begin(window_name(app_.space_).c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::Begin(window_name(app_.space_, app_.narrow_).c_str(), nullptr,
+                 ImGuiWindowFlags_HorizontalScrollbar);
     if (picking()) {
         ImGui::PushStyleColor(ImGuiCol_Text, colour::amber);
         ImGui::TextWrapped("%s", tr("assets.pick", {pick_for_}).c_str());

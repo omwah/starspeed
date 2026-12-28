@@ -1,11 +1,13 @@
-// The Encounter view's middle panel: the layout views, and what their pointer asks for done by the
-// `encounter.` commands.
+// The Encounter view's composed view and editing boxes, and what their pointer and keys ask for
+// done by the `encounter.` commands.
 
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
+#include "studio/window/encounter_picture.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/strings.h"
+#include "studio/window/theme.h"
 
 #include <imgui.h>
 
@@ -18,80 +20,82 @@ using json = nlohmann::ordered_json;
 
 } // namespace
 
-void encounter_view::map_panel() {
-    ImGui::Begin(panel("map").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+void encounter_view::begin_layout() {
+    before_ = chosen_;
+    if (info_.is_null()) {
+        layout_->begin({}, {}, false, chosen_);
+        return;
+    }
+    layout_->begin(encounter_items(info_, options_), encounter_system(doc_), editable_, chosen_);
+}
+
+void encounter_view::composed_panel() {
+    const bool shown =
+        ImGui::Begin(named("composed").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
     if (info_.is_null()) {
         ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
         ImGui::TextWrapped("%s", (name_.empty() ? tr("encounter.none") : trouble_).c_str());
         ImGui::PopStyleColor();
-        ImGui::End();
-        return;
+    } else if (shown) {
+        if (layout_->still_again() || (layout_->still_asked() && draw_picture_))
+            draw_still();
+        layout_->show_still({picture_, picture_w_, picture_h_, picture_old_, picture_trouble_});
+        layout_->composed();
     }
-    ImGui::BeginDisabled(!editable_);
-    if (ImGui::Button(tr("encounter.add_ship").c_str())) {
-        // (Ahead of the player, each further along the row than the last.)
-        const auto from = place_of(the_player);
-        const int along = static_cast<int>(ships()) * 1600;
-        add_ship(from[0] + along, from[1] + 6000);
-    }
-    ImGui::EndDisabled();
-    if (!editable_) {
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
-        ImGui::TextUnformatted(tr("encounter.read_only_short").c_str());
-        ImGui::PopStyleColor();
-    }
-    ImGui::SameLine(0, px(14));
-
-    std::vector<layout_item> items;
-    for (std::size_t i = 0; i <= ships(); ++i) {
-        const int who = static_cast<int>(i);
-        const json empty = json::object();
-        const json& stand = who == the_player
-                                ? (doc_.contains("player") ? doc_["player"] : empty)
-                                : doc_["ships"][i - 1];
-        layout_item one;
-        one.place = place_of(who);
-        one.heading = stand.value("heading", 0) & (turn - 1);
-        one.pitch = stand.value("pitch", 0) & (turn - 1);
-        if (who == the_player) {
-            one.label = tr("encounter.your_ship");
-            one.ink = colour::ship;
-            one.size = static_cast<int>(options_.value("player_size", 300LL));
-        } else {
-            one.species = stand.value("species", std::string());
-            one.kind = stand.value("kind", std::string());
-            one.label = std::to_string(who) + "  " + one.species + " " + one.kind;
-            one.ink = species_ink(one.species);
-            one.size = static_cast<int>(size_of(stand));
-        }
-        one.wrong = wrong(who);
-        items.push_back(std::move(one));
-    }
-    const json where = doc_.value("at", json());
-    const std::string system = where.is_string() ? where.get<std::string>()
-                               : where.is_array() && !where.empty() && where[0].is_string()
-                                   ? where[0].get<std::string>()
-                                   : std::string();
-    const int before = chosen_;
-    const layout_edit edit = layout_->frame(items, system, editable_, chosen_);
     ImGui::End();
+}
+
+void encounter_view::edit_panel() {
+    const bool shown =
+        ImGui::Begin(named("edit").c_str(), nullptr, ImGuiWindowFlags_NoScrollWithMouse);
+    if (!info_.is_null() && shown) {
+        ImGui::BeginDisabled(!editable_);
+        if (ImGui::Button(tr("encounter.add_ship").c_str())) {
+            // (Ahead of the player, each further along the row than the last.)
+            auto at = place_of(the_player);
+            at[0] += static_cast<int>(ships()) * 1600;
+            at[1] += 6000;
+            at[2] = 0;
+            add_ship(at);
+        }
+        ImGui::EndDisabled();
+        if (!editable_) {
+            const auto words = tr("encounter.read_only_short");
+            same_line_if_fits(ImGui::CalcTextSize(words.c_str()).x);
+            ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
+            ImGui::TextUnformatted(words.c_str());
+            ImGui::PopStyleColor();
+        }
+        same_line_if_fits(button_width(tr("encounter.fit").c_str()));
+        layout_->boxes();
+    }
+    ImGui::End();
+}
+
+void encounter_view::end_layout() {
+    const layout_edit edit = layout_->end();
     // (A ship clicked takes the inspector from a sun or world, and the other way round.)
-    if (chosen_ != before)
+    if (chosen_ != before_)
         bodies_->choose({});
     if (!edit.pressed.empty())
         bodies_->choose(edit.pressed);
+    if ((chosen_ != before_ && chosen_ >= 0) || !edit.pressed.empty())
+        front_ = named("encounter_inspector");
 
     switch (edit.kind) {
     case layout_edit::what::none:
         break;
     case layout_edit::what::add:
-        add_ship(edit.by[0], edit.by[1]);
+        add_ship(edit.by);
         break;
     case layout_edit::what::move:
         change("encounter.move", {{"name", name_},
                                   {"ships", edit.who},
                                   {"by", {edit.by[0], edit.by[1], edit.by[2]}}});
+        break;
+    case layout_edit::what::remove:
+        chosen_ = the_encounter;
+        change("encounter.remove_ship", {{"name", name_}, {"ships", edit.who}});
         break;
     case layout_edit::what::body: {
         std::string why;

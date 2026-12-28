@@ -11,6 +11,7 @@
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/strings.h"
+#include "studio/window/view_controls.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include <imgui_stdlib.h>
 #include <iterator>
 #include <system_error>
+#include <utility>
 
 namespace starspeed::studio {
 
@@ -137,6 +139,8 @@ void room_view::open(const std::string& name) {
 }
 
 void room_view::select(const std::string& id) {
+    if (std::exchange(nudging_, 0.0f) > 0)
+        drag_ = drag::none;
     chosen_ = id;
     chosen_entry_ = !thing(id) && entry(id);
     chosen_emitter_.clear();
@@ -529,24 +533,74 @@ void room_view::picture_panel() {
 
     ImVec2 room = ImGui::GetContentRegionAvail();
     room.y = std::max(room.y, px(120));
-    const float scale = std::max(0.01f, std::min(room.x / space_.x, room.y / space_.y));
-    const ImVec2 shown(space_.x * scale, space_.y * scale);
+    const float whole_room = std::max(0.01f, std::min(room.x / space_.x, room.y / space_.y));
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
-    const ImVec2 origin(std::floor(cursor.x + (room.x - shown.x) / 2), std::floor(cursor.y));
+    // Nearer or farther, with what is under the pointer kept there; the picture never leaves the
+    // panel's middle.
+    const float wheel = ImGui::GetIO().MouseWheel;
+    const ImVec2 pointed = ImGui::GetIO().MousePos;
+    const auto place_picture = [&] {
+        scale_ = whole_room * nearer_;
+        const auto along = [](float space, float room_is, float scale, float& middle) {
+            const float half = std::min(room_is / scale / 2, space / 2);
+            middle = std::clamp(middle, half, space - half);
+            return room_is / 2 - middle * scale;
+        };
+        origin_.x = std::floor(cursor.x + along(space_.x, room.x, scale_, middle_.x));
+        const float down = along(space_.y, room.y, scale_, middle_.y);
+        origin_.y = std::floor(cursor.y + (nearer_ > 1 ? down : 0));
+    };
+    place_picture();
+    const bool over = ImGui::IsWindowHovered() && pointed.x >= cursor.x && pointed.y >= cursor.y &&
+                      pointed.x < cursor.x + room.x && pointed.y < cursor.y + room.y;
+    if (over && wheel != 0) {
+        const ImVec2 on((pointed.x - origin_.x) / scale_, (pointed.y - origin_.y) / scale_);
+        nearer_ = std::clamp(nearer_ * static_cast<float>(nearer_by(wheel)), 1.0f, 16.0f);
+        if (nearer_ < 1.01f)
+            nearer_ = 1;
+        const float now = whole_room * nearer_;
+        middle_ = ImVec2(on.x - (pointed.x - cursor.x - room.x / 2) / now,
+                         on.y - (pointed.y - cursor.y - room.y / 2) / now);
+        place_picture();
+    }
+    if (over && ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0)) {
+        middle_.x -= ImGui::GetIO().MouseDelta.x / scale_;
+        middle_.y -= ImGui::GetIO().MouseDelta.y / scale_;
+        place_picture();
+    }
+    const float scale = scale_;
+    const ImVec2 origin = origin_;
+    const ImVec2 shown(space_.x * scale, space_.y * scale);
     const auto to_screen = [&](ImVec2 p) {
         return ImVec2(origin.x + p.x * scale, origin.y + p.y * scale);
     };
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     const ImVec2 here((mouse.x - origin.x) / scale, (mouse.y - origin.y) / scale);
     ImDrawList* const d = ImGui::GetWindowDrawList();
+    const ImVec2 low_edge(std::max(origin.x, cursor.x), std::max(origin.y, cursor.y)),
+        high_edge(std::min(origin.x + shown.x, cursor.x + room.x),
+                  std::min(origin.y + shown.y, cursor.y + room.y));
+    ImGui::PushClipRect(cursor, ImVec2(cursor.x + room.x, cursor.y + room.y), true);
     if (picture_)
         d->AddImage(reinterpret_cast<ImTextureID>(picture_), origin,
                     ImVec2(origin.x + shown.x, origin.y + shown.y));
     if (show_particles_ && gives_off())
         draw_particles(origin, scale);
-    ImGui::SetCursorScreenPos(origin);
-    ImGui::InvisibleButton("##picture", ImVec2(std::max(shown.x, 1.f), std::max(shown.y, 1.f)));
-    const bool pressed = ImGui::IsItemClicked();
+    ImGui::SetCursorScreenPos(low_edge);
+    ImGui::InvisibleButton("##picture", ImVec2(std::max(high_edge.x - low_edge.x, 1.f),
+                                               std::max(high_edge.y - low_edge.y, 1.f)));
+    bool pressed = ImGui::IsItemClicked();
+    if (nudging_ > 0 && pressed) {
+        nudging_ = 1e-6f; // (what the keys move is put there first)
+        pressed = false;
+    }
+    if (over || ImGui::IsWindowFocused())
+        picture_keys();
+    if (info_.is_null()) {
+        ImGui::PopClipRect();
+        ImGui::End();
+        return;
+    }
     const auto let_go = owner_.resources().dropped_here("particle");
     const json set = info_["set"];
     const bool editable = info_["made_by"].is_null();
@@ -775,6 +829,7 @@ void room_view::picture_panel() {
     if (let_go || (pressed && adding_emitter_)) {
         drag_ = drag::none;
         put_emitter(here, let_go ? let_go->name : std::string());
+        ImGui::PopClipRect();
         ImGui::End();
         return;
     }
@@ -821,7 +876,11 @@ void room_view::picture_panel() {
 
     if (drag_ != drag::none) {
         drag_to_ = here;
-        const int dx = whole(here.x - drag_from_.x), dy = whole(here.y - drag_from_.y);
+        const bool keys = nudging_ > 0;
+        const int dx = whole(keys ? nudged_.x : here.x - drag_from_.x),
+                  dy = whole(keys ? nudged_.y : here.y - drag_from_.y);
+        if (keys)
+            nudging_ = std::max(0.0f, nudging_ - ImGui::GetIO().DeltaTime);
         const auto moved = [&](json point) {
             return json::array({point[0].get<int>() + dx, point[1].get<int>() + dy});
         };
@@ -871,7 +930,7 @@ void room_view::picture_panel() {
         } else if (drag_ == drag::new_box) {
             d->AddRect(to_screen(drag_from_), mouse, colour::cream, 0.0f, 0, px(2));
         }
-        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        if (keys ? nudging_ <= 0 : !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             const drag done = drag_;
             const json result = dragged_;
             drag_ = drag::none;
@@ -913,7 +972,86 @@ void room_view::picture_panel() {
             }
         }
     }
+    ImGui::PopClipRect();
     ImGui::End();
+}
+
+void room_view::take_out() {
+    if (!chosen_emitter_.empty()) {
+        change("emitter.remove", {{"room", room_}, {"id", chosen_emitter_}});
+        return;
+    }
+    json args{{"room", room_}, {"id", chosen_}};
+    if (chosen_entry_)
+        args["entry"] = true;
+    if (change("room.remove_thing", args))
+        chosen_.clear();
+}
+
+void room_view::picture_keys() {
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.WantTextInput || io.KeyCtrl || io.KeyAlt)
+        return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        if (drag_ == drag::none && !adding_ && !adding_emitter_) {
+            chosen_.clear();
+            chosen_emitter_.clear();
+            chosen_entry_ = false;
+            steps_ = json::array();
+        }
+        drag_ = drag::none;
+        nudging_ = 0;
+        adding_ = adding_emitter_ = false;
+        return;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+        nearer_ = 1;
+    const json* const given_off = emitter(chosen_emitter_);
+    const json* const one = given_off ? given_off : chosen_entry_ ? entry(chosen_) : thing(chosen_);
+    if (!one)
+        return;
+    const bool is_thing = !given_off && !chosen_entry_;
+    const json& record = is_thing ? (*one)["record"] : *one;
+    const bool own_area = is_thing && record.contains("area") && !record.contains("sprite") &&
+                          !record.contains("costume");
+    if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+        ImVec2 at = record.contains("at") ? point_of(record["at"]) : ImVec2(0, 0);
+        if (own_area && record["area"].contains("box")) {
+            const auto& box = record["area"]["box"];
+            at.x += box[0].get<float>() + box[2].get<float>() / 2;
+            at.y += box[1].get<float>() + box[3].get<float>() / 2;
+        }
+        nearer_ = std::max(nearer_, 2.0f);
+        middle_ = at;
+    }
+    const bool can = is_thing ? movable(*one) : info_["made_by"].is_null();
+    if (!can || (drag_ != drag::none && nudging_ <= 0))
+        return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
+        drag_ = drag::none;
+        nudging_ = 0;
+        take_out();
+        return;
+    }
+    const auto way = [](ImGuiKey more, ImGuiKey less) {
+        return static_cast<float>((ImGui::IsKeyPressed(more) ? 1 : 0) -
+                                  (ImGui::IsKeyPressed(less) ? 1 : 0));
+    };
+    const float step = io.KeyShift ? 10 : 1;
+    const ImVec2 by(way(ImGuiKey_RightArrow, ImGuiKey_LeftArrow) * step,
+                    way(ImGuiKey_DownArrow, ImGuiKey_UpArrow) * step);
+    if (by.x == 0 && by.y == 0)
+        return;
+    if (drag_ == drag::none) {
+        nudged_ = {};
+        dragged_ = record;
+        drag_ = given_off       ? drag::emitter
+                : chosen_entry_ ? drag::entry
+                : own_area      ? drag::area
+                                : drag::place;
+    }
+    nudged_ = ImVec2(nudged_.x + by.x, nudged_.y + by.y);
+    nudging_ = .6f; // (keys pressed one after the other are one change)
 }
 
 bool room_view::steps_editor(json& steps, const std::string& clicked) {
@@ -1140,9 +1278,8 @@ void room_view::thing_inspector(const json& one) {
     }
     ImGui::Dummy(px(0, 10));
     ImGui::BeginDisabled(!can);
-    if (ImGui::Button(tr("rooms.remove").c_str()) &&
-        change("room.remove_thing", {{"room", room_}, {"id", id}}))
-        chosen_.clear();
+    if (ImGui::Button(tr("rooms.remove").c_str()))
+        take_out();
     ImGui::EndDisabled();
 }
 
@@ -1166,9 +1303,8 @@ void room_view::entry_inspector(const json& one) {
     std::string facing = record.value("facing", std::string());
     if (combo(tr("rooms.facing"), facing, facings, "facing."))
         put("facing", facing.empty() ? json() : json(facing));
-    if (ImGui::Button(tr("rooms.remove").c_str()) &&
-        change("room.remove_thing", {{"room", room_}, {"id", id}, {"entry", true}}))
-        chosen_.clear();
+    if (ImGui::Button(tr("rooms.remove").c_str()))
+        take_out();
     ImGui::EndDisabled();
 }
 

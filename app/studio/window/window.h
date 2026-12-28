@@ -4,6 +4,7 @@
 
 #include "studio/core/commands.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -22,6 +23,9 @@ struct window_options {
     std::string state;     ///< and a state of it
     std::string room;      ///< the Room workspace is shown, with this room (empty: it is not)
     std::string encounter; ///< the Encounter workspace is shown, with this one (empty: it is not)
+    std::string view;      ///< where its composed view looks from: behind, cockpit or free
+    std::array<std::string, 2> boxes; ///< what its editing boxes show, the top one first: grid,
+                                      ///< above, side, front or composed_edit
     std::string system;    ///< the Systems workspace is shown, with this one (empty: it is not)
     std::string ship;      ///< the Ships workspace is shown, with this one (empty: it is not)
     std::string part;      ///< the Parts workspace is shown, with this one (empty: it is not)

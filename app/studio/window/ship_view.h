@@ -198,7 +198,6 @@ private:
     // ship_fleet.cpp
     void fleet_panel();
     void fleet_bar();
-    void fleet_keys();
     void fleet_form();
     /// False where there was a move to put and it could not be.
     bool put_moved();
@@ -211,8 +210,9 @@ private:
     /// A place as the file has it, from one as it is flown.
     std::array<int, 3> written(const std::array<long long, 3>& flown) const;
     bool put_fleet(json ships, std::size_t fleet);
-    void add_ship(int across, int ahead);
-    void remove_ship();
+    void add_ship(const std::array<int, 3>& at);
+    void remove_ships(const std::vector<int>& who);
+    bool move_ships(const std::vector<int>& who, const std::array<int, 3>& by);
     void turn_ship(int who, const char* which, int angle);
 
     app& owner_;
@@ -265,8 +265,6 @@ private:
     int in_fleet_ = -1;
     std::string new_kind_;
     bool fleet_seen_ = false;
-    /// The ship chosen on its way to another place by the arrow keys, as it is flown.
-    std::optional<std::array<int, 3>> moved_;
 
     // the behaviours made of phases
     json built_all_ = json::object(); ///< as the file has them

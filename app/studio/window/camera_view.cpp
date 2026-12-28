@@ -102,6 +102,7 @@ void app::aim_preview() {
         path_view_.clip = chosen_.clip;
         path_view_.movement = name;
         path_view_.handle.clear();
+        path_view_.last.clear();
     }
     const double yaw = radians(path_view_.yaw), down = radians(path_view_.down);
     plan_point eye = path_view_.centre;
@@ -110,6 +111,11 @@ void app::aim_preview() {
     eye[2] += std::sin(down) * path_view_.distance;
     stage_->look_from(stage_viewpoint{in_world(model->frame, eye),
                                       in_world(model->frame, path_view_.centre), view_fov});
+}
+
+void app::show_all_outside() {
+    path_view_.clip = 0;
+    lights_.fitted.clear();
 }
 
 void app::camera_over_preview(ImVec2 at, ImVec2 size) {
@@ -129,9 +135,8 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
 
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetCursorScreenPos(at);
-    ImGui::InvisibleButton("##path", size,
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-    const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
+    ImGui::InvisibleButton("##path", size, view_buttons);
+    const bool hovered = ImGui::IsItemHovered();
 
     const auto seen = [&](const plan_point& p) -> std::optional<ImVec2> {
         const auto share = stage_->on_picture(in_world(model->frame, p));
@@ -203,6 +208,11 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
             d->AddText(ImVec2(c.x - px(12), c.y + px(9)), colour::cream, tr("path.camera").c_str());
         }
     }
+    const auto window = stage_->seen_through();
+    const bool looked =
+        look_about({path_view_.yaw, path_view_.down, path_view_.distance, path_view_.centre,
+                    path_view_.pulled},
+                   hovered, at, size, window ? window->focal * size.x / window->width : size.x);
     const ImVec2 mouse = io.MousePos;
     for (const auto& [handle, p] : plan.handles) {
         drop(p, path_ink);
@@ -210,31 +220,35 @@ void app::camera_over_preview(ImVec2 at, ImVec2 size) {
         if (!c)
             continue;
         preview_handles_[handle] = *c;
-        const bool under =
-            hovered && std::hypot(mouse.x - c->x, mouse.y - c->y) <= hit(usual_handle_size + 3);
+        const bool under = hovered && !looked &&
+                           std::hypot(mouse.x - c->x, mouse.y - c->y) <= hit(usual_handle_size + 3);
         d->AddCircleFilled(*c, handle_size,
                            path_view_.handle == handle || under ? colour::cream : path_ink);
         d->AddCircle(*c, handle_size, colour::back);
         d->AddText(ImVec2(c->x + handle_size + px(3), c->y - px(8)), colour::text, handle.c_str());
         if (under && path_view_.handle.empty() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-            path_view_.handle = handle;
+            path_view_.handle = path_view_.last = handle;
             path_view_.changed = json::object();
         }
     }
     d->AddText(nullptr, 0, ImVec2(at.x + px(8), at.y + px(6)), colour::dim, tr("path.over").c_str(),
-               nullptr, size.x - px(16));
+               nullptr, size.x - px(32) - 2 * ball_radius());
     d->PopClipRect();
 
-    // Turning and nearing.
-    if (active && path_view_.handle.empty() && ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
-        path_view_.yaw += static_cast<double>(io.MouseDelta.x) * .4;
-        path_view_.down =
-            std::clamp(path_view_.down + static_cast<double>(io.MouseDelta.y) * .3, 5.0, 85.0);
+    if (hovered && !io.WantTextInput) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            path_view_.handle.clear();
+            path_view_.changed = json::object();
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
+            const auto one = std::ranges::find(plan.handles, path_view_.last,
+                                               [](const auto& each) { return each.first; });
+            if (one != plan.handles.end())
+                path_view_.centre = one->second;
+            else
+                show_all_outside();
+        }
     }
-    if (hovered && io.MouseWheel != 0)
-        path_view_.distance =
-            std::clamp(path_view_.distance * std::pow(0.87, static_cast<double>(io.MouseWheel)),
-                       300.0, 4000000.0);
 
     if (path_view_.handle.empty())
         return;

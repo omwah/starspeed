@@ -21,7 +21,7 @@ namespace starspeed::studio {
 
 struct system_map {
     using vec3 = games::orbit_view::vec3;
-    enum class hold { none, press, level, height, turn, slide };
+    enum class hold { none, press, level, height, turn, slide, choose };
 
     explicit system_map(SDL_Renderer* with) : renderer(with) {}
     ~system_map() { SDL_DestroyTexture(texture); }

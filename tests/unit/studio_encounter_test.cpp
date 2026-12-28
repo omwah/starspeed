@@ -4,6 +4,7 @@
 #include "games/wide/supply/place_encounter_json.h"
 #include "pack/pack_tool.h"
 #include "studio/core/commands.h"
+#include "studio/core/encounter_look.h"
 #include "studio/core/ownership.h"
 #include "studio/core/project.h"
 #include "temp_root.h"
@@ -236,6 +237,82 @@ TEST(StudioEncounter, TheGameTriesOne) {
     EXPECT_GT(fs::file_size(out), 1000u);
     const auto why = refused(on, "render", {{"encounter", "nothing"}, {"out", out.string()}});
     EXPECT_NE(why.find("Its encounters are: last_copies."), std::string::npos) << why;
+}
+
+TEST(StudioEncounter, SeveralShipsAreTakenOutAsOneStep) {
+    auto on = opened("studio_encounter_out");
+    run(on, "encounter.new", {{"name", "made"}, {"at", "Margin"}});
+    for (const int ahead : {3000, 4000, 5000})
+        run(on, "encounter.add_ship",
+            {{"name", "made"}, {"species", "vellid"}, {"kind", "kite"}, {"place", {0, ahead, 0}}});
+    const auto was = run(on, "encounter.show", {{"name", "made"}})["encounter"];
+    run(on, "encounter.remove_ship", {{"name", "made"}, {"ships", {1, 3}}});
+    const auto left = run(on, "encounter.show", {{"name", "made"}})["encounter"]["ships"];
+    ASSERT_EQ(left.size(), 1u);
+    EXPECT_EQ(left[0], was["ships"][1]);
+    run(on, "undo", json::object());
+    EXPECT_EQ(run(on, "encounter.show", {{"name", "made"}})["encounter"], was);
+    refused(on, "encounter.remove_ship", {{"name", "made"}});
+    refused(on, "encounter.remove_ship", {{"name", "made"}, {"ships", json::array()}});
+    refused(on, "encounter.remove_ship", {{"name", "made"}, {"ships", {0}}});
+    refused(on, "encounter.remove_ship", {{"name", "made"}, {"ships", {1, 4}}});
+    refused(on, "encounter.remove_ship", {{"name", "made"}, {"ship", 1}, {"ships", {2}}});
+    EXPECT_EQ(run(on, "encounter.show", {{"name", "made"}})["encounter"], was);
+}
+
+TEST(StudioEncounter, AViewIsAskedOfTheWindowAndRefusedInWholeSentences) {
+    auto on = opened("studio_encounter_view");
+    run(on, "encounter.new", {{"name", "made"}, {"at", "Margin"}});
+    const json view{{"name", "made"}, {"view", "behind"}};
+    const auto none = studio::run_command(on, "encounter.in_view", view);
+    ASSERT_FALSE(none);
+    EXPECT_NE(none.error().message.find("without its window"), std::string::npos)
+        << none.error().message;
+
+    studio::encounter_look asked;
+    fs::path into;
+    on.look_at_encounter = [&](const studio::project&, const studio::encounter_look& look,
+                               const fs::path& out) -> starspeed::core::result<json> {
+        asked = look;
+        into = out;
+        return json::object();
+    };
+    run(on, "encounter.in_view", view);
+    EXPECT_EQ(asked.from, "behind");
+    EXPECT_TRUE(into.empty());
+    const std::string out = "encounter_view.png";
+    run(on, "render",
+        {{"encounter", "made"},
+         {"view", "free"},
+         {"eye", {-4000, -2000, 3000}},
+         {"aim", {0, 4000, 0}},
+         {"out", out}});
+    EXPECT_EQ(asked.from, "free");
+    ASSERT_TRUE(asked.eye && asked.aim);
+    EXPECT_EQ((*asked.eye)[0], -4000);
+    EXPECT_EQ(into, fs::path(out));
+    run(on, "render",
+        {{"encounter", "made"},
+         {"view", "composed_edit"},
+         {"of", "cockpit"},
+         {"select", "player"},
+         {"out", out}});
+    EXPECT_EQ(asked.view, "composed_edit");
+    EXPECT_EQ(asked.from, "cockpit");
+    EXPECT_EQ(asked.chosen, 0);
+
+    for (const json& wrong :
+         {json{{"view", "sideways"}}, json{{"view", "behind"}, {"eye", {0, 0, 0}}},
+          json{{"view", "free"}, {"eye", {0, 0}}}, json{{"view", "free"}, {"aim", {0, 0, 0}}},
+          json{{"view", "free"}, {"eye", {1, 2, 3}}, {"aim", {1, 2, 3}}},
+          json{{"view", "behind"}, {"select", "ship:1"}},
+          json{{"view", "grid"}, {"select", "ship:1"}}, json{{"view", "cockpit"}, {"of", "behind"}},
+          json{{"view", "grid"}, {"tick", 3}}, json{{"of", "behind"}}}) {
+        json args{{"encounter", "made"}, {"out", out}};
+        args.update(wrong);
+        refused(on, "render", args);
+    }
+    refused(on, "render", {{"room", "bridge"}, {"view", "grid"}, {"out", out}});
 }
 
 TEST(StudioEncounter, ShipsAreMovedTogetherAsOneStep) {

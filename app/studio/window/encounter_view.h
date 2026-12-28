@@ -1,7 +1,7 @@
 #pragma once
-// The window's Encounter workspace: where the player's ship and each enemy ship stand, in a 3D
-// view and on flat maps (layout_view.h), the wheelhouse as the game draws it, the inspector, and whether
-// the encounter would happen. Every look and every change is one of the `encounter.` commands.
+// The window's Encounter workspace: the ships as the player will see them (the composed view) and
+// in two boxes they are moved in (layout_view.h), the inspector, and whether the encounter would
+// happen. Every look and every change is one of the `encounter.` commands.
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -36,8 +36,14 @@ public:
     void read();
     /// The panels of the workspace.
     void frame();
-    /// Puts them in the space `space` of size `size`, where no arrangement is kept.
-    static void arrange(ImGuiID space, ImVec2 size);
+    /// Puts them in the space `space` of size `size`, where no arrangement is kept: beside each
+    /// other, or in a `narrow` one under tabs.
+    void arrange(ImGuiID space, ImVec2 size, bool narrow);
+    /// Whether a space of this size has no room for the composed view beside the editing boxes.
+    static bool narrow(ImVec2 size);
+    /// Keeps the shares the composed view and the boxes have of the middle of `space`, as wide as
+    /// they are together, where its size or the interface's has changed.
+    void keep_shares(ImGuiID space, ImVec2 size);
     /// Starts the game on the encounter.
     void try_it();
     const std::string& encounter() const { return name_; }
@@ -54,25 +60,29 @@ private:
 
     void list_panel();
     void link_panel();
-    /// The layout views (layout_panel.cpp).
-    void map_panel();
-    void picture_panel();
+    /// The layout views, and what is asked for in them done (layout_panel.cpp).
+    void begin_layout();
+    void composed_panel();
+    void edit_panel();
+    void end_layout();
+    /// Has the game draw its picture where it is asked for.
+    void draw_still();
+    /// The panel `which` by its name: one under tabs has a name of its own, so that both
+    /// arrangements are kept.
+    std::string named(const char* which) const;
     void happens_panel();
     void inspector_panel();
     void encounter_inspector();
     void player_inspector();
     void ship_inspector(std::size_t index);
-    void add_ship(int x, int y);
+    void add_ship(std::array<int, 3> at);
     bool change(const std::string& command, json args);
     /// `encounter.set` of one member; null takes it away.
     void set(const char* key, json value);
     void set_player(const char* key, json value);
     /// Where stand `who` (the player or a ship) is, as it is shown.
     std::array<int, 3> place_of(int who) const;
-    long long size_of(const json& ship) const;
-    ImU32 species_ink(const std::string& name) const;
     std::size_t ships() const;
-    bool wrong(int who) const;
     void ask_why();
 
     app& owner_;
@@ -91,6 +101,11 @@ private:
     SDL_Texture* picture_ = nullptr;
     int picture_w_ = 0, picture_h_ = 0;
     bool draw_picture_ = true, picture_old_ = false;
+    std::string picture_trouble_;
+
+    std::string front_, front_too_; ///< panels to be brought to the front of their tabs
+    int before_ = the_encounter;    ///< the ship chosen as the layout began
+    float share_ = 0, wide_was_ = 0, scale_was_ = 0;
 
     std::map<std::string, int> tried_; ///< the variables' values "Will it happen?" is asked with
     int seen_ = 0;

@@ -97,7 +97,6 @@ void ship_view::open(const std::string& name) {
 }
 
 void ship_view::let_go() {
-    moved_.reset();
     layout_->cancel();
     owner_.resources().drop_pick();
 }
@@ -141,7 +140,6 @@ void ship_view::read() {
     own_ = craft_ = compared_ = peoples_ = behaviours_ = json();
     behaviours_trouble_.clear();
     game_.reset();
-    moved_.reset();
     layout_->cancel();
     // (The viewer goes by the pack as it was: what is shown is drawn again.)
     if (viewer_)
@@ -307,7 +305,6 @@ void ship_view::forget_layout() {
 
 bool ship_view::change(const std::string& command, const json& args) {
     const auto made = owner_.run(command, args);
-    moved_.reset();
     if (!made) {
         layout_->cancel();
         if (const auto lacks = saves_lost_by(owner_.hint())) {

@@ -24,6 +24,7 @@ class video_jobs;
 struct resource;
 struct resource_look;
 struct star_map_shot;
+struct encounter_look;
 
 /// What the commands work on.
 struct studio_session {
@@ -45,6 +46,11 @@ struct studio_session {
     /// Draws the model `bodies:harbour_sun` as a small round picture with nothing about it, and
     /// gives the bytes of its .png file; empty likewise.
     std::function<core::result<std::string>(const project&, const std::string&)> draw_sun = {};
+    /// Draws an encounter as the window shows it (encounter_look.h) into a .png file, and with no
+    /// file only tells where each ship and body is in the composed view; empty likewise.
+    std::function<core::result<nlohmann::ordered_json>(const project&, const encounter_look&,
+                                                       const std::filesystem::path&)>
+        look_at_encounter = {};
     /// The pack checker's rules for encounters, made the first time they are asked for.
     std::shared_ptr<tools::pack::encounter_checker> encounters = {};
     /// Whether the studio goes on after a command (an agent's, a session's, a window's), so that a

@@ -13,6 +13,7 @@
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
+#include "studio/window/encounter_picture.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/fight_feel.h"
 #include "studio/window/item_view.h"
@@ -277,6 +278,11 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         for (const char* key : {"assets.one.", "assets.many."})
             EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
     for (const char* panel : {"browser",
+                              "encounters",
+                              "composed",
+                              "edit",
+                              "happens",
+                              "encounter_inspector",
                               "contents",
                               "preview",
                               "inspector",
@@ -1042,6 +1048,46 @@ TEST(StudioPanels, ACameraMovementsCircleIsDraggedAndChangesOneValue) {
     EXPECT_EQ(after["from"], height);
 }
 
+TEST(StudioPanels, ThePathOverThePreviewIsLookedAboutWithTheSameButtons) {
+    auto on = flying(fresh("studio_panels_path_about"));
+    panels_alone window(on);
+    window.panels->open_scene("fly_by");
+    const auto shown = studio::run_command(on, "timeline.show", {{"scene", "fly_by"}});
+    ASSERT_TRUE(shown) << shown.error().message;
+    for (const auto& clip : (*shown)["timeline"]["clips"])
+        if (clip["kind"] == "move") {
+            window.panels->select_member("clip:" + clip["id"].dump());
+            for (int i = 0; i < 4; ++i)
+                window.frame();
+            if (window.panels->preview_handle("to"))
+                break;
+        }
+    const auto at = [&] {
+        window.frame();
+        window.frame();
+        return window.panels->preview_handle("to").value_or(ImVec2(-1, -1));
+    };
+    const ImVec2 was = at();
+    ASSERT_GT(was.x, 0) << "no movement has a place to drag";
+    const json before = window.panels->timeline_model();
+    // The right button slides it as far as the pointer goes, the middle one turns it.
+    window.drag(ImVec2(was.x - 30, was.y + 40), ImVec2(was.x + 10, was.y + 50), 1);
+    const ImVec2 slid = at();
+    EXPECT_NEAR(slid.x - was.x, 40, 16);
+    EXPECT_NEAR(slid.y - was.y, 10, 6);
+    window.drag(ImVec2(slid.x - 30, slid.y + 40), ImVec2(slid.x + 30, slid.y + 40), 2);
+    const ImVec2 turned = at();
+    EXPECT_GT(std::hypot(turned.x - slid.x, turned.y - slid.y), 3);
+    // F looks at all there is.
+    ImGui::GetIO().AddMousePosEvent(turned.x + 5, turned.y + 40);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_F, true);
+    window.frame();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_F, false);
+    EXPECT_GT(std::hypot(at().x - turned.x, at().y - turned.y), 1);
+    EXPECT_EQ(window.panels->timeline_model(), before);
+}
+
 TEST(StudioPanels, AShipsMovementIsDrawnAndItsPlacesAreDragged) {
     auto on = flying(fresh("studio_panels_ship_path"));
     // (Tall enough that the inspector shows its path under the clip's fields.)
@@ -1395,11 +1441,15 @@ TEST(StudioWindow, ItsPictureIsNotWrittenOverAFileOfThePackOrAnotherFile) {
 // ---- the Encounter view's layout, driven by the pointer -----------------------------------------
 
 using grip = studio::layout_view::grip;
+using box = studio::layout_view::box;
+using look_from = studio::layout_view::from;
 
-/// A session on a copy of The Long Ebb with an encounter `layout` of three ships at Margin.
-studio::studio_session laid_out(const std::string& name) {
+/// A session on a copy of The Long Ebb with an encounter `layout` of three ships at Margin; or
+/// (`small`) on a copy of a small pack that has one people, for what takes many changes.
+studio::studio_session laid_out(const std::string& name, bool small = false) {
     const auto work = fresh(name);
-    fs::copy(source / "games/long_ebb", work / "pack", fs::copy_options::recursive);
+    fs::copy(source / (small ? "packs/examples/small-flight" : "games/long_ebb"), work / "pack",
+             fs::copy_options::recursive);
     auto made = studio::project::open(work / "pack", work / "state");
     EXPECT_TRUE(made) << made.error().message;
     studio::studio_session on{std::move(*made), STARSPEED_LAUNCHER, "test"};
@@ -1407,11 +1457,11 @@ studio::studio_session laid_out(const std::string& name) {
         const auto done = studio::run_command(on, command, args);
         EXPECT_TRUE(done) << command << ": " << done.error().message;
     };
-    run("encounter.new", {{"name", "layout"}, {"at", "Margin"}});
+    run("encounter.new", {{"name", "layout"}, {"at", small ? "Haven" : "Margin"}});
     const auto ship = [&](const char* species, const char* kind, int x, int y, int z) {
         run("encounter.add_ship", {{"name", "layout"},
-                                   {"species", species},
-                                   {"kind", kind},
+                                   {"species", small ? "raiders" : species},
+                                   {"kind", small ? "raider" : kind},
                                    {"place", {x, y, z}},
                                    {"heading", 32768}});
     };
@@ -1432,10 +1482,11 @@ std::array<int, 3> place(const nlohmann::ordered_json& encounter, std::size_t sh
     return {at[0].get<int>(), at[1].get<int>(), at[2].get<int>()};
 }
 
-/// Where the layout takes hold of `what` of `who`, which it must.
-ImVec2 held(panels_alone& window, grip what, int who, bool map = false) {
+/// Where the layout takes hold of `what` of `who` in its top box (0), its bottom one (1) or the
+/// composed view (2), which it must.
+ImVec2 held(panels_alone& window, grip what, int who, int number = 0) {
     window.frame();
-    const auto at = window.panels->encounters()->layout().handle(what, who, map);
+    const auto at = window.panels->encounters()->layout().handle(what, who, number);
     EXPECT_TRUE(at) << "no handle of kind " << static_cast<int>(what) << " for " << who;
     return at.value_or(ImVec2(0, 0));
 }
@@ -2624,14 +2675,13 @@ TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {
     EXPECT_GE(view.scene()->bodies().size(), 2u); // (Margin has a world and a sun)
 }
 
-TEST(StudioLayout, DraggingInTheThreeDViewMovesRaisesAndTurns) {
+TEST(StudioLayout, DraggingInTheGridMovesRaisesAndTurns) {
     auto on = laid_out("studio_layout_drag");
     panels_alone window(on);
     window.panels->open_encounter("layout");
     window.frame();
     window.frame();
     auto& view = window.panels->encounters()->layout();
-    view.set_mode(studio::layout_view::mode::space);
 
     // Across the grid: the height stays.
     const auto before = place(laid(on), 2);
@@ -2667,8 +2717,7 @@ TEST(StudioLayout, DraggingInTheThreeDViewMovesRaisesAndTurns) {
     // Looking about changes nothing of the encounter.
     const auto kept = laid(on);
     const double yaw = view.camera().yaw;
-    const ImVec2 empty(at.x - 200, at.y - 120);
-    window.drag(empty, ImVec2(empty.x + 90, empty.y + 30));
+    window.drag(at, ImVec2(at.x + 90, at.y + 30), 2);
     EXPECT_NE(view.camera().yaw, yaw);
     EXPECT_EQ(laid(on), kept);
 
@@ -2678,27 +2727,25 @@ TEST(StudioLayout, DraggingInTheThreeDViewMovesRaisesAndTurns) {
     EXPECT_EQ(laid(on)["ships"][1].value("pitch", 0), 0);
 }
 
-TEST(StudioLayout, SeveralShipsChosenOnAFlatMapMoveTogetherAndStayChosenInTheThreeDView) {
+TEST(StudioLayout, SeveralShipsChosenInAFlatBoxMoveTogetherAndAreChosenInEveryView) {
     auto on = laid_out("studio_layout_maps");
     panels_alone window(on);
     window.panels->open_encounter("layout");
     window.frame();
     window.frame();
     auto& view = window.panels->encounters()->layout();
-    view.set_mode(studio::layout_view::mode::maps);
-    window.frame();
 
     const auto one = place(laid(on), 1), two = place(laid(on), 2), three = place(laid(on), 3);
-    window.drag(held(window, grip::move, 1, true), held(window, grip::move, 1, true));
-    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    window.drag(held(window, grip::move, 1, 1), held(window, grip::move, 1, 1));
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, 1);
     window.rest();
-    const ImVec2 second = held(window, grip::move, 2, true);
+    const ImVec2 second = held(window, grip::move, 2, 1);
     window.click(second.x, second.y);
     ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
     window.frame();
     EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 2}));
 
-    const ImVec2 at = held(window, grip::move, 2, true);
+    const ImVec2 at = held(window, grip::move, 2, 1);
     window.drag(at, ImVec2(at.x + 40, at.y - 30));
     const auto a = place(laid(on), 1), b = place(laid(on), 2);
     EXPECT_GT(a[0], one[0]);
@@ -2708,9 +2755,6 @@ TEST(StudioLayout, SeveralShipsChosenOnAFlatMapMoveTogetherAndStayChosenInTheThr
         EXPECT_EQ(a[i] - one[i], b[i] - two[i]);
     EXPECT_EQ(place(laid(on), 3), three);
 
-    view.set_mode(studio::layout_view::mode::space);
-    window.frame();
-    window.frame();
     EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 2}));
 }
 
@@ -2721,8 +2765,6 @@ TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
     window.frame();
     window.frame();
     auto& view = window.panels->encounters()->layout();
-    view.set_mode(studio::layout_view::mode::maps);
-    window.frame();
     EXPECT_TRUE(view.locked());
 
     /// The studio's place for a moved body, recorded.
@@ -2742,12 +2784,12 @@ TEST(StudioLayout, TheSunAndWorldsStayWhereTheyAreUntilUnlocked) {
     std::vector<std::string> moved;
     view.set_bodies(std::make_unique<recorder>(moved));
     const auto kept = laid(on);
-    ImVec2 at = held(window, grip::body, 0, true);
+    ImVec2 at = held(window, grip::body, 0, 1);
     window.drag(at, ImVec2(at.x + 30, at.y));
     EXPECT_TRUE(moved.empty());
 
     view.lock(false);
-    at = held(window, grip::body, 0, true);
+    at = held(window, grip::body, 0, 1);
     window.drag(at, ImVec2(at.x + 30, at.y));
     EXPECT_EQ(moved, std::vector<std::string>{"layout sys.world right"});
     EXPECT_EQ(laid(on), kept);
@@ -2762,10 +2804,10 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
                 return one;
         return nlohmann::ordered_json();
     };
-    const auto drag_world = [&](studio::layout_view& view) {
+    const auto drag_world = [&](studio::layout_view& view, int number) {
         view.lock(false);
         window.frame();
-        const auto at = view.handle(grip::body, 0, true);
+        const auto at = view.handle(grip::body, 0, number);
         ASSERT_TRUE(at);
         window.drag(*at, ImVec2(at->x + 30, at->y));
         window.frame();
@@ -2774,8 +2816,6 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     window.frame();
     window.frame();
     auto& shown = *window.panels->encounters();
-    shown.layout().set_mode(studio::layout_view::mode::maps);
-    window.frame();
     ASSERT_EQ(world_of(shown.bodies())["from"], "scenery");
     // (The scenery's world is off a map that shows the ships: it is brought among them first.)
     std::string why;
@@ -2783,7 +2823,7 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     shown.read();
     window.frame();
     window.frame();
-    drag_world(shown.layout());
+    drag_world(shown.layout(), 1);
     const auto kept = world_of(shown.bodies());
     EXPECT_EQ(kept["from"], "encounter");
     EXPECT_GT(kept["place"][0], 1000);
@@ -2802,7 +2842,7 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     systems.show(studio::system_view::tab::bodies);
     settle(window);
     auto& view = systems.layout();
-    view.set_mode(studio::layout_view::mode::maps);
+    view.show(0, box::above);
     settle(window);
     EXPECT_TRUE(view.locked());
     EXPECT_TRUE(systems.showing_bodies());
@@ -2811,7 +2851,7 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     systems.read();
     settle(window);
     EXPECT_EQ(world_of(systems.bodies())["from"], "layout");
-    drag_world(view);
+    drag_world(view, 0);
     const auto dragged = world_of(systems.bodies());
     EXPECT_EQ(dragged["from"], "layout");
     EXPECT_NE(dragged["place"], (nlohmann::ordered_json{-9000, 30000, -2000}));
@@ -2828,56 +2868,6 @@ TEST(StudioLayout, ADraggedWorldIsKeptInTheEncounterOrInTheSystemsLayout) {
     window.panels->open_encounter("layout");
     window.frame();
     EXPECT_EQ(world_of(shown.bodies())["place"], kept["place"]);
-}
-
-/// Pictures of the layout, saved where STARSPEED_STUDIO_STILLS names a folder.
-TEST(StudioLayout, IsPicturedForApproval) {
-    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
-    if (!into)
-        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
-    const fs::path out = into;
-    auto on = laid_out("studio_layout_stills");
-    panels_alone window(on, 1600, 900);
-    window.paint();
-    window.panels->open_encounter("layout", "ship:1");
-    window.frame();
-    window.frame();
-    auto& view = window.panels->encounters()->layout();
-    window.save(out / "3d_1_view.png");
-    using from = studio::layout_view::view_from;
-    view.look(from::above);
-    window.save(out / "3d_2_from_above.png");
-    view.look(from::side);
-    window.save(out / "3d_3_from_the_side.png");
-    view.look(from::front);
-    window.save(out / "3d_4_from_the_front.png");
-    view.look(from::seat);
-    window.save(out / "3d_5_your_seat.png");
-    view.fit();
-    view.set_mode(studio::layout_view::mode::maps);
-    window.save(out / "3d_6_flat_maps.png");
-    window.click(440, 141); // (the upper map's button that shows the sun and worlds)
-    window.save(out / "3d_7_sun_and_worlds.png");
-    view.set_mode(studio::layout_view::mode::both);
-    window.panels->open_system("Harbour");
-    auto& shown = *window.panels->systems();
-    shown.show(studio::system_view::tab::bodies);
-    settle(window);
-    shown.layout().lock(false);
-    shown.bodies().choose("sys.world");
-    settle(window);
-    window.save(out / "3d_9_a_systems_layout.png");
-}
-
-TEST(StudioLayout, IsPicturedSideBySideForApproval) {
-    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
-    if (!into)
-        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
-    auto on = laid_out("studio_layout_stills_broad");
-    panels_alone window(on, 1920, 1080);
-    window.paint();
-    window.panels->open_encounter("layout", "ship:3");
-    window.save(fs::path(into) / "3d_8_side_by_side.png");
 }
 
 // ---- the Systems workspace ----------------------------------------------------------------------
@@ -2902,6 +2892,562 @@ void type_key(panels_alone& window, ImGuiKey key) {
     window.frame();
     ImGui::GetIO().AddKeyEvent(key, false);
     window.frame();
+}
+
+TEST(StudioLayout, TheCommandsTellAndDrawWhatTheViewsShow) {
+    auto on = laid_out("studio_layout_commands");
+    on.look_at_encounter = studio::look_at_encounter;
+    const auto was = laid(on);
+    const auto told = answer(on, "encounter.in_view", {{"name", "layout"}, {"view", "behind"}});
+    ASSERT_EQ(told["ships"].size(), 4u) << told.dump(); // (yours too)
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    const auto& view = window.panels->encounters()->layout();
+    for (int who = 1; who <= 3; ++who) {
+        const auto& one = told["ships"][static_cast<std::size_t>(who)];
+        const auto& at = was["ships"][static_cast<std::size_t>(who - 1)]["place"];
+        const auto seen = studio::layout::see(
+            view.sight(), {at[0].get<double>(), at[1].get<double>(), at[2].get<double>()}, 1);
+        EXPECT_TRUE(one["in_picture"] == true || !seen.in);
+        EXPECT_NEAR(one["at"][0].get<double>(), seen.x / view.sight().width, .002);
+        EXPECT_NEAR(one["at"][1].get<double>(), seen.y / view.sight().height, .002);
+        EXPECT_NEAR(one["distance"].get<double>(), seen.distance, 2);
+    }
+    EXPECT_EQ(
+        answer(on, "encounter.in_view", {{"name", "layout"}, {"view", "cockpit"}})["ships"].size(),
+        3u);
+    const auto out = fresh("studio_layout_commands_out");
+    fs::create_directories(out);
+    ImGuiContext* const before = ImGui::GetCurrentContext();
+    for (const char* name :
+         {"behind", "cockpit", "free", "grid", "above", "side", "front", "composed_edit"}) {
+        const auto file = out / (std::string(name) + ".png");
+        answer(on, "render", {{"encounter", "layout"}, {"view", name}, {"out", file.string()}});
+        EXPECT_GT(fs::file_size(file), 2000u) << name;
+        if (name == std::string("grid")) {
+            // (The game's picture lies under the grid: black space, and not the box's own colour.)
+            const auto png = bytes_of(file);
+            const auto read = starspeed::formats::decode_png(
+                std::span(reinterpret_cast<const std::uint8_t*>(png.data()), png.size()));
+            ASSERT_TRUE(read);
+            int black = 0;
+            for (std::size_t i = 0; i + 3 < read->pixels.size(); i += 4)
+                black += read->pixels[i] + read->pixels[i + 1] + read->pixels[i + 2] == 0;
+            EXPECT_GT(black, 100000);
+        }
+    }
+    EXPECT_EQ(ImGui::GetCurrentContext(), before);
+    window.frame();
+    EXPECT_EQ(laid(on), was);
+}
+
+TEST(StudioRoomWindow, ThePictureComesNearerAndTheKeysMoveWhatIsChosen) {
+    auto on = on_pack(fresh("studio_room_keys"), "packs/examples/small-flight", STARSPEED_LAUNCHER);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_room("berth", "log");
+    settle(window);
+    auto& shown = *window.panels->rooms();
+    const auto place = [&]() -> json {
+        for (const auto& each : answer(on, "room.info", {{"room", "berth"}})["things"])
+            if (each["id"] == "log")
+                return each["record"]["area"]["box"];
+        return {};
+    };
+    const json was = place();
+    ASSERT_EQ(was.size(), 4u);
+    ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 on_room(was[0].get<float>() + 40, was[1].get<float>() + 40);
+    const ImVec2 at = shown.place_of(on_room);
+    io.AddMousePosEvent(at.x, at.y - 2);
+    window.frame();
+    for (int i = 0; i < 4; ++i) {
+        io.AddMouseWheelEvent(0, 1);
+        window.frame();
+    }
+    window.frame();
+    EXPECT_NEAR(shown.nearer(), 2.07f, .02f);
+    const ImVec2 near = shown.place_of(on_room);
+    window.drag(near, ImVec2(near.x + 12, near.y + 9), 1);
+    EXPECT_EQ(place(), was) << "the right button moved the thing";
+
+    // Keys pressed one after the other are one change.
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(place(), was);
+    settle(window);
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    EXPECT_EQ(place(), (json{was[0].get<int>() + 2, was[1].get<int>() + 1, was[2], was[3]}));
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(place(), was);
+    type_key(window, ImGuiKey_LeftArrow);
+    type_key(window, ImGuiKey_Escape);
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    EXPECT_EQ(place(), was);
+    type_key(window, ImGuiKey_Home);
+    EXPECT_EQ(shown.nearer(), 1);
+    // (A script of the pack names this one, so it stays and the reason is said.)
+    type_key(window, ImGuiKey_Delete);
+    settle(window);
+    EXPECT_EQ(place(), was);
+    EXPECT_NE(window.panels->hint().find("was not removed"), std::string::npos);
+}
+
+/// Where a ship may be put in the box shown on top with no other near: a point of it with nothing.
+ImVec2 empty_place(panels_alone& window) {
+    window.frame();
+    const auto& view = window.panels->encounters()->layout();
+    ImVec2 low(1e9f, 1e9f), high(-1e9f, -1e9f);
+    for (int who = 0; who <= 3; ++who)
+        if (const auto at = view.handle(grip::move, who)) {
+            low = ImVec2(std::min(low.x, at->x), std::min(low.y, at->y));
+            high = ImVec2(std::max(high.x, at->x), std::max(high.y, at->y));
+        }
+    return {low.x - 40, low.y - 30};
+}
+
+int undo_steps(studio::studio_session& on) {
+    const auto done = on.pack.history();
+    EXPECT_TRUE(done) << done.error().message;
+    return done ? static_cast<int>(done->size()) : 0;
+}
+
+TEST(StudioLayout, EveryKindOfBoxHasTheSameControls) {
+    auto on = laid_out("studio_layout_table", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& shown = *window.panels->encounters();
+    auto& view = shown.layout();
+    ImGuiIO& io = ImGui::GetIO();
+    const auto undo = [&] {
+        window.panels->undo();
+        settle(window);
+    };
+    for (const auto kind : {box::grid, box::above, box::side, box::front, box::composed}) {
+        SCOPED_TRACE(static_cast<int>(kind));
+        view.show(0, kind);
+        view.fit();
+        settle(window);
+        const auto was = laid(on);
+
+        // A click chooses, with Shift it adds, and beside them all it chooses none.
+        ImVec2 at = held(window, grip::move, 1);
+        window.rest();
+        window.click(at.x, at.y);
+        EXPECT_EQ(view.chosen_all(), (std::set<int>{1}));
+        io.AddKeyEvent(ImGuiMod_Shift, true);
+        window.rest();
+        at = held(window, grip::move, 3);
+        window.click(at.x, at.y);
+        io.AddKeyEvent(ImGuiMod_Shift, false);
+        window.frame();
+        EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 3}));
+
+        // A drag moves both as far.
+        at = held(window, grip::move, 3);
+        window.drag(at, ImVec2(at.x + 30, at.y - 6));
+        auto now = laid(on);
+        EXPECT_NE(place(now, 3), place(was, 3));
+        for (std::size_t k = 0; k < 3; ++k)
+            EXPECT_EQ(place(now, 3)[k] - place(was, 3)[k], place(now, 1)[k] - place(was, 1)[k]);
+        EXPECT_EQ(place(now, 2), place(was, 2));
+        undo();
+        EXPECT_EQ(laid(on), was) << "a drag is one step";
+
+        // With Shift it changes the height alone, in every box.
+        at = held(window, grip::move, 3);
+        io.AddKeyEvent(ImGuiMod_Shift, true);
+        window.drag(at, ImVec2(at.x + 15, at.y - 30));
+        io.AddKeyEvent(ImGuiMod_Shift, false);
+        window.frame();
+        now = laid(on);
+        EXPECT_EQ(place(now, 3)[0], place(was, 3)[0]);
+        EXPECT_EQ(place(now, 3)[1], place(was, 3)[1]);
+        EXPECT_GT(place(now, 3)[2], place(was, 3)[2]);
+        EXPECT_EQ(view.chosen_all(), (std::set<int>{1, 3})) << "a drag is no click";
+        undo();
+
+        // Escape lets go of a drag.
+        at = held(window, grip::move, 3);
+        window.rest();
+        io.AddMousePosEvent(at.x, at.y);
+        window.frame();
+        io.AddMouseButtonEvent(0, true);
+        window.frame();
+        io.AddMousePosEvent(at.x + 40, at.y);
+        window.frame();
+        type_key(window, ImGuiKey_Escape);
+        io.AddMouseButtonEvent(0, false);
+        settle(window);
+        EXPECT_EQ(laid(on), was);
+
+        // The arrow keys move, as one change; Tab goes on to the next ship.
+        at = held(window, grip::move, 2);
+        window.rest();
+        window.click(at.x, at.y);
+        EXPECT_EQ(shown.chosen(), 2);
+        type_key(window, ImGuiKey_RightArrow);
+        type_key(window, ImGuiKey_RightArrow);
+        type_key(window, ImGuiKey_PageUp);
+        window.rest();
+        window.rest();
+        now = laid(on);
+        EXPECT_EQ(place(now, 2)[0], place(was, 2)[0] + 20);
+        EXPECT_EQ(place(now, 2)[2], place(was, 2)[2] + 10);
+        undo();
+        EXPECT_EQ(laid(on), was);
+        type_key(window, ImGuiKey_Tab);
+        EXPECT_EQ(shown.chosen(), 3);
+        type_key(window, ImGuiKey_Escape);
+        EXPECT_EQ(shown.chosen(), -1);
+
+        // Double-click on nothing places a ship, under the pointer.
+        view.fit();
+        settle(window);
+        at = empty_place(window);
+        window.rest();
+        window.click(at.x, at.y);
+        window.click(at.x, at.y);
+        settle(window);
+        now = laid(on);
+        ASSERT_EQ(now["ships"].size(), 4u);
+        EXPECT_EQ(shown.chosen(), 4);
+        if (kind != box::grid) {
+            view.show(0, kind);
+            window.frame();
+        }
+        undo();
+        EXPECT_EQ(laid(on), was);
+
+        // A drag over nothing chooses what is in its box, and Delete takes those out as one step.
+        view.fit();
+        settle(window);
+        ImVec2 low(1e9f, 1e9f), high(-1e9f, -1e9f);
+        for (int who = 1; who <= 3; ++who) {
+            const auto one = held(window, grip::move, who);
+            low = ImVec2(std::min(low.x, one.x), std::min(low.y, one.y));
+            high = ImVec2(std::max(high.x, one.x), std::max(high.y, one.y));
+        }
+        window.drag(empty_place(window), ImVec2(high.x + 8, high.y + 8));
+        for (const int who : {1, 2, 3})
+            EXPECT_TRUE(view.chosen_all().contains(who)) << who;
+        EXPECT_EQ(laid(on), was);
+        type_key(window, ImGuiKey_Delete);
+        settle(window);
+        EXPECT_FALSE(laid(on).contains("ships") && !laid(on)["ships"].empty());
+        undo();
+        EXPECT_EQ(laid(on), was);
+    }
+}
+
+TEST(StudioLayout, ComposedEditKeepsAShipAsFarFromTheCameraFromEachOfTheThreeViews) {
+    auto on = laid_out("studio_layout_composed_edit", true);
+    panels_alone window(on, 1600, 900);
+    const auto set = studio::run_command(
+        on, "encounter.set",
+        {{"name", "layout"},
+         {"values",
+          {{"player", {{"place", {200, -300, 100}}, {"heading", 3000}, {"pitch", 1500}}}}}});
+    ASSERT_TRUE(set) << set.error().message;
+    window.panels->open_encounter("layout");
+    auto& view = window.panels->encounters()->layout();
+    view.show(1, box::composed);
+    for (const auto from : {look_from::behind, look_from::cockpit, look_from::free}) {
+        SCOPED_TRACE(static_cast<int>(from));
+        view.look(from);
+        if (from == look_from::free)
+            view.look_freely({-6000, -2000, 5000}, {0, 5000, 0});
+        view.fit();
+        settle(window);
+        const auto sight = view.sight();
+        const auto deep = [&](const std::array<int, 3>& at) {
+            return studio::layout::dot(studio::layout::vec3{static_cast<double>(at[0]),
+                                                            static_cast<double>(at[1]),
+                                                            static_cast<double>(at[2])} -
+                                           sight.eye,
+                                       sight.forward);
+        };
+        const auto was = place(laid(on), 2);
+        const auto at = held(window, grip::move, 2, 1);
+        window.drag(at, ImVec2(at.x + 50, at.y - 30));
+        const auto now = place(laid(on), 2);
+        EXPECT_NE(now, was);
+        EXPECT_NEAR(deep(now), deep(was), 10);
+        // It is where the pointer let it go.
+        const auto then = held(window, grip::move, 2, 1);
+        EXPECT_NEAR(then.x, at.x + 50, 2);
+        EXPECT_NEAR(then.y, at.y - 30, 2);
+
+        // The plane is held while your own ship, which carries the camera, is dragged.
+        if (from != look_from::free) {
+            const auto own = held(window, grip::move, 0, 1);
+            window.drag(own, ImVec2(own.x + 40, own.y + 10));
+            const auto after = held(window, grip::move, 0, 1);
+            EXPECT_NEAR(after.x, own.x + 40, 2);
+            EXPECT_NEAR(after.y, own.y + 10, 2);
+            window.panels->undo();
+        }
+        window.panels->undo();
+        settle(window);
+        EXPECT_EQ(place(laid(on), 2), was);
+    }
+}
+
+TEST(StudioLayout, LookingNeverChangesThePack) {
+    auto on = laid_out("studio_layout_looking", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& view = window.panels->encounters()->layout();
+    const auto was = laid(on);
+    const int steps = undo_steps(on);
+    ImGuiIO& io = ImGui::GetIO();
+    for (const auto from : {look_from::behind, look_from::cockpit, look_from::free}) {
+        view.look(from);
+        settle(window);
+        const auto sight = view.sight();
+        const auto at = held(window, grip::move, 2, 2);
+        const ImVec2 clear(at.x - 60, at.y + 60);
+        window.drag(clear, ImVec2(clear.x + 50, clear.y + 20), 2);
+        window.drag(clear, ImVec2(clear.x + 50, clear.y + 20), 1);
+        window.drag(at, ImVec2(at.x + 50, at.y + 20)); // (a ship is not dragged in it)
+        io.AddMousePosEvent(clear.x, clear.y);
+        io.AddMouseWheelEvent(0, 2);
+        settle(window);
+        if (from == look_from::cockpit)
+            EXPECT_NEAR(view.sight().eye.x, sight.eye.x, 1e-6) << "the seat is fixed";
+        else
+            EXPECT_GT(studio::layout::length(view.sight().eye - sight.eye), 100);
+        type_key(window, ImGuiKey_Home);
+        settle(window);
+        if (from == look_from::behind) {
+            EXPECT_LT(studio::layout::length(view.sight().eye - sight.eye), 1);
+        }
+    }
+    for (int number = 0; number < 2; ++number)
+        for (const auto kind : {box::grid, box::above, box::side, box::front, box::composed}) {
+            view.show(number, kind);
+            settle(window);
+            const auto at = held(window, grip::move, 1, number);
+            window.drag(ImVec2(at.x + 30, at.y + 40), ImVec2(at.x + 60, at.y + 60), 2);
+            window.drag(ImVec2(at.x + 30, at.y + 40), ImVec2(at.x + 60, at.y + 60), 1);
+            io.AddMouseWheelEvent(0, -1);
+            settle(window);
+        }
+    EXPECT_EQ(laid(on), was);
+    EXPECT_EQ(undo_steps(on), steps);
+}
+
+/// The part of the window that differs between two pictures: its corners.
+std::optional<std::array<int, 4>> differs(const starspeed::content::image& a,
+                                          const starspeed::content::image& b,
+                                          const studio::layout::sight& in) {
+    std::optional<std::array<int, 4>> out;
+    const double by = a.width / in.width;
+    for (int y = static_cast<int>(in.top * by); y < static_cast<int>((in.top + in.high) * by); ++y)
+        for (int x = static_cast<int>(in.left * by); x < static_cast<int>((in.left + in.wide) * by);
+             ++x) {
+            const auto at = static_cast<std::size_t>(y * a.width + x) * 4;
+            if (std::equal(a.pixels.begin() + static_cast<std::ptrdiff_t>(at),
+                           a.pixels.begin() + static_cast<std::ptrdiff_t>(at + 3),
+                           b.pixels.begin() + static_cast<std::ptrdiff_t>(at)))
+                continue;
+            if (!out)
+                out = {x, y, x, y};
+            auto& o = *out;
+            o = {std::min(o[0], x), std::min(o[1], y), std::max(o[2], x), std::max(o[3], y)};
+        }
+    return out;
+}
+
+TEST(StudioLayout, TheMarksOfTheComposedViewLieWhereThePictureDrawsTheShip) {
+    int number = 0;
+    // (The last time with no cockpit of its own, which has the plain view.)
+    for (const char* pack :
+         {"games/long_ebb", "packs/examples/small-flight", "packs/examples/small-flight"}) {
+        SCOPED_TRACE(pack);
+        const auto work = fresh("studio_layout_marks" + std::to_string(number));
+        auto on = on_pack(work, pack, STARSPEED_LAUNCHER);
+        if (number++ == 2) {
+            fs::remove(work / "pack/layouts/cockpit.json");
+        }
+        const auto options = answer(on, "encounter.options");
+        studio::layout_item own, ship;
+        own.place = {100, -400, 50};
+        own.heading = 2000;
+        own.pitch = 700;
+        own.size = options["player_size"].get<int>();
+        for (const auto& one : options["species"])
+            if (!one["kinds"].empty() && ship.species.empty()) {
+                ship.species = one["species"].get<std::string>();
+                ship.kind = one["kinds"][0]["kind"].get<std::string>();
+                ship.size = one["kinds"][0]["size"].get<int>();
+            }
+        ASSERT_FALSE(ship.species.empty());
+        const std::string system = options["systems"][0]["name"].get<std::string>();
+        ship.place = {1700, 6000, 700};
+        auto away = ship;
+        away.place = {0, -300000, 0};
+        studio::layout_view view(on.pack, nullptr, nullptr);
+        for (const auto from : {look_from::behind, look_from::cockpit, look_from::free}) {
+            SCOPED_TRACE(static_cast<int>(from));
+            view.look(from);
+            if (from == look_from::free)
+                view.look_freely({-3000, 500, 2500}, {1500, 6000, 0});
+            int chosen = -1;
+            view.begin({own, away}, system, true, chosen);
+            ASSERT_NE(view.scene(), nullptr) << view.trouble();
+            const auto* picture = view.composed_picture();
+            ASSERT_NE(picture, nullptr) << view.scene()->trouble();
+            const auto without = *picture;
+            view.begin({own, ship}, system, true, chosen);
+            const auto with = *view.composed_picture();
+            const auto sight = view.sight();
+            const auto place = differs(with, without, sight);
+            ASSERT_TRUE(place) << "the ship is not in the picture";
+            const auto seen =
+                studio::layout::see(sight, {1700, 6000, 700}, static_cast<double>(ship.size));
+            const double by = with.width / sight.width;
+            EXPECT_TRUE(seen.in);
+            EXPECT_NEAR(((*place)[0] + (*place)[2]) / 2.0, seen.x * by, 14 * by);
+            EXPECT_NEAR(((*place)[1] + (*place)[3]) / 2.0, seen.y * by, 14 * by);
+        }
+    }
+}
+
+TEST(StudioLayout, TheStudiosOwnBodiesAreNotOnTheCockpitsRadar) {
+    auto on = laid_out("studio_layout_radar");
+    auto scene = studio::layout_scene::open(on.pack, "Margin", {}, nullptr);
+    ASSERT_TRUE(scene) << scene.error().message;
+    studio::layout_shot shot;
+    shot.ships.emplace_back();
+    shot.cockpit = true;
+    const auto* picture = (*scene)->picture(shot);
+    ASSERT_NE(picture, nullptr);
+    const auto was = *picture;
+    shot.eye = {900, 2500, 0};
+    shot.aim = {-1400, 1800, 0};
+    picture = (*scene)->picture(shot);
+    ASSERT_NE(picture, nullptr);
+    EXPECT_EQ(picture->pixels, was.pixels);
+    EXPECT_EQ((*scene)->drawn(), 2);
+}
+
+TEST(StudioLayout, AShipIsChosenInTheComposedViewAndOneOutsideItIsTold) {
+    auto on = laid_out("studio_layout_choose", true);
+    const auto behind = studio::run_command(
+        on, "encounter.set_ship",
+        {{"name", "layout"}, {"ship", 1}, {"values", {{"place", {0, -9000, 0}}}}});
+    ASSERT_TRUE(behind) << behind.error().message;
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& shown = *window.panels->encounters();
+    const auto was = laid(on);
+    auto at = held(window, grip::move, 2, 2);
+    window.rest();
+    window.click(at.x, at.y);
+    EXPECT_EQ(shown.chosen(), 2);
+    // (The arrow at the edge stands for the ship that is not in the picture.)
+    at = held(window, grip::move, 1, 2);
+    window.rest();
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
+    window.click(at.x, at.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
+    window.frame();
+    EXPECT_EQ(shown.layout().chosen_all(), (std::set<int>{1, 2}));
+    EXPECT_EQ(laid(on), was);
+}
+
+TEST(StudioLayout, TheComposedViewIsTheOneLastUsed) {
+    auto on = laid_out("studio_layout_last", true);
+    const auto kept = fresh("studio_layout_last_kept");
+    for (const auto expected : {look_from::behind, look_from::cockpit}) {
+        panels_alone window(on);
+        window.panels->start_size(100, 100, kept);
+        window.panels->open_encounter("layout");
+        settle(window);
+        auto& view = window.panels->encounters()->layout();
+        EXPECT_EQ(view.looking(), expected);
+        const auto at = held(window, grip::move, 0);
+        ImGui::GetIO().AddMousePosEvent(at.x, at.y);
+        window.frame();
+        if (expected == look_from::behind)
+            type_key(window, ImGuiKey_C);
+        EXPECT_EQ(view.looking(), look_from::cockpit);
+    }
+}
+
+TEST(StudioLayout, WhatHasNoRoomBesideTheOthersGoesUnderTabsAndNothingIsCutOff) {
+    auto on = laid_out("studio_layout_sizes", true);
+    struct room {
+        int width, height, size;
+        bool beside;
+        int boxes;
+    };
+    for (const auto& one : {room{1920, 1080, 75, true, 2}, room{1920, 1080, 100, true, 2},
+                            room{1920, 1080, 125, true, 2}, room{1920, 1080, 150, true, 2},
+                            room{1920, 1080, 200, true, 1}, room{1600, 900, 100, true, 2},
+                            room{1600, 900, 150, true, 1}, room{1600, 900, 200, false, 0},
+                            room{1280, 720, 100, true, 2}, room{1280, 720, 200, false, 0},
+                            room{2560, 1440, 200, true, 2}}) {
+        SCOPED_TRACE(std::to_string(one.width) + "x" + std::to_string(one.height) + " at " +
+                     std::to_string(one.size));
+        panels_alone window(on, one.width, one.height);
+        window.panels->open_encounter("layout", "ship:1");
+        settle(window);
+        window.panels->choose_size(one.size);
+        settle(window);
+        EXPECT_EQ(window.panels->narrow(), !one.beside);
+        if (one.beside) {
+            EXPECT_EQ(window.panels->encounters()->layout().boxes_shown(), one.boxes);
+        }
+        auto& view = window.panels->encounters()->layout();
+        for (const auto from : {look_from::behind, look_from::cockpit, look_from::free}) {
+            view.look(from);
+            view.show(0, box::composed);
+            settle(window);
+            EXPECT_EQ(cut_off(), "") << static_cast<int>(from);
+        }
+        // Back at the usual size both have the shares they had.
+        window.panels->choose_size(100);
+        settle(window);
+        settle(window);
+        EXPECT_EQ(cut_off(), "");
+    }
+}
+
+/// Pictures of the views, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioLayout, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_layout_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_encounter("layout", "ship:1");
+    settle(window);
+    auto& view = window.panels->encounters()->layout();
+    window.save(out / "layout_1_from_behind.png");
+    view.show(1, box::composed);
+    view.look(look_from::cockpit);
+    window.save(out / "layout_2_cockpit.png");
+    view.look(look_from::free);
+    window.save(out / "layout_3_free.png");
+    window.panels->open_system("Harbour");
+    auto& shown = *window.panels->systems();
+    shown.show(studio::system_view::tab::bodies);
+    settle(window);
+    shown.layout().lock(false);
+    shown.bodies().choose("sys.world");
+    settle(window);
+    window.save(out / "layout_4_a_systems_layout.png");
 }
 
 ImVec2 on_the_chart(panels_alone& window, const std::string& system, bool side = false) {
@@ -3304,7 +3850,6 @@ TEST(StudioSystemsWindow, IsPicturedForApproval) {
     settle(window);
     shown.bodies().choose("sys.world");
     shown.layout().lock(false);
-    shown.layout().set_mode(studio::layout_view::mode::both);
     window.save(out / "9_sun_and_worlds.png");
 }
 
@@ -3329,12 +3874,12 @@ int steps_back(studio::studio_session& on) {
     return count;
 }
 
-/// Opens a people's small fleet on the flat maps, with the panel in front.
+/// Opens a people's small fleet seen from above, with the panel in front.
 studio::ship_view& at_the_fleet(panels_alone& window, const std::string& ship) {
     window.panels->open_ships(ship);
     auto& shown = *window.panels->ships();
     shown.show(ship_tab::fleets);
-    shown.layout().set_mode(studio::layout_view::mode::maps);
+    shown.layout().show(0, box::above);
     settle(window);
     EXPECT_TRUE(shown.showing_fleet());
     return shown;
@@ -3342,7 +3887,7 @@ studio::ship_view& at_the_fleet(panels_alone& window, const std::string& ship) {
 
 ImVec2 ship_at(panels_alone& window, grip what, int who) {
     settle(window);
-    const auto at = window.panels->ships()->layout().handle(what, who, true);
+    const auto at = window.panels->ships()->layout().handle(what, who);
     EXPECT_TRUE(at) << "no handle for ship " << who;
     return at.value_or(ImVec2(0, 0));
 }
@@ -3660,7 +4205,10 @@ TEST(StudioShipsWindow, AShipOfAFleetIsDraggedTurnedAddedAndTakenOut) {
     // The player's ship is what places are measured from, and takes no hold.
     shown.layout().fit();
     settle(window);
-    EXPECT_FALSE(shown.layout().handle(grip::move, 0, true));
+    const auto own = ship_at(window, grip::move, 0);
+    window.drag(own, ImVec2(own.x + 40, own.y + 10));
+    EXPECT_FALSE(shown.layout().handle(grip::heading, 0));
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
 
     // Turned by the end of its line, and one more by a double click on an empty place.
     at = ship_at(window, grip::move, 1);
@@ -3723,7 +4271,7 @@ TEST(StudioShipsWindow, ArrowKeysMoveAShipAsOneChangePutBeforeThePointerTakesAno
     type_key(window, ImGuiKey_RightArrow);
     type_key(window, ImGuiKey_RightArrow);
     EXPECT_EQ(small_fleet(on, "orrow"), was) << "it moved before Shift was let go";
-    const auto second = shown.layout().handle(grip::move, 2, true);
+    const auto second = shown.layout().handle(grip::move, 2);
     ASSERT_TRUE(second);
     window.click(second->x, second->y);
     io.AddKeyEvent(ImGuiMod_Shift, false);
@@ -3784,6 +4332,8 @@ TEST(StudioShipsWindow, WhatSomethingElseChangedIsNotWrittenOverByAWholeListRead
     io.AddKeyEvent(ImGuiMod_Shift, true);
     type_key(window, ImGuiKey_RightArrow);
     io.AddKeyEvent(ImGuiMod_Shift, false);
+    window.rest();
+    window.rest(); // (the keys are put once they rest)
     settle(window);
     json now = small_fleet(on, "orrow");
     EXPECT_EQ(now[0], was[0]);
@@ -4009,8 +4559,6 @@ TEST(StudioShipsWindow, BehavioursArePicturedForApproval) {
     window.panels->undo();
     shown.show(ship_tab::fleets);
     settle(window);
-    shown.layout().set_mode(studio::layout_view::mode::both);
-    settle(window);
     window.save(out / "5_its_distances_round_your_ship.png");
     spill(on.pack.dir() / "scripts/behaviours/other.lua", "this is not lua\n");
     window.panels->ships()->show(ship_tab::model);
@@ -4200,8 +4748,6 @@ TEST(StudioShipsWindow, PhasesArePicturedForApproval) {
     window.panels->undo();
     shown.show(ship_tab::fleets);
     settle(window);
-    shown.layout().set_mode(studio::layout_view::mode::both);
-    settle(window);
     window.save(out / "5_its_distances_round_your_ship.png");
     shown.open("orrow/spark");
     shown.show(ship_tab::phases);
@@ -4240,8 +4786,6 @@ TEST(StudioShipsWindow, IsPicturedForApproval) {
     settle(window);
     shown.show_fleet(1);
     shown.choose_in_fleet(1);
-    settle(window);
-    shown.layout().set_mode(studio::layout_view::mode::both);
     settle(window);
     window.save(out / "6_a_full_fleet.png");
     shown.choose_fight("last_copies");
@@ -5013,16 +5557,16 @@ TEST(StudioStarMapWindow, SeveralMoveTogetherByThePointerAndByTheKeys) {
     EXPECT_EQ(held("Ashgate"), second);
 }
 
-TEST(StudioStarMapWindow, DraggingBesideTheSystemsTurnsTheMapAndChangesNothing) {
+TEST(StudioStarMapWindow, TheMapIsLookedAboutWithTheSameButtonsAsTheOtherViews) {
     auto on = opened(fresh("studio_star_map_turn"));
     panels_alone window(on, 1600, 900);
     open_map(window, "Haven");
     auto& map = window.panels->systems()->map();
-    const auto before = map.scene->eye().eye();
-    // (A place far from every system.)
+    ImGuiIO& io = ImGui::GetIO();
+    // (A place far from every system, and from the ball in the corner.)
     ImVec2 best{};
     float most = 0;
-    for (float x = map.area[0].x + 20; x < map.area[1].x - 120; x += 20)
+    for (float x = map.area[0].x + 20; x < map.area[1].x - 160; x += 20)
         for (float y = map.area[0].y + 20; y < map.area[1].y - 60; y += 20) {
             float near = map.arrow ? std::hypot(map.arrow->x - x, map.arrow->y - y) : 1e9f;
             for (const auto& [i, c] : map.places)
@@ -5030,18 +5574,53 @@ TEST(StudioStarMapWindow, DraggingBesideTheSystemsTurnsTheMapAndChangesNothing) 
             if (near > most)
                 most = near, best = ImVec2(x, y);
         }
-    window.drag(best, ImVec2(best.x + 90, best.y + 25));
+    const ImVec2 end(best.x + 90, best.y + 25);
+    auto before = map.scene->eye().eye();
+    window.drag(best, end, 2);
     const auto after = map.scene->eye().eye();
     EXPECT_GT(after.turn, before.turn);
     EXPECT_GT(after.tilt, before.tilt);
-    EXPECT_FALSE(on.pack.unsaved());
     // It stands still until it is asked to turn.
     settle(window);
     EXPECT_EQ(map.scene->eye().eye().turn, after.turn);
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    window.drag(best, end, 1);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    window.frame();
+    EXPECT_GT(map.scene->eye().eye().turn, after.turn);
+    EXPECT_EQ(map.scene->eye().eye().target.x, before.target.x);
+
+    // The right button alone slides, and the wheel keeps what is under the pointer there.
+    window.drag(best, end, 1);
+    EXPECT_NE(map.scene->eye().eye().target.x, before.target.x);
+    // (The one nearest the map's middle: another may have slid out of it.)
+    const ImVec2 middle((map.area[0].x + map.area[1].x) / 2, (map.area[0].y + map.area[1].y) / 2);
+    const auto place = *std::ranges::min_element(map.places, {}, [&](const auto& one) {
+        return std::hypot(one.second.x - middle.x, one.second.y - middle.y);
+    });
+    io.AddMousePosEvent(place.second.x, place.second.y);
+    window.frame();
+    before = map.scene->eye().eye();
+    io.AddMouseWheelEvent(0, 1);
+    window.frame();
+    window.frame();
+    EXPECT_LT(map.scene->eye().eye().distance, before.distance);
+    const auto now = map.places.at(place.first);
+    EXPECT_NEAR(now.x, place.second.x, 3);
+    EXPECT_NEAR(now.y, place.second.y, 3);
+
+    // A drag with the left one takes all in its box together.
+    type_key(window, ImGuiKey_Home);
+    settle(window);
+    window.drag(ImVec2(map.area[0].x + 3, map.area[1].y - 3),
+                ImVec2(map.area[1].x - 3, map.area[0].y + 3));
+    EXPECT_EQ(map.picked.size(), map.places.size());
+    EXPECT_FALSE(on.pack.unsaved());
     map.scene->eye().set_turning(true);
+    const double turn = map.scene->eye().eye().turn;
     for (int i = 0; i < 120; ++i)
         window.frame();
-    EXPECT_NE(map.scene->eye().eye().turn, after.turn);
+    EXPECT_NE(map.scene->eye().eye().turn, turn);
 }
 
 TEST(StudioStarMapWindow, TheListAndTheMapMeasureFromTheOneBefore) {

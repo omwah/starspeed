@@ -268,7 +268,8 @@ void talk_view::graph() {
             const ImVec2 moved = io.MouseClickedPos[0];
             placed = std::hypot(io.MousePos.x - moved.x, io.MousePos.y - moved.y) > 4;
         }
-    } else if (hovered && !over_box && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2)) {
+    } else if (hovered && ((!over_box && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 2)) ||
+                           ImGui::IsMouseDragging(ImGuiMouseButton_Right, 2))) {
         scroll_.x += io.MouseDelta.x / by;
         scroll_.y += io.MouseDelta.y / by;
     }

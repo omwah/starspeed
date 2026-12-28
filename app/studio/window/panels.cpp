@@ -514,10 +514,19 @@ void app::arrange_scene(ImGuiID space, ImVec2 size) {
 
 namespace {
 
-/// The dockspaces' names, in the order of `workspace`.
-constexpr const char* dock_names[] = {
-    "dock_scene_2", "dock_talk_2", "dock_room_2",  "dock_encounter_2", "dock_system_3",
-    "dock_ship_3",  "dock_part_2", "dock_words_2", "dock_sound_2",     "dock_item_2"};
+/// The dockspaces' names, in the order of `workspace`; the last is the Encounter workspace's in a
+/// window too narrow for its panels beside each other.
+constexpr const char* dock_names[] = {"dock_scene_2",
+                                      "dock_talk_2",
+                                      "dock_room_2",
+                                      "dock_encounter_3",
+                                      "dock_system_3",
+                                      "dock_ship_3",
+                                      "dock_part_2",
+                                      "dock_words_2",
+                                      "dock_sound_2",
+                                      "dock_item_2",
+                                      "dock_encounter_3_narrow"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -555,7 +564,9 @@ void app::dock() {
     static_assert(std::size(dock_names) == std::tuple_size_v<decltype(dock_spaces_)>);
     std::ranges::transform(dock_names, dock_spaces_.begin(),
                            [](const char* name) { return ImGui::GetID(name); });
-    const ImGuiID space = dock_spaces_[static_cast<std::size_t>(space_)];
+    narrow_ = space_ == workspace::encounter && encounter_view::narrow(size);
+    const ImGuiID space =
+        narrow_ ? dock_spaces_.back() : dock_spaces_[static_cast<std::size_t>(space_)];
     // (The other workspaces' arrangements are kept while they are not shown. One not made yet is
     // left alone: keeping it would make it empty, and its panels would then float.)
     for (const ImGuiID other : dock_spaces_)
@@ -572,7 +583,7 @@ void app::dock() {
         else if (space_ == workspace::room)
             room_view::arrange(space, size);
         else if (space_ == workspace::encounter)
-            encounter_view::arrange(space, size);
+            encounters_->arrange(space, size, narrow_);
         else if (space_ == workspace::system)
             system_view::arrange(space, size);
         else if (space_ == workspace::ship)
@@ -589,6 +600,8 @@ void app::dock() {
             arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);
     }
+    if (space_ == workspace::encounter && !narrow_)
+        encounters_->keep_shares(space, size);
     ImGui::DockSpace(space, ImVec2(0, 0), ImGuiDockNodeFlags_NoWindowMenuButton);
     ImGui::End();
 }
@@ -660,6 +673,11 @@ void app::preview() {
         } else {
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
                                tr("preview.own_cameras").c_str());
+        }
+        if ((path_shown() && path_view_.on) || (lights_shown() && lights_.around)) {
+            same_line_if_fits(button_width(tr("encounter.fit").c_str()));
+            if (ImGui::Button(tr("encounter.fit").c_str()))
+                show_all_outside();
         }
         lights_choice();
         // (The ways a timeline scene says it is played can be picked beside the field.)
