@@ -4,15 +4,24 @@
 // an RGBA picture larger than it is shown.
 
 #include "content/content.h"
+#include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/star_map_look.h"
 
+#include <functional>
+#include <map>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace starspeed::games::screens::star_map {
 
 /// A colour for a system called `key` that nothing gives one: one of a fixed list, always the same.
 content::rgb colour_picked_for(std::string_view key);
+
+/// The colours of the systems' suns, palette entries by the system's name in lower case: those of
+/// their dots on the radar, of the fight's sky where it has the sun, else of the places' models. A
+/// system whose sun has none is not in it.
+std::map<std::string, int, std::less<>> sun_colours_of(const supply::cockpit_content& cockpit);
 
 /// `colour` as a place that has gone dark is drawn: dull and dark.
 content::rgb dimmed(const content::rgb& colour);

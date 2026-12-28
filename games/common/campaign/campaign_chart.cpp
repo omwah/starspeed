@@ -4,6 +4,7 @@
 #include "games/common/combat/fight_shape.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/pilot_screen.h"
+#include "games/common/screens/star_map_dots.h"
 #include "games/common/supply/picture_words.h"
 
 #include <algorithm>
@@ -682,9 +683,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             }
             if (auto file = content_->star_map(); file && mode == chart_mode::space) {
                 map.space.look = std::move(file);
-                for (const auto& [name, place] : content_->cockpit().scenery.models.places)
-                    if (place.sun_radar_colour >= 0)
-                        map.space.sun_colours[name] = place.sun_radar_colour;
+                map.space.sun_colours = screens::star_map::sun_colours_of(content_->cockpit());
                 map.space.holder_colours = species_symbols_;
                 map.space.picture_of = [this](const std::string& name) {
                     auto picture = content_->picture(name);

@@ -368,7 +368,8 @@ void two_plane_renderer::smooth_line(const view& given, const ink& colour, doubl
         for (double col = from; col <= to; ++col) {
             const double px = col - ax, py = row - ay;
             const double t = along > 0 ? std::clamp((px * dx + py * dy) / along, 0.0, 1.0) : 0.0;
-            const double off = std::hypot(px - t * dx, py - t * dy);
+            const double off_x = px - t * dx, off_y = py - t * dy;
+            const double off = std::sqrt(off_x * off_x + off_y * off_y);
             if (off < reach)
                 cover_pixel(pg, static_cast<int>(col), static_cast<int>(row), colour,
                             std::min(1.0, reach - off) * strength);
@@ -420,6 +421,13 @@ void two_plane_renderer::smooth_picture(const view& given, const content::image&
                                  t = (row + (j + .5) / looks - top) * down;
                     if (u < 0 || t < 0 || u >= picture.width || t >= picture.height)
                         continue;
+                    if (looks > 2) { // (so many places need no smoothing of their own)
+                        const auto* c = texel(static_cast<int>(u), static_cast<int>(t));
+                        for (int k = 0; k < 3; ++k)
+                            sum[k] += static_cast<double>(c[3]) * c[k];
+                        sum[3] += c[3];
+                        continue;
+                    }
                     // (Between the middles of the four texels about the place.)
                     const double fu = std::floor(u - .5), ft = std::floor(t - .5);
                     const double pu = u - .5 - fu, pt = t - .5 - ft;

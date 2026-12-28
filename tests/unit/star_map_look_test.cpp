@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <functional>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -298,6 +299,19 @@ TEST(star_map_look, an_automatic_colour_is_the_suns_then_the_holders_then_one_by
     auto& taken = sun.rig.world.get<star_system_info>(sun.rig.systems[far]);
     taken.species = 0;
     EXPECT_LT(hue(sun.dot(far), star_map::colour_picked_for("far")), 12);
+}
+
+TEST(star_map_look, a_suns_colour_is_that_of_its_dot_on_the_radar) {
+    supply::cockpit_content cockpit;
+    auto& scenery = cockpit.scenery;
+    scenery.models.places["harbour"].sun_radar_colour = 7;
+    scenery.models.places["margin"].sun_radar_colour = 8;
+    scenery.models.places["slag"];
+    scenery.sky.places["harbour"].sun.radar_colour = 75;
+    scenery.sky.places["harbour"].has_sun = true;
+    scenery.sky.places["lectern"].sun.radar_colour = 55; // (it has no sun)
+    const std::map<std::string, int, std::less<>> wanted{{"harbour", 75}, {"margin", 8}};
+    EXPECT_EQ(star_map::sun_colours_of(cockpit), wanted);
 }
 
 TEST(star_map_look, a_picture_is_shown_and_one_that_is_not_there_is_a_ball) {

@@ -83,6 +83,17 @@ content::rgb colour_picked_for(std::string_view key) {
     return list[(sum ^ (sum >> 16)) % list.size()];
 }
 
+std::map<std::string, int, std::less<>> sun_colours_of(const supply::cockpit_content& cockpit) {
+    std::map<std::string, int, std::less<>> out;
+    for (const auto& [name, place] : cockpit.scenery.models.places)
+        if (place.sun_radar_colour >= 0)
+            out[name] = place.sun_radar_colour;
+    for (const auto& [name, place] : cockpit.scenery.sky.places)
+        if (place.has_sun && place.sun.radar_colour >= 0)
+            out[name] = place.sun.radar_colour;
+    return out;
+}
+
 content::rgb dimmed(const content::rgb& colour) {
     const double grey = .3 * colour.r + .59 * colour.g + .11 * colour.b;
     const auto part = [&](std::uint8_t c) {

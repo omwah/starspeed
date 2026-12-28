@@ -139,8 +139,9 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
   colour and clear parts; 128 by 128 is large enough. `"frame": "round"` cuts it to a circle, `"square"` shows it whole,
   and `frame_colour` draws a line round it. A picture that is not there is told of on the error output, and a ball is
   drawn.
-- **Automatic colours.** A system without a `colour` has the first of these: its sun's colour (`sun_radar_colour` of
-  its place in [`content/cockpit.json`](ship-content.md)); the colour of whoever holds it (`symbols` of
+- **Automatic colours.** A system without a `colour` has the first of these: its sun's colour (in
+  [`content/cockpit.json`](ship-content.md), the sun's `radar_colour` in `scenery.sky`, or `sun_radar_colour` in
+  `scenery.models`); the colour of whoever holds it (`symbols` of
   `content/world_names.json`, or one picked for that species); one picked by its name, always the same. With
   `"colours": "holder"` the holder comes before the sun.
 - **Lines.** `list` gives them one by one, each with its own `colour`, `width` and `dashed` if it wants them.

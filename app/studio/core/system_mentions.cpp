@@ -219,8 +219,8 @@ bool is_own(const std::string& file, const value_in& one, const std::string& key
     // (Its look on the star map, and the lines to it: an old game that has the system draws them,
     // and a new one that has not leaves them out.)
     if (file == star_map_file)
-        return (under(one, {"systems"}) && its(1)) ||
-               (under(one, {"lines", "list"}) &&
+        return (one.key && under(one, {"systems"}) && one.path.size() == 2 && its(1)) ||
+               (!one.key && under(one, {"lines", "list"}) &&
                 (one.path.back() == "from" || one.path.back() == "to"));
     if (file == "content/screen_words.json")
         return under(one, {"system_page", "descriptions", number});
