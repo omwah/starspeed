@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <ranges>
 
 namespace starspeed::games::screens::star_map {
@@ -219,19 +220,25 @@ camera largest_fit(const window& in, camera from, std::span<const vec3> places, 
     return from;
 }
 
-std::vector<vec3> dust_about(const vec3& middle, double reach, int count) {
-    std::vector<vec3> out;
-    out.reserve(static_cast<std::size_t>(std::max(count, 0)));
+std::vector<dust::light> dust_behind(int count) {
+    // (About one in ten of those all round is in sight.)
+    const int all = std::max(count, 0) * 10;
+    std::vector<dust::light> out;
+    out.reserve(static_cast<std::size_t>(all));
     std::uint32_t state = 20011;
-    const auto part = [&] { // (-1 to 1)
+    const auto part = [&] { // (0 to 1)
         state = state * 1664525u + 1013904223u;
-        return (state >> 8) / 8388608.0 - 1;
+        return (state >> 8) / 16777216.0;
     };
-    while (static_cast<int>(out.size()) < count) {
-        const vec3 at{part(), part(), part()};
-        const double flat = std::hypot(at.x, at.y);
-        if (flat <= 1 && flat > .2)
-            out.push_back(middle + vec3{at.x * 2 * reach, at.y * 2 * reach, at.z * reach});
+    // Along a spiral from pole to pole, which leaves no bare places, each a little off it.
+    const double apart = std::sqrt(4 * std::numbers::pi / std::max(all, 1));
+    for (int i = 0; i < all; ++i) {
+        const double up = 1 - (2 * i + 1.0) / all, flat = std::sqrt(1 - up * up),
+                     a = i * std::numbers::pi * (3 - std::sqrt(5.0));
+        const auto off = [&] { return (part() - .5) * 1.6 * apart; };
+        const vec3 way{std::cos(a) * flat + off(), std::sin(a) * flat + off(), up + off()};
+        const double bright = part();
+        out.push_back({way * (1 / orbit_view::length(way)), bright * bright});
     }
     return out;
 }
@@ -407,17 +414,36 @@ void draw_dots(render::renderer& r, const render::view& cut, const view& v, cons
 
 } // namespace
 
+std::vector<light_seen> lights_in_sight(const view& v, const picture& p) {
+    std::vector<light_seen> out;
+    if (!p.lights)
+        return out;
+    const falls systems(v, p.systems);
+    const double farthest =
+        systems.nearest.empty() ? v.from().distance : systems.places[systems.nearest.back()]->depth;
+    // (On a round shell about the place looked at that goes well past the cluster, slid as far as
+    // it can be, and grows as the eye goes back, so that they fill the view from any distance.)
+    const double off = .6 * v.from().distance + 2 * p.reach;
+    for (const auto& light : p.lights->all) {
+        const auto at = v.at(v.from().target + light.way * off);
+        if (!at || at->depth <= farthest || !inside(v.in(), at->x, at->y))
+            continue;
+        const bool hidden = std::ranges::any_of(systems.nearest, [&](std::size_t i) {
+            const auto& s = *systems.places[i];
+            return std::hypot(s.x - at->x, s.y - at->y) < drawn_radius(v.in(), p.systems[i], s);
+        });
+        if (!hidden)
+            out.push_back({*at, light.bright});
+    }
+    return out;
+}
+
 void draw_cluster(render::renderer& r, const view& v, const picture& p) {
     const auto cut = cut_to(v.in());
     if (p.lights)
-        for (const auto& at : p.lights->at)
-            if (const auto s = v.at(at); s && inside(v.in(), s->x, s->y)) {
-                // (Told over all the room the lights are in, twice the cluster's.)
-                const double near = std::clamp(
-                    .5 + (v.from().distance - s->depth) / (4 * std::max(p.reach, 1e-6)), 0.0, 1.0);
-                r.smooth_dot(cut, p.lights->colour, s->x, s->y,
-                             (.35 + 1.3 * near * near) * v.in().scale(), .15 + .75 * near);
-            }
+        for (const auto& light : lights_in_sight(v, p))
+            r.smooth_dot(cut, p.lights->colour, light.at.x, light.at.y,
+                         (.4 + .5 * light.bright) * v.in().scale(), .3 + .5 * light.bright);
     draw_grid(r, cut, v, p);
     for (const auto& l : p.links) {
         const auto part = [&](double from, double to) {

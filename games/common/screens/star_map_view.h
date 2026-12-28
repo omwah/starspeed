@@ -148,13 +148,19 @@ struct grid {
     shape form = shape::squares;
     bool middle = false; ///< at the height of the map's middle, not under the lowest system
 };
-/// Small lights about the cluster that turn with it, the near ones larger and brighter.
+/// Small lights far behind the cluster, as distant stars: they turn with it, and none is ever
+/// nearer than a system.
 struct dust {
+    /// One of them: the way to it from the place looked at, and how bright it is (0 to 1).
+    struct light {
+        vec3 way;
+        double bright = 1;
+    };
     render::ink colour = 15;
-    std::vector<vec3> at;
+    std::vector<light> all; ///< every way round, so most are out of sight at any time
 };
-/// `count` places for them, always the same, as far as about twice `reach` from `middle`.
-std::vector<vec3> dust_about(const vec3& middle, double reach, int count);
+/// Enough of them, always the same, for about `count` to be in sight however the map is turned.
+std::vector<dust::light> dust_behind(int count);
 /// A box round a place, at least `half` units each way from it.
 struct box {
     vec3 at;
@@ -176,6 +182,14 @@ struct picture {
     bool names = true;
     double reach = 1; ///< how far the systems go from their middle: what is farther is fainter
 };
+
+/// A light as it is seen.
+struct light_seen {
+    seen at;
+    double bright = 1;
+};
+/// The lights in sight: in the window, farther than every system, and not behind a system's dot.
+std::vector<light_seen> lights_in_sight(const view& v, const picture& p);
 
 /// Whether the point (x, y), from the window's top left, is in the window.
 bool inside(const window& in, double x, double y);

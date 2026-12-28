@@ -67,7 +67,7 @@ struct star_map_look {
         bool middle = false; ///< through the systems' middle, not under the lowest
     } grid;
 
-    /// Small lights about the cluster that turn with it.
+    /// Small lights far behind the cluster that turn with it: about `count` are in sight.
     struct dust_look {
         int count = 0;
         content::rgb colour{120, 130, 160};

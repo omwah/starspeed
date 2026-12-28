@@ -67,11 +67,11 @@
       }
     },
     "dust": {
-      "description": "Small lights about the systems that turn with the map, the near ones larger and brighter, so that the way it turns is seen. Without the key there are none.",
+      "description": "Small lights far behind the systems, as distant stars, that turn with the map, so that the way it turns is seen. None is ever nearer than a system. Without the key there are none.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "count": {"description": "How many there are (default 150).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "count": {"description": "About how many are in sight at a time (default 150).", "type": "integer", "minimum": 0, "maximum": 1000},
         "colour": {"description": "Their colour (default [120, 130, 160]).", "$ref": "#/$defs/colour"}
       }
     },

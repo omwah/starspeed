@@ -29,7 +29,7 @@ The star chart (`layouts/chart.json`, `pictures/chart_table.png`, `content/star_
 dimensions under the glass of a navigator's table. The seven systems are small shaded balls in the colours of their suns,
 with their names, and fill the glass. The map turns slowly by itself, once in 40 seconds; the only bright line is the
 course to the chosen system. A faint disc with rings and spokes lies through the middle of the systems, and
-small lights drift about them: both turn with the map, so that one sees which way it goes, and near suns are larger and brighter.
+small lights, distant stars, drift far behind them: both turn with the map, so that one sees which way it goes, and near suns are larger and brighter.
 The legend on the table tells whose each sun is. Pointing at a system chooses it and shows its distance and fuel; a click
 on it (or Enter) flies there. The arrow keys (or `,` and `.`) choose a system too. W, A, S and D or a drag turn the map,
 Home shows it from straight above, and Space stops the turning ([all its

@@ -129,7 +129,7 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
 | `lines` | lines between systems (see below); without the key there are none |
 | `course` | the `colour` and `width` of the line to the chosen system, in place of `marks.course` |
 | `grid` | a level grid in `colour`, at the height of the lowest system or, with `"level": "middle"`, through the middle of the map; with `uprights` (true unless given) a thin line goes from each system to it. `shape` is `squares` (without the key), `disc` (three rings with spokes) or `ring` (one ring with marks round it); the last two are fainter at the back. Without the key, or with `"show": false`, there is none |
-| `dust` | small lights about the systems that turn with the map, the near ones larger and brighter: `count` of them (0 to 1000, 150 unless given) in `colour`. Without the key there are none |
+| `dust` | small lights far behind the systems, as distant stars, that turn with the map: about `count` in sight at a time (0 to 1000, 150 unless given) in `colour`. None is ever nearer than a system, and everything else is drawn over them. Without the key there are none |
 | `names` | the `colour` of the names and the `chosen_colour`, in place of those of `map.names` |
 | `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels. `room` (`sides`, `above` and `below`, in the chart's units) makes the map fill the view but for that much at its edges, which the names and the marks need. At least a quarter of the view must be left each way, with `centre` in it |
 

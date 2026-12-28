@@ -3,7 +3,7 @@
   "lines": {"which": "none"},
   "course": {"width": 3.5},
   "grid": {"show": true, "shape": "disc", "level": "middle", "colour": [58, 64, 92], "uprights": false},
-  "dust": {"count": 220, "colour": [150, 160, 200]},
+  "dust": {"count": 90, "colour": [150, 160, 200]},
   "turn": {"seconds": 40, "yaw": 45, "tilt": 30, "height_drawn": 100,
            "room": {"sides": 85, "above": 84, "below": 46}},
   "systems": {

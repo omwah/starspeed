@@ -237,8 +237,8 @@ TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
     told(R"({"dots": {"depth": 0.5}})", "'dots.depth'");
     told(R"({"dust": {"count": 5000}})", "'dust.count'");
     told(R"({"dust": {"count": 2.5}})",
-         "'dust.count': The value 2.5 is not accepted. Give how many small lights turn with the "
-         "map, a whole number from 0 to 1000, for example 150.");
+         "'dust.count': The value 2.5 is not accepted. Give about how many small lights are seen "
+         "behind the map, a whole number from 0 to 1000, for example 150.");
     told(R"({"systems": {"a": {"picture": "../x"}}})", "'systems.a.picture'");
     told(R"({"systems": {"a": {"frame": "round"}}})", "'systems.a': 'frame' and 'frame_colour'");
     told(R"({"systems": {"a": {}, "A": {}}})", "'systems.a': The system is given twice.");

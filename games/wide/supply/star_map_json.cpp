@@ -295,7 +295,7 @@ public:
             if (!keys(*dust, "dust", {"count", "colour"},
                       "{\"count\": 150, \"colour\": [120, 130, 160]}") ||
                 !whole_number(*dust, "count", 0, 1000, out.dust.count, "dust",
-                              "how many small lights turn with the map", "150") ||
+                              "about how many small lights are seen behind the map", "150") ||
                 !colour(*dust, "colour", out.dust.colour, "dust"))
                 return false;
         }

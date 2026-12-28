@@ -76,9 +76,7 @@ void starmap_screen::open_space() {
                     {}});
     if (space.look && space.look->dust.count > 0)
         space_->lights =
-            star_map::dust{space.look->dust.colour,
-                           star_map::dust_about(space_->motion.middle(), space_->motion.reach(),
-                                                space.look->dust.count)};
+            star_map::dust{space.look->dust.colour, star_map::dust_behind(space.look->dust.count)};
     using which_lines = supply::star_map_look::which_lines;
     if (!space.look || space.look->lines.which == which_lines::none)
         return;

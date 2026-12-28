@@ -282,23 +282,62 @@ TEST(star_map, depth_tells_near_from_far_more_strongly) {
     EXPECT_NEAR(apart(), as_seen * as_seen, 1e-9);
 }
 
-TEST(star_map, the_lights_about_it_are_always_the_same_and_near_ones_pass_the_other_way) {
-    const auto lights = star_map::dust_about({1, 2, 3}, 100, 200);
-    ASSERT_EQ(lights.size(), 200u);
-    EXPECT_EQ(star_map::dust_about({1, 2, 3}, 100, 200).front().x, lights.front().x);
-    int near = 0, far = 0;
-    const star_map::view v(page, {{1, 2, 3}, 0, 30, 400}), later(page, {{1, 2, 3}, 1, 30, 400});
-    for (const auto& at : lights) {
-        EXPECT_LE(std::hypot(at.x - 1, at.y - 2), 201);
-        const auto a = v.at(at), b = later.at(at);
-        if (!a || !b || std::abs(at.y - 2) < 60)
-            continue;
-        const bool front = at.y < 2;
-        (front ? near : far) += b->x < a->x ? 1 : -1;
+TEST(star_map, the_lights_are_behind_every_system_and_about_as_many_however_it_is_seen) {
+    const star_map::dust lights{15, star_map::dust_behind(80)};
+    ASSERT_EQ(star_map::dust_behind(80).front().way.x, lights.all.front().way.x);
+    auto level = cluster();
+    for (auto& p : level)
+        p.z = 10 + p.z / 10;
+    star_map::motion::start fills;
+    fills.fill = star_map::margins{50, 40, 24};
+    for (const auto& places : {cluster(), level, std::vector<vec3>{{5, 6, 7}}})
+        for (const auto& start : {fills, star_map::motion::start{}})
+            for (const double zoom : {1.0, .2, 4.0})
+                for (const bool slid : {false, true})
+                    for (const double tilt : {4., 30., 60., 90.}) {
+                        star_map::motion m(page, places, false, start);
+                        m.push(0, tilt - m.eye().tilt);
+                        m.zoom(zoom);
+                        if (slid)
+                            m.slide(300, 200);
+                        for (int turn = 0; turn < 360; turn += 30, m.push(30, 0)) {
+                            const auto v = m.seen_now();
+                            star_map::picture p;
+                            for (const auto& at : places)
+                                p.systems.push_back({at, "A"});
+                            p.reach = m.reach(), p.lights = lights;
+                            double farthest = 0;
+                            for (const auto& at : places)
+                                if (const auto s = v.at(at))
+                                    farthest = std::max(farthest, s->depth);
+                            const auto seen = star_map::lights_in_sight(v, p);
+                            for (const auto& light : seen)
+                                ASSERT_GT(light.at.depth, farthest);
+                            // (Fewer from close by, where less of the sky is in sight.)
+                            EXPECT_GT(seen.size(), v.from().distance < m.reach() ? 20u : 35u)
+                                << zoom << " " << slid << " " << tilt;
+                            EXPECT_LT(seen.size(), 170u) << zoom << " " << slid << " " << tilt;
+                        }
+                    }
+}
+
+TEST(star_map, the_lights_pass_as_the_back_of_the_map_does_and_none_is_seen_through_a_system) {
+    star_map::picture p;
+    p.systems = {{{0, 0, 0}, "A", 15, 60}};
+    p.reach = 100, p.lights = star_map::dust{15, star_map::dust_behind(80)};
+    const star_map::view v(page, {{0, 0, 0}, 0, 20, 400}), later(page, {{0, 0, 0}, 1, 20, 400});
+    for (const auto& light : star_map::lights_in_sight(v, p))
+        EXPECT_GE(std::hypot(light.at.x - 320, light.at.y - 180), 60);
+    // (The mean way of the lights that stay in sight, and that of a place at the back.)
+    double way = 0;
+    for (const auto& light : p.lights->all) {
+        const auto a = v.at(light.way * 440), b = later.at(light.way * 440);
+        if (a && b && a->depth > 500 && star_map::inside(page, a->x, a->y))
+            way += b->x - a->x;
     }
-    EXPECT_GT(std::abs(near), 20);
-    EXPECT_GT(std::abs(far), 20);
-    EXPECT_LT(near * far, 0);
+    const vec3 back{0, 100, 0}, front{0, -100, 0};
+    EXPECT_GT(way * (later.at(back)->x - v.at(back)->x), 0);
+    EXPECT_LT(way * (later.at(front)->x - v.at(front)->x), 0);
 }
 
 TEST(star_map, of_two_systems_over_each_other_the_nearer_is_under_the_pointer) {
