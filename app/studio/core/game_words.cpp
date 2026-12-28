@@ -503,8 +503,17 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
                 why_file[file] = "The room is made by " + *by +
                                  ", which would write over the change. Change the words there, or "
                                  "take the room over with the command room.take_over.";
-        if ((is_data_file(file) || file.starts_with("clusters/")) &&
-            !game.asked.contains(vfs::normalise_path(file)))
+        // (The game looks into every file of clusters/ for the place it begins at, and has systems
+        // of the numbered ones alone.)
+        const bool read =
+            file.starts_with("clusters/")
+                ? std::ranges::any_of(game.clusters,
+                                      [&](const auto& one) {
+                                          return file ==
+                                                 "clusters/" + std::to_string(one.first) + ".json";
+                                      })
+                : !is_data_file(file) || game.asked.contains(vfs::normalise_path(file));
+        if (!read)
             why_file[file] =
                 "The game does not read " + file + ", so a change of its words would do nothing.";
         for (auto& one : words_in(file, *doc)) {

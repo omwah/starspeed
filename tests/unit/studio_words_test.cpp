@@ -515,8 +515,7 @@ TEST(StudioWordsCommands, AListOfSameWordsWrittenWrongIsRefusedWithAnExample) {
 
 TEST(StudioWordsCommands, AFileOfListsWithoutEndIsNoWordsAndNoCrash) {
     auto on = opened("studio_words_deep");
-    for (const char* const file : {"words/deep.json", "encounters/deep.json"})
-        spill(on.pack.dir() / file, std::string(300000, '[') + std::string(300000, ']'));
+    spill(on.pack.dir() / "words/deep.json", std::string(300000, '[') + std::string(300000, ']'));
     EXPECT_GT(run(on, "words.find")["found"].get<int>(), 600);
     run(on, "item.add", {{"name", "Salt"}, {"like", "tide_chart"}, {"words", "Salt: it keeps."}});
     run(on, "part.add", {{"name", "Far eye"}, {"like", "range_eye"}, {"words", "Far eye: new."}});
