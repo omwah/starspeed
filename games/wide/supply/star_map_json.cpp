@@ -322,7 +322,8 @@ public:
             if (const auto* room = find(*turn, "room")) {
                 const std::string what = "how much of the view is left free there, in the chart's "
                                          "units";
-                auto& made = out.turn.room.emplace();
+                out.turn.room = star_map_look::turn_look::margins{};
+                auto& made = *out.turn.room;
                 if (!keys(*room, "turn.room", {"sides", "above", "below"},
                           "{\"sides\": 40, \"above\": 36, \"below\": 20}") ||
                     !number(*room, "sides", 0, 1000, made.sides, "turn.room", what, "40") ||
