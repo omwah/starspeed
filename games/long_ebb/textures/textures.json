@@ -11,5 +11,7 @@
   "orrow_emblem": {"kind": "mark", "title": "The Orrow's emblem"},
   "sesh_emblem": {"kind": "mark", "title": "The Sesh's emblem"},
   "vellid_emblem": {"kind": "mark", "title": "The Vellid's emblem"},
-  "dock_sign": {"kind": "mark", "title": "A docking sign"}
+  "dock_sign": {"kind": "mark", "title": "A docking sign"},
+  "ground": {"kind": "detail", "title": "Cratered ground"},
+  "sun_grain": {"kind": "detail", "title": "Boiling sun"}
 }}

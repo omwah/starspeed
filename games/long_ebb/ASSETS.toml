@@ -603,6 +603,15 @@ sha256 = "e1a41ca406b4186a70ef3fd022ecb0274a847e4a188b3a260681bdc8c186f86a"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/anvil_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . anvil"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 590
+sha256 = "7b386177bd2d2434a37104948ce9310013d0b40c8c013077378ed07d9829d161"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/ark.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
@@ -925,6 +934,15 @@ sha256 = "3240bb536bf793433aa6a8bacd08892b35cbb15e17711276027a14525b96ae3d"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/harbour_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 503
+sha256 = "e88a272db4c5fe0eedf7a05d6f336d09c061f33b1efe7f8e36aee3cb8af88cdd"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/harbour_world.glb"
 generator = "tools/harbour_world.py"
 command = "python3 tools/harbour_world.py ."
@@ -1033,6 +1051,15 @@ sha256 = "764a473fc0ae0eebbaf7304ac59c1b418eaa61af4de8d04e0ab1f3c01ae37d8c"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/lectern_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lectern"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 561
+sha256 = "0faf9064a27c3f5e6b1615e2dbf550a62e017aa06ee59925f21ce931f5361f07"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/lowwater.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
@@ -1069,6 +1096,15 @@ sha256 = "2091e2674292b52b837830a8d24b7cb01b0dd84a9ce374388f3ca54690d59ea3"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/lowwater_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lowwater"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 677
+sha256 = "42b75898d711db62e8aecc03d2d058cc2f64b321dc2bdde18d57e3267613906f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/margin.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . margin"
@@ -1102,6 +1138,15 @@ command = "python3 tools/bodies3d.py . margin"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 532
 sha256 = "d79d09b22e8cf997301da4210c0a4f62ee81eb24af1a216ddff1c0dfbd2d4701"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/margin_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . margin"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 532
+sha256 = "334bca73f9e51edfea2eba7e1d42504b518bccf73ab0b6d3787c4637f7a4f9f9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1147,6 +1192,15 @@ command = "python3 tools/bodies3d.py . shepherd"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 648
 sha256 = "a88dbf8327bf0e930e536dd97a18fb90b8f098ef5f81d3785df7b7b3970994c3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 648
+sha256 = "235e8b9cef68007ba22d587b66564d757b15ccc1bca51fbb742773913ebd31f9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1210,6 +1264,15 @@ command = "python3 tools/bodies3d.py . slag"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
 seed = 619
 sha256 = "7647fc0f02ebf576308d3a29d66d8ab6ccc847a95c736f35c2b6e7b7b8ca75e9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/slag_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . slag"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 619
+sha256 = "5f617fdcc8b769227e7b0953b4aaf9c9d83c7df355cb6070a640156ee539b531"
 licence = "CC0-1.0"
 
 [[file]]
@@ -2081,6 +2144,14 @@ sha256 = "70c1d9c0d2f93884cc9de85ba25d753a220a8225b6b06fb16eec77e5f3637cf0"
 licence = "CC0-1.0"
 
 [[file]]
+path = "textures/ground.png"
+generator = "tools/round_textures.py"
+command = "python3 tools/round_textures.py ."
+seed = 0
+sha256 = "68e2e114bf3c0ca0d95c867aa98cdcb6882f4868e102da6792c0d36394feb91c"
+licence = "CC0-1.0"
+
+[[file]]
 path = "textures/hammered.png"
 generator = "tools/textures.py"
 command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
@@ -2141,6 +2212,14 @@ command = "blender --background --factory-startup --python tools/plates.py -- to
 inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
 seed = 0
 sha256 = "b6cd82fcc2196b17d2ec2218c129402a253dd0044f16db687bd1bcfe503d5b93"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/sun_grain.png"
+generator = "tools/round_textures.py"
+command = "python3 tools/round_textures.py ."
+seed = 0
+sha256 = "cc89c76f7bdb8971b120f4c2ead9da81ff8ffd81693499f38a016f1eed44b2bc"
 licence = "CC0-1.0"
 
 [[file]]

@@ -13,8 +13,8 @@ far from the middle it lies, the cloud by noise drawn out along the parallels. E
 from its night to full in the sun, and its colours are its own, not the shared palette's. The points of one ground
 are shared by its triangles, and their normals are the ball's, so it is round.
 
-The sun is Margin's (models/margin_sun.glb), each face at the one colour it has seen from the front (+z): a scene's
-bodies are lit from one side, and a sun is not. Standard library and numpy; the same on every run.
+The sun is Margin's (models/margin_sun.glb), each face at the one colour it has seen from the front (+z). The game takes
+its size from it, and paints it from the picture of Margin's sun (models/margin_sun_ball.png). Standard library and numpy; the same on every run.
 """
 import json
 import math

@@ -221,7 +221,8 @@
    "file": "far_sun.glb",
    "scale": 1000.0,
    "radius": 760,
-   "closed": true
+   "closed": true,
+   "ball": "margin_sun_ball.png"
   },
   {
    "name": "tug_beside_ark",

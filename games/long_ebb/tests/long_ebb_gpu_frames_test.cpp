@@ -401,6 +401,17 @@ TEST_F(long_ebb_gpu_frames, the_windows_of_the_rooms_show_the_same_on_the_gpu_as
             SCOPED_TRACE(on_gpu ? "meshes on the GPU" : "meshes in software");
             checked_run c("gpu_frames_windows", game_dir);
             check_on_gpu(c, on_gpu);
+            // (With the patterns on the models on both: left to itself, only the GPU draws them.)
+            c.run.change_services = [before = c.run.change_services](ext::registry& services) {
+                before(services);
+                services.decorate<games::present::presentation>(
+                    "test.surface_detail",
+                    [](std::unique_ptr<games::present::presentation> below)
+                        -> std::unique_ptr<games::present::presentation> {
+                        below->show_surface_detail(true);
+                        return below;
+                    });
+            };
             ASSERT_TRUE(c.run.start());
             static_cast<void>(c.run.game->start_new_game(1));
             c.run.host->requests()->drop_openings();

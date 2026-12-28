@@ -148,8 +148,8 @@ def with_masses(boxes):
     return [dict(b, mass=round(1000 * e / biggest)) for b, e in zip(boxes, exclusive)]
 
 
-# The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
-BALLS = {"far_world"}
+# The far world and its sun, painted as balls, each from a picture beside the models (the sun is Margin's).
+BALLS = {"far_world": "far_world_ball.png", "far_sun": "margin_sun_ball.png"}
 
 
 def marked(meshes):
@@ -159,7 +159,7 @@ def marked(meshes):
         model = m["file"][:-len(".glb")]
         m = dict(m, closed=True) if model in CLOSED else dict(m)
         if model in BALLS:
-            m["ball"] = model + "_ball.png"
+            m["ball"] = BALLS[model]
         coarser = detail_levels.levels_of(ROOT, model)
         if coarser:
             m["levels"] = coarser

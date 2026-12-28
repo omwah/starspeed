@@ -1526,8 +1526,16 @@ bool details_shown(const detail_choice& choice, bool on_card) {
     return asked == surface_detail::automatic ? on_card : asked == surface_detail::on;
 }
 
-/// Has `model`, placed so, drawn with its patterns and markings where they are `shown`.
+/// Has `model`, placed so, drawn with its patterns and markings where they are `shown`. A ball that
+/// wears a sun's pattern is lit from the eye, shown or not: nothing shades a sun, which is
+/// brightest in its middle from wherever it is looked at.
 void show_details(const mesh_model& model, mesh_placement& place, bool shown) {
+    if (model.ball && model.parts.front().lay == render::pattern_lay::sun &&
+        place.light != std::array<float, 3>{}) {
+        const double away = std::hypot(place.eye[0], place.eye[1], place.eye[2]);
+        for (std::size_t c = 0; away > 0 && c < 3; ++c)
+            place.light[c] = static_cast<float>(place.eye[c] / away);
+    }
     place.details = shown && !model.patterns.empty();
     place.patterned = 0;
     if (!place.details)

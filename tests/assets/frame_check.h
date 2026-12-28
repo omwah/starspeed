@@ -321,6 +321,9 @@ public:
     }
     bool wants_gpu() const override { return below_->wants_gpu(); }
     bool draws_meshes() const override { return below_->draws_meshes(); }
+    void show_surface_detail(std::optional<bool> shown) override {
+        below_->show_surface_detail(shown);
+    }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
         below_->use_gpu(std::move(gpu));
     }

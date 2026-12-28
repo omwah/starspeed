@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "0ac493adfd9b708a70e4e0b10c7cf52f34827f627a889fd3af3d3a00d249dcdc"
+sha256 = "9f149a632a0412bf5255e8e26154583ef5512afd0fac6903ae134e9e95e45fa5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -378,7 +378,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "3fec8b47d4be686fed91643639d6f9409295159e1a86454c7991e5620f196a9f"
+sha256 = "255517135d237400a9c2ed7375e762198197f4a522e09aa934fa4a475626fffe"
 licence = "CC0-1.0"
 
 [[file]]
@@ -433,6 +433,69 @@ command = "python3 tools/far_world.py ."
 inputs = []
 seed = 31
 sha256 = "ff11686dfd9c1ce08e0b552e06ef0bf7ae8b8e33d816efd126e371a12e10f7b8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/harbour_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . harbour"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 503
+sha256 = "e88a272db4c5fe0eedf7a05d6f336d09c061f33b1efe7f8e36aee3cb8af88cdd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/margin_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . margin"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 532
+sha256 = "334bca73f9e51edfea2eba7e1d42504b518bccf73ab0b6d3787c4637f7a4f9f9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lectern"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 561
+sha256 = "0faf9064a27c3f5e6b1615e2dbf550a62e017aa06ee59925f21ce931f5361f07"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/anvil_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . anvil"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 590
+sha256 = "7b386177bd2d2434a37104948ce9310013d0b40c8c013077378ed07d9829d161"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/slag_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . slag"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 619
+sha256 = "5f617fdcc8b769227e7b0953b4aaf9c9d83c7df355cb6070a640156ee539b531"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 648
+sha256 = "235e8b9cef68007ba22d587b66564d757b15ccc1bca51fbb742773913ebd31f9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lowwater_sun_ball.png"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lowwater"
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
+seed = 677
+sha256 = "42b75898d711db62e8aecc03d2d058cc2f64b321dc2bdde18d57e3267613906f"
 licence = "CC0-1.0"
 
 [[file]]

@@ -38,6 +38,7 @@ import ark_mk2 as A2
 import bodies as B
 import detail_levels
 import stations as T
+import far_world as F
 import suns as S
 
 P = B.P
@@ -141,6 +142,11 @@ WORLD_RADIUS = 5000
 STEPS = (0.16, 0.4, 0.62, 0.82, 1.0)
 # The same for a sun's face, lit from the ship: from its limb to its middle.
 SUN_STEPS = (0.42, 0.56, 0.74, 0.88, 1.0)
+# The same for each of the eight tones of a sun's picture, between which its light moves evenly.
+SUN_TONES = tuple(np.interp((np.arange(8) - 0.5) / 7, (-0.07, 0.125, 0.375, 0.625, 0.875), SUN_STEPS))
+# How many brightnesses the grain of a sun's picture has (a ball's picture has 32 grounds at most), and the pixels of
+# each side of its cube.
+SUN_GROUNDS, SUN_SIDE = 32, 512
 
 
 def unit(v):
@@ -416,16 +422,10 @@ def ground(dirs, radius, moved=None):
 # ---------------------------------------------------------------------------------------------
 # The seven places
 # ---------------------------------------------------------------------------------------------
-def a_sun(place):
-    """A place's sun: a ball as wide as the sun's own disc in its picture (suns.py), which swells
-    and sinks a little, grained, with spots; its faces step from their limb colour to their middle
-    colour as they turn to the ship. It has no corona: a model has nothing see-through."""
+def sun_tone(place, c):
+    """How bright a place's sun is at each of the places c (N x 3, of length 1), 0 to 1: grained, with spots."""
     look, seed = S.SUNS[place], S.SEEDS[place]
     busy = look["busy"]
-    dirs = icosphere(8)
-    lumps = B.fbm(dirs.astype(np.float32) * 2.4 * busy + seed, seed + 7, 3).astype(np.float64)
-    mesh = Mesh()
-    c = middles(dirs)
     f1, f2, _ = B.cells(c * 5.0 * busy + seed, seed + 1)
     grain = B.smooth(0.02, 0.24, f2 - f1)
     wash = B.fbm(c * 2.2 + seed, seed + 2, 3)
@@ -437,8 +437,34 @@ def a_sun(place):
         size = 0.16 + 0.2 * w
         away = np.sqrt(((c - at) ** 2).sum(-1))
         tone = tone * (1 - 0.4 * B.smooth(size * 1.7, size * 1.1, away)) * (1 - 0.7 * B.smooth(size, size * 0.7, away))
+    return np.clip(tone, 0, 1)
+
+
+def sun_picture(place):
+    """models/<place>_sun_ball.png: the picture the game paints a place's sun from, a smooth ball. A ground is a
+    brightness of the grain, and its eight tones go from the limb to the middle, along the sun's ramp."""
+    look = S.SUNS[place]
+    runs = {}
+    for k in range(SUN_GROUNDS):
+        top = look["dark"] + (look["bright"] - look["dark"]) * k / (SUN_GROUNDS - 1)
+        runs["t%02d" % k] = [[whole(v * 255) for v in B.ramp(look["ramp"], top * share)] for share in SUN_TONES]
+    names = np.array(sorted(runs))
+    return F.ball_picture(lambda p: names[np.round(sun_tone(place, p) * (SUN_GROUNDS - 1)).astype(int)], runs, SUN_SIDE)
+
+
+def a_sun(place):
+    """A place's sun: a ball as wide as the sun's own disc in its picture (suns.py), which swells
+    and sinks a little, grained, with spots; its faces step from their limb colour to their middle
+    colour as they turn to the ship. It has no corona: a model has nothing see-through. (The game takes
+    its size from this, and paints it from sun_picture.)"""
+    look, seed = S.SUNS[place], S.SEEDS[place]
+    busy = look["busy"]
+    dirs = icosphere(8)
+    lumps = B.fbm(dirs.astype(np.float32) * 2.4 * busy + seed, seed + 7, 3).astype(np.float64)
+    mesh = Mesh()
+    tone = sun_tone(place, middles(dirs))
     mesh.add(ground(dirs, look["disc"], 0.04 * busy * (lumps - 0.5)),
-             [sun_face(look["ramp"], t, look["dark"], look["bright"]) for t in np.clip(tone, 0, 1)], away_from=(0, 0, 0))
+             [sun_face(look["ramp"], t, look["dark"], look["bright"]) for t in tone], away_from=(0, 0, 0))
     return mesh
 
 
@@ -902,8 +928,8 @@ def closed(name):
 # ball is always lit so).
 SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
 
-# The smooth worlds, painted as balls from a picture beside their model (<name>_ball.png).
-BALLS = ("harbour_world",)
+# Harbour's world and the suns, painted as balls from a picture beside their model (<name>_ball.png).
+BALLS = ("harbour_world",) + tuple(place + "_sun" for place in PLACES)
 
 
 def levels(name):
@@ -995,6 +1021,8 @@ def main():
             with open(os.path.join(game, "models", name + ".glb"), "wb") as f:
                 f.write(glb(name, mesh))
             print("%-14s %4d triangles, %2d colours" % (name, len(mesh.tris), len(set(mesh.mats))))
+        with open(os.path.join(game, "models", place + "_sun_ball.png"), "wb") as f:
+            f.write(sun_picture(place))
     for path, text in ((os.path.join(game, "models", "bodies.json"), set_list()),
                        (os.path.join(game, "tools", "scenery_next.json"), looks()),
                        (os.path.join(game, "content", "stations.json"), T.record_text(B.LIGHTS))):

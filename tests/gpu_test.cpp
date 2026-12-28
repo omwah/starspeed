@@ -1433,6 +1433,46 @@ TEST_F(gpu, draws_round_patterns_as_the_software_painter_does_lit_or_not) {
     EXPECT_FALSE(device->lost());
 }
 
+TEST_F(gpu, a_ball_that_is_a_sun_is_lit_from_the_eye_by_both_painters) {
+    auto sun = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(sun) << sun.error().message;
+    const auto world = *sun;
+    present::model_dress dress;
+    games::supply::texture_look look;
+    look.texture = "waves", look.lay = games::supply::texture_look::way::sun;
+    dress.parts.emplace(games::supply::all_parts, look);
+    const auto pattern = waves(render::pattern::kind::detail, 6);
+    present::dress_model(*sun, dress, 1,
+                         [&](const std::string&) { return present::found_texture{pattern, 1}; });
+    // (The details are off: the light alone. One light lies to the side, the other is the eye's,
+    // which is at the middle of the view's axes.)
+    const auto object = test::object_at(0, 260, 0, test::identity_q15());
+    using way = decltype(present::view3d::light);
+    const way to_eye{static_cast<std::int16_t>(-object.x), static_cast<std::int16_t>(-object.y),
+                     static_cast<std::int16_t>(-object.z)};
+    const way aside{1000, 0, 0};
+    const auto off = std::make_shared<const present::surface_detail>(present::surface_detail::off);
+    const auto draw = [&](const present::mesh_model& m, const way& light, bool software) {
+        const present::mesh_model* shown = &m;
+        auto painter = software ? present::make_software_painter(always(shown), off)
+                                : present::make_gpu_painter(always(shown), device, off);
+        auto view = test::straight_view(160, 100);
+        view.shaded = true;
+        view.light = light;
+        rgba_canvas canvas(160, 100, 3);
+        painter->begin(view, canvas.target());
+        painter->draw(object);
+        painter->end();
+        return canvas;
+    };
+    for (const bool software : {true, false}) {
+        SCOPED_TRACE(software ? "software" : "graphics card");
+        const auto from_eye = draw(world, to_eye, software);
+        EXPECT_LT(apart(draw(*sun, aside, software), from_eye).first, 0.2);
+        EXPECT_GT(apart(draw(world, aside, software), from_eye).first, 1) << "a world is not";
+    }
+}
+
 TEST_F(gpu, a_body_in_the_sun_keeps_its_pattern) {
     auto view = test::straight_view(160, 100);
     view.shaded = true;

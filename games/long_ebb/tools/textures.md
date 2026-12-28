@@ -3,7 +3,8 @@
 The ships, the ark and the stations wear patterns and markings (`textures/`): riveted plate on the tug, hammered iron and
 hammered plate with rivets on the Orrow's hammer, battened cloth on the Sesh's skiff, creased paper on the Vellid's kite,
 large hull plates on the ark and the stations. The colours of the models are as they were; a pattern makes them lighter
-here and darker there. The keys are described in [textures and markings](../../../docs/modding/experimental/textures.md).
+here and darker there. The worlds wear `ground` (craters, ridges and stains) and the suns `sun_grain` (cells that boil,
+dark lanes between them). The keys are described in [textures and markings](../../../docs/modding/experimental/textures.md).
 
 | Marking | Where |
 | --- | --- |
@@ -17,7 +18,9 @@ here and darker there. The keys are described in [textures and markings](../../.
 No ship has its name painted on it.
 
 `content/model_looks.json` says which part wears what, how large and how strongly; it is written by hand. The craft the
-ships let go of, the worlds and the suns wear nothing.
+ships let go of wear nothing. A strength is per cent of the way to the next colour of a run, and the runs differ: Harbour's
+world and the far one have eight tones, so 190 there looks as 130 does on the other worlds, which have five; a sun's
+picture has eight close ones, and takes 400.
 
 ## Making them again
 
@@ -25,10 +28,12 @@ From the game's directory (some builds of Blender want the script and the folder
 
     blender --background --factory-startup --python tools/plates.py -- tools/build/plates
     python3 tools/textures.py tools/build/plates .
+    python3 tools/round_textures.py .
     python3 tools/textures_ledger.py
     python3 tools/assets_ledger.py
 
 `plates.py` models the relief of each surface as a height field (rows of plates and their rivets, hammer blows, woven cloth
 over battens, folded paper) and renders it from above in greys. `textures.py` adds wear, stains and scratches from seeded
-noise, and draws the markings from simple shapes and, for the number, the stroke letters of `font.py`. Nothing in them
+noise, and draws the markings from simple shapes and, for the number, the stroke letters of `font.py`. `round_textures.py` works out the two round ones from
+noise through space, so that they have no seams on a ball. Nothing in them
 comes from anywhere else.

@@ -10,10 +10,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMMAND = ("blender --background --factory-startup --python tools/plates.py -- tools/build/plates && "
            "python3 tools/textures.py tools/build/plates .")
 INPUTS = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
+ROUND = ("ground.png", "sun_grain.png")
 
 
 def main():
-    lines = ["# The textures of the ships, the ark and the stations. Written by tools/textures_ledger.py.",
+    lines = ["# The textures of the ships, the ark, the stations, the worlds and the suns. Written by tools/textures_ledger.py.",
              "area = \"textures\"",
              "# Every file under these directories must be listed below.",
              "directories = [\"textures\"]",
@@ -24,9 +25,9 @@ def main():
             digest = hashlib.sha256(f.read()).hexdigest()
         lines += ["[[file]]",
                   "path = \"textures/%s\"" % name,
-                  "generator = \"tools/textures.py\"",
-                  "command = \"%s\"" % COMMAND,
-                  "inputs = [%s]" % ", ".join("\"%s\"" % i for i in INPUTS),
+                  "generator = \"tools/%s.py\"" % ("round_textures" if name in ROUND else "textures"),
+                  "command = \"%s\"" % ("python3 tools/round_textures.py ." if name in ROUND else COMMAND),
+                  "inputs = [%s]" % ("" if name in ROUND else ", ".join("\"%s\"" % i for i in INPUTS)),
                   "seed = 0",
                   "sha256 = \"%s\"" % digest,
                   "licence = \"CC0-1.0\"",

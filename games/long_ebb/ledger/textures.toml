@@ -1,4 +1,4 @@
-# The textures of the ships, the ark and the stations. Written by tools/textures_ledger.py.
+# The textures of the ships, the ark, the stations, the worlds and the suns. Written by tools/textures_ledger.py.
 area = "textures"
 # Every file under these directories must be listed below.
 directories = ["textures"]
@@ -28,6 +28,15 @@ command = "blender --background --factory-startup --python tools/plates.py -- to
 inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
 seed = 0
 sha256 = "70c1d9c0d2f93884cc9de85ba25d753a220a8225b6b06fb16eec77e5f3637cf0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/ground.png"
+generator = "tools/round_textures.py"
+command = "python3 tools/round_textures.py ."
+inputs = []
+seed = 0
+sha256 = "68e2e114bf3c0ca0d95c867aa98cdcb6882f4868e102da6792c0d36394feb91c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -94,12 +103,21 @@ sha256 = "b6cd82fcc2196b17d2ec2218c129402a253dd0044f16db687bd1bcfe503d5b93"
 licence = "CC0-1.0"
 
 [[file]]
+path = "textures/sun_grain.png"
+generator = "tools/round_textures.py"
+command = "python3 tools/round_textures.py ."
+inputs = []
+seed = 0
+sha256 = "cc89c76f7bdb8971b120f4c2ead9da81ff8ffd81693499f38a016f1eed44b2bc"
+licence = "CC0-1.0"
+
+[[file]]
 path = "textures/textures.json"
 generator = "tools/textures.py"
 command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
 inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
 seed = 0
-sha256 = "4cad554f702397f1b9f64d7544f8f97d84616ef392bc6694cfa66bd90c9b8196"
+sha256 = "e0f8aad736c2c02f518acc51f7027e0411fbc02cc323b982d2ce78dfe4c61e73"
 licence = "CC0-1.0"
 
 [[file]]

@@ -215,6 +215,8 @@ TITLES = {"tug_plate": "Worn riveted plate", "steel": "Brushed steel", "large_pl
           "paper": "Creased paper", "tug_number": "The tug's number", "ark_emblem": "The ark's emblem",
           "orrow_emblem": "The Orrow's emblem", "sesh_emblem": "The Sesh's emblem", "vellid_emblem": "The Vellid's emblem",
           "dock_sign": "A docking sign"}
+# The round ones, which tools/round_textures.py draws.
+ROUND = {"ground": "Cratered ground", "sun_grain": "Boiling sun"}
 
 
 def main():
@@ -228,6 +230,7 @@ def main():
         picture.save(os.path.join(out, name + ".png"), optimize=True)
     lines = ["  %s: %s" % (json.dumps(name), json.dumps({"kind": "detail" if name in greys else "mark", "title": TITLES[name]}))
              for name in pictures]
+    lines += ["  %s: %s" % (json.dumps(name), json.dumps({"kind": "detail", "title": title})) for name, title in ROUND.items()]
     with open(os.path.join(out, "textures.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write('{"textures": {\n%s\n}}\n' % ",\n".join(lines))
 

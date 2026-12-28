@@ -76,7 +76,8 @@ night side of such a part shows no pattern.
 
 A texture for a round body is six squares, one under another (256 x 1536 pixels): right, left, up, down, astern, ahead.
 Such a texture is laid `round` without being asked. A world's fades towards its night side. A sun's (`"lay": "sun"`)
-fades towards its edge, and nothing shades the sun. A body painted from a picture (`ball` in the list of `models/`) wears
+fades towards its edge, and nothing shades the sun. Where it is also painted from a
+picture, it is lit from the eye: brightest in its middle from wherever it is looked at. A body painted from a picture (`ball` in the list of `models/`) wears
 one on the part `all`.
 
 The colours of a world's run lie close together, and a picture's usual greys reach only a part of the strength: at 100 the

@@ -94,6 +94,17 @@ def main():
                   "sha256 = \"%s\"" % digest("models/%s_ball.png" % name),
                   "licence = \"CC0-1.0\"",
                   ""]
+    # and those the suns are painted from (the far sun's is Margin's)
+    for at, place in enumerate(PLACES):
+        lines += ["[[file]]",
+                  "path = \"models/%s_sun_ball.png\"" % place,
+                  "generator = \"tools/bodies3d.py\"",
+                  "command = \"python3 tools/bodies3d.py . %s\"" % place,
+                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/far_world.py\", \"tools/palette.json\"]",
+                  "seed = %d" % (503 + 29 * at),
+                  "sha256 = \"%s\"" % digest("models/%s_sun_ball.png" % place),
+                  "licence = \"CC0-1.0\"",
+                  ""]
     # and the coarser forms of the models
     for name, levels in detail_levels.LEVELS.items():
         for level in detail_levels.levels_of(ROOT, name):

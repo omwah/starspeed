@@ -113,7 +113,7 @@ right, as its picture has it:
 | `shepherd.glb` | Shepherd | the comet, a lump with facets and dark dust lying on its ice, in the Sesh riding-ring: three hoops, fourteen lamps round the outer one, which glow | 4,992 | 40 |
 | `shepherd_tail.glb` | Shepherd | the two tails, straight away from the green sun (to the ship's right): nine streamers of dust that spread and bend, and a thin straight one of gas. They keep their place while the comet and its hoops turn | 764 | 17 |
 | `lowwater.glb` | Lowwater | the world of cracked ice (plates with darker leads between them and finer cracks across them), the broken ring round its middle (two bands with a gap between, each in two rows of pieces, a third of it gone) and five bergs; no lamp | 17,090 | 32 |
-| `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb | 1,280 each | 4 to 11 |
+| `<place>_sun.glb` (seven) | each | the place's sun: a ball as wide as the sun itself is in its picture (`pictures/suns`, 0.30 to 0.60 of the circle), swelling and sinking a little, grained and spotted, in the sun's one ramp; lit from the ship, so bright in its middle and darker to its limb. The game takes its size from the model and paints it as a smooth ball from `<place>_sun_ball.png` (`sun_picture`: the same grain and spots, worked out for each pixel) | 1,280 each | 4 to 11 |
 | `lectern_station.glb`, `anvil_station.glb`, `shepherd_station.glb` | Lectern, Anvil, Shepherd | the three stations, one a people: the Vellid's great lantern, the Orrow's forge, the Sesh's riding station (`tools/stations.py`; `tools/stations.md` has what each is, its size, its boxes and its dock). No place is given them yet | 1,750, 1,564, 740 | 13, 12, 18 |
 
 ### The ark (`ark.glb`, `tools/ark_mk2.py`)
@@ -211,7 +211,8 @@ was chosen for her, and what the story gives, is listed in `tools/bodies_pair.md
 - **Axes:** glTF's: +y is the axis the model turns about. The model is built as the ship sees it at the start of a
   turn, with +z turned to the ship and +x to the ship's right. Nothing is scaled or turned by a node.
 - **Origin:** the middle of the body that turns (the world's, the comet's, the ark's hull, the sun's).
-- **Shading:** flat (but Harbour's world, which is round). Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
+- **Shading:** flat in the files (but Harbour's world, which is round). The game lights the worlds evenly from face to
+  face (`smooth` in the set's list) and paints Harbour's world and the suns as balls, pixel by pixel. Each triangle has its own three points and its own normal; no pictures, no texture coordinates.
 - **Size limit:** a sun, a station and the comet's tails under 2,000 triangles a file, the ships' rule; the ark
   under 3,500 (`ARK_LIMIT`: "The ark" above says why she has a number of her own), and with loans under 3,800; a world under
   20,000 (`WORLD_LIMIT`). A world's ground is drawn by its faces, not by a picture laid on it (the software painter
@@ -241,7 +242,7 @@ have theirs), and its `extras` hold the whole run twice over: `ramp`, the entrie
   bottom of Anvil's hollow and the lights round its lip, the slag in Slag's seams and the lamps of Shepherd's ring.
   The glow is blended in true colour, so about these the picture is not of palette entries only.
 - A run of **five** is a face lit by the place's sun: the first entry is what it shows turned away from the light,
-  the other four what it steps through as it turns to face it. For most faces they are five places up one ramp
+  the other four what it goes through as it turns to face it (in steps; evenly on a `smooth` world). For most faces they are five places up one ramp
   (16 %, 40 %, 62 %, 82 % and all of the face's own tone, `STEPS`) with the night's entry taken from a darker, bluer
   ramp. A **lamp** has a bright first entry: it is a lit window by night, still lit at dusk (the second entry), and
   its ground's colour by day. A sun's face is lit from the ship, and its five run from its limb to its middle.
@@ -261,8 +262,7 @@ rays, and are told apart by colour and size alone; the ark's dark windows are no
 its tails are solid streamers; Lowwater's ring casts no shadow on the world, nor the world on the ring; Harbour's
 world has no haze of air on its day limb; Anvil's glow is about its forge and its lights only, and its seams of fire
 are faces, not lines; Margin's and Lectern's lamps are faces of the ground with no spill of light; the great lantern
-of Lectern is on the necklace, not beside the world. A world is lit in four steps from its terminator to the point
-under its sun (a colour run's four lit entries), which shows as bands of light across a ball. What the models give is
+of Lectern is on the necklace, not beside the world. What the models give is
 what the pictures cannot: the body turns, its lit side is where its sun is, a hollow, a crater and a ring are real
 shapes, lamps come on as a place turns into its night, and a mesh is drawn at the window's own pixels (two to a unit
 in a window of 1920 x 1080, where the disc is one).
