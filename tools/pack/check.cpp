@@ -71,8 +71,8 @@
 #include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
 #include "pack/pack_tool.h"
-#include "pack/tiled_tiles.h"
 #include "pack/palettes.h"
+#include "pack/tiled_tiles.h"
 #include "render/pattern.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
@@ -5954,7 +5954,9 @@ private:
                                              static_cast<double>(layout.centre.y)},
                                             {room->sides, room->above, room->below}))
             return;
-        const auto told = [](double units) { return std::to_string(std::max(0L, std::lround(units))); };
+        const auto told = [](double units) {
+            return std::to_string(std::max(0L, std::lround(units)));
+        };
         add(file, "turn.room",
             "The room left free at the edges leaves too little of the view for the map: " +
                 told(v.width - 2 * room->sides) + " units across and " +

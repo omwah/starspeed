@@ -11,8 +11,8 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
-#include <atomic>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <cstddef>

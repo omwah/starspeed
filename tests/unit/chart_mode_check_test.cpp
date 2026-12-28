@@ -183,8 +183,9 @@ TEST(chart_mode_check, what_the_star_maps_look_names_is_the_packs) {
 }
 
 TEST(chart_mode_check, a_room_that_leaves_no_map_and_a_colour_of_the_lights_are_said) {
-    const auto lines = chart_problems([](nlohmann::json& layout) { layout["mode"] = "space"; }, 0,
-                                      R"({"turn": {"room": {"sides": 900, "above": 36, "below": 20}}})");
+    const auto lines =
+        chart_problems([](nlohmann::json& layout) { layout["mode"] = "space"; }, 0,
+                       R"({"turn": {"room": {"sides": 900, "above": 36, "below": 20}}})");
     ASSERT_EQ(lines.size(), 1u) << joined(lines);
     EXPECT_NE(lines[0].find("turn.room: The room left free at the edges leaves too little of the "
                             "view for the map: 0 units across and "),
