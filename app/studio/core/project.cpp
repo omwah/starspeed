@@ -16,6 +16,7 @@
 #include "studio/core/pack_lists.h"
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
+#include "studio/core/sounds.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/word_links.h"
@@ -239,9 +240,10 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     }
     if (is_data_file(path)) {
         // (Whether the game reads it is judged with the rest of the change.)
-        // (What asks for lighting, what gives models their lamps and what particles there are, are
-        // the three it makes.)
-        if (!change.before && path != lighting_file && path != looks_file && path != particles_file)
+        // (What asks for lighting, what gives models their lamps, what particles there are and what
+        // the sounds are, are the four it makes.)
+        if (!change.before && path != lighting_file && path != looks_file &&
+            path != particles_file && path != cues_file)
             return refuse("the studio makes no new data file");
         for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)

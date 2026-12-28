@@ -12,6 +12,7 @@
 #include "studio/core/ownership.h"
 #include "studio/core/preview.h"
 #include "studio/core/scratch.h"
+#include "studio/core/sounds.h"
 #include "studio/core/talk.h"
 #include "studio/core/talk_commands.h"
 #include "studio/core/timeline_script.h"
@@ -805,6 +806,11 @@ result edit_set(studio_session& on, const std::string& name, const json& args, c
         return core::fail(core::errc::invalid,
                           file + " is part of a conversation, which this command does not write. "
                                  "Use the talk. commands, such as talk.set_words.");
+    if (file == cues_file)
+        return core::fail(core::errc::invalid,
+                          file + " says what the sounds are, which this command does not write. "
+                                 "Use sound.set, for example sound.set name=effect.ui.confirm "
+                                 "values={\"volume\": 0.7}.");
     // (A data file's own commands say what a change does to saved games.)
     if (is_data_file(file))
         return core::fail(core::errc::invalid,
@@ -1078,6 +1084,7 @@ const std::vector<command>& commands() {
         add_light_commands(made);
         add_particle_commands(made);
         add_resource_commands(made);
+        add_sound_commands(made);
         return made;
     }();
     return all;

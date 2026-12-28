@@ -5,6 +5,7 @@
 #include "studio/window/part_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -159,6 +160,9 @@ void app::menu_and_transport() {
         if (ImGui::MenuItem(tr("workspace.words").c_str(), nullptr, space_ == workspace::words) &&
             space_ != workspace::words)
             open_words({});
+        if (ImGui::MenuItem(tr("workspace.sound").c_str(), nullptr, space_ == workspace::sound) &&
+            space_ != workspace::sound)
+            open_sounds({});
         std::string where = pack_name_;
         if (space_ == workspace::talk && !talk_->chosen().empty())
             where += "   dialog/" + talk_->chosen();
@@ -172,6 +176,8 @@ void app::menu_and_transport() {
             where += "   " + parts_->shown_name();
         else if (space_ == workspace::words)
             where += "   " + words_->place();
+        else if (space_ == workspace::sound)
+            where += "   " + sound_view_->sound();
         else if (space_ == workspace::encounter && !encounters_->encounter().empty())
             where += "   encounters/" + encounters_->encounter();
         else if (space_ == workspace::scene && !scene_.empty())
@@ -397,6 +403,8 @@ std::string app::why_not_played() const {
         return tr("play.a_part");
     case workspace::words:
         return tr("play.words");
+    case workspace::sound:
+        return tr("play.a_sound");
     case workspace::ship:
         // (On a copy with the changes held: nothing needs to be saved.)
         return ships_->why_not_tried();
@@ -421,6 +429,7 @@ void app::hint_bar() {
                       ? (ships_->showing_fleet() ? "ships.fleet_hint" : "ships.hint")
                   : space_ == workspace::part  ? "parts.hint"
                   : space_ == workspace::words ? "all_words.hint"
+                  : space_ == workspace::sound ? "sounds.hint"
                                                : "hint.start");
     std::string command = last_command_;
     if (command.size() > 90)
@@ -499,7 +508,7 @@ namespace {
 /// The dockspaces' names, in the order of `workspace`.
 constexpr const char* dock_names[] = {"dock_scene_2",     "dock_talk_2",   "dock_room_2",
                                       "dock_encounter_2", "dock_system_2", "dock_ship_2",
-                                      "dock_part_2",      "dock_words_2"};
+                                      "dock_part_2",      "dock_words_2",  "dock_sound_2"};
 
 void widen(ImGuiDockNode* node, float by) {
     for (ImGuiDockNode* const child : node->ChildNodes)
@@ -565,6 +574,8 @@ void app::dock() {
             part_view::arrange(space, size);
         else if (space_ == workspace::words)
             word_view::arrange(space, size);
+        else if (space_ == workspace::sound)
+            sound_view::arrange(space, size);
         else
             arrange_scene(space, size);
         ImGui::DockBuilderFinish(space);

@@ -5,6 +5,7 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/sounds.h"
 
 #include <algorithm>
 #include <optional>
@@ -73,6 +74,10 @@ struct read_file {
 
 core::result<read_file> data_file(studio_session& on, const json& args) {
     const auto file = args["file"].get<std::string>();
+    if (file == cues_file)
+        return refuse(file + " says what the sounds are, which has commands of its own. Use "
+                             "sound.show and sound.set, for example sound.set "
+                             "name=effect.ui.confirm values={\"volume\": 0.7}.");
     if (!is_data_file(file) || !data_schema(file))
         return refuse(file + " is not a data file the studio knows. The command data.fields "
                              "without arguments lists the data files, for example "

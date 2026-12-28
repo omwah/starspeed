@@ -20,6 +20,7 @@
 #include "studio/window/resource_picture.h"
 #include "studio/window/room_view.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
@@ -251,7 +252,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships|parts|all_words|play)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts|all_words|play|sounds)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -277,7 +278,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
           "ship_changes",   "try_fight",      "ship_inspector",  "parts",
           "part_does",      "part_sockets",   "part_changes",    "part_mentions",
           "part_inspector", "all_words",      "word_files",      "word_changes",
-          "word_inspector"})
+          "word_inspector", "sounds",         "sound_heard",     "sound_files",
+          "sound_changes",  "sound_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
@@ -329,6 +331,12 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
             }
         }
     }
+    for (const char* state : {"plays", "missing", "missing.optional", "broken", "unasked"})
+        EXPECT_TRUE(studio::has_words(std::string("sounds.state.") + state)) << state;
+    for (const char* value :
+         {"recording", "mt32", "midi", "volume", "priority", "loop", "loop_start_ms"})
+        for (const char* key : {"sounds.value.", "sounds.about."})
+            EXPECT_TRUE(studio::has_words(std::string(key) + value)) << key << value;
     for (const char* extra : {"gun_rate", "drive", "turn", "shield_front", "shield_back"})
         EXPECT_TRUE(studio::has_words(std::string("parts.extra.") + extra)) << extra;
     for (const char* unit : {"seconds", "metres", "metres_a_second", "metres_a_second_each_second",
@@ -4285,4 +4293,146 @@ TEST(StudioWordsWindow, IsPicturedForApproval) {
     shown.look_for({}, studio::word_view::which::all, "layouts/chart.json");
     settle(window);
     window.save(out / "6_words_of_a_tool.png");
+}
+
+// ---- the sounds and the music
+// --------------------------------------------------------------------
+
+namespace {
+
+json sound_told(studio::studio_session& on, const std::string& name) {
+    const auto told = studio::run_command(on, "sound.show", {{"name", name}});
+    EXPECT_TRUE(told) << told.error().message;
+    return told ? *told : json::object();
+}
+
+} // namespace
+
+TEST(StudioSoundsWindow, ASoundIsChosenInTheListWithTheArrowKeysAndFromTheBrowser) {
+    auto on = laid_out("studio_sounds_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.drive.loop");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    EXPECT_EQ(shown.sound(), "effect.drive.loop");
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > 1; }));
+    const auto row = shown.row_place("effect.drive.run");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.sound(), "effect.drive.run");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.sound(), "effect.drive.loop");
+    EXPECT_NE(window.panels->why_not_played(), "");
+    // Only what is missing: the arrow keys and the rows are of that alone.
+    shown.only_missing(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("effect.drive.run"));
+    EXPECT_TRUE(shown.row_place("effect.fight.struck"));
+
+    window.panels->resources().open("sound:effect.trade.deal");
+    settle(window);
+    EXPECT_EQ(shown.sound(), "effect.trade.deal");
+    window.panels->show_scene();
+    settle(window);
+    window.panels->resources().open("music:music.title");
+    settle(window);
+    EXPECT_EQ(shown.sound(), "music.title");
+}
+
+TEST(StudioSoundsWindow, AValueDraggedIsOneChangeAndAnUndoBringsItBack) {
+    auto on = laid_out("studio_sounds_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.drive.run");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    const auto volume = [&] { return sound_told(on, "effect.drive.run")["volume"].get<double>(); };
+    const auto at = shown.field_place("volume");
+    ASSERT_TRUE(at);
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(volume(), .5);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(volume(), .5);
+    EXPECT_EQ(shown.sound(), "effect.drive.run");
+    EXPECT_TRUE(shown.field_place("loop_start_ms"));
+}
+
+TEST(StudioSoundsWindow, AMissingSoundIsGivenAFileListenedTo) {
+    auto on = laid_out("studio_sounds_missing");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("effect.fight.struck");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    const auto choose = shown.field_place("choose_file");
+    ASSERT_TRUE(choose);
+    window.rest();
+    window.click(choose->x, choose->y);
+    settle(window);
+    const auto listen = shown.field_place("listen audio/bump.wav");
+    ASSERT_TRUE(listen);
+    window.click(listen->x, listen->y);
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > .2; }));
+    EXPECT_EQ(sound_told(on, "effect.fight.struck")["state"], "missing"); // (only listened to)
+    const auto use = shown.field_place("use audio/bump.wav");
+    ASSERT_TRUE(use);
+    window.click(use->x, use->y);
+    settle(window);
+    const json now = sound_told(on, "effect.fight.struck");
+    EXPECT_EQ(now["state"], "plays");
+    EXPECT_EQ(now["files"]["recording"], "audio/bump.wav");
+    EXPECT_EQ(now["numbers"], json::array({4}));
+
+    EXPECT_TRUE(shown.add("effect.room.creak", "audio/bump.wav"));
+    EXPECT_EQ(shown.sound(), "effect.room.creak");
+    // A refusal is told, and nothing is changed.
+    EXPECT_FALSE(shown.set({{"volume", 7}}));
+    EXPECT_NE(window.panels->hint().find("from 0"), std::string::npos);
+}
+
+TEST(StudioSoundsWindow, AFileThatIsNoSoundYetIsShownAmongTheFiles) {
+    auto on = laid_out("studio_sounds_files");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_sounds("audio/drive_spin_up.wav");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    EXPECT_TRUE(shown.field_place("listen audio/drive_spin_up.wav"));
+    EXPECT_TRUE(wait_for(window, [&] { return shown.seconds() > 2; }));
+}
+
+TEST(StudioSoundsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_sounds_stills");
+    panels_alone window(on, 1600, 900);
+    window.panels->resources().draw_at_once();
+    window.paint();
+    window.panels->open_sounds("effect.drive.run");
+    auto& shown = *window.panels->sounds();
+    settle(window);
+    window.save(out / "1_a_sound.png");
+    shown.open("music.title");
+    settle(window);
+    window.save(out / "2_music.png");
+    shown.open("effect.fight.struck");
+    shown.only_missing(true);
+    settle(window);
+    window.save(out / "3_what_is_missing.png");
+    shown.show(studio::sound_view::tab::files);
+    shown.listen("audio/bump.wav");
+    settle(window);
+    window.save(out / "4_the_files_to_choose_from.png");
+    shown.set({{"recording", "audio/bump.wav"}, {"volume", .6}});
+    shown.only_missing(false);
+    shown.show(studio::sound_view::tab::heard);
+    settle(window);
+    window.save(out / "5_a_missing_sound_given.png");
+    shown.open("music.ending.outcome_1");
+    shown.set({{"recording", "audio/title_gm.ogg"}});
+    settle(window);
+    window.save(out / "6_what_a_change_says.png");
 }

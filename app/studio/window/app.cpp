@@ -8,6 +8,7 @@
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
+#include "studio/window/sound_view.h"
 #include "studio/window/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -199,6 +200,14 @@ void app::open_words(const std::string& name) {
     words_->open(name);
 }
 
+void app::open_sounds(const std::string& name) {
+    leave_scene();
+    space_ = workspace::sound;
+    if (!sound_view_)
+        sound_view_ = std::make_unique<sound_view>(*this, on_);
+    sound_view_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -362,6 +371,8 @@ void app::changed() {
             parts_->open({});
         else if (space_ == workspace::words)
             words_->open({});
+        else if (space_ == workspace::sound)
+            sound_view_->open({});
         else
             room_->open({});
         return;
@@ -676,6 +687,8 @@ void app::frame() {
     menu_and_transport();
     hint_bar();
     dock();
+    if (sound_view_ && space_ != workspace::sound)
+        sound_view_->hush();
     resources_->browser();
     if (space_ == workspace::talk) {
         talk_->frame();
@@ -691,6 +704,8 @@ void app::frame() {
         parts_->frame();
     } else if (space_ == workspace::words) {
         words_->frame();
+    } else if (space_ == workspace::sound) {
+        sound_view_->frame();
     } else {
         if (scene_stale_)
             changed();

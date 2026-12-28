@@ -15,6 +15,7 @@
 #include "studio/core/looks.h"
 #include "studio/core/movements.h"
 #include "studio/core/particles.h"
+#include "studio/core/sounds.h"
 #include "studio/core/talk.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/layout_scene.h"
@@ -746,43 +747,71 @@ content::image smaller(const content::image& from, int size, bool square) {
     return out;
 }
 
-core::result<audio::sample_clip> resource_sound(const project& pack, const resource& what) {
-    const auto decoded = [&](const std::string& file) -> core::result<audio::sample_clip> {
-        const auto bytes = bytes_of(pack, file);
-        if (!bytes)
-            return std::unexpected(bytes.error());
-        auto clip = formats::decode_audio(*bytes);
-        if (!clip)
-            return core::fail(core::errc::invalid,
-                              tr("assets.error.no_sound", {file, clip.error().message}));
-        return audio::sample_clip{clip->rate, clip->channels, std::move(clip->samples)};
-    };
-    if (!what.files.empty() && what.files.front() == what.name)
-        return decoded(what.name);
+namespace {
+
+core::result<audio::cue_map> cues_of(const project& pack) {
     const auto text = pack.read("cues.json");
     if (!text)
         return std::unexpected(text.error());
-    const auto map = audio::cue_map::parse(*text ? **text : std::string("{\"cues\": {}}"));
+    auto map = audio::cue_map::parse(*text ? **text : std::string("{\"cues\": {}}"));
     if (!map)
         return core::fail(core::errc::invalid,
                           tr("assets.error.no_sound", {"cues.json", map.error().message}));
+    return map;
+}
+
+core::result<audio::sample_clip> recorded(const project& pack, const std::string& file) {
+    const auto bytes = bytes_of(pack, file);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    auto clip = formats::decode_audio(*bytes);
+    if (!clip)
+        return core::fail(core::errc::invalid,
+                          tr("assets.error.no_sound", {file, clip.error().message}));
+    return audio::sample_clip{clip->rate, clip->channels, std::move(clip->samples)};
+}
+
+/// A MIDI file as the instruments of the file `bank` play it.
+core::result<audio::sample_clip> played(const project& pack, const std::string& file,
+                                        const std::string& bank_file) {
+    const auto song_bytes = bytes_of(pack, file);
+    const auto bank = bytes_of(pack, bank_file);
+    if (!song_bytes || !bank)
+        return std::unexpected((song_bytes ? bank : song_bytes).error());
+    const auto song = formats::decode_midi(*song_bytes);
+    if (!song)
+        return std::unexpected(song.error());
+    return audio::render_midi(*song, *bank, audio::midi_render_rate);
+}
+
+} // namespace
+
+core::result<audio::sample_clip> sound_of_file(const project& pack, const std::string& file) {
+    if (!is_midi(file))
+        return recorded(pack, file);
+    const auto map = cues_of(pack);
+    if (!map)
+        return std::unexpected(map.error());
+    if (map->soundfont().empty())
+        return core::fail(core::errc::unsupported, tr("assets.error.needs_device", {file}));
+    return played(pack, file, map->soundfont());
+}
+
+core::result<audio::sample_clip> resource_sound(const project& pack, const resource& what) {
+    if (!what.files.empty() && what.files.front() == what.name)
+        return recorded(pack, what.name);
+    const auto map = cues_of(pack);
+    if (!map)
+        return std::unexpected(map.error());
     const auto* const cue = map->find(what.name);
     std::string why;
     for (const auto& source : cue ? cue->sources : std::vector<audio::cue_source>{}) {
         core::result<audio::sample_clip> clip = core::fail(core::errc::unsupported, std::string());
         if (const auto* const recording = std::get_if<audio::recording_source>(&source)) {
-            clip = decoded(recording->file);
+            clip = recorded(pack, recording->file);
         } else if (const auto* const midi = std::get_if<audio::midi_source>(&source);
                    midi && !map->soundfont().empty()) {
-            const auto song_bytes = bytes_of(pack, midi->file);
-            const auto bank = bytes_of(pack, map->soundfont());
-            if (!song_bytes || !bank) {
-                clip = std::unexpected((song_bytes ? bank : song_bytes).error());
-            } else if (const auto song = formats::decode_midi(*song_bytes); !song) {
-                clip = std::unexpected(song.error());
-            } else {
-                clip = audio::render_midi(*song, *bank, audio::midi_render_rate);
-            }
+            clip = played(pack, midi->file, map->soundfont());
         }
         if (!clip) {
             if (why.empty())

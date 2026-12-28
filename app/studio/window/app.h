@@ -38,13 +38,14 @@ class talk_view;
 class encounter_view;
 class ship_view;
 class part_view;
+class sound_view;
 class system_view;
 class word_view;
 class resource_panel;
 class particle_view;
 
 /// The kind of work the window shows.
-enum class workspace { scene, talk, room, encounter, system, ship, part, words };
+enum class workspace { scene, talk, room, encounter, system, ship, part, words, sound };
 
 /// A panel's name to Dear ImGui: its words, and an id that stays the same in every language.
 std::string panel(const char* which);
@@ -183,6 +184,9 @@ public:
     part_view* parts() { return parts_.get(); }
     /// The Words workspace, once it was opened.
     word_view* words() { return words_.get(); }
+
+    /// The Sounds workspace, once it was opened.
+    sound_view* sounds() { return sound_view_.get(); }
     /// The Room view (null: not opened yet).
     room_view* rooms() { return room_.get(); }
     /// The browser of everything the pack has.
@@ -227,6 +231,9 @@ public:
     /// Turns to the Parts workspace, with the part `name`: its id or its name (empty: the one it
     /// showed, else the first).
     void open_parts(const std::string& name);
+    /// Turns to the Sounds workspace, with the sound `name` of `cues.json`, or with a sound file of
+    /// the pack (empty: the one it showed).
+    void open_sounds(const std::string& name);
 
     /// Turns to the Words workspace: `name` is a place of words (`file#place`), else what is looked
     /// for in them (empty: as it was, `all`: every word).
@@ -313,6 +320,7 @@ public:
 private:
     friend class talk_view;
     friend class part_view;
+    friend class sound_view;
     friend class resource_panel;
     void read_pack();
     void read_scene();
@@ -427,6 +435,7 @@ private:
     std::unique_ptr<ship_view> ships_;
     std::unique_ptr<part_view> parts_;
     std::unique_ptr<word_view> words_;
+    std::unique_ptr<sound_view> sound_view_;
     texture picture_;
     std::unique_ptr<resource_panel> resources_;
     std::unique_ptr<particle_view> particles_;
@@ -467,7 +476,7 @@ private:
     std::filesystem::path size_kept_in_;
     std::array<ImVec2, 2> play_button_{};    ///< the corners of Play in the game, once drawn
     float top_height_ = 0, hint_height_ = 0; ///< as they were last drawn (0: not drawn yet)
-    std::array<ImGuiID, 8> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
+    std::array<ImGuiID, 9> dock_spaces_{};   ///< the workspaces' dockspaces, once drawn
 };
 
 } // namespace starspeed::studio

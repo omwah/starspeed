@@ -355,8 +355,8 @@ void data_edit::say_who_gets_it(const held_game& before) {
                 ". That game keeps its own prices for them.");
         } else if (one.file == "prices.json" || one.file == "talk_prices.json" ||
                    one.file == "encounters.json" || one.file == "species.json" ||
-                   one.file.starts_with("rules/fight") || one.file == "rules/fleet_ships.json" ||
-                   one.file == "rules/numbers.json" ||
+                   one.file == "cues.json" || one.file.starts_with("rules/fight") ||
+                   one.file == "rules/fleet_ships.json" || one.file == "rules/numbers.json" ||
                    (one.file == "rules/ship.json" &&
                     (starts("numbers") || starts("hull") || starts("hit_table") ||
                      starts("above_count") || starts("roles"))) ||

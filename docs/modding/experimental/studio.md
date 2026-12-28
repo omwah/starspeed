@@ -68,6 +68,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
+| `sound.show`, `sound.set` | [sounds and music](#sounds-and-music): when each is heard, what is missing, and what plays |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
 | `words.find`, `words.set` | the [words the player reads](#the-words-the-player-reads), all in one list |
 | `data.fields`, `data.get`, `data.set` | [any value](#any-value-of-a-data-file) of a data file |
@@ -609,7 +610,8 @@ A pack whose script lists the ids of all its items, one to a line in quotes, nam
 
 A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change
 to the pack's data brings the checksums of the changed files up to date there, and the answer says so. One that was wrong
-before the change is left as it is, and the answer names it. Changes to rooms and sounds, and those of the `talk.` commands, do not do this.
+before the change is left as it is, and the answer names it. Changes to rooms, and those of the
+`talk.` commands, do not do this. A file new to the pack is not added there.
 
 A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
 
@@ -684,6 +686,52 @@ An emitter gives its particles off steadily, so its kind needs a `rate`. A kind 
 script (`s.burst`). A model's emitter shows in every scene with a body of it, as its lights do, and a timeline scene
 runs it with a clip of the kind `particles`. Particles are drawn only in a pack with `content/lighting.json`
 (`lighting.set values={}` makes it).
+
+## Sounds and music
+
+A pack's sounds are in its [`cues.json`](sound.md): under each name, the files that are played and how. The game asks
+for a sound by such a name, or by a number that `cues.json` gives to one.
+
+| Command | What it does |
+|---|---|
+| `sound.show` | every sound the game asks for and every one `cues.json` has; `state=missing` for those of one state |
+| `sound.show name=N` | one of them, with the length of its files in seconds and the values that can be changed |
+| `sound.set name=N values={...}` | changes it, or gives a missing sound its file |
+
+```
+starspeed-studio my-pack sound.show state=missing
+starspeed-studio my-pack sound.show name=effect.cockpit.main_gun
+starspeed-studio my-pack sound.set name=effect.cockpit.main_gun values='{"recording": "audio/gun.wav", "volume": 0.8}'
+starspeed-studio my-pack sound.set name=effect.room.creak values='{"recording": "audio/creak.wav"}' new=true
+```
+
+`heard` says when the game itself asks for a sound, and `named_by` which scenes, rooms and scripts name it. Only the
+sounds of screens the pack has are asked for: a pack without a cockpit is not told of the main gun. `state` is
+
+- `plays`: it is there and is asked for;
+- `missing`: it is asked for and not there, so the game is silent then. With `optional` true the game is made to go
+  without it;
+- `broken`: a file it names is not there or cannot be read, or the game asks for it by a number that `cues.json` gives to
+  no sound. `troubles` says which;
+- `unasked`: nothing the studio can see asks for it. A script may put a name together as it runs.
+
+The values of `sound.set` are
+
+- `recording`: a WAV, OGG, FLAC or MP3 file of the pack, of one or two channels;
+- `midi`: a MIDI file, played on the pack's soundfont, and `mt32` (music only): one made for a Roland MT-32;
+- `volume`: 0 to 1, 1 being as loud as the file;
+- `priority` (effects only): 0 to 100. Where more effects sound at once than the game can play, those of a lower priority
+  end first;
+- `loop`: whether it starts again at its end, and `loop_start_ms`: where in the recording it goes on then.
+
+`null` takes a value away. Another recording drops the `loop_start_ms` of the old one, and where the game counts how long a
+tune is, it is counted from the new file. The answer says both, and also when another file of the sound is played
+before the one just given: `files` in `sound.show` has them in the order in which the game tries them.
+
+A missing sound is given what it needs besides its file: the number a fight asks for it by, and for the tune of a people's
+talk (`music.talk.NAME`) a number of its own, `talk_tune` in `species.json`, and the sound `control.silence` that ends it.
+A name that nothing asks for needs `new=true`, so that a slip of the pen makes no sound. The studio takes no sound away, and which
+screen has which [background](sound.md#background-sounds-of-places) is written in `cues.json` by hand.
 
 ## A scene of the studio's own
 
@@ -773,7 +821,8 @@ pack's script by `scene3d_choice`. In the window the default answer is taken unl
 `scene.log` wait at a choice with no `timeout` unless they are given `answers=[1]`. A compass may name a system given to the scene:
 `"compass": {"from_arg": "to", "bearing": 0, "elevation": 0, "in_sight": true}`. A pattern is changed in one place
 for all its uses; `pattern.copy` makes one that can be changed for one use. The sounds and tunes are the pack's own,
-by their names in `cues.json`: making them is done outside the studio.
+by their names in `cues.json`: [the Sounds workspace](#sounds-and-music) says what each plays, and the files
+themselves are made outside the studio.
 
 A timeline has no clips yet for pictures and captions over the picture, shots, beams or boxes of its own, and a
 choice cannot lead to different clips: a scene that needs those is written by hand.
@@ -900,6 +949,7 @@ starspeed-studio [options] my-pack window system=NAME
 starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 starspeed-studio [options] my-pack window part=NAME
 starspeed-studio [options] my-pack window words=all|WORDS TO LOOK FOR|FILE#PLACE
+starspeed-studio [options] my-pack window sound=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
@@ -1054,6 +1104,13 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
 **Parts** (at the top) has [the parts of your ship](#the-parts-of-the-ship), bay by bay, and below them what no socket takes.
 Choose one in the list or with the up and down arrow keys.
 
+**Sounds** (at the top) has [every sound the game asks for](#sounds-and-music) on the left: a click plays it, as loud as
+the game does, and the arrow keys go from one to the next. An open ring marks one that is missing, and **Only what is
+missing** leaves just those. The middle says when the sound is heard and what names it; its other tab, **Sound files**, has
+every sound file of the pack to listen to, with **Use it** to have one played for the sound chosen. The Inspector has its files,
+volume, priority and loop. A sound dragged from the Browser onto **Recording** gives its recording. A double click on a sound in the
+Browser opens it here.
+
 - **What it does** has a row for each number of the part fitted and a column for each thing that changes. The row of a new
   game's ship is marked. Below, tick what more of the part than usual adds to.
 - **Sockets** has a box for each socket: tick it and the socket takes the part. Beside it is what a new game's ship has there.
@@ -1102,7 +1159,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
 `encounter=NAME [select=ship:N]` the Encounter workspace, with
 `system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace,
-with `part=NAME` the Parts workspace, and with `words=all`, words to look for or a place the Words workspace.
+with `part=NAME` the Parts workspace, with `words=all`, words to look for or a place the Words workspace, and with
+`sound=NAME` the Sounds workspace.
 
 ### Words
 

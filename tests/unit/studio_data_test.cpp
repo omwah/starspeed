@@ -704,8 +704,10 @@ TEST(StudioData, TheListOfWrittenFilesNamesWhatIsThere) {
 }
 
 TEST(StudioData, EveryDataFileOfTheGameAndTheExampleHasItsValuesTold) {
-    // (Files of the pack's own tools, which the game does not read.)
-    const std::vector<std::string> not_read{"content/ships.json", "content/stations.json"};
+    // (Files of the pack's own tools, which the game does not read; and the sounds, whose values
+    // are told by sound.show.)
+    const std::vector<std::string> not_read{"content/ships.json", "content/stations.json",
+                                            "cues.json"};
     for (const char* const pack : {"games/long_ebb", small_flight}) {
         const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / pack;
         for (const auto& at : fs::recursive_directory_iterator(dir)) {

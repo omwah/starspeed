@@ -99,7 +99,7 @@ std::vector<std::string> linked_files(const std::filesystem::path& dir) {
 
 bool is_data_file(std::string_view path) {
     for (const std::string_view one : {"species.json", "clusters.json", "encounters.json",
-                                       "prices.json", "talk_prices.json", "game.json"})
+                                       "prices.json", "talk_prices.json", "game.json", "cues.json"})
         if (path == one)
             return true;
     if (cluster_number(path) > 0)

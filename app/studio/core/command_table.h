@@ -94,6 +94,9 @@ void add_particle_commands(std::vector<command>& all);
 /// Adds the commands of everything a pack has (resource_commands.cpp).
 void add_resource_commands(std::vector<command>& all);
 
+/// Adds the commands of what the sounds are (sound_commands.cpp).
+void add_sound_commands(std::vector<command>& all);
+
 /// Adds the commands of rooms (room_commands.cpp).
 void add_room_commands(std::vector<command>& all);
 

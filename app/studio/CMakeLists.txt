@@ -14,7 +14,8 @@ add_library(starspeed_studio_core STATIC
     core/part_facts.cpp core/part_commands.cpp core/part_list_commands.cpp core/trade_page.cpp core/pack_lists.cpp
     core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
-    core/resources.cpp core/resource_commands.cpp)
+    core/resources.cpp core/resource_commands.cpp
+    core/sounds.cpp core/sound_commands.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -87,7 +88,8 @@ if(TARGET starspeed::platform)
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
               window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
               window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp window/ship_behaviour.cpp
-              window/value_field.cpp window/part_view.cpp window/part_form.cpp window/word_view.cpp)
+              window/value_field.cpp window/part_view.cpp window/part_form.cpp window/word_view.cpp
+              window/sound_player.cpp window/sound_view.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

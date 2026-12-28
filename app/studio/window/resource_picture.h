@@ -53,6 +53,10 @@ content::image smaller(const content::image& from, int size, bool square = false
 /// it can only be heard through a device of the player's, as the MT-32.)
 core::result<audio::sample_clip> resource_sound(const project& pack, const resource& what);
 
+/// A sound file of the pack as it is, whole and once through: a recording, or a MIDI file played on
+/// the instruments of the pack's soundfont.
+core::result<audio::sample_clip> sound_of_file(const project& pack, const std::string& file);
+
 /// How loud each of `count` parts of `clip` is at its loudest, 0 to 1.
 std::vector<float> loudness(const audio::sample_clip& clip, std::size_t count);
 

@@ -4,16 +4,15 @@
 // opens the workspace that edits it; dragged, it goes where it is let go. A field that wants a
 // resource has it chosen here too.
 
-#include "audio/mixer.h"
 #include "engine/render/gpu_surface.h"
 #include "studio/core/commands.h"
 #include "studio/core/resources.h"
 #include "studio/window/resource_picture.h"
+#include "studio/window/sound_player.h"
 
 #include <SDL3/SDL.h>
 #include <chrono>
 #include <functional>
-#include <future>
 #include <imgui.h>
 #include <map>
 #include <memory>
@@ -87,6 +86,9 @@ public:
 
     /// Every small picture is drawn at once (for a picture of the window).
     void draw_at_once() { at_once_ = true; }
+    bool draws_at_once() const { return at_once_; }
+    /// Whether the window is on show, and so has its sounds heard.
+    bool on_show() const { return heard_; }
     /// Whether the resources are shown as large pictures, and not as a list.
     bool large_pictures() const { return pictures_; }
     /// Where the row or picture of a resource was last drawn (none: it is not in sight).
@@ -94,7 +96,7 @@ public:
     /// How long the sound shown is, in seconds (0: none is ready).
     double sound_seconds() const;
     /// Why the resource shown cannot be (empty: it can, or it is still made ready).
-    const std::string& trouble() const { return sound_of_ == chosen_ ? sound_trouble_ : trouble_; }
+    const std::string& trouble() const;
 
 private:
     struct held_picture {
@@ -122,17 +124,13 @@ private:
     template <typename Do> bool guarded(Do&& what);
     void make_again();
     std::string stamp_of(const std::string& id) const;
-    void reap_sounds();
     void star(const std::string& id);
     void show_file(const resource& one);
     void preview(const resource& one);
     void moving_preview(const resource& one);
     void turning_preview(const resource& one);
     void sprite_preview(const resource& one);
-    void sound_preview(const resource& one);
-    void sound_asked(const resource& one);
-    void play_sound();
-    void stop_sound();
+    sound_player::maker made_of(const resource& one) const;
     void links(const char* heading_key, const std::vector<std::string>& ids);
     core::result<void> draw_big(const resource& one, const resource_look& look);
 
@@ -161,19 +159,7 @@ private:
     std::string stamp_; ///< what its files were when it was last made
     nlohmann::ordered_json frames_;
     double ticks_ = 0;
-    // its sound
-    struct decoding {
-        std::string id;
-        std::future<core::result<audio::sample_clip>> made;
-    };
-    std::optional<decoding> coming_;
-    std::vector<std::future<core::result<audio::sample_clip>>> left_; ///< made for nothing now
-    std::string sound_of_, sound_trouble_;
-    std::optional<audio::sample_clip> sound_;
-    std::vector<float> loud_;
-    bool play_when_ready_ = false;
-    SDL_AudioStream* device_ = nullptr;
-
+    sound_player player_; ///< its sound
     // the small pictures
     std::map<std::string, small_picture> small_;
     std::vector<std::string> waiting_;
