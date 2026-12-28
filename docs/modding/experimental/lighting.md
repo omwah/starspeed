@@ -61,7 +61,9 @@ strongest cones in the picture throw shadows, where they shine 60 degrees or les
 What is nearer to a lamp than one and a half times its `halo`, or than a 200th of its `reach` where that is more (12
 units for a `reach` of 2400), throws no shadow in its light, so a lamp may sit in a housing: keep the `halo` as large as
 the housing, or put the lamp just in front of it. On a colour run the sun takes the run's steps and a lamp's light
-blends between them, with no edge. `halo` draws a glowing bead of that radius at the lamp. A script turns a lamp down or
+blends between them, with no edge. `halo` draws a round glowing bead of that radius at the lamp: for a lamp
+the model has no part for. Where the model has a glass of its own, give its material an emissive factor, so that it glows
+by itself (see [Drawing](drawing.md)), leave `halo` out and put the lamp just off the glass. A script turns a lamp down or
 up with `b:light(id, level)`, and a timeline with a `light` clip (see [3D scenes](scenes-3d.md)).
 
 In a lit 3D scene these also shine by themselves: a drive's flame, shots in flight, the flash of a blow and a blast.

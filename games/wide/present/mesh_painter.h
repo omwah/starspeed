@@ -143,6 +143,11 @@ std::size_t raise_decals(mesh_model& model, double gap);
 /// Run before `raise_decals`.
 void glow_each_lamp(mesh_model& model);
 
+/// A lamp by itself: a round ball of one colour (0 to 1) and of `radius` about `at` (in the model's
+/// space), with one glow (see `glow_each_lamp`).
+mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
+                          const std::array<float, 3>& colour);
+
 /// A smooth ball of `radius` model units about the origin painted from `picture` (see
 /// `ball_picture.h`): one part of 3,920 triangles for the GPU, closed. A picture of another form is
 /// refused, saying what is wrong.

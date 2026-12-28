@@ -1508,28 +1508,13 @@ std::vector<const present::mesh_model*> screen::beads_of(int slot) {
         const int step = (std::min(level, 100) * bead_steps + 99) / 100;
         auto& made = beads_[{&l, step}];
         if (!made) {
-            made = std::make_unique<present::mesh_model>();
-            present::mesh_model::part part;
-            // An eight-sided bead about the lamp, in the model's space (x right, y up, z astern).
-            const std::array<float, 3> at{l.at[0], l.at[2], -l.at[1]};
-            for (int side = 0; side < 6; ++side) {
-                render::gpu_vertex v;
-                std::array<float, 3> way{};
-                way[static_cast<std::size_t>(side / 2)] = side % 2 ? -1.0f : 1.0f;
-                v.x = at[0] + way[0] * l.halo, v.y = at[1] + way[1] * l.halo;
-                v.z = at[2] + way[2] * l.halo;
-                v.nx = way[0], v.ny = way[1], v.nz = way[2];
-                part.points.push_back(v);
-            }
-            part.indices = {0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
             // (Dimmer as the lamp is turned down.)
             const float share = 0.35f + 0.65f * static_cast<float>(step) / bead_steps;
-            for (std::size_t k = 0; k < 3; ++k)
-                part.colour[k] = l.colour[k] / 255.0f * share;
-            part.colour[3] = 1;
-            part.lamp = true;
-            made->parts.push_back(std::move(part));
-            present::glow_each_lamp(*made);
+            // (In the model's space: x right, y up, z astern.)
+            made = std::make_unique<present::mesh_model>(
+                present::make_lamp_ball({l.at[0], l.at[2], -l.at[1]}, l.halo,
+                                        {l.colour[0] / 255.0f * share, l.colour[1] / 255.0f * share,
+                                         l.colour[2] / 255.0f * share}));
         }
         out.push_back(made.get());
     }

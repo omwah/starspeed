@@ -3269,6 +3269,53 @@ std::size_t raise_decals(mesh_model& model, double gap) {
     return tried;
 }
 
+mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
+                          const std::array<float, 3>& colour) {
+    // The eight sides between the axes, each cut in four, twice, and every corner put out onto the
+    // ball: sixteen corners round its widest.
+    std::vector<vec3> corners{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    std::vector<std::uint32_t> sides{0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4,
+                                     2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+    for (int cut = 0; cut < 2; ++cut) {
+        std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> halves;
+        const auto half = [&](std::uint32_t a, std::uint32_t b) {
+            const auto [found, added] =
+                halves.try_emplace(std::minmax(a, b), static_cast<std::uint32_t>(corners.size()));
+            if (added) {
+                vec3 m{};
+                for (std::size_t k = 0; k < 3; ++k)
+                    m[k] = corners[a][k] + corners[b][k];
+                const double length = std::hypot(m[0], m[1], m[2]);
+                corners.push_back({m[0] / length, m[1] / length, m[2] / length});
+            }
+            return found->second;
+        };
+        std::vector<std::uint32_t> finer;
+        for (std::size_t t = 0; t < sides.size(); t += 3) {
+            const auto a = sides[t], b = sides[t + 1], c = sides[t + 2];
+            const auto ab = half(a, b), bc = half(b, c), ca = half(c, a);
+            finer.insert(finer.end(), {a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca});
+        }
+        sides = std::move(finer);
+    }
+    mesh_model out;
+    mesh_model::part part;
+    for (const auto& way : corners) {
+        render::gpu_vertex v;
+        v.nx = static_cast<float>(way[0]);
+        v.ny = static_cast<float>(way[1]);
+        v.nz = static_cast<float>(way[2]);
+        v.x = at[0] + v.nx * radius, v.y = at[1] + v.ny * radius, v.z = at[2] + v.nz * radius;
+        part.points.push_back(v);
+    }
+    part.indices.assign(sides.begin(), sides.end());
+    part.colour = {colour[0], colour[1], colour[2], 1};
+    part.lamp = true;
+    out.parts.push_back(std::move(part));
+    glow_each_lamp(out);
+    return out;
+}
+
 void glow_each_lamp(mesh_model& model) {
     for (auto& part : model.parts) {
         part.lamps.clear();

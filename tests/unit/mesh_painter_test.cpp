@@ -13,6 +13,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <random>
 #include <set>
@@ -1357,6 +1358,31 @@ TEST(mesh_painter, glow_each_lamp_takes_the_triangles_that_meet_as_one_lamp) {
     ASSERT_EQ(two.parts[0].lamps.size(), 2u);
     EXPECT_EQ(two.parts[0].lamps[0].triangles, (std::vector<std::uint32_t>{0}));
     EXPECT_EQ(two.parts[0].lamps[1].triangles, (std::vector<std::uint32_t>{3}));
+}
+
+TEST(mesh_painter, a_lamp_by_itself_is_a_round_ball_from_every_side) {
+    const auto ball = present::make_lamp_ball({10, -20, 30}, 5, {1, 0.5f, 0.25f});
+    ASSERT_EQ(ball.parts.size(), 1u);
+    const auto& part = ball.parts[0];
+    EXPECT_TRUE(part.lamp);
+    EXPECT_EQ(part.lamps.size(), 1u) << "one glow";
+    EXPECT_EQ(part.colour, (std::array<float, 4>{1, 0.5f, 0.25f, 1}));
+    for (const auto& p : part.points)
+        EXPECT_NEAR(std::hypot(p.x - 10, p.y + 20, p.z - 30), 5, 1e-4);
+    // Seen along each axis its edge is a circle: whichever way across, a corner reaches nearly as
+    // far as the ball does (a diamond's edge reaches 0.71 of it halfway between its corners).
+    for (int axis = 0; axis < 3; ++axis)
+        for (int step = 0; step < 72; ++step) {
+            const double a = step * std::numbers::pi / 36;
+            double most = 0;
+            for (const auto& p : part.points) {
+                const std::array<double, 3> at{p.x - 10, p.y + 20, p.z - 30};
+                most =
+                    std::max(most, at[static_cast<std::size_t>((axis + 1) % 3)] * std::cos(a) +
+                                       at[static_cast<std::size_t>((axis + 2) % 3)] * std::sin(a));
+            }
+            EXPECT_GT(most, 0.98 * 5) << "axis " << axis << ", step " << step;
+        }
 }
 
 TEST(mesh_painter, a_lamp_glows_once_at_its_middle_where_it_is_taken_as_one) {
