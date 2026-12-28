@@ -1433,6 +1433,92 @@ TEST_F(gpu, draws_round_patterns_as_the_software_painter_does_lit_or_not) {
     EXPECT_FALSE(device->lost());
 }
 
+TEST_F(gpu, a_world_lit_evenly_has_no_bands_under_the_sun_and_takes_a_shadow) {
+    const auto ball = present::make_ball_model(test::face_picture(64), 60);
+    ASSERT_TRUE(ball) << ball.error().message;
+    auto world = *ball;
+    world.ball.reset(), world.textures.clear();
+    world.parts[0].run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {200, 180, 160}};
+    present::light_evenly(world);
+    auto plate = test::square(10, {1, 1, 1, 1});
+    plate.box = {{-10, -10, -1}, {10, 10, 1}};
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    const present::mesh_model* shown = &world;
+    const auto draw = [&](bool with_plate) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        rgba_canvas canvas(320, 200, 1);
+        painter->begin(view, canvas.target());
+        for (const auto* model : {&std::as_const(world), &std::as_const(plate)}) {
+            if (model == &plate && !with_plate)
+                continue;
+            shown = model;
+            auto object = test::object_at(0, model == &plate ? 182 : 260, 0, test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+        }
+        painter->end();
+        return canvas;
+    };
+    render::sun_light sun;
+    sun.toward = {0.7071, 0.0, 0.7071};
+    sun.turned = 1;
+    view.light = {1000, 0, 1000};
+    const auto plain = draw(false);
+    view.sun = sun;
+    const auto lit = draw(false), shaded = draw(true);
+    EXPECT_FALSE(device->lost());
+    EXPECT_LT(apart(lit, plain).first, 0.5) << "nothing is in its way: as without shadow maps";
+    std::set<int> reds;
+    for (std::size_t i = 0; i < lit.rgba.size(); i += 4)
+        reds.insert(lit.rgba[i]);
+    EXPECT_GT(reds.size(), 60u) << "no bands";
+    // (The plate is before the world, the sun to the right: its shadow lies left of it.)
+    int darker = 0, night = 0;
+    for (int y = 60; y < 140; ++y)
+        for (int x = 90; x < 230; ++x) {
+            const bool dark = lit.at(x, y)[0] > 100 && shaded.at(x, y)[0] < 60;
+            darker += dark;
+            night += dark && shaded.at(x, y)[0] == 10;
+        }
+    EXPECT_GT(darker, 40) << "the plate's shadow";
+    EXPECT_GT(night, darker / 2) << "which is the run's night";
+}
+
+TEST_F(gpu, a_strength_past_100_goes_no_farther_where_the_plain_colour_is_drawn) {
+    auto cube = test::cube(45, {0.5f, 0.5f, 0.5f, 1});
+    cube.parts[0].run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {200, 180, 160}};
+    const auto pattern = waves(render::pattern::kind::detail);
+    const auto choice =
+        std::make_shared<const present::surface_detail>(present::surface_detail::on);
+    const auto draw = [&](int strength, bool shaded, bool software) {
+        auto model = cube;
+        present::model_dress dress;
+        games::supply::texture_look look;
+        look.texture = "waves", look.size = 40, look.strength = strength;
+        dress.parts.emplace(games::supply::all_parts, look);
+        present::dress_model(model, dress, 1, [&](const std::string&) {
+            return present::found_texture{pattern, 1};
+        });
+        auto view = test::straight_view(160, 100);
+        view.shaded = shaded;
+        view.light = {300, 200, 1000};
+        const present::mesh_model* shown = &model;
+        auto painter = software ? present::make_software_painter(always(shown), choice)
+                                : present::make_gpu_painter(always(shown), device);
+        rgba_canvas canvas(160, 100, 1);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+        painter->end();
+        return canvas;
+    };
+    for (const bool software : {true, false}) {
+        SCOPED_TRACE(software ? "software" : "graphics card");
+        EXPECT_EQ(apart(draw(300, false, software), draw(100, false, software)).first, 0);
+        EXPECT_GT(apart(draw(300, true, software), draw(100, true, software)).first, 1);
+    }
+}
+
 TEST_F(gpu, a_ball_that_is_a_sun_is_lit_from_the_eye_by_both_painters) {
     auto sun = present::make_ball_model(test::face_picture(64), 60);
     ASSERT_TRUE(sun) << sun.error().message;

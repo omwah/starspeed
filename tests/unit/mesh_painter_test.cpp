@@ -1820,6 +1820,83 @@ TEST(mesh_painter, a_closed_model_leaves_out_the_faces_turned_away) {
     EXPECT_EQ(drawn(whole, inside).second, drawn(box, inside).second);
 }
 
+namespace {
+
+/// A part with a colour run whose points all lie in one place, with these normals.
+present::mesh_model::part meeting_of(const std::vector<std::array<float, 3>>& normals) {
+    present::mesh_model::part part;
+    part.run = {{10, 10, 10}, {200, 200, 200}};
+    for (const auto& n : normals) {
+        render::gpu_vertex p;
+        p.nx = n[0], p.ny = n[1], p.nz = n[2];
+        part.points.push_back(p);
+    }
+    return part;
+}
+
+} // namespace
+
+TEST(mesh_painter, light_is_evened_by_the_way_of_the_normals_whatever_their_length) {
+    present::mesh_model model;
+    model.parts.push_back(meeting_of({{1, 0, 0}, {0.8f, 0.6f, 0}, {0, 0, 1}}));
+    auto small = model;
+    for (auto& p : small.parts[0].points)
+        p.nx *= 0.01f, p.ny *= 0.01f, p.nz *= 0.01f;
+    present::light_evenly(model), present::light_evenly(small);
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto &a = model.parts[0].points[i], &b = small.parts[0].points[i];
+        EXPECT_NEAR(a.nx, b.nx, 1e-5);
+        EXPECT_NEAR(a.ny, b.ny, 1e-5);
+        EXPECT_NEAR(a.nz, b.nz, 1e-5);
+        EXPECT_NEAR(std::hypot(b.nx, b.ny, b.nz), 1, 1e-5);
+    }
+    EXPECT_NEAR(model.parts[0].points[0].ny, 0.3162, 1e-3) << "between the two that are near";
+    EXPECT_NEAR(model.parts[0].points[2].nz, 1, 1e-5) << "one that turns away stays";
+}
+
+TEST(mesh_painter, a_part_with_no_colour_run_is_not_lit_evenly) {
+    present::mesh_model model;
+    model.parts.push_back(meeting_of({{1, 0, 0}, {0.8f, 0.6f, 0}}));
+    model.parts.push_back(model.parts[0]);
+    model.parts[1].run.clear();
+    present::light_evenly(model);
+    EXPECT_TRUE(model.parts[0].smooth);
+    EXPECT_FALSE(model.parts[1].smooth);
+    EXPECT_EQ(model.parts[1].points[0].nx, 1);
+}
+
+TEST(mesh_painter, very_many_points_in_one_place_are_evened_and_what_is_no_number_does_no_harm) {
+    // (Each with each, these would take minutes.)
+    std::vector<std::array<float, 3>> normals;
+    for (int i = 0; i < 200000; ++i) {
+        const double z = 1 - 2 * (i + 0.5) / 200000, r = std::sqrt(1 - z * z), a = i * 2.399963;
+        normals.push_back({static_cast<float>(r * std::cos(a)), static_cast<float>(r * std::sin(a)),
+                           static_cast<float>(z)});
+    }
+    present::mesh_model model;
+    model.parts.push_back(meeting_of(normals));
+    present::light_evenly(model);
+    for (std::size_t i = 0; i < normals.size(); i += 997) {
+        const auto& p = model.parts[0].points[i];
+        EXPECT_GT(p.nx * normals[i][0] + p.ny * normals[i][1] + p.nz * normals[i][2], 0.98);
+    }
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    present::mesh_model bad;
+    bad.parts.push_back(meeting_of({{1, 0, 0}, {none, 0, 0}, {0, 0, 0}, {1, 0, 0}}));
+    bad.parts[0].points[3].x = none;
+    bad.parts[0].indices = {0, 1, 2, 1, 2, 3};
+    present::light_evenly(bad);
+    EXPECT_EQ(bad.parts[0].points[0].nx, 1);
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    const present::mesh_model* shown = &bad;
+    auto painter = present::make_software_painter(always(shown));
+    rgba_canvas canvas(64, 40, 1);
+    painter->begin(view, canvas.target());
+    painter->draw(test::object_at(0, 260, 0, test::identity_q15()));
+    painter->end();
+}
+
 TEST(mesh_painter, a_world_lit_evenly_has_no_bands_and_a_lamp_on_it_stays) {
     auto made = present::make_ball_model(test::face_picture(64), 60);
     ASSERT_TRUE(made) << made.error().message;

@@ -238,6 +238,40 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
                   });
 }
 
+namespace {
+
+/// A triangle of an evenly lit part with no pattern and no marking: the colour runs from corner to
+/// corner as they are turned to the light. (What `render::patterned_colour` gives, for less: most
+/// of a world's pixels on a computer with no graphics card.)
+void fill_even_triangle(const screen_point& a, const screen_point& b, const screen_point& c,
+                        const std::array<laid_corner, 3>& corners, const render::surface& of,
+                        const paint_target& target, const render::rect& cut,
+                        std::vector<float>& depth) {
+    const auto steps = std::min(of.run.size(), render::most_run_steps);
+    // (The run with its last entry once more, so that the last place has one after it.)
+    std::array<std::array<float, 3>, render::most_run_steps + 1> run{};
+    for (std::size_t n = 0; n <= steps; ++n)
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            run[n][ch] = of.run[std::min(n, steps - 1)][ch];
+    std::array<double, 3> near{}, turned{};
+    for (std::size_t n = 0; n < 3; ++n)
+        near[n] = corners[n].nearness, turned[n] = corners[n].towards * corners[n].nearness;
+    scan_triangle(a, b, c, target, cut, depth, triangle_scan::by_rows,
+                  [&](std::uint8_t* p, double wa, double wb, double wc) {
+                      const double towards = (wa * turned[0] + wb * turned[1] + wc * turned[2]) /
+                                             (wa * near[0] + wb * near[1] + wc * near[2]);
+                      const auto along = static_cast<float>(render::run_place(steps, towards));
+                      const auto low = static_cast<std::size_t>(along);
+                      const float share = along - static_cast<float>(low);
+                      for (std::size_t ch = 0; ch < 3; ++ch)
+                          p[ch] = static_cast<std::uint8_t>(
+                              run[low][ch] + (run[low + 1][ch] - run[low][ch]) * share + 0.5f);
+                      p[3] = 255;
+                  });
+}
+
+} // namespace
+
 void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                         const std::array<laid_corner, 3>& corners, const laid_paint& paint,
                         const paint_target& target, const render::rect& cut,
@@ -246,6 +280,11 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
     if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) {
         std::swap(b, c);
         std::swap(laid[1], laid[2]);
+    }
+    if (paint.from_corners && !paint.pattern && !paint.mark && paint.lit && !paint.of->lamp &&
+        !paint.of->run.empty()) {
+        fill_even_triangle(a, b, c, laid, *paint.of, target, cut, depth);
+        return;
     }
     // What is in proportion on the picture: one over the depth, and each place times that. The
     // weights grow evenly across and down, so these do too.
@@ -500,6 +539,13 @@ const render::pattern* mark_of(const mesh_model& model, const mesh_model::part& 
                : nullptr;
 }
 
+/// The strength of the pattern of `part` in a view that is `lit` or not: past 1 it goes over more
+/// than one colour of a run, and where the plain colour is drawn there is no run to go along (it
+/// would come out black and white).
+float strength_of(const mesh_model::part& part, bool lit) {
+    return part.stepped(lit) ? part.strength : std::min(part.strength, 1.0f);
+}
+
 /// How much of a world's pattern shows where it is turned `towards` its light: less and less
 /// towards the night, as pattern.glsl has it.
 float lit_share(double towards) {
@@ -736,7 +782,7 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         std::array<laid_corner, 3> worn{};
         if (wears) {
             laid.paint.towards = towards;
-            laid.paint.strength = part.strength * static_cast<float>(place.patterned);
+            laid.paint.strength = strength_of(part, lit) * static_cast<float>(place.patterned);
             if (part.lay == render::pattern_lay::round && towards && !laid.paint.from_corners)
                 laid.paint.strength *= lit_share(*towards);
             if (part.lay == render::pattern_lay::sun)
@@ -2387,7 +2433,9 @@ private:
         const bool lit = place.light != std::array<float, 3>{};
         d.laid.lay =
             part.lay == render::pattern_lay::round && !lit ? render::pattern_lay::whole : part.lay;
-        d.laid.strength = detail ? part.strength * static_cast<float>(place.patterned) : 0;
+        d.laid.strength = detail ? (model.ball ? part.strength : strength_of(part, lit)) *
+                                       static_cast<float>(place.patterned)
+                                 : 0;
         d.laid.mark_share = static_cast<float>(place.patterned);
         d.laid.lowest = render::lowest_on_run(part);
         if (part.lay == render::pattern_lay::sun)
@@ -2853,26 +2901,83 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
 
 void light_evenly(mesh_model& model) {
     using place = std::array<float, 3>;
-    std::map<place, std::vector<place>> normals;
+    // The normals of the points in one place, each once with how many have it. Past so many of
+    // them they are taken in groups that turn nearly one way, so that the work stays in
+    // proportion to the points however many meet.
+    constexpr std::size_t most_apart = 256;
+    struct normal {
+        std::array<double, 3> sum{};
+        place mean{}; ///< of those turned to within 60 degrees of it
+    };
+    struct meeting {
+        std::map<place, normal> normals;
+        bool grouped = false;
+        place key(const place& n) const {
+            const auto to = [](float v) { return std::round(v * 8) / 8; };
+            return grouped ? place{to(n[0]), to(n[1]), to(n[2])} : n;
+        }
+        void add(const place& n, const std::array<double, 3>& sum) {
+            auto& at = normals[key(n)];
+            for (std::size_t k = 0; k < 3; ++k)
+                at.sum[k] += sum[k];
+        }
+    };
+    const auto unit = [](const std::array<double, 3>& v) {
+        const double length = std::hypot(v[0], v[1], v[2]);
+        if (!(length > 0) || !std::isfinite(length))
+            return place{};
+        return place{static_cast<float>(v[0] / length), static_cast<float>(v[1] / length),
+                     static_cast<float>(v[2] / length)};
+    };
+    // (A node's scale is in its normals: only their way is taken.)
+    const auto way = [&](const render::gpu_vertex& p) { return unit({p.nx, p.ny, p.nz}); };
+    const auto finite = [](const render::gpu_vertex& p) {
+        return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+    };
+    // (A part with no colour run is lit as one that is not even: it has no run to move along.)
+    const auto evened = [](const mesh_model::part& part) {
+        return !part.lamp && !part.run.empty();
+    };
+    std::map<place, meeting> meetings;
     for (const auto& part : model.parts)
-        if (!part.lamp)
+        if (evened(part))
             for (const auto& p : part.points) {
-                auto& there = normals[{p.x, p.y, p.z}];
-                there.push_back({p.nx, p.ny, p.nz});
+                const auto n = way(p);
+                if (!finite(p) || n == place{})
+                    continue;
+                auto& here = meetings[{p.x, p.y, p.z}];
+                here.add(n, {n[0], n[1], n[2]});
+                if (!here.grouped && here.normals.size() > most_apart) {
+                    const auto had = std::exchange(here.normals, {});
+                    here.grouped = true;
+                    for (const auto& [one, of] : had)
+                        here.add(one, of.sum);
+                }
             }
+    for (auto& [at, here] : meetings)
+        for (auto& [key, of] : here.normals) {
+            const auto a = unit(of.sum);
+            std::array<double, 3> sum{};
+            for (const auto& [other, one] : here.normals) {
+                const auto b = unit(one.sum);
+                if (&one == &of || a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.5f)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        sum[k] += one.sum[k];
+            }
+            of.mean = unit(sum);
+        }
     for (auto& part : model.parts) {
-        if (part.lamp)
+        if (!evened(part))
             continue;
         part.smooth = true;
         for (auto& p : part.points) {
-            place sum{};
-            for (const auto& n : normals[{p.x, p.y, p.z}])
-                if (n[0] * p.nx + n[1] * p.ny + n[2] * p.nz > 0.5f)
-                    for (std::size_t k = 0; k < 3; ++k)
-                        sum[k] += n[k];
-            const float length = std::sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
-            if (length > 0)
-                p.nx = sum[0] / length, p.ny = sum[1] / length, p.nz = sum[2] / length;
+            auto n = way(p);
+            if (finite(p) && n != place{}) {
+                const auto& here = meetings.at({p.x, p.y, p.z});
+                if (const auto& mean = here.normals.at(here.key(n)).mean; mean != place{})
+                    n = mean;
+            }
+            p.nx = n[0], p.ny = n[1], p.nz = n[2];
         }
     }
 }

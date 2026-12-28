@@ -145,7 +145,7 @@ void glow_each_lamp(mesh_model& model);
 
 /// Has the light move evenly over `model`, which is a world: along its colour runs, and from face
 /// to face, each point's normal made the mean of those of the points in its place that are turned
-/// to within 60 degrees of it. Lamps stay as they are.
+/// to within 60 degrees of it. Lamps stay as they are, and so do parts with no colour run.
 void light_evenly(mesh_model& model);
 
 /// A lamp by itself: a round ball of one colour (0 to 1) and of `radius` about `at` (in the model's
