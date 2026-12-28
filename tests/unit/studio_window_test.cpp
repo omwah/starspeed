@@ -4884,6 +4884,14 @@ TEST(StudioStarMapWindow, ANearlyLevelViewSaysThatItCannotTellHowFar) {
     settle(window);
     EXPECT_EQ(position_of(on, "Haven"), was);
     EXPECT_TRUE(map.nearly_level);
+    // A view turned since is not said to be level.
+    eye.tilt = 40;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    EXPECT_FALSE(map.nearly_level);
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    settle(window);
     // Its height can be changed there.
     ASSERT_TRUE(map.arrow);
     const ImVec2 arrow = *map.arrow;

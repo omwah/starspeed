@@ -289,11 +289,13 @@ void system_view::map_panel() {
     bool turning = eye.turning();
     same_line_if_fits(check_width(tr("systems.map.turning").c_str()));
     if (ImGui::Checkbox(tr("systems.map.turning").c_str(), &turning))
+            m.nearly_level = false;
         eye.set_turning(turning);
     same_line_if_fits(check_width(tr("systems.map.rings").c_str()));
     ImGui::Checkbox(tr("systems.map.rings").c_str(), &m.show_rings);
     usage_hint(tr("systems.map.how").c_str());
 
+        m.nearly_level = false;
     map_keys();
     if (!game_ || m.read != reads_) {
         ImGui::End(); // (what the keys moved was put there, and the pack read again)
@@ -539,6 +541,9 @@ void system_view::map_picture(ImVec2 size) {
     }
     d->PopClipRect();
 
+    // (Nor is it said of a view that has been turned since.)
+    if (now.from().tilt >= nearly_level)
+        m.nearly_level = false;
     // ---- the pointer ----
     auto& eye = scene.eye();
     std::optional<std::size_t> under;
