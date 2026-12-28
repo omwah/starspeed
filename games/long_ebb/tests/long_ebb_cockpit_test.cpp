@@ -3950,8 +3950,7 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
     const auto tug = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
     for (const auto& p :
          {probe_places{"lectern", {-1111 * 16, 168 * 16, 73 * 16}, {-809 * 16, 168 * 16, 217 * 16}},
-          probe_places{
-              "anvil", {295 * 16, -3319 * 16, 258 * 16}, {0, -3429 * 16, -184 * 16}},
+          probe_places{"anvil", {295 * 16, -3319 * 16, 258 * 16}, {0, -3429 * 16, -184 * 16}},
           probe_places{
               "shepherd", {-1320 * 16, 219 * 16, 87 * 16}, {-1057 * 16, 219 * 16, 283 * 16}}}) {
         SCOPED_TRACE(p.system);
