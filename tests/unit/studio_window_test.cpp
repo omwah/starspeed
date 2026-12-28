@@ -3987,10 +3987,10 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
         window.click(at->x, at->y);
         settle(window);
         window.save(out / "trade_2_its_picture.png");
-        type_key(window, ImGuiKey_Escape);
+        window.click(1000, 600); // (a click beside the list of pictures closes it)
         settle(window);
         shown.type_new({}, {}, {}, {});
-        shown.add("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", "fuel");
+        shown.add("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", "range_eye");
         settle(window);
         window.save(out / "trade_3_added.png");
         shown.ask_removal();
