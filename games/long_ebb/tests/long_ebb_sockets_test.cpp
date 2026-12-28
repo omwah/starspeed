@@ -63,8 +63,15 @@ TEST(long_ebb_sockets, every_socket_takes_one_kind_of_part_in_the_agreed_places)
         ASSERT_EQ(layout.bays[b].sockets.size(), expected[b].size()) << b;
         for (std::size_t s = 0; s < expected[b].size(); ++s) {
             const auto& takes = layout.bays[b].sockets[s].takes;
-            ASSERT_EQ(takes.size(), 1u) << b << " " << s;
+            ASSERT_FALSE(takes.empty()) << b << " " << s;
             EXPECT_EQ(layout.item_ids[static_cast<std::size_t>(takes[0])], expected[b][s]);
+            // (Only a part added since may go there too, never one of another socket.)
+            for (std::size_t k = 1; k < takes.size(); ++k) {
+                const auto& other = layout.item_ids[static_cast<std::size_t>(takes[k])];
+                EXPECT_TRUE(data.items->at(data.items->find(other)).added_later) << other;
+                for (const auto& bay : expected)
+                    EXPECT_EQ(std::ranges::find(bay, other), bay.end()) << other;
+            }
         }
     }
     EXPECT_EQ(data.items->at(data.items->find("gun_mind")).name, "Gunner");

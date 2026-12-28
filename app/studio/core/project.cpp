@@ -11,6 +11,7 @@
 #include "studio/core/looks.h"
 #include "studio/core/made_files.h"
 #include "studio/core/ownership.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
 #include "studio/core/talk.h"
@@ -151,7 +152,8 @@ bool takes_over(std::string_view after) {
 }
 
 /// Whether the studio may make `change` (see project.h).
-core::result<void> judge(const file_change& change, const std::vector<maker>& makers) {
+core::result<void> judge(const file_change& change, const std::vector<maker>& makers,
+                         const std::string& item_list) {
     const std::string& path = change.path;
     const auto refuse = [&](const std::string& why) {
         return core::fail(core::errc::invalid, "The studio did not change " + path + ", because " +
@@ -161,6 +163,16 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         return refuse("the studio takes no file away");
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
         return refuse("it is not text the studio can read (UTF-8)");
+    if (is_ledger(path)) {
+        if (!change.before || !only_checksums_differ(*change.before, *change.after))
+            return refuse("the studio changes only the checksums in it");
+        return {};
+    }
+    if (!item_list.empty() && path == item_list) {
+        if (!change.before || !only_ids_differ(*change.before, *change.after))
+            return refuse("the studio changes only the lines of the items' ids in it");
+        return {};
+    }
     if (path == trade_page_file) {
         // (Whether the game reads it is judged with the rest of the change.)
         if (!change.before)
@@ -221,8 +233,24 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
                     return refuse("its names of the items must stay a word for each");
             old = now;
         }
+        // (The trading page's lines of the items, where a tool reads them here.)
+        for (const auto& one : makers) {
+            if (!one.trade_page || path != one.trade_page->words_file)
+                continue;
+            json::json_pointer at;
+            for (const auto& key : place_parts(one.trade_page->words_at))
+                at /= key;
+            if (!was->contains(at) || !is->contains(at))
+                continue;
+            const auto& now = is->at(at);
+            if (!now.is_object() ||
+                !std::ranges::all_of(now, [](const json& line) { return line.is_string(); }))
+                return refuse("its lines for the trading page must be a text for each item");
+            was->at(at) = now;
+        }
         if (*was != *is)
-            return refuse("the studio changes only the systems' lines and the items' names in it");
+            return refuse("the studio changes only the systems' lines, the items' names and the "
+                          "trading page's lines in it");
         return {};
     }
     if (talk::is_talk_file(path)) {
@@ -593,8 +621,11 @@ core::result<void> project::stage(step change, const texts_before& made_from) {
     const auto makers = makers_of(*this);
     if (!makers)
         return std::unexpected(makers.error());
+    const auto item_list = item_list_of(*this);
+    if (!item_list)
+        return std::unexpected(item_list.error());
     for (const auto& file : change.changes) {
-        if (auto ok = judge(file, *makers); !ok)
+        if (auto ok = judge(file, *makers, *item_list); !ok)
             return ok;
         if (const auto why = written_by_a_tool(*makers, file.path, file.before.value_or(""),
                                                file.after.value_or("")))

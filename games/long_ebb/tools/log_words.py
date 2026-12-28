@@ -24,7 +24,7 @@ PEOPLES = [2, 3, 4]
 
 def load(path):
     with open(os.path.join(ROOT, path), "rb") as f:
-        return json.loads(f.read().decode("ascii"))
+        return json.loads(f.read().decode("utf-8"))
 
 
 def lua(value, indent=0):
@@ -73,11 +73,11 @@ def main():
     text = build()
     if "--check" in sys.argv[1:]:
         with open(TARGET, "rb") as f:
-            if f.read().decode("ascii") != text:
+            if f.read().decode("utf-8") != text:
                 print("log_words.lua is not what tools/log_words.py writes")
                 return 1
         return 0
-    with open(TARGET, "w", newline="\n") as f:
+    with open(TARGET, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     return 0
 

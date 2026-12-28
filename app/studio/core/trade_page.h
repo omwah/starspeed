@@ -47,6 +47,15 @@ core::result<int> item_called(const held_game& game, const std::string& name);
 /// of letters the page's font has, no wider than the place the page has for them.
 std::optional<std::string> line_fault(const held_game& game, const std::string& words);
 
+/// Why the page cannot show `name` as an item's (nothing: it can): it has one line for it.
+std::optional<std::string> name_width_fault(const held_game& game, const std::string& name);
+
+/// Gives the item's entries the new name `now`, its line too where that starts with the name `was`
+/// and a colon.
+core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
+                                        const held_game& game, int item, const std::string& was,
+                                        const std::string& now);
+
 /// Adds the entries of a new item, the last one, with the picture of the item `picture`.
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,
                                      const std::string& id, const std::string& name,

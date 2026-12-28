@@ -1,7 +1,10 @@
 #include "studio/core/data_edit.h"
 
+#include "core/bytes.h"
+#include "core/sha256.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/pack_lists.h"
 
 #include <algorithm>
 #include <cctype>
@@ -155,6 +158,46 @@ core::result<void> data_edit::remove(const std::string& file, const std::string&
     return {};
 }
 
+void data_edit::put(const std::string& file, std::string text, const std::string& at, json was,
+                    json now) {
+    texts_[file] = std::move(text);
+    note(file, at, std::move(was), std::move(now));
+}
+
+core::result<void> data_edit::bring_ledgers_up_to_date() {
+    const auto sum = [](const std::string& text) {
+        return core::sha256_hex(
+            core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+    };
+    const auto changed = texts_;
+    for (const auto& ledger : on_.pack.files()) {
+        if (!is_ledger(ledger))
+            continue;
+        const auto held = text(ledger);
+        if (!held)
+            return std::unexpected(held.error());
+        std::string made = *held;
+        for (const auto& [file, now] : changed) {
+            const auto read = read_.find(file);
+            const auto listed = checksum_in(made, file);
+            if (!listed || (read != read_.end() && read->second == now))
+                continue;
+            // (One that was not the file's before the change either is for a person to look at.)
+            if (read == read_.end() || *listed != sum(read->second)) {
+                say(ledger + " has a checksum of " + file +
+                    " that was wrong before this change too, so it was left as it is. Bring it up "
+                    "to date by hand.");
+                continue;
+            }
+            made = with_checksum(std::move(made), file, sum(now));
+            say("The checksum of " + file + " in " + ledger + " was brought up to date.");
+        }
+        if (made != *held)
+            texts_[ledger] = std::move(made);
+    }
+    return {};
+}
+
 void data_edit::say(const std::string& sentence) {
     if (std::ranges::find(says_, sentence) == says_.end())
         says_.push_back(sentence);
@@ -247,6 +290,8 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     const auto makers = makers_of(on_.pack);
     if (!makers)
         return std::unexpected(makers.error());
+    if (const auto ok = bring_ledgers_up_to_date(); !ok)
+        return std::unexpected(ok.error());
     for (const auto& [file, now] : texts_) {
         // (A file the change makes held nothing.)
         const auto read = read_.find(file);
@@ -292,15 +337,9 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     }
     if (!run.empty()) {
         out["run_again"] = run;
-        say("Files made from what changed are now out of date. Run the tools listed "
+        say("Files made from what changed may now be out of date. Run the tools listed "
             "with this answer again, in the pack's folder.");
     }
-    // (A pack may keep a list of its files with a checksum of each.)
-    if (const auto ledger = on_.pack.read("ASSETS.toml"); ledger && *ledger)
-        for (const auto& [file, now] : texts_)
-            if ((*ledger)->find("\"" + file + "\"") != std::string::npos)
-                say("ASSETS.toml keeps a checksum of " + file +
-                    ", which must be brought up to date.");
     out["says"] = says_;
     if (!after->host->notices().empty())
         out["notices"] = after->host->notices();

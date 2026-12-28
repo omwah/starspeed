@@ -69,9 +69,17 @@ core::result<std::vector<maker>> makers_of(const project& pack) {
     const auto doc = parse_json(**text);
     if (!doc)
         return wrong("it " + doc.error().message + ".");
-    if (!doc->is_object() || doc->size() != 1 || !doc->contains("tools") ||
-        !doc->at("tools").is_array())
-        return wrong("it must be an object with one key, \"tools\", whose value is a list.");
+    if (!doc->is_object() || !doc->contains("tools") || !doc->at("tools").is_array() ||
+        doc->size() != (doc->contains("item_list") ? 2u : 1u))
+        return wrong("it must be an object with the key \"tools\", whose value is a list, and it "
+                     "may have the key \"item_list\".");
+    if (doc->contains("item_list")) {
+        const auto& list = doc->at("item_list");
+        if (!list.is_string() || !list.get<std::string>().ends_with(".lua"))
+            return wrong(
+                "\"item_list\" must name the script that lists the items' ids, for example "
+                "\"items.lua\".");
+    }
     std::vector<maker> out;
     for (const auto& one : doc->at("tools")) {
         if (!one.is_object() || !one.contains("run") || !one.at("run").is_string() ||

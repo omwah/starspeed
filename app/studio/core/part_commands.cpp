@@ -172,7 +172,10 @@ result change_sockets(studio_session& on, const std::string& command, const json
     // (Such an encounter could not be played any more.)
     std::vector<std::string> fitted_by;
     for (const auto& one : encounters_fitting(game, id))
-        if (one.bay == name && !wanted.contains(one.socket))
+        // (One that never took the part does not lose it here: the encounter is wrong already.)
+        if (one.bay == name && !wanted.contains(one.socket) && one.socket < count &&
+            std::ranges::find(bay->sockets[one.socket].takes, id) !=
+                bay->sockets[one.socket].takes.end())
             fitted_by.push_back(one.encounter + " (socket " + std::to_string(one.socket + 1) + ")");
     if (!fitted_by.empty())
         return refuse(std::string("These encounters fit the player's ship with ") + id +

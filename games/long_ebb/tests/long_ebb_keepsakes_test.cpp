@@ -259,10 +259,15 @@ void expect_rack(const content::image& shown, const std::map<std::string, conten
     }
 }
 
+/// Every item but the last parts, added since without a picture of a spare: the room has no column
+/// for them and does not show them.
 std::vector<std::string> all_items() {
     std::vector<std::string> out;
+    std::size_t parts = 0;
+    const auto columns = room_record().at("columns").size();
     for (const auto& item : json_of("rules/items.json").at("items"))
-        out.push_back(item.at("id").get<std::string>());
+        if (item.at("kind") != "fitted" || parts++ < columns || !item.value("added_later", false))
+            out.push_back(item.at("id").get<std::string>());
     return out;
 }
 

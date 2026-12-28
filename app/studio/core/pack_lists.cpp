@@ -1,0 +1,178 @@
+#include "studio/core/pack_lists.h"
+
+#include "studio/core/json_edit.h"
+#include "studio/core/made_files.h"
+
+#include <algorithm>
+#include <nlohmann/json.hpp>
+
+namespace starspeed::studio {
+
+namespace {
+
+constexpr std::size_t checksum_size = 64;
+
+struct span {
+    std::size_t at = 0, size = 0;
+};
+
+/// The lines of `text`, each with its end.
+std::vector<span> lines_in(std::string_view text) {
+    std::vector<span> out;
+    for (std::size_t at = 0; at < text.size();) {
+        const auto end = text.find('\n', at);
+        const auto next = end == std::string_view::npos ? text.size() : end + 1;
+        out.push_back({at, next - at});
+        at = next;
+    }
+    return out;
+}
+
+/// What the line `key = "value"` has between its quotes, as a place in `text`; none for another.
+std::optional<span> value_of(std::string_view text, const span& line, std::string_view key) {
+    const auto words = text.substr(line.at, line.size);
+    const auto blank = [&](std::size_t from) {
+        return std::min(words.find_first_not_of(" \t", from), words.size());
+    };
+    auto at = blank(0);
+    if (!words.substr(at).starts_with(key))
+        return std::nullopt;
+    at = blank(at + key.size());
+    if (at == words.size() || words[at] != '=')
+        return std::nullopt;
+    at = blank(at + 1);
+    if (at == words.size() || words[at] != '"')
+        return std::nullopt;
+    const auto end = words.find('"', at + 1);
+    if (end == std::string_view::npos)
+        return std::nullopt;
+    return span{line.at + at + 1, end - at - 1};
+}
+
+/// Where the checksum of `file` is.
+std::optional<span> checksum_place(std::string_view text, std::string_view file) {
+    bool entry = false;
+    std::optional<span> found;
+    bool named = false;
+    for (const auto& line : lines_in(text)) {
+        if (text.substr(line.at, line.size).starts_with("[")) {
+            if (named && found)
+                return found;
+            entry = text.substr(line.at, line.size).starts_with("[[file]]");
+            named = false;
+            found.reset();
+        }
+        if (!entry)
+            continue;
+        if (const auto path = value_of(text, line, "path"))
+            named = text.substr(path->at, path->size) == file;
+        if (const auto sum = value_of(text, line, "sha256"); sum && sum->size == checksum_size)
+            found = sum;
+    }
+    return named ? found : std::nullopt;
+}
+
+/// The id a line of the script lists: only a text in quotes, with a comma or none.
+std::optional<std::string> id_of(std::string_view line) {
+    const auto from = line.find_first_not_of(" \t");
+    if (from == std::string_view::npos || line[from] != '"')
+        return std::nullopt;
+    const auto to = line.find('"', from + 1);
+    if (to == std::string_view::npos || to == from + 1)
+        return std::nullopt;
+    const auto rest = line.substr(to + 1);
+    if (rest.find_first_not_of(", \t\r\n") != std::string_view::npos ||
+        std::ranges::count(rest, ',') > 1)
+        return std::nullopt;
+    return std::string(line.substr(from + 1, to - from - 1));
+}
+
+} // namespace
+
+bool is_ledger(std::string_view path) {
+    constexpr std::string_view folder = "ledger/";
+    return path == "ASSETS.toml" || (path.starts_with(folder) && path.ends_with(".toml") &&
+                                     path.find('/', folder.size()) == std::string_view::npos);
+}
+
+std::optional<std::string> checksum_in(std::string_view text, std::string_view file) {
+    const auto at = checksum_place(text, file);
+    return at ? std::optional(std::string(text.substr(at->at, at->size))) : std::nullopt;
+}
+
+std::string with_checksum(std::string text, std::string_view file, std::string_view checksum) {
+    if (const auto at = checksum_place(text, file))
+        text.replace(at->at, at->size, checksum);
+    return text;
+}
+
+bool only_checksums_differ(std::string_view before, std::string_view after) {
+    const auto bare = [](std::string_view text) {
+        std::string out(text);
+        for (const auto& line : lines_in(text))
+            if (const auto sum = value_of(text, line, "sha256"); sum && sum->size == checksum_size)
+                std::fill_n(out.begin() + static_cast<std::ptrdiff_t>(sum->at), sum->size, '0');
+        return out;
+    };
+    return bare(before) == bare(after);
+}
+
+core::result<std::string> item_list_of(const project& pack) {
+    // (Whether the file is written as it must be is told by the list of tools.)
+    if (const auto makers = makers_of(pack); !makers)
+        return std::unexpected(makers.error());
+    const auto text = pack.read(std::string(made_files_path));
+    if (!text || !*text)
+        return std::string();
+    const auto named = json_at(**text, "item_list");
+    return named && named->is_string() ? named->get<std::string>() : std::string();
+}
+
+std::vector<std::string> ids_listed(std::string_view text) {
+    std::vector<std::string> out;
+    for (const auto& line : lines_in(text))
+        if (auto id = id_of(text.substr(line.at, line.size)))
+            out.push_back(std::move(*id));
+    return out;
+}
+
+std::string with_id(std::string_view text, const std::string& id) {
+    std::string out(text);
+    const auto lines = lines_in(text);
+    for (auto line = lines.rbegin(); line != lines.rend(); ++line) {
+        const auto words = text.substr(line->at, line->size);
+        if (!id_of(words))
+            continue;
+        const auto quote = words.find('"'), end = words.find('"', quote + 1) + 1;
+        const bool comma = words.find(',', end) != std::string_view::npos;
+        // (The new line is as the one before it, whose text may need a comma after it now.)
+        const std::string made =
+            std::string(words.substr(0, quote)) + "\"" + id + "\"" + std::string(words.substr(end));
+        out.insert(line->at + line->size, made);
+        if (!comma)
+            out.insert(line->at + end, ",");
+        break;
+    }
+    return out;
+}
+
+std::string without_id(std::string_view text, const std::string& id) {
+    std::string out;
+    for (const auto& line : lines_in(text))
+        if (const auto words = text.substr(line.at, line.size); id_of(words) != id)
+            out += words;
+    return out;
+}
+
+bool only_ids_differ(std::string_view before, std::string_view after) {
+    const auto bare = [](std::string_view text) {
+        std::string out;
+        for (const auto& line : lines_in(text))
+            if (const auto words = text.substr(line.at, line.size); !id_of(words))
+                out += words;
+        return out;
+    };
+    return bare(before) == bare(after);
+}
+
+} // namespace starspeed::studio

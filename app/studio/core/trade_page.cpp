@@ -21,6 +21,25 @@ std::string at_item(const std::string& place, const std::string& id) {
     return (place.empty() ? "" : place + "/") + place_part(id);
 }
 
+/// How many letters of `words` fit where the pack's trade page says a line about an item; nothing
+/// where all of them do, or the pack has no such page.
+std::optional<std::size_t> letters_that_fit(const held_game& game, const std::string& words) {
+    const auto& page = game.content->trading().page;
+    if (!page)
+        return std::nullopt;
+    const auto& layout = page->page.layout;
+    const auto fonts = game.content->fonts(layout.label_font.name);
+    if (!fonts || layout.label_font.index < 0 ||
+        static_cast<std::size_t>(layout.label_font.index) >= fonts->size())
+        return std::nullopt;
+    const auto& font = (*fonts)[static_cast<std::size_t>(layout.label_font.index)];
+    const int wide = render::raster::text_width(font, words),
+              room = layout.caption.width - 2 * render::raster::text_width(font, "M");
+    if (wide <= room)
+        return std::nullopt;
+    return words.size() * static_cast<std::size_t>(room) / static_cast<std::size_t>(wide);
+}
+
 } // namespace
 
 core::result<trade_page> trade_page_of(const project& pack, const held_game& game) {
@@ -118,22 +137,45 @@ std::optional<std::string> line_fault(const held_game& game, const std::string& 
         return "The words of the trade page must be one line of English letters, digits and "
                "signs, without spaces at its ends." +
                example;
-    const auto& page = game.content->trading().page;
-    if (!page)
+    const auto fit = letters_that_fit(game, words);
+    if (!fit)
         return std::nullopt;
-    const auto& layout = page->page.layout;
-    const auto fonts = game.content->fonts(layout.label_font.name);
-    if (!fonts || layout.label_font.index < 0 ||
-        static_cast<std::size_t>(layout.label_font.index) >= fonts->size())
-        return std::nullopt;
-    const auto& font = (*fonts)[static_cast<std::size_t>(layout.label_font.index)];
-    const int wide = render::raster::text_width(font, words), room = layout.caption.width;
-    if (wide <= room)
-        return std::nullopt;
-    const auto fit = words.size() * static_cast<std::size_t>(room) / static_cast<std::size_t>(wide);
     return "The words are too long for the trade page, which shows them on one line: about " +
-           std::to_string(fit) + " letters fit, and these are " + std::to_string(words.size()) +
+           std::to_string(*fit) + " letters fit, and these are " + std::to_string(words.size()) +
            ". Give shorter words." + example;
+}
+
+std::optional<std::string> name_width_fault(const held_game& game, const std::string& name) {
+    const auto fit = letters_that_fit(game, name);
+    if (!fit)
+        return std::nullopt;
+    return "The name is too long for the trade page, which has one line for it: about " +
+           std::to_string(*fit) +
+           " letters of it fit. Give a shorter name, for example "
+           "name=\"Deep eye\".";
+}
+
+core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
+                                        const held_game& game, int item, const std::string& was,
+                                        const std::string& now) {
+    const auto place = std::to_string(item);
+    auto ok = edit.set(trade_page_file, "words/items/" + place, now);
+    if (!ok || !page.has_lines || was.empty())
+        return ok;
+    const auto held = edit.value(trade_page_file, "words/about/" + place);
+    if (!held.is_string() || !held.get<std::string>().starts_with(was + ":"))
+        return ok;
+    const auto line = now + held.get<std::string>().substr(was.size());
+    // (One that would not fit is left, and is among the words that still say the old name.)
+    if (line_fault(game, line))
+        return ok;
+    if (!page.tool.empty()) {
+        const auto source = at_item(page.reads.words_at, game.data().items->at(item).id);
+        if (edit.value(page.reads.words_file, source) != held)
+            return ok;
+        ok = edit.set(page.reads.words_file, source, line);
+    }
+    return ok ? edit.set(trade_page_file, "words/about/" + place, line) : ok;
 }
 
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,

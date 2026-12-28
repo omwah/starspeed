@@ -1,0 +1,42 @@
+#pragma once
+// The lists a pack keeps of its own files and items beside its data, which a change of the data has
+// to keep true: the ledgers, with a checksum of each file, and a script's list of the items' ids.
+
+#include "core/error.h"
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::studio {
+
+class project;
+
+/// Whether `path` is a ledger: `ASSETS.toml`, or a .toml file in the pack's folder `ledger/`.
+bool is_ledger(std::string_view path);
+
+/// The checksum that the ledger `text` has of `file`; none where it does not list the file.
+std::optional<std::string> checksum_in(std::string_view text, std::string_view file);
+
+/// The ledger `text` with `checksum` as that of `file`, which it lists.
+std::string with_checksum(std::string text, std::string_view file, std::string_view checksum);
+
+/// Whether two texts of a ledger differ only in checksums.
+bool only_checksums_differ(std::string_view before, std::string_view after);
+
+/// The script that lists the ids of the items in their order, one to a line in quotes, as the pack
+/// says under `item_list` in `tools/made_files.json`; empty where it names none.
+core::result<std::string> item_list_of(const project& pack);
+
+/// The ids that the script lists, in its order.
+std::vector<std::string> ids_listed(std::string_view text);
+
+/// The script with `id` after the last one it lists, and without the line of `id`.
+std::string with_id(std::string_view text, const std::string& id);
+std::string without_id(std::string_view text, const std::string& id);
+
+/// Whether two texts of the script differ only in the lines of ids.
+bool only_ids_differ(std::string_view before, std::string_view after);
+
+} // namespace starspeed::studio

@@ -389,11 +389,15 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
   and the names reach games already begun too.
 - A socket must take at least one part. Where a socket no longer takes what a new game's ship had in it, it is left empty.
   A socket that an encounter fits the part in keeps it: change the player's parts in the encounter first.
-- A new part's id is made from its name. It is never a word that `rules/ship.json` or `rules/items.json` has already, such
-  as a bay's name or an id that an item had formerly: a part called Drive gets the id `drive_2` where a bay is `drive`.
+- A new part's id is made from its name. It is never a word that a file or a script of the pack has already, such as a
+  bay's name or an id that an item had formerly, nor a common one such as `trade`: a part called Drive gets the id
+  `drive_2` where a bay is `drive`.
 - A new part does what the game's rules make of it. The program's own rules count the working parts of a bay, whatever they
   are. Rules that count a part by its id do not know a new one.
-- `part.rename` leaves the id, by which files and scripts find the part. It lists the words that still say the old name.
+- `part.rename` leaves the id, by which files and scripts find the part. It changes the name on the trade page too, also
+  where the page's line about the part starts with it, and lists the words that still say the old name.
+- The game's fonts have English letters only. A name with others is taken, and the answer says that the player does not
+  see them.
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.
@@ -502,6 +506,15 @@ A pack whose own tools write some of its files says so in `tools/made_files.json
 `writes` are the files the tool writes, which the studio only reads (`*` stands for any part of a name, and
 `#lights` is only that key of the file). `reads` are the files it makes them from: after a change to one of them the
 answer names the tool to run again. The file is not needed, and the game does not read it.
+
+A pack whose script lists the ids of all its items, one to a line in quotes, names that script beside `tools`:
+`"item_list": "items.lua"`. Adding or removing a part then changes that list too.
+
+### Checksums of files
+
+A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change
+to the pack's data brings the checksums of the changed files up to date there, and the answer says so. One that was wrong
+before the change is left as it is, and the answer names it. Changes to rooms, conversations and sounds do not do this.
 
 A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
 

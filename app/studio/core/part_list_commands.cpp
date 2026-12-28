@@ -5,6 +5,7 @@
 #include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/part_facts.h"
 #include "studio/core/resources.h"
 #include "studio/core/trade_page.h"
@@ -85,10 +86,29 @@ void words_in(const json& doc, std::set<std::string>& to) {
     }
 }
 
+/// The words of a script: its names, and those in its texts.
+void words_in_script(std::string_view text, std::set<std::string>& to) {
+    const auto of_a_word = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '_';
+    };
+    for (std::size_t at = 0; at < text.size();) {
+        const auto from = at;
+        while (at < text.size() && of_a_word(text[at]))
+            ++at;
+        if (at == from)
+            ++at;
+        else
+            to.insert(std::string(text.substr(from, at - from)));
+    }
+}
+
 /// `name` as an id may be: small letters, digits and `_`, and a letter first. It is none of the
-/// words that the lists of items and the ship's file have already: a bay's name or `hull` would be
-/// told apart from the part by its place alone, and a former id of an item stays that item's.
-std::string plain_id(const held_game& game, const std::string& name) {
+/// words that the pack's files have already as a key, a whole text or a word of a script: a bay's
+/// name or `trade` would be told apart from the part by its place alone, and a former id of an item
+/// stays that item's.
+core::result<std::string> plain_id(const project& pack, const held_game& game,
+                                   const std::string& name) {
     std::string made;
     for (const char c : in_small_letters(name))
         if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9' && !made.empty()))
@@ -115,9 +135,30 @@ std::string plain_id(const held_game& game, const std::string& name) {
                                 "spares",       "stores",      "takes",
                                 "turn",         "turret",      "volley",
                                 "weapon_jam",   "without"};
-    for (const char* const file : {items_file, ship_rules_file})
-        if (const auto text = game.texts->find(file); text != game.texts->end())
-            words_in(json::parse(text->second, nullptr, false), taken);
+    // (Words that a pack's files and scripts may come to have.)
+    taken.insert({"about",    "actions",  "and",     "break",    "buys",    "content", "count",
+                  "deal",     "do",       "else",    "end",      "false",   "fight",   "fights",
+                  "for",      "function", "game",    "have",     "hold",    "id",      "if",
+                  "in",       "item",     "items",   "kind",     "layouts", "line",    "lines",
+                  "local",    "log",      "map",     "names",    "nil",     "not",     "offer",
+                  "or",       "parts",    "picture", "pictures", "player",  "price",   "prices",
+                  "refusals", "request",  "return",  "rules",    "sells",   "ship",    "species",
+                  "story",    "system",   "systems", "take",     "talk",    "text",    "then",
+                  "title",    "trade",    "true",    "until",    "value",   "values",  "when",
+                  "while",    "word",     "words"});
+    for (const auto& file : pack.files()) {
+        if (!is_read(file))
+            continue;
+        const auto text = pack.read(file);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            continue;
+        if (file.ends_with(".lua"))
+            words_in_script(**text, taken);
+        else
+            words_in(json::parse(**text, nullptr, false), taken);
+    }
     for (int n = 1;; ++n) {
         const auto id = n == 1 ? made : made + "_" + std::to_string(n);
         if (game.data().items->find(id) < 0 && !taken.contains(id))
@@ -243,6 +284,9 @@ core::result<mentions_of_part> look(const project& pack, const held_game& game, 
     const auto& id = part_id(game, item);
     const auto& name = game.data().items->at(item).name;
     const bool common = id.find('_') == std::string::npos;
+    const auto item_list = item_list_of(pack);
+    if (!item_list)
+        return std::unexpected(item_list.error());
     mentions_of_part out;
     for (const auto& file : pack.files()) {
         if (!is_read(file))
@@ -269,7 +313,8 @@ core::result<mentions_of_part> look(const project& pack, const held_game& game, 
         for (const auto& one : values) {
             if (one.number)
                 continue;
-            const bool own = !script && goes_with_it(file, one, game, item, *page);
+            const bool own = script ? file == *item_list && one.text == id
+                                    : goes_with_it(file, one, game, item, *page);
             // (Another item that has this one's picture keeps it when this one goes.)
             if (!own && !page->tool.empty() && file == page->reads.pictures_file)
                 continue;
@@ -414,6 +459,14 @@ result mentions(studio_session& on, const std::string&, const json& args) {
     return out;
 }
 
+/// Tells where the game cannot draw the name as it is written.
+void say_of_other_letters(data_edit& edit, const std::string& name) {
+    if (std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) >= 0x80; }))
+        edit.say("The game's fonts have English letters only, so the player does not see the other "
+                 "letters of " +
+                 name + ". Use English letters in the name.");
+}
+
 result rename(studio_session& on, const std::string& command, const json& args) {
     const auto what = read_part(on, args);
     if (!what)
@@ -423,11 +476,20 @@ result rename(studio_session& on, const std::string& command, const json& args) 
     const auto name = args["name"].get<std::string>();
     if (const auto fault = name_fault(game, name, item))
         return refuse(*fault);
+    const auto page = trade_page_of(on.pack, game);
+    if (!page)
+        return std::unexpected(page.error());
+    // (Where the studio does not know what a tool makes the page from, its words are listed.)
+    const bool on_page = page->there && page->why_not.empty();
+    if (on_page && name != was.name)
+        if (const auto fault = name_width_fault(game, name))
+            return refuse(*fault);
     const auto found = look(on.pack, game, item);
     if (!found)
         return std::unexpected(found.error());
     data_edit edit(on);
     json still = json::array();
+    const auto line_at = "words/about/" + std::to_string(item);
     if (name != was.name) {
         if (const auto ok = edit.set(items_file, "items/" + std::to_string(item) + "/name", name);
             !ok)
@@ -446,15 +508,28 @@ result rename(studio_session& on, const std::string& command, const json& args) 
         if (has_second)
             if (const auto ok = edit.set(shown_words_file, second, name); !ok)
                 return std::unexpected(ok.error());
-        // (What the trade page says of the part goes with it, and keeps the old name.)
+        const json line = on_page ? edit.value(trade_page_file, line_at) : json();
+        if (on_page)
+            if (const auto ok = rename_on_trade_page(edit, *page, game, item, was.name, name); !ok)
+                return std::unexpected(ok.error());
+        const bool new_line = on_page && edit.value(trade_page_file, line_at) != line;
+        say_of_other_letters(edit, name);
         auto words = found->prose;
         words.insert(words.end(), found->made.begin(), found->made.end());
         std::ranges::copy_if(found->own, std::back_inserter(words), [](const mention& one) {
             return one.file == trade_page_file || one.file.starts_with("words/");
         });
+        const auto changed_too = [&](const json& row) {
+            if (row["file"] == trade_page_file)
+                return on_page && (row["text"] == was.name || new_line);
+            if (row["file"] == shown_words_file && has_second && row["text"] == was.name)
+                return true;
+            return new_line && row["file"] == page->reads.words_file &&
+                   row["text"] == shortened(line.get<std::string>());
+        };
         for (const auto& row : told(words))
             if (!was.name.empty() && has_word(row["text"].get<std::string>(), was.name) &&
-                !(has_second && row["file"] == shown_words_file && row["text"] == was.name))
+                !changed_too(row))
                 still.push_back(row);
     }
     auto out = edit.finish(command, args, game, [&](data_edit& to, const held_game&) {
@@ -513,6 +588,31 @@ std::vector<std::pair<std::string, json>> prices_by_id(const data_edit& edit, co
     return out;
 }
 
+/// Puts `id` in the script that lists the items' ids, or takes it out, where the pack has one.
+core::result<void> change_item_list(data_edit& edit, const project& pack, const std::string& id,
+                                    bool put_in) {
+    const auto file = item_list_of(pack);
+    if (!file)
+        return std::unexpected(file.error());
+    if (file->empty())
+        return {};
+    const auto held = edit.text(*file);
+    if (!held)
+        return std::unexpected(held.error());
+    const auto ids = ids_listed(*held);
+    if (ids.empty())
+        return core::fail(core::errc::invalid,
+                          "The studio did not make the change, because " +
+                              std::string(made_files_path) + " says that " + *file +
+                              " lists the items' ids, and that file has no line with only an id, "
+                              "for example \"range_eye\",. Nothing was written.");
+    if ((std::ranges::find(ids, id) != ids.end()) == put_in)
+        return {};
+    edit.put(*file, put_in ? with_id(*held, id) : without_id(*held, id), "",
+             put_in ? json() : json(id), put_in ? json(id) : json());
+    return {};
+}
+
 result add(studio_session& on, const std::string& command, const json& args) {
     const auto game = read_pack_with_parts(on);
     if (!game)
@@ -569,7 +669,13 @@ result add(studio_session& on, const std::string& command, const json& args) {
         return refuse("The pack's trade page shows a picture of each item, so say whose picture "
                       "this one has, by that item's id or name. For example: picture=" +
                       items.at(0).id + ".");
-    const auto id = plain_id(*game, name);
+    if (page->there)
+        if (const auto fault = name_width_fault(*game, name))
+            return refuse(*fault);
+    const auto made_id = plain_id(on.pack, *game, name);
+    if (!made_id)
+        return std::unexpected(made_id.error());
+    const auto& id = *made_id;
     const int first = like ? *like : parts_of(*game).empty() ? 0 : parts_of(*game).front();
     const auto family = items.at(first).family;
     if (const auto ok = edit.append(items_file, "items",
@@ -590,7 +696,14 @@ result add(studio_session& on, const std::string& command, const json& args) {
         if (!page->tool.empty())
             edit.say("The tool that writes the trade page reads these too, so they stay when it "
                      "is run again.");
+        if (page->has_lines && !words.starts_with(name))
+            edit.say("The trade page shows no other name for the part than these words do, so "
+                     "they had better start with it, for example \"" +
+                     name + ": \".");
     }
+    if (const auto ok = change_item_list(edit, on.pack, id, true); !ok)
+        return std::unexpected(ok.error());
+    say_of_other_letters(edit, name);
     // (What goes by the items' order gets one more.)
     for (const char* const file : price_files)
         for (const auto& at : price_lists(edit, file, items.size()))
@@ -711,6 +824,8 @@ result remove(studio_session& on, const std::string& command, const json& args) 
     }
     if (ok)
         ok = edit.remove(items_file, "items/" + place);
+    if (ok)
+        ok = change_item_list(edit, on.pack, id, false);
     if (!ok)
         return std::unexpected(ok.error());
     if (static_cast<std::size_t>(item) + 1 < count)

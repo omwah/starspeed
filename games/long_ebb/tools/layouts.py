@@ -30,7 +30,7 @@ import places  # noqa: E402
 PALETTE = json.load(open(os.path.join(HERE, "palette.json"))) if os.path.exists(
     os.path.join(HERE, "palette.json")) else None
 CUTS = json.load(open(os.path.join(ROOT, "pictures", "sheets.cuts.json")))
-ITEMS = json.load(open(os.path.join(ROOT, "rules", "items.json")))["items"]
+ITEMS = json.load(open(os.path.join(ROOT, "rules", "items.json"), encoding="utf-8"))["items"]
 SHIP = json.load(open(os.path.join(ROOT, "rules", "ship.json")))
 # The items that have another item's picture on the trade page, by their ids.
 TRADE_PICTURES = json.load(open(os.path.join(HERE, "trade_pictures.json"), encoding="utf-8"))
@@ -111,7 +111,7 @@ def trade():
     frame = [vb[0], vb[1], vb[0] + vb[2] - 1, vb[1] + vb[3] - 1]
     title = t["title"]
     caption = t["caption"]
-    with open(os.path.join(ROOT, "words", "screens.json")) as f:
+    with open(os.path.join(ROOT, "words", "screens.json"), encoding="utf-8") as f:
         trade_about = json.load(f)["trade"]["about"]
     record = {
         "space": [1920, 1080],
@@ -273,7 +273,7 @@ def engine_room():
     for item in ITEMS:
         if item["kind"] == "fitted":
             singular[item["id"]] = item["name"]
-    screen_words = json.load(open(os.path.join(ROOT, "words", "screens.json")))["names"]
+    screen_words = json.load(open(os.path.join(ROOT, "words", "screens.json"), encoding="utf-8"))["names"]
     plural, about = screen_words["items"], screen_words["about"]
     columns, rack_cells = [], []
     spare_names = [n for n in order_a if n.startswith("spare.")]
@@ -982,24 +982,25 @@ def main():
     for name, record in (("trade", trade()), ("engine_room", engine_room()), ("system_view", system_view()), ("talk", talk()),
                          ("cockpit", cockpit()), ("chart", chart()),
                          ("ending", ending())):
-        text = json.dumps(record, indent=1) + "\n"
+        # (Letters are written as they are, as starspeed-studio writes them.)
+        text = json.dumps(record, indent=1, ensure_ascii=False) + "\n"
         path = os.path.join(ROOT, "layouts", name + ".json")
         if check:
-            if not os.path.exists(path) or open(path).read() != text:
+            if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
                 print("layouts/%s.json differs from what layouts.py writes" % name)
                 bad = True
         else:
-            open(path, "w").write(text)
+            open(path, "w", encoding="utf-8").write(text)
     # (The record of places.COCKPIT_NEXT under its own name, whichever set is live: see places.py. It is a tools
     # file that the tests of the dials read.)
     text = json.dumps(cockpit("next"), indent=1) + "\n"
     path = os.path.join(HERE, "cockpit_next.json")
     if check:
-        if not os.path.exists(path) or open(path).read() != text:
+        if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
             print("tools/cockpit_next.json differs from what layouts.py writes")
             bad = True
     else:
-        open(path, "w").write(text)
+        open(path, "w", encoding="utf-8").write(text)
     # (The cockpit's content names the places of the lights the layout paints.)
     path = os.path.join(ROOT, "content", "cockpit.json")
     content = json.load(open(path))

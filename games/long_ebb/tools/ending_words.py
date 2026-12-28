@@ -32,7 +32,7 @@ WRONGS = ["showed_chart", "oath_broken", "fought_orrow", "fought_sesh", "stolen_
 
 def build():
     with open(os.path.join(ROOT, "words", "screens.json"), "rb") as f:
-        endings = json.loads(f.read().decode("ascii"))["endings"]
+        endings = json.loads(f.read().decode("utf-8"))["endings"]
     fair, cast, winter = endings["fair_wind"], endings["cast_off"], endings["wintering"]
     out = [endings["prompt"], fair["title"]] + fair["page"]
     for who in PEOPLES:

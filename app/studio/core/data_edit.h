@@ -38,6 +38,11 @@ public:
     /// Takes away what is at `at`, and with `emptied` the objects that hold nothing more by it.
     core::result<void> remove(const std::string& file, const std::string& at, bool emptied = false);
 
+    /// Puts `text` in place of what the file holds, where it is no JSON: the answer tells that
+    /// `now` is at the place `at`, where `was` was.
+    void put(const std::string& file, std::string text, const std::string& at,
+             nlohmann::ordered_json was, nlohmann::ordered_json now);
+
     /// Adds a sentence to the answer (once).
     void say(const std::string& sentence);
 
@@ -64,6 +69,8 @@ private:
     void note(const std::string& file, const std::string& at, nlohmann::ordered_json was,
               nlohmann::ordered_json now);
     void say_who_gets_it(const held_game& before);
+    /// Brings the checksums that the pack's ledgers have of the changed files up to date.
+    core::result<void> bring_ledgers_up_to_date();
 };
 
 /// What would keep saved games from loading, where `message` is the refusal of a change because of

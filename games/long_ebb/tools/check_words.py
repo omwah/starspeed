@@ -569,8 +569,14 @@ def check_screens(screens, small, faces):
         fits("log.grievance", screens["log"]["grievance"] % ("Vellid", band["words"]), PAGE_WIDTH)
     for path, text in strings(screens["trade"], "trade"):
         fits(path, text, PAGE_WIDTH)
-    if len(screens["names"]["items"]) != 23:
-        bad(where, "the game has 23 items")
+    # (A part added since may have no words of its own here yet.)
+    items = read("rules/items.json")["items"]
+    named = screens["names"]["items"]
+    for item in items:
+        if item["id"] not in named and not (item["kind"] == "fitted" and item.get("added_later")):
+            bad(where, "names.items has no words for " + item["id"])
+    for name in sorted(set(named) - {item["id"] for item in items}):
+        bad(where, "names.items has %s, which is no item of rules/items.json" % name)
     # (Both lists go by the systems' numbers. A system added since may have no words of its own yet;
     # one taken out of new games keeps its number and its words.)
     systems = len(read("clusters/1.json")["systems"])
@@ -610,7 +616,7 @@ def check_screens(screens, small, faces):
 
 def main():
     screens = read("words/screens.json")
-    items = set(screens["names"]["items"])
+    items = {item["id"] for item in read("rules/items.json")["items"]}
     tables = set(screens["trade"]["talk_tables"])
     body_small, body_large = Font("body", 0), Font("body", 1)
     faces = [Font("talk", k) for k in range(4)]

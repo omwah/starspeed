@@ -122,13 +122,14 @@ TEST(long_ebb_rules, the_items_numbers_and_ship_are_the_games_own) {
     const auto& data = game.run.host->data();
     EXPECT_TRUE(data.program.own_rules);
     // Twenty-three items: nine parts, seven stores, the fuel and four goods, in the order of the
-    // pictures' sheet, and the two minds after them; one table, one family, no money.
-    ASSERT_EQ(data.items->size(), 23u);
+    // pictures' sheet, and the two minds after them; one table, one family, no money. (Parts added
+    // since come after these, whose numbers saved games and scripts hold.)
     const std::vector<std::string> ids{
         "spin_coil",  "thrust_bell",  "lance_emitter", "lance_lens", "fore_screen", "aft_screen",
         "cell_stack", "star_compass", "range_eye",     "gnat",       "hornet",      "maul",
         "scoop_pod",  "hail_buoy",    "plating",       "seed_case",  "fuel",        "tide_chart",
         "keel_weld",  "wake_line",    "ballast_ice",   "gun_mind",   "wing_mind"};
+    ASSERT_GE(data.items->size(), ids.size());
     for (std::size_t i = 0; i < ids.size(); ++i)
         EXPECT_EQ(data.items->at(static_cast<int>(i)).id, ids[i]) << i;
     EXPECT_TRUE(data.items->is_tank(data.items->find("fuel")));
@@ -244,7 +245,8 @@ TEST(long_ebb_rules,
     started_game game("starspeed_long_ebb_rules_legs");
     ASSERT_TRUE(game.begin());
     auto& travel = game.service<games::hooks::travel_rules>();
-    // The legs are the cluster's number (`leg_length` of `encounters.json`), cut equally by the program.
+    // The legs are the cluster's number (`leg_length` of `encounters.json`), cut equally by the
+    // program.
     const auto& data = game.run.host->data();
     ASSERT_NE(data.encounters_of(1), nullptr);
     EXPECT_EQ(data.encounters_of(1)->leg_length, 60);
@@ -312,7 +314,8 @@ TEST(long_ebb_rules,
     auto& travel = game.service<games::hooks::travel_rules>();
     auto view = game.view();
     auto& vars = view.vars();
-    // The rule is the entry's in `species.json`, read by the program; the standing is the species' record.
+    // The rule is the entry's in `species.json`, read by the program; the standing is the species'
+    // record.
     const auto& data = game.run.host->data();
     const games::hooks::standing_fn standing = [&](int species, unsigned offset) {
         return static_cast<int>(vars[data.layout.variable(species, offset)]);
@@ -443,8 +446,8 @@ TEST(long_ebb_rules, the_numbers_the_scripts_share_agree_with_the_files_and_the_
     EXPECT_EQ(numbers.at("days_a_leg"), 2);
     EXPECT_EQ(numbers.at("deadline"), 40);
     EXPECT_EQ(numbers.at("deadline"), ship::deadline);
-    // The meeting roll is the one `encounters.json` gives the program (the script keeps no copy of it): the legs
-    // are the script's `leg_length` too, which the economy solver reads.
+    // The meeting roll is the one `encounters.json` gives the program (the script keeps no copy of
+    // it): the legs are the script's `leg_length` too, which the economy solver reads.
     const auto encounters = nlohmann::json::parse(text_of("encounters.json"));
     const auto& one = encounters.at("clusters").at("1");
     EXPECT_EQ(one.at("leg_length").get<int>(), numbers.at("leg_length"));
@@ -631,8 +634,7 @@ TEST(long_ebb_rules, a_list_of_the_trade_page_with_more_than_six_scrolls_by_whee
         return page->caption();
     };
     const auto line_of = [&](int item) {
-        return layout.at("words").at("about").at(static_cast<std::size_t>(item))
-            .get<std::string>();
+        return layout.at("words").at("about").at(static_cast<std::size_t>(item)).get<std::string>();
     };
     EXPECT_EQ(named(1), line_of(lines[1].item));
     keep(game.walk->picture(), "trade_list_at_its_top");
@@ -1695,16 +1697,19 @@ int pixels_of(const content::image& picture, const content::rgb& colour, int x, 
 
 TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_beyond_its_name) {
     const auto words = read_item_words();
-    ASSERT_EQ(words.ids.size(), 23u);
-    // One description for each item, and no other.
-    std::vector<std::string> described;
+    const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    const auto& columns = layout.at("columns");
+    // One description for each item, and no other. (Only a part that the engine room has no column
+    // of spares for may be without one: nothing would show it.)
     for (const auto& [id, text] : words.about)
-        described.push_back(id);
-    std::ranges::sort(described);
-    auto ids = words.ids;
-    std::ranges::sort(ids);
-    EXPECT_EQ(described, ids);
+        EXPECT_NE(std::ranges::find(words.ids, id), words.ids.end()) << id << " is no item";
     for (const auto& id : words.ids) {
+        const auto column =
+            static_cast<std::size_t>(std::ranges::find(words.fitted, id) - words.fitted.begin());
+        if (column < words.fitted.size() && (column >= columns.size() || columns[column].empty()) &&
+            !words.about.contains(id))
+            continue;
+        ASSERT_TRUE(words.about.contains(id)) << id << " has no description";
         const auto& text = words.about.at(id);
         EXPECT_GE(text.size(), 40u) << id << " says too little";
         EXPECT_LE(text.size(), 400u) << id;
@@ -1720,7 +1725,8 @@ TEST(long_ebb_rules, every_item_has_words_that_say_what_it_is_and_what_it_does_b
 TEST(long_ebb_rules, no_items_words_tell_who_trades_it_or_what_it_buys) {
     const auto words = read_item_words();
     // (Who deals in what is found out at the worlds. A loan may be named as its people's.)
-    const std::regex trade(R"(\b(sell|sells|sold|buy|buys|bought|trade|traded|Vellid|Orrow|Sesh)\b)");
+    const std::regex trade(
+        R"(\b(sell|sells|sold|buy|buys|bought|trade|traded|Vellid|Orrow|Sesh)\b)");
     const std::map<std::string, std::string> loans{{"tide_chart", "The Vellid's loan"},
                                                    {"keel_weld", "The Orrow's loan"},
                                                    {"wake_line", "The Sesh's loan"}};
@@ -1738,7 +1744,8 @@ TEST(long_ebb_rules, the_engine_rooms_spare_columns_carry_the_words_of_their_ite
     const auto words = read_item_words();
     const auto layout = nlohmann::json::parse(text_of("layouts/engine_room.json"));
     const auto& columns = layout.at("columns");
-    ASSERT_EQ(columns.size(), words.fitted.size());
+    // (The last parts, added without a picture of a spare, have no column.)
+    ASSERT_LE(columns.size(), words.fitted.size());
     int shown = 0;
     for (std::size_t c = 0; c < columns.size(); ++c) {
         if (columns[c].empty())
@@ -1905,9 +1912,10 @@ TEST(long_ebb_rules, every_part_a_socket_takes_has_a_broken_picture_of_the_size_
         const auto& takes = ship->layout->bays.at(static_cast<std::size_t>(place.group))
                                 .sockets.at(static_cast<std::size_t>(place.slot))
                                 .takes;
-        ASSERT_LE(takes.size(), 3u);
         for (std::size_t k = 0; k < 3; ++k) {
-            if (k >= takes.size()) {
+            // (A part added since may have no picture in the room, whole or broken. The socket's
+            // own part, the first it takes, has both.)
+            if (k >= takes.size() || (k > 0 && place.lists[k] < 0)) {
                 EXPECT_EQ(place.broken[k], -1);
                 continue;
             }
@@ -2077,7 +2085,8 @@ int pixels_of_rgb(const content::image& picture, std::array<int, 4> box, int r, 
 
 } // namespace
 
-TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_and_no_other_button) {
+TEST(long_ebb_rules,
+     the_trade_page_is_one_page_with_a_heading_for_each_family_and_no_other_button) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_one_page");
     ASSERT_TRUE(game.begin());
@@ -2097,8 +2106,8 @@ TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_a
         EXPECT_FALSE(layout.contains(gone)) << gone;
     for (const char* gone : {"resource_title", "resource_buttons", "resource_count"})
         EXPECT_FALSE(layout.at("words").contains(gone)) << gone;
-    // The teal of the palette, (13, 140, 157): not the light cyan of the box that blinks round a row
-    // (colours.mark_alternate), under which a heading would be lost.
+    // The teal of the palette, (13, 140, 157): not the light cyan of the box that blinks round a
+    // row (colours.mark_alternate), under which a heading would be lost.
     EXPECT_EQ(layout.at("colours").at("heading").get<int>(), 168);
     EXPECT_NE(layout.at("colours").at("heading"), layout.at("colours").at("mark_alternate"));
     const auto& rows = layout.at("page").at("left_rows");
@@ -2171,13 +2180,13 @@ TEST(long_ebb_rules, the_trade_page_is_one_page_with_a_heading_for_each_family_a
         auto* const full = open_trade(game, 2);
         ASSERT_NE(full, nullptr);
         game.walk->run_ticks(3);
-        const auto places = static_cast<std::size_t>(data.numbers.component_places +
-                                                     data.numbers.resource_places);
+        const auto places =
+            static_cast<std::size_t>(data.numbers.component_places + data.numbers.resource_places);
         EXPECT_GE(layout.at("page").at("offer").size(), places);
         EXPECT_GE(layout.at("page").at("request").size(), places);
         for (int i = 0; i < 7; ++i)
-            ASSERT_TRUE(put_by_click(*game.walk, *full, layout, false,
-                                     data.items->find("ballast_ice")))
+            ASSERT_TRUE(
+                put_by_click(*game.walk, *full, layout, false, data.items->find("ballast_ice")))
                 << i;
         ASSERT_TRUE(put_by_click(*game.walk, *full, layout, true, data.items->find("tide_chart")));
         game.walk->run_ticks(3);

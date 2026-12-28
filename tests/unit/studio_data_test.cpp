@@ -1,11 +1,13 @@
 // starspeed-studio's commands for star systems, prices, peoples, journeys and single values of a
 // pack's data files: only the value changes in a hand-written file, an undo gives the file back
 // byte for byte, the game's readers judge each change, and what it does to saved games is said.
+#include "core/sha256.h"
 #include "games/common/campaign/game_data_files.h"
 #include "studio/core/commands.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/data_fields.h"
 #include "studio/core/held_game.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/value_units.h"
@@ -22,6 +24,7 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -98,6 +101,38 @@ int lines_changed(const std::string& was, const std::string& now) {
     return count;
 }
 
+std::string checksum_of(const std::string& text) {
+    return starspeed::core::sha256_hex(
+        std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+}
+
+/// The files that an answer changed, but for the pack's ledgers.
+json changed_data(const json& answer) {
+    json out = json::array();
+    for (const auto& file : answer["changed"])
+        if (!studio::is_ledger(file.get<std::string>()))
+            out.push_back(file);
+    return out;
+}
+
+/// The pack's ledgers, by their paths.
+std::map<std::string, std::string> ledgers_of(const studio::project& pack) {
+    std::map<std::string, std::string> out;
+    for (const auto& file : pack.files())
+        if (studio::is_ledger(file))
+            out[file] = slurp(pack.dir() / file);
+    return out;
+}
+
+/// Expects the checksum that any ledger has of one of `files` to be that of the file.
+void expect_true_ledgers(const studio::project& pack, const std::vector<std::string>& files) {
+    for (const auto& [ledger, text] : ledgers_of(pack))
+        for (const auto& file : files)
+            if (const auto listed = studio::checksum_in(text, file)) {
+                EXPECT_EQ(*listed, checksum_of(slurp(pack.dir() / file))) << ledger << ": " << file;
+            }
+}
+
 /// Runs a change, saves it, says how many lines of `files` it changed in all, undoes it and expects
 /// every byte of the files back.
 int there_and_back(studio::studio_session& on, const std::string& command, const json& args,
@@ -105,9 +140,11 @@ int there_and_back(studio::studio_session& on, const std::string& command, const
     std::map<std::string, std::string> before;
     for (const auto& file : files)
         before[file] = slurp(on.pack.dir() / file);
+    const auto ledgers = ledgers_of(on.pack);
     const json answer = run(on, command, args);
-    EXPECT_EQ(answer["changed"].size(), files.size()) << answer.dump();
+    EXPECT_EQ(changed_data(answer).size(), files.size()) << answer.dump();
     run(on, "save");
+    expect_true_ledgers(on.pack, files);
     int changed = 0;
     for (const auto& [file, text] : before) {
         const auto now = slurp(on.pack.dir() / file);
@@ -117,6 +154,7 @@ int there_and_back(studio::studio_session& on, const std::string& command, const
     run(on, "undo");
     for (const auto& [file, text] : before)
         EXPECT_EQ(slurp(on.pack.dir() / file), text) << file << " after the undo";
+    EXPECT_EQ(ledgers_of(on.pack), ledgers);
     return changed;
 }
 
@@ -205,7 +243,13 @@ TEST(StudioData, AnExamplePackOfTheOldFormIsChangedTheSameWay) {
     EXPECT_TRUE(
         says(run(on, "price.set",
                  {{"people", "wardens"}, {"item", "fuel"}, {"sells", 3}, {"preview", true}}),
-             "ASSETS.toml keeps a checksum of prices.json"));
+             "The checksum of prices.json in ASSETS.toml was brought up to date."));
+    // A checksum that is wrong already is told of, and left.
+    spill(on.pack.dir() / "prices.json", slurp(on.pack.dir() / "prices.json") + "\n");
+    const json left = run(on, "price.set", {{"people", "wardens"}, {"item", "fuel"}, {"sells", 3}});
+    EXPECT_TRUE(says(left, "ASSETS.toml has a checksum of prices.json that was wrong before"));
+    EXPECT_EQ(left["changed"], json::array({"prices.json"}));
+    run(on, "undo");
     const auto why =
         refused(on, "system.set_deposits", {{"system", "Skerry"}, {"deposits", {"ice"}}});
     EXPECT_TRUE(has(why, "a kind is a number from 0 to 4")) << why;
@@ -893,7 +937,7 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
     EXPECT_EQ(own("Skerry"), "2 4 ");
 
     const json renamed = run(on, "system.rename", {{"system", "Skerry"}, {"name", "Star"}});
-    EXPECT_EQ(renamed["changed"], json({cluster}));
+    EXPECT_EQ(changed_data(renamed), json({cluster}));
     EXPECT_EQ(own("Star"), "2 4 ") << "found by its id; the shape \"star\" is no system";
 
     const json added =
@@ -914,7 +958,7 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
 
     const auto before = **on.pack.read(look);
     const json gone = run(on, "system.remove", {{"system", "Star"}});
-    EXPECT_EQ(gone["changed"], json({cluster}));
+    EXPECT_EQ(changed_data(gone), json({cluster}));
     EXPECT_EQ(**on.pack.read(look), before);
 }
 
@@ -1712,6 +1756,14 @@ TEST(StudioParts, ASocketThatAnEncounterFitsThePartInKeepsIt) {
                          "not to take it any more: eyeless (socket 3)."))
         << why;
     run(now, "part.sockets", sockets({1, 2, 3}));
+    // A socket that never took the part takes nothing away.
+    doc["player"]["fitted"] = {{"eyes", {nullptr, nullptr, nullptr, "range_eye"}}};
+    spill(file, doc.dump(2));
+    auto wrong = studio::project::open(on.pack.dir(),
+                                       starspeed::test_files::temp_root() / "parts_fits_state_2");
+    ASSERT_TRUE(wrong);
+    studio::studio_session then{std::move(*wrong), STARSPEED_LAUNCHER, "test"};
+    run(then, "part.sockets", sockets({1, 2, 3}));
 }
 
 TEST(StudioParts, WhatMoreOfAPartAddsIsGivenToAnotherAndTakenAway) {
@@ -1731,16 +1783,48 @@ TEST(StudioParts, WhatMoreOfAPartAddsIsGivenToAnotherAndTakenAway) {
                     "No socket of the ship takes maul"));
 }
 
+/// Runs the script that writes The Long Ebb's layouts in the pack: whether it is well with them.
+bool layouts_script(const studio::project& pack, const std::string& arguments) {
+    const auto script = (pack.dir() / "tools" / "layouts.py").string();
+    return std::system(("python3 -I \"" + script + "\"" + arguments).c_str()) == 0;
+}
+
 TEST(StudioParts, ARenamedPartKeepsItsIdAndTheWordsLeftAreListed) {
     auto on = opened("starspeed_studio_parts_rename");
     const json renamed = run(on, "part.rename", {{"part", "lance_lens"}, {"name", "Lance glass"}});
-    EXPECT_EQ(renamed["changed"], json::array({"rules/items.json", "words/screens.json"}));
+    EXPECT_EQ(changed_data(renamed),
+              json::array({"layouts/trade.json", "rules/items.json", "words/screens.json"}));
     EXPECT_TRUE(says(renamed, "still find the part as lance_lens"));
     EXPECT_TRUE(says(renamed, "The word for several of them is still Lance lenses."));
     bool about = false;
     for (const auto& one : renamed["still_say"])
-        about = about || one["text"] == "Lance lens: makes the lance hit harder.";
-    EXPECT_TRUE(about) << renamed["still_say"].dump(1);
+        about = about || has(one["text"].get<std::string>(), "makes the lance hit harder.");
+    EXPECT_FALSE(about) << renamed["still_say"].dump(1);
+    // The trade page has the new name, in the line about the part too.
+    const auto page = json::parse(*on.pack.read("layouts/trade.json").value());
+    EXPECT_EQ(page["words"]["items"][3], "Lance glass");
+    EXPECT_EQ(page["words"]["about"][3], "Lance glass: makes the lance hit harder.");
+    run(on, "save");
+    expect_true_ledgers(on.pack, {"words/screens.json"});
+#ifndef _WIN32
+    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
+    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
+    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
+    EXPECT_TRUE(layouts_script(on.pack, ""));
+    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    EXPECT_TRUE(
+        has(refused(on, "part.rename", {{"part", "lance_lens"}, {"name", std::string(60, 'W')}}),
+            "The name is too long for the trade page"));
+    // A line that has no room for the longer name keeps the old one, and is told of.
+    const std::string longer(30, 'W');
+    const json kept = run(on, "part.rename", {{"part", "lance_lens"}, {"name", longer}});
+    int lines = 0;
+    for (const auto& one : kept["still_say"])
+        lines += one["text"] == "Lance glass: makes the lance hit harder." ? 1 : 0;
+    EXPECT_EQ(lines, 2) << kept["still_say"].dump(1);
+    run(on, "undo");
     EXPECT_EQ(run(on, "part.show", {{"part", "Lance glass"}})["part"], "lance_lens");
     EXPECT_TRUE(has(refused(on, "part.rename", {{"part", "lance_lens"}, {"name", "range eye"}}),
                     "The pack has an item called Range eye already."));
@@ -1784,10 +1868,30 @@ std::map<std::string, std::string> files_of(const studio::project& pack) {
     return out;
 }
 
-/// Runs the script that writes The Long Ebb's layouts in the pack: whether it is well with them.
-bool layouts_script(const studio::project& pack, const std::string& arguments) {
-    const auto script = (pack.dir() / "tools" / "layouts.py").string();
-    return std::system(("python3 -I \"" + script + "\"" + arguments).c_str()) == 0;
+TEST(StudioParts, ALedgerAndAListOfIdsChangeOnlyInWhatIsTheirs) {
+    const std::string a(64, 'a'), b(64, 'b'), c(64, 'c');
+    const std::string ledger = "[ledger]\nversion = 1\n\n[[file]]\nsha256 = \"" + a +
+                               "\"\npath = \"x.json\"\n\n[[file]]\npath = \"y.json\"\nsha256 = \"" +
+                               b + "\"\n";
+    EXPECT_EQ(studio::checksum_in(ledger, "x.json"), a);
+    EXPECT_EQ(studio::checksum_in(ledger, "y.json"), b);
+    EXPECT_EQ(studio::checksum_in(ledger, "z.json"), std::nullopt);
+    const auto now = studio::with_checksum(ledger, "x.json", c);
+    EXPECT_EQ(studio::checksum_in(now, "x.json"), c);
+    EXPECT_EQ(studio::checksum_in(now, "y.json"), b);
+    EXPECT_TRUE(studio::only_checksums_differ(ledger, now));
+    EXPECT_FALSE(studio::only_checksums_differ(ledger, now + "x"));
+    EXPECT_TRUE(studio::is_ledger("ledger/words.toml"));
+    EXPECT_FALSE(studio::is_ledger("tools/words.toml"));
+
+    const std::string list = "-- \"no\" id\nreturn {\n  \"one\",\n  \"two\"\n}\n";
+    EXPECT_EQ(studio::ids_listed(list), (std::vector<std::string>{"one", "two"}));
+    const auto more = studio::with_id(list, "three");
+    EXPECT_EQ(more, "-- \"no\" id\nreturn {\n  \"one\",\n  \"two\",\n  \"three\"\n}\n");
+    EXPECT_TRUE(studio::only_ids_differ(list, more));
+    EXPECT_FALSE(studio::only_ids_differ(list, more + "x()\n"));
+    EXPECT_EQ(studio::without_id(more, "one"),
+              "-- \"no\" id\nreturn {\n  \"two\",\n  \"three\"\n}\n");
 }
 
 TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
@@ -1829,6 +1933,12 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
 
     const json found = run(on, "part.mentions", {{"part", "deep_eye"}});
     EXPECT_EQ(found["can_be_removed"], true) << found.dump(1);
+    // The pack's own lists have the parts too.
+    const auto ids = studio::ids_listed(now.at("items.lua"));
+    const std::vector<std::string> last(ids.end() - 2, ids.end());
+    EXPECT_EQ(last, (std::vector<std::string>{"deep_eye", "far_eye"}));
+    EXPECT_TRUE(now.at("items.lua").starts_with("-- The game's items"));
+    expect_true_ledgers(on.pack, {"words/screens.json"});
     // Its picture is lent on no more, and the other keeps the one it has.
     run(on, "part.remove", {{"part", "deep_eye"}, {"breaks_saves", true}});
     run(on, "save");
@@ -1842,6 +1952,25 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
     run(on, "save");
     for (const auto& [file, text] : files_of(on.pack))
         EXPECT_EQ(text, was.at(file)) << file;
+}
+
+TEST(StudioParts, APartWithOtherLettersInItsNameIsWrittenAsTheToolWritesIt) {
+    auto on = opened("starspeed_studio_parts_letters");
+    const json added = run(
+        on, "part.add", {{"name", "\u0152il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
+    EXPECT_TRUE(says(added, "The game's fonts have English letters only"));
+    EXPECT_TRUE(says(added, "had better start with it"));
+    const json renamed = run(on, "part.rename", {{"part", "range_eye"}, {"name", "R\u00e9al eye"}});
+    run(on, "save");
+    expect_true_ledgers(on.pack, {"words/screens.json"});
+#ifndef _WIN32
+    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
+    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
+    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
+    EXPECT_TRUE(layouts_script(on.pack, ""));
+    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
 }
 
 TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
@@ -1862,8 +1991,8 @@ TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
     // One undo takes all of it back.
     args["picture"] = "Fuel";
     there_and_back(on, "part.add", args,
-                   {"rules/items.json", "layouts/trade.json", "tools/trade_pictures.json",
-                    "words/screens.json"});
+                   {"items.lua", "rules/items.json", "layouts/trade.json",
+                    "tools/trade_pictures.json", "words/screens.json"});
 
     // Only the items' entries of the page are ever written, and only what the tool reads.
     const auto page = slurp(on.pack.dir() / "layouts/trade.json");
@@ -1892,7 +2021,7 @@ TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
     list["tools"].erase(0);
     spill(on.pack.dir() / "tools/made_files.json", list.dump());
     EXPECT_EQ(run(on, "part.add", args)["changed"],
-              json::array({"layouts/trade.json", "rules/items.json"}));
+              json::array({"items.lua", "layouts/trade.json", "rules/items.json"}));
 
     auto small = opened("starspeed_studio_parts_no_trade", small_flight);
     EXPECT_TRUE(has(refused(small, "part.add", {{"name", "Odd"}, {"words", "Odd: it is."}}),
@@ -1915,12 +2044,14 @@ TEST(StudioParts, APartCalledAsABayOrAKeyOfTheShipsFileTakesOnlyItsOwnAway) {
     const auto held = [](const studio::studio_session& of, const char* file) {
         return json::parse(*of.pack.read(file).value());
     };
-    // The studio never makes an id that the file has as another word.
+    // The studio never makes an id that a file has as another word.
     for (const auto& [name, id] :
          std::map<std::string, std::string>{{"Drive", "drive_2"},
                                             {"Hull", "hull_2"},
                                             {"Part", "part_2"},
                                             {"Bays", "bays_2"},
+                                            {"Trade", "trade_2"},
+                                            {"Words", "words_2"},
                                             {"\u0411\u0430\u043a", "part_2"}}) {
         run(on, "part.add", {{"name", name}, {"like", "coil"}, {"breaks_saves", true}});
         EXPECT_EQ(held(on, "rules/items.json")["items"].back()["id"], id) << name;

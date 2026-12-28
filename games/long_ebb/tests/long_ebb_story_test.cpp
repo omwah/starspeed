@@ -68,7 +68,7 @@ bool says(const std::vector<std::string>& lines, const std::string& text) {
 TEST(long_ebb_story, the_scripts_list_of_items_is_the_games_in_order) {
     const auto items = json_of("rules/items.json").at("items");
     std::vector<std::string> listed;
-    static const std::regex line(R"re(^\s*"([a-z_]+)",\s*$)re");
+    static const std::regex line(R"re(^\s*"([a-z0-9_]+)",\s*$)re");
     std::istringstream in(text_of("items.lua"));
     for (std::string l; std::getline(in, l);)
         if (std::smatch found; std::regex_match(l, found, line))

@@ -6,6 +6,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/held_game.h"
 #include "studio/core/looks.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
 #include "temp_root.h"
 
@@ -75,7 +76,11 @@ std::string there_and_back(studio::studio_session& on, const std::string& comman
     const bool was_there = fs::exists(path);
     const auto before = slurp(path);
     const json answer = run(on, command, args);
-    EXPECT_EQ(answer["changed"], json::array({file})) << answer.dump();
+    // (The pack's ledger has a checksum of the file, which goes with it.)
+    json changed = answer["changed"];
+    std::erase_if(changed.get_ref<json::array_t&>(),
+                  [](const json& one) { return studio::is_ledger(one.get<std::string>()); });
+    EXPECT_EQ(changed, json::array({file})) << answer.dump();
     run(on, "save");
     const auto now = slurp(path);
     EXPECT_NE(now, before);
