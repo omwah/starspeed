@@ -167,3 +167,9 @@ what is wanted).
 The GPU tests (`starspeed_gpu_tests`) run on SDL's `offscreen` video driver on Linux, with lavapipe if
 `VK_ICD_FILENAMES` names no driver and it is installed, and on the `windows` driver on Windows. Without a device they
 are skipped with a message; with `STARSPEED_REQUIRE_GPU=1` (as `tools/check.sh` sets) that is a failure.
+
+A test whose picture came out wrong says more before it ends: the blocks of pixels that are wrong and what they hold,
+and how many pictures come out wrong when others are drawn on new textures for ten seconds, in each of several ways of
+drawing and reading them. To count those for longer on a device in doubt, set `STARSPEED_GPU_FRESH_TARGETS` to a number
+of seconds, for example `STARSPEED_GPU_FRESH_TARGETS=600`, and run
+`starspeed_gpu_tests --gtest_filter=gpu.pictures_drawn_on_fresh_textures*`; it fails if any was wrong.

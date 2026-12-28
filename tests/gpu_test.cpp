@@ -6,6 +6,7 @@
 // `windows` driver (it has no headless surface).
 #include "games/wide/present/surface_looks.h"
 #include "gpu_frame_check.h"
+#include "gpu_fresh_targets.h"
 #include "platform/gpu.h"
 #include "platform/gpu_layer.h"
 #include "platform/sdl_gpu.h"
@@ -829,9 +830,11 @@ std::size_t channels_off(const content::image& drawn, const content::image& trut
 /// wrong, not the drawing), its particles' own picture is compared with that of the layer drawn again
 /// (the same then: they were laid over wrongly, or the meshes were wrong), and it is drawn again on
 /// this device and on another, and by the software painter (other than `truth` then: that was wrong).
+/// Last, other pictures are drawn on fresh textures for `fresh_seconds` (none where 0).
 std::string told_of_layer(const walled_particles& scene, int samples,
                           const std::shared_ptr<render::gpu_surface>& device,
-                          const content::image& drawn, const content::image& truth) {
+                          const content::image& drawn, const content::image& truth,
+                          double fresh_seconds = test::fresh_targets_seconds) {
     using part = walled_particles::part;
     const int linked = SDL_GetVersion();
     std::string out = "on " + device->name() + ", " + device->driver_version() + ", SDL " +
@@ -892,6 +895,9 @@ std::string told_of_layer(const walled_particles& scene, int samples,
                : p.pixels == drawn.pixels ? "the same wrong picture"
                                           : std::to_string(off) + " channels off";
     };
+    out += "\n  " + test::told_blocks(drawn, truth);
+    if (surface)
+        out += "\n  " + test::told_of_laid(*surface, truth);
     out += "\n  read again: " + told(held(false));
     const auto particles = held(true);
     out += "\n  drawn again: " + told(scene.draw(device, samples));
@@ -903,6 +909,8 @@ std::string told_of_layer(const walled_particles& scene, int samples,
         out += "\n  the device could not be opened anew: " + other.error().message;
     out += "\n  painted in software again: " +
            test::told_difference(scene.draw(nullptr, samples), truth);
+    if (surface && fresh_seconds > 0)
+        out += "\n  " + test::fresh_targets::run(surface->device(), fresh_seconds).told();
     return out;
 }
 
@@ -944,11 +952,13 @@ TEST_F(gpu, a_layer_drawn_wrongly_is_told_with_the_step_that_went_wrong) {
     std::size_t wrong = 0;
     for (std::size_t at = 0; at < truth.pixels.size() / 4; ++at)
         wrong += channels_off(bare, truth, at) > 0;
-    const auto read_wrong = told_of_layer(scene, 1, device, bare, truth);
+    const auto read_wrong = told_of_layer(scene, 1, device, bare, truth, 0);
     EXPECT_TRUE(has(read_wrong, ("without its particles: " + std::to_string(wrong) + ";").c_str()))
         << read_wrong;
     EXPECT_TRUE(has(read_wrong, "read again: right\n  drawn again: right\n")) << read_wrong;
     EXPECT_TRUE(has(read_wrong, "of the layer drawn again: the same\n")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "the layer read again: right; the particles' box, ")) << read_wrong;
+    EXPECT_TRUE(has(read_wrong, "of the picture they were laid on: right\n")) << read_wrong;
     EXPECT_TRUE(has(read_wrong, "painted in software again: the same")) << read_wrong;
 
     auto* surface = platform::sdl_surface_of(*device);
@@ -964,11 +974,56 @@ TEST_F(gpu, a_layer_drawn_wrongly_is_told_with_the_step_that_went_wrong) {
     ASSERT_TRUE(SDL_SubmitGPUCommandBuffer(cmd)) << SDL_GetError();
     auto nothing = truth;
     std::ranges::fill(nothing.pixels, std::uint8_t{0});
-    const auto spoilt = told_of_layer(scene, 1, device, nothing, truth);
+    const auto spoilt = told_of_layer(scene, 1, device, nothing, truth, 0);
     EXPECT_TRUE(has(spoilt, "read again: the same wrong picture\n  drawn again: right\n")) << spoilt;
+    EXPECT_TRUE(has(spoilt, "of the picture they were laid on: right\n")) << spoilt;
 
-    const auto painted_wrong = told_of_layer(scene, 1, device, truth, bare);
+    const auto painted_wrong = told_of_layer(scene, 1, device, truth, bare, 0);
     EXPECT_FALSE(has(painted_wrong, "painted in software again: the same")) << painted_wrong;
+}
+
+TEST_F(gpu, the_blocks_of_a_picture_that_wrong_pixels_lie_in_are_told) {
+    content::image wanted;
+    wanted.width = 16, wanted.height = 8;
+    wanted.format = content::pixel_format::rgba8;
+    for (int at = 0; at < 16 * 8; ++at)
+        wanted.pixels.insert(wanted.pixels.end(), {255, 0, 0, 255});
+    EXPECT_EQ(test::told_blocks(wanted, wanted), "blocks: no pixel wrong beyond rounding");
+    auto got = wanted;
+    const auto put = [&got](int x, int y, std::array<std::uint8_t, 4> c) {
+        std::ranges::copy(c, got.pixels.begin() + (y * 16 + x) * 4);
+    };
+    for (int y = 4; y < 8; ++y)
+        for (int x = 8; x < 12; ++x)
+            put(x, y, {255, 15, 0, 240});
+    put(13, 6, {0, 0, 0, 0});
+    const auto told = test::told_blocks(got, wanted);
+    EXPECT_NE(told.find("blocks: 17 wrong pixels in 2 blocks of 4 x 4, 1 of them wrong all over; "
+                        "16 hold the wanted colour turned by four bits\n  the pair at 8,4 "),
+              std::string::npos)
+        << told;
+    EXPECT_NE(told.find("f0000fff f0000fff f0000fff f0000fff ff0000ff 00000000 ff0000ff ff0000ff  | "
+                        "ff0000ff"),
+              std::string::npos)
+        << told;
+}
+
+TEST_F(gpu, pictures_drawn_on_fresh_textures_are_counted_by_the_way_they_are_drawn_and_read) {
+    // What a failed test says last. How many are wrong is not judged here, for a device that hands
+    // some over wrongly now and then is what it is for: STARSPEED_GPU_FRESH_TARGETS=600 draws for
+    // so many seconds, prints what came of it, and fails where any was wrong.
+    const char* asked = std::getenv("STARSPEED_GPU_FRESH_TARGETS");
+    const double seconds = asked ? std::strtod(asked, nullptr) : 0;
+    auto* surface = platform::sdl_surface_of(*device);
+    ASSERT_NE(surface, nullptr);
+    const auto fresh = test::fresh_targets::run(surface->device(), seconds);
+    std::printf("on %s, %s: %s\n", device->name().c_str(), device->driver_version().c_str(),
+                fresh.told().c_str());
+    EXPECT_EQ(fresh.error, "");
+    EXPECT_GE(fresh.rounds, 1u);
+    if (asked) {
+        EXPECT_EQ(fresh.all_wrong(), 0u);
+    }
 }
 
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {

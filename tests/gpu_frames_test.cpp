@@ -13,6 +13,7 @@
 #include "games/wide/present/particles.h"
 #include "games/wide/room/room_particles.h"
 #include "gpu_frame_check.h"
+#include "gpu_fresh_targets.h"
 #include "platform/gpu.h"
 #include "platform/letterbox.h"
 #include "platform/overlay_text.h"
@@ -1318,7 +1319,11 @@ TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_w
         EXPECT_EQ(off_read, 0u) << "on " << g->gpu().name() << ", " << g->gpu().driver_version()
                                 << "\n  read back: " << test::told_difference(read, made)
                                 << "\n  drawn and read back again: "
-                                << test::told_difference(frame_of(*painter, false), made);
+                                << test::told_difference(frame_of(*painter, false), made)
+                                << "\n  " << test::told_blocks(read, made) << "\n  "
+                                << test::fresh_targets::run(g->gpu().device(),
+                                                            test::fresh_targets_seconds)
+                                       .told();
         const auto over_square = pixel(made, w * k / 2, h * k / 2);
         EXPECT_NEAR(over_square[0], 252, 4);
         EXPECT_NEAR(over_square[1], 120, 4);
@@ -1402,9 +1407,37 @@ TEST(gpu_layer, the_first_particles_keep_the_layer_wherever_the_device_puts_what
             painter->end();
             return layer.picture();
         };
-        const auto first = drawn(), again = drawn();
+        const auto first = drawn();
+        // (Read again before it is drawn again, and kept: what is right is known only then.)
+        auto& surface = *platform::sdl_surface_of(**gpu);
+        const auto* with = surface.layers_drawn_with();
+        ASSERT_NE(with, nullptr);
+        std::string error;
+        const auto holds = [&](SDL_GPUTexture* texture) {
+            auto* cmd = texture ? SDL_AcquireGPUCommandBuffer(device) : nullptr;
+            return cmd ? test::read_texture(device, cmd, texture, first.width, first.height, error)
+                       : content::image{};
+        };
+        const auto layer_held = holds(with->texture()), laid_held = holds(with->laid());
+        const auto box = with->particles_box();
+        const auto again = drawn();
+        const auto in_box = [&](const content::image& p) {
+            if (p.pixels.size() != again.pixels.size())
+                return "not read (" + error + ")";
+            std::size_t off = 0;
+            for (int y = box.y; y < box.y + box.h; ++y)
+                for (int x = box.x; x < box.x + box.w; ++x)
+                    off += test::pixel_off(p, again, static_cast<std::size_t>(y * p.width + x));
+            return std::to_string(off) + " pixels wrong";
+        };
         EXPECT_EQ(test::told_difference(first, again), "the same")
-            << "with " << filled << " textures of the layer's size in the device's memory";
+            << "with " << filled << " textures of the layer's size in the device's memory, on "
+            << (*gpu)->name() << ", " << (*gpu)->driver_version()
+            << "\n  the particles' box: " << box.x << "," << box.y << " of " << box.w << " x "
+            << box.h << "; in it, the layer read again: " << in_box(layer_held)
+            << ", the picture the particles were laid on: " << in_box(laid_held) << "\n  "
+            << test::told_blocks(first, again) << "\n  "
+            << test::fresh_targets::run(device, test::fresh_targets_seconds).told();
         for (auto* texture : held)
             if (texture)
                 SDL_ReleaseGPUTexture(device, texture);

@@ -17,6 +17,7 @@
 #include "games/wide/screens/hit_effects.h"
 #include "games/wide/supply/talk_layout_json.h"
 #include "gpu_frame_check.h"
+#include "gpu_fresh_targets.h"
 #include "long_ebb_frames.h"
 #include "render/two_plane_renderer.h"
 
@@ -145,7 +146,14 @@ protected:
                            g->made_wrongly(f, made, truth, before, d.wrong,
                                            [&](const content::image& picture) {
                                                return compared(picture).wrong;
-                                           }));
+                                           }) +
+                           "\n  " + test::told_blocks(made, truth) +
+                           // (Once: it takes a while.)
+                           (std::exchange(fresh_told, true)
+                                ? std::string{}
+                                : "\n  " + test::fresh_targets::run(g->gpu().device(),
+                                                                    test::fresh_targets_seconds)
+                                               .told()));
                 keep_pictures(c.log.where, made, truth);
             }
             before = truth;
@@ -215,6 +223,7 @@ protected:
     std::unique_ptr<test::gpu_frames> g;
     gpu_tally tally;
     content::image before; ///< the software executor's picture before, of the run checked
+    bool fresh_told = false; ///< pictures on fresh textures have been told of a wrong one
     /// Where given, each picture the GPU made is kept here too.
     std::vector<content::image>* keep_made = nullptr;
     /// How many levels a pixel the GPU blended nothing on may differ by (0: it is the same).

@@ -83,6 +83,9 @@ public:
     /// use inside `particles_box()` alone (0 wide: there are none, and this is any texture).
     SDL_GPUTexture* particles() const { return particles_ ? particles_ : layer_; }
     const render::rect& particles_box() const { return box_; }
+    /// What the particles were laid on before that was copied over the layer, right inside
+    /// `particles_box()` alone (null: none has been laid here). For a test to read.
+    SDL_GPUTexture* laid() const { return laid_; }
 
 private:
     gpu_layer_drawer() = default;
