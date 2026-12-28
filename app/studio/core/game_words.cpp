@@ -2,6 +2,7 @@
 
 #include "games/common/screens/trade_page.h"
 #include "games/common/sequence/menus.h"
+#include "games/common/sequence/sequence.h"
 #include "render/raster.h"
 #include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
@@ -658,6 +659,56 @@ const game_word* word_called(const std::vector<game_word>& all, const project& p
             if (member.place.file == file && (member.place.at == at || member.place.at == given))
                 return &one;
     return nullptr;
+}
+
+std::optional<std::string> no_room_on_page(const held_game& game, const std::string& file,
+                                           const std::string& was, const std::string& now) {
+    struct shown {
+        std::string words;
+        int room = 0;
+    };
+    const auto on_page = [](int x, games::sequence::align place, int width) {
+        using games::sequence::align;
+        return place == align::left    ? width - x
+               : place == align::right ? x
+                                       : 2 * std::min(x, width - x);
+    };
+    const auto shown_by = [&](const std::string& text) {
+        std::vector<shown> out;
+        if (file == "menus.json") {
+            if (const auto menus = games::sequence::read_menus(text, file))
+                for (const auto& [name, page] : menus->pages) {
+                    for (const auto& one : page.words)
+                        out.push_back({one.words, on_page(one.x, one.place, page.space.width)});
+                    for (const auto& one : page.choices)
+                        out.push_back({one.label, page.width});
+                }
+        } else if (file.starts_with("sequences/")) {
+            if (const auto read = games::sequence::read_sequence(text, file))
+                for (const auto& step : read->steps)
+                    if (step.what == games::sequence::step::kind::text)
+                        out.push_back({step.name, on_page(step.x, step.place, read->space.width)});
+        }
+        return out;
+    };
+    const auto before = shown_by(was), after = shown_by(now);
+    if (after.empty())
+        return std::nullopt;
+    const auto fonts = game.content->fonts("body");
+    if (!fonts || fonts->size() < 2)
+        return std::nullopt;
+    for (std::size_t i = 0; i < after.size(); ++i) {
+        const auto& [words, room] = after[i];
+        const int wide = render::raster::text_width((*fonts)[1], words);
+        if (wide <= room || (i < before.size() && before[i].words == words))
+            continue;
+        const auto fit = std::clamp<long long>(static_cast<long long>(words.size()) * room / wide,
+                                               0, static_cast<long long>(words.size()) - 1);
+        return "the words \"" + words + "\" are too long for their line in " + file +
+               ": there is room for about " + std::to_string(fit) + " letters, and they have " +
+               std::to_string(words.size()) + ". Give shorter words.";
+    }
+    return std::nullopt;
 }
 
 std::optional<std::string> letters_fault(const std::string& words, const std::string& example) {

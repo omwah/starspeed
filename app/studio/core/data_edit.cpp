@@ -4,6 +4,7 @@
 #include "core/sha256.h"
 #include "studio/core/feel_facts.h"
 #include "studio/core/file_words.h"
+#include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/pack_lists.h"
@@ -439,6 +440,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     for (const auto& [file, now] : texts_)
         if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
             return refuse("the game does not read " + file + ", so the change would do nothing.");
+    for (const auto& [file, now] : texts_)
+        if (const auto read = read_.find(file); read != read_.end())
+            if (const auto why = no_room_on_page(*after, file, read->second, now))
+                return refuse(*why);
     // (What a person could not play is no change to make, whichever command makes it.)
     const auto troubles = new_fight_troubles(before, *after);
     for (const auto& one : troubles)

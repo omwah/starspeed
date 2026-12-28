@@ -386,6 +386,22 @@ TEST(StudioWordsCommands, WordsTooLongForTheirPlaceAreToldOf) {
     EXPECT_EQ(found["words"][0]["words"], line);
 }
 
+// What starspeed-pack check fails on is refused, with the room there is.
+TEST(StudioWordsCommands, WordsPastTheEdgeOfAMenuOrAnOpeningAreRefused) {
+    auto on = opened("studio_words_no_room");
+    const std::string line(200, 'w');
+    for (const char* const place :
+         {"menus.json#pages/main_menu/choices/0/label", "words/screens.json#title/menu/0",
+          "sequences/title.json#steps/3/text", "words/screens.json#title/opening/0"}) {
+        const auto why = refused(on, "words.set", {{"place", place}, {"text", line}});
+        EXPECT_TRUE(has(why, "are too long for their line in ")) << why;
+        EXPECT_TRUE(has(why, "there is room for about ")) << why;
+        EXPECT_TRUE(has(why, " letters, and they have 200. Give shorter words. Nothing was"))
+            << why;
+    }
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
 TEST(StudioWordsCommands, ADayInWordsIsComparedWithTheSystemItIsSaidOf) {
     auto on = opened("studio_words_days");
     const auto days = run(on, "words.find", {{"days", true}});

@@ -76,6 +76,12 @@ std::optional<std::string> words_fault(const std::string& was, const std::string
 /// fonts have, without the signs it fills something in at. `example` is what the answer gives.
 std::optional<std::string> letters_fault(const std::string& words, const std::string& example);
 
+/// Why the menus or the opening or closing pages `file` would show words of the text `now` past the
+/// edge of their page or line, where those of `was` are other words: starspeed-pack check fails on
+/// such words. Nothing where they fit.
+std::optional<std::string> no_room_on_page(const held_game& game, const std::string& file,
+                                           const std::string& was, const std::string& now);
+
 /// What the words say of days that the star systems do not have (any more), a sentence each.
 std::vector<std::string> days_wrong(const std::vector<game_word>& all, const std::string& system);
 
