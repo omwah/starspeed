@@ -905,7 +905,6 @@
   "all_words.find": "Look for words, for where they are shown, or for a file",
   "all_words.found": "{0} of {1}",
   "all_words.none": "Nothing here is as you asked. Clear the box above, or choose All of them.",
-  "all_words.which": "Show",
   "all_words.which.all": "All of them",
   "all_words.which.too_long": "Those that do not fit",
   "all_words.which.days": "Those that say a day",
