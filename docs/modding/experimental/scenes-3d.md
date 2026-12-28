@@ -759,9 +759,10 @@ bodies with a velocity, a spin or a follow move on, words go at their ticks, fad
 #### The boxes
 
 The words and the answers are drawn in boxes taken from the game's own pages: a `words` box (the default talk page's
-words), an `answers` box (its menu of answers, as wide as they need) and a `menu` box (a menu page's lines). Where nothing says otherwise
-they are laid out from the default talk page's measures for the game's body font: the words along the bottom of the
-picture, as wide as it is less its margins and as tall as a speaker's name and three lines of words, and the answers
+words), an `answers` box (its menu of answers, as wide as they need) and a `menu` box (a menu page's lines).
+Where nothing says otherwise they are laid out from the default talk page's measures for the game's body font: the words
+along the bottom of the picture, as wide as it is less its margins and as tall as a speaker's name and three lines of
+words, and the answers
 over them, four buttons at most shown and no more than there is room for (more scroll), or as many of a menu's lines
 as there is room for over them. The places and sizes a box gives are in the scene's space, and are taken into the
 picture; the lines of words are the font's, as it is drawn in the picture, whatever the scene's space. A box says

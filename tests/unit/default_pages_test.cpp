@@ -1741,7 +1741,7 @@ TEST(default_pages_arrangement, the_talk_page_draws_the_pinned_pictures_at_every
         said += std::to_string(h) + " ";
     }
     EXPECT_EQ(hashes.size(), 3u * 18u);
-    EXPECT_EQ(all, 3411531928953886139ull) << said;
+    EXPECT_EQ(all, 16667179084984939331ull) << said;
 }
 
 // ------------------------------------------------------------------ the journey on the default chart

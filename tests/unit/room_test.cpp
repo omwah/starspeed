@@ -525,7 +525,11 @@ TEST(room_screen, the_wheel_is_entered_from_pells_talk_pointed_at_pulled_and_lef
     ASSERT_EQ(room->room().lines().size(), 1u) << "its question, over the wheel";
     EXPECT_EQ(room->room().lines()[0].text, "Another pull?");
     render::indexed_renderer measuring;
-    const auto strip = room->strip_drawn(measuring, w.run.game->font());
+    const auto keys = ui::default_bindings();
+    input::input_state idle(keys);
+    ui::theme colours;
+    const ui::screen_context drawing{measuring, idle, w.run.game->font(), colours, 9};
+    const auto strip = room->strip_drawn(drawing);
     ASSERT_TRUE(strip);
     ASSERT_EQ(strip->bands.size(), 2u);
     EXPECT_LT(strip->area.w, 640 / 2) << "two short answers are not the room's width";

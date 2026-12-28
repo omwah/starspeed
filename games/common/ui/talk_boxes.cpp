@@ -1,5 +1,7 @@
 #include "games/common/ui/talk_boxes.h"
 
+#include "games/common/ui/control_schemes.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -122,10 +124,60 @@ answer_list_look dressed(answer_list_look look,
     };
     put(look.panel, "panel"), put(look.panel_edge, "panel_edge");
     put(look.colour, "button_text"), put(look.dim, "text_greyed");
+    put(look.greyed, "greyed");
     put(look.button, "button"), put(look.frame, "button_edge");
     put(look.highlight, "focus"), put(look.highlight_edge, "focus_edge");
     put(look.highlight_text, "focus_text"), put(look.mark, "mark");
     put(look.bar, "scroll_bar"), put(look.bar_track, "scroll_track");
+    return look;
+}
+
+namespace {
+
+/// Puts the colours `b` gives in `look`.
+void put_colours(answer_list_look& look, const box_record& b) {
+    look.colour = b.colour.value_or(look.colour), look.dim = b.dim.value_or(look.dim);
+    look.highlight = b.highlight.value_or(look.highlight);
+    look.highlight_text = b.highlight_text.value_or(look.highlight_text);
+    look.button = b.button.value_or(look.button), look.frame = b.frame.value_or(look.frame);
+    look.panel = b.panel.value_or(look.panel);
+    if (look.panel < 0) // (no panel, no edge of one)
+        look.panel_edge = -1;
+}
+
+} // namespace
+
+answer_list_look recoloured(answer_list_look look, const box_record& b,
+                            const content::palette& palette) {
+    put_colours(look, b);
+    if (b.button)
+        look.greyed = look.button;
+    const auto told = [&](int mark, int ground, int least) {
+        return contrast(palette.colors[static_cast<std::size_t>(mark)],
+                        palette.colors[static_cast<std::size_t>(ground)]) >= least;
+    };
+    /// Changes the one of the two that the box does not give, where they are too near each other.
+    const auto settle = [&](int& mark, bool mark_given, int& ground, bool ground_given, int least) {
+        if (mark < 0 || ground < 0 || mark_given == ground_given || told(mark, ground, least))
+            return;
+        if (ground_given)
+            mark = legible_entry(palette, mark, ground, least);
+        else
+            ground = legible_entry(palette, ground, mark, least);
+    };
+    const bool filled = look.button >= 0;
+    settle(look.colour, b.colour.has_value(), filled ? look.button : look.panel,
+           filled ? b.button.has_value() : b.panel.has_value(), words_apart);
+    const bool lit = look.highlight >= 0;
+    settle(look.highlight_text, b.highlight_text.has_value(), lit ? look.highlight : look.panel,
+           lit ? b.highlight.has_value() : b.panel.has_value(), words_apart);
+    // (What the box has no key for follows what it has.)
+    const bool fill_given = b.button || b.colour || b.panel;
+    settle(look.dim, b.dim.has_value(), look.greyed >= 0 ? look.greyed : look.panel, fill_given,
+           marks_apart);
+    settle(look.mark, false, look.highlight, b.highlight || b.highlight_text, marks_apart);
+    settle(look.bar, false, look.panel, b.panel.has_value(), marks_apart);
+    settle(look.bar_track, false, look.bar, b.panel.has_value(), track_apart);
     return look;
 }
 
@@ -150,9 +202,15 @@ const answer_list::measured& answer_list::measure(const render::renderer& r,
 }
 
 placed_answers answer_list::place(const render::renderer& r, const content::font& font,
-                                  const answer_list_look& look) const {
+                                  const answer_list_look& given) const {
     placed_answers out;
-    out.look = look;
+    out.look = given;
+    auto& look = out.look;
+    // (However narrow the box and wide its padding, a letter or two has room: a button is never
+    // turned inside out.)
+    const int bar_room = scroll_bar_width(look.step, 0) + std::max(2, look.pad / 2);
+    look.pad = std::clamp((look.w - 2 * look.inset - bar_room - 2 * look.text) / 4, 0, look.pad);
+    look.w = std::max(look.w, 2 * look.inset + bar_room + look.text);
     const int count = static_cast<int>(items().size());
     const int rows = std::max(1, look.rows), between = std::max(0, look.step - look.button_h);
     const int most = look.most_h > 0 ? std::max(look.button_h, look.most_h - 2 * look.inset) : 0;
@@ -180,20 +238,22 @@ placed_answers answer_list::place(const render::renderer& r, const content::font
     int bar = 0;
     auto [end, tall] = window(0);
     if (end < count) {
-        bar = scroll_bar_width(look.step, 0) + std::max(2, look.pad / 2);
+        bar = bar_room;
         m = &measure(r, font, room_beside(bar), true);
-        // (The chosen one is among those shown, the last of them where it is past the first; the
-        // menu is as tall wherever it is scrolled to.)
-        while (window(out.first).first <= selected() && out.first < selected())
-            ++out.first;
-        end = window(out.first).first;
-        tall = 0;
-        for (int first = 0; first < count; ++first) {
-            const auto [last, height] = window(first);
+        // (The menu is as tall wherever it is scrolled to, and scrolls no further than its last
+        // answer.)
+        int last_first = 0;
+        for (tall = 0; last_first < count; ++last_first) {
+            const auto [last, height] = window(last_first);
             tall = std::max(tall, height);
             if (last >= count)
                 break;
         }
+        // (It stays where it was but for what the chosen one needs to be among those shown.)
+        out.first = std::clamp(std::min(first_, selected()), 0, last_first);
+        while (window(out.first).first <= selected() && out.first < last_first)
+            ++out.first;
+        end = window(out.first).first;
     }
     const int frame = 2 * look.inset + bar;
     const int w =
@@ -221,6 +281,7 @@ placed_answers answer_list::place(const render::renderer& r, const content::font
 }
 
 bool answer_list::point(const input::input_state& in, const placed_answers& at, int& chosen) {
+    first_ = at.first;
     // (The button under the pointer is found by the places the buttons are drawn at.)
     const int count = static_cast<int>(items().size());
     int under = -1;
@@ -248,10 +309,27 @@ bool answer_list::point(const input::input_state& in, const placed_answers& at, 
     return true;
 }
 
+namespace {
+
+/// `line` with "..." after it, as many of its letters as leave the dots room in `room`.
+std::string cut_short(const render::renderer& r, const content::font& font, std::string line,
+                      int room) {
+    while (!line.empty() && r.text_width(font, line + "...") > room) {
+        // (A letter of more than one byte goes whole.)
+        while (line.size() > 1 && (static_cast<unsigned char>(line.back()) & 0xC0) == 0x80)
+            line.pop_back();
+        line.pop_back();
+    }
+    return line + "...";
+}
+
+} // namespace
+
 void draw_answer(render::renderer& r, const content::font& font, const answer_list_look& look,
                  const render::rect& area, const std::vector<std::string>& lines, bool chosen,
                  bool enabled) {
-    if (const int fill = chosen ? look.highlight : look.button; fill >= 0)
+    // (One that cannot be taken keeps the fill its greyed words are read on, chosen or not.)
+    if (const int fill = !enabled ? look.greyed : chosen ? look.highlight : look.button; fill >= 0)
         r.fill_rect({}, pen_of(fill), area);
     if (const int edge = chosen ? look.highlight_edge : look.frame; edge >= 0)
         draw_frame(r, {}, area, static_cast<render::color_index>(edge));
@@ -270,7 +348,8 @@ void draw_answer(render::renderer& r, const content::font& font, const answer_li
     for (int i = 0; i < shown; ++i, y += look.row) {
         const auto& line = lines[static_cast<std::size_t>(i)];
         const bool cut = i + 1 == shown && shown < static_cast<int>(lines.size());
-        put_words(r, font, area.x + look.lead(), y, cut ? line + "..." : line, colour);
+        put_words(r, font, area.x + look.lead(), y,
+                  cut ? cut_short(r, font, line, area.w - 2 * look.lead()) : line, colour);
     }
 }
 
@@ -432,11 +511,7 @@ answer_list_look apply(answer_list_look look, const box_record& b) {
     look.step = b.step.value_or(look.step);
     look.pad = b.padding.value_or(look.pad);
     look.arrows_right = b.arrows_right.value_or(look.arrows_right);
-    look.colour = b.colour.value_or(look.colour), look.dim = b.dim.value_or(look.dim);
-    look.highlight = b.highlight.value_or(look.highlight);
-    look.highlight_text = b.highlight_text.value_or(look.highlight_text);
-    look.button = b.button.value_or(look.button), look.frame = b.frame.value_or(look.frame);
-    look.panel = b.panel.value_or(look.panel);
+    put_colours(look, b);
     // (A corner the box gives is the menu's own.)
     if (b.x)
         look.stands = box_align::left;

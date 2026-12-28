@@ -13,8 +13,10 @@
 #include "games/wide/room/room_screen.h"
 #include "games/wide/supply/sprite_json.h"
 #include "input/recording.h"
+#include "render/indexed_renderer.h"
 #include "temp_root.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -89,6 +91,150 @@ std::string tag_of(const room::director& d, int object) {
 }
 
 } // namespace
+
+// ---- where the menu of a choice stands ----------------------------------------------------------
+
+namespace {
+
+/// A script that does nothing: the test puts up the words and the choice.
+class still_script final : public room::room_script {
+public:
+    room::room_options said{};
+    const std::string& name() const override { return name_; }
+    const room::room_options& options() const override { return said; }
+    state begin(room::director&) override { return state::running; }
+    state run(room::director&) override { return state::running; }
+    state click(room::director&, int, bool&) override { return state::running; }
+    state frame_events(room::director&, const std::vector<std::pair<int, std::string>>&) override {
+        return state::running;
+    }
+    state traded(room::director&, int, std::string_view, int) override { return state::running; }
+    state skip(room::director&) override { return state::running; }
+    bool blocking() const override { return true; }
+    void left(room::director&) override {}
+    void drop() override {}
+
+private:
+    std::string name_ = "still";
+};
+
+/// A font whose letters are `w` wide and `h` high.
+content::font letters(int w, int h) {
+    content::font font;
+    font.first_char = 32, font.glyph_count = 95;
+    font.height = h, font.fixed_width = w;
+    font.glyphs.assign(
+        95, std::vector<std::uint8_t>(static_cast<std::size_t>(h * ((w + 7) / 8)), 0xC0));
+    return font;
+}
+
+/// A room `w` by `h` in which the thing at `who` asks something, three answers up.
+struct asking_room {
+    content::font font;
+    input::bindings keys = ui::default_bindings();
+    input::input_state in{keys};
+    render::indexed_renderer r;
+    ui::theme colours;
+    ui::screen_context ctx{r, in, font, colours, 9};
+    std::shared_ptr<still_script> script = std::make_shared<still_script>();
+    std::unique_ptr<room::screen> shown;
+    asking_room(int w, int h, const std::string& who, std::string strip_font = {},
+                std::string hint = {}, bool menu_first = false)
+        : font(letters(h / 60, h / 45)), r({w, h}) {
+        ui::install_ui_palette(r);
+        script->said.leave_hint = std::move(hint);
+        room::room_setup s;
+        s.space = {w, h};
+        auto d = std::make_unique<room::director>(std::move(s));
+        auto made = room::read_object(
+            nlohmann::json::parse(R"({"id": "who", "name": "Who", "area": {"box": )" + who + "}}"),
+            "test", "the object");
+        EXPECT_TRUE(made) << (made ? "" : made.error().message);
+        EXPECT_TRUE(d->add(*made));
+        room::choice_up up;
+        up.answers = {"ANSWER", "TWO", "THREE"}, up.numbers = {1, 2, 3}, up.fallback = 1;
+        up.look.kind = ui::box_kind::answers;
+        up.look.font = std::move(strip_font);
+        room::line said;
+        said.object = 0;
+        said.text = "WHICH OF THESE WILL IT BE?";
+        EXPECT_TRUE(d->put_choice(up, said));
+        room::screen::assets a;
+        a.room = std::move(d);
+        a.script = script;
+        a.font = [h](std::string_view) {
+            return std::make_shared<const content::font>(letters(h / 20, h / 15));
+        };
+        shown = std::make_unique<room::screen>(std::move(a));
+        ctx.layout = shown->layout();
+        r.begin_frame(ctx.layout);
+        if (menu_first) // (as at the choice's first tick, before anything is drawn)
+            shown->strip_drawn(ctx);
+        shown->draw(ctx);
+    }
+    render::rect menu() const { return shown->strip_drawn(ctx)->area; }
+};
+
+} // namespace
+
+TEST(room_speech, the_menu_of_a_choice_stands_clear_of_the_face_of_who_asks) {
+    for (const int k : {1, 2, 3}) { // (640 by 360, 1280 by 720, 1920 by 1080)
+        const int w = 640 * k, h = 360 * k;
+        SCOPED_TRACE(w);
+        const auto box = [&](int x, int y, int bw, int bh) {
+            return "[" + std::to_string(x * k) + ", " + std::to_string(y * k) + ", " +
+                   std::to_string(bw * k) + ", " + std::to_string(bh * k) + "]";
+        };
+        const auto clear = [&](const render::rect& m, int x, int bw) {
+            return m.x + m.w <= x * k || m.x >= (x + bw) * k;
+        };
+        const auto inside = [&](const render::rect& m) {
+            return m.x >= 0 && m.y >= h / 2 && m.x + m.w <= w && m.y + m.h <= h;
+        };
+        // Up the room: in the middle, and as wide as its answers, not as the room.
+        const auto middle = asking_room(w, h, box(290, 60, 60, 120)).menu();
+        EXPECT_TRUE(inside(middle));
+        EXPECT_NEAR(middle.x + middle.w / 2, w / 2, 1);
+        EXPECT_LT(middle.w, w / 3);
+        // In the middle of the foot of the room: at the left.
+        const auto left = asking_room(w, h, box(290, 290, 60, 70)).menu();
+        EXPECT_TRUE(inside(left));
+        EXPECT_LT(left.x, w / 20);
+        EXPECT_TRUE(clear(left, 290, 60));
+        // From the left to the middle: at the right.
+        const auto right = asking_room(w, h, box(50, 290, 300, 70)).menu();
+        EXPECT_TRUE(inside(right));
+        EXPECT_GT(right.x + right.w, w - w / 20);
+        EXPECT_TRUE(clear(right, 50, 300));
+    }
+}
+
+TEST(room_speech, the_words_keep_their_own_font_where_the_menu_of_a_choice_has_another) {
+    const std::string who = "[580, 200, 120, 240]";
+    asking_room plain(1280, 720, who), other(1280, 720, who, "big");
+    const auto words = [](const asking_room& a) {
+        return a.shown->speech_look(a.r, a.font, a.colours, a.shown->room().lines().front()).area;
+    };
+    EXPECT_EQ(words(plain).w, words(other).w);
+    EXPECT_EQ(words(plain).h, words(other).h);
+    EXPECT_GT(other.menu().h, plain.menu().h);
+    // The menu settled before the words are first drawn measures them so too.
+    asking_room first(1280, 720, who, "big", {}, true);
+    EXPECT_EQ(words(first).w, words(plain).w);
+    EXPECT_EQ(words(first).h, words(plain).h);
+}
+
+TEST(room_speech, the_menu_of_a_choice_stands_over_the_small_line_at_the_foot_whatever_its_font) {
+    const std::string who = "[580, 60, 120, 240]";
+    for (const char* font : {"", "big"}) {
+        asking_room a(1280, 720, who, font, "Leave");
+        const int high = std::max(a.ctx.line_height, a.font.rows_in_units());
+        const int line = 720 - high - high / 2;
+        const auto menu = a.menu();
+        EXPECT_LT(menu.y + menu.h, line) << font;
+        EXPECT_GT(menu.y + menu.h, line - 60) << font;
+    }
+}
 
 // ---- the director -------------------------------------------------------------------------------
 

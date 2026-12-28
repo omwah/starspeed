@@ -255,6 +255,148 @@ TEST(answer_list, it_is_drawn_in_the_colours_of_a_theme_of_controls) {
     EXPECT_GT(marks, 0) << "the chosen one is marked, not only coloured";
 }
 
+TEST(answer_list, the_answers_shown_stay_under_the_pointer_until_the_choice_leaves_them) {
+    const auto b = ui::default_bindings();
+    input::input_state in(b);
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
+    list.set_items(answers(9));
+    const auto look = three_rows();
+    const auto at = [&] { return list.place(r, font, look); };
+    int chosen = -1;
+    // Two notches down: the seventh answer is the last of three shown.
+    for (int i = 0; i < 2; ++i) {
+        press(in, "mouse:wheel_down");
+        list.point(in, at(), chosen);
+        in.end_tick();
+    }
+    ASSERT_EQ(list.selected(), 6);
+    ASSERT_EQ(at().first, 4);
+    // The pointer over the first shown chooses it, and it stays where it is however long.
+    const auto top = at().band(0);
+    move_to(in, top.x + 5, top.y + 2);
+    for (int i = 0; i < 4; ++i) {
+        list.point(in, at(), chosen);
+        in.end_tick();
+        EXPECT_EQ(list.selected(), 4);
+        EXPECT_EQ(at().first, 4);
+    }
+    press(in, "mouse:left");
+    list.point(in, at(), chosen);
+    in.end_tick();
+    EXPECT_EQ(chosen, 4) << "the answer that was under the pointer";
+    // Up out of the window moves it by one.
+    press(in, "key:up");
+    list.point(in, at(), chosen);
+    list.handle(in);
+    in.end_tick();
+    EXPECT_EQ(at().first, 3);
+    list.set_items(answers(9));
+    EXPECT_EQ(at().first, 0) << "another list begins at its top";
+}
+
+TEST(answer_list, a_box_too_narrow_for_its_padding_still_has_buttons) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    ui::answer_list list;
+    list.set_items(answers(9));
+    for (const int w : {1, 12, 40, 200})
+        for (const int pad : {0, 9, 4096}) {
+            auto look = three_rows();
+            look.w = w, look.pad = pad, look.inset = 2;
+            const auto at = list.place(r, font, look);
+            ASSERT_FALSE(at.bands.empty());
+            for (const auto& band : at.bands) {
+                EXPECT_GT(band.w, 0) << w << " " << pad;
+                EXPECT_GE(band.x, at.area.x) << w << " " << pad;
+                EXPECT_LE(band.x + band.w, at.area.x + at.area.w) << w << " " << pad;
+            }
+        }
+}
+
+TEST(answer_list, words_cut_short_and_their_dots_stay_in_the_button) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    r.clear({}, 0);
+    ui::answer_list_look look = three_rows();
+    look.button = look.greyed = look.frame = -1;
+    const render::rect area{20, 20, 60, 12};
+    ui::draw_answer(r, font, look, area, {"NNNNNNNNNNNNNN", "MORE"}, false, true);
+    int lit = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x)
+            if (r.get_pixel({}, x, y) != 0) {
+                ++lit;
+                EXPECT_TRUE(ui::inside(area, x, y)) << x << "," << y;
+            }
+    EXPECT_GT(lit, 0);
+}
+
+TEST(answer_list, one_that_cannot_be_taken_is_drawn_on_the_greyed_fill_though_it_is_chosen) {
+    const auto font = block_font();
+    render::indexed_renderer r({320, 200});
+    auto look = three_rows();
+    look.highlight = 15, look.greyed = 16, look.button = 17;
+    const render::rect area{20, 20, 60, 12};
+    const auto fill = [&](bool chosen, bool enabled) {
+        ui::draw_answer(r, font, look, area, {"A"}, chosen, enabled);
+        return static_cast<int>(r.get_pixel({}, area.x + area.w - 2, area.y + 1));
+    };
+    EXPECT_EQ(fill(true, true), 15);
+    EXPECT_EQ(fill(false, true), 17);
+    EXPECT_EQ(fill(true, false), 16);
+    EXPECT_EQ(fill(false, false), 16);
+}
+
+TEST(answer_list, a_box_that_gives_some_colours_can_be_read) {
+    content::palette palette;
+    for (std::size_t i = 0; i < 256; ++i)
+        palette.colors[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i),
+                             static_cast<std::uint8_t>(i)};
+    const auto apart = [&](int a, int b) {
+        return ui::contrast(palette.colors[static_cast<std::size_t>(a)],
+                            palette.colors[static_cast<std::size_t>(b)]);
+    };
+    const auto scheme = ui::dressed(three_rows(), ui::theme_in({}, palette));
+    ui::box_record box;
+    box.kind = ui::box_kind::answers;
+    // Pale buttons under the scheme's pale words: the words are changed, not the buttons.
+    box.button = 230;
+    auto look = ui::recoloured(scheme, box, palette);
+    EXPECT_EQ(look.button, 230);
+    EXPECT_GE(apart(look.colour, 230), 450);
+    EXPECT_GE(apart(look.dim, look.greyed), 300);
+    // Dark words alone: the buttons are changed.
+    box = {};
+    box.colour = 20;
+    look = ui::recoloured(scheme, box, palette);
+    EXPECT_EQ(look.colour, 20);
+    EXPECT_GE(apart(20, look.button), 450);
+    // The chosen button, by its fill or by its words; its mark too.
+    box = {};
+    box.highlight = 240;
+    look = ui::recoloured(scheme, box, palette);
+    EXPECT_GE(apart(look.highlight_text, 240), 450);
+    EXPECT_GE(apart(look.mark, 240), 300);
+    box = {};
+    box.highlight_text = 10;
+    look = ui::recoloured(scheme, box, palette);
+    EXPECT_GE(apart(10, look.highlight), 450);
+    // Both given: as the box says.
+    box = {};
+    box.colour = 100, box.button = 101;
+    look = ui::recoloured(scheme, box, palette);
+    EXPECT_EQ(look.colour, 100);
+    EXPECT_EQ(look.button, 101);
+    // No panel, and no edge left standing where it was.
+    box = {};
+    box.panel = -1;
+    look = ui::recoloured(scheme, box, palette);
+    EXPECT_EQ(look.panel, -1);
+    EXPECT_EQ(look.panel_edge, -1);
+}
+
 TEST(page_scheme, the_games_own_colours_are_found_in_the_palette_of_the_page) {
     content::palette palette;
     for (std::size_t i = 0; i < 256; ++i)
@@ -537,6 +679,8 @@ TEST(boxes_layout, a_wrong_box_is_refused_with_its_name_and_key) {
     refused(R"({"menu": {"step": 10, "bar_height": 11}})", "'bar_height'");
     refused(R"({"words": {"panel": -2}})", "'panel' must be a whole number from -1 to 255");
     refused(R"({"words": {"x": -1}})", "'x'");
+    refused(R"({"answers": {"w": 20}})", "'w' is 20, which leaves the answers no room");
+    refused(R"({"answers": {"w": 100, "padding": 20}})", "write \"w\": 112 or more");
     refused(R"({"answers": {"rows": 0}})", "'rows'");
     refused(R"({"answers": {"arrows": "up"}})", "'arrows'");
     refused(R"({"words": {"align": "middle"}})", "'align'");

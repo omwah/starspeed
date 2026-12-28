@@ -237,15 +237,13 @@ public:
     /// drawn with `font` (for tests).
     ui::words_box_look speech_look(const render::renderer& r, const content::font& font,
                                    const ui::theme& colours, const line& said) const;
-    ui::placed_answers strip_placed(const render::renderer& r, const content::font& font,
-                                    const ui::theme& colours, const choice_up& up) const;
+    ui::placed_answers strip_placed(const ui::screen_context& ctx, const choice_up& up) const;
     /// The object to be acted on as the player's actor arrives (-1: none).
     int pending_act() const { return pending_act_; }
     /// The answer chosen in the strip (from 0).
     int strip_chosen() const { return strip_.selected(); }
-    /// The menu of the choice that is up, as it is drawn with `font` (none: no choice is up).
-    std::optional<ui::placed_answers> strip_drawn(const render::renderer& r,
-                                                  const content::font& font) const;
+    /// The menu of the choice that is up, as it is drawn (none: no choice is up).
+    std::optional<ui::placed_answers> strip_drawn(const ui::screen_context& ctx) const;
     /// The page the words of that number show (from 0; for tests).
     int words_page(std::int64_t id) const {
         const auto at = pages_.find(id);
@@ -377,6 +375,9 @@ private:
     mutable int strip_stood_ = 0;
     /// Whether the small line at the foot of the room is up.
     bool foot_hint_shown() const;
+    /// The font of that line, and how far down the room it stands.
+    const content::font& foot_hint_font(const ui::screen_context& ctx) const;
+    int foot_hint_top(const ui::screen_context& ctx) const;
     int strip_shown_ = 0; ///< the serial of the choice whose answers are in the strip
     mutable std::map<std::string, std::shared_ptr<const content::font>, std::less<>> fonts_;
     class presenter;

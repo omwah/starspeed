@@ -101,6 +101,7 @@ struct answer_list_look {
     bool arrows_right = false;    ///< the scroll bar on the right of the buttons, not the left
     int colour = 250, dim = 247, highlight = 252, highlight_text = 240;
     int button = 243;        ///< the fill of a button that is not chosen (-1: none)
+    int greyed = 243;        ///< the fill of one that cannot be taken, chosen or not (-1: none)
     int frame = 246;         ///< its frame (-1: none)
     int panel = -1;          ///< the fill under all the buttons (-1: none)
     int panel_edge = -1;     ///< the frame round them (-1: none)
@@ -118,6 +119,13 @@ struct answer_list_look {
 answer_list_look dressed(answer_list_look look,
                          const std::map<std::string, int, std::less<>>& theme);
 
+struct box_record;
+/// `look` in the colours the box `b` gives. Where it gives only one of two that are read on each
+/// other (words and their button, say), the other is changed for one of `palette` that can be read
+/// with it; two that it gives are drawn as it says.
+answer_list_look recoloured(answer_list_look look, const box_record& b,
+                            const content::palette& palette);
+
 /// A menu of answers as it stands: what the pointer is judged by and the drawing follows.
 struct placed_answers {
     answer_list_look look;
@@ -132,12 +140,14 @@ struct placed_answers {
 /// Answers to choose from, as buttons one under another, each as tall as its words need in the
 /// width there is: the up and down keys (passing over an answer that cannot be taken), the choosing
 /// key, the pointer over a button, a click, the wheel three answers a notch, a click on an arrow of
-/// the scroll bar as a notch. The window of buttons shown follows the chosen answer.
+/// the scroll bar as a notch. The window of buttons shown stays where it is until the chosen answer
+/// leaves it, and then moves only as far as that needs.
 class answer_list {
 public:
     void set_items(std::vector<menu::item> items) {
         menu_.set_items(std::move(items));
         measured_ = {};
+        first_ = 0;
     }
     const std::vector<menu::item>& items() const { return menu_.items(); }
     int selected() const { return menu_.selected(); }
@@ -170,6 +180,7 @@ private:
                             bool beside_bar) const;
 
     menu menu_;
+    int first_ = 0; ///< the first answer shown when the pointer was last read
     mutable std::array<measured, 2> measured_; ///< with no scroll bar, and beside one
 };
 

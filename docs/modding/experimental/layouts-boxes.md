@@ -1,7 +1,7 @@
 # Layouts: the words and choice boxes of 3D scenes and rooms
 
 *Experimental.* A [3D scene](scenes-3d.md) shows words and offers choices in boxes taken from the game's own
-pages: the default talk page's words and answer buttons, and a menu page's plain list. A pack lays them out for its
+pages: the default talk page's words and menu of answers, and a menu page's plain list. A pack lays them out for its
 scenes in `layouts/boxes.json` ([schema](../schemas/boxes.schema.json)). The file is read as the pack is loaded, and
 a pack whose file is wrong is refused, naming the box and the key. A scene's set file may give boxes of its own, and a
 script's call a box's keys, over these ([words and choices](scenes-3d.md#words-and-choices)).
@@ -12,10 +12,10 @@ There are three kinds of box:
   wrapped to the box, and pages of words turned with Left and Right when they do not fit (the page count at the
   bottom right). No speaker's picture.
 - **`answers`**: the default talk page's menu of answers: buttons on a panel, one to a row, the chosen one lit and
-  marked with an arrow's head. The menu is as wide as its longest answer (never narrower than ten times the height of its letters, never
-  wider than its `w`); an answer longer than that goes on in a second line of a taller button. A scroll bar stands
-  on one side when there are more answers than are shown. The pointer over a button, a click, the wheel three
-  answers a notch, and the player's keys for Up, Down and Return choose. It is drawn as the game's Settings and
+  marked with an arrow's head. The menu is as wide as its longest answer (never narrower than ten times the height of
+  its letters, never wider than its `w`); an answer longer than that goes on in a second line of a taller button. A
+  scroll bar stands on one side when there are more answers than are shown. The pointer over a button, a click, the
+  wheel three answers a notch, and the player's keys for Up, Down and Return choose. It is drawn as the game's Settings and
   Pause menus are: in the colours of the pack's [`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus),
   or of the scheme `midnight` where it gives none.
 - **`menu`**: a plain list of lines as a menu page draws them, the chosen line on a bar.
@@ -32,8 +32,9 @@ gives its `kind`:
 Every key but a named box's `kind` may be left out: what is left out is the box as the game lays it out for the
 scene's space, from the default talk page's measures and colours for the game's body font: the words along the bottom
 of the picture (as tall as a speaker's name and three lines), the answers (four buttons at most, their menu no wider
-than two thirds of the picture) or a menu's lines (as wide as they need) over them, as many as there is room for (the others scroll). A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers` or
-`menu`). Places and sizes are in the units of the scene's space;
+than two thirds of the picture) or a menu's lines (as wide as they need) over them, as many as there is room for (the
+others scroll). A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers`
+or `menu`). Places and sizes are in the units of the scene's space;
 colours are palette entries (240 to 255 the toolkit's), and -1 where a part may be left undrawn (`panel: -1` puts the
 words straight over the picture). Boxes laid over others (as a scene's own will lie over the pack's) lie over them key
 by key where the two are of the same name and kind.
@@ -54,7 +55,7 @@ by key where the two are of the same name and kind.
 
 | Key | What it is |
 |---|---|
-| `x`, `y`, `w` | the menu's top left corner, and the widest it grows (the scroll bar included): it is as wide as its answers need |
+| `x`, `y`, `w` | the menu's top left corner, and the widest it grows (the scroll bar included): it is as wide as its answers need. `w` is at least 32 more than four times `padding`. With `x` and no `w` the menu grows no further than the edge |
 | `rows` | buttons shown at once (1 or more) |
 | `button_h`, `step` | the height of a button of one line, and from one button to the next (no less than `button_h`) |
 | `arrows` | the side the scroll bar is on: `left` (the default) or `right` |
@@ -65,7 +66,9 @@ by key where the two are of the same name and kind.
 | `padding` | the answer's words start twice this in from the button's left (the chosen one's mark is before them) |
 
 A colour left out is the scheme's. The scheme's colours are looked for in the palette of the scene or the room, and one
-that would be hard to read there gives way to one that is not.
+that would be hard to read there gives way to one that is not. The same holds between a colour the box gives and one it
+leaves out: a box that gives only `button` has words that can be read on it, and one that gives only `colour` a button
+they can be read on. Two colours the box gives itself are drawn as it says.
 
 ## Menu
 
@@ -92,7 +95,8 @@ too, in the room's space:
   middle would hide the face or the words of who speaks; its `x` and `y`, where given, put it there instead.
 
 Without them a room's boxes are laid out from the default talk page's measures for the game's body font, the words in
-the toolkit's colours and the menu in those of the scheme. `starspeed-pack check` reports a `speech` that is not a words box, or a `strip` that is not an
+the toolkit's colours and the menu in those of the scheme.
+`starspeed-pack check` reports a `speech` that is not a words box, or a `strip` that is not an
 answers box: the game leaves such a box out.
 
     {"speech": {"kind": "words", "panel": 241, "frame": 246, "w": 240},

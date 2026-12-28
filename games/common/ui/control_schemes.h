@@ -106,6 +106,13 @@ private:
 /// white), as the web's accessibility guidelines measure it. Words want 450, large marks 300.
 int contrast(const content::rgb& a, const content::rgb& b);
 
+/// The least of that for words, for marks (the thumb of a scroll bar too) and for that thumb from
+/// the line it runs on, which is only to be seen beside it.
+inline constexpr int words_apart = 450, marks_apart = 300, track_apart = 150;
+/// The entry of `palette` nearest in colour to `wanted` of those at least `least` from the entry
+/// `against` (with none that far, the one that comes furthest).
+int legible_entry(const content::palette& palette, int wanted, int against, int least);
+
 /// A colour of a theme that must be told from another it is drawn on, and how far apart they are
 /// to be (`contrast`).
 struct legible_colour {

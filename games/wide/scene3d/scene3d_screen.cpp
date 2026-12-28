@@ -434,6 +434,9 @@ ui::answer_list_look screen::answers_look(const choice_up& choice, const content
     look = ui::apply(look, in_picture(choice.look));
     if (look.most_h == 0) // (a corner or rows of the box's own: no further than the picture)
         look.most_h = std::max(1, look.foot ? *look.foot : assets_.layout.space.height - look.y);
+    // (With a corner and no width of its own, no further than the picture's margin.)
+    if (choice.look.x && !choice.look.w)
+        look.w = std::clamp(assets_.layout.space.width - b.margin - look.x, 1, look.w);
     look.least_w = std::min(10 * b.text, look.w);
     return look;
 }
@@ -452,6 +455,8 @@ screen::menu_window screen::menu_window_of(const choice_up& choice, int selected
         look.width = std::min(look.width, std::max(menu_widest_ + 2 * b.pad, 10 * b.text));
     look = ui::apply(look, in_picture(choice.look));
     look.step = std::max(1, look.step);
+    if (choice.look.x && !choice.look.width)
+        look.width = std::clamp(assets_.layout.space.width - b.margin - look.x, 1, look.width);
     // (As many lines as there is room for, over the words or under the box's top; the others
     // scrolled to, the chosen one always shown.)
     const int count = static_cast<int>(choice.answers.size());
@@ -657,8 +662,8 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         // (As the interface's controls are drawn, in the game's scheme; the box's own colours over
         // it.)
         auto at = answers_placed(ctx.renderer, *up, font, ctx.colors);
-        at.look = ui::apply(ui::dressed(at.look, scheme_.in(ctx.renderer.palette())),
-                            in_picture(up->look));
+        const auto& palette = ctx.renderer.palette();
+        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(palette)), up->look, palette);
         answer_list_.draw(ctx.renderer, font, at);
     }
 }

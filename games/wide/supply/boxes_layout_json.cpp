@@ -17,6 +17,9 @@ using json = nlohmann::json;
 /// The largest number a place or a size may have (a space is at most this across).
 constexpr int most = 4096;
 
+/// The room for words an answers box's `w` must leave inside its padding.
+constexpr int least_words = 32;
+
 std::string in_quotes(std::string_view word) {
     return "'" + std::string(word) + "'";
 }
@@ -129,8 +132,19 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
     }
     if (out.step && out.button_h && *out.step < *out.button_h)
         return in.fail(where, "'step' must be at least 'button_h' (the buttons would overlap)");
-    if (kind == ui::box_kind::answers && out.w && out.button_h && *out.w <= *out.button_h)
-        return in.fail(where, "'w' must be more than 'button_h' (the arrows take that much)");
+    if (kind == ui::box_kind::answers && out.w) {
+        // (The words start twice the padding in, and end as far from the right.)
+        const int pad = out.padding.value_or(0), least = 4 * pad + least_words;
+        if (*out.w < least)
+            return in.fail(where,
+                           "'w' is " + std::to_string(*out.w) +
+                               ", which leaves the answers no room for their words. 'w' is the "
+                               "widest the menu of answers may grow, and must be at least " +
+                               std::to_string(least_words) +
+                               " more than four times 'padding'. With a 'padding' of " +
+                               std::to_string(pad) + " write \"w\": " + std::to_string(least) +
+                               " or more");
+    }
     if (kind == ui::box_kind::words && out.w && out.padding && *out.w < 2 * *out.padding + 2)
         return in.fail(where, "'w' must leave room for words inside 'padding'");
     if (kind == ui::box_kind::menu && out.step && out.bar_height && *out.bar_height > *out.step)

@@ -458,7 +458,7 @@ void system_screen::draw(screen_context& ctx) {
         if (const auto bands = fit_menu(r, font); !bands.empty()) {
             // (The default page's: a list of the interface's controls, as wide as its words.)
             auto look = ui::dressed(menu_look(), scheme_.in(r.palette()));
-            look.text = font.rows_in_units(), look.button = look.frame = -1;
+            look.text = font.rows_in_units(), look.button = look.greyed = look.frame = -1;
             r.fill_rect({}, {static_cast<render::color_index>(look.panel)}, *L.menu_frame);
             ui::draw_frame(r, {}, *L.menu_frame, static_cast<render::color_index>(look.panel_edge));
             for (std::size_t k = 0; k < bands.size(); ++k)

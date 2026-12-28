@@ -58,8 +58,8 @@ The menus of answers in the pack's rooms, its 3D scenes and the default talk pag
 are in the same colours, looked for in the palette those pages are drawn in; they always have their panel, whatever
 `theme` says of `panel` and `panel_edge`, since they lie over a picture.
 
-The lines of Settings and Pause stand one unit further apart than the `line_step` of `menu`, and never nearer than 15 units. A page with
-more lines than there is room for scrolls.
+The lines of Settings and Pause stand one unit further apart than the `line_step` of `menu`, and never nearer than 15
+units. A page with more lines than there is room for scrolls.
 
 ## Rules
 

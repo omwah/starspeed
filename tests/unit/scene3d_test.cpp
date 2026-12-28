@@ -3037,6 +3037,27 @@ TEST(scene3d_screen, a_scene_in_a_space_of_its_own_lays_its_boxes_out_with_the_f
     }
 }
 
+TEST(scene3d_screen, a_choice_with_a_corner_and_no_width_stays_in_the_picture) {
+    const std::string longest(200, 'M');
+    for (const auto kind :
+         {starspeed::games::ui::box_kind::answers, starspeed::games::ui::box_kind::menu}) {
+        auto asked = a_choice({longest, "B"}, 1);
+        asked.look.x = 240;
+        choice_fixture c(asked, kind);
+        const auto& up = *c.f.shown->scene().choice();
+        if (kind == starspeed::games::ui::box_kind::menu) {
+            const auto look = c.f.shown->menu_look(up, c.f.ctx.font, c.f.ctx.colors);
+            EXPECT_EQ(look.x, 240);
+            EXPECT_LT(look.x + look.width, 320);
+            continue;
+        }
+        const auto at = c.f.shown->answers_placed(c.f.r, up, c.f.ctx.font, c.f.ctx.colors);
+        EXPECT_EQ(at.area.x, 240);
+        EXPECT_LT(at.area.x + at.area.w, 320);
+        EXPECT_GT(at.band(0).h, at.band(1).h) << "the long one goes on in more lines";
+    }
+}
+
 TEST(scene3d_screen, a_menu_of_any_number_of_answers_shows_the_chosen_one_and_scrolls_to_every_other) {
     // (17 fit over the words in 320 by 200 with this font, as they are: 40 and 4000 do not.)
     for (const int count : {17, 40, 4000}) {

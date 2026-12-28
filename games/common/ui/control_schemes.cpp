@@ -193,10 +193,6 @@ constexpr rgb default_colours[] = {
     {156, 94, 30}, {255, 214, 130}, {70, 196, 184},  {24, 96, 104},   {214, 78, 62},
     {120, 38, 36}};
 
-constexpr int words_apart = 450, marks_apart = 300;
-/// Of the thumb of a scroll bar from the line it runs on, which is only to be seen beside it.
-constexpr int track_apart = 150;
-
 /// A colour's lightness, in 65535ths of white's. (Rounded to a whole number, so that every
 /// machine chooses the same entries.)
 int lightness(const rgb& c) {
@@ -279,6 +275,11 @@ control_theme default_in(const chooser& find) {
 }
 
 } // namespace
+
+int legible_entry(const content::palette& palette, int wanted, int against, int least) {
+    return chooser(palette).nearest(palette.colors[static_cast<std::size_t>(wanted)], {against},
+                                    least);
+}
 
 std::span<const legible_colour> legible_colours() {
     static constexpr legible_colour all[] = {
