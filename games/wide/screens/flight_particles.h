@@ -1,8 +1,8 @@
 #pragma once
 // The particles of a flight in the wide world (see games/wide/present/particles.h, which works them
 // out): what the emitters of the ships' and craft's models give off (`content/model_looks.json`),
-// and the bursts of the blows and blasts (`rules/fight_effects.json`). It reads the fight at each of
-// its frames and changes nothing of it, and nothing of a fight reads it.
+// and the bursts of the blows and blasts (`rules/fight_effects.json`). It reads the fight at each
+// of its frames and changes nothing of it, and nothing of a fight reads it.
 
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_sim.h"
@@ -37,9 +37,9 @@ int hull_damage(const combat::wide::wide_world& world, int index);
 /// quarter as it begins, and more the worse the hull is.
 int leak_level(int from, int damage);
 
-/// The way out of the hull at `at`, a point on the box `box` of a body (both in the body's own axes,
-/// `at` in fine units): straight out of the side it is on, or away from the body's middle where the
-/// box is not known.
+/// The way out of the hull at `at`, a point on the box `box` of a body (both in the body's own
+/// axes, `at` in fine units): straight out of the side it is on, or away from the body's middle
+/// where the box is not known.
 std::array<double, 3> way_out(const std::array<std::int32_t, 3>& at,
                               const std::optional<combat::hit_box>& box);
 

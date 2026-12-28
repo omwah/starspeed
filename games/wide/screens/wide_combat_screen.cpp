@@ -592,8 +592,8 @@ void wide_combat_screen::bursts_of_blasts(const burst_effects& shown) {
 void wide_combat_screen::burst_of_blow(const combat::strike& blow) {
     if (!particles_on())
         return;
-    const auto& look = assets_.effects->look(static_cast<int>(blow.how),
-                                             static_cast<int>(blow.what), blow.ours);
+    const auto& look =
+        assets_.effects->look(static_cast<int>(blow.how), static_cast<int>(blow.what), blow.ours);
     if (look.particles.empty())
         return;
     const auto& world = sim_->wide()->world_ref();
@@ -616,7 +616,9 @@ std::vector<present::view_particle> wide_combat_screen::particles_seen(int eye) 
     const auto level = view_lights_.level();
     return particles_.at(particles_at_, wide.world_ref().view_eye_at(eye),
                          particle_density(*assets_.lighting, level), 2 * most_particles(level),
-                         wide.eye_is_free(eye) ? -1 : eye < 2 ? 0 : eye);
+                         wide.eye_is_free(eye) ? -1
+                         : eye < 2             ? 0
+                                               : eye);
 }
 
 bool wide_combat_screen::world_on_clock() const {
@@ -1771,9 +1773,8 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
     const auto when = outside_place(part);
     if (!photo_)
         drawn.emplace(sim_->wide()->world_ref(), smoothed_, when);
-    particles_at_ = photo_ || dying_ >= 0
-                        ? static_cast<double>(particle_frame())
-                        : static_cast<double>(when.from) + when.part / 65536.0;
+    particles_at_ = photo_ || dying_ >= 0 ? static_cast<double>(particle_frame())
+                                          : static_cast<double>(when.from) + when.part / 65536.0;
     // (Between the ticks what is seen keeps its parts of a unit, and the dust is seen from where
     // the camera is drawn.)
     const drawing_flag between(drawing_between_, part < render_clock::one);

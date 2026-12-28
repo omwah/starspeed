@@ -19,6 +19,10 @@ using vec = present::particle_sources::vec;
 /// The emitters followed in a flight: those past it, in the order of the fight's table, give
 /// nothing off.
 constexpr int most_emitters = 256;
+/// The widest a streak and a dot are seen, as the share of how far away they are their radius is:
+/// one right before the eye is still a fine line or a speck (about 3 and 6 pixels across in a view
+/// of 1080 lines), not a bar or a ball.
+constexpr double widest_streak = 0.0014, widest_dot = 0.003;
 
 /// `v` of the body's axes, in whole units, in the world's.
 vec turned(const wide::mat& facing, const std::array<float, 3>& v) {
@@ -127,20 +131,22 @@ void flight_particles::note(const wide::wide_world& world, std::int64_t frame, i
         // (Set down somewhere, not moved there; and a body made since the frame before, which was
         // nowhere until now. A slot's count goes up for a new body in it too.)
         const bool jumped = here && was->second.set_downs != b.set_downs;
-        const bool made = (told_ && !here) || (here && (was->second.model != b.model ||
-                                                        was->second.category != b.category));
+        const bool made =
+            (told_ && !here) ||
+            (here && (was->second.model != b.model || was->second.category != b.category));
         for (const auto& e : *on_model) {
             if (followed++ >= most_emitters)
                 break;
             const int level =
-                e.drive         ? drive_level(world, i)
-                : e.from_damage ? leak_level(*e.from_damage, i == 0 ? ship_damage : hull_damage(world, i))
-                                : 100;
+                e.drive ? drive_level(world, i)
+                : e.from_damage
+                    ? leak_level(*e.from_damage, i == 0 ? ship_damage : hull_damage(world, i))
+                    : 100;
             const auto place = turned(b.facing, e.at);
-            const moment now{{b.at.x / 256.0 + place[0], b.at.y / 256.0 + place[1],
-                              b.at.z / 256.0 + place[2]},
-                             turned(b.facing, made_long({e.facing[0], e.facing[1], e.facing[2]})),
-                             static_cast<float>(level)};
+            const moment now{
+                {b.at.x / 256.0 + place[0], b.at.y / 256.0 + place[1], b.at.z / 256.0 + place[2]},
+                turned(b.facing, made_long({e.facing[0], e.facing[1], e.facing[2]})),
+                static_cast<float>(level)};
             const auto name = std::to_string(i) + "/" + e.id;
             if (made)
                 sources_->begin(name, e.effect, frame, now, i);
@@ -154,8 +160,8 @@ void flight_particles::note(const wide::wide_world& world, std::int64_t frame, i
 }
 
 void flight_particles::blow(const std::vector<std::string>& kinds, const combat::strike& blow,
-                            const wide::wide_world& world, const std::optional<combat::hit_box>& box,
-                            std::int64_t frame) {
+                            const wide::wide_world& world,
+                            const std::optional<combat::hit_box>& box, std::int64_t frame) {
     if (!sources_ || kinds.empty())
         return;
     const auto& victim = world.bodies[static_cast<std::size_t>(blow.victim)];
@@ -188,12 +194,21 @@ void flight_particles::blasts(const combat::fight_effects& effects, const burst_
             blast(effects.destroyed[it.look], it.where, it.velocity, frame);
 }
 
-std::vector<present::view_particle> flight_particles::at(double now, const wide::vec& eye,
-                                                         double density, int most,
-                                                         int inside) const {
+std::vector<present::view_particle>
+flight_particles::at(double now, const wide::vec& eye, double density, int most, int inside) const {
     if (!sources_)
         return {};
-    return sources_->at(now, {eye.x / 256.0, eye.y / 256.0, eye.z / 256.0}, density, most, inside);
+    auto seen =
+        sources_->at(now, {eye.x / 256.0, eye.y / 256.0, eye.z / 256.0}, density, most, inside);
+    for (auto& p : seen) {
+        if (p.shape == render::particle_shape::puff)
+            continue;
+        const double away = std::hypot(p.at[0], p.at[1], p.at[2]);
+        const double widest =
+            away * (p.shape == render::particle_shape::streak ? widest_streak : widest_dot);
+        p.radius = std::min(p.radius, static_cast<float>(widest));
+    }
+    return seen;
 }
 
 } // namespace starspeed::games::screens

@@ -176,6 +176,7 @@ seen from the cockpit, from a craft, from outside, with the free camera and in p
   the whole as the hull goes to nothing. Give a model two or three, from different damage on. The player's ship has a
   damage where the pack gives it a [hull](packs.md).
 - The body looked out of shows none of its own. The bodies of a star system give nothing off.
+- However near the eye it is, a streak is no wider than about 3 pixels of a view 1080 lines high, and a dot no wider than 6.
 - A flight has 256 emitters at most, counted in the order the ships came.
 
 Blows and blasts let off bursts where `rules/fight_effects.json` names them (see

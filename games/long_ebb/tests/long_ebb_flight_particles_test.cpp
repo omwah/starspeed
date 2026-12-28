@@ -1,6 +1,6 @@
-// The particles of The Long Ebb's flights: ships leave a trail as they burn, leak as their hulls get
-// worse and let off sparks and pieces as they are struck and destroyed, where the player has them on;
-// and none of it changes anything of the fight.
+// The particles of The Long Ebb's flights: ships leave a trail as they burn, leak as their hulls
+// get worse and let off sparks and pieces as they are struck and destroyed, where the player has
+// them on; and none of it changes anything of the fight.
 #include "games/common/replay.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -12,6 +12,7 @@
 #include "games/wide/screens/wide_combat_screen.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -31,8 +32,8 @@ using choice = settings::lights_choice;
 /// The frames after which all that was given off before is gone, and in ticks.
 constexpr int long_enough = 60 * 5;
 
-/// A fight in the first system with the lights at `level`: one ship of the fleet 1500 units ahead of
-/// the tug, its engines still, and the rest far off.
+/// A fight in the first system with the lights at `level`: one ship of the fleet 1500 units ahead
+/// of the tug, its engines still, and the rest far off.
 struct flight {
     flight(const char* saves, choice level) : run(fresh_dir(saves)), level_(level) {}
 
@@ -90,16 +91,18 @@ struct flight {
         }
         run.session->draw();
     }
-    /// The particles near the enemy in the picture from the cockpit.
-    std::ptrdiff_t about_the_enemy(double near = 2500) {
+    /// The particles near the body `i` in the picture seen from the tug (or from its free eye).
+    std::ptrdiff_t about(int i, double near = 2500) {
         const auto eye = world().view_eye_at(0);
-        const auto& at = foe().at;
+        const auto& at = world().bodies[static_cast<std::size_t>(i)].at;
+        // (A particle is told of from the eye: to the right, up and back.)
         return std::ranges::count_if(cockpit->particles_seen(0), [&](const auto& p) {
             return std::hypot(p.at[0] - static_cast<double>(at.x - eye.x) / 256.0,
-                              p.at[1] - static_cast<double>(at.y - eye.y) / 256.0,
-                              p.at[2] - static_cast<double>(at.z - eye.z) / 256.0) < near;
+                              -p.at[2] - static_cast<double>(at.y - eye.y) / 256.0,
+                              p.at[1] - static_cast<double>(at.z - eye.z) / 256.0) < near;
         });
     }
+    std::ptrdiff_t about_the_enemy(double near = 2500) { return about(enemy, near); }
 
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
@@ -132,25 +135,22 @@ TEST(long_ebb_flight_particles, a_ship_under_way_leaves_a_trail_seen_from_outsid
     SKIP_WITHOUT_LARGE_FILES();
     flight f("starspeed_flight_particles_trails", choice::medium);
     ASSERT_TRUE(f.open());
-    f.world().player_throttle = 0;
     f.foe().hull = 30000; // (it lives)
-    f.walk->feed(key("key:=", true));
-    f.walk->run_ticks(long_enough);
+    ASSERT_TRUE(f.world().clamped_to());
+    f.world().player_throttle = 100;
+    EXPECT_EQ(screens::drive_level(f.world(), 0), 0) << "held at the dock it burns nothing";
+    f.world().player_throttle = 0;
+    ASSERT_TRUE(f.world().release_clamp());
+    for (int n = 0; n < 6; ++n)
+        press(*f.walk, "key:=");
+    f.walk->run_ticks(120);
     f.run.session->draw();
     ASSERT_GT(screens::drive_level(f.world(), 0), 0);
     const auto& tug = f.world().bodies[0].at;
-    const auto near_her = [&] {
-        const auto eye = f.world().view_eye_at(0);
-        return std::ranges::count_if(f.cockpit->particles_seen(0), [&](const auto& p) {
-            return std::hypot(p.at[0] - static_cast<double>(tug.x - eye.x) / 256.0,
-                              p.at[1] - static_cast<double>(tug.y - eye.y) / 256.0,
-                              p.at[2] - static_cast<double>(tug.z - eye.z) / 256.0) < 3000;
-        });
-    };
-    EXPECT_EQ(near_her(), 0) << "nothing of her own from inside";
-    f.world().camera = wide::wide_world::aimed_eye(
-        0, {tug.x, tug.y - 3000 * 256, tug.z + 500 * 256}, tug, {});
-    EXPECT_GT(near_her(), 5) << "and her trail from outside";
+    EXPECT_EQ(f.about(0, 3000), 0) << "nothing of her own from inside";
+    f.world().camera =
+        wide::wide_world::aimed_eye(0, {tug.x, tug.y - 3000 * 256, tug.z + 500 * 256}, tug, {});
+    EXPECT_GT(f.about(0, 3000), 5) << "and her trail from outside";
 }
 
 TEST(long_ebb_flight_particles, a_blow_and_a_blast_let_off_bursts_that_end) {
@@ -160,7 +160,8 @@ TEST(long_ebb_flight_particles, a_blow_and_a_blast_let_off_bursts_that_end) {
     f.stay(long_enough);
     ASSERT_EQ(f.about_the_enemy(), 0);
     f.stand_still();
-    f.world().strikes.push_back({.victim = f.enemy, .damage = 1, .box = 0, .offset = {0, -51200, 0}});
+    f.world().strikes.push_back(
+        {.victim = f.enemy, .damage = 1, .box = 0, .offset = {0, -51200, 0}});
     f.walk->run_ticks(8);
     f.run.session->draw();
     EXPECT_GT(f.about_the_enemy(), 5) << "sparks of the blow";
@@ -172,6 +173,38 @@ TEST(long_ebb_flight_particles, a_blow_and_a_blast_let_off_bursts_that_end) {
     f.walk->run_ticks(16);
     f.run.session->draw();
     EXPECT_GT(f.about_the_enemy(6000), 20) << "the blast's";
+}
+
+TEST(long_ebb_flight_particles, photo_mode_flies_them_on_and_gives_them_back) {
+    SKIP_WITHOUT_LARGE_FILES();
+    flight f("starspeed_flight_particles_photo", choice::medium);
+    ASSERT_TRUE(f.open());
+    f.foe().damage_taken = f.foe().hull * f.world().env().numbers.damage_per_hull * 95 / 100;
+    f.stay(long_enough);
+    const auto places = [&] {
+        f.run.session->draw();
+        std::vector<std::array<double, 3>> out;
+        for (const auto& p : f.cockpit->particles_seen(0))
+            out.push_back(p.at);
+        return out;
+    };
+    press(*f.walk, "key:escape");
+    for (int n = 0; n < 3; ++n)
+        press(*f.walk, "key:down");
+    press(*f.walk, "key:return");
+    f.walk->run_ticks(2);
+    ASSERT_TRUE(f.cockpit->photo_mode());
+    const auto paused = places();
+    ASSERT_FALSE(paused.empty());
+    f.walk->run_ticks(20);
+    EXPECT_EQ(places(), paused) << "the moment stands";
+    press(*f.walk, "key:.");
+    press(*f.walk, "key:.");
+    EXPECT_NE(places(), paused) << "a step moves them on";
+    const auto held = f.world().bodies[0].at;
+    press(*f.walk, "key:escape");
+    ASSERT_FALSE(f.cockpit->photo_mode());
+    EXPECT_EQ(f.world().bodies[0].at.y, held.y);
 }
 
 TEST(long_ebb_flight_particles, the_fight_is_the_same_at_every_choice_and_off_has_none) {

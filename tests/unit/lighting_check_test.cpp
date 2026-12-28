@@ -53,10 +53,11 @@ TEST(lighting_check, an_emitter_is_on_a_model_and_gives_off_a_kind_the_pack_has)
     };
     EXPECT_FALSE(has(told("courier", "vapour"), "model_looks.json"));
     EXPECT_TRUE(has(told("frigate", "vapour"), "'frigate' is not the name of a model"));
-    EXPECT_TRUE(has(told("courier", "fog"),
-                    "'courier': the emitter 'valve': content/particles.json has no kind of "
-                    "particles 'fog'. The kinds an emitter can give off are: drip, leak_sparks, vapour, wake, "
-                    "wisp."));
+    EXPECT_TRUE(has(
+        told("courier", "fog"),
+        "'courier': the emitter 'valve': content/particles.json has no kind of "
+        "particles 'fog'. The kinds an emitter can give off are: drip, leak_sparks, vapour, wake, "
+        "wisp."));
     EXPECT_TRUE(has(told("courier", "sparks"), "the kind of particles 'sparks' has no 'rate' in "
                                                "content/particles.json"));
     // (One made for the air of a room does as any other in space, and is warned of.)

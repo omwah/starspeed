@@ -62,10 +62,11 @@ public:
 
     /// The emitter `name` (its own in the scene) of the kind `effect`, as it is at `tick`: told
     /// each tick, one after the other. One that has `jumped` (its body was put somewhere else at
-    /// once), or was not told of for long, begins anew, and what it gave off before flies on: as if it had been running all along where it is now, or, near where it was last
-    /// told of, as if since then alone. One not told of for a while that is still near (its body
-    /// was hidden) goes on, having given nothing off meanwhile.
-    /// `body` is a number for the body it is on, for `at` to leave out (-1: none).
+    /// once), or was not told of for long, begins anew, and what it gave off before flies on: as if
+    /// it had been running all along where it is now, or, near where it was last told of, as if
+    /// since then alone. One not told of for a while that is still near (its body was hidden) goes
+    /// on, having given nothing off meanwhile. `body` is a number for the body it is on, for `at`
+    /// to leave out (-1: none).
     void note(std::string_view name, const std::string& effect, std::int64_t tick,
               const moment& now, bool jumped = false, int body = -1);
     /// The same for an emitter whose body has only now come to be: it gave nothing off before

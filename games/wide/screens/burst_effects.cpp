@@ -246,7 +246,8 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         }
 
         // The shell of gas, behind the rest: strokes round a ring, fewer every frame.
-        if (drawn_out && t < look.shell_frames && look.shell_dots > 0 && !look.shell_colours.empty()) {
+        if (drawn_out && t < look.shell_frames && look.shell_dots > 0 &&
+            !look.shell_colours.empty()) {
             const int ring = pixels(part(look.shell_start + look.shell_speed * (t + 1)), mid.ahead);
             const int gone = 256 * t / look.shell_frames;
             const int dash = std::clamp(ring / 16, 0, 5);

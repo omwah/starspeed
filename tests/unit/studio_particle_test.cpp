@@ -24,6 +24,7 @@ using json = nlohmann::ordered_json;
 
 constexpr const char* looks = "content/model_looks.json";
 constexpr const char* kinds = "content/particles.json";
+constexpr const char* blows = "rules/fight_effects.json"; // (its bursts are of sparks too)
 constexpr const char* berth = "rooms/berth.json";
 
 std::string slurp(const fs::path& path) {
@@ -100,6 +101,7 @@ json now_in(studio::studio_session& on, const std::string& file) {
 
 TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
     auto on = opened("starspeed_studio_particle_bytes");
+    fs::remove(on.pack.dir() / blows);
     const auto set = there_and_back(
         on, "particle.set", {{"name", "vapour"}, {"values", {{"rate", 30}, {"strength", nullptr}}}},
         kinds);
@@ -120,7 +122,7 @@ TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
         on, "emitter.add",
         {{"model", "ships:courier"}, {"emitter", {{"at", {0, -90, 0}}, {"effect", "wake"}}}},
         looks);
-    ASSERT_EQ(more["emitters"].size(), 1U);
+    ASSERT_EQ(more["emitters"].size(), 2U);
     ASSERT_EQ(more["emitters"]["courier"].size(), 3U);
     EXPECT_EQ(more["emitters"]["courier"][2]["id"], "emitter3");
     EXPECT_EQ(more["emitters"]["courier"][2]["facing"].dump(), "[0,-1,0]") << "away from the hull";
@@ -232,6 +234,7 @@ TEST(StudioParticles, WhatCannotBeIsRefusedInWords) {
 
 TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {
     auto on = opened("starspeed_studio_particle_burst");
+    fs::remove(on.pack.dir() / blows);
     spill(
         on, "scripts/by_hand.lua",
         "-- effect = \"wisp\"\nlocal function hit(s) s.burst{ effect = 'sparks', body = \"tug\" } "
@@ -306,6 +309,7 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
     {
         auto on = opened("starspeed_studio_particle_new");
         fs::remove(on.pack.dir() / kinds);
+        fs::remove(on.pack.dir() / blows);
         fs::remove(on.pack.dir() / looks);
         fs::remove_all(on.pack.dir() / "textures"); // (no model is left to wear them)
         auto room = json::parse(slurp(on.pack.dir() / berth));
@@ -323,7 +327,8 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
         EXPECT_TRUE(run(on, "check")["problems"].empty()) << run(on, "check").dump(1);
     }
     auto on = opened("starspeed_studio_particle_old");
-    for (const char* file : {"content/lighting.json", "textures/textures.json", kinds, looks})
+    for (const char* file :
+         {"content/lighting.json", "textures/textures.json", kinds, looks, blows})
         fs::remove(on.pack.dir() / file);
     auto manifest = slurp(on.pack.dir() / "game.toml");
     manifest.replace(manifest.find("\nformat = 10"), 12, "\nformat = 7");

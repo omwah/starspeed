@@ -25,7 +25,8 @@ core::result<games::supply::particle_effects> particles_of(const project& pack);
 struct particle_users {
     std::vector<std::string> models;  ///< the models with an emitter of it, as the looks have them
     std::vector<std::string> rooms;   ///< the rooms with one
-    std::vector<std::string> scripts; ///< the scripts, and the fights' effects, that let off a burst
+    std::vector<std::string>
+        scripts; ///< the scripts, and the fights' effects, that let off a burst
     bool emitted() const { return !models.empty() || !rooms.empty(); }
     bool none() const { return !emitted() && scripts.empty(); }
 };
