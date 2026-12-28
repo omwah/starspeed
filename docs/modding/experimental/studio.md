@@ -442,8 +442,8 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
   are. Rules that count a part by its id do not know a new one.
 - `part.rename` leaves the id, by which files and scripts find the part. It changes the name on the trade page too, also
   where the page's line about the part starts with it, and lists the words that still say the old name.
-- The game's fonts have English letters only. A name with others is taken, and the answer says that the player does not
-  see them.
+- The game's fonts have English letters only. A name with others is refused, and so is one with `%`, `{` or `[`, which the
+  game reads as the place of something it fills in.
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.

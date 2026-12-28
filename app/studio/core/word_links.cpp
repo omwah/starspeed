@@ -1,5 +1,6 @@
 #include "studio/core/word_links.h"
 
+#include "core/utf8.h"
 #include "studio/core/json_edit.h"
 
 #include <algorithm>
@@ -18,6 +19,59 @@ struct quoted {
     std::size_t at = 0, size = 0; ///< with its quotes
     std::string words;
 };
+
+/// What a script means by `written`, the inside of a text in quotes: `\\` with a letter, a sign,
+/// the number of a byte or a line's end after it stands for something else. Any other is left as it
+/// is.
+std::string without_escapes(std::string_view written) {
+    constexpr std::string_view letters = "abfnrtv\\\"'\n", meant = "\a\b\f\n\r\t\v\\\"'\n";
+    const auto digit = [&](std::size_t at) {
+        return at < written.size() && written[at] >= '0' && written[at] <= '9';
+    };
+    std::string out;
+    for (std::size_t i = 0; i < written.size(); ++i) {
+        if (written[i] != '\\' || i + 1 >= written.size()) {
+            out += written[i];
+            continue;
+        }
+        if (const auto found = letters.find(written[i + 1]); found != std::string_view::npos) {
+            out += meant[found];
+            ++i;
+            continue;
+        }
+        int value = 0;
+        std::size_t end = i + 1;
+        while (end < i + 4 && digit(end))
+            value = value * 10 + (written[end++] - '0');
+        if (end == i + 1 || value > 255) {
+            out += written[i];
+            continue;
+        }
+        out += static_cast<char>(value);
+        i = end - 1;
+    }
+    // (Bytes that are no text are left as the script writes them.)
+    return core::utf8_text(out) ? out : std::string(written);
+}
+
+/// `words` in quotes as a script has them. (Letters of other alphabets stay as they are: a script
+/// knows no `\u00e9`.)
+std::string in_quotes(const std::string& words) {
+    std::string out = "\"";
+    for (const char c : words) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (c == '"' || c == '\\')
+            out += {'\\', c};
+        else if (c == '\n')
+            out += "\\n";
+        else if (byte < 0x20 || byte == 0x7f) // (always three digits: another may follow)
+            out += {'\\', static_cast<char>('0' + byte / 100),
+                    static_cast<char>('0' + byte / 10 % 10), static_cast<char>('0' + byte % 10)};
+        else
+            out += c;
+    }
+    return out + '"';
+}
 
 std::vector<quoted> quoted_in(std::string_view text) {
     std::vector<quoted> out;
@@ -45,10 +99,7 @@ std::vector<quoted> quoted_in(std::string_view text) {
             if (close >= text.size())
                 break;
             const auto whole = text.substr(i, close + 1 - i);
-            const auto read = text[i] == '"' ? json::parse(whole, nullptr, false) : json();
-            out.push_back({i, whole.size(),
-                           read.is_string() ? read.get<std::string>()
-                                            : std::string(whole.substr(1, whole.size() - 2))});
+            out.push_back({i, whole.size(), without_escapes(whole.substr(1, whole.size() - 2))});
             i = close + 1;
         } else {
             ++i;
@@ -294,8 +345,7 @@ core::result<std::string> with_text_at(std::string_view file, std::string_view t
     std::size_t number = 0;
     for (const auto& one : quoted_in(text))
         if (std::string(script_place) + std::to_string(++number) == at)
-            return std::string(text.substr(0, one.at)) +
-                   json(words).dump(-1, ' ', true, json::error_handler_t::replace) +
+            return std::string(text.substr(0, one.at)) + in_quotes(words) +
                    std::string(text.substr(one.at + one.size));
     return core::fail(core::errc::not_found, "there is no " + std::string(at));
 }

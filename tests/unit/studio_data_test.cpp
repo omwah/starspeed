@@ -2273,11 +2273,8 @@ TEST(StudioParts, ANewPartNeverGetsAnIdThatAnItemOnceHad) {
     spill(file, items.dump(2));
     run(on, "part.add", {{"name", "Deep eye"}, {"breaks_saves", true}});
     EXPECT_EQ(run(on, "part.show", {{"part", "Deep eye"}})["part"], "deep_eye_2");
-    // (The game counts a name's bytes, and so do the words about it.)
-    std::string name;
-    for (int i = 0; i < 33; ++i)
-        name += "\xD0\x91";
-    EXPECT_TRUE(has(refused(on, "part.add", {{"name", name}}), "at most 64 bytes"));
+    EXPECT_TRUE(
+        has(refused(on, "part.add", {{"name", std::string(65, 'i')}}), "at most 64 letters"));
 }
 
 TEST(StudioParts, ATimeIsToldAsLongAsTheFightsMakeIt) {
@@ -2577,29 +2574,6 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
     run(on, "save");
     for (const auto& [file, text] : files_of(on.pack))
         EXPECT_EQ(text, was.at(file)) << file;
-}
-
-TEST(StudioParts, APartWithOtherLettersInItsNameIsWrittenAsTheToolWritesIt) {
-    auto on = opened("starspeed_studio_parts_letters");
-    const json added =
-        run(on, "part.add",
-            {{"name", "\xC5\x92il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
-    EXPECT_TRUE(says(added, "The game's fonts have English letters only"));
-    EXPECT_TRUE(says(added, "had better start with it"));
-    const json renamed = run(on, "part.rename",
-                             {{"part", "range_eye"},
-                              {"name", "R\xC3\xA9"
-                                       "al eye"}});
-    run(on, "save");
-    expect_true_ledgers(on.pack, {"words/screens.json"});
-#ifndef _WIN32
-    // (The engine room says the name too: the answer names the tool, which leaves the trade page.)
-    EXPECT_EQ(renamed["run_again"][0], "python3 tools/layouts.py");
-    const auto trading = slurp(on.pack.dir() / "layouts/trade.json");
-    EXPECT_TRUE(layouts_script(on.pack, ""));
-    EXPECT_EQ(slurp(on.pack.dir() / "layouts/trade.json"), trading);
-    EXPECT_TRUE(layouts_script(on.pack, " --check"));
-#endif
 }
 
 TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {

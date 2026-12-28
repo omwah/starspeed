@@ -5,6 +5,7 @@
 
 #include "studio/core/data_edit.h"
 #include "studio/core/file_words.h"
+#include "studio/core/game_words.h"
 #include "studio/core/hold_slots.h"
 #include "studio/core/item_edit.h"
 #include "studio/core/item_facts.h"
@@ -75,11 +76,11 @@ core::result<about> read_about(studio_session& on, const std::string& command, c
 
 /// Why `name` cannot be what the item `but` (-1: a new one) is shown by.
 std::optional<std::string> name_fault(const held_game& game, const std::string& name, int but) {
-    if (name.empty() || name.size() > 64 || name.front() == ' ' || name.back() == ' ' ||
-        std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
-        return "The name must be one line of at most 64 bytes without spaces at its ends, for "
-               "example name=\"Deep coil\". An English letter takes one byte, and a letter of "
-               "another alphabet takes two or more.";
+    if (const auto fault = letters_fault(name, "name=\"Deep coil\""))
+        return fault;
+    if (name.empty() || name.size() > 64 || name.front() == ' ' || name.back() == ' ')
+        return "The name must be one line of at most 64 letters without spaces at its ends, for "
+               "example name=\"Deep coil\".";
     const auto wanted = in_small_letters(name);
     const auto& items = game.data().items->items();
     for (std::size_t i = 0; i < items.size(); ++i)
@@ -499,14 +500,6 @@ result mentions(studio_session& on, const std::string& command, const json& args
     return out;
 }
 
-/// Tells where the game cannot draw the name as it is written.
-void say_of_other_letters(data_edit& edit, const std::string& name) {
-    if (std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) >= 0x80; }))
-        edit.say("The game's fonts have English letters only, so the player does not see the other "
-                 "letters of " +
-                 name + ". Use English letters in the name.");
-}
-
 } // namespace
 
 core::result<void> change_line(data_edit& edit, const project& pack, const held_game& game,
@@ -590,7 +583,6 @@ result change_name(data_edit& edit, const project& pack, const held_game& game, 
             !ok)
             return std::unexpected(ok.error());
     }
-    say_of_other_letters(edit, name);
     auto words = found->prose;
     words.insert(words.end(), found->made.begin(), found->made.end());
     std::ranges::copy_if(found->own, std::back_inserter(words), [](const mention& one) {
@@ -887,7 +879,6 @@ result add(studio_session& on, const std::string& command, const json& args) {
     }
     if (const auto ok = change_item_list(edit, on.pack, id, true); !ok)
         return std::unexpected(ok.error());
-    say_of_other_letters(edit, name);
     // (What goes by the items' order gets one more.)
     for (const char* const file : price_files)
         for (const auto& at : price_lists(edit, file, items.size()))

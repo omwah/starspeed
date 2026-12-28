@@ -6,6 +6,7 @@
 #include "studio/core/game_words.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
+#include "studio/core/script_syntax.h"
 #include "studio/core/word_links.h"
 #include "studio/core/word_places.h"
 #include "temp_root.h"
@@ -333,6 +334,43 @@ TEST(StudioWordsCommands, WordsThatTheGameCouldNotShowAreRefusedInWords) {
     EXPECT_TRUE(has(why("words/warden.json#nodes/0/prose", "Good morning."), "must keep {pilot}"));
     EXPECT_TRUE(has(why("content/fight_words.json#no_such", "Gone."), "has no words at"));
     EXPECT_TRUE(has(why("layouts/chart.json#plain/title/words", "THE SHOALS"), "layouts.py"));
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioWordsCommands, WordsAreWrittenIntoAScriptAsAScriptHasThem) {
+    const std::string script = "return {\n  a = \"One.\", -- \"no text\"\n  b = 'Two.',\n}\n";
+    for (const std::string words :
+         {"Tide", "a \"quoted\" one", "back\\slash", "caf\xc3\xa9 \xe2\x80\x9cso\xe2\x80\x9d",
+          "two\nlines", "bell\a7"})
+        for (const char* const at : {"text 1", "text 2"}) {
+            const auto made = studio::with_text_at("log.lua", script, at, words);
+            ASSERT_TRUE(made) << words;
+            EXPECT_EQ(studio::script_fault("log.lua", *made), std::nullopt) << *made;
+            EXPECT_EQ(studio::text_at("log.lua", *made, at), words) << *made;
+        }
+    EXPECT_EQ(studio::text_at("log.lua", "x = \"caf\\195\\169\"", "text 1"), "caf\xc3\xa9");
+    const auto fault = studio::script_fault("log.lua", "return \"\\u00e9\"\n");
+    ASSERT_TRUE(fault);
+    EXPECT_TRUE(has(*fault, "log.lua:1:")) << *fault;
+}
+
+TEST(StudioWordsCommands, ANameHasOnlyLettersThatTheGameShows) {
+    auto on = opened("studio_words_name_letters");
+    for (const auto& [letter, said] : std::vector<std::pair<std::string, std::string>>{
+             {"\xc3\xa9", "a character the game cannot show: '\xc3\xa9'"},
+             {"\xe2\x80\x99", "a character the game cannot show: '\xe2\x80\x99'"},
+             {"%", "must not have the sign %"},
+             {"{", "must not have the sign {"},
+             {"[", "must not have the sign ["}}) {
+        const auto name = "Tid" + letter + " chart";
+        for (const auto& [command, args] : std::vector<std::pair<std::string, json>>{
+                 {"item.set", {{"item", "tide_chart"}, {"values", {{"name", name}}}}},
+                 {"item.add", {{"name", name}, {"like", "tide_chart"}, {"words", "It is new."}}},
+                 {"part.rename", {{"part", "range_eye"}, {"name", name}}},
+                 {"part.add", {{"name", name}, {"like", "range_eye"}, {"words", "It is new."}}},
+                 {"system.rename", {{"system", "Lectern"}, {"name", name}}}})
+            EXPECT_TRUE(has(refused(on, command, args), said)) << command;
+    }
     EXPECT_FALSE(on.pack.unsaved());
 }
 

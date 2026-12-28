@@ -660,6 +660,31 @@ const game_word* word_called(const std::vector<game_word>& all, const project& p
     return nullptr;
 }
 
+std::optional<std::string> letters_fault(const std::string& words, const std::string& example) {
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        const auto c = static_cast<unsigned char>(words[i]);
+        if (c >= 0x20 && c < 0x7f)
+            continue;
+        std::size_t end = i + 1;
+        while (end < words.size() && (static_cast<unsigned char>(words[end]) & 0xC0) == 0x80)
+            ++end;
+        // (A control character is not shown: it would break the sentence too.)
+        return (c < 0x20 || c == 0x7f
+                    ? std::string("The name has a character that is no letter or sign")
+                    : "The name has a character the game cannot show: '" +
+                          words.substr(i, end - i) + "'") +
+               ". Only plain English letters, digits, spaces and punctuation can be used, for "
+               "example " +
+               example + ".";
+    }
+    if (const auto at = words.find_first_of("%{["); at != std::string::npos)
+        return std::string("The name must not have the sign ") + words[at] +
+               ", because the game reads %, { and [ as the place of something it fills in. Leave "
+               "the sign out, for example " +
+               example + ".";
+    return std::nullopt;
+}
+
 std::optional<std::string> words_fault(const std::string& was, const std::string& now,
                                        bool in_talk) {
     if (now.find_first_not_of(' ') == std::string::npos)

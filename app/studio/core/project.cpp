@@ -17,6 +17,7 @@
 #include "studio/core/pack_lists.h"
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
+#include "studio/core/script_syntax.h"
 #include "studio/core/sounds.h"
 #include "studio/core/star_map.h"
 #include "studio/core/talk.h"
@@ -207,6 +208,11 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     }
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
         return refuse("it is not text the studio can read (UTF-8)");
+    // (A pack whose script does not load does not load either. One that did not before the change
+    // is no fault of it.)
+    if (path.ends_with(".lua") && (!change.before || !script_fault(path, *change.before)))
+        if (const auto why = script_fault(path, *change.after))
+            return refuse("the game could not load it then (" + *why + ")");
     if (is_ledger(path)) {
         if (!change.before || !only_checksums_differ(*change.before, *change.after))
             return refuse("the studio changes only the checksums in it");

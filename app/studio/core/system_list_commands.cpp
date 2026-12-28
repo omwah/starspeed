@@ -10,6 +10,7 @@
 #include "games/wide/supply/ports_json.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/file_words.h"
+#include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_mentions.h"
@@ -53,6 +54,8 @@ std::optional<std::string> name_fault(const held_game& game, const std::string& 
         std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
         return "The name must be one line of text without spaces at its ends, for example "
                "name=\"Far Reach\".";
+    if (const auto fault = letters_fault(name, "name=\"Far Reach\""))
+        return fault;
     const auto wanted = in_small_letters(name);
     for (const auto& one : systems_of(game)) {
         if (but && one.cluster == but->cluster && one.index == but->index)

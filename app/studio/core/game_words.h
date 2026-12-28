@@ -72,6 +72,10 @@ std::string told_place(const word_at& place);
 std::optional<std::string> words_fault(const std::string& was, const std::string& now,
                                        bool in_talk);
 
+/// Why the game could not show `words` as a name (nothing: it can): the letters must be those its
+/// fonts have, without the signs it fills something in at. `example` is what the answer gives.
+std::optional<std::string> letters_fault(const std::string& words, const std::string& example);
+
 /// What the words say of days that the star systems do not have (any more), a sentence each.
 std::vector<std::string> days_wrong(const std::vector<game_word>& all, const std::string& system);
 
