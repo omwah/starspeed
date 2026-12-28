@@ -898,7 +898,7 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
     EXPECT_EQ(json::parse(**on.pack.read(look))["systems"]["far_reach"], json({{"shape", "star"}}));
 
     // One the file has for the new name, however it is spelled, is kept.
-    run(on, "data.set", {{"file", look}, {"at", "systems/Deep"}, {"value", {{"shape", "ring"}}}});
+    run(on, "data.set", {{"file", look}, {"at", "systems/Deep/shape"}, {"value", "ring"}});
     const json kept =
         run(on, "system.add", {{"name", "deep"}, {"position", {70, 90, 5}}, {"like", "Star"}});
     EXPECT_TRUE(says(kept, "content/star_map.json has a look for Deep already. It is kept, and "
