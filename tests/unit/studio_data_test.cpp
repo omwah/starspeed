@@ -2077,7 +2077,7 @@ TEST(StudioParts, ANewPartNeverGetsAnIdThatAnItemOnceHad) {
     // (The game counts a name's bytes, and so do the words about it.)
     std::string name;
     for (int i = 0; i < 33; ++i)
-        name += "\u0411";
+        name += "\xD0\x91";
     EXPECT_TRUE(has(refused(on, "part.add", {{"name", name}}), "at most 64 bytes"));
 }
 
@@ -2371,10 +2371,10 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
 TEST(StudioParts, APartWithOtherLettersInItsNameIsWrittenAsTheToolWritesIt) {
     auto on = opened("starspeed_studio_parts_letters");
     const json added = run(
-        on, "part.add", {{"name", "\u0152il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
+        on, "part.add", {{"name", "\xC5\x92il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
     EXPECT_TRUE(says(added, "The game's fonts have English letters only"));
     EXPECT_TRUE(says(added, "had better start with it"));
-    const json renamed = run(on, "part.rename", {{"part", "range_eye"}, {"name", "R\u00e9al eye"}});
+    const json renamed = run(on, "part.rename", {{"part", "range_eye"}, {"name", "R\xC3\xA9" "al eye"}});
     run(on, "save");
     expect_true_ledgers(on.pack, {"words/screens.json"});
 #ifndef _WIN32
@@ -2466,7 +2466,7 @@ TEST(StudioParts, APartCalledAsABayOrAKeyOfTheShipsFileTakesOnlyItsOwnAway) {
                                             {"Bays", "bays_2"},
                                             {"Trade", "trade_2"},
                                             {"Words", "words_2"},
-                                            {"\u0411\u0430\u043a", "part_2"}}) {
+                                            {"\xD0\x91\xD0\xB0\xD0\xBA", "part_2"}}) {
         run(on, "part.add", {{"name", name}, {"like", "coil"}, {"breaks_saves", true}});
         EXPECT_EQ(held(on, "rules/items.json")["items"].back()["id"], id) << name;
         run(on, "part.remove", {{"part", id}, {"breaks_saves", true}});

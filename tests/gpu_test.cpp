@@ -937,7 +937,9 @@ TEST_F(gpu, a_layer_drawn_wrongly_is_told_with_the_step_that_went_wrong) {
     const auto has = [](const std::string& text, const char* some) {
         return text.find(some) != std::string::npos;
     };
-    ASSERT_LT(channels_off(scene.draw(device, 1), truth), channels_allowed);
+    const auto first = scene.draw(device, 1);
+    ASSERT_LT(channels_off(first, truth), channels_allowed)
+        << told_of_layer(scene, 1, device, first, truth);
     const auto bare = scene.draw(nullptr, 1, part::no_particles);
     std::size_t wrong = 0;
     for (std::size_t at = 0; at < truth.pixels.size() / 4; ++at)
