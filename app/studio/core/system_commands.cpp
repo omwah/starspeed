@@ -564,7 +564,10 @@ int journey_length(const content::star_system& a, const content::star_system& b)
 
 int journey_legs_between(const held_game& game, int cluster, const content::star_system& a,
                          const content::star_system& b) {
-    return static_cast<int>(game.legs(cluster, journey_length(a, b)).size());
+    int legs = 0;
+    for (const auto& [length, count] : game.leg_lengths(cluster, journey_length(a, b)))
+        legs += count;
+    return legs;
 }
 
 std::vector<std::string> journeys_changed(const held_game& before, const held_game& after) {

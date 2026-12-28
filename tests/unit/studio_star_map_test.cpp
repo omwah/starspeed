@@ -268,6 +268,28 @@ TEST(StudioStarMap, AMoveTellsTheLegsAndTheFuelAndAPreviewChangesNothing) {
               (json{90, 120, 20}));
 }
 
+TEST(StudioStarMap, AMoveAmongVeryManySystemsWithShortLegsIsQuick) {
+    auto on = opened("many");
+    auto cluster = json::parse(slurp(on.pack.dir() / cluster_file));
+    const json like = cluster["systems"][0];
+    for (int i = static_cast<int>(cluster["systems"].size()); i < 256; ++i) {
+        json one = like;
+        one["name"] = "Far " + std::to_string(i);
+        one["position"] = {i * 100, (i * 7919) % 20000, 0};
+        cluster["systems"].push_back(one);
+    }
+    std::ofstream(on.pack.dir() / cluster_file, std::ios::binary) << cluster.dump(1);
+    const auto game = studio::read_game(on.pack);
+    ASSERT_TRUE(game) << game.error().message;
+    for (const int distance : {0, 1, 59, 60, 61, 190, 30000}) {
+        int legs = 0, sum = 0;
+        for (const auto& [length, count] : game->leg_lengths(1, distance))
+            legs += count, sum += length * count;
+        EXPECT_EQ(static_cast<std::size_t>(legs), game->legs(1, distance).size()) << distance;
+        EXPECT_EQ(sum, distance);
+    }
+}
+
 TEST(StudioStarMap, EveryPairIsToldWithItsDistanceLegsAndFuel) {
     auto on = opened("distances");
     const json all = run(on, "system.distances");

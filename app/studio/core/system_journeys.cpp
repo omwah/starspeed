@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <charconv>
+#include <map>
 #include <string_view>
+#include <utility>
 
 namespace starspeed::studio {
 
@@ -53,8 +55,17 @@ struct journey_sums::state {
     std::optional<games::combat::declared_ship_model> ship;
     std::optional<int> days;
     int working = 0;
+    /// What was worked out already: many journeys are as long as another.
+    mutable std::map<int, int> fuel_of;
+    mutable std::map<std::pair<int, int>, journey_cost> cost_of;
 
     int fuel(int length) const {
+        const auto [found, fresh] = fuel_of.try_emplace(length, 0);
+        if (fresh)
+            found->second = burnt(length);
+        return found->second;
+    }
+    int burnt(int length) const {
         if (ship)
             if (const auto own = ship->fuel_for(length))
                 return *own;
@@ -68,7 +79,7 @@ struct journey_sums::state {
 
 journey_sums::journey_sums(const held_game& game)
     : state_(std::make_unique<state>(
-          state{game, new_ship(game), number_in_script(game, "days_a_leg"), 0})) {
+          state{game, new_ship(game), number_in_script(game, "days_a_leg"), 0, {}, {}})) {
     state_->working = state_->ship ? state_->ship->drive_working()
                                    : game.content->ships()
                                          .new_ship.value_or(games::combat::ship_systems{})
@@ -79,11 +90,18 @@ journey_sums::journey_sums(journey_sums&&) noexcept = default;
 journey_sums& journey_sums::operator=(journey_sums&&) noexcept = default;
 
 journey_cost journey_sums::of(int number, int distance) const {
-    const auto legs = state_->game.legs(number, distance);
-    journey_cost out{distance, static_cast<int>(legs.size()), 0, std::nullopt};
+    const auto [found, fresh] = state_->cost_of.try_emplace(std::pair{number, distance});
+    auto& out = found->second;
+    if (!fresh)
+        return out;
+    const auto lengths = state_->game.leg_lengths(number, distance);
+    out.distance = distance;
+    out.legs = 0;
+    for (const auto& [length, count] : lengths)
+        out.legs += count;
     if (state_->game.data().rules.journeys_must_be_paid)
-        for (const int leg : legs)
-            out.fuel += state_->fuel(leg);
+        for (const auto& [length, count] : lengths)
+            out.fuel += count * state_->fuel(length);
     else
         out.fuel = state_->fuel(distance);
     if (state_->days)

@@ -135,6 +135,28 @@ std::vector<int> held_game::legs(int number, int distance) const {
         distance, met ? met->leg_length : games::common::encounter_table{}.leg_length);
 }
 
+std::vector<std::pair<int, int>> held_game::leg_lengths(int number, int distance) const {
+    std::vector<std::pair<int, int>> out;
+    if (!data().rules.journey_meetings) {
+        for (const int leg : legs(number, distance))
+            if (!out.empty() && out.back().first == leg)
+                ++out.back().second;
+            else
+                out.emplace_back(leg, 1);
+        return out;
+    }
+    // (As `even_journey_legs` parts it: what is left over makes some of them longer by one.)
+    const auto* const met = data().encounters_of(number);
+    const int length = met ? met->leg_length : games::common::encounter_table{}.leg_length;
+    const int count = std::max(1, (distance + length - 1) / length);
+    const int longer = distance % count;
+    if (count > longer)
+        out.emplace_back(distance / count, count - longer);
+    if (longer > 0)
+        out.emplace_back(distance / count + 1, longer);
+    return out;
+}
+
 namespace {
 
 core::result<held_game> read_game_of(const project& pack,

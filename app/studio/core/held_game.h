@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::studio {
@@ -44,6 +45,8 @@ struct held_game {
     std::string species_name(int number) const;
     /// The lengths of the legs of a journey as long as `distance` in the cluster `number`.
     std::vector<int> legs(int number, int distance) const;
+    /// The same in short, for many long journeys: each length there is, and how many legs have it.
+    std::vector<std::pair<int, int>> leg_lengths(int number, int distance) const;
 };
 
 /// Reads the game of `pack` with the changes held, and with `with` (files by path) in place of
