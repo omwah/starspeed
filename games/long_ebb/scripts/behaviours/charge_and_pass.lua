@@ -17,6 +17,8 @@ local CHARGE_ON, NEAR = 0x1800, 500
 local SOME_WAY = 40
 -- The line passes the tug's middle by this many of the tug's radii at least, so that a small ship's does not go through it.
 local CLEAR_OF_PLAYER = 3
+-- A pass that goes on to this gap or further makes for a very long fight.
+local FAR_OUT = 10000
 
 -- The ship takes a line and holds it, whatever the tug does: a pass.
 local function take_line(s, ship, x, y, z, frames)
@@ -31,14 +33,15 @@ starspeed.register_behaviour{
   needs = { "thrust", "turning" },
   params = {
     { name = "weapon", type = "weapon", title = "Fires" },
-    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0600, min = 0, max = 0x4000,
+    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0600, min = 1, max = 0x4000,
       about = "How far off its nose the place it aims at may be when it fires. A larger number fires sooner and misses more." },
     { name = "pass_gap", type = "number", unit = "distance", title = "Stops charging at", default = 1400, min = 0, max = 20000, around = true,
       about = "The gap to the player's ship at which it takes the line it will pass on. A larger gap is easier to dodge." },
     { name = "first_pass", type = "number", unit = "percent", title = "First pass goes by at", default = 100, min = 0, max = 2000,
-      about = "How far from the middle of the player's ship its first line passes, in percent of its own radius." },
+      about = "How far from the middle of the player's ship its first line passes, in percent of its own radius. "
+        .. "It never passes nearer than three times the player's ship's radius, so on a small ship a low number changes nothing." },
     { name = "later_passes", type = "number", unit = "percent", title = "Later passes go by at", default = 150, min = 0, max = 2000,
-      about = "The same for every pass after the first." },
+      about = "The same for every pass after the first, with the same least distance." },
     { name = "come_about_gap", type = "number", unit = "distance", title = "Comes about at", default = 1500, min = 0, max = 20000, around = true,
       about = "The gap, with the player's ship behind it, at which a pass is over and it turns for another charge." },
     { name = "pass_frames", type = "number", unit = "frames", title = "Gives up a pass after", default = 750, min = 1, max = 10000,
@@ -49,6 +52,25 @@ starspeed.register_behaviour{
     { name = "run_after", type = "number", unit = "ships", title = "Runs after its people lose", default = 0, min = 0, max = 16,
       about = "It leaves the fight once so many ships of its people are gone. 0: it never runs." },
   },
+  notes = function(v, ship, player)
+    local out = {}
+    fly.aim_notes(out, v)
+    if v.pass_gap >= v.weapon.reach then
+      out[#out + 1] = "It stops charging at " .. v.pass_gap .. " and its weapon reaches " .. v.weapon.reach .. ", so it never fires."
+    end
+    if v.come_about_gap >= FAR_OUT then
+      out[#out + 1] = "It flies on to " .. v.come_about_gap .. " after each pass before it comes back, so a fight may take many minutes."
+    end
+    -- (The least share of its radius that takes its line further out than the least distance.)
+    local least = (player.radius * CLEAR_OF_PLAYER * 100 + ship.radius - 1) // ship.radius
+    local first, later = v.first_pass < least, v.later_passes < least
+    if first or later then
+      out[#out + 1] = (first and later and "Its passes go" or first and "Its first pass goes" or "Its later passes go")
+        .. " by at the least distance, three times the player's ship's radius: on this ship a percent under " .. least
+        .. " changes nothing."
+    end
+    return out
+  end,
   think = function(i, v, group, ship)
     local s = fight.object(i)
     fly.cool(s)

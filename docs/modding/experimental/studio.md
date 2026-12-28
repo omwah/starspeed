@@ -466,10 +466,12 @@ starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff behaviour=eb
 ```
 
 A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also says
-what does not go together, for example a ship that breaks off further out than it circles. A behaviour that needs what
+what does not go together, for example a ship that breaks off further out than it circles, one that never fires, or one
+that makes a fight that may never end. A behaviour that needs what
 the ship has not got (engines, a weapon, another ship to follow) is refused, and so is a change of the ship that takes away
 what its behaviour needs. Encounters fly their ships by the same behaviours. The studio chooses among the behaviours there
-are; a new one is written in Lua.
+are; a new one is written in Lua. A file in `scripts/behaviours/` that cannot be read is named in the answers, and does not
+stop a change of the ships' numbers.
 
 ## Comparing ships and trying a fight
 

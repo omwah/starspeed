@@ -8,6 +8,9 @@ local abs = fly.abs
 -- speed at least.
 local FOLLOW_PACE, CLOSE_PACE = 40, 60
 
+-- From this gap on the tug's shots seldom hit a ship that keeps its distance.
+local OUT_OF_REACH = 4000
+
 starspeed.register_behaviour{
   name = "ebb.escort", version = 1, title = "Escort another ship",
   about = "Flies in formation on a ship of another kind, and leaves it to chase a craft the player's ship has launched. "
@@ -17,7 +20,7 @@ starspeed.register_behaviour{
     { name = "follow", type = "ship", title = "Follows",
       about = "The kind of ship it keeps with. A fleet then has at most one of that kind." },
     { name = "weapon", type = "weapon", title = "Fires" },
-    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0600, min = 0, max = 0x4000,
+    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0600, min = 1, max = 0x4000,
       about = "How far off its nose the place it aims at may be when it fires. A larger number fires sooner and misses more." },
     { name = "formation_gap", type = "number", unit = "distance", title = "Keeps up within", default = 1400, min = 0, max = 20000,
       about = "The gap to the ship it follows beyond which it closes up." },
@@ -31,12 +34,24 @@ starspeed.register_behaviour{
     { name = "run_after", type = "number", unit = "ships", title = "Runs after its people lose", default = 0, min = 0, max = 16,
       about = "It leaves the fight once so many ships of its people are gone. 0: it never runs." },
   },
-  notes = function(v)
-    if v.stand_off < v.clear_gap then
-      return { "It turns away at " .. v.clear_gap .. ", before it is as near as it holds off at (" .. v.stand_off
-        .. "), so alone it flies to and fro and does not hold off." }
+  notes = function(v, ship, player)
+    local out, reach = {}, v.weapon.reach
+    fly.aim_notes(out, v)
+    if v.clear_gap >= reach then
+      out[#out + 1] = "It turns away at " .. v.clear_gap .. " and its weapon reaches " .. reach
+        .. ", so it never fires at the player's ship. The fight may never end."
+    elseif v.stand_off >= reach then
+      out[#out + 1] = "Alone it holds off at " .. v.stand_off .. " and its weapon reaches " .. reach
+        .. ", so it never fires. The fight may never end."
+    elseif v.clear_gap >= OUT_OF_REACH and player.top_speed and ship.top_speed >= player.top_speed then
+      out[#out + 1] = "It turns away at " .. v.clear_gap .. " and is as fast as the player's ship or faster, so it cannot be "
+        .. "caught. The fight may never end."
     end
-    return {}
+    if v.stand_off <= v.clear_gap then
+      out[#out + 1] = "It turns away at " .. v.clear_gap .. ", before it is nearer than it holds off at (" .. v.stand_off
+        .. "), so alone it flies to and fro and does not hold off."
+    end
+    return out
   end,
   think = function(i, v, group, ship)
     local s = fight.object(i)

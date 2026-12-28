@@ -259,7 +259,20 @@ local function cool(s)
   if s.cooldown > 0 then s.cooldown = s.cooldown - 1 end
 end
 
+-- ---- what a behaviour says of its values (`notes`) ----------------------------------------------
+
+-- Under this a ship's aim is hardly ever true enough to fire.
+local NARROW = 16
+
+-- Puts what is odd about `fire_within` at the end of the sentences `out`.
+local function aim_notes(out, v)
+  if v.fire_within < NARROW then
+    out[#out + 1] = "It fires only with its aim within " .. v.fire_within .. ", less than a tenth of a degree, so it seldom or never fires."
+  end
+end
+
 return {
+  aim_notes = aim_notes,
   DRAWING_OFF = DRAWING_OFF, QUARTER = QUARTER,
   between = between, abs = abs, wrap = wrap, urge = urge, root = root, length = length, alive = alive,
   face = face, head_for = head_for, bolt_place = bolt_place, shot_at = shot_at, slowing = slowing,

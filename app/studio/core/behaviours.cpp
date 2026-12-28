@@ -5,6 +5,7 @@
 #include "games/common/script/lua_store.h"
 #include "script/lua_runtime.h"
 #include "studio/core/command_table.h"
+#include "studio/core/ship_facts.h"
 
 #include <algorithm>
 #include <lauxlib.h>
@@ -67,36 +68,31 @@ local function could(people, ships, kind, def)
       choices = more
     end
   end
-  local first
+  local first, lack
   for _, values in ipairs(choices) do
-    local fitted, why = B.fit_all(people, with(ships, kind, def.name, def.version, values))
-    if fitted then return values end
-    first = first or why
+    local _, wrong, lacks = B.fit_each(people, with(ships, kind, def.name, def.version, values))
+    if not wrong[kind] then return values end
+    if not first then first, lack = wrong[kind], lacks[kind] end
   end
-  return nil, first
+  return nil, first, lack
 end
 
 local out = {}
 for people, ships in pairs(ss.asked()) do
-  local told = { can = {} }
-  local fitted, why = B.fit_all(people, ships)
-  if fitted then
-    told.ships = {}
-    for kind, its in pairs(fitted) do
-      local values = {}
-      for name, value in pairs(its.values) do values[name] = value end
-      told.ships[kind] = { name = its.def.name, version = its.def.version, values = values,
-        notes = B.notes(its.def, its.values, ships[kind]) }
-    end
-  else
-    told.why = why
+  local fitted, wrong = B.fit_each(people, ships)
+  local told = { can = {}, ships = {}, wrong = wrong }
+  for kind, its in pairs(fitted) do
+    local values = {}
+    for name, value in pairs(its.values) do values[name] = value end
+    told.ships[kind] = { name = its.def.name, version = its.def.version, values = values,
+      notes = B.notes(its.def, its.values, ships[kind], ss.player(people), ss.ship_speed()) }
   end
   for kind in pairs(ships) do
     local can = {}
     for k, def in ipairs(ss.registered_here()) do
       local one = B.registered[def.name .. "@" .. def.version]
-      local values, no = could(people, ships, kind, one)
-      can[k] = { name = one.name, version = one.version, values = values, why = no }
+      local values, no, lacks = could(people, ships, kind, one)
+      can[k] = { name = one.name, version = one.version, values = values, why = no, lacks = lacks }
     end
     told.can[kind] = can
   end
@@ -128,15 +124,18 @@ void made(json& holder, const char* name, json kind) {
 
 } // namespace
 
-core::result<json> read_behaviours(const project& pack, const games::combat::fleet_ships& ships) {
+bool flown_by_behaviours(const games::combat::fleet_people& people) {
+    return std::ranges::any_of(people.ships,
+                               [](const auto& one) { return one.second.behaviour.has_value(); });
+}
+
+core::result<json> read_behaviours(const project& pack, const held_game& game,
+                                   const games::combat::fleet_ships& ships) {
     auto asked = nlohmann::json::object();
     for (const auto& [name, people] : ships.peoples)
-        for (const auto& [kind, ship] : people.ships)
-            if (ship.behaviour) {
-                asked[name] = games::script::fleet_ships_told(people);
-                break;
-            }
-    json out{{"behaviours", json::array()}, {"peoples", json::object()}};
+        if (flown_by_behaviours(people))
+            asked[name] = games::script::fleet_ships_told(people);
+    json out{{"behaviours", json::array()}, {"peoples", json::object()}, {"unread", json::array()}};
     const auto files = [&] {
         std::vector<std::string> found;
         for (const auto& path : pack.files()) {
@@ -171,6 +170,25 @@ core::result<json> read_behaviours(const project& pack, const games::combat::fle
         games::script::push_json(l, asked);
         return 1;
     });
+    // (The player's ship by the numbers a people's are written in: at a pace of 100, where they
+    // are flown at the fights'.)
+    const auto& world = game.data().fight_world;
+    const auto own = new_ship(game);
+    const int top = own ? ship_comes_to(game, *own).value("top_speed", 0) : 0;
+    mod.define("player", [&](lua_State* l) {
+        const auto people = ships.peoples.find(luaL_checkstring(l, 1));
+        const bool paced = people == ships.peoples.end() || people->second.paced;
+        nlohmann::json told{{"radius", game.data().fight_numbers.player_radius}};
+        if (top > 0)
+            told["top_speed"] =
+                paced && world.pace_percent > 0 ? top * 100 / world.pace_percent : top;
+        games::script::push_json(l, told);
+        return 1;
+    });
+    mod.define("ship_speed", [&world](lua_State* l) {
+        lua_pushinteger(l, world.ship_speed_percent);
+        return 1;
+    });
     std::string untold;
     mod.define("answer", [&](lua_State* l) {
         for (const char* const what : {"behaviours", "peoples"}) {
@@ -198,16 +216,15 @@ core::result<json> read_behaviours(const project& pack, const games::combat::fle
     for (const auto& file : files) {
         std::string name = file;
         std::ranges::replace(name, '/', '.');
+        // (What the other files have is told all the same.)
         if (const auto ran = runtime.run_required(mod, name); !ran)
-            return fail("The studio cannot read the behaviours of " + file +
-                            ".lua. A file there may only register behaviours with "
-                            "starspeed.register_behaviour.",
-                        ran.error());
+            out["unread"].push_back("The studio cannot read the behaviours of " + file +
+                                    ".lua. A file there may only register behaviours with "
+                                    "starspeed.register_behaviour. Lua says: " +
+                                    ran.error().message);
     }
     if (const auto ran = runtime.run_required(mod, "starspeed.studio_judge"); !ran)
-        return fail("The behaviours of the pack's ships cannot be judged. A behaviour's notes may "
-                    "only look at the values they are given.",
-                    ran.error());
+        return fail("The behaviours of the pack's ships cannot be judged.", ran.error());
     if (!untold.empty())
         return core::fail(core::errc::invalid,
                           "The behaviours of the pack's ships cannot be told, because " + untold);
@@ -220,11 +237,12 @@ core::result<json> read_behaviours(const project& pack, const games::combat::fle
         made(one, "params", json::array());
     }
     for (auto& [name, people] : out["peoples"].items()) {
-        if (people.contains("ships"))
-            for (auto& [kind, ship] : people["ships"].items()) {
-                made(ship, "values", json::object());
-                made(ship, "notes", json::array());
-            }
+        made(people, "ships", json::object());
+        made(people, "wrong", json::object());
+        for (auto& [kind, ship] : people["ships"].items()) {
+            made(ship, "values", json::object());
+            made(ship, "notes", json::array());
+        }
         for (auto& [kind, all] : people["can"].items()) {
             if (all.empty())
                 all = json::array();
@@ -243,6 +261,13 @@ const json* behaviour_of(const json& behaviours, const std::string& name, int ve
             (!found || one["version"].get<int>() > (*found)["version"].get<int>()))
             found = &one;
     return found;
+}
+
+std::string unread_words(const json& reading) {
+    std::string out;
+    for (const auto& one : reading["unread"])
+        out += " " + one.get<std::string>();
+    return out;
 }
 
 std::vector<std::string> needs_words(const json& behaviour) {

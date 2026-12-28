@@ -155,12 +155,16 @@ struct meeting {
 /// The same fights flown by the pack's scripts and by `old`, in place of the file `script`.
 void flies_as_before(const std::string& dir, const char* script, const char* old,
                      std::optional<int> pace, const std::vector<meeting>& meetings,
-                     const std::function<void(fleet_file&)>& change = {}) {
+                     const std::function<void(fleet_file&)>& change = {},
+                     const char* mod = nullptr) {
     flown_pack now("starspeed_behaviours_now", dir), before("starspeed_behaviours_before", dir);
     before.run.other_scripts[script] = old_script(old);
     for (auto* const game : {&now, &before}) {
         game->run.own_scenes = false;
         game->run.pace = pace;
+        if (mod)
+            game->run.more_mods.push_back(
+                script_mod(fresh_dir((game->name + "_mod").c_str()), mod));
         if (change)
             game->with_ships(change);
         ASSERT_TRUE(game->begin()) << game->said;
@@ -175,7 +179,7 @@ void flies_as_before(const std::string& dir, const char* script, const char* old
         const auto b = flown(before, m.species, m.level, m.seed, m.how);
         const auto said = testing::internal::GetCapturedStderr();
         EXPECT_EQ(said.find("switched off"), std::string::npos) << said;
-        EXPECT_GT(a.ships, 0);
+        EXPECT_GT(a.ships, mod ? 2 : 0);
         EXPECT_GT(a.state.size(), 400u);
         EXPECT_EQ(parting(a, b), -1) << "of " << a.state.size() / 2 << " ticks";
         shots += a.shots;
@@ -235,6 +239,33 @@ TEST(long_ebb_behaviours, small_flights_raiders_fly_as_before) {
                 meetings.push_back({2, level, seed * 5, how});
     flies_as_before(small_flight_dir, "scripts/raiders.lua", "small_flight_raiders.lua",
                     std::nullopt, meetings);
+}
+
+/// Puts one more ship into every fight as it is set up, as a mod may that knows nothing of the
+/// pack's behaviours: a copy of the fleet's last ship, further off.
+constexpr const char* one_more_ship = R"lua(
+local function one_more(base)
+  base()
+  local last = fight.object(fight.count - 1)
+  local n = fight.allocate()
+  if n < 0 then return end
+  local s = fight.object(n)
+  for _, name in ipairs({ "category", "owner", "model", "hull", "radius", "top_speed", "turn_rate", "mass", "hold_mass",
+      "accel", "thrust_flight", "bank_gain", "bank_limit", "heading", "pitch", "roll" }) do
+    s[name] = last[name]
+  end
+  s.x, s.y, s.z = last.x + 6000, last.y + 3000, last.z
+  s.previous_x, s.previous_y, s.previous_z = s.x, s.y, s.z
+  s.speed, s.want_speed = s.top_speed, s.top_speed
+  s.target, s.cooldown, s.mode, s.flag_36, s.light = 0, 0, 0, 0, 0
+end
+for species = 2, 4 do starspeed.species(species, { spawn = one_more }) end
+)lua";
+
+TEST(long_ebb_behaviours, a_ship_that_a_mod_puts_into_a_fight_flies_as_before) {
+    SKIP_WITHOUT_LARGE_FILES();
+    flies_as_before(game_dir, "scripts/fights.lua", "long_ebb_fights.lua", std::nullopt,
+                    every_fleet(1), {}, one_more_ship);
 }
 
 /// What the game says as it starts with the ships as `change` makes them.

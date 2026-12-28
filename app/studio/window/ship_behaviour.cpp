@@ -73,6 +73,35 @@ bool ship_view::set_behaviour_value(const std::string& value, json now) {
                                           {"values", {{value, std::move(now)}}}});
 }
 
+std::string ship_view::why_barred(const json& each, const std::string& title) const {
+    const auto kind = plain_words(shown()->name);
+    const auto lacks = each.value("lacks", std::string());
+    const auto key = "ships.behaviour.lacks." + lacks;
+    if (lacks.empty() || !has_words(key))
+        return each["why"].get<std::string>();
+    return tr(key, {title, kind, words_of_value(lacks)});
+}
+
+std::string ship_view::why_not(const std::string& behaviour) const {
+    const auto* const one = shown();
+    if (!one || one->what != of::people || behaviours_.is_null())
+        return {};
+    for (const auto& each : behaviours_["peoples"][one->people]["can"][one->name])
+        if (each["name"] == behaviour && each.contains("why"))
+            return why_barred(each, behaviour_words(each));
+    return {};
+}
+
+std::string ship_view::behaviour_words(const json& each) const {
+    const auto& all = behaviours_["behaviours"];
+    const auto* const def = behaviour_of(all, each["name"], each["version"].get<int>());
+    const auto* const newest = behaviour_of(all, each["name"]);
+    const auto words = def ? (*def)["title"].get<std::string>() : each["name"].get<std::string>();
+    return def && def == newest && each["version"] == 1
+               ? words
+               : tr("ships.behaviour.version", {words, each["version"].dump()});
+}
+
 /// The behaviours to choose from, with why the ship cannot have some of them.
 bool ship_view::behaviour_choice(const json& ship) {
     const auto& own = ship["behaviour"];
@@ -83,16 +112,8 @@ bool ship_view::behaviour_choice(const json& ship) {
         return (*behaviour_of(behaviours_["behaviours"], each["name"]))["version"] ==
                each["version"];
     };
-    const auto called = [&](const json& each) {
-        const auto* const def =
-            behaviour_of(behaviours_["behaviours"], each["name"], each["version"].get<int>());
-        auto words = def ? (*def)["title"].get<std::string>() : each["name"].get<std::string>();
-        if (!def || !newest(each) || each["version"] != 1)
-            words = tr("ships.behaviour.version", {words, each["version"].dump()});
-        return words;
-    };
     label(tr("ships.behaviour.does"));
-    const bool open = ImGui::BeginCombo("##behaviour", called(own).c_str());
+    const bool open = ImGui::BeginCombo("##behaviour", behaviour_words(own).c_str());
     field_places_["behaviour"] =
         ImVec2((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) / 2,
                (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2);
@@ -104,7 +125,7 @@ bool ship_view::behaviour_choice(const json& ship) {
         if (!now && !newest(each))
             continue;
         const bool barred = !now && each.contains("why");
-        const auto words = called(each);
+        const auto words = behaviour_words(each);
         ImGui::BeginDisabled(barred);
         if (ImGui::Selectable((words + "##" + each["name"].get<std::string>()).c_str(), now) &&
             !now)
@@ -113,7 +134,7 @@ bool ship_view::behaviour_choice(const json& ship) {
         if (barred && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
             ImGui::BeginTooltip()) {
             ImGui::PushTextWrapPos(px(360));
-            ImGui::TextUnformatted(each["why"].get<std::string>().c_str());
+            ImGui::TextUnformatted(why_barred(each, words).c_str());
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
         }
@@ -146,21 +167,27 @@ bool ship_view::behaviour_group() {
         dim(tr("ships.behaviour.in_script"));
         return false;
     }
-    const auto* const def =
-        own.contains("values")
-            ? behaviour_of(behaviours_["behaviours"], own["name"], own["version"].get<int>())
-            : nullptr;
-    if (!def) {
-        coloured(colour::amber, behaviours_trouble_.empty() ? tr("ships.behaviour.not_read")
-                                                            : behaviours_trouble_);
+    if (!behaviours_trouble_.empty())
+        coloured(colour::amber, behaviours_trouble_);
+    if (behaviours_.is_null()) {
+        coloured(colour::amber, tr("ships.behaviour.not_read"));
         return false;
     }
-    const json params = (*def)["params"];
+    // (A ship that cannot do as the file says may be given another behaviour.)
     ImGui::PushID((std::to_string(opened_) + "/behaviour").c_str());
     const bool swapped = behaviour_choice(ship);
     ImGui::PopID();
     if (swapped)
         return true;
+    if (own.contains("wrong"))
+        coloured(colour::amber, own["wrong"].get<std::string>());
+    const auto* const def =
+        own.contains("values")
+            ? behaviour_of(behaviours_["behaviours"], own["name"], own["version"].get<int>())
+            : nullptr;
+    if (!def)
+        return false;
+    const json params = (*def)["params"];
     if (def->contains("about"))
         dim((*def)["about"].get<std::string>());
     for (const auto& note : own.value("notes", json::array()))

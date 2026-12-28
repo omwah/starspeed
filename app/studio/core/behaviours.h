@@ -5,6 +5,7 @@
 // scripts use judges it, so what is refused here is what would stop them.
 
 #include "games/common/combat/fleet_ships.h"
+#include "studio/core/held_game.h"
 #include "studio/core/project.h"
 
 #include <nlohmann/json.hpp>
@@ -16,19 +17,32 @@ namespace starspeed::studio {
 /// `behaviours`: every one, in the order registered, as `{name, version, title, about, needs,
 /// params: [{name, type, title, about, default, min, max, unit, around, choices}]}`.
 ///
-/// `peoples`: by name, for a people any of whose ships has a behaviour, `why`, a sentence, where
-/// its ships cannot behave as they say; else `ships`, by kind `{name, version, values, notes}`,
-/// the values with those left out; and `can`, by kind a list of `{name, version, values}` with the
-/// values that must be said for that ship, or `why` it cannot have the behaviour.
+/// `peoples`: by name, for a people any of whose ships has a behaviour: `ships`, by kind `{name,
+/// version, values, notes}`, the values with those left out; `wrong`, by kind a sentence for each
+/// that cannot behave as the file says (a script that flies its ships so does not start then, and
+/// the game cannot be read: this is told of a pack whose script does not); and `can`, by kind a
+/// list of
+/// `{name, version, values}` with the values that must be said for that ship, or `why` it cannot
+/// have the behaviour and what it `lacks`, where it is that (`fit_each` of the library).
 ///
-/// An error where a file of the pack's does not run, or does more than register behaviours.
-core::result<nlohmann::ordered_json> read_behaviours(const project& pack,
+/// `unread`: a sentence for each file that does not run, or does more than register behaviours.
+/// What the other files have is told all the same.
+///
+/// `ships` are the ships to tell of: those of `game`, or as a change would have them.
+core::result<nlohmann::ordered_json> read_behaviours(const project& pack, const held_game& game,
                                                      const games::combat::fleet_ships& ships);
+
+/// Whether any ship of the people has a behaviour in the file. (The others are the script's alone,
+/// whatever lies in the pack's scripts/behaviours/.)
+bool flown_by_behaviours(const games::combat::fleet_people& people);
 
 /// The behaviour `name` of `version` in the list `behaviours` (null: it is not there); `version` 0
 /// is the newest there is.
 const nlohmann::ordered_json* behaviour_of(const nlohmann::ordered_json& behaviours,
                                            const std::string& name, int version = 0);
+
+/// The sentences of `unread` in one, each after a space (empty: every file was read).
+std::string unread_words(const nlohmann::ordered_json& reading);
 
 /// What a behaviour needs of a ship, a sentence for each thing.
 std::vector<std::string> needs_words(const nlohmann::ordered_json& behaviour);

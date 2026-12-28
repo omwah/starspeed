@@ -14,6 +14,8 @@ local BREAK_TURN = 0x5000
 local DART_LINED_UP = 0x1000
 -- How far wide of its circle a ship is when it flies straight back at the tug.
 local WIDE = 1000
+-- A ship that breaks away as far as this is out of the fight for most of it.
+local FAR_OFF = 20000
 
 starspeed.register_behaviour{
   name = "ebb.circle_and_dart", version = 1, title = "Circle, then dart in",
@@ -21,7 +23,7 @@ starspeed.register_behaviour{
   needs = { "thrust", "turning" },
   params = {
     { name = "weapon", type = "weapon", title = "Fires" },
-    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0700, min = 0, max = 0x4000,
+    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0700, min = 1, max = 0x4000,
       about = "How far off its nose, to either side, the place it aims at may be when it fires." },
     { name = "circle_gap", type = "number", unit = "distance", title = "Circles at", default = 2600, min = 0, max = 20000, around = true,
       about = "The gap to the player's ship that it circles at." },
@@ -44,8 +46,9 @@ starspeed.register_behaviour{
     { name = "run_after", type = "number", unit = "ships", title = "Runs after its people lose", default = 1, min = 0, max = 16,
       about = "It leaves the fight once so many ships of its people are gone. 0: it never runs." },
   },
-  notes = function(v)
+  notes = function(v, ship)
     local out = {}
+    fly.aim_notes(out, v)
     if v.break_close >= v.circle_gap then
       out[#out + 1] = "It breaks off for certain at " .. v.break_close .. " and circles at " .. v.circle_gap
         .. ", so every dart is over as it begins."
@@ -55,7 +58,24 @@ starspeed.register_behaviour{
     end
     if v.weapon.reach <= v.break_close then
       out[#out + 1] = "Its weapon reaches " .. v.weapon.reach .. " and it breaks off for certain at " .. v.break_close
-        .. ", so it never fires."
+        .. ", so it seldom or never fires."
+    end
+    -- (A dart begins with a quarter turn, and then flies from the circle to where the weapon reaches. A speed unit is an
+    -- eighth of a unit a frame.)
+    local turn = fly.QUARTER * 15 // ship.turn_rate
+    local way, pace = v.circle_gap - v.weapon.reach, ship.top_speed * v.dart_speed // 100
+    if way > 0 and pace == 0 then
+      out[#out + 1] = "It circles at " .. v.circle_gap .. ", its weapon reaches " .. v.weapon.reach .. " and its dart has no speed, "
+        .. "so it seldom or never fires."
+    elseif v.dart_frames < turn + (way > 0 and way * 8 // pace or 0) then
+      out[#out + 1] = "It gives up a dart after " .. v.dart_frames .. " frames and needs about "
+        .. turn + (way > 0 and way * 8 // pace or 0) .. " to turn and come within reach, so it seldom or never fires. "
+        .. "The fight may never end."
+    end
+    local away = ship.top_speed * v.break_frames // 8
+    if away >= FAR_OFF then
+      out[#out + 1] = "It breaks away for " .. v.break_frames .. " frames and flies some " .. away .. " units in that time, so it is "
+        .. "seldom near. The fight may never end."
     end
     return out
   end,

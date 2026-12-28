@@ -728,7 +728,7 @@ local raiders = behaviours.fleet("raiders")   -- ships, fleets and paced, as sta
 | `needs` | what a ship must have: `engines` (a `top_speed`), `thrust` (an `accel` too) or `turning` (a `turn_rate`) |
 | `params` | its values, in the order a form shows them: `name`, `type`, `title` and, where there is more to say, `about` |
 | `think(i, v, group, ship)` | flies the ship `i` for a frame. `v` has its values by name; `group` is a table the ships of its people share in this fight and `ship` one of its own, both new with each fight |
-| `notes(v)` | gives a list of sentences on values that do not go together, which the studio tells. They stop nothing |
+| `notes(v, ship, player)` | gives a list of sentences on values that do not go together, such as a ship that never fires, which the studio tells. They stop nothing. `ship` has the `radius`, `top_speed`, `accel` and `turn_rate` of the ship, and `player` the `radius` and `top_speed` of the player's |
 
 A `number` has `default`, `min` and `max`, and a `unit`: `distance`, `speed`, `frames`, `angle`, `percent` or `ships`. A distance
 and a speed reach `think` at the [pace of the fights](fight-world.md#the-pace-of-a-fight), where the people is `paced`.
@@ -736,6 +736,9 @@ and a speed reach `think` at the [pace of the fights](fight-world.md#the-pace-of
 (with `choices`) have a `default`. A `weapon` is one of the ship's weapons, with its numbers, and a `ship` another kind of ship
 of its people. These two have no default: left out, it is the only one there is, and where there are several the file says
 which.
+
+A ship that nothing `add`ed, such as one a mod puts into the fight, is flown as the people's usual kind: that of the first
+ship of its smallest fleet.
 
 Every ship of a people that is flown so needs a behaviour. One that lacks what its behaviour needs, or has a value that will
 not do, stops the script as the game starts, with a sentence that says what is needed: the ship `kite` has no engines, and

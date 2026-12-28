@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <imgui_internal.h>
 #include <numbers>
 
 namespace starspeed::studio {
@@ -78,6 +79,33 @@ double round_step(double about) {
 void words(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, float wrap = 0) {
     d->AddText(nullptr, 0, ImVec2(at.x + 1, at.y + 1), colour::back, text.c_str(), nullptr, wrap);
     d->AddText(nullptr, 0, at, ink, text.c_str(), nullptr, wrap);
+}
+
+/// Puts words in `room`, as near to `at` as they lie over none of those `taken`, and adds them to
+/// those: beside, above or below, each time a line further. (Where none is free: at `at`.)
+void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, const ImRect& room,
+                 std::vector<ImRect>& taken) {
+    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+    const auto held = [&](ImVec2 p) {
+        return ImVec2(std::max(std::min(p.x, room.Max.x - size.x), room.Min.x),
+                      std::max(std::min(p.y, room.Max.y - size.y), room.Min.y));
+    };
+    const auto box = [&](ImVec2 p) {
+        return ImRect(p.x - px(3), p.y, p.x + size.x + px(3), p.y + size.y);
+    };
+    ImVec2 best = held(at);
+    float least = 1e30f;
+    const float line = size.y / 2;
+    for (int down = -40; down <= 40; ++down)
+        for (const float across : {0.0f, -size.x / 2, -size.x - px(10), size.x / 2}) {
+            const ImVec2 p = held(ImVec2(at.x + across, at.y + static_cast<float>(down) * line));
+            const float far = std::hypot((p.x - at.x) / 2, p.y - at.y);
+            if (far < least &&
+                std::ranges::none_of(taken, [&](const ImRect& r) { return r.Overlaps(box(p)); }))
+                best = p, least = far;
+        }
+    taken.push_back(box(best));
+    words(d, best, ink, text);
 }
 
 /// Words over the bottom of a view from `at` to `end`, as many lines as they need.
@@ -471,6 +499,8 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
     }
 
     // The distances round the player's ship, on its level.
+    std::vector<std::optional<ImVec2>> ring_at;
+    std::vector<ImRect> taken; // (by words and ships, which no distance's words lie over)
     for (std::size_t i = 0; i < rings_.size() && !seat_; ++i) {
         const auto& ring = rings_[i];
         const vec3 middle = at_of(shown.front());
@@ -481,13 +511,8 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
         };
         for (int part = 0; part < parts; ++part)
             line(along(part), along(part + 1), faded(ring.ink, .8f), 1.5f);
-        // (Each at another place round, so that no words lie over another's.)
-        if (const auto p = screen(along(static_cast<int>(5 + i * 7) % parts)))
-            words(d,
-                  ImVec2(std::min(p->x + px(5),
-                                  end.x - ImGui::CalcTextSize(ring.label.c_str()).x - px(4)),
-                         p->y - px(7)),
-                  ring.ink, ring.label);
+        // (Each at another place round. Their words come after the ships' own.)
+        ring_at.push_back(screen(along(static_cast<int>(5 + i * 7) % parts)));
     }
 
     const ImVec2 mouse = io.MousePos;
@@ -538,8 +563,12 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
         if (one.place[2] != 0)
             label += "  " + tr(one.place[2] > 0 ? "layout.up_by" : "layout.down_by",
                                {whole(std::abs(one.place[2]))});
-        words(d, ImVec2(c.x + std::min(r, px(60)) * .7f + px(6), c.y + px(6)),
-              picked ? colour::cream : ink, label);
+        const ImVec2 beside(c.x + std::min(r, px(60)) * .7f + px(6), c.y + px(6));
+        words(d, beside, picked ? colour::cream : ink, label);
+        const ImVec2 long_as = ImGui::CalcTextSize(label.c_str());
+        taken.emplace_back(beside.x, beside.y, beside.x + long_as.x, beside.y + long_as.y);
+        taken.emplace_back(c.x - std::min(r, px(60)), c.y - std::min(r, px(60)),
+                           c.x + std::min(r, px(60)), c.y + std::min(r, px(60)));
         // Its nose.
         if (const auto tip = screen(p + layout::nose(degrees(one.heading), degrees(one.pitch)) *
                                             std::max(one.size * 1.6, 400.0)))
@@ -549,6 +578,12 @@ void layout_view::space(ImVec2 size, const std::vector<layout_item>& items, bool
             // (`handle_at` takes a usual size's reach.)
             handle_at(grip::move, who, c, std::min(r, px(40)) / std::max(ui_scale(), 1.0f));
     }
+
+    for (std::size_t i = 0; i < ring_at.size(); ++i)
+        if (ring_at[i])
+            words_clear(d, ImVec2(ring_at[i]->x + px(5), ring_at[i]->y - px(7)), rings_[i].ink,
+                        rings_[i].label,
+                        ImRect(at.x + px(4), at.y + px(24), end.x - px(4), end.y - px(24)), taken);
 
     // The handles of the ship chosen.
     const int main = chosen;
@@ -840,19 +875,17 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
     words(d, ImVec2(at.x + px(8), at.y + px(6)), colour::faint,
           tr("layout.map_grid", {distance_words(step)}));
 
-    // The distances round the player's ship: the same from every side.
+    // The distances round the player's ship: the same from every side. (Their words come after the
+    // ships' own, and lie over none of them.)
+    std::vector<ImVec2> ring_at;
+    std::vector<ImRect> taken;
     for (std::size_t i = 0; i < rings_.size(); ++i) {
         const auto& ring = rings_[i];
         const ImVec2 c = screen(at_of(shown.front()));
         const auto r = static_cast<float>(ring.radius * m.scale);
         d->AddCircle(c, r, faded(ring.ink, .8f), 0, px(1.5f));
         const auto angle = static_cast<float>(layout::rad(25 + 35.0 * static_cast<double>(i)));
-        // (Its words beside it, and all of them on the map.)
-        const ImVec2 text = ImGui::CalcTextSize(ring.label.c_str());
-        const float x = std::min(c.x + r * std::sin(angle) + px(5), end.x - text.x - px(4)),
-                    y = std::min(c.y - r * std::cos(angle) - px(7), end.y - text.y - px(4));
-        words(d, ImVec2(std::max(x, at.x + px(4)), std::max(y, at.y + px(22))), ring.ink,
-              ring.label);
+        ring_at.emplace_back(c.x + r * std::sin(angle) + px(5), c.y - r * std::cos(angle) - px(7));
     }
 
     const ImVec2 mouse = io.MousePos;
@@ -922,8 +955,11 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         const ImVec2 tip(c.x + nx * length, c.y - ny * length);
         d->AddLine(c, tip, ink, px(2));
         d->AddCircleFilled(tip, px(who == chosen && turns ? 5.0f : 2.5f), ink);
-        words(d, ImVec2(c.x + r + px(4), c.y + px(2)), picked ? colour::cream : colour::dim,
-              one.label);
+        const ImVec2 beside(c.x + r + px(4), c.y + px(2));
+        words(d, beside, picked ? colour::cream : colour::dim, one.label);
+        const ImVec2 long_as = ImGui::CalcTextSize(one.label.c_str());
+        taken.emplace_back(beside.x, beside.y, beside.x + long_as.x, beside.y + long_as.y);
+        taken.emplace_back(c.x - r, c.y - r, c.x + r, c.y + r);
         if (number == 0 && !(player_fixed_ && who == 0)) {
             marks_.push_back({grip::move, who, true, c});
             if (who == chosen && turns)
@@ -936,6 +972,11 @@ void layout_view::map(int number, ImVec2 size, const std::vector<layout_item>& i
         else if (turns && who == chosen && near_to(mouse, tip, hit(8)))
             under = who, on_tip = true;
     }
+    for (const auto& r : written)
+        taken.emplace_back(r.x, r.y, r.z, r.w);
+    for (std::size_t i = 0; i < ring_at.size(); ++i)
+        words_clear(d, ring_at[i], rings_[i].ink, rings_[i].label,
+                    ImRect(at.x + px(4), at.y + px(24), end.x - px(4), end.y - px(24)), taken);
     if (grip_ == grip::box && pane_ == number)
         d->AddRect(ImVec2(std::min(from_screen_.x, mouse.x), std::min(from_screen_.y, mouse.y)),
                    ImVec2(std::max(from_screen_.x, mouse.x), std::max(from_screen_.y, mouse.y)),

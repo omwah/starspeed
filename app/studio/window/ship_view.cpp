@@ -172,10 +172,18 @@ void ship_view::read() {
                             {}});
         }
     }
-    if (auto behaviours = read_behaviours(on_.pack, game_->data().fleet_ships))
-        behaviours_ = std::move(*behaviours);
-    else
-        behaviours_trouble_ = behaviours.error().message;
+    // (Null where no ship has one, or they cannot be read at all.)
+    if (std::ranges::any_of(game_->data().fleet_ships.peoples,
+                            [](const auto& one) { return flown_by_behaviours(one.second); })) {
+        if (auto behaviours = read_behaviours(on_.pack, *game_, game_->data().fleet_ships)) {
+            behaviours_ = std::move(*behaviours);
+            for (const auto& one : behaviours_["unread"])
+                behaviours_trouble_ +=
+                    (behaviours_trouble_.empty() ? "" : "\n") + one.get<std::string>();
+        } else {
+            behaviours_trouble_ = behaviours.error().message;
+        }
+    }
     peoples_ = fleets_listed(*game_)["peoples"];
     for (const auto& people : peoples_) {
         const auto name = people["people"].get<std::string>();
@@ -193,7 +201,8 @@ void ship_view::read() {
                             kind.get<std::string>(),
                             plain_words(kind.get<std::string>()),
                             {}});
-        if (const auto fleet = fleet_shown(*game_, name, &behaviours_))
+        if (const auto fleet =
+                fleet_shown(*game_, name, behaviours_.is_null() ? nullptr : &behaviours_))
             fleets_[name] = *fleet;
     }
     compared_ = ships_compared(*game_);

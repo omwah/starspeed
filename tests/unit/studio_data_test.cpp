@@ -1751,13 +1751,219 @@ TEST(StudioBehaviours, AShipAScriptFliesItselfIsToldAndLeftAlone) {
     run(on, "fleet.set", {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"hull", 90}}}});
 }
 
-TEST(StudioBehaviours, AFileThatDoesMoreThanRegisterIsNamed) {
-    auto on = opened("starspeed_studio_behaviours_wrong", small_flight);
-    spill(on.pack.dir() / "scripts/behaviours/other.lua", "fight.object(0).speed = 3\n");
-    const auto why = refused(on, "behaviour.list", json::object());
-    EXPECT_TRUE(has(why, "The studio cannot read the behaviours of scripts/behaviours/other.lua. A "
-                         "file there may only register behaviours"))
-        << why;
+TEST(StudioBehaviours, AFileThatCannotBeReadIsNamedAndStopsNothingElse) {
+    for (const std::string text : {"fight.object(0).speed = 3\n", "this is not lua\n"}) {
+        auto on = opened("starspeed_studio_behaviours_wrong", small_flight);
+        spill(on.pack.dir() / "scripts/behaviours/other.lua", text);
+        const std::string named = "The studio cannot read the behaviours of "
+                                  "scripts/behaviours/other.lua. A file there may only register";
+        const json all = run(on, "behaviour.list");
+        EXPECT_TRUE(says(all, named)) << all;
+        EXPECT_EQ(all["behaviours"].size(), 1u);
+        const json raider{{"people", "raiders"}, {"kind", "raider"}};
+        const json shown = run(on, "fleet.show", {{"people", "raiders"}});
+        EXPECT_TRUE(says(shown, named));
+        EXPECT_EQ(shown["ships"]["raider"]["behaviour"]["values"]["stand_off"], 250);
+        json hull = raider;
+        hull["values"] = {{"hull", 90}};
+        run(on, "fleet.set", hull);
+        json nearer = raider;
+        nearer["values"] = {{"stand_off", 200}};
+        run(on, "fleet.set_behaviour", nearer);
+        // (What a ship's behaviour needs is still kept.)
+        json still = raider;
+        still["values"] = {{"top_speed", 0}};
+        EXPECT_TRUE(has(refused(on, "fleet.set", still), "needs engines"));
+    }
+}
+
+/// Gives the pack a script that flies its ships itself, whatever behaviours the files have. (One
+/// that flies them by behaviours does not start where they are wrong, and no command goes then.)
+void with_old_script(const studio::studio_session& on, const char* script, const char* old) {
+    spill(on.pack.dir() / script,
+          slurp(fs::path(STARSPEED_SOURCE_DIR) / "tests/fixtures/fleet_scripts" / old));
+}
+
+TEST(StudioBehaviours, WhereTheShipsOwnFileCannotBeReadItsNumbersCanStillBeChanged) {
+    auto on = opened("starspeed_studio_behaviours_own_wrong", small_flight);
+    with_old_script(on, "scripts/raiders.lua", "small_flight_raiders.lua");
+    spill(on.pack.dir() / "scripts/behaviours/close_and_hold.lua", "this is not lua\n");
+    const json own = run(on, "fleet.show", {{"people", "raiders"}})["ships"]["raider"]["behaviour"];
+    EXPECT_FALSE(own.contains("values"));
+    EXPECT_TRUE(has(own["wrong"].get<std::string>(), "which the pack's scripts do not register"));
+    EXPECT_TRUE(has(own["wrong"].get<std::string>(), "The studio cannot read the behaviours of"));
+    run(on, "fleet.set", {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"hull", 90}}}});
+}
+
+TEST(StudioBehaviours, AFolderOfThatNameIsNothingToAPackWhoseShipsHaveNone) {
+    auto on = opened("starspeed_studio_behaviours_unused", small_flight);
+    with_old_script(on, "scripts/raiders.lua", "small_flight_raiders.lua");
+    const auto path = on.pack.dir() / ships_file;
+    json file = json::parse(slurp(path));
+    file["peoples"]["raiders"]["ships"]["raider"].erase("behaviour");
+    spill(path, file.dump(2));
+    spill(on.pack.dir() / "scripts/behaviours/close_and_hold.lua", "fight.object(0).speed = 3\n");
+    const json shown = run(on, "fleet.show", {{"people", "raiders"}});
+    EXPECT_EQ(shown["ships"]["raider"]["behaviour"], "written in the pack's script");
+    EXPECT_FALSE(says(shown, "cannot read"));
+    EXPECT_FALSE(says(run(on, "fleet.set",
+                          {{"people", "raiders"}, {"kind", "raider"}, {"values", {{"hull", 90}}}}),
+                      "cannot read"));
+}
+
+TEST(StudioBehaviours, AShipThatCannotBehaveAsItSaysIsPutRightWhateverElseIsWrong) {
+    auto on = opened("starspeed_studio_behaviours_put_right");
+    with_old_script(on, "scripts/fights.lua", "long_ebb_fights.lua");
+    const auto path = on.pack.dir() / ships_file;
+    json file = json::parse(slurp(path));
+    for (const char* const kind : {"hammer", "spark"})
+        file["peoples"]["orrow"]["ships"][kind]["behaviour"] = {{"name", "ebb.dance"}};
+    spill(path, file.dump(2));
+    for (const auto& [kind, name] : std::vector<std::pair<const char*, const char*>>{
+             {"spark", "ebb.escort"}, {"hammer", "ebb.charge_and_pass"}}) {
+        run(on, "fleet.set_behaviour", {{"people", "orrow"}, {"kind", kind}, {"behaviour", name}});
+        const json own = run(on, "fleet.show", {{"people", "orrow"}})["ships"][kind]["behaviour"];
+        EXPECT_EQ(own["name"], name);
+        EXPECT_FALSE(own.contains("wrong"));
+    }
+}
+
+TEST(StudioBehaviours, ValuesThatMakeAFightWithoutShotsOrWithoutAnEndAreTold) {
+    auto on = opened("starspeed_studio_behaviours_notes");
+    struct one {
+        const char *people, *kind;
+        json values;
+        const char* says;
+    };
+    const auto notes = [&](const char* people, const char* kind) {
+        const json own = run(on, "fleet.show", {{"people", people}})["ships"][kind]["behaviour"];
+        return own.value("notes", json::array());
+    };
+    // (Nothing is said of the ships as they are.)
+    for (const auto& [people, kind] : std::vector<std::pair<const char*, const char*>>{
+             {"vellid", "kite"}, {"orrow", "hammer"}, {"orrow", "spark"}, {"sesh", "skiff"}})
+        EXPECT_EQ(notes(people, kind), json::array()) << kind;
+    const std::vector<one> all{
+        {"orrow",
+         "spark",
+         {{"clear_gap", 5000}, {"stand_off", 5000}},
+         "It turns away at 5000 and its weapon reaches 3200, so it never fires at the player's "
+         "ship. The fight may never end."},
+        {"orrow", "spark", {{"clear_gap", 3200}}, "so it never fires at the player's ship"},
+        {"orrow",
+         "spark",
+         {{"stand_off", 3200}},
+         "Alone it holds off at 3200 and its weapon reaches 3200, so it never fires. The fight may "
+         "never end."},
+        {"orrow", "spark", {{"clear_gap", 1500}}, "so alone it flies to and fro"},
+        {"orrow", "spark", {{"fire_within", 1}}, "so it seldom or never fires"},
+        {"orrow",
+         "hammer",
+         {{"pass_gap", 4000}},
+         "It stops charging at 4000 and its weapon reaches 4000, so it never fires."},
+        {"orrow", "hammer", {{"come_about_gap", 20000}}, "so a fight may take many minutes"},
+        {"orrow",
+         "hammer",
+         {{"first_pass", 50}},
+         "Its first pass goes by at the least distance, three times the player's ship's radius: on "
+         "this ship a percent under 85 changes nothing."},
+        {"sesh",
+         "skiff",
+         {{"dart_frames", 20}},
+         "It gives up a dart after 20 frames and needs about 23 to turn and come within reach, so "
+         "it seldom or never fires. The fight may never end."},
+        {"sesh", "skiff", {{"dart_speed", 0}}, "its dart has no speed"},
+        {"sesh",
+         "skiff",
+         {{"break_frames", 400}},
+         "so it is seldom near. The fight may never end."},
+        {"sesh", "skiff", {{"break_close", 2600}}, "so every dart is over as it begins"}};
+    for (const auto& each : all) {
+        SCOPED_TRACE(each.values.dump());
+        json args{{"people", each.people}, {"kind", each.kind}, {"values", each.values}};
+        EXPECT_TRUE(says(run(on, "fleet.set_behaviour", args), each.says))
+            << notes(each.people, each.kind);
+        for (auto& [name, value] : args["values"].items())
+            value = nullptr;
+        run(on, "fleet.set_behaviour", args);
+    }
+    // One that is caught by nobody, though its weapon reaches.
+    run(on, "fleet.set",
+        {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"light.reach", 6000}}}});
+    EXPECT_TRUE(
+        says(run(on, "fleet.set_behaviour",
+                 {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"clear_gap", 5000}}}}),
+             "so it cannot be caught. The fight may never end."));
+    // A small ship passes at the least distance by the usual values.
+    EXPECT_TRUE(
+        says(run(on, "fleet.set_behaviour",
+                 {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.charge_and_pass"}}),
+             "on this ship a percent under 375 changes nothing"));
+    EXPECT_TRUE(
+        has(refused(on, "fleet.set_behaviour",
+                    {{"people", "sesh"}, {"kind", "skiff"}, {"values", {{"fire_within", 0}}}}),
+            "from 1 to 16384"));
+}
+
+TEST(StudioBehaviours, OneThatIsRegisteredWrongIsRefusedInASentence) {
+    auto on = opened("starspeed_studio_behaviours_register", small_flight);
+    const auto with = [&](const std::string& more) {
+        spill(
+            on.pack.dir() / "scripts/behaviours/other.lua",
+            "starspeed.register_behaviour{ name = \"a.b\", version = 1, title = \"Other\", think = "
+            "function() end, " +
+                more + " }\n");
+        return run(on, "behaviour.list");
+    };
+    const std::string near = "params = { { name = \"near\", type = \"number\", title = \"Near\", "
+                             "default = 5, min = 0, max = 9, unit = \"distance\", ";
+    EXPECT_TRUE(says(with(near + "around = 1 } }"), "needs an 'around' of true or false"));
+    EXPECT_TRUE(says(with("params = { { name = \"near\", type = \"number\", title = \"Near\", "
+                          "default = 5, min = 0, max = 9000000000 } }"),
+                     "may go from -1000000000 to 1000000000"));
+    const std::string side = "params = { { name = \"side\", type = \"choice\", title = \"Side\", "
+                             "default = \"left\", choices = ";
+    for (const char* const choices :
+         {"{ \"left\", 3 }", "{ \"left\", {} }", "{ \"left\", far = \"right\" }", "\"left\""})
+        EXPECT_TRUE(says(with(side + choices + " } }"), "needs 'choices', a list of words"))
+            << choices;
+    EXPECT_TRUE(says(with("about = \"\\xff\""), "'about' must be a sentence"));
+
+    // What `notes` gives is told only where it is a list of sentences.
+    const auto file = on.pack.dir() / "scripts/behaviours/close_and_hold.lua";
+    const auto text = slurp(file);
+    const auto at = text.find("  notes = function(v)");
+    ASSERT_NE(at, std::string::npos);
+    fs::remove(on.pack.dir() / "scripts/behaviours/other.lua");
+    for (const auto& [gives, words] : std::vector<std::pair<std::string, std::string>>{
+             {"return 3", "must give a list of sentences"},
+             {"return { 3 }", "must give a list of sentences"},
+             {"return { { \"a\" } }", "must give a list of sentences"},
+             {"return { a = \"b\" }", "must give a list of sentences"},
+             {"error({})", "stopped with an error"},
+             {"return v.none.none", "stopped with an error"}}) {
+        spill(file, text.substr(0, at) + "  notes = function(v) " + gives + " end,\n}\n");
+        const json own =
+            run(on, "fleet.show", {{"people", "raiders"}})["ships"]["raider"]["behaviour"];
+        ASSERT_EQ(own["notes"].size(), 1u) << gives;
+        EXPECT_TRUE(has(own["notes"][0].get<std::string>(), words)) << own["notes"];
+    }
+}
+
+TEST(StudioBehaviours, AnotherShipToFollowMayNotBeMoreThanOnceInAFleetEither) {
+    auto on = opened("starspeed_studio_behaviours_follow");
+    const auto path = on.pack.dir() / ships_file;
+    json file = json::parse(slurp(path));
+    auto& orrow = file["peoples"]["orrow"];
+    orrow["ships"]["lamp"] = orrow["ships"]["hammer"];
+    orrow["ships"]["spark"]["behaviour"]["values"] = {{"follow", "hammer"}};
+    for (const int across : {-9000, 9000})
+        orrow["fleets"][1].push_back({{"kind", "lamp"}, {"place", {across, 9000, 0}}});
+    spill(path, file.dump(2));
+    const auto why =
+        refused(on, "fleet.set_behaviour",
+                {{"people", "orrow"}, {"kind", "spark"}, {"values", {{"follow", "lamp"}}}});
+    EXPECT_TRUE(has(why, "Fleet 2 has 2 ships of the kind lamp")) << why;
 }
 
 // ---- the parts of the ship ----------------------------------------------------------------------

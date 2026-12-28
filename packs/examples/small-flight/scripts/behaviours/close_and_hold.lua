@@ -8,7 +8,7 @@ starspeed.register_behaviour{
   needs = { "engines", "turning" },
   params = {
     { name = "weapon", type = "weapon", title = "Fires" },
-    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0500, min = 0, max = 0x4000,
+    { name = "fire_within", type = "number", unit = "angle", title = "Fires with its aim within", default = 0x0500, min = 1, max = 0x4000,
       about = "How far off its nose the player's ship may be when it fires. A larger number fires sooner and misses more." },
     -- (It is a gap, as the gun's reach is: the distance between the two ships less their two radii, which `fight.aim_at`
     -- tells. So a stand-off of 250 is 666 units centre to centre.)
@@ -39,9 +39,13 @@ starspeed.register_behaviour{
   end,
   -- What starspeed-studio tells of values that do not go together.
   notes = function(v)
+    local out = {}
     if v.weapon.reach <= v.stand_off then
-      return { "It holds off at " .. v.stand_off .. " and its weapon reaches " .. v.weapon.reach .. ", so it never fires." }
+      out[1] = "It holds off at " .. v.stand_off .. " and its weapon reaches " .. v.weapon.reach .. ", so it never fires."
     end
-    return {}
+    if v.fire_within < 16 then
+      out[#out + 1] = "It fires only with its aim within " .. v.fire_within .. ", less than a tenth of a degree, so it seldom or never fires."
+    end
+    return out
   end,
 }

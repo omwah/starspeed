@@ -21,10 +21,9 @@ namespace {
 json ships_with(const json& reading, const json& behaviour) {
     json out = json::array();
     for (const auto& [people, its] : reading["peoples"].items())
-        if (its.contains("ships"))
-            for (const auto& [kind, ship] : its["ships"].items())
-                if (ship["name"] == behaviour["name"] && ship["version"] == behaviour["version"])
-                    out.push_back(people + "/" + kind);
+        for (const auto& [kind, ship] : its["ships"].items())
+            if (ship["name"] == behaviour["name"] && ship["version"] == behaviour["version"])
+                out.push_back(people + "/" + kind);
     return out;
 }
 
@@ -53,14 +52,14 @@ result list_behaviours(studio_session& on, const std::string&, const json&) {
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
-    const auto reading = read_behaviours(on.pack, game->data().fleet_ships);
+    const auto reading = read_behaviours(on.pack, *game, game->data().fleet_ships);
     if (!reading)
         return std::unexpected(reading.error());
-    json all = json::array(), says = json::array();
+    json all = json::array(), says = (*reading)["unread"];
     for (const auto& one : (*reading)["behaviours"])
         all.push_back(shown(*reading, one));
     const auto own = written_in_scripts(*game);
-    if (all.empty())
+    if (all.empty() && says.empty())
         says.push_back("The pack has no behaviours in scripts/behaviours/. What its ships do is "
                        "written in its script, or is the program's.");
     else if (!own.empty())
@@ -77,7 +76,7 @@ result show_behaviour(studio_session& on, const std::string&, const json& args) 
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
-    const auto reading = read_behaviours(on.pack, game->data().fleet_ships);
+    const auto reading = read_behaviours(on.pack, *game, game->data().fleet_ships);
     if (!reading)
         return std::unexpected(reading.error());
     const auto name = args["behaviour"].get<std::string>();
@@ -92,7 +91,8 @@ result show_behaviour(studio_session& on, const std::string&, const json& args) 
             core::errc::not_found,
             "The pack has no behaviour named " + name +
                 (version ? " of version " + std::to_string(version) : "") + ". " +
-                (names.empty() ? "It has none in scripts/behaviours/." : "It has: " + names + "."));
+                (names.empty() ? "It has none in scripts/behaviours/." : "It has: " + names + ".") +
+                unread_words(*reading));
     }
     json out = shown(*reading, *one);
     out["values"] = json::array();

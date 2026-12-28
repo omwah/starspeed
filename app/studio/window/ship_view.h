@@ -71,6 +71,10 @@ public:
     std::optional<ImVec2> row_place(const std::string& ship, bool compared = false) const;
     /// Where the field of a value was last drawn (none: it is not in sight).
     std::optional<ImVec2> field_place(const std::string& value) const;
+    /// Why the behaviours, or some files of them, were not read (empty: all were).
+    const std::string& behaviours_trouble() const { return behaviours_trouble_; }
+    /// Why the ship shown cannot have the behaviour, as the list of them tells it (empty: it can).
+    std::string why_not(const std::string& behaviour) const;
     layout_view& layout() { return *layout_; }
     /// The fleet shown, from 0, and the ship chosen in it, from 1 (-1: none).
     std::size_t fleet() const { return fleet_; }
@@ -152,6 +156,11 @@ private:
     /// the pack was changed.
     bool behaviour_group();
     bool behaviour_choice(const json& ship);
+    /// Its name, with the version where that is not the only one.
+    std::string behaviour_words(const json& each) const;
+    /// Why the ship shown cannot have a behaviour (`can` of `read_behaviours`), in the form's
+    /// words.
+    std::string why_barred(const json& each, const std::string& title) const;
     /// The distances the behaviour of a kind of ship goes by, round the player's ship.
     std::vector<layout_ring> rings_of(const std::string& people, const std::string& kind) const;
 
@@ -187,7 +196,7 @@ private:
     json own_, craft_, compared_, peoples_; ///< as the commands tell them (null: refused)
     std::map<std::string, json> fleets_;    ///< by the people's name, as `fleet.show` tells them
     json behaviours_;                       ///< as `read_behaviours` tells them (null: refused)
-    std::string behaviours_trouble_;        ///< why they could not be read
+    std::string behaviours_trouble_;        ///< why they, or some files of them, were not read
     std::vector<form_field> fields_;        ///< of the ship shown
     int reads_ = 0;                         ///< how often the pack was read
     /// Counts the times the pack was read for another reason than a change made here. The fields

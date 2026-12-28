@@ -3370,6 +3370,58 @@ TEST(StudioShipsWindow, AShipsBehaviourAndItsValuesAreChangedInItsForm) {
     EXPECT_EQ(behaviour()["name"], "ebb.charge_and_pass");
 }
 
+void spill(const fs::path& path, const std::string& text) {
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+}
+
+TEST(StudioShipsWindow, ABehaviourFileThatCannotBeReadIsToldAndTheWindowGoesOn) {
+    for (const std::string which : {"other", "circle_and_dart"}) {
+        SCOPED_TRACE(which);
+        auto on = laid_out("studio_ships_behaviour_wrong_" + which);
+        spill(on.pack.dir() / ("scripts/behaviours/" + which + ".lua"), "this is not lua\n");
+        // (A script that needs the file does not start. This one flies the ships itself.)
+        spill(on.pack.dir() / "scripts/fights.lua",
+              bytes_of(fs::path(STARSPEED_SOURCE_DIR) /
+                       "tests/fixtures/fleet_scripts/long_ebb_fights.lua"));
+        panels_alone window(on, 1600, 1400);
+        window.panels->open_ships("sesh/skiff");
+        auto& shown = *window.panels->ships();
+        settle(window);
+        EXPECT_NE(shown.behaviours_trouble().find("scripts/behaviours/" + which + ".lua"),
+                  std::string::npos);
+        // (The ship has no values to show only where they were in that file.)
+        EXPECT_EQ(shown.field_place("behaviour.circle_gap").has_value(), which == "other");
+        EXPECT_TRUE(shown.field_place("behaviour"));
+        shown.show(ship_tab::fleets);
+        settle(window);
+        shown.open("sesh/skiff");
+        EXPECT_TRUE(shown.set("hull", 1300));
+        settle(window);
+        EXPECT_EQ(value_of(on, "sesh", "skiff", "hull"), 1300);
+    }
+}
+
+TEST(StudioShipsWindow, WhyAShipCannotHaveABehaviourIsToldInTheFormsOwnWords) {
+    auto on = laid_out("studio_ships_behaviour_reasons");
+    panels_alone window(on, 1600, 1400);
+    const auto why = [&](const char* ship, const char* behaviour) {
+        window.panels->open_ships(ship);
+        settle(window);
+        return window.panels->ships()->why_not(behaviour);
+    };
+    EXPECT_EQ(
+        why("vellid/kite", "ebb.escort"),
+        "\"Escort another ship\" needs engines, and the kite has none: its Top speed is 0. Set "
+        "Top speed above 0 to choose this.");
+    EXPECT_EQ(why("sesh/skiff", "ebb.escort"),
+              "\"Escort another ship\" needs another kind of ship to go with, and the skiff is the "
+              "only kind its people have.");
+    EXPECT_EQ(why("orrow/hammer", "ebb.escort"),
+              "With \"Escort another ship\" the hammer would follow a ship that follows it, so "
+              "neither would lead. Give the other ship another behaviour first.");
+    EXPECT_EQ(why("sesh/skiff", "ebb.charge_and_pass"), "");
+}
+
 TEST(StudioShipsWindow, TheDistancesOfABehaviourAreDrawnRoundThePlayersShip) {
     auto on = laid_out("studio_ships_rings");
     panels_alone window(on, 1600, 900);
@@ -3825,6 +3877,12 @@ TEST(StudioShipsWindow, BehavioursArePicturedForApproval) {
     shown.layout().set_mode(studio::layout_view::mode::both);
     settle(window);
     window.save(out / "5_its_distances_round_your_ship.png");
+    spill(on.pack.dir() / "scripts/behaviours/other.lua", "this is not lua\n");
+    window.panels->ships()->show(ship_tab::model);
+    window.panels->open_ships("orrow/spark");
+    shown.set_behaviour_value("clear_gap", 5000);
+    settle(window);
+    window.save(out / "6_a_file_that_cannot_be_read.png");
 }
 
 /// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
