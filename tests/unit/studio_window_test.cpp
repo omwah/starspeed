@@ -3239,6 +3239,14 @@ TEST(StudioLayout, LookingNeverChangesThePack) {
             io.AddMouseWheelEvent(0, -1);
             settle(window);
         }
+    // The game's own picture takes the place of the live one until it is asked for no more.
+    EXPECT_TRUE(view.handle(grip::move, 2, 2));
+    view.ask_still(true);
+    settle(window);
+    EXPECT_FALSE(view.handle(grip::move, 2, 2)) << window.panels->hint();
+    view.ask_still(false);
+    settle(window);
+    EXPECT_TRUE(view.handle(grip::move, 2, 2));
     EXPECT_EQ(laid(on), was);
     EXPECT_EQ(undo_steps(on), steps);
 }
@@ -3438,6 +3446,10 @@ TEST(StudioLayout, IsPicturedForApproval) {
     view.show(1, box::composed);
     view.look(look_from::cockpit);
     window.save(out / "layout_2_cockpit.png");
+    view.ask_still(true);
+    settle(window);
+    window.save(out / "layout_2_as_the_game_draws_it.png");
+    view.ask_still(false);
     view.look(look_from::free);
     window.save(out / "layout_3_free.png");
     window.panels->open_system("Harbour");

@@ -151,7 +151,9 @@ void layout_view::boxes() {
     }
     const ImVec2 room = ImGui::GetContentRegionAvail();
     // (Said once under the boxes.)
-    std::string hint = tr(can_edit() ? "layout.edit_hint" : "layout.read_hint");
+    std::string hint = tr(can_edit()     ? "layout.edit_hint"
+                          : ships_fixed_ ? "layout.bodies_hint"
+                                         : "layout.read_hint");
     const auto shows_composed = [&](int count) {
         for (int i = 0; i < count; ++i)
             if (boxes_[static_cast<std::size_t>(i)].kind == box::composed)

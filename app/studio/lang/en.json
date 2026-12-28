@@ -774,6 +774,7 @@
   "layout.faces": "Faces the way the composed view looks.",
   "layout.edit_hint": "Drag a ship to move it, Shift-drag to raise it. Drag empty space to choose several. Right-drag slides, the wheel zooms.",
   "layout.read_hint": "Click a ship to choose it. Right-drag slides, the wheel zooms.",
+  "layout.bodies_hint": "Click the sun or a world to choose it. Right-drag slides, the wheel zooms.",
   "layout.seat_hint": "The seat in the cockpit is fixed, so Composed edit does not turn.",
   "layout.ball_tip": "Drag the ball to turn the view. Click an end to look from there. Shift with a right-drag turns the view too.",
   "layout.as_game_tip": "Plays the encounter in the game for two seconds and shows that picture. It also has what the live view leaves out: the ships' first moves, the message line, the name of the view and the marks round the target.",
