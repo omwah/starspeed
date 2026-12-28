@@ -40,7 +40,7 @@ struct gltf_model {
 
 /// Reads a binary glTF file (.glb), or a text one whose data is inside it (as base64). A file that
 /// names others, or is cut short, or has an index beyond its data, or more than a million
-/// triangles, is refused.
+/// triangles, or a coordinate that is no finite number, is refused.
 core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file);
 
 } // namespace starspeed::formats

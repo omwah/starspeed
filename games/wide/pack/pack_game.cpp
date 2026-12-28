@@ -318,7 +318,8 @@ private:
             return models;
         for (const auto& entry : list->entries) {
             const auto file = files_->read("models/" + entry.file);
-            auto model = file ? formats::decode_gltf(*file) : std::unexpected(file.error());
+            auto model =
+                file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
             if (!model)
                 return {};
             auto made = finished(*model, entry, list->lamp_glow);
@@ -326,8 +327,8 @@ private:
                 make_ball(made, entry.ball, path);
             for (const auto& level : entry.levels) {
                 const auto coarse = files_->read("models/" + level.file);
-                auto read =
-                    coarse ? formats::decode_gltf(*coarse) : std::unexpected(coarse.error());
+                auto read = coarse ? supply::read_mesh_file(*coarse, entry.scale)
+                                   : std::unexpected(coarse.error());
                 if (!read) {
                     std::fprintf(stderr,
                                  "warning: %s: the coarser form models/%s cannot be read: %s. The "

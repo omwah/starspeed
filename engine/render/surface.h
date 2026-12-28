@@ -62,17 +62,17 @@ struct surface {
 inline std::size_t run_entry(std::size_t steps, double towards) {
     if (steps < 2 || !(towards > 0))
         return 0;
-    const auto step =
-        static_cast<std::size_t>(std::floor(towards * static_cast<double>(steps - 1)));
-    return 1 + std::min(steps - 2, step);
+    const auto last = static_cast<double>(steps - 2);
+    return 1 + static_cast<std::size_t>(
+                   std::min(std::floor(towards * static_cast<double>(steps - 1)), last));
 }
 
 /// The place on a run of `steps` (its entries at whole numbers) of a `smooth` surface turned
 /// `towards` the light: evenly from the first entry, its night, to the last, through the middle of
 /// each stretch `run_entry` gives one entry to. So the light begins half a step before the edge of
-/// the night, and the edge is not seen as a line.
+/// the night, and the edge is not seen as a line. (A `towards` that is not a number is the night.)
 inline double run_place(std::size_t steps, double towards) {
-    if (steps < 2)
+    if (steps < 2 || std::isnan(towards))
         return 0;
     const auto last = static_cast<double>(steps - 1);
     return std::clamp(towards * last + 0.5, 0.0, last);

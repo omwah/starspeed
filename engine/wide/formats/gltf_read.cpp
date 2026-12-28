@@ -3,6 +3,7 @@
 #define CGLTF_IMPLEMENTATION
 #include <algorithm>
 #include <cgltf.h>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <memory>
@@ -13,6 +14,13 @@
 namespace starspeed::formats {
 
 namespace {
+
+/// Whether every number of `values` is one: not infinite, nor what is no number.
+template <std::size_t N> bool all_finite(const std::vector<std::array<float, N>>& values) {
+    return std::ranges::all_of(values, [](const auto& value) {
+        return std::ranges::all_of(value, [](float v) { return std::isfinite(v); });
+    });
+}
 
 constexpr std::size_t most_triangles = 1000000;
 constexpr std::size_t most_points = 4000000;         ///< points in all the meshes together
@@ -192,6 +200,23 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                      world[1] * x + world[5] * y + world[9] * z,
                      world[2] * x + world[6] * y + world[10] * z};
             }
+            // (What is painted by them takes them for numbers.)
+            if (!all_finite(mesh.positions))
+                return std::unexpected(
+                    bad("a point of the mesh '" + mesh.name +
+                        "' has a coordinate that is infinite or not a number. Every coordinate "
+                        "must be a finite number once its node has moved and scaled it, for "
+                        "example 12.5"));
+            if (!all_finite(mesh.normals))
+                return std::unexpected(
+                    bad("a normal of the mesh '" + mesh.name +
+                        "' is infinite or not a number. Every normal must be three finite "
+                        "numbers, for example 0, 0, 1"));
+            if (!all_finite(mesh.uvs))
+                return std::unexpected(
+                    bad("a texture coordinate of the mesh '" + mesh.name +
+                        "' is infinite or not a number. Every one must be two finite numbers, for "
+                        "example 0.5, 0.25"));
             if (prim.material) {
                 if (prim.material->name)
                     mesh.material = prim.material->name;

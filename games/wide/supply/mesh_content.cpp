@@ -185,6 +185,23 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
     return out;
 }
 
+core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> file, float scale) {
+    auto model = formats::decode_gltf(file);
+    if (!model)
+        return model;
+    for (const auto& mesh : model->meshes)
+        for (const auto& point : mesh.positions)
+            for (const float v : point)
+                if (!(std::abs(static_cast<double>(v) * scale) <= farthest_point))
+                    return core::fail(core::errc::bad_format,
+                                      "the mesh '" + mesh.name +
+                                          "' has a point too far from the model's middle: times "
+                                          "the list's 'scale' no coordinate may pass a million "
+                                          "million (1000000000000). Make the model or its 'scale' "
+                                          "smaller, for example \"scale\": 100");
+    return model;
+}
+
 std::shared_ptr<const formats::model_catalog> stand_in_catalog(const mesh_list& list,
                                                                const std::string& name) {
     auto catalog = std::make_shared<formats::model_catalog>();

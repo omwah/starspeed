@@ -873,7 +873,7 @@ public:
             const auto file = files_.read(path);
             if (!file)
                 return core::fail(file.error().code, path + ": " + file.error().message);
-            auto model = formats::decode_gltf(*file);
+            auto model = supply::read_mesh_file(*file, entry.scale);
             if (!model)
                 return core::fail(model.error().code, path + ": " + model.error().message);
             set->models.push_back({entry.name, std::move(*model), entry.scale, entry.radius});

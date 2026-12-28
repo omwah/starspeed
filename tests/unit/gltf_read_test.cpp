@@ -1,8 +1,10 @@
 // Reading the models of a pack.
+#include "games/wide/supply/mesh_content.h"
 #include "wide/formats/gltf_read.h"
 
 #include <cstring>
 #include <gtest/gtest.h>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -113,6 +115,28 @@ TEST(gltf_read, refuses_an_index_beyond_the_points_a_cut_file_and_what_is_no_glt
     EXPECT_FALSE(formats::decode_gltf(std::vector<std::uint8_t>{}));
     EXPECT_FALSE(formats::decode_gltf(
         std::vector<std::uint8_t>{'h', 'i', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+}
+
+TEST(gltf_read, refuses_a_point_that_is_no_finite_number) {
+    for (const float bad :
+         {std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::infinity()}) {
+        auto file = triangle_file(0);
+        // (The second point's height: the points are the first of the 44 bytes at the end.)
+        std::memcpy(file.data() + file.size() - 44 + 16, &bad, sizeof bad);
+        const auto read = formats::decode_gltf(file);
+        ASSERT_FALSE(read);
+        EXPECT_NE(read.error().message.find("infinite or not a number"), std::string::npos)
+            << read.error().message;
+    }
+}
+
+TEST(gltf_read, a_point_too_far_out_once_scaled_is_refused) {
+    namespace supply = games::supply;
+    EXPECT_TRUE(supply::read_mesh_file(triangle_file(3), 1000));
+    EXPECT_TRUE(formats::decode_gltf(triangle_file(2e38f)));
+    const auto read = supply::read_mesh_file(triangle_file(2e38f), 2);
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("too far from the model's middle"), std::string::npos);
 }
 
 TEST(gltf_read, refuses_a_file_that_names_another_file) {

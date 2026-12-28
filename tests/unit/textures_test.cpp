@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <gtest/gtest.h>
+#include <limits>
 #include <memory>
 #include <set>
 #include <string>
@@ -602,6 +603,51 @@ TEST(textures, an_evenly_lit_run_has_no_steps_and_ends_where_the_steps_do) {
     EXPECT_GT(colours.size(), 180u);
     // The middle of a step's stretch has the step's colour.
     EXPECT_EQ(render::face_colour(of, true, 0.375)[0], 120);
+}
+
+TEST(textures, what_is_no_number_is_the_night_and_reads_nothing_past_the_run) {
+    render::surface of;
+    of.run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}};
+    const std::array<std::uint8_t, 3> night{10, 10, 30}, full{120, 90, 70};
+    const double none = std::nan(""), most = std::numeric_limits<double>::infinity();
+    for (const bool smooth : {true, false}) {
+        of.smooth = smooth;
+        EXPECT_EQ(render::face_colour(of, true, none), night);
+        EXPECT_EQ(render::face_colour(of, true, most), full);
+        EXPECT_EQ(render::face_colour(of, true, -most), night);
+        EXPECT_EQ(render::patterned_colour(of, true, none, 0.5f, {}), night);
+        EXPECT_EQ(render::patterned_colour(of, true, 1, std::nanf(""), {}), full);
+    }
+}
+
+TEST(textures, an_even_face_with_no_pattern_has_the_colours_it_has_with_one_that_shows_nothing) {
+    render::surface of;
+    of.run = {{10, 10, 30}, {60, 40, 30}, {120, 90, 70}, {160, 130, 110}, {200, 180, 160}};
+    of.smooth = true;
+    // (Turned past the night at one corner and past the full light at another, at three depths.)
+    std::array<present::laid_corner, 3> corners;
+    corners[0].nearness = 1, corners[0].towards = -0.4;
+    corners[1].nearness = 0.5, corners[1].towards = 1.1;
+    corners[2].nearness = 0.7, corners[2].towards = 0.6;
+    const auto nothing = chequer(128, 128);
+    const auto painted = [&](const pattern* wears) {
+        present::laid_paint paint;
+        paint.of = &of, paint.pattern = wears, paint.lit = true;
+        paint.towards = 0.5, paint.from_corners = true;
+        rgba_canvas canvas(160, 100, 1);
+        std::vector<float> depth(std::size_t{160} * 100, 0.0f);
+        present::fill_laid_triangle({5, 5, 1}, {150, 20, 0.5f}, {60, 95, 0.7f}, corners, paint,
+                                    canvas.target(), {0, 0, 160, 100}, depth);
+        return canvas.rgba;
+    };
+    const auto quick = painted(nullptr), full = painted(nothing.get());
+    std::set<int> reds;
+    for (std::size_t i = 0; i < quick.size(); ++i) {
+        ASSERT_NEAR(quick[i], full[i], 1) << i;
+        if (i % 4 == 0)
+            reds.insert(quick[i]);
+    }
+    EXPECT_GT(reds.size(), 100u);
 }
 
 TEST(textures, a_strength_past_100_goes_farther_on_a_run_and_no_farther_on_a_plain_colour) {

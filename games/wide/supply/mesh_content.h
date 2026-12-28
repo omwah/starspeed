@@ -8,7 +8,9 @@
 #include "wide/formats/gltf_read.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,6 +85,14 @@ struct mesh_list {
 /// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
 /// `mesh_list_most` meshes is refused, naming `where` and the place.
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);
+
+/// The farthest a point of a mesh may be from the model's middle along an axis, in the game's units
+/// (a mesh's `radius` is at most 32767 of them): what is worked out from it stays a number.
+constexpr double farthest_point = 1e12;
+
+/// The model in the glTF file `file`, which its list scales by `scale`: refused as `decode_gltf`
+/// refuses it, and where a point then lies past `farthest_point`.
+core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> file, float scale);
 
 /// A mesh decoded: its model, with the scale and radius its list gives.
 struct mesh_model_entry {

@@ -225,6 +225,8 @@ std::array<std::uint8_t, 3> patterned_colour(const surface& of, bool lit,
                                              std::optional<double> towards, float detail,
                                              const pattern_value& over) {
     const bool shaded = lit && !of.lamp && towards.has_value();
+    if (!std::isfinite(detail))
+        detail = 0;
     std::array<float, 3> shown{};
     // (How much of its full light a picture over the surface has.)
     float light = 1;
