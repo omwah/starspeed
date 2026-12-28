@@ -73,7 +73,7 @@ inline constexpr const char* manifest_file = "game.toml";
 /// The pack format this program reads, up to and including: a pack may say `format = N` in its
 /// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
 /// program would not read; `docs/modding/experimental/packs.md` lists the formats.
-inline constexpr int pack_format = 10;
+inline constexpr int pack_format = 11;
 
 /// The pack format that brought sprites (`sprites/`) and a talk's speaker that is one (a scene of
 /// `scenes/2d/` of kind "sprite"): a pack that has them needs it, as a starspeed from before reads
@@ -139,6 +139,11 @@ inline constexpr int star_map_format = 10;
 /// texture's `strength` past 100 in `content/model_looks.json`: a pack that has either needs it, as
 /// a starspeed from before refuses the list or the looks.
 inline constexpr int even_light_format = 10;
+
+/// The pack format that brought sprites in full colour (a sheet of `sprites/` that is an RGB or RGBA
+/// PNG, with its `dye_mask`, or an Aseprite file in full colour): a pack that has one needs it, as a
+/// starspeed from before refuses the sprite only as its room is entered.
+inline constexpr int full_colour_sprites_format = 11;
 
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;

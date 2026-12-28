@@ -5,6 +5,7 @@
 // the same bytes every time for the same files.
 #include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
+#include "games/common/screens/sprite_colour.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/full_colour.h"
 #include "games/wide/room/room_set.h"
@@ -242,14 +243,17 @@ public:
         if (c[3] == 0)
             return;
         for (int py = y * s_; py < (y + 1) * s_; ++py)
-            for (int px = x * s_; px < (x + 1) * s_; ++px) {
-                if (px < 0 || py < 0 || px >= w_ || py >= h_)
-                    continue;
-                auto* const p = at(px, py);
-                for (int i = 0; i < 3; ++i)
-                    p[i] =
-                        static_cast<std::uint8_t>((c[i] * c[3] + p[i] * (255 - c[3]) + 127) / 255);
-            }
+            for (int px = x * s_; px < (x + 1) * s_; ++px)
+                lay(px, py, c);
+    }
+
+    /// The output pixel (px, py) with the colour `c` (red, green, blue, alpha) laid over it.
+    void lay(int px, int py, const std::uint8_t* c) {
+        if (px < 0 || py < 0 || px >= w_ || py >= h_ || c[3] == 0)
+            return;
+        auto* const p = at(px, py);
+        for (int i = 0; i < 3; ++i)
+            p[i] = static_cast<std::uint8_t>((c[i] * c[3] + p[i] * (255 - c[3]) + 127) / 255);
     }
 
     /// The picture, given up (the canvas is empty after).
@@ -289,6 +293,19 @@ public:
                 put(x, y, {col.r, col.g, col.b});
             }
         }
+    }
+
+    /// A sprite's frame in full colour, blended; (`x`, `y`) is where its origin goes, in units.
+    void draw_full_frame(const anim::sprite_frame& frame, int x, int y, int percent, bool flipped) {
+        const auto& part = frame.picture;
+        const int left = flipped ? -(frame.w - 1 - frame.origin_x) + frame.w - frame.part_x -
+                                       part.width
+                                 : frame.part_x - frame.origin_x;
+        const auto drawn = games::screens::resized(part, left, frame.part_y - frame.origin_y,
+                                                   percent * s_, 100, flipped);
+        for (int dy = 0; dy < drawn.picture.height; ++dy)
+            for (int dx = 0; dx < drawn.picture.width; ++dx)
+                lay(x * s_ + drawn.x + dx, y * s_ + drawn.y + dy, full_at(drawn.picture, dx, dy));
     }
 
     int width() const { return w_; }
@@ -666,7 +683,9 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             const int top = o->y * s - oy;
             if (o->shown) {
                 const auto* sheet_pal = sheet->palette ? &*sheet->palette : pal;
-                if (sheet_pal)
+                if (frame->picture.format == content::pixel_format::rgba8)
+                    c.draw_full_frame(*frame, o->x, o->y, percent, flipped);
+                else if (sheet_pal)
                     c.draw_indexed(frame->picture, *sheet_pal, left, top, percent, flipped);
             }
             // (The box it is found by where it gives no area: its frame, in units.)

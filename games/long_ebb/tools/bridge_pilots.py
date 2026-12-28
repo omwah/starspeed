@@ -3,8 +3,8 @@
     blender --background --factory-startup --python tools/bridge_pilots.py -- <A|B|C> <out dir> <frames|name,...>
 
 Every frame is written as <out dir>/<pilot>/<frame>.npz: `rgb` (sRGB, 0 to 1), `alpha`, and `slots`, how much of each
-pixel is of the suit's first, second and third colour: what a colour scheme changes. bridge_pilot_sheets.py makes the
-sprites of them."""
+pixel is of the suit's first, second and third colour: what a colour scheme changes; and beside it <frame>.shadow.png, the
+shadow on the floor. A picture that is there already is left. bridge_pilot_sheets.py makes the sprites of them."""
 import os
 import sys
 
@@ -17,6 +17,7 @@ import numpy as np  # noqa: E402
 import blend as B  # noqa: E402
 import bridge_room as room  # noqa: E402
 from blend import pal  # noqa: E402
+from floor_shadow import FloorShadow  # noqa: E402
 from pilot_frames import FRAMES, heading  # noqa: E402
 
 R = room.R
@@ -86,6 +87,7 @@ def stage():
     B.lamp((-3.0, room.NEAR - 5.0, 5.0), 110, pal("glow", 29), kind="AREA", size=3.0, rot=(R(55), 0, R(-30)))
     B.camera(room.EYE, rot=(R(90 - room.DOWN), 0, 0), lens=room.LENS)
     floor.visible_camera = False
+    return floor
 
 
 def setup(gpu):
@@ -144,7 +146,7 @@ def main():
     from pilots import figure, gpu
     which, out, names = sys.argv[sys.argv.index("--") + 1:][:3]
     B.reset(1)
-    stage()
+    shadow = FloorShadow(stage())
     was = set(bpy.data.objects)
     root = figure(which)
     rig = pilot_rig.Rig(which, [o for o in bpy.data.objects if o not in was and o is not root])
@@ -158,12 +160,16 @@ def main():
     d = os.path.join(os.path.abspath(out), which)
     os.makedirs(d, exist_ok=True)
     for name in (FRAMES if names == "frames" else names.split(",")):
-        path = os.path.join(d, name + ".npz")
-        if os.path.exists(path):
+        path, under = os.path.join(d, name + ".npz"), os.path.join(d, name + ".shadow.png")
+        if os.path.exists(path) and os.path.exists(under):
             continue
         _, way, step = name.split("_")
         rig.pose(name)
         root.rotation_euler = (0, 0, R(heading(way, int(step))))
+        if not os.path.exists(under):
+            shadow.render(under)
+        if os.path.exists(path):
+            continue
         bpy.context.scene.render.filepath = os.path.join(d, "frame.exr")
         bpy.ops.render.render(write_still=True)
         keep(os.path.join(d, "frame.exr"), path)

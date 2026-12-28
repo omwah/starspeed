@@ -86,6 +86,30 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
     }
 }
 
+TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that_brought_it) {
+    const auto pack = copy_of("full_colour");
+    std::ostringstream out, err;
+    // (small-flight says format 10, in which such a sprite is not read.)
+    ASSERT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/rgba.ase").string(),
+                   "--out", (pack / "sprites").string()},
+                  out, err),
+              0)
+        << err.str();
+    const auto found = check_pack(pack);
+    const auto* p = told(found, "game.toml",
+                         "The sprite sprites/rgba.json is in full colour, which pack format 11 "
+                         "brought. Say format = 11");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_FALSE(p->warning);
+    change(pack / "game.toml", "format = 10\n", "format = 11\n");
+    EXPECT_FALSE(has_errors(check_pack(pack))) << all_of(check_pack(pack));
+    // A mask on a sheet of palette colours is refused.
+    change(pack / "sprites/warden.json", "\"format\": 1,",
+           "\"format\": 1, \"dye_mask\": \"warden.png\",");
+    EXPECT_NE(told(check_pack(pack), "sprites/warden.json", "'dye_mask' goes with a sheet in full"),
+              nullptr);
+}
+
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {
     const auto pack = copy_of("outside");
     change(pack / "sprites/warden.json", "[560, 0, 80, 96]", "[570, 0, 80, 96]");
@@ -265,12 +289,12 @@ TEST(pack_sprite_check, the_import_writes_the_json_and_sheet_the_example_ships_a
     EXPECT_EQ(text_of(pack / "sprites/warden.json"), before);
     // A file the game would refuse is refused, and the ledger needs the licence.
     std::ostringstream out3, err3;
-    EXPECT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/rgba.ase").string(),
+    EXPECT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/grey.ase").string(),
                    "--out", (pack / "elsewhere").string()},
                   out3, err3),
               1);
-    EXPECT_NE(err3.str().find("is in full colour (RGBA)"), std::string::npos) << err3.str();
-    EXPECT_FALSE(fs::exists(pack / "elsewhere/rgba.json"));
+    EXPECT_NE(err3.str().find("is in grey"), std::string::npos) << err3.str();
+    EXPECT_FALSE(fs::exists(pack / "elsewhere/grey.json"));
     std::ostringstream out4, err4;
     EXPECT_EQ(run({"sprite", "import", ase, "--ledger"}, out4, err4), 2);
     EXPECT_NE(err4.str().find("--ledger needs --licence"), std::string::npos) << err4.str();

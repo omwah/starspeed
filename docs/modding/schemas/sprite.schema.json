@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "sprite",
-  "description": "A sprite: frames cut from a palette picture, each shown for its own ticks, in named tags, with events, points and layers. In sprites/<name>.json of a pack, its sheet beside it (or sprites/<name>.ase, an Aseprite file the game reads as it is). Experimental.",
+  "description": "A sprite: frames cut from a palette picture or one in full colour, each shown for its own ticks, in named tags, with events, points and layers. In sprites/<name>.json of a pack, its sheet beside it (or sprites/<name>.ase, an Aseprite file the game reads as it is). Experimental.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "sheet", "frames", "tags"],
@@ -21,7 +21,8 @@
   },
   "properties": {
     "format": {"description": "The form of the file: 1.", "type": "integer", "const": 1},
-    "sheet": {"description": "The plain name of a palette picture beside the sprite, on the game's palette; its colour 0 is clear.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "sheet": {"description": "The plain name of a picture beside the sprite: a palette picture on the game's palette, its colour 0 clear, or one in full colour (RGB or RGBA), as clear as its alpha says.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "dye_mask": {"description": "For a sheet in full colour: the plain name of a palette picture beside it, of its size, whose entries say which entry of a suit's ramp each pixel is dyed as (0: it keeps its colour).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "frames": {
       "description": "The frames, by their places in this list (0 first). Their cuts may come to at most 67108864 pixels (64 MPx) all told.",
       "type": "array", "minItems": 1, "maxItems": 4096,
@@ -89,6 +90,6 @@
         }
       }
     },
-    "hit": {"description": "What of a frame a pointer hits: \"box\" (its cut, the default) or \"pixels\" (its pixels that are not clear).", "type": "string", "enum": ["box", "pixels"]}
+    "hit": {"description": "What of a frame a pointer hits: \"box\" (its cut, the default) or \"pixels\" (its pixels that are not clear, in full colour those at least half opaque).", "type": "string", "enum": ["box", "pixels"]}
   }
 }

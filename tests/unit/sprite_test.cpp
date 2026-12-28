@@ -65,12 +65,10 @@ core::result<anim::sprite_sheet> read(const std::string& text, int frames = 4,
     return supply::read_sprite(
         text, "sprites/test.json",
         [frames](const std::string& file) -> core::result<content::image> {
-            if (file == "flat.png") {
-                auto rgba = strip(frames);
-                rgba.format = content::pixel_format::rgba8;
-                rgba.pixels.assign(static_cast<std::size_t>(rgba.width) * 3 * 4, 255);
-                rgba.pal.reset();
-                return rgba;
+            if (file == "grey.png") {
+                auto grey = strip(frames);
+                grey.pal.reset();
+                return grey;
             }
             return strip(frames);
         },
@@ -241,7 +239,7 @@ TEST(sprite_reader, what_is_wrong_is_refused_naming_the_file_and_the_place) {
          "'layers' l 'at_point' must name a point of 'points'"},
         {sprite_text(tags, {1, 1, 1, 1}, R"(, "hit": "round")"),
          "'hit' must be \"box\" or \"pixels\""},
-        {R"({"format": 1, "sheet": "flat.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
+        {R"({"format": 1, "sheet": "grey.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
          "'sheet' must be a palette picture"},
     };
     for (const auto& [text, why] : cases) {
@@ -392,10 +390,8 @@ TEST(sprite_draw, a_frame_is_drawn_at_its_origin_flipped_about_it_scaled_and_rem
     EXPECT_EQ(r.get_pixel(0, 8, 8), 2);
     EXPECT_EQ(r.get_pixel(0, 7, 8), 0);
     // Remapped: colour 2 shown as 9.
-    std::array<render::color_index, 256> remap{};
-    for (int i = 0; i < 256; ++i)
-        remap[static_cast<std::size_t>(i)] = static_cast<render::color_index>(i);
-    remap[2] = 9;
+    auto remap = screens::sprite_dye::none();
+    remap.table[2] = 9;
     r.clear(0, 0);
     screens::draw_sprite_frame(r, {}, 10, 10, *s, 1, false, &remap);
     EXPECT_EQ(r.get_pixel(0, 10, 8), 9);

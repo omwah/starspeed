@@ -1,0 +1,99 @@
+#pragma once
+// Sprites in full colour made ready to be drawn: dyed (a costume's cloth in a colour scheme's
+// colours) and drawn at another size with smooth edges. What palette sprites have of the renderer
+// (a table of 256, a nearest-neighbour stretch) is done here, once for each picture shown.
+
+#include "content/content.h"
+#include "games/common/animation/sprite.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <list>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// A costume's cloth in other colours: the palette entry each entry becomes, and the runs of
+/// entries (the first, and how many) that are each one cloth from its darkest to its lightest. A
+/// palette sprite uses the table alone.
+struct sprite_dye {
+    std::array<render::color_index, 256> table{};
+    std::vector<std::pair<int, int>> runs;
+
+    /// Every entry itself.
+    static sprite_dye none();
+    friend bool operator==(const sprite_dye&, const sprite_dye&) = default;
+};
+
+/// `frame`'s picture (in full colour, with a dye mask) in the colours of `dye`, the entries being
+/// those of `colours`. A pixel of a cloth lies somewhere between two of its run's colours, from the
+/// entry its mask gives: it takes the place as far between the two they become, and keeps how far
+/// it was off the run itself, so smooth shading stays smooth. Where a scheme gives a run two ramps
+/// by turns (a duller cloth, mixed by the eye in a palette sprite), they are mixed.
+content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
+                    const content::palette& colours);
+
+/// A full-colour picture at another size, and where its corner lies, in units.
+struct sized_picture {
+    content::image picture;
+    int x = 0, y = 0;
+};
+
+/// `picture`, its corner at (`left`, `top`) from the place a sprite's origin is put, `num` units
+/// drawn for every `den`: each pixel is the mean of what it covers, and the edges are part clear.
+/// Flipped left to right where `flipped`. The grid is the origin's, whatever the corner, so that
+/// frames of other sizes do not shiver. With `per_unit` pixels to a unit the picture has as many,
+/// and its corner and its size are whole units (what is over is clear).
+sized_picture resized(const content::image& picture, int left, int top, int num, int den,
+                      bool flipped, int per_unit = 1);
+
+/// The full-colour pictures of one sprite as it plays: those last shown are kept, so that a figure
+/// that stands still is dyed and resized once.
+class sprite_pictures {
+public:
+    /// The most kept: dyed, and drawn at another size.
+    static constexpr std::size_t most_dyed = 16, most_sized = 4;
+
+    sprite_pictures() = default;
+    sprite_pictures(sprite_pictures&&) = default;
+    sprite_pictures& operator=(sprite_pictures&&) = default;
+    // (What is kept is found by the addresses of its own pictures: a copy begins with none.)
+    sprite_pictures(const sprite_pictures&) {}
+    sprite_pictures& operator=(const sprite_pictures&) { return *this; }
+
+    const content::image& dyed_of(const animation::sprite_frame& frame, const sprite_dye& dye,
+                                  const content::palette& colours);
+    const sized_picture& sized_of(const content::image& picture, int left, int top, int num,
+                                  int den, bool flipped, int per_unit);
+    /// `picture` in the entries of `colours`, for a renderer of 256 colours: the nearest to each
+    /// pixel at least half opaque, the others clear.
+    const content::image& entries_of(const content::image& picture,
+                                     const content::palette& colours);
+
+private:
+    struct dyed_one {
+        const animation::sprite_frame* of;
+        sprite_dye dye;
+        content::image picture;
+    };
+    struct sized_one {
+        const content::image* of;
+        int left, top, num, den, per_unit;
+        bool flipped;
+        sized_picture made;
+    };
+    struct entries_one {
+        const content::image* of;
+        content::palette colours;
+        content::image picture;
+    };
+    // (The last shown first. A picture made of a dyed one goes with it.)
+    std::list<dyed_one> dyed_;
+    std::list<sized_one> sized_;
+    std::list<entries_one> entries_;
+};
+
+} // namespace starspeed::games::screens

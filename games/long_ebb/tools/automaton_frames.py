@@ -2,8 +2,8 @@
 
     blender --background --factory-startup --python tools/automaton_frames.py -- <kind> <out dir> [frame,frame,...]
 
-Every frame is written as <out dir>/<kind>/<what>_<way>_<step>.png, OVER times larger than the sprite (one that is there
-already is left). automaton_sheets.py makes the sprites of them."""
+Every frame is written as <out dir>/<kind>/<what>_<way>_<step>.png, OVER times larger than the sprite, and beside it its
+shadow on the floor, <what>_<way>_<step>.shadow.png (a picture that is there already is left). automaton_sheets.py makes the sprites of them."""
 import math
 import os
 import sys
@@ -14,6 +14,7 @@ import bpy  # noqa: E402
 
 import bridge_pilots as pilots  # noqa: E402  (the stage and its light are the pilots')
 import bridge_room as room  # noqa: E402
+from floor_shadow import FloorShadow  # noqa: E402
 from automaton_poses import TURN, Actor, frames  # noqa: E402
 
 BOX, FEET = (560, 500), (280, 410)
@@ -43,7 +44,7 @@ def main():
     kind, out = sys.argv[sys.argv.index("--") + 1:][:2]
     only = sys.argv[sys.argv.index("--") + 3:]
     B.reset(1)
-    pilots.stage()
+    shadow = FloorShadow(pilots.stage())
     actor = Actor(kind)
     actor.a.size = pilots.SIZE * METRES / actor.tall()
     print("SIZE", kind, round(actor.a.size, 4))
@@ -51,9 +52,14 @@ def main():
     for what, way, i in frames(kind):
         name = "%s_%s_%d" % (what, way, i)
         path = os.path.join(os.path.abspath(out), kind, name + ".png")
-        if (only and name not in only[0].split(",")) or os.path.exists(path):
+        under = path[:-4] + ".shadow.png"
+        if (only and name not in only[0].split(",")) or (os.path.exists(path) and os.path.exists(under)):
             continue
         actor.pose(what, i, math.radians(TURN[way]), (0, room.NEAR))
+        if not os.path.exists(under):
+            shadow.render(under)
+        if os.path.exists(path):
+            continue
         bpy.context.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print("FRAME", name, flush=True)

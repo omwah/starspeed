@@ -73,7 +73,7 @@ room::pilot_worn worn_by(const screens::pilot_page& page, const screens::pilot_c
         const auto& suit = page.suits[i];
         if (i == chosen.suit || !out.dyes.contains(suit.costume))
             out.dyes[suit.costume] =
-                screens::pilot_table(suit, i == chosen.suit ? chosen.scheme : 0);
+                screens::pilot_dye(suit, i == chosen.suit ? chosen.scheme : 0);
     }
     out.costume = page.suits[chosen.suit].costume;
     return out;

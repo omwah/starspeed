@@ -3784,6 +3784,13 @@ private:
                         named.insert(suit.at("costume").get<std::string>());
         }
         std::vector<std::string> read;
+        std::string first_full; // (the first sprite in full colour, which needs a later format)
+        const auto full_colour = [&](const std::string& path,
+                                     const games::animation::sprite_sheet& sprite) {
+            if (first_full.empty() && sprite.frames.front().picture.format ==
+                                          content::pixel_format::rgba8)
+                first_full = path;
+        };
         for (const auto& path : in_folder("sprites", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
@@ -3805,6 +3812,7 @@ private:
                 continue;
             }
             read.push_back(path);
+            full_colour(path, **sprite);
             // (An .ase beside it is what the JSON was imported from, or should be.)
             const std::string drawn = std::string(games::supply::sprites_folder) + name + ".ase";
             if (!has(drawn) || lfs_.contains(vfs::normalise_path(drawn)))
@@ -3845,8 +3853,10 @@ private:
                 continue;
             }
             // (Beside a JSON of its name the .ase is the JSON's source, which is checked above.)
-            if (!beside_json)
+            if (!beside_json) {
                 read.push_back(path);
+                full_colour(path, **sprite);
+            }
         }
         for (const auto& path : read)
             if (!named.contains(stem_of(path)))
@@ -3865,6 +3875,13 @@ private:
                     " brought: say format = " + std::to_string(gp::sprites_format) +
                     " (a starspeed from before sprites shows the game without them, and says "
                     "nothing)");
+        if (manifest_ && !first_full.empty() && manifest_->format < gp::full_colour_sprites_format)
+            add(std::string(gp::manifest_file), "format",
+                "The sprite " + first_full + " is in full colour, which pack format " +
+                    std::to_string(gp::full_colour_sprites_format) +
+                    " brought. Say format = " + std::to_string(gp::full_colour_sprites_format) +
+                    ", so that a starspeed from before says it is too old for the game; without "
+                    "it, that starspeed fails as the sprite is to be shown.");
     }
 
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the

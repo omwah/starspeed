@@ -114,8 +114,10 @@ screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
              "sprite.");
     need(suit.sheet->palette.has_value(),
          where + "The costume '" + suit.costume +
-             "' carries no colours. Make its sprite from a palette picture, so that the schemes "
-             "have colours to change.");
+             "' has no palette for the schemes to change. Make its sprite from a palette picture; or, "
+             "of a sprite in full colour, give it a 'dye_mask', a palette picture of the sheet's "
+             "size that says which entry each pixel of the cloth is, for example \"dye_mask\": "
+             "\"pilot_1_dyes.png\".");
     need(given.contains("ramps") && given.at("ramps").is_object() && !given.at("ramps").empty(),
          where + "'ramps' must be an object that names at least one run of palette entries, for "
                  "example \"ramps\": {\"cloth\": [144, 16]}.");

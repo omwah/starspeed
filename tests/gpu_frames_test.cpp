@@ -248,9 +248,9 @@ TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out
     speaker->sheet = body;
     speaker->at_x = 10, speaker->at_y = 12;
     speaker->least = 5, speaker->per_letter = 1, speaker->most = 40;
-    std::array<color_index, 256> remap{};
+    auto remap = games::screens::sprite_dye::none();
     for (int i = 0; i < 256; ++i)
-        remap[static_cast<std::size_t>(i)] = static_cast<color_index>(255 - i);
+        remap.table[static_cast<std::size_t>(i)] = static_cast<color_index>(255 - i);
     for (const int k : {1, 2, 3}) {
         SCOPED_TRACE(k);
         two_plane_renderer r(k, space_of(48, 30));

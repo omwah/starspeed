@@ -55,6 +55,18 @@ def oklab(rgb):
                      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s], axis=-1)
 
 
+def srgb(lab):
+    """Oklab back to sRGB (0 to 1), what lies outside it at its edge."""
+    lab = np.asarray(lab, dtype=np.float32)
+    l = (lab[..., 0] + 0.3963377774 * lab[..., 1] + 0.2158037573 * lab[..., 2]) ** 3
+    m = (lab[..., 0] - 0.1055613458 * lab[..., 1] - 0.0638541728 * lab[..., 2]) ** 3
+    s = (lab[..., 0] - 0.0894841775 * lab[..., 1] - 1.2914855480 * lab[..., 2]) ** 3
+    lin = np.clip(np.stack([4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+                            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+                            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s], axis=-1), 0, 1)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-6) ** (1 / 2.4) - 0.055)
+
+
 def quantise(rgb, allowed=None, dither=0.035, chroma=1.6, p=None, cell=1):
     """rgb: H x W x 3 floats 0 to 1. Returns H x W palette entries (uint8). Ordered dither of the
     lightness by `dither` (in Oklab's lightness, 0 for none); `chroma` weighs hue against lightness

@@ -1,5 +1,5 @@
 #pragma once
-// Sprites: frames cut from a palette picture, each shown for its own number of ticks of the game's
+// Sprites: frames cut from a picture (a palette picture, or one in full colour), each shown for its own number of ticks of the game's
 // clock, gathered into named runs ("tags") that play forward, backward or to and fro, with names
 // fired as frames come up, points that move with the frames (where a mouth is), and layers (a
 // mouth drawn over a body at such a point). A `sprite_player` plays one tag a tick at a time in
@@ -46,11 +46,19 @@ enum class sprite_hit : std::uint8_t { box, pixels };
 
 /// A frame: the part of the sheet it is (`picture`, cut once as the sprite is read), the point of
 /// it that is put where the sprite is placed (its feet, say), and how many ticks it is shown for.
+///
+/// Of a sprite in full colour only the part of the cut that is not clear is held, as a pixel takes
+/// four bytes there and most of a figure's cut is empty: `picture` then lies at (`part_x`,
+/// `part_y`) of the cut, and is empty where the whole cut is clear.
 struct sprite_frame {
     int x = 0, y = 0, w = 0, h = 0; ///< where it is cut from the sheet
     int origin_x = 0, origin_y = 0; ///< from the cut's top left corner
     int ticks = 1;
     content::image picture;
+    int part_x = 0, part_y = 0; ///< where `picture` lies in the cut (0, 0 for a palette picture)
+    /// For a frame in full colour whose sprite has a dye mask: of each pixel of `picture`, the
+    /// palette entry it is dyed as (0: it keeps its colour). Empty without one.
+    content::image dye_mask;
 };
 
 /// A name fired as a tag's frame `frame` (a frame of the sheet) comes up.
@@ -105,7 +113,8 @@ struct sprite_sheet {
     std::vector<sprite_point> points; ///< by name
     std::vector<sprite_layer> layers; ///< by name: drawn in that order, over the sprite
     sprite_hit hit = sprite_hit::box;
-    /// The sheet's colours (the pack's palette), where its picture has them.
+    /// The sheet's colours (the pack's palette), where its picture has them; of a sheet in full
+    /// colour, those of its dye mask, where it has one.
     std::optional<content::palette> palette;
     int pal_first = 0, pal_last = 255;
 
@@ -115,9 +124,16 @@ struct sprite_sheet {
     std::optional<std::pair<int, int>> point(std::string_view name, int frame) const;
 };
 
+/// Holds as `f`'s picture what is not clear of its cut in `sheet`, a picture in full colour, and
+/// the same part of `mask`, a palette picture of the sheet's size (null: no dye mask).
+void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask);
+
+/// The whole of the cut of a frame in full colour: its picture, and the clear pixels about it.
+content::image whole_cut(const sprite_frame& f);
+
 /// Whether (`x`, `y`), from the origin of frame `frame` placed as drawn (flipped where `flipped`),
 /// hits the frame: inside its cut, and, for a sprite whose hit is `pixels`, on a pixel that is not
-/// clear.
+/// clear (in full colour: one at least half opaque, so that a soft shadow is not hit).
 bool sprite_hits(const sprite_sheet& sheet, int frame, bool flipped, int x, int y);
 
 /// Plays a sprite's tags, one tick at a time.

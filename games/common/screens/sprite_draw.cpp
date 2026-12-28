@@ -19,24 +19,56 @@ std::pair<int, int> corner_of(const animation::sprite_frame& f, bool flipped) {
     return {flipped ? -(f.w - 1 - f.origin_x) : -f.origin_x, -f.origin_y};
 }
 
+/// Draws the frame `f` of `sheet`, in full colour: dyed by its mask, and at another size with smooth
+/// edges. (A renderer of 256 colours is given the nearest of them.)
+std::optional<render::rect> draw_full(render::renderer& r, const render::view& v, int x, int y,
+                                      int left, int top, const animation::sprite_sheet& sheet,
+                                      const animation::sprite_frame& f, bool flipped,
+                                      const sprite_dye* dye, sprite_scale scale,
+                                      sprite_pictures& kept) {
+    const auto* picture = &f.picture;
+    if (picture->width <= 0 || picture->height <= 0)
+        return std::nullopt;
+    if (dye && sheet.palette)
+        picture = &kept.dyed_of(f, *dye, *sheet.palette);
+    const auto as_drawn = [&](const content::image& made) -> const content::image& {
+        return r.draws_full_colour() ? made : kept.entries_of(made, r.palette());
+    };
+    left += flipped ? f.w - f.part_x - picture->width : f.part_x;
+    top += f.part_y;
+    if (scale.num == scale.den || scale.num <= 0 || scale.den <= 0) {
+        if (!flipped)
+            return r.draw_sprite(v, x + left, y + top, as_drawn(*picture));
+        return r.draw_sprite_scaled(v, x + left, y + top, -picture->width, picture->height,
+                                    as_drawn(*picture));
+    }
+    const int k = r.pixels_per_unit();
+    const auto& sized = kept.sized_of(*picture, left, top, scale.num, scale.den, flipped, k);
+    if (sized.picture.width <= 0 || sized.picture.height <= 0)
+        return std::nullopt;
+    return r.draw_sprite_scaled(v, x + sized.x, y + sized.y, sized.picture.width / k,
+                                sized.picture.height / k, as_drawn(sized.picture));
+}
+
 /// Draws frame `frame` with its top left corner at (`left`, `top`) of the scene, unscaled, the
 /// scene's corner at (`x`, `y`) of `v`, scaled.
 std::optional<render::rect> draw_at(render::renderer& r, const render::view& v, int x, int y,
                                     int left, int top, const animation::sprite_sheet& sheet,
-                                    int frame, bool flipped,
-                                    const std::array<render::color_index, 256>* remap,
-                                    sprite_scale scale) {
+                                    int frame, bool flipped, const sprite_dye* dye,
+                                    sprite_scale scale, sprite_pictures& kept) {
     if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return std::nullopt;
     const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    if (f.picture.format == content::pixel_format::rgba8)
+        return draw_full(r, v, x, y, left, top, sheet, f, flipped, dye, scale, kept);
     const int x0 = x + scale.of(left), y0 = y + scale.of(top);
     const int w = scale.of(left + f.w) - scale.of(left);
     const int h = scale.of(top + f.h) - scale.of(top);
     if (w <= 0 || h <= 0)
         return std::nullopt;
-    if (remap)
+    if (dye)
         return r.draw_sprite_remapped(v, x0, y0, flipped ? -w : w, h, f.picture,
-                                      std::span<const render::color_index, 256>(*remap));
+                                      std::span<const render::color_index, 256>(dye->table));
     if (!flipped && w == f.w && h == f.h)
         return r.draw_sprite(v, x0, y0, f.picture);
     return r.draw_sprite_scaled(v, x0, y0, flipped ? -w : w, h, f.picture);
@@ -52,13 +84,13 @@ int sprite_scale::of(int v) const {
 
 std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render::view& v, int x,
                                               int y, const animation::sprite_sheet& sheet,
-                                              int frame, bool flipped,
-                                              const std::array<render::color_index, 256>* remap,
-                                              sprite_scale scale) {
+                                              int frame, bool flipped, const sprite_dye* dye,
+                                              sprite_scale scale, sprite_pictures* kept) {
     if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return std::nullopt;
     const auto [left, top] = corner_of(sheet.frames[static_cast<std::size_t>(frame)], flipped);
-    return draw_at(r, v, x, y, left, top, sheet, frame, flipped, remap, scale);
+    sprite_pictures once;
+    return draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept ? *kept : once);
 }
 
 sprite_figure::sprite_figure(std::shared_ptr<const animation::sprite_sheet> sheet)
@@ -99,7 +131,7 @@ void sprite_figure::step() {
 
 void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int y, int origin_x,
                          int origin_y, sprite_scale scale,
-                         const std::array<render::color_index, 256>* remap) const {
+                         const sprite_dye* dye) const {
     const auto& sheet = *sheet_;
     const int frame = body_.frame();
     if (static_cast<std::size_t>(frame) >= sheet.frames.size())
@@ -108,7 +140,7 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
     const bool flipped = body_.flipped();
     const auto [dx, dy] = corner_of(f, flipped);
     const int left = origin_x + dx, top = origin_y + dy;
-    draw_at(r, v, x, y, left, top, sheet, frame, flipped, remap, scale);
+    draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept_);
     for (std::size_t i = 0; i < layers_.size(); ++i) {
         const auto& layer = sheet.layers[i];
         const auto at = sheet.point(layer.at_point, frame);
@@ -121,8 +153,8 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
             continue;
         const bool lflip = flipped != player.flipped();
         const auto [ldx, ldy] = corner_of(layer.sheet->frames[static_cast<std::size_t>(lf)], lflip);
-        draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip, remap,
-                scale);
+        draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip, dye,
+                scale, kept_);
     }
 }
 

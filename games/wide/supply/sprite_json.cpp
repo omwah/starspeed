@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstddef>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -71,9 +72,10 @@ core::result<anim::sprite_direction> direction_of(const json& v) {
     return core::fail(core::errc::invalid, "");
 }
 
-/// Reads the frames of a sprite from its sheet.
+/// Reads the frames of a sprite from its sheet, and from its dye mask where it has one.
 core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
                                                           const content::image& sheet,
+                                                          const content::image* mask,
                                                           const std::string& where,
                                                           const std::string& picture) {
     if (!frames.is_array() || frames.empty() ||
@@ -126,6 +128,10 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
     // (Cut only once every frame is known good, so that a sprite refused for its size holds
     // nothing.)
     for (auto& frame : out) {
+        if (sheet.format == content::pixel_format::rgba8) {
+            anim::take_full_colour(frame, sheet, mask);
+            continue;
+        }
         frame.picture.width = frame.w, frame.picture.height = frame.h;
         frame.picture.pixels.resize(static_cast<std::size_t>(frame.w) *
                                     static_cast<std::size_t>(frame.h));
@@ -394,19 +400,21 @@ core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::s
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
     if (const auto key = stray_key(
-            in, {"format", "sheet", "frames", "tags", "events", "points", "layers", "hit"});
+            in, {"format", "sheet", "dye_mask", "frames", "tags", "events", "points", "layers",
+                 "hit"});
         !key.empty())
         return std::unexpected(bad(where, "'" + key +
-                                              "' is not a key of a sprite (format, sheet, frames, "
-                                              "tags, events, points, layers, hit)"));
+                                              "' is not a key of a sprite (format, sheet, "
+                                              "dye_mask, frames, tags, events, points, layers, "
+                                              "hit)"));
     for (const char* key : {"format", "sheet", "frames", "tags"})
         if (!in.contains(key))
             return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
     if (in.at("format") != 1)
         return std::unexpected(bad(where, "'format' must be 1"));
     if (!in.at("sheet").is_string() || !plain(in.at("sheet").get<std::string>(), 64))
-        return std::unexpected(bad(where, "'sheet' must be the plain name of a palette picture "
-                                          "beside the sprite (in sprites/)"));
+        return std::unexpected(bad(where, "'sheet' must be the plain name of a picture beside the "
+                                          "sprite (in sprites/), for example \"ila.png\""));
     anim::sprite_sheet out;
     if (in.contains("hit")) {
         if (in.at("hit") == "box")
@@ -420,16 +428,53 @@ core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::s
     auto sheet = load(picture);
     if (!sheet)
         return std::unexpected(bad(where, "'sheet': " + sheet.error().message));
-    if (sheet->format != content::pixel_format::indexed8 || !sheet->valid())
+    // (A palette picture, or one in full colour; a grey one with no palette is neither.)
+    const bool full = sheet->format == content::pixel_format::rgba8;
+    if (!sheet->valid() || (!full && !sheet->pal))
         return std::unexpected(bad(where, "'sheet' must be a palette picture (" +
-                                              std::string(make_palette_words) + "), and '" +
+                                              std::string(make_palette_words) +
+                                              ") or one in full colour (a PNG of red, green, blue "
+                                              "and alpha), and '" +
                                               picture + "' is " + not_palette_words(*sheet)));
     if (sheet->width > limits::side || sheet->height > limits::side)
         return std::unexpected(bad(where, "'sheet' " + picture + " is larger than 4096 by 4096"));
     out.palette = sheet->pal;
     out.pal_first = sheet->pal_first, out.pal_last = sheet->pal_last;
 
-    auto frames = read_frames(in.at("frames"), *sheet, where, picture);
+    std::optional<content::image> mask;
+    if (in.contains("dye_mask")) {
+        const auto& named = in.at("dye_mask");
+        if (!named.is_string() || !plain(named.get<std::string>(), 64))
+            return std::unexpected(bad(where, "'dye_mask' must be the plain name of a palette "
+                                              "picture beside the sprite (in sprites/), for "
+                                              "example \"ila_dyes.png\""));
+        if (!full)
+            return std::unexpected(bad(where, "'dye_mask' goes with a sheet in full colour, and '" +
+                                                  picture +
+                                                  "' is a palette picture, which is dyed by its "
+                                                  "own entries: leave 'dye_mask' out"));
+        const auto name = named.get<std::string>();
+        auto read = load(name);
+        if (!read)
+            return std::unexpected(bad(where, "'dye_mask': " + read.error().message));
+        if (read->format != content::pixel_format::indexed8 || !read->valid() || !read->pal)
+            return std::unexpected(bad(where, "'dye_mask' must be a palette picture (" +
+                                                  std::string(make_palette_words) + "), and '" +
+                                                  name + "' is " + not_palette_words(*read)));
+        if (read->width != sheet->width || read->height != sheet->height)
+            return std::unexpected(
+                bad(where, "'dye_mask' must be of the sheet's size, as each of its pixels tells of "
+                           "the sheet's pixel in the same place: '" +
+                               name + "' is " + std::to_string(read->width) + " by " +
+                               std::to_string(read->height) + ", and '" + picture + "' is " +
+                               std::to_string(sheet->width) + " by " +
+                               std::to_string(sheet->height)));
+        mask = std::move(*read);
+        out.palette = mask->pal;
+        out.pal_first = mask->pal_first, out.pal_last = mask->pal_last;
+    }
+
+    auto frames = read_frames(in.at("frames"), *sheet, mask ? &*mask : nullptr, where, picture);
     if (!frames)
         return std::unexpected(frames.error());
     out.frames = std::move(*frames);

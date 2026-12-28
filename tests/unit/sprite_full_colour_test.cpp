@@ -1,0 +1,245 @@
+// Sprites in full colour: a sheet that is an RGBA picture is cut to what is not clear, drawn with
+// its own transparency (a soft shadow lies on whatever is behind it) as it is, flipped and at
+// another size, hit where it is solid, dyed by its mask, and shown by a renderer of 256 colours in
+// the nearest of them; what the reader refuses of it.
+#include "games/common/animation/sprite.h"
+#include "games/common/screens/pilot.h"
+#include "games/common/screens/sprite_colour.h"
+#include "games/common/screens/sprite_draw.h"
+#include "games/wide/supply/sprite_json.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+
+#include <array>
+#include <cstdint>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+
+namespace {
+
+using namespace starspeed;
+using namespace starspeed::games;
+namespace anim = games::animation;
+
+using rgba = std::array<int, 4>;
+
+content::image picture(int w, int h) {
+    content::image out;
+    out.width = w, out.height = h;
+    out.format = content::pixel_format::rgba8;
+    out.pixels.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4, 0);
+    return out;
+}
+
+void put(content::image& p, int x, int y, rgba c) {
+    for (std::size_t k = 0; k < 4; ++k)
+        p.pixels[static_cast<std::size_t>(y * p.width + x) * 4 + k] =
+            static_cast<std::uint8_t>(c[k]);
+}
+
+rgba at(const content::image& p, int x, int y) {
+    const auto* const c = &p.pixels[static_cast<std::size_t>(y * p.width + x) * 4];
+    return {c[0], c[1], c[2], c[3]};
+}
+
+/// One frame of 12 by 10: a red block (4 to 7 across, 2 to 6 down), its left column (4) of cloth,
+/// and under it a row of shadow half clear (3 to 8 across, at 7).
+content::image sheet() {
+    auto out = picture(12, 10);
+    for (int y = 2; y < 7; ++y)
+        for (int x = 4; x < 8; ++x)
+            put(out, x, y, x == 4 ? rgba{100, 100, 100, 255} : rgba{200, 30, 20, 255});
+    for (int x = 3; x < 9; ++x)
+        put(out, x, 7, {0, 0, 0, 128});
+    return out;
+}
+
+/// The mask of it: the cloth is of entry 17, the middle one of the ramp 16 to 18.
+content::image mask() {
+    content::image out;
+    out.width = 12, out.height = 10;
+    out.pixels.assign(120, 0);
+    for (int y = 2; y < 7; ++y)
+        out.pixels[static_cast<std::size_t>(y * 12 + 4)] = 17;
+    out.pal.emplace();
+    out.pal->colors[16] = {50, 50, 50};
+    out.pal->colors[17] = {100, 100, 100};
+    out.pal->colors[18] = {150, 150, 150};
+    out.pal->colors[40] = {0, 0, 100};
+    out.pal->colors[41] = {0, 0, 150};
+    out.pal->colors[42] = {0, 0, 200};
+    out.pal_first = 0, out.pal_last = 255;
+    return out;
+}
+
+core::result<anim::sprite_sheet> read(const std::string& more, content::image dyes = mask()) {
+    return supply::read_sprite(
+        R"({"format": 1, "sheet": "s.png", "frames": [{"cut": [0, 0, 12, 10], "origin": [6, 7], "ticks": 1}],
+            "tags": {"stand_s": {"from": 0, "to": 0}})" +
+            more + "}",
+        "sprites/test.json",
+        [&](const std::string& file) -> core::result<content::image> {
+            return file == "s.png" ? sheet() : dyes;
+        },
+        {});
+}
+
+/// What the renderer shows after `draw` on a floor of `under`.
+template <typename Draw> content::image shown(int k, content::rgb under, Draw&& draw) {
+    render::two_plane_renderer r(k, core::layout_space{40, 30});
+    r.begin_frame({40, 30});
+    const std::array<content::rgb, 1> colour{under};
+    r.set_palette(1, colour);
+    r.clear(0, 1);
+    draw(r);
+    return r.snapshot();
+}
+
+} // namespace
+
+TEST(sprite_full_colour, a_frame_holds_only_what_is_not_clear_and_its_whole_cut_can_be_had) {
+    const auto s = read(R"(, "dye_mask": "m.png")");
+    ASSERT_TRUE(s) << s.error().message;
+    const auto& f = s->frames[0];
+    EXPECT_EQ(f.w, 12);
+    EXPECT_EQ(f.h, 10);
+    EXPECT_EQ(std::pair(f.part_x, f.part_y), std::pair(3, 2));
+    EXPECT_EQ(std::pair(f.picture.width, f.picture.height), std::pair(6, 6));
+    EXPECT_EQ(std::pair(f.dye_mask.width, f.dye_mask.height), std::pair(6, 6));
+    EXPECT_EQ(anim::whole_cut(f).pixels, sheet().pixels);
+}
+
+TEST(sprite_full_colour, a_shadow_is_not_hit_where_the_pixels_are_what_a_pointer_hits) {
+    const auto s = read(R"(, "hit": "pixels")");
+    ASSERT_TRUE(s) << s.error().message;
+    EXPECT_TRUE(anim::sprite_hits(*s, 0, false, 0, -2));
+    EXPECT_FALSE(anim::sprite_hits(*s, 0, false, -5, -2)) << "clear";
+    auto faint = *s;
+    for (std::size_t i = 3; i < faint.frames[0].picture.pixels.size(); i += 4)
+        faint.frames[0].picture.pixels[i] = 100;
+    EXPECT_FALSE(anim::sprite_hits(faint, 0, false, 0, -2)) << "less than half opaque";
+}
+
+TEST(sprite_full_colour, a_shadow_lies_on_the_floor_as_it_is_flipped_and_at_another_size) {
+    const auto s = read("");
+    ASSERT_TRUE(s) << s.error().message;
+    const content::rgb floor{100, 200, 60};
+    for (const int k : {1, 2}) {
+        SCOPED_TRACE(k);
+        const auto plain = shown(k, floor, [&](render::renderer& r) {
+            screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false);
+        });
+        // (The cut's corner is at (14, 13).)
+        EXPECT_EQ(at(plain, 19 * k, 16 * k), (rgba{200, 30, 20, 255}));
+        const auto shade = at(plain, 17 * k, 20 * k);
+        EXPECT_NEAR(shade[0], 50, 1);
+        EXPECT_NEAR(shade[1], 100, 1);
+        EXPECT_NEAR(shade[2], 30, 1);
+        EXPECT_EQ(at(plain, 16 * k, 20 * k), (rgba{100, 200, 60, 255}));
+        const auto flipped = shown(k, floor, [&](render::renderer& r) {
+            screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, true);
+        });
+        // (About the origin: the frame's column 3 comes at 23, the cloth's, 4, at 22.)
+        EXPECT_NEAR(at(flipped, 23 * k, 20 * k)[1], 100, 1);
+        EXPECT_EQ(at(flipped, 22 * k, 16 * k), (rgba{100, 100, 100, 255}));
+        EXPECT_EQ(at(flipped, 24 * k, 20 * k), (rgba{100, 200, 60, 255}));
+        const auto small = shown(k, floor, [&](render::renderer& r) {
+            screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false, nullptr, {1, 2});
+        });
+        // (The block is 2 wide from 19, and 2.5 high to 20; the shadow half a unit high under it.)
+        EXPECT_EQ(at(small, 20 * k, 18 * k), (rgba{200, 30, 20, 255}));
+        EXPECT_NEAR(at(small, 20 * k, 20 * k)[1], k == 1 ? 150 : 100, 2);
+    }
+}
+
+TEST(sprite_full_colour, a_picture_resized_has_the_mean_of_what_each_pixel_covers) {
+    auto p = picture(4, 1);
+    put(p, 0, 0, {200, 0, 0, 255});
+    put(p, 1, 0, {0, 0, 0, 0});
+    put(p, 2, 0, {100, 0, 0, 255});
+    put(p, 3, 0, {0, 100, 0, 255});
+    const auto half = screens::resized(p, 0, 0, 1, 2, false);
+    ASSERT_EQ(half.picture.width, 2);
+    EXPECT_EQ(half.x, 0);
+    // (A clear pixel gives no colour, only clearness; the row covers half the one drawn.)
+    EXPECT_NEAR(at(half.picture, 0, 0)[0], 200, 1);
+    EXPECT_NEAR(at(half.picture, 0, 0)[3], 64, 1);
+    EXPECT_NEAR(at(half.picture, 1, 0)[0], 50, 1);
+    EXPECT_NEAR(at(half.picture, 1, 0)[1], 50, 1);
+    EXPECT_NEAR(at(half.picture, 1, 0)[3], 128, 1);
+    const auto turned = screens::resized(p, 0, 0, 1, 2, true);
+    EXPECT_NEAR(at(turned.picture, 1, 0)[0], 200, 1);
+    // At its own size it is itself, wherever it lies; at two pixels to a unit, whole units.
+    const auto same = screens::resized(p, -7, 3, 3, 3, false);
+    EXPECT_EQ(same.picture.pixels, p.pixels);
+    EXPECT_EQ(std::pair(same.x, same.y), std::pair(-7, 3));
+    const auto fine = screens::resized(p, -1, -1, 3, 4, false, 2);
+    EXPECT_EQ(fine.picture.width % 2, 0);
+    EXPECT_EQ(fine.x, -1);
+}
+
+TEST(sprite_full_colour, cloth_is_dyed_by_the_mask_and_what_has_none_keeps_its_colour) {
+    const auto s = read(R"(, "dye_mask": "m.png")");
+    ASSERT_TRUE(s) << s.error().message;
+    auto dye = screens::sprite_dye::none();
+    dye.runs = {{16, 3}};
+    const auto& f = s->frames[0];
+    EXPECT_EQ(screens::dyed(f, dye, *s->palette).pixels, f.picture.pixels) << "nothing changed";
+    dye.table[16] = 40, dye.table[17] = 41, dye.table[18] = 42;
+    const auto blue = screens::dyed(f, dye, *s->palette);
+    EXPECT_EQ(at(blue, 1, 0), (rgba{0, 0, 150, 255}));
+    EXPECT_EQ(at(blue, 2, 0), (rgba{200, 30, 20, 255}));
+    // A shade between two entries comes between the two they become.
+    auto between = f;
+    for (std::size_t k = 0; k < 3; ++k)
+        between.picture.pixels[4 + k] = 125;
+    const auto made = at(screens::dyed(between, dye, *s->palette), 1, 0);
+    EXPECT_NEAR(made[2], 172, 5);
+    EXPECT_LT(made[0], 4);
+    // The pilot page shows the suit so, and finds the figure without its shadow.
+    screens::pilot_suit suit;
+    suit.sheet = std::make_shared<const anim::sprite_sheet>(*s);
+    suit.ramps = {{"first", 16, 3}};
+    suit.schemes = {{"blue", "Blue", {{"first", {40, 41, 42}}}}};
+    const auto painted = screens::pilot_picture(suit, 0);
+    EXPECT_EQ(painted.pixels, blue.pixels);
+    auto half_shade = painted;
+    for (int x = 0; x < half_shade.width; ++x)
+        half_shade.pixels[static_cast<std::size_t>(5 * half_shade.width + x) * 4 + 3] = 90;
+    const auto solid = screens::solid_part(half_shade);
+    ASSERT_TRUE(solid);
+    EXPECT_EQ(std::array({solid->x, solid->y, solid->w, solid->h}), std::array({1, 0, 4, 5}));
+    // Only the frame it shows is kept of a costume for the page.
+    const auto kept = screens::standing_only(*s);
+    EXPECT_EQ(kept->frames[0].picture.pixels, f.picture.pixels);
+}
+
+TEST(sprite_full_colour, a_renderer_of_256_colours_shows_the_nearest_of_them) {
+    const auto s = read("");
+    ASSERT_TRUE(s) << s.error().message;
+    render::indexed_renderer r;
+    r.begin_frame({40, 30});
+    const std::array<content::rgb, 3> colours{{{198, 32, 22}, {101, 99, 100}, {0, 0, 0}}};
+    r.set_palette(7, colours);
+    r.clear(0, 0);
+    screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false);
+    EXPECT_EQ(r.get_pixel(0, 20, 16), 7);
+    EXPECT_EQ(r.get_pixel(0, 18, 16), 8);
+    EXPECT_EQ(r.get_pixel(0, 15, 16), 0);
+}
+
+TEST(sprite_full_colour, a_mask_that_cannot_be_used_is_refused_saying_why) {
+    const auto refused = [](const core::result<anim::sprite_sheet>& s, const std::string& why) {
+        ASSERT_FALSE(s);
+        EXPECT_NE(s.error().message.find(why), std::string::npos) << s.error().message;
+    };
+    refused(read(R"(, "dye_mask": 3)"), "'dye_mask' must be the plain name of a palette picture");
+    refused(read(R"(, "dye_mask": "m.png")", sheet()), "'dye_mask' must be a palette picture");
+    auto small = mask();
+    small.height = 5;
+    small.pixels.resize(60);
+    refused(read(R"(, "dye_mask": "m.png")", small),
+            "'dye_mask' must be of the sheet's size, as each of its pixels tells of the sheet's "
+            "pixel in the same place: 'm.png' is 12 by 5, and 's.png' is 12 by 10");
+}

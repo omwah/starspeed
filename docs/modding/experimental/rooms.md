@@ -861,7 +861,8 @@ over any other backdrop: windows, actors, walk-behinds, particles, words and pho
   same, a pixel to a unit, and is drawn as before everywhere else: its pages, its letters and its rooms on the palette
   do not change. It still has none of what `truecolour` brings, such as [particles](#particles).
 - **The palette of the rest** is the game's (that of the picture behind the menus): the sprites, the room's `colour` and
-  the words are drawn in it. Sprites stay palette pictures.
+  the words are drawn in it. A sprite may be [in full colour](sprites.md#a-sprite-in-full-colour) too, with a soft shadow of
+  its own.
 - **Clear pixels** (alpha 0) show the room's `colour`. A half-clear pixel is laid on that colour as the room is entered, and a
   walk-behind has it so.
 - **Its size** is the room's, a pixel to a unit, as a palette picture's is. In memory it takes four times as much (a

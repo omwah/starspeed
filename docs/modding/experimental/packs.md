@@ -49,6 +49,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -91,7 +92,8 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows. Only a [room's backdrop in full
-  colour](rooms.md#a-backdrop-in-full-colour) is shown in colours of its own.
+  colour](rooms.md#a-backdrop-in-full-colour) and [sprites in full colour](sprites.md#a-sprite-in-full-colour) are shown in
+  colours of their own.
 
 The original games take none of this: their pictures are the same at every window size.
 
@@ -1189,7 +1191,8 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
   palette and no entry numbers, and the screens below do not draw it. The backdrop of a
-  [room](rooms.md#a-backdrop-in-full-colour) may be either.
+  [room](rooms.md#a-backdrop-in-full-colour) and the sheet of a [sprite](sprites.md#a-sprite-in-full-colour) may be
+  either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
 - **Where a palette picture is needed**, and what the game does without one:
@@ -1202,7 +1205,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
-  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` (indexed colour, on this palette) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
+  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` | one [in full colour](sprites.md#a-sprite-in-full-colour) is drawn in its own colours; a grey one cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
   | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | one in full colour is drawn [in its own colours](rooms.md#a-backdrop-in-full-colour), and the sprites and words in the game's palette; one on a palette of its own gives the room's sprites that palette's colours, which are not theirs |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one

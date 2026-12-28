@@ -32,11 +32,13 @@ bool sprite_hits(const sprite_sheet& sheet, int frame, bool flipped, int x, int 
     if (sheet.hit == sprite_hit::box)
         return true;
     const auto& p = f.picture;
-    if (p.format != content::pixel_format::indexed8 || !p.valid() || col >= p.width ||
-        row >= p.height)
+    const int px = col - f.part_x, py = row - f.part_y;
+    if (!p.valid() || px < 0 || py < 0 || px >= p.width || py >= p.height)
         return false;
-    return p.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(p.width) +
-                    static_cast<std::size_t>(col)] != 0;
+    const auto at = static_cast<std::size_t>(py) * static_cast<std::size_t>(p.width) +
+                    static_cast<std::size_t>(px);
+    return p.format == content::pixel_format::rgba8 ? p.pixels[at * 4 + 3] >= 128
+                                                    : p.pixels[at] != 0;
 }
 
 bool sprite_player::flipped() const {
@@ -115,6 +117,61 @@ void sprite_player::advance() {
         break;
     }
     enter(next);
+}
+
+void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask) {
+    const auto wide = static_cast<std::size_t>(sheet.width);
+    const auto at = [&](int x, int y) {
+        return static_cast<std::size_t>(f.y + y) * wide + static_cast<std::size_t>(f.x + x);
+    };
+    int left = f.w, right = -1, top = f.h, bottom = -1;
+    for (int y = 0; y < f.h; ++y) {
+        const std::uint8_t* const row = &sheet.pixels[at(0, y) * 4];
+        const auto drawn = [&](int x) { return row[static_cast<std::size_t>(x) * 4 + 3] != 0; };
+        int a = 0, b = f.w - 1;
+        while (a < f.w && !drawn(a))
+            ++a;
+        if (a == f.w)
+            continue;
+        while (!drawn(b))
+            --b;
+        left = std::min(left, a), right = std::max(right, b);
+        top = std::min(top, y), bottom = y;
+    }
+    f.picture = {};
+    f.picture.format = content::pixel_format::rgba8;
+    f.dye_mask = {};
+    f.part_x = f.part_y = 0;
+    if (right < 0)
+        return;
+    f.part_x = left, f.part_y = top;
+    f.picture.width = right - left + 1, f.picture.height = bottom - top + 1;
+    const auto row_bytes = static_cast<std::size_t>(f.picture.width) * 4;
+    f.picture.pixels.reserve(row_bytes * static_cast<std::size_t>(f.picture.height));
+    for (int y = top; y <= bottom; ++y) {
+        const std::uint8_t* const row = &sheet.pixels[at(left, y) * 4];
+        f.picture.pixels.insert(f.picture.pixels.end(), row, row + row_bytes);
+    }
+    if (!mask)
+        return;
+    f.dye_mask.width = f.picture.width, f.dye_mask.height = f.picture.height;
+    for (int y = top; y <= bottom; ++y) {
+        const std::uint8_t* const row = &mask->pixels[at(left, y)];
+        f.dye_mask.pixels.insert(f.dye_mask.pixels.end(), row, row + f.picture.width);
+    }
+}
+
+content::image whole_cut(const sprite_frame& f) {
+    content::image out;
+    out.format = content::pixel_format::rgba8;
+    out.width = f.w, out.height = f.h;
+    out.pixels.assign(static_cast<std::size_t>(f.w) * static_cast<std::size_t>(f.h) * 4, 0);
+    const auto row_bytes = static_cast<std::ptrdiff_t>(f.picture.width) * 4;
+    for (int y = 0; y < f.picture.height; ++y)
+        std::copy_n(f.picture.pixels.begin() + y * row_bytes, row_bytes,
+                    out.pixels.begin() +
+                        (static_cast<std::ptrdiff_t>(f.part_y + y) * f.w + f.part_x) * 4);
+    return out;
 }
 
 int sprite_speaker::talk_ticks(int letters) const {

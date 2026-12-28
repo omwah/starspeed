@@ -72,6 +72,7 @@ private:
     bool fresh_ = true;        ///< the name is a suggestion, which the first key typed replaces
     std::uint64_t tick_ = 0;
     std::optional<content::image> figure_, background_;
+    sprite_pictures figure_sized_; ///< the figure at the size shown
 };
 
 } // namespace starspeed::games::screens

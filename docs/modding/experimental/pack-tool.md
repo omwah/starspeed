@@ -152,11 +152,12 @@ is clean has none. It reads and judges:
     (`scenes/2d/<name>.json` with `kind: sprite`). Each is read as the game reads it. *Errors*: what the reader refuses,
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
-    that is not of indexed colour, is cut short or spoilt, or whose palette is not the game's; the list is in
+    that is in grey, is cut short or spoilt, or whose palette is not the game's; the list is in
     [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer, no suit of `pilot.json` and no room's set file names (as an object's `sprite` or an actor's
     `costume`), a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
-    be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault.
+    be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault, as is one with a
+    sprite in full colour that does not say `format = 11` or later.
   - **A room** (`rooms/<name>.json`, see [rooms](rooms.md#checking-rooms)). Each is read as the game reads it.
     *Errors*: what the reader refuses, naming the file and the place (a key it does not know, two objects of one id, a
     hotspot without an area or a name, a state's `next` that is no state); a backdrop the pack has not; an object's
@@ -478,15 +479,15 @@ what was moved.
 
 `starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]` reads an
 Aseprite file as the game reads `sprites/<name>.ase` ([sprites](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease))
-and writes the same sprite as `<name>.json` and its sheet `<name>.png` (a palette picture, the frames in rows), in the
-file's own folder or in `--out`. The `events`, `layers` and `hit` of a `<name>.json` there before, and the `next` and
+and writes the same sprite as `<name>.json` and its sheet `<name>.png` (a palette picture, or one in full colour where the file is, the frames in rows), in the
+file's own folder or in `--out`. The `events`, `layers`, `dye_mask` and `hit` of a `<name>.json` there before, and the `next` and
 `mirror_as` of each of its tags the file has too, are kept: what an Aseprite file cannot hold is written once, by hand,
 and the file can be drawn again and imported again. A `<name>.json` there before that cannot be read (not JSON, not an
 object, past 16 MiB) refuses the import, naming it, and nothing is written: mend it, or take it away. The game reads the
 JSON where both are there, and `check` warns when
 the JSON is no longer what the file imports to.
 
-The file must be named `.ase` (the game reads `sprites/<name>.ase`; rename a `.aseprite` file). The palette it is held
+The file must be named `.ase` (the game reads `sprites/<name>.ase`; rename a `.aseprite` file). The palette a file of indexed colour is held
 to is `--palette` (a palette picture, or a `.json` list of colours), else, for a file in a pack's `sprites/` folder,
 the pack's as the game finds it in the pack's files (that of the picture behind its menus), else none (the file's own),
 as also where that picture is full colour or grey. The import does not mount the pack's bundled mods, as the game and

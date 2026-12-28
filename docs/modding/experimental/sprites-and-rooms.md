@@ -40,7 +40,7 @@ scripts/<s>.lua         starspeed.room("<room>", {set = "<room>", talks = {...}}
   |     |                   written by hand, or by `starspeed-pack room import rooms/<room>.tmj`
   |     +-- pictures/<backdrop>.png          a palette picture on the game's palette, or one in full colour
   |     +-- sprites/<sprite>.json | .ase     each object's "sprite" and each actor's "costume"
-  |           +-- sprites/<sheet>.png        the JSON's sheet, beside it
+  |           +-- sprites/<sheet>.png        the JSON's sheet, beside it: a palette picture, or one in full colour
   +-- dialog/<graph>.json  a conversation the room shows: its actions room_state:... change the room
 dialog/conversations.json  each conversation's "pan": scenes/2d/<pan>.json, a sprite speaker (kind "sprite")
 rules/saving.json        "inside": {"room": "system_view"}: the game may be saved in a room over that checkpoint
@@ -60,7 +60,7 @@ ASSETS.toml              each file's entry; an import prints the entry of what i
 - **An `.ase`** is read as it is where there is no JSON of its name; `starspeed-pack sprite import` writes the JSON and
   its sheet, which the game then reads instead (keeping the JSON's events, layers and `hit`).
 - **The palette.** A backdrop may be [in full colour](rooms.md#a-backdrop-in-full-colour); its sprites are then on the game's
-  palette. Else a room's picture is shown in its backdrop's palette, entries 240 to 255 given to the toolkit's
+  palette, or [in full colour](sprites.md#a-sprite-in-full-colour) themselves. Else a room's picture is shown in its backdrop's palette, entries 240 to 255 given to the toolkit's
   colours: draw a room's pictures and sprites in entries 1 to 239 (0 is clear).
 
 ## Which pack format each part needs
@@ -75,6 +75,7 @@ reports a part a pack's format is too low for, naming the format to say.
 | 5 | walking: set files of format 2 (walkable areas, walk-behinds, a scale line, actors, an object's `baseline`, `walk_to` and `facing`) and the actors' calls |
 | 6 | entries and exits (set files of format 3), a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:`, saving in a room, and the calls `r.go_to`, `r.entry`, `r.loaded`, `r.var`, `r.set_var` and `r.trade` |
 | 7 | windows (set files of format 4), a set file's `outline` and an actor's `pilot` |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour), with their `dye_mask` |
 
 A set file says its own `format` too: 1 for a room, 2 with walking, 3 with entries or exits, 4 with windows. The import writes the
 lowest that holds what the map has.

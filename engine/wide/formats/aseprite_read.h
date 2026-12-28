@@ -1,6 +1,6 @@
 #pragma once
-// Reading an Aseprite file (.ase, .aseprite) of indexed colour: its frames as indices, with their
-// durations, its tags, slices and palette. The layout of the file is Aseprite's own
+// Reading an Aseprite file (.ase, .aseprite) of indexed colour or in full colour: its frames as indices
+// or as colours, with their durations, its tags, slices and palette. The layout of the file is Aseprite's own
 // (github.com/aseprite/aseprite, docs/ase-file-specs.md); the vendored cute_aseprite.h reads it,
 // behind a walk of the file that refuses what that reader cannot take safely.
 
@@ -58,8 +58,9 @@ struct aseprite_layer {
     bool drawn = false;
 };
 
-/// An indexed-colour Aseprite file, read.
+/// An Aseprite file, read.
 struct aseprite_file {
+    bool full_colour = false; ///< its frames are RGBA; the palette is a note, and may be empty
     int width = 0, height = 0;
     int transparent = 0;        ///< the palette entry that is clear
     int colours = 0;            ///< the entries the palette has (1 to 256)
@@ -68,14 +69,17 @@ struct aseprite_file {
     /// Each frame, `width` by `height` indices: the drawn layers' cels laid over each other in the
     /// layers' order, a cel's pixels of the transparent entry leaving what is under them; where no
     /// cel is, the transparent entry. Layer opacity, blend modes and cels' z-index are not used.
+    /// Of a file in full colour each is `width` by `height` RGBA: the cels blended over each other
+    /// by their own alpha, the cel's opacity and the layer's (z-index and groups' opacity are not
+    /// used).
     std::vector<content::image> frames;
     std::vector<aseprite_tag> tags;
     std::vector<aseprite_slice> slices;
     std::vector<aseprite_layer> layers;
 };
 
-/// Reads an Aseprite file of indexed colour. A file that is not one (no Aseprite file, full colour
-/// or grey, cut short, with bytes after its end, a chunk out of its frame, a tilemap), or that is
+/// Reads an Aseprite file of indexed colour or in full colour. A file that is neither (no Aseprite
+/// file, a grey one, one in full colour with a drawn layer of another blend mode than normal, cut short, with bytes after its end, a chunk out of its frame, a tilemap), or that is
 /// larger than `limits` allow, is refused with what is wrong. So is a cel linked to a cel that is
 /// linked itself, a palette entry with flags other than a name, an old palette chunk of more than
 /// one run, and a pixel of an entry the palette has not.

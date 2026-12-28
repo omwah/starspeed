@@ -104,6 +104,8 @@ constexpr int most_layers = 64, most_tags = 255, most_slice_keys = 128, most_col
 struct walked {
     std::vector<std::uint8_t> plain;
     int width = 0, height = 0, frames = 0;
+    bool full_colour = false;
+    std::vector<unsigned> blends; ///< each layer's blend mode (0: normal)
 };
 
 /// Walks `file`: every frame and chunk inside the file, every chunk that is read whole and no more,
@@ -128,16 +130,16 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
     out.height = static_cast<int>(c.u16());
     const unsigned depth = c.u16();
     const std::uint32_t flags = c.u32();
-    if (depth == 32)
-        return std::unexpected(bad("is in full colour (RGBA): a sprite must be of indexed colour, "
-                                   "on the game's palette (in Aseprite: Sprite > Color Mode > "
-                                   "Indexed)"));
     if (depth == 16)
         return std::unexpected(bad("is in grey: a sprite must be of indexed colour, on the game's "
-                                   "palette (in Aseprite: Sprite > Color Mode > Indexed)"));
-    if (depth != 8)
+                                   "palette, or in full colour (in Aseprite: Sprite > Color Mode > "
+                                   "Indexed, or RGB Color)"));
+    if (depth != 8 && depth != 32)
         return std::unexpected(bad("has " + std::to_string(depth) +
-                                   " bits to a pixel: a sprite must be of indexed colour (8)"));
+                                   " bits to a pixel: a sprite must be of indexed colour (8) or in "
+                                   "full colour (32)"));
+    out.full_colour = depth == 32;
+    const std::size_t pixel_bytes = depth / 8;
     if (out.frames < 1 || out.frames > limits.frames)
         return std::unexpected(bad("has " + std::to_string(out.frames) + " frames: from 1 to " +
                                    std::to_string(limits.frames) + " are read"));
@@ -261,6 +263,7 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     return std::unexpected(bad(where + ": the layer '" + name +
                                                "' is inside no group (the file is spoilt)"));
                 last_level = static_cast<int>(level);
+                out.blends.push_back(blend);
                 ++layers;
                 const std::size_t at = w.chunk(layer_chunk);
                 for (const unsigned v : {layer_flags & known_layer_flags, layer_type, level,
@@ -344,8 +347,8 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     return spoilt("the cel");
                 if (cw == 0 || ch == 0)
                     return std::unexpected(bad(where + ": a cel has no size"));
-                const std::uint64_t n = static_cast<std::uint64_t>(cw) * ch;
-                cel_pixels += n;
+                cel_pixels += static_cast<std::uint64_t>(cw) * ch;
+                const std::uint64_t n = static_cast<std::uint64_t>(cw) * ch * pixel_bytes;
                 if (cel_pixels > limits.pixels)
                     return std::unexpected(bad(where + ": the cels come to more than " +
                                                std::to_string(limits.pixels) + " pixels all told"));
@@ -376,7 +379,8 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     if (pixels.size() != n)
                         return std::unexpected(bad(where + ": a cel of " + std::to_string(cw) +
                                                    " by " + std::to_string(ch) + " has " +
-                                                   std::to_string(pixels.size()) + " pixels"));
+                                                   std::to_string(pixels.size() / pixel_bytes) +
+                                                   " pixels"));
                     w.bytes(pixels.data(), pixels.size());
                 }
                 w.end_chunk(at);
@@ -486,6 +490,19 @@ const ase_cel_t* cel_of(const ase_t& ase, int frame, const ase_layer_t* layer) {
     return nullptr;
 }
 
+/// Blends the colour `s` (RGBA), its alpha times `opacity`, over `d`.
+void lay_over(const std::uint8_t* s, float opacity, std::uint8_t* d) {
+    const float sa = static_cast<float>(s[3]) / 255.0f * opacity;
+    if (sa <= 0)
+        return;
+    const float da = static_cast<float>(d[3]) / 255.0f;
+    const float a = sa + da * (1 - sa);
+    for (int k = 0; k < 3; ++k)
+        d[k] = static_cast<std::uint8_t>(
+            (static_cast<float>(s[k]) * sa + static_cast<float>(d[k]) * da * (1 - sa)) / a + 0.5f);
+    d[3] = static_cast<std::uint8_t>(a * 255.0f + 0.5f);
+}
+
 /// The part of `cel` that lies on a canvas `width` by `height`: its first and last-but-one
 /// columns and rows, of the cel's own pixels (empty where none does).
 struct on_canvas {
@@ -524,9 +541,10 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
 
     aseprite_file out;
     out.width = walked_file->width, out.height = walked_file->height;
+    out.full_colour = walked_file->full_colour;
     out.transparent = ase.transparent_palette_entry_index;
     out.colours = ase.palette.entry_count;
-    if (out.colours < 1)
+    if (out.colours < 1 && !out.full_colour)
         return std::unexpected(bad("has no palette"));
     if (out.colours > most_colours)
         return std::unexpected(bad("has a palette of more than 256 entries"));
@@ -543,6 +561,12 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             layer.type == ASE_LAYER_TYPE_NORMAL && (layer.flags & ASE_LAYER_FLAGS_REFERENCE) == 0;
         for (const ase_layer_t* p = &layer; p && l.drawn; p = p->parent)
             l.drawn = (p->flags & ASE_LAYER_FLAGS_VISIBLE) != 0;
+        if (out.full_colour && l.drawn && walked_file->blends[static_cast<std::size_t>(i)] != 0)
+            return std::unexpected(
+                bad("the layer '" + l.name +
+                    "' is blended in another mode than Normal, which is not read: draw it in the "
+                    "mode Normal, or merge it with the layer below (in Aseprite: Layer > Merge "
+                    "Down)"));
         out.layers.push_back(std::move(l));
     }
     // What composing the frames comes to, told before any is composed: each drawn layer's cel of
@@ -564,8 +588,10 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
         content::image frame;
         frame.width = out.width, frame.height = out.height;
         frame.pixels.assign(static_cast<std::size_t>(out.width) *
-                                static_cast<std::size_t>(out.height),
-                            transparent);
+                                static_cast<std::size_t>(out.height) * (out.full_colour ? 4 : 1),
+                            out.full_colour ? std::uint8_t{0} : transparent);
+        if (out.full_colour)
+            frame.format = content::pixel_format::rgba8;
         for (int l = 0; l < ase.layer_count; ++l) {
             if (!out.layers[static_cast<std::size_t>(l)].drawn)
                 continue;
@@ -576,6 +602,17 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             const auto part = clipped(*cel, out.width, out.height);
             for (int sy = part.y0; sy < part.y1; ++sy)
                 for (int sx = part.x0; sx < part.x1; ++sx) {
+                    if (out.full_colour) {
+                        const auto from = static_cast<std::size_t>(sy) *
+                                              static_cast<std::size_t>(cel->w) +
+                                          static_cast<std::size_t>(sx);
+                        const auto to = static_cast<std::size_t>(cel->y + sy) *
+                                            static_cast<std::size_t>(out.width) +
+                                        static_cast<std::size_t>(cel->x + sx);
+                        lay_over(pixels + from * 4, cel->opacity * ase.layers[l].opacity,
+                                 &frame.pixels[to * 4]);
+                        continue;
+                    }
                     const std::uint8_t v =
                         pixels[static_cast<std::size_t>(sy) * static_cast<std::size_t>(cel->w) +
                                static_cast<std::size_t>(sx)];

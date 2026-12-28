@@ -753,6 +753,8 @@ public:
         });
         if (!page)
             return std::unexpected(page.error());
+        for (auto& suit : page->suits)
+            suit.sheet = screens::standing_only(*suit.sheet);
         pilot_ = std::make_shared<const screens::pilot_page>(std::move(*page));
         return {};
     }

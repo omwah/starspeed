@@ -219,6 +219,9 @@ public:
     /// Whether a full-colour (RGBA) picture is drawn in its own colours. The default: no, only
     /// palette entries are drawn, and `draw_sprite` leaves such a picture out.
     virtual bool draws_full_colour() const { return false; }
+    /// How many pixels each way a unit is drawn as: a full-colour picture made at that density and
+    /// drawn as `draw_sprite_scaled` in units is drawn pixel for pixel. The default: one.
+    virtual int pixels_per_unit() const { return 1; }
 
     // --- output ---
     /// The screen as an indexed image with the current palette attached: the picture to be shown,

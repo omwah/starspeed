@@ -14,11 +14,46 @@ from scipy.ndimage import gaussian_filter  # noqa: E402
 import quantise as Q  # noqa: E402
 import speaker_sprites  # noqa: E402
 import warden_call as call  # noqa: E402
-from bridge_warden_sheet import BROWN, GRAIN, P, browns, mixed  # noqa: E402
 
 FACE = (245, 530)   # the rows the face is in, bowed or not: under the cap, over the collar
 
+P = Q.pal()
 CLOTH = Q.entries(P, without=["grey"])
+
+
+def blue(size=64, seed=7):
+    """Noise with no low frequencies (0 to 1, it tiles), as the pilots' sheets have it."""
+    a = np.random.default_rng(seed).random((size, size))
+    for _ in range(12):
+        a = a - gaussian_filter(a, 1.6, mode="wrap")
+        a = a.ravel().argsort().argsort().reshape(size, size) / (size * size)
+    return a
+
+
+GRAIN = blue()
+COLOURS = np.array(P["colours"], dtype=np.float32) / 255
+LIGHT = Q.oklab(COLOURS)[:, 0]
+BROWN = Q.entries(P, only=["paint"]) + Q.entries(P, only=["vellid"])[13:]      # (mixed of all the ramps, tan comes out speckled blue and orange)
+
+
+def browns(rgb, least=.022):
+    """Where the picture is brown, tan or cream, and at the least so strongly: the glaze of the mask and the limbs."""
+    lab = Q.oklab(rgb)
+    hue, much = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
+    return (hue > 42) & (hue < 100) & (much > least) & (much < .125)
+
+
+def mixed(rgb, grain, parts=4, strength=.6, allowed=None):
+    """Entries whose fine mixture comes near a colour the palette lacks (the grey-green of the coat, the ivory of the enamel in
+    shade): of each pixel, `parts` entries that together make up for each other's error, one of them taken by the grain."""
+    off, got = np.zeros_like(rgb), []
+    for _ in range(parts):
+        e = Q.quantise(np.clip(rgb + off * strength, 0, 1), allowed, dither=0, p=P)
+        off += rgb - COLOURS[e]
+        got.append(e)
+    got = np.stack(got, -1)
+    got = np.take_along_axis(got, LIGHT[got].argsort(-1, kind="stable"), -1)
+    return np.take_along_axis(got, np.clip(grain * parts, 0, parts - 1).astype(int)[..., None], -1)[..., 0]
 
 
 def cooled(rgb):

@@ -15,6 +15,7 @@
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/ports_json.h"
+#include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/stand_ins_json.h"
 #include "games/wide/supply/textures_json.h"
 #include "render/two_plane_renderer.h"
@@ -451,7 +452,7 @@ private:
     mutable pack_textures textures_;
 };
 
-/// The presentation of a game of 256 colours that has a room in full colour: what is drawn with
+/// The presentation of a game of 256 colours that has a room or a sprite in full colour: what is drawn with
 /// holds the room's own colours beside the palette's entries, a pixel to a unit. Everything else is
 /// the presentation's below, and what a screen draws by entries comes out as it does without.
 class full_colour_rooms final : public present::presentation {
@@ -517,9 +518,37 @@ bool has_full_colour_room(const vfs::vfs& files) {
     });
 }
 
+bool has_full_colour_sprite(const vfs::vfs& files) {
+    // (Told by the first bytes of each file, as sheets are large: a PNG's kind of colour, 2, 4 and
+    // 6 being those with no palette that are not a plain grey, and an Aseprite file's bits to a
+    // pixel. One that is spoilt is told of where the game reads it.)
+    for (const auto& path : files.list()) {
+        if (!path.starts_with(supply::sprites_folder))
+            continue;
+        if (path.ends_with(".ase")) {
+            const auto bytes = files.read(path);
+            if (bytes && bytes->size() > 13 && (*bytes)[12] == 32 && (*bytes)[13] == 0)
+                return true;
+        } else if (path.ends_with(".json")) {
+            const auto text = files.read(path);
+            const auto sprite = text
+                                    ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
+                                    : nlohmann::json();
+            if (!sprite.is_object() || !sprite.contains("sheet") || !sprite["sheet"].is_string())
+                continue;
+            const auto sheet =
+                files.read(std::string(supply::sprites_folder) + sprite["sheet"].get<std::string>());
+            if (sheet && sheet->size() > 25 &&
+                ((*sheet)[25] == 2 || (*sheet)[25] == 4 || (*sheet)[25] == 6))
+                return true;
+        }
+    }
+    return false;
+}
+
 void apply_display(ext::registry& services, const pack_manifest& manifest, const vfs::vfs* files) {
     if (!manifest.display || !manifest.display->truecolour) {
-        if (files && has_full_colour_room(*files))
+        if (files && (has_full_colour_sprite(*files) || has_full_colour_room(*files)))
             services.decorate<present::presentation>(
                 "starspeed.display", [](std::unique_ptr<present::presentation> below) {
                     return std::unique_ptr<present::presentation>(
