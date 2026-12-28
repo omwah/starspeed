@@ -53,6 +53,23 @@ int depth_of(std::string_view text, int most) {
     return deepest;
 }
 
+fs::path path_of_utf8(std::string_view text) {
+    return fs::path(std::u8string(text.begin(), text.end()));
+}
+
+std::string utf8_of_path(const fs::path& path) {
+    const auto text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+bool has_ending(const fs::path& path, std::string_view ending) {
+    auto own = utf8_of_path(path.extension());
+    for (char& c : own)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    return own == ending;
+}
+
 core::result<std::string> read_bounded(const fs::path& path, std::uintmax_t most,
                                        const std::string& shown) {
     std::error_code error;
@@ -301,6 +318,9 @@ private:
         } else if (inside_.size() == 1 && named == "tileoffset") {
             into = &(out_["tileoffset"] = json::object());
         } else if (inside_.size() == 1 && named == "tile") {
+            if (out_["tiles"].size() >= tile_ceilings::tiles)
+                return fault("lists more than " + std::to_string(tile_ceilings::tiles) +
+                             " tiles one by one (a technical ceiling of the import)");
             out_["tiles"].push_back(json::object());
             into = &out_["tiles"].back();
         } else if (named == "image" &&
@@ -364,8 +384,20 @@ struct tileset {
     std::string told;
     int tile_width = 0, tile_height = 0, margin = 0, spacing = 0, columns = 0, rows = 0;
     int move_x = 0, move_y = 0;
-    const sheet* whole = nullptr;       ///< its one picture; none for a collection of pictures
-    std::map<std::uint32_t, cut> tiles; ///< a collection's
+    bool fit_to_grid = false;     ///< Tiled draws its tiles at the size of the map's cells
+    const sheet* whole = nullptr; ///< its one picture; none for a collection of pictures
+    std::map<std::uint32_t, const json*> listed; ///< a collection's tiles, as the file has them
+    std::map<std::uint32_t, cut> tiles;          ///< those of them drawn so far
+    fs::path folder;                             ///< what its pictures' paths are read from
+};
+
+/// A tileset's own data: a file's, or the map's own for one kept in the map.
+struct tileset_data {
+    const json* in = nullptr;
+    json file;
+    fs::path folder;
+    std::string told;
+    std::optional<fs::path> path; ///< the file's
 };
 
 class drawer {
@@ -386,8 +418,41 @@ public:
         for (const auto& layer : layers)
             if (auto ok = layer.picture.empty() ? tiles(layer) : image(layer); !ok)
                 return std::unexpected(ok.error());
+        if (!palette_)
+            return refuse("(map)",
+                          "no palette is known to draw its tiles on: name a palette picture "
+                          "of the game with --palette, as --palette pictures/title.png");
         picture.pal = palette_;
         return std::move(out_);
+    }
+
+    /// Every file the map's tilesets name (see `tileset_files`).
+    std::vector<fs::path> named() {
+        std::set<fs::path> all;
+        for (std::size_t i = 0; list_ && i < std::min(list_->size(), tile_ceilings::tilesets);
+             ++i) {
+            if (!(*list_)[i].is_object())
+                continue;
+            const auto data = read(i);
+            if (!data)
+                continue;
+            if ((*data)->path)
+                all.insert(*(*data)->path);
+            const auto take = [&](const json& of) {
+                const auto image = of.is_object() ? of.find("image") : of.end();
+                if (!of.is_object() || image == of.end() || !image->is_string())
+                    return;
+                const auto path = locate(image->get<std::string>(), (*data)->folder, "");
+                if (path && contained(*path, ""))
+                    all.insert(*path);
+            };
+            take(*(*data)->in);
+            if (const auto tiles = (*data)->in->find("tiles");
+                tiles != (*data)->in->end() && tiles->is_array())
+                for (const auto& one : *tiles)
+                    take(one);
+        }
+        return {all.begin(), all.end()};
     }
 
 private:
@@ -440,26 +505,32 @@ private:
             std::ranges::any_of(named, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
             return refuse(told, "names no file (its path is empty, longer than 4096 bytes, or not "
                                 "plain words)");
-        const fs::path path(named);
+        const fs::path path = path_of_utf8(named);
         if (path.has_root_path())
             return refuse(told, "names the file " + printable(named) +
                                     " by its whole path, which is another on every machine: keep "
                                     "it in the pack, beside the map (rooms/tiles/, say), and "
                                     "choose it there in Tiled, which then writes a path as "
                                     "tiles/harbour.png");
-        fs::path found = (folder / path).lexically_normal();
-        if (grid_.pack) {
-            // (Where the file really is, links followed.)
-            std::error_code error;
-            const auto pack = fs::weakly_canonical(fs::absolute(*grid_.pack), error);
-            const auto real = fs::weakly_canonical(fs::absolute(found), error);
-            const auto in = real.lexically_relative(pack);
-            if (error || in.empty() || *in.begin() == "..")
-                return refuse(told, "names the file " + printable(named) +
-                                        ", which lies outside the pack: copy it into the pack "
-                                        "(rooms/tiles/, say) and choose it there in Tiled");
-        }
-        return found;
+        return (folder / path).lexically_normal();
+    }
+
+    /// Whether the file at `path` really lies in the pack, links followed.
+    core::result<void> contained(const fs::path& path, const std::string& told) const {
+        if (!grid_.pack)
+            return {};
+        std::error_code error;
+        const auto absolute_pack = fs::absolute(*grid_.pack, error);
+        const auto pack = error ? fs::path() : fs::weakly_canonical(absolute_pack, error);
+        const auto absolute = error ? fs::path() : fs::absolute(path, error);
+        const auto real = error ? fs::path() : fs::weakly_canonical(absolute, error);
+        const auto in = real.lexically_relative(pack);
+        if (error || in.empty() || *in.begin() == "..")
+            return refuse(told,
+                          "lies outside the pack, or is a link to a file outside it: copy the "
+                          "file itself into the pack (rooms/tiles/, say) and choose it there "
+                          "in Tiled");
+        return {};
     }
 
     /// A tileset's picture, read once and brought onto the palette.
@@ -475,11 +546,13 @@ private:
     core::result<const sheet*> load(const fs::path& path, const std::string& told) {
         if (const auto there = sheets_.find(path); there != sheets_.end())
             return there->second.get();
+        if (auto ok = contained(path, told); !ok)
+            return std::unexpected(ok.error());
         if (sheets_.size() >= tile_ceilings::pictures)
             return refuse(told, "is one more than the " + std::to_string(tile_ceilings::pictures) +
                                     " pictures the tilesets of a map may have together (a "
                                     "technical ceiling of the import)");
-        if (path.extension() != ".png")
+        if (!has_ending(path, ".png"))
             return refuse(told, "is not a PNG file: save it as one, and choose that in Tiled");
         const auto text = read_bounded(path, 64u << 20, told);
         if (!text)
@@ -566,65 +639,115 @@ private:
         return {};
     }
 
-    /// The tileset the map lists at `index`, read as it is first drawn from.
-    core::result<const tileset*> set(std::size_t index) {
-        if (const auto there = read_.find(index); there != read_.end())
-            return &there->second;
-        const json* from = &(*list_)[index];
-        std::string told = "tileset [" + std::to_string(index) + "]";
-        fs::path folder = grid_.folder;
-        json file;
-        if (const auto source = from->find("source"); source != from->end()) {
-            if (!source->is_string())
-                return refuse(told, "its 'source' is not the name of a file");
-            const auto named = source->get<std::string>();
-            const auto path = locate(named, folder, told);
-            if (!path)
-                return std::unexpected(path.error());
-            told = "tileset " + printable(named);
-            const bool xml = path->extension() == ".tsx";
-            if (!xml && path->extension() != ".tsj")
-                return refuse(told, "is no tileset file the import reads: a tileset is a .tsx or a "
-                                    ".tsj file, as Tiled saves it");
-            const auto text = read_bounded(*path, tile_ceilings::file_bytes, told);
-            if (!text)
-                return std::unexpected(text.error());
-            if (xml) {
-                auto read = tileset_of_xml(*text);
-                if (!read)
-                    return refuse(told, read.error().message);
-                file = std::move(*read);
-            } else {
-                if (depth_of(*text, tile_ceilings::nesting) > tile_ceilings::nesting)
-                    return refuse(told, "its objects and lists go more than " +
-                                            std::to_string(tile_ceilings::nesting) +
-                                            " deep inside each other (a technical ceiling of the "
-                                            "import)");
-                file = json::parse(*text, nullptr, false);
-                if (file.is_discarded())
-                    return refuse(told,
-                                  "is not JSON, as a .tsj file is" + core::json_fault_note(*text));
-                if (!file.is_object() || !file.contains("type") || file["type"] != "tileset")
-                    return refuse(told, "is not a tileset of Tiled's (its 'type' is not "
-                                        "\"tileset\")");
-            }
-            take_file(*path);
-            from = &file;
-            folder = path->parent_path();
-        } else if (const auto name = from->find("name");
-                   name != from->end() && name->is_string() && !name->get<std::string>().empty()) {
-            told = "tileset '" + printable(name->get<std::string>()) + "'";
+    /// The data of the tileset the map lists at `index`; a file is read once, however often the map
+    /// names it.
+    core::result<const tileset_data*> read(std::size_t index) {
+        const json& entry = (*list_)[index];
+        const std::string where = "tileset [" + std::to_string(index) + "]";
+        auto made = std::make_unique<tileset_data>();
+        made->folder = grid_.folder;
+        const auto source = entry.find("source");
+        if (source == entry.end()) {
+            if (const auto there = own_.find(index); there != own_.end())
+                return there->second.get();
+            const auto name = entry.find("name");
+            const bool has_name =
+                name != entry.end() && name->is_string() && !name->get<std::string>().empty();
+            made->told = has_name ? "tileset '" + printable(name->get<std::string>()) + "'" : where;
+            made->in = &entry;
+            if (auto ok = count_tiles(*made); !ok)
+                return std::unexpected(ok.error());
+            return own_.emplace(index, std::move(made)).first->second.get();
         }
-        auto made = describe(*from, folder, told);
-        if (!made)
-            return std::unexpected(made.error());
-        return &read_.emplace(index, std::move(*made)).first->second;
+        if (!source->is_string())
+            return refuse(where, "its 'source' is not the name of a file");
+        const auto named = source->get<std::string>();
+        const auto path = locate(named, grid_.folder, where);
+        if (!path)
+            return std::unexpected(path.error());
+        if (const auto there = files_.find(*path); there != files_.end())
+            return there->second.get();
+        made->told = "tileset " + printable(named);
+        const std::string& told = made->told;
+        if (auto ok = contained(*path, told); !ok)
+            return std::unexpected(ok.error());
+        const bool xml = has_ending(*path, ".tsx");
+        if (!xml && !has_ending(*path, ".tsj"))
+            return refuse(told, "is no tileset file the import reads: a tileset is a .tsx or a "
+                                ".tsj file, as Tiled saves it");
+        const auto text = read_bounded(*path, tile_ceilings::file_bytes, told);
+        if (!text)
+            return std::unexpected(text.error());
+        file_bytes_ += text->size();
+        if (file_bytes_ > tile_ceilings::all_file_bytes)
+            return refuse(told, "brings the tileset files of the map to more than " +
+                                    std::to_string(tile_ceilings::all_file_bytes >> 20) +
+                                    " MiB together (a technical ceiling of the import)");
+        json& file = made->file;
+        if (xml) {
+            auto parts = tileset_of_xml(*text);
+            if (!parts)
+                return refuse(told, parts.error().message);
+            file = std::move(*parts);
+        } else {
+            if (depth_of(*text, tile_ceilings::nesting) > tile_ceilings::nesting)
+                return refuse(told, "its objects and lists go more than " +
+                                        std::to_string(tile_ceilings::nesting) +
+                                        " deep inside each other (a technical ceiling of the "
+                                        "import)");
+            file = json::parse(*text, nullptr, false);
+            if (file.is_discarded())
+                return refuse(told,
+                              "is not JSON, as a .tsj file is" + core::json_fault_note(*text));
+            if (!file.is_object() || !file.contains("type") || file["type"] != "tileset")
+                return refuse(told, "is not a tileset of Tiled's (its 'type' is not "
+                                    "\"tileset\")");
+        }
+        made->in = &file;
+        made->folder = path->parent_path();
+        made->path = *path;
+        if (auto ok = count_tiles(*made); !ok)
+            return std::unexpected(ok.error());
+        return files_.emplace(*path, std::move(made)).first->second.get();
+    }
+
+    /// Holds the tiles the tilesets list one by one to their ceiling.
+    core::result<void> count_tiles(const tileset_data& data) {
+        if (const auto tiles = data.in->find("tiles"); tiles != data.in->end() && tiles->is_array())
+            listed_ += tiles->size();
+        if (listed_ > tile_ceilings::tiles)
+            return refuse(data.told, "brings the tiles that the map's tilesets list one by one to "
+                                     "more than " +
+                                         std::to_string(tile_ceilings::tiles) +
+                                         " (a technical ceiling of the import)");
+        return {};
+    }
+
+    /// The tileset the map lists at `index`, read as it is first drawn from.
+    core::result<tileset*> set(std::size_t index) {
+        if (const auto there = by_index_.find(index); there != by_index_.end())
+            return there->second;
+        const auto data = read(index);
+        if (!data)
+            return std::unexpected(data.error());
+        auto there = read_.find(*data);
+        if (there == read_.end()) {
+            if ((*data)->path)
+                take_file(*(*data)->path);
+            auto made = describe(*(*data)->in, (*data)->folder, (*data)->told);
+            if (!made)
+                return std::unexpected(made.error());
+            there = read_.emplace(*data, std::move(*made)).first;
+        }
+        by_index_.emplace(index, &there->second);
+        return &there->second;
     }
 
     core::result<tileset> describe(const json& in, const fs::path& folder,
                                    const std::string& told) {
         tileset out;
         out.told = told;
+        out.folder = folder;
         const auto within = [&](const json& of, const char* key, long long otherwise, long long low,
                                 long long high, int& into) -> core::result<void> {
             const auto v = whole_number(of, key, otherwise);
@@ -647,21 +770,9 @@ private:
                  {std::pair{"x", &out.move_x}, std::pair{"y", &out.move_y}})
                 if (auto ok = within(*move, key, 0, -side, side, *into); !ok)
                     return std::unexpected(ok.error());
-        if (const auto size = in.find("tilerendersize");
-            size != in.end() && *size == "grid" &&
-            (out.tile_width != grid_.tile_width || out.tile_height != grid_.tile_height))
-            return refuse(told,
-                          "has its Tile Render Size set to Map Grid Size, which makes its "
-                          "tiles larger or smaller, and the import draws each tile at its own "
-                          "size: set it to Tile Size in Tiled");
-        const auto clear_colour = [&](const json& of) -> core::result<void> {
-            if (!of.contains("transparentcolor"))
-                return {};
-            return refuse(told, "makes one colour of its picture clear (Tiled's 'Use transparent "
-                                "color'), which the import does not do: untick it in Tiled, and "
-                                "make those pixels clear in the picture itself");
-        };
-        if (auto ok = clear_colour(in); !ok)
+        if (const auto size = in.find("tilerendersize"); size != in.end())
+            out.fit_to_grid = *size == "grid";
+        if (auto ok = clear_colour(in, told); !ok)
             return std::unexpected(ok.error());
         if (const auto image = in.find("image"); image != in.end()) {
             if (!image->is_string())
@@ -698,28 +809,47 @@ private:
             const auto id = whole_number(one, "id", -1);
             if (!id || *id < 0 || !one.at("image").is_string())
                 return refuse(told, "has a tile without a number ('id') or the name of a picture");
-            const std::string tile = told + ", tile " + std::to_string(*id);
-            if (auto ok = clear_colour(one); !ok)
-                return std::unexpected(ok.error());
-            const auto from = picture(one.at("image").get<std::string>(), folder, tile);
-            if (!from)
-                return std::unexpected(from.error());
-            cut c{*from, 0, 0, 0, 0};
-            const auto x = whole_number(one, "x", 0), y = whole_number(one, "y", 0),
-                       w = whole_number(one, "width", c.from->width),
-                       h = whole_number(one, "height", c.from->height);
-            if (!x || !y || !w || !h || *x < 0 || *y < 0 || *w < 1 || *h < 1 ||
-                *w > c.from->width || *h > c.from->height || *x > c.from->width - *w ||
-                *y > c.from->height - *h)
-                return refuse(tile, "is a part of its picture that does not lie inside it");
-            c.x = static_cast<int>(*x), c.y = static_cast<int>(*y);
-            c.w = static_cast<int>(*w), c.h = static_cast<int>(*h);
-            if (!out.tiles.emplace(static_cast<std::uint32_t>(*id), c).second)
-                return refuse(tile, "is there twice");
+            if (!out.listed.emplace(static_cast<std::uint32_t>(*id), &one).second)
+                return refuse(told + ", tile " + std::to_string(*id), "is there twice");
         }
-        if (out.tiles.empty())
+        if (out.listed.empty())
             return refuse(told, "has no picture");
         return out;
+    }
+
+    static core::result<void> clear_colour(const json& of, const std::string& told) {
+        if (!of.contains("transparentcolor"))
+            return {};
+        return refuse(told, "makes one colour of its picture clear (Tiled's 'Use transparent "
+                            "color'), which the import does not do: untick it in Tiled, and "
+                            "make those pixels clear in the picture itself");
+    }
+
+    /// The tile `id` of a collection, its picture read as it is first drawn; none where it has no
+    /// such tile.
+    core::result<const cut*> collected(tileset& of, std::uint32_t id) {
+        if (const auto there = of.tiles.find(id); there != of.tiles.end())
+            return &there->second;
+        const auto listed = of.listed.find(id);
+        if (listed == of.listed.end())
+            return nullptr;
+        const json& one = *listed->second;
+        const std::string tile = of.told + ", tile " + std::to_string(id);
+        if (auto ok = clear_colour(one, tile); !ok)
+            return std::unexpected(ok.error());
+        const auto from = picture(one.at("image").get<std::string>(), of.folder, tile);
+        if (!from)
+            return std::unexpected(from.error());
+        cut c{*from, 0, 0, 0, 0};
+        const auto x = whole_number(one, "x", 0), y = whole_number(one, "y", 0),
+                   w = whole_number(one, "width", c.from->width),
+                   h = whole_number(one, "height", c.from->height);
+        if (!x || !y || !w || !h || *x < 0 || *y < 0 || *w < 1 || *h < 1 || *w > c.from->width ||
+            *h > c.from->height || *x > c.from->width - *w || *y > c.from->height - *h)
+            return refuse(tile, "is a part of its picture that does not lie inside it");
+        c.x = static_cast<int>(*x), c.y = static_cast<int>(*y);
+        c.w = static_cast<int>(*w), c.h = static_cast<int>(*h);
+        return &of.tiles.emplace(id, c).first->second;
     }
 
     /// An image layer's picture, from the top left corner.
@@ -757,7 +887,7 @@ private:
                 const auto from = set(next->second);
                 if (!from)
                     return std::unexpected(from.error());
-                const auto& t = **from;
+                auto& t = **from;
                 const auto id = number - next->first;
                 cut c;
                 if (t.whole) {
@@ -774,12 +904,19 @@ private:
                              static_cast<int>(id / column_count) * (t.tile_height + t.spacing),
                          t.tile_width, t.tile_height};
                 } else {
-                    const auto one = t.tiles.find(id);
-                    if (one == t.tiles.end())
+                    const auto one = collected(t, id);
+                    if (!one)
+                        return std::unexpected(one.error());
+                    if (!*one)
                         return refuse(where(), "is tile " + std::to_string(id) + " of the " +
                                                    t.told + ", which has no such tile");
-                    c = one->second;
+                    c = **one;
                 }
+                if (t.fit_to_grid && (c.w != grid_.tile_width || c.h != grid_.tile_height))
+                    return refuse(t.told,
+                                  "has its Tile Render Size set to Map Grid Size, which makes its "
+                                  "tiles larger or smaller, and the import draws each tile at its "
+                                  "own size: set it to Tile Size in Tiled");
                 if ((cell & flipped_corner) && c.w != c.h)
                     return refuse(where(), "is turned, and is " + std::to_string(c.w) + " by " +
                                                std::to_string(c.h) +
@@ -833,7 +970,12 @@ private:
     const json* list_ = nullptr;
     std::optional<content::palette> palette_;
     std::map<std::uint32_t, std::size_t> first_; ///< each tileset by its first tile's number
-    std::map<std::size_t, tileset> read_;
+    std::map<std::size_t, std::unique_ptr<tileset_data>> own_; ///< those kept in the map
+    std::map<fs::path, std::unique_ptr<tileset_data>> files_;
+    std::map<const tileset_data*, tileset> read_;
+    std::map<std::size_t, tileset*> by_index_;
+    std::size_t listed_ = 0;
+    std::uint64_t file_bytes_ = 0;
     std::map<fs::path, std::unique_ptr<sheet>> sheets_;
     std::unordered_map<std::uint32_t, std::uint8_t> nearest_;
     std::uint64_t sheet_pixels_ = 0, drawn_ = 0;
@@ -844,6 +986,20 @@ private:
 
 core::result<json> tileset_of_xml(std::string_view text) {
     return xml_reader(text).run();
+}
+
+std::vector<fs::path> tileset_files(std::string_view map, const fs::path& folder,
+                                    const fs::path& pack) {
+    if (map.size() > tile_ceilings::file_bytes ||
+        depth_of(map, tile_ceilings::nesting) > tile_ceilings::nesting)
+        return {};
+    const auto read = json::parse(map.begin(), map.end(), nullptr, false);
+    if (!read.is_object() || !read.contains("tilesets"))
+        return {};
+    tile_grid grid;
+    grid.folder = folder;
+    grid.pack = pack;
+    return drawer(read.at("tilesets"), grid).named();
 }
 
 core::result<drawn_tiles> draw_tiles(const json& tilesets, const std::vector<drawn_layer>& layers,

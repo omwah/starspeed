@@ -13,6 +13,7 @@
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "pack/tiled_tiles.h"
+#include "pack/written_together.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
 
@@ -598,7 +599,7 @@ private:
                 image_layer_ = where;
                 image_shown_ = shown_in_tiled(layer);
                 image_faded_ = faded(layer);
-                drawn_.push_back({where, {}, fs::path(image_)});
+                drawn_.push_back({where, {}, path_of_utf8(image_)});
                 continue;
             }
             if (type != "objectgroup")
@@ -690,7 +691,11 @@ private:
             return fail(where, "has more than " + std::to_string(tile_ceilings::cells) +
                                    " cells (a technical ceiling of the import): make the map of "
                                    "larger tiles");
-        if (std::ranges::all_of(*data, [](const json& t) { return t == 0; }))
+        if (std::ranges::all_of(*data, [](const json& t) {
+                // (A cell of no tile is 0, whatever marks of a flip Tiled left on it.)
+                return t == 0 || (t.is_number_unsigned() && t.get<std::uint64_t>() <= 0xFFFFFFFFu &&
+                                  (t.get<std::uint64_t>() & 0x0FFFFFFFu) == 0);
+            }))
             return {};
         if (!shown_in_tiled(layer)) {
             notes_.push_back("note: " + where +
@@ -1231,7 +1236,7 @@ private:
         doc["format"] = format;
 
         tiled_room out;
-        out.name = context_.file.stem().string();
+        out.name = utf8_of_path(context_.file.stem());
         out.text = set_text(doc);
         out.notes = std::move(notes_);
         out.kept = std::move(kept);
@@ -1277,7 +1282,7 @@ private:
     /// backdrop, and gives its name: the map's own, or the one its property `backdrop` gives.
     core::result<std::string> draw_backdrop(const property* named) {
         const std::string name =
-            named ? named->value.get<std::string>() : context_.file.stem().string();
+            named ? named->value.get<std::string>() : utf8_of_path(context_.file.stem());
         if (!picture_name(name))
             return fail("(map)",
                         "its property 'backdrop', '" + printable(name) +
@@ -1323,7 +1328,7 @@ private:
     /// The backdrop's name, from the image layer's picture: a PNG of a folder `pictures` (the
     /// pack's, where the map is in a pack), a palette picture on the game's palette.
     core::result<std::string> judge_backdrop() {
-        const fs::path image = fs::path(image_);
+        const fs::path image = path_of_utf8(image_);
         const fs::path found =
             (image.is_absolute() ? image : context_.file.parent_path() / image).lexically_normal();
         const std::string told = image_layer_ + ": its picture " + image_;
@@ -1337,7 +1342,7 @@ private:
             if (fs::absolute(found).lexically_normal().parent_path() != pictures)
                 return fail(told, "is not in the pack's folder pictures/");
         }
-        const std::string name = found.stem().string();
+        const std::string name = utf8_of_path(found.stem());
         if (!picture_name(name))
             return fail(told, "has a name the game does not take (letters, digits, '.', '-' and "
                               "'_', at most 64)");
@@ -1408,15 +1413,19 @@ std::optional<fs::path> pack_of(const fs::path& file) {
 std::string shown(const fs::path& path, const std::optional<fs::path>& pack) {
     if (pack) {
         const auto in = fs::absolute(path).lexically_normal().lexically_relative(*pack);
-        if (!in.empty() && !in.generic_string().starts_with(".."))
-            return in.generic_string();
+        if (!in.empty() && !utf8_of_path(in).starts_with(".."))
+            return utf8_of_path(in);
     }
-    return path.generic_string();
+    return utf8_of_path(path);
 }
 
 /// What a picture the import draws says of itself (a PNG `tEXt` chunk of the keyword `Source`),
-/// before the SHA-256 of its pixels: so that the import draws again over its own picture alone.
-constexpr std::string_view drawn_mark = "starspeed-pack room import, pixels ";
+/// with the SHA-256 of its pixels: so that the import draws again over its own picture alone.
+/// The mark names the map too, so that two maps do not draw over each other's.
+std::string drawn_mark(const std::string& map, const std::string& pixels) {
+    return std::string("Source") + '\0' + "starspeed-pack room import " + map + ", pixels " +
+           pixels;
+}
 
 std::string pixels_sha256(const content::image& image) {
     std::vector<std::uint8_t> all(image.pixels);
@@ -1430,12 +1439,11 @@ std::string pixels_sha256(const content::image& image) {
 }
 
 /// The PNG of a backdrop drawn from tiles, with its mark.
-core::result<std::string> drawn_png(const content::image& image) {
+core::result<std::string> drawn_png(const content::image& image, const std::string& map) {
     const auto made = formats::encode_png(image);
     if (!made)
         return std::unexpected(made.error());
-    const std::string text =
-        std::string("Source") + '\0' + std::string(drawn_mark) + pixels_sha256(image);
+    const std::string text = drawn_mark(map, pixels_sha256(image));
     const auto big = [](std::uint32_t v) {
         std::string out;
         for (int shift = 24; shift >= 0; shift -= 8)
@@ -1452,78 +1460,31 @@ core::result<std::string> drawn_png(const content::image& image) {
     return out;
 }
 
-/// Whether the picture whose file is `bytes` is as the import drew it, or has the pixels of `now`:
-/// one that is neither was drawn or changed by a person.
-bool drawn_by_import(const std::string& bytes, const content::image& now) {
+/// Whose the picture is whose file is `bytes`.
+struct picture_owner {
+    bool free = false; ///< as the import drew it from `map`, or a drawing of the very same pixels
+    std::string map;   ///< the other map the import drew it from, if so
+};
+
+picture_owner owner_of_picture(const std::string& bytes, const content::image& now,
+                               const std::string& map) {
     const auto there = formats::decode_png(std::span<const std::uint8_t>(
         reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
     if (!there)
-        return false;
+        return {};
     const auto sum = pixels_sha256(*there);
-    return bytes.find(std::string(drawn_mark) + sum) != std::string::npos ||
-           sum == pixels_sha256(now);
+    if (bytes.find(drawn_mark(map, sum)) != std::string::npos)
+        return {true, {}};
+    // (Another map's: its name stands between the two halves of the mark.)
+    const auto whole = drawn_mark("|", sum);
+    const auto half = whole.find('|');
+    if (const auto end = bytes.find(whole.substr(half + 1)); end != std::string::npos) {
+        const auto start = bytes.rfind(whole.substr(0, half), end);
+        if (start != std::string::npos && end - start - half <= 24)
+            return {false, bytes.substr(start + half, end - start - half)};
+    }
+    return {sum == pixels_sha256(now), {}};
 }
-
-/// Files written together: each into a file of its own beside its place, then all put in their
-/// places. Where one cannot be, those there before are put back.
-class written_together {
-public:
-    explicit written_together(std::string ending) : ending_(std::move(ending)) {}
-    written_together(const written_together&) = delete;
-    written_together& operator=(const written_together&) = delete;
-    ~written_together() {
-        std::error_code ignored;
-        for (const auto& f : files_)
-            fs::remove(f.fresh, ignored), fs::remove(f.old, ignored);
-    }
-
-    core::result<void> add(const fs::path& place, const std::string& bytes) {
-        std::error_code error;
-        fs::create_directories(place.parent_path(), error);
-        const auto beside = [&](const std::string& what) {
-            return place.parent_path() / ("." + place.filename().string() + what);
-        };
-        files_.push_back({place, beside(ending_), beside(ending_ + ".old")});
-        std::ofstream out(files_.back().fresh, std::ios::binary | std::ios::trunc);
-        if (out)
-            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        out.close();
-        if (!out)
-            return core::fail(core::errc::io,
-                              place.generic_string() + ": cannot be written (nothing is written)");
-        return {};
-    }
-
-    core::result<void> put() {
-        for (std::size_t i = 0; i < files_.size(); ++i) {
-            const auto& f = files_[i];
-            std::error_code error, ignored;
-            // (The last needs no copy of the file there before: nothing can fail after it.)
-            if (i + 1 < files_.size() && fs::exists(f.place, ignored))
-                fs::copy_file(f.place, f.old, fs::copy_options::overwrite_existing, error);
-            if (!error)
-                fs::rename(f.fresh, f.place, error);
-            if (!error)
-                continue;
-            for (std::size_t k = 0; k < i; ++k) {
-                if (fs::exists(files_[k].old, ignored))
-                    fs::rename(files_[k].old, files_[k].place, ignored);
-                else
-                    fs::remove(files_[k].place, ignored);
-            }
-            return core::fail(core::errc::io, f.place.generic_string() + ": cannot be written (" +
-                                                  error.message() + "; nothing is written)");
-        }
-        return {};
-    }
-
-private:
-    struct file {
-        fs::path place, fresh, old;
-    };
-    std::string ending_;
-    std::vector<file> files_;
-};
 
 } // namespace
 
@@ -1536,26 +1497,32 @@ core::result<tiled_room> room_from_tiled(std::string_view text, const tiled_cont
         return core::fail(core::errc::invalid, context.shown +
                                                    ": cannot be read as a map of Tiled's (" +
                                                    e.what() + ")");
+    } catch (const std::system_error& e) {
+        // (A file's name or place the system cannot give.)
+        return core::fail(core::errc::invalid,
+                          context.shown + ": a file it names cannot be reached (" + e.what() + ")");
     } catch (const std::bad_alloc&) {
         return core::fail(core::errc::invalid, context.shown + ": ran out of memory reading it");
     }
 }
 
-core::result<std::string> import_room(const fs::path& tiled, const room_import_options& options) {
+namespace {
+
+core::result<std::string> import_map(const fs::path& tiled, const room_import_options& options) {
     if (tiled.extension() == ".tmx")
         return core::fail(core::errc::invalid,
-                          tiled.generic_string() +
+                          utf8_of_path(tiled) +
                               ": is a map in Tiled's XML form, which the import does not read: "
                               "export it as JSON (File > Export As, a .tmj file)");
     if (tiled.extension() != ".tmj" && tiled.extension() != ".json")
         return core::fail(core::errc::invalid,
-                          tiled.generic_string() +
+                          utf8_of_path(tiled) +
                               ": is not a Tiled map exported as JSON (a .tmj or .json file)");
     tiled_context context;
     context.file = tiled;
     context.pack = pack_of(tiled);
     context.shown = shown(tiled, context.pack);
-    const std::string name = tiled.stem().string();
+    const std::string name = utf8_of_path(tiled.stem());
     if (!rm::room_name(name))
         return core::fail(core::errc::invalid,
                           context.shown + ": its name is the room's set file's, and '" + name +
@@ -1568,7 +1535,7 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
         fs::exists(set_path, error) && fs::equivalent(set_path, tiled, error))
         return core::fail(core::errc::invalid,
                           context.shown + ": the set file would be written over the map (" +
-                              set_path.generic_string() +
+                              utf8_of_path(set_path) +
                               " is the map): name the map .tmj, or give --out");
 
     // The palette the backdrop is held to: the one asked for, else the pack's, else none.
@@ -1577,7 +1544,7 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
         if (!pal)
             return std::unexpected(pal.error());
         context.palette = *pal;
-        context.palette_from = "that of " + options.palette.generic_string();
+        context.palette_from = "that of " + utf8_of_path(options.palette);
     } else if (context.pack) {
         vfs::vfs files;
         if (auto source = vfs::directory_source::open(*context.pack))
@@ -1653,7 +1620,17 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
                                       room->drawn_name + "_drawn; nothing is written");
         if (std::error_code error; !taken && fs::exists(picture_path, error)) {
             const auto there = read_bounded(picture_path, 64u << 20, told);
-            if (!there || !drawn_by_import(*there, *room->drawn))
+            const auto owner =
+                there ? owner_of_picture(*there, *room->drawn, name) : picture_owner();
+            if (!owner.map.empty())
+                return core::fail(core::errc::invalid,
+                                  context.shown + ": its tiles would be drawn into " + told +
+                                      ", which the import drew from another map, " +
+                                      printable(owner.map) +
+                                      ".tmj: give one of the two maps the property backdrop with "
+                                      "another name, as " +
+                                      name + "_drawn; nothing is written");
+            if (!owner.free)
                 return core::fail(core::errc::invalid,
                                   context.shown + ": its tiles would be drawn into " + told +
                                       ", and the picture there is not one the import drew, or was "
@@ -1663,7 +1640,7 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
         }
         if (taken)
             picture_path += ".new";
-        auto made = drawn_png(*room->drawn);
+        auto made = drawn_png(*room->drawn, name);
         if (!made)
             return std::unexpected(made.error());
         picture = std::move(*made);
@@ -1672,7 +1649,7 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
     // (Written whole or not at all: each into a file of its own beside its place, then put in its
     // place; the files there before stay as they were where that fails.)
     {
-        written_together files(".importing");
+        written_together files;
         if (room->drawn)
             if (auto ok = files.add(picture_path, picture); !ok)
                 return std::unexpected(ok.error());
@@ -1735,9 +1712,9 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
         const std::vector<std::uint8_t> bytes(room->text.begin(), room->text.end());
         const std::string command =
             "starspeed-pack room import " + context.shown +
-            (options.out.empty() ? std::string() : " --out " + options.out.generic_string()) +
+            (options.out.empty() ? std::string() : " --out " + utf8_of_path(options.out)) +
             (options.palette.empty() ? std::string()
-                                     : " --palette " + options.palette.generic_string());
+                                     : " --palette " + utf8_of_path(options.palette));
         const auto entry = [&](const std::string& path, const std::string& inputs,
                                const std::vector<std::uint8_t>& of) {
             return "\n[[file]]\npath = " + toml_string(path) +
@@ -1755,6 +1732,19 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
         }
     }
     return out;
+}
+
+} // namespace
+
+core::result<std::string> import_room(const fs::path& tiled, const room_import_options& options) {
+    try {
+        return import_map(tiled, options);
+    } catch (const std::system_error& e) {
+        return core::fail(core::errc::io, utf8_of_path(tiled) +
+                                              ": cannot be imported, as a file or folder of it "
+                                              "cannot be reached (" +
+                                              e.what() + ")");
+    }
 }
 
 } // namespace starspeed::tools::pack

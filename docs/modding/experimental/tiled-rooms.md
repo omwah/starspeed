@@ -48,7 +48,8 @@ map's property `backdrop` gives. So a room can be painted tile by tile in Tiled,
 
 - **Tilesets**: any number, each in the map or in a file of its own, a `.tsj` or a `.tsx` (the XML that Tiled saves by
   default). A tileset is one picture cut into tiles, with Tiled's Margin and Spacing, or a collection of single
-  pictures. A tileset no tile is taken from is not read. Pictures are PNG files.
+  pictures. A tileset no tile is taken from is not read, nor is a picture of a collection that no cell shows. Pictures are
+  PNG files.
 - **Where they lie**: in the pack, best in `rooms/tiles/`, and the map names them by a path from its own folder. A file
   outside the pack, or one named by its whole path (`/home/...`), is refused, as nobody else has it there.
 - **Colours**: a tileset's picture may be full colour, as most art comes. A palette picture on the game's palette is
@@ -62,11 +63,12 @@ map's property `backdrop` gives. So a room can be painted tile by tile in Tiled,
 - **A hidden layer** is not drawn, and the import says so: a sketch may be kept in one. A layer with no tiles is left
   alone.
 - **A place with no tile** is clear, and shows the room's `colour`.
-- **Refused**, naming the layer and what to change in Tiled: tiles stored as base64 (set the map's Tile Layer Format to
+- **Refused**, naming the layer or tileset and what to change in Tiled: tiles stored as base64 (set the map's Tile Layer Format to
   CSV), a tile layer's opacity, tint or blend mode (a palette picture cannot mix colours), Tile Render Size set to Map
   Grid Size where that would change a tile's size, a tileset's transparent colour, and a picture that is not a PNG.
 
-**The picture is the import's own.** It carries a mark that says so. Importing again draws over it; a picture of that name
+**The picture is the import's own.** It carries a mark that says so, with the map's name: two maps cannot be drawn into
+one picture, and the second is refused. Importing again draws over it; a picture of that name
 that a person drew, or changed since, is never written over: the import stops, says so and writes nothing. To paint over
 a picture of your own, put it in an image layer under the tiles and give the map the property `backdrop` with another
 name.
@@ -199,7 +201,7 @@ imports to (the map was changed and not imported again, or the set file was chan
 rooms/store_room.tmj imports to (they differ at /walk_behinds/0/baseline)`), where the map cannot be imported, of
 a map with no set file beside it, and where the backdrop is no longer what the map's tiles are drawn as (`is not what the
 tiles of rooms/shop.tmj are drawn as (they differ first at 120, 48)`). A map is the author's own file, which no run of the game reads (`check --unused`
-leaves it out, and the tilesets and pictures of `rooms/` with it).
+leaves it out, and with it the tileset files and pictures that the maps' tilesets name).
 
 ## The preview
 
@@ -275,6 +277,8 @@ most 256 corners, places within 65536 units either way.
 | cells of a tile layer | 1048576 |
 | tilesets of a map | 256 |
 | a tileset file's size, and its parts inside each other | 16 MiB, 64 deep |
+| the tileset files of a map, together | 64 MiB |
+| the tiles a map's tilesets list one by one, together | 65536 |
 | a tile's width and height, a tileset's margin and spacing | 4096 pixels each |
 | the pictures of a map's tilesets | 4096 of them, 16777216 pixels together, 64 MiB each file |
 | pixels drawn for a map's layers, all together | 268435456 |

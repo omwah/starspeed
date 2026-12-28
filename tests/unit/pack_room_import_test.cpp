@@ -6,6 +6,7 @@
 #include "games/wide/room/room_set.h"
 #include "pack/pack_tool.h"
 #include "pack/tiled_tiles.h"
+#include "pack/written_together.h"
 #include "pack_picture_files.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
@@ -22,6 +23,7 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -1370,8 +1372,7 @@ fs::path tiles_pack(const std::string& name, int columns = 4) {
     fs::remove_all(pack);
     const auto pal = spread_palette();
     write_palette_picture(pack / "pictures/title.png", 16, 16, pal, [](int, int) { return 3; });
-    write_text(pack / "game.toml",
-               "id = \"x\"\nname = \"X\"\napi = 1\nformat = 6\n");
+    write_text(pack / "game.toml", "id = \"x\"\nname = \"X\"\napi = 1\nformat = 6\n");
     write_text(pack / "menus.json", R"({"first": "m", "pages": {"m": {"background": "title"}}})");
     write_palette_picture(pack / "rooms/tiles/a.png", columns * 8, 16, pal, [&](int x, int y) {
         return x % 8 == 0 && y % 8 == 0 ? 1 : 10 + x / 8 + y / 8 * columns;
@@ -1785,4 +1786,268 @@ TEST(room_import_tiles,
     EXPECT_TRUE(fs::exists(pack / "made/shop.json"));
     for (const auto& entry : fs::directory_iterator(pack / "made"))
         EXPECT_FALSE(entry.path().filename().string().starts_with(".")) << entry.path();
+}
+
+TEST(room_import_tiles, files_planted_beside_the_ones_written_are_not_followed) {
+    const auto pack = tiles_pack("tiles_planted");
+    const auto map = small_map(json::array({tiles_of("g", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}));
+    const auto file = (pack / "rooms/shop.tmj").string();
+    write_text(file, map.dump());
+    const auto outside = temp_root() / "tiles_planted_outside.txt";
+    write_text(outside, "mine");
+    ASSERT_EQ(run_tool({"room", "import", file}), 0);
+    std::error_code error;
+    for (const char* name : {"rooms/.shop.json.importing", "rooms/.shop.json.importing.old",
+                             "pictures/.shop.png.importing", "pictures/.shop.png.importing.old"}) {
+        fs::create_symlink(outside, pack / name, error);
+        if (error)
+            GTEST_SKIP() << "no links can be made here";
+    }
+    std::string err;
+    ASSERT_EQ(run_tool({"room", "import", file}, nullptr, &err), 0) << err;
+    EXPECT_EQ(text_of(outside), "mine");
+    // (Nothing of the import's own is left beside them.)
+    int hidden = 0;
+    for (const char* folder : {"rooms", "pictures"})
+        for (const auto& entry : fs::directory_iterator(pack / folder))
+            hidden += entry.path().filename().string().starts_with(".") ? 1 : 0;
+    EXPECT_EQ(hidden, 4);
+}
+
+TEST(room_import_tiles, files_written_together_are_put_back_and_a_copy_that_cannot_be_is_kept) {
+    const fs::path dir = temp_root() / "written_together";
+    fs::remove_all(dir);
+    const auto left = [&] {
+        int n = 0;
+        for (const auto& entry : fs::directory_iterator(dir))
+            n += entry.path().filename().string().starts_with(".") ? 1 : 0;
+        return n;
+    };
+    // (The moves fail from the one numbered here on, or that one alone.)
+    int moves = 0, from = 0, until = 0;
+    const auto move = [&](const fs::path& a, const fs::path& b, std::error_code& error) {
+        ++moves;
+        if (moves >= from && moves <= until)
+            error = std::make_error_code(std::errc::permission_denied);
+        else
+            fs::rename(a, b, error);
+    };
+    const auto write = [&] {
+        moves = 0;
+        written_together files(move);
+        EXPECT_TRUE(files.add(dir / "a", "new a"));
+        EXPECT_TRUE(files.add(dir / "b", "new b"));
+        return files.put();
+    };
+    write_text(dir / "a", "old a");
+    write_text(dir / "b", "old b");
+    from = until = 2;
+    auto done = write();
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().message.find("nothing is written"), std::string::npos);
+    EXPECT_EQ(text_of(dir / "a"), "old a");
+    EXPECT_EQ(text_of(dir / "b"), "old b");
+    EXPECT_EQ(left(), 0);
+    until = 3;
+    done = write();
+    ASSERT_FALSE(done);
+    EXPECT_EQ(done.error().message.find("nothing is written"), std::string::npos);
+    EXPECT_EQ(text_of(dir / "a"), "new a");
+    ASSERT_EQ(left(), 1);
+    for (const auto& entry : fs::directory_iterator(dir))
+        if (const auto name = entry.path().filename().string(); name.starts_with(".")) {
+            EXPECT_EQ(text_of(entry.path()), "old a");
+            EXPECT_NE(done.error().message.find("could not be put back: it is kept as " +
+                                                entry.path().generic_string()),
+                      std::string::npos)
+                << done.error().message;
+            fs::remove(entry.path());
+        }
+    from = until = 0;
+    EXPECT_TRUE(write());
+    EXPECT_EQ(text_of(dir / "b"), "new b");
+    EXPECT_EQ(left(), 0);
+}
+
+TEST(room_import_tiles, a_cell_of_nothing_but_marks_is_no_tile_and_the_check_goes_on) {
+    const auto pack = tiles_pack("tiles_marks");
+    const auto marks = tiles_of("g", {across, 0, down, 0, corner, 0, 0, 0, 0, 0, 0, 0x10000000u});
+    const auto made = import_in(pack, small_map(json::array({marks})));
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_FALSE(made->drawn);
+    // (Drawn with no palette known, nothing of it naming one, it is refused and not made without.)
+    tile_grid grid;
+    grid.across = 1, grid.down = 1, grid.tile_width = 8, grid.tile_height = 8;
+    grid.folder = pack / "rooms";
+    const auto none = draw_tiles(json::array(), {{"layer 'g'", {across}, {}}}, grid);
+    ASSERT_FALSE(none);
+    EXPECT_NE(none.error().message.find("no palette is known"), std::string::npos);
+    // The check of a pack with no palette behind its menus, a picture there.
+    fs::remove(pack / "menus.json");
+    write_palette_picture(pack / "pictures/shop.png", 32, 24, spread_palette(),
+                          [](int, int) { return 1; });
+    write_text(pack / "rooms/shop.json", R"({"format": 1, "space": [32, 24], "backdrop": "shop"})");
+    write_text(pack / "rooms/shop.tmj", small_map(json::array({marks})).dump());
+    EXPECT_FALSE(check_pack(pack).empty());
+}
+
+TEST(room_import_tiles, a_tileset_file_is_read_once_and_a_collection_only_where_a_tile_is_drawn) {
+    const auto pack = tiles_pack("tiles_collection");
+    write_palette_picture(pack / "rooms/tiles/lamp.png", 8, 8, spread_palette(),
+                          [](int, int) { return 44; });
+    json set = {{"type", "tileset"},
+                {"tilewidth", 8},
+                {"tileheight", 8},
+                {"tiles", json::array({{{"id", 0}, {"image", "lamp.png"}},
+                                       {{"id", 1}, {"image", "missing.png"}}})}};
+    write_text(pack / "rooms/tiles/set.tsj", set.dump());
+    const json twice = json::array({{{"firstgid", 1}, {"source", "tiles/set.tsj"}},
+                                    {{"firstgid", 3}, {"source", "tiles/set.tsj"}}});
+    const auto made = import_in(
+        pack, small_map(json::array({tiles_of("g", {1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}), twice));
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(at(*made, 0, 0), 44);
+    EXPECT_EQ(at(*made, 8, 0), 44);
+    EXPECT_EQ(made->drawn_from.size(), 2u);
+    refused_in(pack,
+               small_map(json::array({tiles_of("g", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}), twice),
+               {"tile 1, its picture missing.png: cannot be read"});
+    // (The tiles listed are held to a ceiling over all the tilesets; a file named twice counts
+    // once.)
+    json many = json::array();
+    for (int i = 0; i < 40000; ++i)
+        many.push_back({{"id", i}, {"image", "lamp.png"}});
+    set["tiles"] = many;
+    write_text(pack / "rooms/tiles/set.tsj", set.dump());
+    write_text(pack / "rooms/tiles/other.tsj", set.dump());
+    auto wide = json::array({{{"firstgid", 1}, {"source", "tiles/set.tsj"}},
+                             {{"firstgid", 50001}, {"source", "tiles/set.tsj"}}});
+    const auto both = tiles_of("g", {1, 50001, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    EXPECT_TRUE(import_in(pack, small_map(json::array({both}), wide)));
+    wide[1]["source"] = "tiles/other.tsj";
+    refused_in(pack, small_map(json::array({both}), wide), {"to more than 65536"});
+    std::string xml = "<tileset tilewidth='8' tileheight='8'>";
+    for (int i = 0; i < 70000; ++i)
+        xml += "<tile id='1'/>";
+    const auto read = tileset_of_xml(xml + "</tileset>");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("lists more than 65536 tiles"), std::string::npos);
+    // (Drawn at the size of the grid, a collection's tiles must each be of that size.)
+    set["tiles"] =
+        json::array({{{"id", 0}, {"image", "lamp.png"}}, {{"id", 1}, {"image", "a.png"}}});
+    set["tilerendersize"] = "grid";
+    write_text(pack / "rooms/tiles/set.tsj", set.dump());
+    EXPECT_TRUE(import_in(
+        pack,
+        small_map(json::array({tiles_of("g", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}), twice)));
+    refused_in(pack,
+               small_map(json::array({tiles_of("g", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}), twice),
+               {"has its Tile Render Size set to Map Grid Size"});
+}
+
+TEST(room_import_tiles, names_of_any_letters_and_endings_in_capitals_are_read) {
+    const auto pack = tiles_pack("tiles_names");
+    const std::string name = "b\xC3\xB6"
+                             "den \xE6\x9C\xA8";
+    fs::copy_file(pack / "rooms/tiles/a.png", pack / "rooms/tiles" / path_of_utf8(name + ".PNG"));
+    const auto text =
+        "<tileset tilewidth='8' tileheight='8'><image source='" + name + ".PNG'/></tileset>";
+    std::ofstream(pack / "rooms/tiles" / path_of_utf8(name + ".TSX"), std::ios::binary) << text;
+    const auto ground = tiles_of("g", {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const auto made = import_in(
+        pack, small_map(json::array({ground}),
+                        json::array({{{"firstgid", 1}, {"source", "tiles/" + name + ".TSX"}}})));
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(at(*made, 4, 4), 11);
+    ASSERT_EQ(made->drawn_from.size(), 2u);
+    EXPECT_TRUE(utf8_of_path(made->drawn_from[1]).ends_with("tiles/" + name + ".PNG"));
+#ifndef _WIN32
+    // (A place the system cannot give, as in a folder taken away, is told and does not stop the
+    // tool.)
+    const auto here = fs::current_path();
+    const auto gone = temp_root() / "tiles_gone";
+    fs::create_directories(gone);
+    fs::current_path(gone);
+    fs::remove(gone);
+    std::string err;
+    const int status = run_tool({"room", "import", "rooms/shop.tmj"}, nullptr, &err);
+    fs::current_path(here);
+    EXPECT_EQ(status, 1);
+    EXPECT_NE(err.find("cannot be reached"), std::string::npos) << err;
+#endif
+}
+
+TEST(room_import_tiles, two_maps_that_name_one_backdrop_do_not_draw_over_each_other) {
+    const auto pack = tiles_pack("tiles_two_maps");
+    const auto map =
+        small_map(json::array({tiles_of("g", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}),
+                  json::array({sheet_a}), json::array({prop("backdrop", "string", "quay")}));
+    write_text(pack / "rooms/shop.tmj", map.dump());
+    auto other = map;
+    write_text(pack / "rooms/attic.tmj", other.dump());
+    std::string err;
+    ASSERT_EQ(run_tool({"room", "import", (pack / "rooms/shop.tmj").string()}, nullptr, &err), 0)
+        << err;
+    const auto first = text_of(pack / "pictures/quay.png");
+    // (Whether what it draws is the same or not.)
+    for (const int tile : {1, 2}) {
+        other["layers"][0]["data"][0] = tile;
+        write_text(pack / "rooms/attic.tmj", other.dump());
+        EXPECT_EQ(run_tool({"room", "import", (pack / "rooms/attic.tmj").string()}, nullptr, &err),
+                  1);
+        EXPECT_NE(err.find("which the import drew from another map, shop.tmj: give one of the two"),
+                  std::string::npos)
+            << err;
+        EXPECT_FALSE(fs::exists(pack / "rooms/attic.json"));
+    }
+    EXPECT_EQ(text_of(pack / "pictures/quay.png"), first);
+    EXPECT_EQ(run_tool({"room", "import", (pack / "rooms/shop.tmj").string()}, nullptr, &err), 0)
+        << err;
+}
+
+TEST(room_import_tiles, a_picture_that_is_a_link_out_of_the_pack_is_refused) {
+    const auto pack = tiles_pack("tiles_links");
+    const auto outside = temp_root() / "tiles_links_outside.png";
+    write_palette_picture(outside, 32, 24, spread_palette(), [](int, int) { return 5; });
+    std::error_code error;
+    fs::create_symlink(outside, pack / "pictures/wall.png", error);
+    if (error)
+        GTEST_SKIP() << "no links can be made here";
+    fs::create_symlink(outside, pack / "rooms/tiles/out.png", error);
+    const auto ground = tiles_of("g", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    const json wall = {{"type", "imagelayer"}, {"name", "wall"}, {"image", "../pictures/wall.png"}};
+    refused_in(pack, small_map(json::array({wall, ground})),
+               {"layer 'wall': lies outside the pack, or is a link to a file outside it"});
+    auto sheet = sheet_a;
+    sheet["image"] = "tiles/out.png";
+    refused_in(pack, small_map(json::array({ground}), json::array({sheet})),
+               {"its picture tiles/out.png: lies outside the pack"});
+}
+
+TEST(room_import_check, a_picture_of_rooms_that_no_tileset_names_is_told_as_unused) {
+    const auto pack = tiles_pack("tiles_unused");
+    write_palette_picture(pack / "rooms/tiles/lamp.png", 8, 8, spread_palette(),
+                          [](int, int) { return 4; });
+    write_palette_picture(pack / "rooms/tiles/stray.png", 8, 8, spread_palette(),
+                          [](int, int) { return 4; });
+    write_text(pack / "rooms/tiles/stray.tsx", "<tileset/>");
+    write_text(
+        pack / "rooms/tiles/set.tsx",
+        "<tileset tilewidth='8' tileheight='8'><tile id='0'><image source='lamp.png'/></tile>"
+        "</tileset>");
+    // (No tile is drawn of the collection: it is the map's all the same.)
+    write_text(pack / "rooms/shop.tmj",
+               small_map(json::array({tiles_of("g", {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})}),
+                         json::array({sheet_a, {{"firstgid", 9}, {"source", "tiles/set.tsx"}}}))
+                   .dump());
+    write_text(temp_root() / "tiles_unused_trace.txt", "pack\tgame.toml\n");
+    check_options options;
+    options.unused = true;
+    options.traces = {temp_root() / "tiles_unused_trace.txt"};
+    std::vector<std::string> told;
+    for (const auto& p : check_pack(pack, options))
+        if (p.what.starts_with("no run read this file") && p.file.starts_with("rooms/"))
+            told.push_back(p.file);
+    std::ranges::sort(told);
+    EXPECT_EQ(told, (std::vector<std::string>{"rooms/tiles/stray.png", "rooms/tiles/stray.tsx"}));
 }

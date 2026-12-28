@@ -20,11 +20,13 @@ namespace starspeed::tools::pack {
 /// The technical ceilings of tiles, kept only so that a damaged or hostile map cannot run the
 /// import out of memory or time.
 namespace tile_ceilings {
-inline constexpr std::size_t file_bytes = 16u << 20;    ///< a tileset file's size
-inline constexpr int nesting = 64;                      ///< parts inside each other in one
-inline constexpr std::size_t tilesets = 256;            ///< tilesets of a map
-inline constexpr std::size_t cells = 1u << 20;          ///< cells of a tile layer
-inline constexpr long long tile_side = 4096;            ///< a tile's width or height, in pixels
+inline constexpr std::size_t file_bytes = 16u << 20;       ///< a tileset file's size
+inline constexpr int nesting = 64;                         ///< parts inside each other in one
+inline constexpr std::size_t tilesets = 256;               ///< tilesets of a map
+inline constexpr std::uint64_t all_file_bytes = 64u << 20; ///< the tileset files, all together
+inline constexpr std::size_t tiles = 1u << 16; ///< tiles the tilesets list one by one, all together
+inline constexpr std::size_t cells = 1u << 20; ///< cells of a tile layer
+inline constexpr long long tile_side = 4096;   ///< a tile's width or height, in pixels
 inline constexpr std::uint64_t sheet_pixels = 1u << 24; ///< the tilesets' pictures, all together
 inline constexpr std::size_t pictures = 4096;           ///< pictures of all the tilesets together
 inline constexpr std::uint64_t drawn_pixels = 1u << 28; ///< pixels drawn, all the layers' together
@@ -56,7 +58,8 @@ struct drawn_tiles {
 };
 
 /// Draws `layers` with the tilesets of the map (`tilesets`, its list as Tiled writes it). Only the
-/// tilesets that a cell names are read. An error says where in the map it is, then what is wrong.
+/// tilesets that a cell names are read, and of a collection only the pictures of such tiles. An
+/// error says where in the map it is, then what is wrong.
 core::result<drawn_tiles> draw_tiles(const nlohmann::json& tilesets,
                                      const std::vector<drawn_layer>& layers, const tile_grid& grid);
 
@@ -64,6 +67,21 @@ core::result<drawn_tiles> draw_tiles(const nlohmann::json& tilesets,
 /// (`.tsj`), with the parts of it that drawing tiles needs. It is a reader of the plain XML that
 /// Tiled writes: a text that declares a document type or entities of its own is refused.
 core::result<nlohmann::json> tileset_of_xml(std::string_view text);
+
+/// The files the tilesets of the map `map` (a Tiled map's JSON text, in `folder`) name: each
+/// tileset file and every picture of a tileset, a tile drawn from it or not. What cannot be read,
+/// or lies outside `pack`, is passed over.
+std::vector<std::filesystem::path> tileset_files(std::string_view map,
+                                                 const std::filesystem::path& folder,
+                                                 const std::filesystem::path& pack);
+
+/// A path from UTF-8 text, and a path as UTF-8 text with `/`: a path's own `string()` is of the
+/// system's code page on Windows, and throws for a name that page has not.
+std::filesystem::path path_of_utf8(std::string_view text);
+std::string utf8_of_path(const std::filesystem::path& path);
+
+/// Whether the last part of `path` ends in `ending` (`.png`), its letters large or small.
+bool has_ending(const std::filesystem::path& path, std::string_view ending);
 
 /// How deep the objects and lists of a JSON text go (its strings left out), counted without reading
 /// it as JSON; it stops counting past `most`.

@@ -70,6 +70,7 @@
 #include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
 #include "pack/pack_tool.h"
+#include "pack/tiled_tiles.h"
 #include "pack/palettes.h"
 #include "render/pattern.h"
 #include "render/raster.h"
@@ -4661,7 +4662,7 @@ private:
             how = "it is " + std::to_string(there->width) + " by " + std::to_string(there->height) +
                   " pixels, and the map " + std::to_string(now.width) + " by " +
                   std::to_string(now.height);
-        else if (!there->pal || !games::supply::differing_entries(*there->pal, *now.pal).empty())
+        else if (!there->pal || !now.pal || !games::supply::differing_entries(*there->pal, *now.pal).empty())
             how = "its palette is another";
         else if (const auto at = std::ranges::mismatch(there->pixels, now.pixels).in1;
                  at != there->pixels.end()) {
@@ -6376,9 +6377,8 @@ private:
         if (path.ends_with(".json.base"))
             return true;
         // (A Tiled map a room's set file is imported from: the game reads the set file.)
-        // (So are the tilesets such a map is drawn with, and their pictures.)
-        if ((path.ends_with(".tmj") || path.ends_with(".tsx") || path.ends_with(".tsj") ||
-             path.ends_with(".png")) &&
+        // (The files its tilesets name are left out by `check_unused`.)
+        if (path.ends_with(".tmj") &&
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;
         std::string lower = path;
@@ -6418,6 +6418,18 @@ private:
         }
         if (read.empty())
             return;
+        // (What the tilesets of the pack's Tiled maps name is what the maps are drawn with.)
+        for (const auto& name : names_) {
+            if (!name.ends_with(".tmj") || !is_workfile(name))
+                continue;
+            const auto map = read_text(dir_ / name);
+            if (!map)
+                continue;
+            for (const auto& file : tileset_files(*map, (dir_ / name).parent_path(), dir_))
+                read.insert(vfs::normalise_path(file.lexically_normal()
+                                                    .lexically_relative(dir_.lexically_normal())
+                                                    .generic_string()));
+        }
         for (const auto& name : names_) {
             if (is_workfile(name) || lfs_.contains(vfs::normalise_path(name)) ||
                 read.contains(vfs::normalise_path(name)))

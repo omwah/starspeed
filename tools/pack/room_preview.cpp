@@ -12,6 +12,7 @@
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "pack/pack_tool.h"
+#include "pack/tiled_tiles.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
 
@@ -275,13 +276,13 @@ core::result<std::string> read_text(const fs::path& path, std::uintmax_t most) {
     std::error_code error;
     const auto size = fs::file_size(path, error);
     if (error)
-        return core::fail(core::errc::not_found, path.generic_string() + ": cannot be read");
+        return core::fail(core::errc::not_found, utf8_of_path(path) + ": cannot be read");
     if (size > most)
-        return core::fail(core::errc::invalid, path.generic_string() + ": is larger than " +
+        return core::fail(core::errc::invalid, utf8_of_path(path) + ": is larger than " +
                                                    std::to_string(most >> 20) + " MiB");
     std::ifstream in(path, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::not_found, path.generic_string() + ": cannot be read");
+        return core::fail(core::errc::not_found, utf8_of_path(path) + ": cannot be read");
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
@@ -380,14 +381,14 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             palette = games::supply::game_palette_in(files);
         }
         std::string set_text = *text;
-        const std::string name = room.stem().string();
+        const std::string name = utf8_of_path(room.stem());
         bool tiled_backdrop = false; // (a map whose tiles are its backdrop, drawn here and not read)
         std::optional<tiled_context> map_context; // (a map's, to judge its backdrop once its size is held)
         if (room.extension() == ".tmj" || is_tiled_map(*text)) {
             tiled_context context;
             context.file = room;
             context.pack = pack;
-            context.shown = room.generic_string();
+            context.shown = utf8_of_path(room);
             // (The backdrop is not decoded to be judged: below, its size is read from its header and held to
             // the preview's ceiling first, as a set file's is.)
             // (Nor are the map's tiles drawn yet, which reads their pictures.)
@@ -400,7 +401,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             // (With the states of the set file beside it kept, as the import keeps them: the room
             // drawn is the one the import would write.)
             const fs::path beside = room.parent_path() / (name + ".json");
-            context.kept_shown = beside.generic_string();
+            context.kept_shown = utf8_of_path(beside);
             if (std::error_code error; fs::exists(beside, error)) {
                 auto old = read_text(beside, rm::ceilings::file_bytes);
                 if (!old)
@@ -434,7 +435,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         if (wide <= 0 || high <= 0 || wide > preview_pixels || high > preview_pixels ||
             wide * high > preview_pixels / s2)
             return core::fail(core::errc::invalid,
-                              room.generic_string() + ": its preview would be " +
+                              utf8_of_path(room) + ": its preview would be " +
                                   std::to_string(wide * options.scale) + " by " +
                                   std::to_string(high * options.scale) + " pixels, more than " +
                                   std::to_string(preview_pixels) +
@@ -443,8 +444,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         if (backdrop_size && (backdrop_size->first > preview_pixels ||
                               backdrop_size->first * backdrop_size->second > preview_pixels))
             return core::fail(core::errc::invalid,
-                              room.generic_string() + ": its backdrop, " +
-                                  backdrop_path.generic_string() + ", is " +
+                              utf8_of_path(room) + ": its backdrop, " +
+                                  utf8_of_path(backdrop_path) + ", is " +
                                   std::to_string(backdrop_size->first) + " by " +
                                   std::to_string(backdrop_size->second) +
                                   " pixels, more than the preview reads (" +
@@ -779,11 +780,15 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                        static_cast<std::streamsize>(png->size()));
         file.close();
         if (!file)
-            return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
-        return "wrote " + out.generic_string() + ": " + std::to_string(w * s) + " by " +
+            return core::fail(core::errc::io, utf8_of_path(out) + ": cannot be written");
+        return "wrote " + utf8_of_path(out) + ": " + std::to_string(w * s) + " by " +
                std::to_string(h * s) + " pixels, the room " + name + " at " + std::to_string(s) +
                " pixels to a unit" + (backdrop ? " over its backdrop" : ", without a backdrop") +
                "\n";
+    } catch (const std::system_error& e) {
+        return core::fail(core::errc::io, utf8_of_path(room) + ": cannot be previewed, as a file or "
+                                                               "folder of it cannot be reached (" +
+                                              e.what() + ")");
     } catch (const std::bad_alloc&) {
         return core::fail(core::errc::invalid, "starspeed-pack room preview: ran out of memory");
     }
