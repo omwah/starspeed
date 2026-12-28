@@ -1,5 +1,5 @@
 """Renders the small things the sheets are packed from, in Blender, all in code: the 21 items and the two minds, the
-moving frames of the five parts that move on the engine room's board, seven stars and twelve
+plain module that stands for a part or goods with no picture of their own (`unpictured`), the moving frames of the five parts that move on the engine room's board, seven stars and twelve
 planets.
 
     blender --background --factory-startup --python tools/icons.py -- <out dir> [--only name,name]
@@ -164,6 +164,22 @@ def wing_mind(M, st):
         B.poly(laid, part["triangles"], shape)
 
 
+def unpictured(M, st):
+    """What stands for anything added to the game that has no picture yet: a sealed module that says nothing of what
+    it does. A pale steel housing between two dark end plates, a brass plug on top and below, and on its face a
+    blank label held by four pins."""
+    shell = B.mat("shell", pal("steel", 13), 0.45, 0.5, grain=0.15)
+    B.box((0, 0, 0), (1.2, 0.95, 1.1), shell, 0.08)
+    for z in (-0.62, 0.62):
+        B.box((0, 0, z), (1.36, 1.1, 0.2), M["dark"], 0.05)
+    for z in (-0.82, 0.82):
+        B.cyl((0, 0, z), 0.24, 0.24, M["brass"], bevel=0.03)
+    B.box((0, -0.5, 0), (0.84, 0.05, 0.62), B.mat("label", pal("grey", 14), 0.8), 0.02)
+    for x in (-0.33, 0.33):
+        for z in (-0.22, 0.22):
+            B.cyl((x, -0.54, z), 0.045, 0.05, M["dark"], rot=(R(90), 0, 0), verts=12)
+
+
 def gnat(M, st):
     rot = (0, R(90), R(30))
     c, s = math.cos(R(30)), math.sin(R(30))
@@ -295,7 +311,7 @@ ITEMS = [("spin_coil", spin_coil), ("thrust_bell", thrust_bell), ("lance_emitter
          ("range_eye", range_eye), ("gnat", gnat), ("hornet", hornet), ("maul", maul), ("scoop_pod", scoop_pod),
          ("hail_buoy", hail_buoy), ("plating", plating), ("seed_case", seed_case), ("fuel", fuel),
          ("tide_chart", tide_chart), ("keel_weld", keel_weld), ("wake_line", wake_line), ("ballast_ice", ballast_ice),
-         ("gun_mind", gun_mind), ("wing_mind", wing_mind)]
+         ("gun_mind", gun_mind), ("wing_mind", wing_mind), ("unpictured", unpictured)]
 
 # The seven suns of the Shoal, in the cluster's order: two colours of its face, how busy it is.
 STARS = [("glow", 20, 28, 5.0), ("vellid", 11, 15, 8.0), ("vellid", 9, 15, 3.0), ("orrow", 8, 14, 6.0),

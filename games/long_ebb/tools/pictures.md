@@ -802,9 +802,10 @@ planets are in 960 x 540 units.
 - `trade_sheet` (1024 x 640): the 21 items at 96 x 96, in the order of the design's table (`items`, with
   `item_names`); `button`, `marked_button`, `blinked_button` (192 x 72); four arrows (56 x 40); `marker`; `bar`.
   The design's layout speaks of 23 icons; the game has 21 items, so there are 21.
-  An item added without a picture of its own has another item's: `tools/trade_pictures.json` names it, by the two
-  items' ids, and `tools/layouts.py` reads it. The studio writes it when it adds a part.
-- `room_parts` (800 x 336): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
+  An item added without a picture of its own has the plain module's, `unpictured` (below), unless
+  `tools/trade_pictures.json` names another item whose picture it borrows, by the two items' ids;
+  `tools/layouts.py` reads it, and the studio writes it.
+- `room_parts` (800 x 560): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
   lance lens, cell stack) as `.still`, `.f0`, `.f1`, `.f2` (`lists`), the four that do not as one picture
   (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`. A part on
   the board is drawn on the seat of its kind of socket (a cradle, a rack's saddle, a six-sided pad, a tray, a
@@ -834,6 +835,14 @@ planets are in 960 x 540 units.
   the older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`). `mind_art.py --check` makes the wingman's ghost
   again and compares it with the sheet.
   `tools/layouts.py` finds all of these by name, as it finds every part's.
+- What has no picture of its own (a part or goods added to the game and not drawn yet) is shown by one plain
+  picture, `unpictured`: a sealed steel module between two dark end plates, with a blank label, rendered by
+  `tools/icons.py` as the other parts are. `tools/unpictured_art.py` lays it where nothing else moves: on
+  `room_parts`, `unpictured` (80 x 80, on the plain tray, for a socket of any kind; nothing on it moves),
+  `spare.unpictured` (80 x 64, for the rack) and its wreck `broken.unpictured` (`tools/broken_art.py`), and on
+  `trade_sheet`, `unpictured` (96 x 96, not one of `items`). `tools/layouts.py` names them as the `unpictured` of
+  `layouts/engine_room.json` and of `layouts/trade.json`. A repaint must keep it told from every real part, and
+  saying nothing of what the thing does.
 - `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
   `lit` and `hit` (80 x 80); under them the sockets' coloured outlines.
 - The engine room's sockets are outlined in the colour of the one kind of part each is for: eleven cuts of

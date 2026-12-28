@@ -198,6 +198,12 @@
      192,
      96,
      96
+    ],
+    "unpictured": [
+     672,
+     192,
+     96,
+     96
     ]
    },
    "items": [
@@ -267,7 +273,7 @@
   "room_parts": {
    "size": [
     800,
-    480
+    560
    ],
    "cuts": {
     "spin_coil.still": [
@@ -594,6 +600,18 @@
      64,
      64
     ],
+    "unpictured": [
+     720,
+     400,
+     80,
+     80
+    ],
+    "spare.unpictured": [
+     0,
+     480,
+     80,
+     64
+    ],
     "broken.spin_coil": [
      0,
      400,
@@ -659,6 +677,12 @@
      160,
      80,
      80
+    ],
+    "broken.unpictured": [
+     80,
+     480,
+     80,
+     80
     ]
    },
    "order": [
@@ -716,6 +740,8 @@
     "held.keel_weld",
     "held.wake_line",
     "held.ballast_ice",
+    "unpictured",
+    "spare.unpictured",
     "broken.spin_coil",
     "broken.thrust_bell",
     "broken.lance_emitter",
@@ -726,7 +752,8 @@
     "broken.star_compass",
     "broken.range_eye",
     "broken.gun_mind",
-    "broken.wing_mind"
+    "broken.wing_mind",
+    "broken.unpictured"
    ],
    "lists": {
     "spin_coil": {
@@ -776,7 +803,8 @@
     "star_compass": "star_compass",
     "range_eye": "range_eye",
     "gun_mind": "gun_mind",
-    "wing_mind": "wing_mind"
+    "wing_mind": "wing_mind",
+    "unpictured": "unpictured"
    },
    "spares": [
     "spare.spin_coil",
@@ -790,7 +818,8 @@
     "spare.range_eye",
     "spare.plating",
     "spare.gun_mind",
-    "spare.wing_mind"
+    "spare.wing_mind",
+    "spare.unpictured"
    ],
    "broken": {
     "spin_coil": "broken.spin_coil",
@@ -803,7 +832,8 @@
     "star_compass": "broken.star_compass",
     "range_eye": "broken.range_eye",
     "gun_mind": "broken.gun_mind",
-    "wing_mind": "broken.wing_mind"
+    "wing_mind": "broken.wing_mind",
+    "unpictured": "broken.unpictured"
    },
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },

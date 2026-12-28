@@ -26,6 +26,7 @@ import outline_art
 import keepsake_art
 import places
 import quantise as Q
+import unpictured_art
 
 P = Q.pal()
 
@@ -277,7 +278,7 @@ def trade_sheet(src):
 
 
 def room_parts(src):
-    s = Sheet(800, broken_art.HEIGHT)
+    s = Sheet(800, unpictured_art.HEIGHT)
     n = 0
     lists = {}
     board = {}
@@ -307,6 +308,10 @@ def room_parts(src):
     trade, traded = trade_sheet(src)
     for name, piece in held_art.pieces(trade.a, traded["cuts"]).items():
         s.put(name, held_art.PLACES[name][0], held_art.PLACES[name][1], piece)
+    # what stands for a part or goods without a picture of their own (unpictured_art.py)
+    for name, piece in unpictured_art.pieces(src).items():
+        s.put(name, unpictured_art.PARTS_PLACES[name][0], unpictured_art.PARTS_PLACES[name][1], piece)
+    board[unpictured_art.NAME] = unpictured_art.NAME
     # the wreck of each part, for a socket whose part was knocked out (broken_art.py), last of all
     for name, piece in broken_art.pieces(s.a, s.cuts, lists).items():
         s.put(name, broken_art.PLACES[name][0], broken_art.PLACES[name][1], piece)
@@ -314,7 +319,7 @@ def room_parts(src):
     rec["order"] = list(s.cuts)
     rec["lists"] = lists
     rec["fixed"] = board
-    rec["spares"] = ["spare." + n_ for n_ in SPARES + list(mind_art.MINDS)]
+    rec["spares"] = ["spare." + n_ for n_ in SPARES + list(mind_art.MINDS) + [unpictured_art.NAME]]
     rec["broken"] = {part: "broken." + part for part in broken_art.PARTS}
     return s, rec
 
@@ -409,6 +414,9 @@ def main():
     # the two minds' pictures on the trade page's sheet, after the other items' (mind_art.py)
     packed["trade_sheet"], made["trade_sheet"] = mind_art.laid_trade(
         packed["trade_sheet"], made["trade_sheet"], {mind: mind_art.trade(src, mind) for mind in mind_art.MINDS})
+    # and the one of an item without a picture (unpictured_art.py), which is no item's
+    packed["trade_sheet"], made["trade_sheet"] = unpictured_art.laid_trade(
+        packed["trade_sheet"], made["trade_sheet"], unpictured_art.trade(src))
     for name, a in packed.items():
         Q.write_indexed(os.path.join(out, name + ".png"), a, P)
     stars, srec, planets, prec = bodies(src)

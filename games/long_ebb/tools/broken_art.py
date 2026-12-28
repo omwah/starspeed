@@ -1,5 +1,6 @@
 """Paints what the engine room shows in a socket whose part a hit knocked out: `broken.<part>`, 80 x 80
-each, one for each of the eleven parts that go in a socket, the same part on the same seat, wrecked.
+each, one for each of the eleven parts that go in a socket and one for the picture of a part that has none
+of its own (tools/unpictured_art.py), the same part on the same seat, wrecked.
 
     broken_art.py <game dir>                    # lays them into pictures/room_parts.png and names them in sheets.cuts.json
     broken_art.py <game dir> --check            # exits 1 if the sheet and its cuts do not hold what this would draw
@@ -12,7 +13,7 @@ them, and soot laid round the break; everything that was lit is dead and the who
 seat too, so that a wreck is told from a working part by its shape and by its darkness at the size of a
 socket. WRECKS says, part by part, where it breaks. The only chance is numpy's seeded generator, so two runs
 give the same bytes. They take a row of their own under every other cut of `room_parts` (the two minds' wrecks,
-for which that row has no room, stand beside their whole pictures), and come last in its order, so no other
+for which that row has no room, stand beside their whole pictures; `broken.unpictured` is in the row under it), and come last in its order, so no other
 cut's number changes. tools/sheets.py lays the same when it packs the sheets anew. Plating has no
 socket and a loose spare is only counted, so neither has a wreck. Needs numpy, scipy and Pillow.
 """
@@ -32,16 +33,17 @@ import quantise as Q
 P = Q.pal()
 SIDE = 80
 PARTS = ("spin_coil", "thrust_bell", "lance_emitter", "lance_lens", "fore_screen", "aft_screen", "cell_stack",
-         "star_compass", "range_eye", "gun_mind", "wing_mind")
+         "star_compass", "range_eye", "gun_mind", "wing_mind", "unpictured")
 SEATS = {"spin_coil": "cradle", "thrust_bell": "cradle", "lance_emitter": "rack", "lance_lens": "rack",
          "fore_screen": "pad", "aft_screen": "pad", "cell_stack": "tray", "star_compass": "gimbal",
-         "range_eye": "gimbal", "gun_mind": "gimbal", "wing_mind": "gimbal"}
+         "range_eye": "gimbal", "gun_mind": "gimbal", "wing_mind": "gimbal", "unpictured": "tray"}
 # A row of its own under the row of what is held, nine squares of 80; the two minds' at the end of the third row,
 # after their whole pictures (tools/mind_art.py).
 TOP = 400
 HEIGHT = TOP + SIDE
 PLACES = {"broken." + part: (k * SIDE, TOP) for k, part in enumerate(PARTS[:9])}
-PLACES.update({"broken.gun_mind": (640, 160), "broken.wing_mind": (720, 160)})
+PLACES.update({"broken.gun_mind": (640, 160), "broken.wing_mind": (720, 160),
+               "broken.unpictured": (SIDE, HEIGHT)})
 # The ramps whose entries are something lit: in a wreck they are dead.
 LIT = ("signal", "go", "stop", "mark", "sesh", "dust", "vellid", "warden", "orrow")
 
@@ -141,6 +143,14 @@ WRECKS = {
         "holes": [{"of": [(16, 48), (28, 46), (32, 58), (24, 66), (15, 60)], "lies": (-5, 10), "turn": 40}],
         "cracks": [[(24, 24), (33, 33), (31, 44), (40, 52), (38, 64)], [(33, 33), (44, 30)], [(40, 52), (50, 55)]],
         "soot": [(36, 42, 10), (52, 24, 7)],
+    },
+    # the top plate knocked off with its plug, the housing burst beside the label and the label split
+    "unpictured": {
+        "pieces": [{"of": [(8, 4), (70, 4), (70, 26), (52, 33), (36, 36), (10, 24)], "turn": -17, "about": (18, 26),
+                    "shift": (3, -1)}],
+        "holes": [{"of": [(46, 40), (58, 36), (61, 50), (54, 58), (45, 54)], "lies": (9, 14), "turn": 35}],
+        "cracks": [[(46, 47), (38, 42), (30, 47), (22, 43)], [(38, 42), (36, 54), (40, 62)]],
+        "soot": [(48, 44, 10), (24, 32, 7)],
     },
 }
 
@@ -301,7 +311,7 @@ def pieces(sheet, cuts, lists):
 def laid(sheet, record):
     """The sheet's entries and its record (`sheets.room_parts` of sheets.cuts.json) with the wrecks laid in,
     the sheet made taller for their row if it was not."""
-    grown = np.zeros((max(HEIGHT, sheet.shape[0]), sheet.shape[1]), dtype=np.uint8)
+    grown = np.zeros((max(HEIGHT + SIDE, sheet.shape[0]), sheet.shape[1]), dtype=np.uint8)
     grown[:sheet.shape[0]] = sheet
     record = json.loads(json.dumps(record))
     record["size"] = [grown.shape[1], grown.shape[0]]
