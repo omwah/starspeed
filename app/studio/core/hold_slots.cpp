@@ -91,16 +91,25 @@ bool only_room_items_differ(std::string_view before, std::string_view after, boo
     if (!was || !is)
         return false;
     const json::json_pointer at("/keepsakes/slots"), in("/columns");
+    const auto count = [&](const json& doc) {
+        return doc.contains(in) && doc.at(in).is_array() ? doc.at(in).size() : 0;
+    };
+    // (With a column gone the picks name the later ones by other numbers.)
+    if (columns && count(*was) > count(*is))
+        for (auto* const doc : {&*was, &*is})
+            if (doc->contains("picks") && doc->at("picks").is_array())
+                for (auto& bay : doc->at("picks"))
+                    for (auto& pick : bay)
+                        if (pick.is_object())
+                            pick.erase("column");
     for (auto* const doc : {&*was, &*is}) {
         if (slots && doc->contains(at) && doc->at(at).is_array())
             doc->at(at) = json::array();
         if (columns && doc->contains(in) && doc->at(in).is_array()) {
             json kept = json::array();
             for (const auto& one : doc->at(in))
-                if (!is_named(one) || has_picture(one))
+                if (!one.empty() && (!is_named(one) || has_picture(one)))
                     kept.push_back(one);
-            while (!kept.empty() && kept.back().empty())
-                kept.erase(kept.size() - 1);
             doc->at(in) = std::move(kept);
         }
     }
@@ -153,10 +162,27 @@ core::result<void> change_part_column(data_edit& edit, const part_column& column
 core::result<void> remove_part_column(data_edit& edit, const part_column& column) {
     const auto at = std::string(columns_at) + "/";
     auto ok = edit.remove(engine_room_file, at + std::to_string(column.place));
+    const auto picks = edit.value(engine_room_file, "picks");
+    for (std::size_t b = 0; ok && b < picks.size(); ++b)
+        for (std::size_t p = 0; ok && p < picks[b].size(); ++p) {
+            const auto named = picks[b][p].value("column", -1);
+            if (const auto place = static_cast<int>(column.place); named >= place)
+                ok = edit.set(engine_room_file,
+                              "picks/" + std::to_string(b) + "/" + std::to_string(p) + "/column",
+                              named == place ? -1 : named - 1);
+        }
     // (Those that stood empty before it, so that it had its place.)
     for (auto left = edit.value(engine_room_file, columns_at);
          ok && left.size() > 1 && left.back().empty(); left.erase(left.size() - 1))
         ok = edit.remove(engine_room_file, at + std::to_string(left.size() - 1));
+    // (A person's own empty ones stay.)
+    if (ok)
+        edit.spell_as_before(engine_room_file, columns_at, [](const nlohmann::json& columns) {
+            auto out = columns;
+            while (!out.empty() && out.back().empty())
+                out.erase(out.size() - 1);
+            return out;
+        });
     return ok;
 }
 

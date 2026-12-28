@@ -99,6 +99,9 @@ public:
 
     /// The changes saved and not taken back, oldest first (their files' texts left out).
     core::result<std::vector<step>> history() const;
+    /// What the file at `path` held before and after each change not taken back, the latest first
+    /// (none where the history cannot be read).
+    std::vector<std::string> earlier_texts(const std::string& path) const;
 
     /// Writes the pack as it is with the changes held into `to`, which must not be there.
     core::result<void> copy_to(const std::filesystem::path& to) const;

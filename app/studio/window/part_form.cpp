@@ -306,12 +306,23 @@ void part_view::form_panel() {
         }))
         change("part.rename", {{"part", one.id}, {"name", name}});
     places_["name"] = middle_of_item();
+    if (reads_ == before && !outline_.empty())
+        outline_field();
     if (reads_ == before)
         fields();
     if (reads_ == before)
         uses();
     ImGui::PopID();
     ImGui::End();
+}
+
+/// The outline of the plain picture, for a part that has none of its own.
+void part_view::outline_field() {
+    const auto chosen = outline_choice(owner_, on_.pack, *game_, pictures_, outlines_, outline_,
+                                       "outline ", places_);
+    dim(tr("items.outline_words"));
+    if (chosen && *chosen != outline_)
+        set_outline(*chosen);
 }
 
 void part_view::fields() {

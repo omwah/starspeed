@@ -43,6 +43,10 @@ std::string sockets_in_words(const held_game& game, const socket_choice& chosen)
 core::result<void> take_in_sockets(data_edit& edit, std::size_t bay, const std::string& id,
                                    const std::set<std::size_t>& wanted);
 
+/// Has the bays' lists be written as they were before a change they are again the same as: after a
+/// part was taken out of them, a person's own entries and spelling come back.
+void sockets_as_before(data_edit& edit);
+
 /// Puts together the entries of the bay's list that `take_in_sockets` had split, where they were
 /// not alike in `before`, the list as it was, and are now.
 core::result<void> join_sockets(data_edit& edit, std::size_t bay,

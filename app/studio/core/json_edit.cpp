@@ -281,6 +281,29 @@ core::result<json> json_at(std::string_view text, std::string_view at) {
     return json::parse(text.substr(found->begin, found->end - found->begin));
 }
 
+core::result<std::string> json_spelled_at(std::string_view text, std::string_view at) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = place_parts(at);
+    const node* const found = walk(text, *root, parts, parts.size());
+    if (!found)
+        return std::unexpected(no_place(at));
+    return std::string(text.substr(found->begin, found->end - found->begin));
+}
+
+core::result<std::string> json_spell(std::string_view text, std::string_view at,
+                                     std::string_view spelled) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = place_parts(at);
+    const node* const found = walk(text, *root, parts, parts.size());
+    if (!found)
+        return std::unexpected(no_place(at));
+    return std::string(text).replace(found->begin, found->end - found->begin, spelled);
+}
+
 core::result<std::string> json_set(std::string_view text, std::string_view at, const json& value) {
     const auto root = scan(text);
     if (!root)

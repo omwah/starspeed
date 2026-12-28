@@ -4,6 +4,7 @@
 // saved games from loading.
 
 #include "studio/core/held_game.h"
+#include "studio/core/plain_outlines.h"
 #include "studio/core/socket_edit.h"
 
 #include <imgui.h>
@@ -46,7 +47,7 @@ private:
 class socket_boxes {
 public:
     /// Has the ticks be those of the part `like` (its id; empty: none), if it is another than
-    /// before.
+    /// before. Where its sockets or the ship's have changed since, those that did are ticked anew.
     void start_as(const held_game& game, const std::string& like);
     /// Has the ticks start anew with the next part.
     void forget() { like_.reset(); }
@@ -55,12 +56,21 @@ public:
     void draw(const held_game& game, std::map<std::string, ImVec2>& places);
     /// The ticks as `part.add` takes them.
     nlohmann::ordered_json chosen(const held_game& game) const;
+    const socket_choice& ticked() const { return ticked_; }
 
 private:
     std::optional<std::string> like_;
     socket_choice ticked_;
-    bool anew_ = false; ///< the ticks have just been set: the bays with one are drawn open
+    socket_choice like_takes_; ///< the sockets of `like_`, as they were last looked at
+    bool anew_ = false;        ///< the ticks have just been set: the bays with one are drawn open
 };
+
+/// The outlines of the plain picture side by side, `now` marked: the one clicked, if one is.
+/// Where each is goes into `places`, as `from` and its name.
+std::optional<std::string> outline_choice(app& owner, const project& pack, const held_game& game,
+                                          trade_pictures& pictures, const plain_outlines& outlines,
+                                          const std::string& now, const std::string& from,
+                                          std::map<std::string, ImVec2>& places);
 
 /// A bay's name for a heading, as the game has it.
 std::string bay_title(const held_game& game, std::size_t bay);

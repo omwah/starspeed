@@ -42,6 +42,8 @@ struct part_column {
     bool within = false;      ///< the room has a column at that place
     bool named = false;       ///< that column has something in it
     bool pictured = false;    ///< it has a picture of its own
+    /// It is there and has nothing in it, as one that keeps the later columns at their places.
+    bool empty() const { return within && !named && !pictured; }
     /// The column is one that the studio may change: named, and without a picture.
     bool plain() const { return named && !pictured; }
 };
@@ -49,7 +51,7 @@ struct part_column {
 core::result<part_column> part_column_of(const project& pack, const held_game& game, int item);
 
 /// Whether the engine room `after` is `before` but for the entries of the hold (with `slots`) and
-/// the columns of parts without pictures (with `columns`).
+/// the columns of parts without pictures (with `columns`) and which columns the picks name then.
 bool only_room_items_differ(std::string_view before, std::string_view after, bool slots,
                             bool columns);
 
@@ -63,6 +65,8 @@ core::result<void> add_part_column(data_edit& edit, const part_column& column,
 core::result<void> change_part_column(data_edit& edit, const part_column& column,
                                       const std::string& old_name, const std::string& old_line,
                                       const std::string& name, const std::string& line);
+/// Takes the column out. A pick that takes from a later one then names it by its new number, and
+/// one that took from this names none.
 core::result<void> remove_part_column(data_edit& edit, const part_column& column);
 
 /// What the entry of an item called `name` says of it, where the trade page's line is `line`: the

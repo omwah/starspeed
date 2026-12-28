@@ -6,6 +6,7 @@
 #include "studio/window/value_field.h"
 
 #include <SDL3/SDL_render.h>
+#include <algorithm>
 #include <utility>
 
 namespace starspeed::studio {
@@ -51,16 +52,64 @@ void trade_pictures::draw_cut(app& owner, const project& pack, const held_game& 
         ImVec2(static_cast<float>(cut.x + cut.w) / w, static_cast<float>(cut.y + cut.h) / h));
 }
 
+std::optional<std::string> outline_choice(app& owner, const project& pack, const held_game& game,
+                                          trade_pictures& pictures, const plain_outlines& outlines,
+                                          const std::string& now, const std::string& from,
+                                          std::map<std::string, ImVec2>& places) {
+    std::optional<std::string> chosen;
+    const float side = px(48);
+    float wide = side;
+    for (const auto& one : outlines.all)
+        wide = std::max(wide, ImGui::CalcTextSize(with_a_capital(plain_words(one.name)).c_str()).x);
+    const ImVec2 box(wide, side + ImGui::GetTextLineHeightWithSpacing());
+    dim(tr("items.outline"));
+    ImGui::PushID("outline");
+    ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(.5f, 1));
+    for (const auto& one : outlines.all) {
+        if (&one != &outlines.all.front())
+            same_line_if_fits(wide);
+        // (The picture is drawn over the box that is clicked, with the name under it.)
+        ImGui::BeginGroup();
+        const ImVec2 at = ImGui::GetCursorPos();
+        ImGui::PushID(one.name.c_str());
+        if (ImGui::Selectable(with_a_capital(plain_words(one.name)).c_str(), one.name == now, 0,
+                              box))
+            chosen = one.name;
+        places[from + one.name] = middle_of_last();
+        ImGui::SetCursorPos(ImVec2(at.x + (wide - side) / 2, at.y));
+        pictures.draw_cut(owner, pack, game, one.cut.value_or(-1), side);
+        ImGui::SetCursorPos(at);
+        ImGui::Dummy(box);
+        ImGui::PopID();
+        ImGui::EndGroup();
+    }
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+    return chosen;
+}
+
 std::string bay_title(const held_game& game, std::size_t bay) {
     return with_a_capital(plain_words(in_small_letters(bay_words(game, bay))));
 }
 
 void socket_boxes::start_as(const held_game& game, const std::string& like) {
-    if (like_ == like && ticked_.size() == game.data().ship.bays.size())
+    auto takes = sockets_that_take(game, like.empty() ? -1 : game.data().items->find(like));
+    const auto& bays = game.data().ship.bays;
+    if (like_ == like && ticked_.size() == bays.size()) {
+        for (std::size_t b = 0; b < bays.size(); ++b) {
+            for (std::size_t s = 0; s < bays[b].sockets.size(); ++s)
+                if (takes[b].contains(s) != like_takes_[b].contains(s))
+                    tick(b, s, takes[b].contains(s));
+            // (A socket the bay has no more has no box to clear.)
+            std::erase_if(ticked_[b], [&](std::size_t s) { return s >= bays[b].sockets.size(); });
+        }
+        like_takes_ = std::move(takes);
         return;
+    }
     like_ = like;
     anew_ = true;
-    ticked_ = sockets_that_take(game, like.empty() ? -1 : game.data().items->find(like));
+    ticked_ = takes;
+    like_takes_ = std::move(takes);
 }
 
 void socket_boxes::tick(std::size_t bay, std::size_t socket, bool on) {

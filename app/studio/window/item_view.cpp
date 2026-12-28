@@ -123,6 +123,7 @@ void item_view::read() {
         trade_ = {};
         trade_.why_not = page.error().message;
     }
+    outlines_ = plain_outlines_of(*game_);
     for (auto& one : (*items)["items"])
         all_.push_back(std::move(one));
     for (std::size_t i = 0; i < all_.size(); ++i)
@@ -182,8 +183,9 @@ bool item_view::set(const std::string& value, json now) {
 
 bool item_view::add(const typed_item& one) {
     json args{{"name", one.name}, {"kind", one.kind}};
-    for (const auto& [key, value] : {std::pair{"like", &one.like}, std::pair{"words", &one.words},
-                                     std::pair{"picture", &one.picture}})
+    for (const auto& [key, value] :
+         {std::pair{"like", &one.like}, std::pair{"words", &one.words},
+          std::pair{"picture", &one.picture}, std::pair{"outline", &one.outline}})
         if (!value->empty())
             args[key] = *value;
     if (!one.sockets.is_null())
@@ -409,6 +411,16 @@ void item_view::new_item() {
             new_.picture = shown;
         places_["new_picture"] = middle_of_last();
     }
+    // (Of the plain picture, which the game shows where the item has none of its own.)
+    std::string outline = new_.outline;
+    if (!outlines_.all.empty()) {
+        if (outline.empty())
+            outline = outline_for(outlines_, a_part ? new_sockets_.ticked() : socket_choice{});
+        if (const auto one = outline_choice(owner_, on_.pack, *game_, pictures_, outlines_, outline,
+                                            "new outline ", places_))
+            new_.outline = *one;
+        dim(tr(a_part ? "parts.new_outline_words" : "items.outline_words"));
+    }
     const bool ready =
         !new_.name.empty() && (!trade_.has_lines || !new_.words.empty()) &&
         (!trade_.there || trade_.plain || !new_.picture.empty() || !new_.like.empty());
@@ -421,6 +433,7 @@ void item_view::new_item() {
     if (make && ready) {
         // (A copy: the pack is read again.)
         auto one = new_;
+        one.outline = outline;
         if (!trade_.has_lines)
             one.words.clear();
         if (!trade_.there)
@@ -571,6 +584,14 @@ void item_view::form_panel() {
         dim(of == id     ? tr("items.own_picture")
             : of.empty() ? tr("items.plain_picture")
                          : tr("items.lent_picture", {name_of(of)}));
+    }
+    if (shown_.contains("outline")) {
+        const auto chosen =
+            outline_choice(owner_, on_.pack, *game_, pictures_, outlines_,
+                           shown_["outline"].get<std::string>(), "outline ", places_);
+        dim(tr("items.outline_words"));
+        if (chosen && shown_["outline"] != *chosen)
+            now = {"outline", *chosen};
     }
     std::vector<std::pair<json, std::string>> families;
     for (const auto& one : game_->data().items->families())

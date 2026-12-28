@@ -911,6 +911,19 @@ core::result<std::vector<step>> project::history() const {
     return std::move(history.done);
 }
 
+std::vector<std::string> project::earlier_texts(const std::string& path) const {
+    auto steps = history().value_or(std::vector<step>{});
+    steps.insert(steps.end(), staged_.begin(), staged_.end());
+    std::vector<std::string> out;
+    for (auto s = steps.rbegin(); s != steps.rend(); ++s)
+        for (const auto& change : s->changes)
+            if (change.path == path)
+                for (const auto* const text : {&change.after, &change.before})
+                    if (*text && (out.empty() || out.back() != **text))
+                        out.push_back(**text);
+    return out;
+}
+
 core::result<void> project::copy_to(const fs::path& to) const {
     // (Folders and plain files only: what a link leads to is not copied.)
     std::error_code error;

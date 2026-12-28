@@ -62,9 +62,13 @@ public:
     bool change(const std::string& command, const nlohmann::ordered_json& args);
     /// Adds a part, as the box below the list does: `words` is what the trade page says of it, and
     /// `picture` the item whose picture it has there (empty: not said). `sockets` are those it
-    /// goes in, by the bays (null: those of `like`).
+    /// goes in, by the bays (null: those of `like`), and `outline` is that of its plain picture
+    /// (empty: by the sockets).
     bool add(const std::string& name, const std::string& like, const std::string& words = {},
-             const std::string& picture = {}, const nlohmann::ordered_json& sockets = {});
+             const std::string& picture = {}, const nlohmann::ordered_json& sockets = {},
+             const std::string& outline = {});
+    /// Gives the part shown another outline of the plain picture.
+    bool set_outline(const std::string& outline);
     /// Types into the box below the list, and has it brought into sight.
     void type_new(const std::string& name, const std::string& like, const std::string& words,
                   const std::string& picture);
@@ -103,6 +107,7 @@ private:
     void new_on_trade_page();
     /// The trade page's picture of the item, `side` across, at the cursor.
     void item_picture(int item, float side);
+    void outline_field();
     void changes_panel();
     void mentions_panel();
     void saves_question();
@@ -136,6 +141,9 @@ private:
     /// The count and the percent of a bonus whose box was cleared, by the part and the bonus.
     std::map<std::string, json> kept_extras_;
     std::string new_name_, new_like_, new_words_, new_picture_;
+    std::string new_outline_; ///< empty: by the sockets
+    plain_outlines outlines_;
+    std::string outline_; ///< that of the part shown (empty: it has pictures of its own)
     socket_boxes new_sockets_;
     bool show_new_ = false;
     trade_page trade_; ///< the pack's trading page

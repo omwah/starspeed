@@ -51,6 +51,11 @@ public:
     void put(const std::string& file, std::string text, const std::string& at,
              nlohmann::ordered_json was, nlohmann::ordered_json now);
 
+    /// Has the value at `at` be spelled as the file had it before one of the changes in the pack's
+    /// history, where that comes to the same: `same` makes of a value what it comes to.
+    void spell_as_before(const std::string& file, const std::string& at,
+                         const std::function<nlohmann::json(const nlohmann::json&)>& same);
+
     /// Whether the change makes another text of one of the file's that was `words` (the start of
     /// it, where it is long: `shortened`).
     bool changed_text(const std::string& file, const std::string& words) const;

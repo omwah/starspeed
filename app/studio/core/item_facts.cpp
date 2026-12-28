@@ -5,6 +5,7 @@
 #include "studio/core/item_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/plain_outlines.h"
 #include "studio/core/trade_page.h"
 
 #include <algorithm>
@@ -82,10 +83,27 @@ std::string plain_mark(const held_game& game) {
 
 } // namespace
 
-const char* const no_plain_part =
-    "The engine room has no picture for it, so a player does not see it there. The studio can show "
-    "a new part there only where layouts/engine_room.json has a rack and, under unpictured, the "
-    "pictures that stand for a part without its own.";
+std::string no_plain_part(const held_game& game, const socket_choice& sockets) {
+    // (A place that has one picture shows it whatever is fitted there.)
+    const auto text = game.texts->find(engine_room_file);
+    const auto board =
+        text == game.texts->end() ? core::result<json>(json()) : json_at(text->second, "board");
+    bool as_another = false;
+    if (board && board->is_array())
+        for (const auto& place : *board) {
+            const auto bay = place.value("group", std::size_t{0});
+            as_another = as_another ||
+                         (place.value("style", std::string()) != "kinds" && bay < sockets.size() &&
+                          sockets[bay].contains(place.value("slot", std::size_t{0})));
+        }
+    return std::string("The engine room has no picture for it, so a player does not see it among "
+                       "the spares") +
+           (as_another ? ", and in a socket it looks like the part that the socket was made for. "
+                       : " or in a socket. ") +
+           "The studio can show a new part there as what it is only where "
+           "layouts/engine_room.json has a rack and, under unpictured, the pictures that stand for "
+           "a part without its own.";
+}
 
 std::string no_items_of_its_own(const held_game& game) {
     if (from_program(game, items_file))
@@ -201,7 +219,7 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
                           "cell of its column. Where a tool writes that file, the tool must give "
                           "it.");
         else if (column->room && !column->pictured)
-            out.push_back(no_plain_part);
+            out.push_back(no_plain_part(game, sockets_that_take(game, item)));
     }
     if (!fitted) {
         if (slots->there && !slots->entry)
@@ -284,6 +302,16 @@ core::result<json> item_shown(const project& pack, const held_game& game, int it
             shown["picture_of"] = part_id(game, lent->value_or(item));
         shown["has_plain_picture"] = page->plain.has_value();
         out["trade_page"] = std::move(shown);
+    }
+    if (const auto outlines = plain_outlines_of(game); !outlines.all.empty()) {
+        const auto plain = shown_plain(pack, game, item);
+        if (!plain)
+            return std::unexpected(plain.error());
+        if (*plain) {
+            out["outline"] = outline_of(outlines, game, item);
+            for (const auto& outline : outlines.all)
+                out["outlines"].push_back(outline.name);
+        }
     }
     json prices = json::array();
     for (const auto& people : data.species_list) {

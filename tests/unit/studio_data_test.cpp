@@ -2765,6 +2765,154 @@ TEST(StudioParts, ANewPartGoesInTheSocketsChosenForIt) {
         EXPECT_EQ(text, before.at(file)) << file;
 }
 
+TEST(StudioParts, ANewPartHasAnOutlineOfThePlainPicture) {
+    auto on = opened("starspeed_studio_parts_outline");
+    const auto was = files_of(on.pack);
+    const auto outline_of_last = [&] {
+        return held_file(on, "rules/items.json")["items"].back().value("outline", std::string());
+    };
+    const auto add = [&](const char* name, json sockets, json more = json::object()) {
+        json args{{"name", name}, {"words", std::string(name) + ": new."}, {"sockets", sockets}};
+        args.update(more);
+        return run(on, "part.add", args);
+    };
+    // Without a choice it has the shape of the most of its sockets; the square one is the usual.
+    EXPECT_TRUE(says(add("Tide coil", {{"drive", {1}}}), "outline of its plain picture is round"));
+    EXPECT_EQ(outline_of_last(), "round");
+    add("Tide veil", {{"screens", {1, 2}}, {"eyes", {1}}});
+    EXPECT_EQ(outline_of_last(), "hexagon");
+    add("Tide cell", {{"power", {1}}});
+    EXPECT_EQ(outline_of_last(), "");
+    add("Tide lens", {{"lance", {1}}}, {{"outline", "octagon"}});
+    EXPECT_EQ(outline_of_last(), "octagon");
+    // One that has the picture of a plain one has it in the same outline.
+    add("Tide eye", {{"eyes", {1}}}, {{"picture", "tide_lens"}});
+    EXPECT_EQ(outline_of_last(), "octagon");
+    run(on, "item.add",
+        {{"name", "Lamp salt"},
+         {"kind", "carried"},
+         {"words", "Lamp salt: burns."},
+         {"outline", "Round"}});
+    EXPECT_EQ(outline_of_last(), "round");
+    json shown = run(on, "item.show", {{"item", "lamp_salt"}});
+    EXPECT_EQ(shown["outline"], "round");
+    EXPECT_EQ(shown["outlines"], (json{"round", "square", "octagon", "hexagon"}));
+    EXPECT_FALSE(run(on, "item.show", {{"item", "spin_coil"}}).contains("outline"));
+    // It is changed afterwards, and the usual one is not written.
+    const auto set = [&](json outline) {
+        return json{{"item", "lamp_salt"}, {"values", {{"outline", std::move(outline)}}}};
+    };
+    run(on, "item.set", set("hexagon"));
+    EXPECT_EQ(outline_of_last(), "hexagon");
+    run(on, "item.set", set(nullptr));
+    EXPECT_EQ(outline_of_last(), "");
+    EXPECT_TRUE(has(refused(on, "item.set", set("star")),
+                    "Its outlines are: round, square, octagon, hexagon"));
+    EXPECT_TRUE(
+        has(refused(on, "item.set", {{"item", "spin_coil"}, {"values", {{"outline", "round"}}}}),
+            "has pictures of its own"));
+    run(on, "save");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+    for (const char* const id :
+         {"tide_veil", "tide_coil", "tide_eye", "tide_cell", "tide_lens", "lamp_salt"})
+        run(on, "item.remove", {{"item", id}, {"breaks_saves", true}});
+    run(on, "save");
+    for (const auto& [file, text] : files_of(on.pack))
+        EXPECT_EQ(text, was.at(file)) << file;
+    auto small = opened("starspeed_studio_parts_outline_small", small_flight);
+    EXPECT_TRUE(has(refused(small, "part.add", {{"name", "Odd"}, {"outline", "round"}}),
+                    "has no outlines to choose from"));
+}
+
+TEST(StudioParts, ASocketThatTakesOnlyTheNewPartNeedsNoToolRun) {
+    auto on = opened("starspeed_studio_parts_alone");
+    run(on, "part.add",
+        {{"name", "Tide coil"}, {"words", "Tide coil: new."}, {"sockets", {{"drive", {7}}}}});
+    run(on, "part.sockets", {{"part", "spin_coil"}, {"bay", "drive"}, {"sockets", {1, 3, 5}}});
+    run(on, "save");
+    // (The place says whose its pictures are, so the new part is not drawn as the old one.)
+    for (const auto& place : held_file(on, "layouts/engine_room.json")["board"])
+        if (place["group"] == 0 && place["slot"] == 6) {
+            EXPECT_EQ(place["parts"], json{"spin_coil"});
+        }
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
+}
+
+TEST(StudioParts, APackWrittenByHandIsAsItWasOnceANewPartIsGone) {
+    const std::string cells = R"({"name": "cells", "sockets": [{"takes": ["cell"], "repeat": 4}]})";
+    for (const std::string sockets :
+         {R"([{"takes": ["cell"], "repeat": 2}, {"takes": ["cell"], "repeat": 2}])",
+          R"([{"takes":["cell"],"repeat":4}])",
+          "[\n      {\n        \"takes\": [\"cell\"],\n        \"repeat\": 4\n      }\n    ]"}) {
+        auto on = opened("starspeed_studio_parts_by_hand", small_flight);
+        const auto file = on.pack.dir() / "rules/ship.json";
+        auto text = slurp(file);
+        text.replace(text.find(cells), cells.size(),
+                     R"({"name": "cells", "sockets": )" + sockets + "}");
+        spill(file, text);
+        run(on, "part.add",
+            {{"name", "Odd cell"}, {"sockets", {{"cells", {3}}}}, {"breaks_saves", true}});
+        run(on, "save");
+        EXPECT_NE(slurp(file), text);
+        run(on, "part.remove", {{"part", "odd_cell"}, {"breaks_saves", true}});
+        run(on, "save");
+        EXPECT_EQ(slurp(file), text);
+    }
+    // An empty column at the end is the person's own.
+    auto on = opened("starspeed_studio_parts_by_hand_column");
+    const auto add = [&](const char* name) {
+        run(on, "part.add",
+            {{"name", name}, {"words", std::string(name) + ": new."}, {"sockets", json::object()}});
+    };
+    auto list = json::parse(slurp(on.pack.dir() / "tools/made_files.json"));
+    list["tools"].erase(0);
+    spill(on.pack.dir() / "tools/made_files.json", list.dump());
+    add("Tide coil");
+    run(on, "save");
+    const auto file = on.pack.dir() / "layouts/engine_room.json";
+    auto room = json::parse(slurp(file));
+    room["columns"].back() = json::object();
+    const auto text = room.dump(1);
+    spill(file, text);
+    add("Neap coil");
+    run(on, "part.remove", {{"part", "neap_coil"}, {"breaks_saves", true}});
+    run(on, "save");
+    EXPECT_EQ(slurp(file), text);
+    // The part whose column stands empty, as it was added before the room had a plain picture, can
+    // be taken out too.
+    add("Neap coil");
+    run(on, "part.remove", {{"part", "tide_coil"}, {"breaks_saves", true}});
+    EXPECT_EQ(held_file(on, "layouts/engine_room.json")["columns"].back()["tiers"][0]["one"],
+              "Neap coil");
+}
+
+TEST(StudioParts, ThePicksNameTheColumnsThatAreLeft) {
+    auto on = opened("starspeed_studio_parts_picks", small_flight);
+    // What it says of a room with one picture for whatever is in a socket.
+    const json added =
+        run(on, "part.add", {{"name", "Odd cell"}, {"like", "cell"}, {"breaks_saves", true}});
+    EXPECT_TRUE(says(added, "in a socket it looks like the part that the socket was made for"));
+    run(on, "part.add", {{"name", "Odd lens"}, {"like", "emitter"}, {"breaks_saves", true}});
+    run(on, "save");
+    const auto file = on.pack.dir() / "layouts/engine_room.json";
+    auto room = json::parse(slurp(file));
+    const auto first = room["columns"].size();
+    room["columns"].push_back({{"tiers", {{{"one", "Odd cell"}, {"many", "Odd cells"}}}}});
+    room["columns"].push_back(room["columns"][4]);
+    room["picks"][4][4]["column"] = first + 1;
+    room["picks"][0][3]["column"] = first;
+    spill(file, room.dump(1));
+    run(on, "part.remove", {{"part", "odd_cell"}, {"breaks_saves", true}});
+    const json left = held_file(on, "layouts/engine_room.json");
+    EXPECT_EQ(left["picks"][4][4]["column"], first);
+    EXPECT_EQ(left["picks"][0][3]["column"], -1);
+    EXPECT_EQ(left["picks"][4][3]["column"], 4);
+}
+
 TEST(StudioParts, WhatATradePageNeedsOfANewPartIsAskedFor) {
     auto on = opened("starspeed_studio_parts_trade_asks");
     give_a_list_of_ids(on);

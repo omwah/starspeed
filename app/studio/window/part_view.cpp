@@ -99,6 +99,7 @@ void part_view::read() {
         trade_ = {};
         trade_.why_not = page.error().message;
     }
+    outlines_ = plain_outlines_of(*game_);
     // (Bay by bay, as the ship has them, and then what no socket takes.)
     std::vector<std::string> bays;
     for (const auto& bay : game_->data().ship.bays)
@@ -132,6 +133,7 @@ void part_view::read() {
 void part_view::read_part() {
     fields_.clear();
     shown_ = json();
+    outline_.clear();
     const auto* const one = shown();
     if (!game_ || !one)
         return;
@@ -140,6 +142,8 @@ void part_view::read_part() {
         return;
     if (auto told = part_shown(*game_, *item))
         shown_ = std::move(*told);
+    if (!outlines_.all.empty() && shown_plain(on_.pack, *game_, *item).value_or(false))
+        outline_ = outline_of(outlines_, *game_, *item);
     for (const auto& value : part_values(*game_, *item)) {
         auto field = field_of(*game_, value.value);
         if (!field)
@@ -180,6 +184,7 @@ bool part_view::change(const std::string& command, const json& args) {
         new_name_.clear();
         new_words_.clear();
         new_picture_.clear();
+        new_outline_.clear();
         new_sockets_.forget();
         const auto found = std::ranges::find(all_, args["name"].get<std::string>(), &entry::name);
         if (found != all_.end())
@@ -232,15 +237,20 @@ bool part_view::fit(const std::string& bay, std::size_t socket, json part) {
 }
 
 bool part_view::add(const std::string& name, const std::string& like, const std::string& words,
-                    const std::string& picture, const json& sockets) {
+                    const std::string& picture, const json& sockets, const std::string& outline) {
     json args{{"name", name}};
     if (!sockets.is_null())
         args["sockets"] = sockets;
     for (const auto& [key, value] :
-         {std::pair{"like", &like}, std::pair{"words", &words}, std::pair{"picture", &picture}})
+         {std::pair{"like", &like}, std::pair{"words", &words}, std::pair{"picture", &picture},
+          std::pair{"outline", &outline}})
         if (!value->empty())
             args[key] = *value;
     return change("part.add", args);
+}
+
+bool part_view::set_outline(const std::string& outline) {
+    return change("item.set", {{"item", part()}, {"values", {{"outline", outline}}}});
 }
 
 void part_view::type_new(const std::string& name, const std::string& like, const std::string& words,
@@ -400,6 +410,16 @@ void part_view::new_part() {
     new_sockets_.start_as(*game_, new_like_);
     new_sockets_.draw(*game_, places_);
     new_on_trade_page();
+    std::string outline = new_outline_;
+    if (!outlines_.all.empty()) {
+        // (Until one is clicked it goes by the sockets ticked.)
+        if (outline.empty())
+            outline = outline_for(outlines_, new_sockets_.ticked());
+        if (const auto one = outline_choice(owner_, on_.pack, *game_, pictures_, outlines_, outline,
+                                            "new outline ", places_))
+            new_outline_ = *one;
+        dim(tr("parts.new_outline_words"));
+    }
     // (Without a choice it has the plain picture, where the page has one.)
     const auto picture = new_picture_.empty() && !trade_.plain ? new_like_ : new_picture_;
     const bool ready = !new_name_.empty() && trade_.why_not.empty() &&
@@ -417,7 +437,7 @@ void part_view::new_part() {
         const auto name = new_name_, like = new_like_,
                    words = trade_.has_lines ? new_words_ : std::string(),
                    shown = trade_.there ? picture : std::string();
-        add(name, like, words, shown, new_sockets_.chosen(*game_));
+        add(name, like, words, shown, new_sockets_.chosen(*game_), outline);
     }
 }
 
@@ -472,7 +492,7 @@ void part_view::new_on_trade_page() {
                               (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2};
     if (shown >= 0)
         item_picture(shown, px(72));
-    else if (trade_.plain)
+    else if (trade_.plain && outlines_.all.empty())
         pictures_.draw_cut(owner_, on_.pack, *game_, *trade_.plain, px(72));
 }
 

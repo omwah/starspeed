@@ -138,6 +138,7 @@ result change_sockets(studio_session& on, const std::string& command, const json
     data_edit edit(on);
     if (const auto ok = take_in_sockets(edit, b, id, wanted); !ok)
         return std::unexpected(ok.error());
+    sockets_as_before(edit);
     const auto& fitted = game.data().ship.fitted;
     if (b < fitted.size())
         for (std::size_t s = 0; s < fitted[b].size(); ++s)

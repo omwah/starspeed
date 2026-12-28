@@ -39,6 +39,12 @@ core::result<nlohmann::ordered_json> parse_json(std::string_view text);
 /// The value at `at` of `text`.
 core::result<nlohmann::ordered_json> json_at(std::string_view text, std::string_view at);
 
+/// The value at `at` of `text` as it is spelled there.
+core::result<std::string> json_spelled_at(std::string_view text, std::string_view at);
+/// `text` with what is there at `at` spelled `spelled`, which is JSON.
+core::result<std::string> json_spell(std::string_view text, std::string_view at,
+                                     std::string_view spelled);
+
 /// `text` with the value at `at` made `value`. A key the object has not is added after its last
 /// one; in a list, the part `-` adds after the last element. The place's parent must be there.
 core::result<std::string> json_set(std::string_view text, std::string_view at,

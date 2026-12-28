@@ -468,6 +468,8 @@ be named as the ship's file has it or as the player reads it in the engine room.
 sockets that take the part `like` names. With `{}`, or with neither, no socket takes it, and the answer says that it cannot
 be fitted. The same argument is there in `item.add` for an item of the kind `fitted`.
 
+In the window the boxes begin as the sockets of the part it is like, and follow them if those change.
+
 The part comes last in what a socket takes. A socket's first part stays the one that its outline shows and that an
 [empty socket is called by](layouts-engine_room.md).
 
@@ -476,7 +478,9 @@ The part comes last in what a socket takes. A socket's first part stays the one 
 Where the pack's engine room has a rack of spares and [a plain picture](layouts-engine_room.md#a-part-without-a-picture)
 (`unpictured`), as The Long Ebb's has, `part.add` gives the new part a column there, with its name, the word for
 several of it and the line of the trade page. The player then sees it with the plain picture among the spares, in a socket, and
-knocked out. The word for several is made from the name (`Deep eyes`). `part.rename` and a change of the words
+knocked out. Where [the plain picture has outlines](layouts-engine_room.md#a-part-without-a-picture), `outline` chooses one, for
+example `outline=round`; without it the new part has the outline of the most of its sockets. `item.set` changes it later
+(`values={"outline": "hexagon"}`, or `null` for the usual one), and so do the squares under the picture in the window. The word for several is made from the name (`Deep eyes`). `part.rename` and a change of the words
 change the column too, and `part.remove` takes it away. In a room without these the part is not shown, and `left` in
 `item.show` says so.
 
@@ -513,8 +517,8 @@ starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "pri
 |---|---|
 | `item.list` | every item with its kind and family, and how many things are left to do for it |
 | `item.show item=` | the item in every place the pack has it, and what is left to do |
-| `item.add name= kind= like= sockets= family= words= picture= prices= in_new_game=` | adds an item at the end of the list |
-| `item.set item= values=` | changes its `name`, `words`, `picture`, `family`, `currency`, `in_new_game` and `prices`, all in one step |
+| `item.add name= kind= like= sockets= family= words= picture= outline= prices= in_new_game=` | adds an item at the end of the list |
+| `item.set item= values=` | changes its `name`, `words`, `picture`, `outline`, `family`, `currency`, `in_new_game` and `prices`, all in one step |
 | `item.mentions item=` | every place in the pack that mentions the item, and whether it can be removed |
 | `item.remove item=` | removes it with its prices, how many a new game has, and what the trade page and the engine room have for it |
 

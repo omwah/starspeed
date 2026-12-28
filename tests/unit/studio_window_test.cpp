@@ -5336,8 +5336,37 @@ TEST(StudioPartsWindow, ANewPartIsAskedForItsWordsAndPictureWhereTheTradePageHas
     press("new eyes 1");
     press("new eyes 3");
     press("new eyes 4");
+    // The outline of its plain picture goes by the sockets until one is clicked.
+    press("new outline hexagon");
     press_add();
     ASSERT_EQ(shown.part(), "far_eye") << window.panels->hint();
+    const auto outline = [&] {
+        return json::parse(**on.pack.read("rules/items.json"))["items"].back().value("outline",
+                                                                                     std::string());
+    };
+    EXPECT_EQ(outline(), "hexagon");
+    press("outline octagon");
+    EXPECT_EQ(outline(), "octagon");
+    press("outline square");
+    EXPECT_EQ(outline(), "");
+    // The boxes follow the sockets of the part it is like when those change.
+    shown.type_new("Odd eye", "range_eye", "Odd eye: sees.", {});
+    settle(window);
+    shown.change("part.sockets", {{"part", "range_eye"}, {"bay", "eyes"}, {"sockets", {1, 2}}});
+    settle(window);
+    press("new eyes 1");
+    press_add();
+    std::vector<bool> odd;
+    for (const auto& one : json::parse(**on.pack.read("rules/ship.json"))["bays"][4]["sockets"])
+        odd.push_back(std::ranges::find(one["takes"], "odd_eye") != one["takes"].end());
+    EXPECT_EQ(odd, (std::vector<bool>{false, true, false, false}));
+    shown.open("odd_eye");
+    shown.ask_removal();
+    if (!shown.remove(false) && shown.asking())
+        shown.answer(true);
+    settle(window);
+    shown.open("far_eye");
+    settle(window);
     const auto eyes = json::parse(**on.pack.read("rules/ship.json"))["bays"][4]["sockets"];
     std::vector<bool> takes;
     for (const auto& one : eyes)
@@ -5420,6 +5449,11 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
         shown.add("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", "range_eye");
         settle(window);
         window.save(out / "trade_3_added.png");
+        shown.add("Far eye", "range_eye", "Far eye: sees ships from farther off.");
+        settle(window);
+        window.save(out / "trade_3b_its_outline.png");
+        shown.open("deep_eye");
+        settle(window);
         shown.ask_removal();
         settle(window);
         window.save(out / "trade_4_what_goes_with_it.png");

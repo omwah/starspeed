@@ -208,4 +208,22 @@ core::result<void> join_sockets(data_edit& edit, std::size_t bay, const json& be
     return {};
 }
 
+void sockets_as_before(data_edit& edit) {
+    // (An entry for several sockets comes to as many for one each.)
+    const auto one_by_one = [](const nlohmann::json& sockets) {
+        auto out = nlohmann::json::array();
+        for (auto entry : sockets) {
+            const auto count = entry.is_object() ? entry.value("repeat", std::size_t{1}) : 1;
+            if (entry.is_object())
+                entry.erase("repeat");
+            for (std::size_t s = 0; s < count; ++s)
+                out.push_back(entry);
+        }
+        return out;
+    };
+    const auto bays = edit.value(ship_rules_file, "bays").size();
+    for (std::size_t b = 0; b < bays; ++b)
+        edit.spell_as_before(ship_rules_file, sockets_at(b), one_by_one);
+}
+
 } // namespace starspeed::studio

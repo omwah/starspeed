@@ -197,6 +197,29 @@ void data_edit::put(const std::string& file, std::string text, const std::string
     note(file, at, std::move(was), std::move(now));
 }
 
+void data_edit::spell_as_before(const std::string& file, const std::string& at,
+                                const std::function<nlohmann::json(const nlohmann::json&)>& same) {
+    const auto held = texts_.find(file);
+    if (held == texts_.end())
+        return;
+    const auto now = json_at(held->second, at);
+    if (!now)
+        return;
+    const auto wanted = same(nlohmann::json(*now));
+    for (const auto& text : on_.pack.earlier_texts(file)) {
+        const auto was = json_at(text, at);
+        if (!was || same(nlohmann::json(*was)) != wanted)
+            continue;
+        const auto spelled = json_spelled_at(text, at);
+        if (auto made = spelled ? json_spell(held->second, at, *spelled) : spelled) {
+            if (*was != *now)
+                note(file, at, *now, *was);
+            held->second = std::move(*made);
+        }
+        return;
+    }
+}
+
 std::optional<std::string> data_edit::now_at(const word_at& place) const {
     const auto now = text(place.file);
     return now ? text_at(place.file, *now, place.at) : std::nullopt;

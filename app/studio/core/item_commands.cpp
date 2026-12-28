@@ -7,6 +7,7 @@
 #include "studio/core/item_facts.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/plain_outlines.h"
 #include "studio/core/price_edit.h"
 #include "studio/core/trade_page.h"
 
@@ -20,8 +21,8 @@ using result = core::result<json>;
 
 namespace {
 
-constexpr const char* const value_names[] = {"name",     "words",       "picture", "family",
-                                             "currency", "in_new_game", "prices"};
+constexpr const char* const value_names[] = {"name",   "words",    "picture",     "outline",
+                                             "family", "currency", "in_new_game", "prices"};
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
@@ -99,7 +100,39 @@ core::result<void> change_picture(data_edit& edit, const project& pack, const he
     if (*picture == item)
         return refuse("Say whose picture the item is to have by the id or name of another item. "
                       "The picture it had before a change comes back with undo.");
+    const auto lent = picture_lent_by(pack, game, *picture);
+    if (!lent)
+        return std::unexpected(lent.error());
+    // (The plain one comes in the outline that the other has it in.)
+    if (*lent == plain_picture) {
+        const auto outlines = plain_outlines_of(game);
+        if (const auto ok =
+                write_outline(edit, outlines, item, outline_of(outlines, game, *picture));
+            !ok)
+            return ok;
+    }
     return lend_on_trade_page(edit, *page, game, item, *picture);
+}
+
+core::result<void> change_outline(data_edit& edit, const project& pack, const held_game& game,
+                                  int item, const json& now, bool given_plain) {
+    const auto outlines = plain_outlines_of(game);
+    if (!now.is_string() && !now.is_null())
+        return refuse("The value outline must be the name of an outline of the plain picture, for "
+                      "example values={\"outline\": \"round\"}, or null for the usual one.");
+    const auto name = now.is_null() && !outlines.all.empty()
+                          ? core::result<std::string>(outlines.usual)
+                          : outline_called(outlines, now.is_null() ? "" : now.get<std::string>());
+    if (!name)
+        return std::unexpected(name.error());
+    const auto plain = shown_plain(pack, game, item);
+    if (!plain)
+        return std::unexpected(plain.error());
+    if (!*plain && !given_plain)
+        return refuse(part_name(game, item) +
+                      " has pictures of its own, so no outline of the plain picture is seen. Leave "
+                      "outline out.");
+    return write_outline(edit, outlines, item, *name);
 }
 
 core::result<void> change_currency(data_edit& edit, const held_game& game, int item,
@@ -182,6 +215,12 @@ result set(studio_session& on, const std::string& command, const json& args) {
     }
     if (values.contains("picture"))
         if (const auto ok = change_picture(edit, on.pack, game, item, values["picture"]); !ok)
+            return std::unexpected(ok.error());
+    if (values.contains("outline"))
+        if (const auto ok =
+                change_outline(edit, on.pack, game, item, values["outline"],
+                               values.contains("picture") && values["picture"].is_null());
+            !ok)
             return std::unexpected(ok.error());
     if (values.contains("family")) {
         const auto family = text_of_value(values, "family", "cargo");
@@ -267,6 +306,7 @@ void add_item_commands(std::vector<command>& all) {
               {"picture", type::text, false,
                "the item, by its id or name, whose picture it has on the pack's trade page; left "
                "out, the plain picture where the page has one, or that of the item like= names"},
+              {"outline", type::text, false, outline_help},
               prices,
               {"in_new_game", type::whole, false, "how many a new game's hold has"}}),
          add_an_item});
@@ -278,8 +318,9 @@ void add_item_commands(std::vector<command>& all) {
              {item,
               {"values", type::object, true,
                "the values by name: name, words, picture (another item's id, or null for the plain "
-               "picture), family, currency, "
-               "in_new_game and prices, for example {\"words\": \"Lamp oil: burned in every "
+               "picture), outline (of the plain picture; null for the usual one), family, "
+               "currency, in_new_game and prices, for example {\"words\": \"Lamp oil: burned in "
+               "every "
                "lamp.\", \"prices\": {\"traders\": {\"sells\": 3}}}"}}),
          set});
     all.push_back({"item.mentions",

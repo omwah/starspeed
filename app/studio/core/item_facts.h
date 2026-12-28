@@ -3,6 +3,7 @@
 // before a player meets it whole. An item is an entry of `rules/items.json`.
 
 #include "studio/core/held_game.h"
+#include "studio/core/socket_edit.h"
 
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -25,8 +26,8 @@ std::string trade_line(const held_game& game, int item);
 core::result<std::optional<int>> picture_lent_by(const project& pack, const held_game& game,
                                                  int item);
 
-/// Says that the engine room does not show a part, for want of a plain picture.
-extern const char* const no_plain_part;
+/// Says how the engine room shows a part that these sockets take, where it has no plain picture.
+std::string no_plain_part(const held_game& game, const socket_choice& sockets);
 
 /// How many of the item a new game's hold has.
 int in_new_game(const held_game& game, int item);

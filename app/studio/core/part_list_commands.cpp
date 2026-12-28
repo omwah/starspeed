@@ -13,6 +13,7 @@
 #include "studio/core/made_files.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/plain_outlines.h"
 #include "studio/core/price_edit.h"
 #include "studio/core/resources.h"
 #include "studio/core/socket_edit.h"
@@ -460,7 +461,9 @@ core::result<std::string> layouts_hold_back(const project& pack, const held_game
         if (!column)
             return std::unexpected(column.error());
         const auto tool = tool_that_writes(*makers, engine_room_file, {});
-        if (column->within && !column->plain())
+        // (An empty one that keeps the place of a part added is no one's work.)
+        const bool added = game.data().items->at(item).added_later;
+        if (column->within && !column->plain() && !(column->empty() && added))
             return "The studio cannot remove this " + thing + ", because " + engine_room_file +
                    (column->pictured ? " has pictures made for it"
                                      : " has an empty column of spares in its place") +
@@ -869,6 +872,22 @@ result add(studio_session& on, const std::string& command, const json& args) {
             return std::unexpected(found.error());
         picture = *found;
     }
+    // (Without a choice of an outline the plain picture has that of the item asked for, where that
+    // one is plain too, or the shape of the sockets.)
+    const auto outlines = plain_outlines_of(*game);
+    std::string outline = outline_for(outlines, sockets);
+    if (args.contains("outline")) {
+        const auto found = outline_called(outlines, args["outline"].get<std::string>());
+        if (!found)
+            return std::unexpected(found.error());
+        outline = *found;
+    } else if (args.contains("picture")) {
+        const auto lent = picture_lent_by(on.pack, *game, *picture);
+        if (!lent)
+            return std::unexpected(lent.error());
+        if (*lent == plain_picture)
+            outline = outline_of(outlines, *game, *picture);
+    }
     if (page->has_lines && !args.contains("words"))
         return refuse("The pack's trade page says a line about each item, so give the words for "
                       "this one too. For example: words=\"" +
@@ -906,6 +925,11 @@ result add(studio_session& on, const std::string& command, const json& args) {
                                            {"added_later", true}});
         !ok)
         return std::unexpected(ok.error());
+    if (const auto ok = write_outline(edit, outlines, static_cast<int>(items.size()), outline); !ok)
+        return std::unexpected(ok.error());
+    if (!outline.empty())
+        edit.say("The outline of its plain picture is " + outline +
+                 ". The value outline of item.set changes it.");
     if (page->there) {
         if (const auto ok = add_to_trade_page(edit, *page, *game, id, name, words, *picture); !ok)
             return std::unexpected(ok.error());
@@ -990,7 +1014,7 @@ result add(studio_session& on, const std::string& command, const json& args) {
                      "itself, say so in " +
                      std::string(made_files_path) + ", with that tool: \"part_columns\": true.");
         } else if (column->room) {
-            edit.say(no_plain_part);
+            edit.say(no_plain_part(*game, sockets));
         }
     } else {
         edit.say("The pack's files and scripts find it as " + id +
@@ -1043,6 +1067,7 @@ core::result<void> take_from_ship(data_edit& edit, const std::string& id) {
     for (std::size_t b = 0; b < bays.size(); ++b)
         if (const auto ok = join_sockets(edit, b, bays[b]["sockets"]); !ok)
             return ok;
+    sockets_as_before(edit);
     return {};
 }
 
@@ -1158,7 +1183,8 @@ void add_part_list_commands(std::vector<command>& all) {
                         {"picture", type::text, false,
                          "the item, by its id or name, whose picture it has on the pack's trade "
                          "page; left out, the plain picture where the page has one, or that of the "
-                         "part like= names"}}),
+                         "part like= names"},
+                        {"outline", type::text, false, outline_help}}),
                    add});
     all.push_back({"part.rename", true,
                    "changes the name the player reads. The pack's files and scripts still find the "

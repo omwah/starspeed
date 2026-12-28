@@ -22,6 +22,7 @@ struct studio_session;
 /// A new item as the box below the list has it.
 struct typed_item {
     std::string name{}, kind = "carried", like{}, words{}, picture{};
+    std::string outline{}; ///< of its plain picture (empty: by its sockets, or the usual one)
     nlohmann::ordered_json sockets{}; ///< of a part (null: not said)
 };
 
@@ -100,6 +101,7 @@ private:
     std::string listed_; ///< the item the list last brought into sight
     std::map<std::string, ImVec2> rows_, places_;
     trade_page trade_; ///< the pack's trading page
+    plain_outlines outlines_;
     trade_pictures pictures_;
     typed_item new_;
     socket_boxes new_sockets_;
