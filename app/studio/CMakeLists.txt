@@ -85,7 +85,8 @@ if(TARGET starspeed::platform)
               window/video_panel.cpp window/resource_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
               window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
-              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp)
+              window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp
+              window/value_field.cpp window/part_view.cpp window/part_form.cpp)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats

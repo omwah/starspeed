@@ -57,6 +57,7 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
     "       starspeed-studio [options] <pack dir> window system=NAME\n"
     "       starspeed-studio [options] <pack dir> window ship=player|CRAFT|PEOPLE/KIND\n"
+    "       starspeed-studio [options] <pack dir> window part=NAME\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
@@ -171,6 +172,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.system = value;
         else if (key == "ship")
             options.ship = value;
+        else if (key == "part")
+            options.part = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")
@@ -304,7 +307,7 @@ int main(int argc, char** argv) {
         }
         const std::string text = args[i].substr(equals + 1);
         json value = studio::nests_too_deep(text) ? json(json::value_t::discarded)
-                                                   : json::parse(text, nullptr, false);
+                                                  : json::parse(text, nullptr, false);
         given[args[i].substr(0, equals)] = value.is_discarded() ? json(text) : std::move(value);
     }
     auto done = command(on, name, given);

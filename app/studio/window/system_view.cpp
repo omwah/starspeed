@@ -221,13 +221,8 @@ void system_view::frame() {
                                   .c_str());
     for (auto [wanted, name] : {std::pair{&show_mentions_, "system_mentions"},
                                 std::pair{&show_changes_, "system_changes"}})
-        if (*wanted)
-            if (const auto* const window = ImGui::FindWindowByName(panel(name).c_str());
-                window && window->DockNode && window->DockNode->TabBar) {
-                // (To the front of its own place, with the keys left to the panel that has them.)
-                window->DockNode->TabBar->NextSelectedTabId = window->TabId;
-                *wanted = false;
-            }
+        if (*wanted && in_front(panel(name)))
+            *wanted = false;
     if (const json go = std::exchange(go_to_, json()); go.is_string())
         owner_.resources().open(go.get<std::string>());
 }

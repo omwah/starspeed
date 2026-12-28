@@ -13,6 +13,7 @@
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/part_view.h"
 #include "studio/window/particle_picture.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
@@ -249,7 +250,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -272,7 +273,9 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
           "room_inspector", "systems",        "chart",           "goods",
           "system_bodies",  "system_changes", "system_mentions", "system_inspector",
           "ships",          "ship_model",     "ship_compare",    "fleets",
-          "ship_changes",   "try_fight",      "ship_inspector"})
+          "ship_changes",   "try_fight",      "ship_inspector",  "parts",
+          "part_does",      "part_sockets",   "part_changes",    "part_mentions",
+          "part_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
@@ -299,8 +302,34 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         EXPECT_TRUE(studio::has_words(std::string("ships.comes_to.") + sum)) << sum;
     for (const char* unit :
          {"units", "speed", "speed_a_frame", "fine", "frames", "ticks", "percent", "thousandths",
-          "mass_thousandths", "angle", "turn_rate", "points"})
+          "mass_thousandths", "angle", "angle_a_frame", "turn_rate", "points"})
         EXPECT_TRUE(studio::has_words(std::string("ships.unit.") + unit)) << unit;
+    // (Those of the parts are put together from what part.show answers.)
+    for (const char* pack : {"games/long_ebb", "packs/examples/small-flight"}) {
+        auto on = on_pack(fresh("studio_words_part"), pack, STARSPEED_LAUNCHER);
+        const auto all = studio::run_command(on, "part.list", json::object());
+        ASSERT_TRUE(all) << all.error().message;
+        for (const auto& one : (*all)["parts"]) {
+            const auto part = studio::run_command(on, "part.show", {{"part", one["part"]}});
+            ASSERT_TRUE(part) << part.error().message;
+            for (const auto& job : (*part)["jobs"])
+                EXPECT_TRUE(studio::has_words("parts.job." + job.get<std::string>())) << job;
+            for (const auto& row : (*part)["with_so_many_fitted"])
+                for (const auto& [name, value] : row["gives"].items())
+                    EXPECT_TRUE(studio::has_words("parts.result." + name)) << name;
+            for (const auto& [group, values] : (*part)["values"].items()) {
+                auto key = "ships.group." + group;
+                std::ranges::replace(key, ' ', '_');
+                EXPECT_TRUE(group == "stores" || studio::has_words(key)) << key;
+            }
+        }
+    }
+    for (const char* extra : {"gun_rate", "drive", "turn", "shield_front", "shield_back"})
+        EXPECT_TRUE(studio::has_words(std::string("parts.extra.") + extra)) << extra;
+    for (const char* unit : {"seconds", "metres", "metres_a_second", "metres_a_second_each_second",
+                             "degrees", "degrees_a_second"})
+        for (const char* few : {"", ".one"})
+            EXPECT_TRUE(studio::has_words(std::string("ships.known.") + unit + few)) << unit;
 }
 
 TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
@@ -1501,6 +1530,15 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                     window.panels->ships()->show(tab);
                     settle(window);
                     EXPECT_EQ(cut_off(), "") << ship << ", tab " << static_cast<int>(tab);
+                }
+            }
+            for (const char* const part : {"cell_stack", "wing_mind"}) {
+                window.panels->open_parts(part);
+                for (const auto tab :
+                     {studio::part_view::tab::does, studio::part_view::tab::sockets}) {
+                    window.panels->parts()->show(tab);
+                    settle(window);
+                    EXPECT_EQ(cut_off(), "") << part << ", tab " << static_cast<int>(tab);
                 }
             }
         }
@@ -3686,4 +3724,173 @@ TEST(StudioShipsWindow, IsPicturedForApproval) {
                  {{"file", "rules/ship.json"}, {"at", "refit_saved_ships"}, {"value", false}});
     settle(window);
     window.save(out / "8_saved_games_asked_about.png");
+}
+
+// ---- the parts of the ship ----------------------------------------------------------------------
+
+namespace {
+
+using part_tab = studio::part_view::tab;
+
+json part_told(studio::studio_session& on, const std::string& part) {
+    return answer(on, "part.show", {{"part", part}});
+}
+
+} // namespace
+
+TEST(StudioPartsWindow, APartIsChosenInTheListAndWithTheArrowKeys) {
+    auto on = laid_out("studio_parts_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_parts({});
+    auto& shown = *window.panels->parts();
+    settle(window);
+    EXPECT_EQ(shown.part(), "spin_coil");
+    const auto row = shown.row_place("lance_lens");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.part(), "lance_lens");
+    type_key(window, ImGuiKey_UpArrow);
+    EXPECT_EQ(shown.part(), "lance_emitter");
+    type_key(window, ImGuiKey_DownArrow);
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.part(), "fore_screen");
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
+TEST(StudioPartsWindow, AValueDraggedIsOneChangeAndAnUndoBringsItBack) {
+    auto on = laid_out("studio_parts_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_parts("cell_stack");
+    auto& shown = *window.panels->parts();
+    settle(window);
+    const auto power = [&] {
+        return part_told(on, "cell_stack")["values"]["parts"]["power_per_cell"]["value"].get<int>();
+    };
+    const auto at = shown.field_place("power_per_cell");
+    ASSERT_TRUE(at);
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(power(), 36);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(power(), 36);
+    EXPECT_EQ(shown.part(), "cell_stack");
+}
+
+TEST(StudioPartsWindow, ABoxSaysWhichSocketTakesThePartAndWhatMoreOfItAdds) {
+    auto on = laid_out("studio_parts_boxes");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_parts("range_eye");
+    auto& shown = *window.panels->parts();
+    shown.show(part_tab::sockets);
+    settle(window);
+    const auto press_box = [&](const char* name) {
+        const auto at = shown.field_place(name);
+        ASSERT_TRUE(at) << name;
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    press_box("eyes 2"); // (the bays that take it are the first)
+    EXPECT_EQ(part_told(on, "range_eye")["fits_sockets"], 2);
+    EXPECT_TRUE(shown.fit("eyes", 1, "range_eye"));
+    EXPECT_EQ(part_told(on, "range_eye")["in_new_ship"], 2);
+
+    shown.open("thrust_bell");
+    shown.show(part_tab::does);
+    settle(window);
+    press_box("extra_turn");
+    EXPECT_EQ(part_told(on, "thrust_bell")["extra_parts"]["turn"]["part"], "thrust_bell");
+    press_box("extra_turn");
+    EXPECT_FALSE(part_told(on, "thrust_bell")["extra_parts"].contains("turn"));
+}
+
+TEST(StudioPartsWindow, APartIsAddedNamedAndRemovedAndSavedGamesAreAskedAbout) {
+    auto on = on_pack(fresh("studio_parts_new"), "packs/examples/small-flight", STARSPEED_LAUNCHER);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_parts({});
+    auto& shown = *window.panels->parts();
+    settle(window);
+    EXPECT_FALSE(shown.add("Deep eye", "eye"));
+    ASSERT_TRUE(shown.asking());
+    settle(window);
+    shown.answer(false);
+    settle(window);
+    EXPECT_FALSE(shown.asking());
+    EXPECT_FALSE(on.pack.unsaved());
+    ASSERT_TRUE(shown.add("Deep eye", {}));
+    EXPECT_EQ(shown.part(), "deep_eye");
+    ASSERT_TRUE(shown.change("part.rename", {{"part", "deep_eye"}, {"name", "Far eye"}}));
+    EXPECT_EQ(shown.shown_name(), "Far eye");
+    shown.ask_removal();
+    settle(window);
+    EXPECT_EQ(shown.mentions()["can_be_removed"], true);
+    // The button is in the tab that has the keys, and what changed still comes in front of it.
+    const auto tab_in_front = [](const char* name) {
+        const auto* const panel = ImGui::FindWindowByName(studio::panel(name).c_str());
+        return panel && panel->DockNode && panel->DockNode->TabBar &&
+               panel->DockNode->TabBar->SelectedTabId == panel->TabId;
+    };
+    ImGui::SetWindowFocus(studio::panel("part_mentions").c_str());
+    settle(window);
+    EXPECT_TRUE(tab_in_front("part_mentions"));
+    shown.remove(false);
+    settle(window);
+    if (shown.asking())
+        shown.answer(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("deep_eye"));
+    EXPECT_TRUE(tab_in_front("part_changes"));
+}
+
+TEST(StudioPartsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    {
+        auto on = laid_out("studio_parts_stills");
+        panels_alone window(on, 1600, 900);
+        window.paint();
+        window.panels->open_parts("lance_emitter");
+        auto& shown = *window.panels->parts();
+        settle(window);
+        window.save(out / "1_what_a_part_does.png");
+        shown.open("cell_stack");
+        settle(window);
+        shown.set("power_per_cell", 40);
+        settle(window);
+        window.save(out / "2_a_value_changed.png");
+        shown.open("range_eye");
+        shown.show(part_tab::sockets);
+        settle(window);
+        shown.take("eyes", 1, true);
+        settle(window);
+        window.save(out / "3_the_sockets.png");
+        shown.open("gun_mind");
+        shown.show(part_tab::does);
+        settle(window);
+        window.save(out / "4_the_gunner.png");
+        shown.open("star_compass");
+        shown.ask_removal();
+        settle(window);
+        window.save(out / "5_what_mentions_a_part.png");
+    }
+    auto on =
+        on_pack(fresh("studio_parts_stills_2"), "packs/examples/small-flight", STARSPEED_LAUNCHER);
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_parts({});
+    auto& shown = *window.panels->parts();
+    settle(window);
+    shown.add("Deep eye", "eye");
+    settle(window);
+    window.save(out / "6_saved_games_asked_about.png");
+    shown.answer(true);
+    settle(window);
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "7_a_new_part.png");
 }

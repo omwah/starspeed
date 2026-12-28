@@ -414,13 +414,8 @@ void ship_view::frame() {
     // (The arrow keys go from ship to ship from the start.)
     if (std::exchange(first_, false) && !ImGui::GetIO().WantTextInput && !asked)
         ImGui::SetWindowFocus(panel("ships").c_str());
-    if (show_changes_)
-        if (const auto* const window = ImGui::FindWindowByName(panel("ship_changes").c_str());
-            window && window->DockNode && window->DockNode->TabBar) {
-            // (To the front of its own place, with the keys left to the panel that has them.)
-            window->DockNode->TabBar->NextSelectedTabId = window->TabId;
-            show_changes_ = false;
-        }
+    if (show_changes_ && in_front(panel("ship_changes")))
+        show_changes_ = false;
 }
 
 ImU32 ship_view::ink_of(const entry& one) const {

@@ -4,6 +4,7 @@
 #include "studio/core/timeline_script.h"
 #include "studio/core/trial.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/part_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
@@ -181,6 +182,14 @@ void app::open_ships(const std::string& name) {
     ships_->open(name);
 }
 
+void app::open_parts(const std::string& name) {
+    leave_scene();
+    space_ = workspace::part;
+    if (!parts_)
+        parts_ = std::make_unique<part_view>(*this, on_);
+    parts_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -340,6 +349,8 @@ void app::changed() {
             systems_->open({});
         else if (space_ == workspace::ship)
             ships_->open({});
+        else if (space_ == workspace::part)
+            parts_->open({});
         else
             room_->open({});
         return;
@@ -665,6 +676,8 @@ void app::frame() {
         systems_->frame();
     } else if (space_ == workspace::ship) {
         ships_->frame();
+    } else if (space_ == workspace::part) {
+        parts_->frame();
     } else {
         if (scene_stale_)
             changed();

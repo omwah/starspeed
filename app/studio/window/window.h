@@ -24,6 +24,7 @@ struct window_options {
     std::string encounter; ///< the Encounter workspace is shown, with this one (empty: it is not)
     std::string system;    ///< the Systems workspace is shown, with this one (empty: it is not)
     std::string ship;      ///< the Ships workspace is shown, with this one (empty: it is not)
+    std::string part;      ///< the Parts workspace is shown, with this one (empty: it is not)
     std::string shown;     ///< a resource the Inspector shows, as `model:ships:tug`
     std::string language = "en"; ///< the language of the window's words
     std::filesystem::path shot;  ///< draw the window into this .png with no window shown, and end

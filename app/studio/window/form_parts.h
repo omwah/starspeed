@@ -1,5 +1,5 @@
 #pragma once
-// What the forms of the Systems and Ships workspaces are put together from.
+// What the forms of the Systems, Ships and Parts workspaces are put together from.
 
 #include "studio/core/json_edit.h"
 #include "studio/window/strings.h"
@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
@@ -80,6 +81,23 @@ inline bool choice(const std::string& words, nlohmann::ordered_json& now,
         ImGui::EndCombo();
     }
     return changed;
+}
+
+/// Brings the panel `name` to the front of the tabs it is among, with the keys left to the panel
+/// that has them. True once it is in front: ask again each frame until then.
+inline bool in_front(const std::string& name) {
+    auto* const window = ImGui::FindWindowByName(name.c_str());
+    if (!window || !window->DockNode || !window->DockNode->TabBar)
+        return false;
+    auto& tabs = *window->DockNode->TabBar;
+    if (tabs.SelectedTabId == window->TabId)
+        return true;
+    // (The tab that has the keys stays in front, so where it is a neighbour, they go along.)
+    const auto* const keys = ImGui::GetCurrentContext()->NavWindow;
+    if (keys && keys->RootWindow->DockNode == window->DockNode)
+        ImGui::FocusWindow(window);
+    tabs.NextSelectedTabId = window->TabId;
+    return false;
 }
 
 /// A name of the pack's files as words: "lance_emitter" is "lance emitter".
