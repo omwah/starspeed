@@ -722,14 +722,44 @@ float edge_share(const std::array<double, 3>& eye,
     return lengths > 0 ? sun_share(turned / lengths) : 0;
 }
 
-/// The glass of a lamp that is out: its own colour, dark, shaded as the hull about it is.
-render::surface unlit_glass(const render::surface& glass) {
-    constexpr float left = 0.25f; // (of its colour)
-    render::surface out;
+/// The glass of a lamp turned down, as it is drawn.
+struct dimmed_glass {
+    render::surface of;
+    /// The part of its light that is its own; the rest is what falls on it.
+    float own = 0;
+};
+
+/// The part of its colour the glass of a lamp that is out has left.
+constexpr float unlit_share = 0.25f;
+/// The level, in per cent, from which a glass shines by itself alone.
+constexpr int shining_from = 10;
+
+/// `glass` at `level` per cent, under 100. Out, it is dark and shaded as the hull about it is. Up
+/// to `shining_from` its own light takes the place of what falls on it; from there it shines
+/// evenly, brighter with the level up to its full colour at 100. There is no step anywhere.
+dimmed_glass glass_at(const render::surface& glass, int level) {
+    dimmed_glass out;
+    float share = unlit_share;
+    if (level < shining_from) {
+        out.own = static_cast<float>(std::max(level, 0)) / shining_from;
+    } else {
+        out.of.lamp = true;
+        out.own = 1;
+        share +=
+            (1 - unlit_share) * static_cast<float>(level - shining_from) / (100 - shining_from);
+    }
     for (std::size_t ch = 0; ch < 3; ++ch)
-        out.colour[ch] = std::clamp(glass.colour[ch], 0.0f, 1.0f) * left;
-    out.colour[3] = glass.colour[3];
+        out.of.colour[ch] = std::clamp(glass.colour[ch], 0.0f, 1.0f) * share;
+    out.of.colour[3] = glass.colour[3];
     return out;
+}
+
+/// How the glow about a glass at `level` per cent is drawn, of a model whose glows are `look`: from
+/// none where the glass begins to shine by itself to all of it at 100.
+render::glow_look glow_at(render::glow_look look, int level) {
+    if (level < 100)
+        look.strength = look.strength * std::max(0, level - shining_from) / (100 - shining_from);
+    return look;
 }
 
 /// Calls `fill(a, b, c, colour, laid)` for each triangle to be filled of the triangles `first` to
@@ -740,14 +770,15 @@ template <class Fill>
 void part_triangles(const mesh_model& model, const mesh_model::part& part,
                     const mesh_placement& place, bool lit, bool cull, std::size_t first,
                     std::size_t last, Fill&& fill) {
-    const bool dark = place.dark(part);
-    const render::surface glass = dark ? unlit_glass(part) : render::surface{};
-    const render::surface& shown = dark ? glass : part;
+    const int level = place.level_of(part);
+    const bool dimmed = level < 100;
+    const auto glass = dimmed ? glass_at(part, level) : dimmed_glass{};
+    const render::surface& shown = dimmed ? glass.of : part;
     laid_piece laid;
     laid.paint.of = &part;
     laid.paint.lay = part.lay;
     laid.paint.lit = lit;
-    if (place.details && !dark) {
+    if (place.details && !dimmed) {
         laid.paint.pattern = pattern_of(model, part);
         if (laid.paint.pattern && laid.paint.pattern->what == render::pattern::kind::detail &&
             !(place.patterned > 0))
@@ -796,7 +827,14 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
                           length * (sense < 0 ? -1 : 1);
             }
         }
-        const std::array<std::uint8_t, 3> colour = render::face_colour(shown, lit, towards);
+        std::array<std::uint8_t, 3> colour = render::face_colour(shown, lit, towards);
+        if (dimmed && !shown.lamp) {
+            const auto full = render::face_colour(shown, false, std::nullopt);
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                colour[ch] = static_cast<std::uint8_t>(std::lround(
+                    static_cast<float>(colour[ch]) +
+                    (static_cast<float>(full[ch]) - static_cast<float>(colour[ch])) * glass.own));
+        }
         std::array<laid_corner, 3> worn{};
         if (wears) {
             laid.paint.towards = towards;
@@ -945,7 +983,7 @@ float glow_depth(const mesh_placement& place, double z, double slope, double siz
 /// The pixels a lamp is looked for at: four of them.
 using sight_pixels = std::array<std::array<int, 2>, 4>;
 
-/// Calls `seen(colour, cx, cy, depth, size, sights)` for each lamp of `model` placed so whose
+/// Calls `seen(colour, cx, cy, depth, size, sights, look)` for each lamp of `model` placed so whose
 /// middle's pixel (`cx`, `cy`) is inside `cut`: the lamp's colour, the pixel, the depth of its glow
 /// (see `glow_depth`), its size in pixels and the pixels it is in sight at where one of them shows
 /// its colour. A lamp is a triangle of a lamp's part, its middle the mean of its corners (the pixel
@@ -964,12 +1002,17 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
         return cx >= cut.x && cy >= cut.y && cx < cut.x + cut.w && cy < cut.y + cut.h;
     };
     for (const auto& part : model.parts) {
-        if (!part.lamp || place.dark(part) || !well_formed(part))
+        if (!part.lamp || !well_formed(part))
             continue;
+        const int level = place.level_of(part);
+        const auto look = glow_at(model.glows, level);
+        if (look.strength <= 0)
+            continue;
+        const auto glass = level < 100 ? glass_at(part, level).of.colour : part.colour;
         std::array<std::uint8_t, 3> colour{};
         for (std::size_t ch = 0; ch < 3; ++ch)
-            colour[ch] = static_cast<std::uint8_t>(
-                std::lround(std::clamp(part.colour[ch], 0.0f, 1.0f) * 255.0f));
+            colour[ch] =
+                static_cast<std::uint8_t>(std::lround(std::clamp(glass[ch], 0.0f, 1.0f) * 255.0f));
         if (!part.lamps.empty()) {
             // (One glow a lamp.)
             for (const auto& lamp : part.lamps) {
@@ -1021,8 +1064,8 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                     if (const auto of = slope_of(at); whole && of.area > plane.area)
                         plane = of;
                 }
-                seen(colour, cx, cy,
-                     glow_depth(place, (*middle)[2], plane.slope, size, model.glows), size, sights);
+                seen(colour, cx, cy, glow_depth(place, (*middle)[2], plane.slope, size, look), size,
+                     sights, look);
             }
             continue;
         }
@@ -1047,8 +1090,8 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
             const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
             if (!inside(cx, cy))
                 continue;
-            seen(colour, cx, cy, glow_depth(place, z, slope_of(at).slope, size, model.glows), size,
-                 sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}});
+            seen(colour, cx, cy, glow_depth(place, z, slope_of(at).slope, size, look), size,
+                 sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}}, look);
         }
     }
 }
@@ -1061,13 +1104,13 @@ void glows_for_gpu(const mesh_model& model, const mesh_placement& place, const r
         return;
     for_lamps(model, place, cut,
               [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, float depth,
-                  double size, const sight_pixels& sights) {
+                  double size, const sight_pixels& sights, const render::glow_look& look) {
                   render::gpu_glow g;
                   g.x = cx, g.y = cy;
                   g.size = glow_size(size);
                   g.depth = depth;
                   g.colour = colour;
-                  g.look = model.glows;
+                  g.look = look;
                   g.own_sights = sights != sight_pixels{{{cx, cy}, {cx, cy}, {cx, cy}, {cx, cy}}};
                   if (g.own_sights)
                       g.sights = sights;
@@ -1099,8 +1142,8 @@ void lamps_to_look_for(const mesh_model& model, const mesh_placement& place,
         return;
     for_lamps(model, place, cut,
               [&](const std::array<std::uint8_t, 3>& colour, int cx, int cy, float depth,
-                  double size, const sight_pixels& sights) {
-                  found.push_back({{colour, cx, cy, size, model.glows, depth}, sights});
+                  double size, const sight_pixels& sights, const render::glow_look& look) {
+                  found.push_back({{colour, cx, cy, size, look, depth}, sights});
               });
 }
 
@@ -2381,7 +2424,10 @@ private:
                      ambient};
         for (std::size_t p = 0; p < model.parts.size() && p < kept.meshes.size(); ++p) {
             const auto& part = model.parts[p];
-            const bool dark = place.dark(part), lamp = part.lamp && !dark;
+            const int level = place.level_of(part);
+            const bool dimmed = level < 100;
+            const auto glass = dimmed ? glass_at(part, level) : dimmed_glass{};
+            const bool lamp = dimmed ? glass.of.lamp : part.lamp;
             render::gpu_draw d;
             d.mesh = kept.meshes[p];
             d.texture =
@@ -2426,8 +2472,9 @@ private:
                     d.eye[c] = static_cast<float>(place.eye[c]);
             }
             d.light = lamp ? std::array<float, 4>{0, 0, 0, 1} : light;
-            d.colour = dark ? unlit_glass(part).colour : part.colour;
-            if (!dark && part.stepped(lit)) {
+            d.colour = dimmed ? glass.of.colour : part.colour;
+            d.own_light = dimmed && !lamp ? glass.own : 0;
+            if (!dimmed && part.stepped(lit)) {
                 // (A colour run: the shader is given the way to the light as it is, and picks.)
                 d.light = {place.light[0], place.light[1], place.light[2], 0};
                 d.steps = static_cast<int>(std::min<std::size_t>(part.run.size(), 8));
@@ -2436,7 +2483,7 @@ private:
                     d.run[k] = {part.run[k][0] / 255.0f, part.run[k][1] / 255.0f,
                                 part.run[k][2] / 255.0f, 1.0f};
             }
-            if (!dark)
+            if (!dimmed)
                 give_details(model, part, place, d);
             // (A lamp is never shaded, nor a sun.)
             if (sun_body && !lamp && !(part.gives_light && d.laid.any())) {
@@ -2826,7 +2873,7 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
 
     out.nearer = std::clamp(object.nearer, 1e-9, 1.0);
     out.eye = eye_of(out);
-    out.lamps_out = object.lamps_out;
+    out.lamps = object.lamps;
 
     // Clip space from the camera's: x = s(cx z + f x) - z, y = z - s(cy z + f y), the depth
     // from 1 at the nearest the original draws toward 0 far off, and w = z (the depth is near / z,

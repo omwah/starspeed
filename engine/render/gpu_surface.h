@@ -83,6 +83,10 @@ struct gpu_draw {
     std::array<float, sun_maps> sun_offset{};
     /// The lamps that light the face (null: none; only a draw with `sun` is lit by them).
     std::shared_ptr<const lamp_set> lamps;
+    /// The part of its light that is its own, 0 to 1, in place of that part of all that falls on it
+    /// (the light every face has, the sun's and the lamps'): at 1 its colour as it is. Not for a
+    /// ball nor a draw with a colour run.
+    float own_light = 0;
     float shine = 0;     ///< how much it catches their light, 0 to 1 (only a draw with `sun`)
     float sun_share = 1; ///< how much of the sun reaches the whole body (a world may hide it)
     gpu_laid laid; ///< its pattern and marking (none: drawn exactly as without them)

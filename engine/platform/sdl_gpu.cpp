@@ -1015,6 +1015,9 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         SDL_GPUTextureSamplerBinding picture{texture == textures_.end() ? white_ : texture->second,
                                              sampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
+        // (Light of its own takes the place of a part of what falls on it.)
+        const float own = d.steps > 0 ? 0.0f : std::clamp(d.own_light, 0.0f, 1.0f);
+        const float fallen = 1 - own;
         if (sunlit) {
             sunlit_block block{};
             std::memcpy(block.clip, d.clip.data(), sizeof block.clip);
@@ -1038,8 +1041,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.run, d.run.data(), sizeof paint.run);
             paint.steps = std::clamp(d.steps, 0, 8);
             paint.smooth = d.smooth ? 1 : 0;
-            paint.ambient = d.light[3];
-            paint.diffuse = d.sun->diffuse;
+            paint.ambient = own + d.light[3] * fallen;
+            paint.diffuse = d.sun->diffuse * fallen;
             paint.turned = d.sun->turned;
             paint.share = d.sun_share;
             std::memcpy(paint.bias, d.sun->bias.data(), sizeof d.sun->bias);
@@ -1048,7 +1051,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.eye, d.eye.data(), 3 * sizeof(float));
             paint.eye[3] = std::clamp(d.shine, 0.0f, 1.0f);
             std::memcpy(paint.light_way, d.light.data(), 3 * sizeof(float));
-            paint.light_way[3] = d.sun->from_eye;
+            paint.light_way[3] = d.sun->from_eye * fallen;
             paint.glints[0] = d.sun->sun_glint;
             paint.glints[1] = d.sun->lamp_glint;
             for (std::size_t n = 0; n < render::lamp_maps; ++n) {
@@ -1066,6 +1069,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
                 std::memcpy(paint.lamp_at, d.lamps->at_reach.data(), sizeof paint.lamp_at);
                 std::memcpy(paint.lamp_colour, d.lamps->colour_strength.data(),
                             sizeof paint.lamp_colour);
+                for (auto& lamp : paint.lamp_colour)
+                    lamp[3] *= fallen;
                 std::memcpy(paint.lamp_facing, d.lamps->facing_cone.data(),
                             sizeof paint.lamp_facing);
             }
@@ -1085,6 +1090,11 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             const float along = d.steps > 0 ? d.sun->turned : d.sun->diffuse * d.sun_share;
             for (int k = 0; k < 3; ++k)
                 block.light[k] *= along;
+        }
+        if (!ball && own > 0) {
+            for (float& part : block.light)
+                part *= fallen;
+            block.light[3] += own;
         }
         SDL_PushGPUVertexUniformData(cmd, 0, &block, sizeof block);
         if (ball) {

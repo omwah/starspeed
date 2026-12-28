@@ -42,7 +42,7 @@ struct painted {
         int model = 0;
         bool sunlit = false, own_mesh = false, unlit = false;
         float share = 1;
-        std::uint32_t lamps_out = 0;
+        present::lamp_levels lamps{};
     };
     std::vector<object> objects;
 };
@@ -58,7 +58,7 @@ public:
     void draw(const present::draw_object& o) override {
         const bool unlit = o.light && *o.light == games::space3d::vec3{0, 0, 0};
         noted_.back().objects.push_back({std::string(o.model.catalog), o.model.object, o.sunlit,
-                                         o.mesh != nullptr, unlit, o.sun_share, o.lamps_out});
+                                         o.mesh != nullptr, unlit, o.sun_share, o.lamps});
         below_->draw(o);
     }
     void end() override { below_->end(); }
@@ -195,8 +195,9 @@ TEST(long_ebb_flight_lights, the_sun_and_the_tugs_lamps_light_a_fight_where_the_
             const auto seen = f.draw();
             ASSERT_FALSE(seen.objects.empty());
             const auto lit = std::ranges::count_if(seen.objects, &painted::object::sunlit);
-            EXPECT_TRUE(std::ranges::none_of(seen.objects, &painted::object::lamps_out))
-                << "no lamp is out in flight";
+            EXPECT_TRUE(std::ranges::all_of(seen.objects, [](const painted::object& o) {
+                return o.lamps == present::lamp_levels{};
+            })) << "no lamp is turned down in flight";
             if (level == choice::off) {
                 EXPECT_FALSE(seen.view.sun);
                 EXPECT_TRUE(seen.view.lamps.empty());
@@ -213,7 +214,7 @@ TEST(long_ebb_flight_lights, the_sun_and_the_tugs_lamps_light_a_fight_where_the_
     }
 }
 
-TEST(long_ebb_flight_lights, a_scene_that_turns_a_lamp_off_has_its_glass_drawn_dark) {
+TEST(long_ebb_flight_lights, a_scene_that_turns_a_lamp_down_has_its_glass_drawn_so) {
     // The tug's lamps in the order of content/model_looks.json: work, port, starboard, stern. Its
     // port lamp goes out and comes back at a part of its strength, at every choice of the lights.
     SKIP_WITHOUT_LARGE_FILES();
@@ -249,24 +250,25 @@ TEST(long_ebb_flight_lights, a_scene_that_turns_a_lamp_off_has_its_glass_drawn_d
             stack.pop();
         stack.push(std::move(scene));
         games::headless_run walk(*run.session);
-        // The lamps out of the one ship drawn.
+        // How far the lamps of the one ship drawn are turned down.
         const auto out = [&] {
             noted.clear();
             run.session->draw();
-            std::vector<std::uint32_t> found;
+            std::vector<std::array<int, 4>> found;
             for (const auto& picture : noted)
                 for (const auto& o : picture.objects)
                     if (o.catalog == "ships")
-                        found.push_back(o.lamps_out);
+                        found.push_back(
+                            {o.lamps.down[0], o.lamps.down[1], o.lamps.down[2], o.lamps.down[3]});
             return found;
         };
-        using lamps = std::vector<std::uint32_t>;
+        using lamps = std::vector<std::array<int, 4>>;
         walk.run_ticks(5);
-        EXPECT_EQ(out(), lamps{0});
+        EXPECT_EQ(out(), (lamps{{0, 0, 0, 0}}));
         walk.run_ticks(10);
-        EXPECT_EQ(out(), lamps{0b0010});
+        EXPECT_EQ(out(), (lamps{{0, 100, 0, 0}}));
         walk.run_ticks(10);
-        EXPECT_EQ(out(), lamps{0});
+        EXPECT_EQ(out(), (lamps{{0, 70, 0, 0}}));
     }
     std::filesystem::remove_all(root);
 }

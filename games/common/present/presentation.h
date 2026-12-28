@@ -108,6 +108,12 @@ struct paint_target {
     space3d::frame_surface indexed() const { return {pixels, pitch}; }
 };
 
+/// How far each lamp of a model is turned down, by its number, in per cent: 0 full on, 100 out.
+struct lamp_levels {
+    std::array<std::uint8_t, 32> down{};
+    friend bool operator==(const lamp_levels&, const lamp_levels&) = default;
+};
+
 /// One model to draw. What it points to (the model, the animation, the catalogue's name) is good
 /// for the `draw` call alone: a painter that draws later copies it. `original` may be a shape made
 /// from the model named (a struck shield's box is the box model, sized).
@@ -143,8 +149,9 @@ struct draw_object {
     bool sunlit = false;
     /// How much of the sun reaches it, 0 to 1 (less behind a world).
     float sun_share = 1.0f;
-    /// The model's own lamps that are out, a bit each: their glass is drawn dark (a mesh only).
-    std::uint32_t lamps_out = 0;
+    /// How far each of the model's own lamps is turned down: their glass is drawn as much dimmer (a
+    /// mesh only).
+    lamp_levels lamps;
     /// A mesh the program made itself, drawn by the painters of meshes in place of the one `model`
     /// names (null: that one). It is the caller's, and is to stay where it is while a painter that
     /// drew it lives, as a game's own meshes do (one changed in place is drawn anew). The

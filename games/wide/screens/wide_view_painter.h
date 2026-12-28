@@ -76,9 +76,9 @@ struct wide_view_assets {
     /// none where the thing keeps its own light. Asked of the ships and of the scenery's second
     /// body; never of a world or a sun. Empty: every thing keeps its own light.
     std::function<std::optional<float>(const seen_wide&)> sunlit;
-    /// Which of the lamps of a ship seen are out, a bit each in the order of its model's lamps
-    /// (`present::draw_object::lamps_out`). Empty: none is.
-    std::function<std::uint32_t(const seen_wide&)> lamps_out;
+    /// How far the lamps of a ship seen are turned down, in the order of its model's lamps
+    /// (`present::draw_object::lamps`). Empty: none is.
+    std::function<present::lamp_levels(const seen_wide&)> lamps;
 };
 
 /// What the view of an eye holds in a frame: the things in view (farthest first), the beams, and a

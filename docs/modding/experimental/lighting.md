@@ -85,11 +85,11 @@ the model has no part for. Where the model has a glass of its own, give its mate
 by itself (see [Drawing](drawing.md)), leave `halo` out and put the lamp just off the glass. A script turns a lamp down or
 up with `b:light(id, level)`, and a timeline with a `light` clip (see [3D scenes](scenes-3d.md)).
 
-While a script has a lamp off (at 0) its glass is dark, whatever the player chose under Lights and particles, and it is
-bright again at any other level. Nothing has to be said for it: the glass of a lamp with no `halo` is the glowing piece
+The glass of a lamp goes with its level, whatever the player chose under Lights and particles: as the model has it at
+100, dimmer as the lamp is turned down, dark at 0. Nothing has to be said for it: the glass of a lamp with no `halo` is the glowing piece
 of the model (faces of one emissive material that meet at their corners) nearest to the lamp, where it is no farther
 from the lamp than the piece is across. So put the lamp just off its own glass, and one that shines from elsewhere well
-away from any lit window. A glass that two lamps share is dark while both are off.
+away from any lit window. A glass that several lamps share is as bright as the brightest of them.
 
 In a lit 3D scene and in flight these also shine by themselves: shots, the flash of a blow, a blast and, in a scene, a
 drive's flame.

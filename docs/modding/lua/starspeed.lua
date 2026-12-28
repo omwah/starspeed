@@ -114,7 +114,7 @@ function body:remove() end
 ---@param level integer
 function body:glow(level) end
 
----How brightly the lamp `id` of its model (content/model_looks.json) shines, per cent (0: off, its glass dark).
+---How brightly the lamp `id` of its model (content/model_looks.json) shines, per cent (0: off); its glass dims with it.
 ---@param id string
 ---@param level integer
 function body:light(id, level) end

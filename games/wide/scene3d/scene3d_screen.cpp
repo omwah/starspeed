@@ -1178,7 +1178,7 @@ void screen::draw_target_display(const screens::cockpit_layout& layout, int targ
     model.real_orientation = screens::real_object_orientation(shown.heading, 0, 0);
     model.animation = shown.animation;
     model.lit = shown.lit;
-    model.lamps_out = lamps_out(target);
+    model.lamps = lamp_levels_of(target);
     painter_->begin(display, paint);
     painter_->draw(model);
     painter_->end();
@@ -1461,13 +1461,13 @@ std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int
                          2 * most_particles(level));
 }
 
-std::uint32_t screen::lamps_out(int slot) const {
+present::lamp_levels screen::lamp_levels_of(int slot) const {
     const auto& scene = *assets_.scene;
-    std::uint32_t out = 0;
+    present::lamp_levels out;
     if (const auto* const lamps = scene.lamps_of(slot))
-        for (std::size_t k = 0; k < lamps->size() && k < 32; ++k)
-            if (scene.light_of(slot, (*lamps)[k].id) <= 0)
-                out |= std::uint32_t{1} << k;
+        for (std::size_t k = 0; k < lamps->size() && k < out.down.size(); ++k)
+            out.down[k] = static_cast<std::uint8_t>(
+                100 - std::clamp(scene.light_of(slot, (*lamps)[k].id), 0, 100));
     return out;
 }
 
@@ -1570,7 +1570,7 @@ void screen::draw(ui::screen_context& ctx) {
         return boxes.empty() ? nullptr : &boxes;
     };
     view.sunlit = [this](const screens::seen_wide& item) { return sun_reaching(item); };
-    view.lamps_out = [this](const screens::seen_wide& item) { return lamps_out(item.index); };
+    view.lamps = [this](const screens::seen_wide& item) { return lamp_levels_of(item.index); };
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
     if (panel) {

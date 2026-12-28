@@ -10,6 +10,7 @@
 #include "render/surface.h"
 #include "wide/formats/gltf_read.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -54,7 +55,7 @@ struct mesh_model {
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
         /// The lamps of the model whose glass this is, a bit each (`find_glass`; 0: none's). It is
-        /// dark while all of them are out (`draw_object::lamps_out`).
+        /// as bright as the brightest of them (`draw_object::lamps`), and dark while all are out.
         std::uint32_t lit_by = 0;
     };
     /// The box about all its points, in model space, and the radius of the sphere about the box's
@@ -148,7 +149,7 @@ std::size_t raise_decals(mesh_model& model, double gap);
 void glow_each_lamp(mesh_model& model);
 
 /// A lamp put on a model: its place in the model's space, and its number (0 to 31), the bit it has
-/// in `mesh_model::part::lit_by` and `draw_object::lamps_out`.
+/// in `mesh_model::part::lit_by` and its place in `draw_object::lamps`.
 struct lamp_place {
     std::array<float, 3> at{};
     int number = 0;
@@ -157,8 +158,8 @@ struct lamp_place {
 /// Finds the glass of each of `lamps` on `model`: of the lamps the model is made with (a set of
 /// triangles of one material that meet at their corners, as `glow_each_lamp` has it) the one whose
 /// box is nearest to the lamp, where it is no farther off than the box is across. Each glass is
-/// made a part of its own, with `lit_by` set, and is drawn as it was while a lamp of it is lit. A
-/// lamp with nothing so near has no glass, and nothing changes for it. Run last, after
+/// made a part of its own, with `lit_by` set, and is drawn as it was while a lamp of it is full on.
+/// A lamp with nothing so near has no glass, and nothing changes for it. Run last, after
 /// `raise_decals` and `dress_model`.
 void find_glass(mesh_model& model, std::span<const lamp_place> lamps);
 
@@ -219,12 +220,16 @@ struct mesh_placement {
     /// 1: less as the model is smaller on the picture, see `pattern_share`).
     bool details = false;
     double patterned = 0;
-    /// The lamps of the model that are out (`draw_object::lamps_out`).
-    std::uint32_t lamps_out = 0;
+    /// How far the lamps of the model are turned down (`draw_object::lamps`).
+    lamp_levels lamps;
 
-    /// Whether `part` is the glass of lamps that are all out: it gives no light and has no glow.
-    bool dark(const mesh_model::part& part) const {
-        return part.lit_by != 0 && (part.lit_by & ~lamps_out) == 0;
+    /// How bright `part` is, in per cent: a glass as its brightest lamp, anything else 100.
+    int level_of(const mesh_model::part& part) const {
+        int level = part.lit_by == 0 ? 100 : 0;
+        for (std::size_t n = 0; n < lamps.down.size() && level < 100; ++n)
+            if ((part.lit_by >> n) & 1)
+                level = std::max(level, 100 - std::min<int>(lamps.down[n], 100));
+        return level;
     }
 
     /// Where `point` (model space) lands on the picture, in its pixels (continuous: pixel n spans

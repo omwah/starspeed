@@ -1498,11 +1498,20 @@ present::mesh_model pair_of_lamps() {
     return lamp_of_quads({at(-20), at(20)});
 }
 
-/// Draws `model`, 300 units off, with the lamps `out` out.
+/// The lamps `out`, a bit each, at `level` per cent and the rest full on.
+present::lamp_levels lamps_at(std::uint32_t out, int level = 0) {
+    present::lamp_levels lamps;
+    for (std::size_t n = 0; n < lamps.down.size(); ++n)
+        if ((out >> n) & 1)
+            lamps.down[n] = static_cast<std::uint8_t>(100 - level);
+    return lamps;
+}
+
+/// Draws `model`, 300 units off, with the lamps `out` at `level`.
 void paint_with_out(present::model_painter& painter, rgba_canvas& canvas,
-                    const present::view3d& view, std::uint32_t out) {
+                    const present::view3d& view, std::uint32_t out, int level = 0) {
     auto object = test::object_at(0, 300, 0, test::identity_q15());
-    object.lamps_out = out;
+    object.lamps = lamps_at(out, level);
     painter.begin(view, canvas.target());
     painter.draw(object);
     painter.end();
@@ -1608,7 +1617,7 @@ TEST(mesh_painter, the_glass_of_a_lamp_is_dark_while_it_is_out_and_as_it_was_whi
         target.rgba = layer.pixels();
         target.layer = &layer;
         auto object = test::object_at(0, 300, 0, test::identity_q15());
-        object.lamps_out = out;
+        object.lamps = lamps_at(out);
         painter->begin(view, target);
         painter->draw(object);
         painter->end();
@@ -1626,6 +1635,78 @@ TEST(mesh_painter, the_glass_of_a_lamp_is_dark_while_it_is_out_and_as_it_was_whi
     EXPECT_EQ(glows(1), all / 2);
     EXPECT_EQ(glows(3), 0u);
     EXPECT_EQ(glows(0), all) << "lit again";
+}
+
+TEST(mesh_painter, the_glass_of_a_lamp_dims_evenly_with_its_level) {
+    // The left glass from out to full, with the light on it, beside it and behind it: brighter with
+    // every level and never by a jump, from what it is out to what it is lit, and so is its glow.
+    auto view = test::straight_view(64, 40);
+    view.shaded = true;
+    auto model = pair_of_lamps();
+    present::glow_each_lamp(model);
+    present::find_glass(model,
+                        std::vector<present::lamp_place>{{{-20, 0, 5}, 0}, {{-20, 0, 6}, 1}});
+    const auto place =
+        present::place_mesh(view, test::object_at(0, 300, 0, test::identity_q15()), 64, 40, 1);
+    const auto middle = place.project({-20, 0, 0});
+    ASSERT_TRUE(middle);
+    const int x = static_cast<int>((*middle)[0]);
+    const present::mesh_model* shown = &model;
+    for (const std::int16_t light : {1000, -1000}) {
+        SCOPED_TRACE(light);
+        view.light = {0, 0, light};
+        const auto painted = [&](std::uint32_t lamps, int level) {
+            rgba_canvas canvas(64, 40, 1);
+            paint_with_out(*present::make_software_painter(always(shown)), canvas, view, lamps,
+                           level);
+            return canvas;
+        };
+        int before = painted(3, 0).at(x, 20)[0];
+        EXPECT_LE(before, 64);
+        for (int level = 1; level <= 100; ++level) {
+            const int now = painted(3, level).at(x, 20)[0];
+            EXPECT_GE(now, before) << level;
+            EXPECT_LE(now - before, 6) << level;
+            before = now;
+        }
+        EXPECT_EQ(painted(3, 100).rgba, painted(0, 0).rgba) << "full on, as it was";
+        // (Shared by two lamps: as the brighter.)
+        EXPECT_EQ(painted(1, 30).rgba, painted(0, 0).rgba);
+        // The GPU is given the same glass, and a glow that grows with it in its colour.
+        const auto gpu = std::make_shared<recording_gpu>();
+        auto painter = present::make_gpu_painter(always(shown), gpu);
+        int glow = 0;
+        for (const int level : {0, 5, 10, 40, 70, 100}) {
+            SCOPED_TRACE(level);
+            render::mesh_layer layer;
+            layer.start(64, 40);
+            rgba_canvas canvas(64, 40, 1);
+            auto target = canvas.target();
+            target.rgba = layer.pixels();
+            target.layer = &layer;
+            auto object = test::object_at(0, 300, 0, test::identity_q15());
+            object.lamps = lamps_at(3, level);
+            painter->begin(view, target);
+            painter->draw(object);
+            painter->end();
+            ASSERT_EQ(layer.passes().size(), 1u);
+            const auto& pass = layer.passes().front();
+            ASSERT_EQ(pass.draws.size(), 2u);
+            const auto& glass = pass.draws[0];
+            if (level >= 10) {
+                EXPECT_NEAR(glass.colour[0] * 255, painted(3, level).at(x, 20)[0], 1);
+            } else {
+                EXPECT_FLOAT_EQ(glass.own_light, static_cast<float>(level) / 10);
+            }
+            ASSERT_EQ(pass.glows.size(), level > 10 ? 2u : 1u);
+            if (level > 10) {
+                EXPECT_GT(pass.glows[0].look.strength, glow);
+                EXPECT_NEAR(pass.glows[0].colour[0], glass.colour[0] * 255, 1);
+                glow = pass.glows[0].look.strength;
+            }
+        }
+        EXPECT_EQ(glow, model.glows.strength);
+    }
 }
 
 TEST(mesh_painter, a_lamp_whose_middle_is_off_it_glows_where_it_is_in_sight) {

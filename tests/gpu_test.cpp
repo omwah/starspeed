@@ -1727,13 +1727,13 @@ TEST_F(gpu, the_glass_of_a_lamp_that_is_out_is_dark_and_takes_the_light_as_a_hul
     ASSERT_EQ(glass.parts[0].lit_by, 1u);
     const present::mesh_model* shown = &glass;
     // The red in the glass's middle, drawn on the card or by the processor.
-    const auto red = [&](bool on_card, std::uint32_t out) {
+    const auto red = [&](bool on_card, int down) {
         auto painter = on_card ? present::make_gpu_painter(always(shown), device)
                                : present::make_software_painter(always(shown));
         rgba_canvas canvas(320, 200, 1);
         auto object = test::object_at(0, 260, 0, test::identity_q15());
         object.sunlit = true;
-        object.lamps_out = out;
+        object.lamps.down[0] = static_cast<std::uint8_t>(down);
         painter->begin(view, canvas.target());
         painter->draw(object);
         painter->end();
@@ -1742,8 +1742,8 @@ TEST_F(gpu, the_glass_of_a_lamp_that_is_out_is_dark_and_takes_the_light_as_a_hul
     for (const bool on_card : {true, false}) {
         SCOPED_TRACE(on_card ? "card" : "processor");
         EXPECT_EQ(red(on_card, 0), 255);
-        EXPECT_LE(red(on_card, 1), 64);
-        EXPECT_GT(red(on_card, 1), 0);
+        EXPECT_LE(red(on_card, 100), 64);
+        EXPECT_GT(red(on_card, 100), 0);
         EXPECT_EQ(red(on_card, 0), 255) << "lit again";
     }
     // With a sun: full where it is lit, and in shade darker than facing the sun where it is out.
@@ -1751,10 +1751,35 @@ TEST_F(gpu, the_glass_of_a_lamp_that_is_out_is_dark_and_takes_the_light_as_a_hul
     sun.toward = {0, 0, 1};
     view.sun = sun;
     EXPECT_EQ(red(true, 0), 255);
-    const int facing = red(true, 1);
+    const int facing = red(true, 100);
     EXPECT_LE(facing, 64);
     view.sun->toward = {0, 0, -1};
     EXPECT_EQ(red(true, 0), 255);
-    EXPECT_LT(red(true, 1), facing);
+    EXPECT_LT(red(true, 100), facing);
+    // Turned up from out, in the sun, in shade and by a lamp of another's: with no jump.
+    for (const double toward : {1.0, -1.0})
+        for (const bool lamp : {false, true}) {
+            SCOPED_TRACE(toward);
+            view.sun->toward = {0, 0, toward};
+            view.lamps.clear();
+            if (lamp) {
+                render::lamp near;
+                near.at = {0, 0, -200};
+                near.reach = 200;
+                view.lamps = {near};
+            }
+            int before = red(true, 100);
+            for (int down = 99; down >= 0; --down) {
+                const int now = red(true, down);
+                EXPECT_LE(std::abs(now - before), 8) << down;
+                before = now;
+            }
+            EXPECT_EQ(before, 255);
+        }
+    // And as the processor has it where no sun is.
+    view.sun.reset();
+    view.lamps.clear();
+    for (const int down : {97, 93, 90, 60, 30})
+        EXPECT_NEAR(red(true, down), red(false, down), 2) << down;
     EXPECT_FALSE(device->lost());
 }
