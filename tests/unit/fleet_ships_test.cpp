@@ -11,6 +11,7 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <variant>
 
 namespace {
 
@@ -84,6 +85,50 @@ TEST(fleet_ships, a_file_that_is_wrong_is_refused_and_says_where) {
     }
     EXPECT_NE(refusal(json::object()), "");
     EXPECT_NE(refusal({{"peoples", json::object()}}), "");
+}
+
+TEST(fleet_ships, a_ships_behaviour_is_read_with_its_version_and_values) {
+    auto file = smallest();
+    {
+        game_data data;
+        ASSERT_TRUE(common::add_game_data(data, common::fleet_ships_file, file.dump()));
+        EXPECT_FALSE(data.fleet_ships.peoples.at("raiders").ships.at("raider").behaviour);
+    }
+    auto& behaviour = file["peoples"]["raiders"]["ships"]["raider"]["behaviour"];
+    behaviour = {{"name", "my_pack.close_in"},
+                 {"version", 2},
+                 {"values", {{"hold_gap", 900}, {"turns", false}, {"weapon", "bolt"}}}};
+    game_data data;
+    const auto added = common::add_game_data(data, common::fleet_ships_file, file.dump());
+    ASSERT_TRUE(added) << added.error().message;
+    const auto& read = data.fleet_ships.peoples.at("raiders").ships.at("raider").behaviour;
+    ASSERT_TRUE(read);
+    EXPECT_EQ(read->name, "my_pack.close_in");
+    EXPECT_EQ(read->version, 2);
+    ASSERT_EQ(read->values.size(), 3u);
+    EXPECT_EQ(std::get<std::int32_t>(read->values.at("hold_gap")), 900);
+    EXPECT_FALSE(std::get<bool>(read->values.at("turns")));
+    EXPECT_EQ(std::get<std::string>(read->values.at("weapon")), "bolt");
+
+    const struct {
+        json value;
+        const char* says;
+    } wrong[] = {
+        {json::object(), "needs \"name\""},
+        {{{"name", ""}}, "must be the name a script registers a behaviour by, for example"},
+        {{{"name", 3}}, "must be the name a script registers a behaviour by, for example"},
+        {{{"name", "a.b"}, {"version", 0}}, "\"version\" of the behaviour of the ship \"raider\""},
+        {{{"name", "a.b"}, {"speed", 1}}, "the field \"speed\" of the behaviour of the ship"},
+        {{{"name", "a.b"}, {"values", 3}}, "must be an object of at most 64 values by name"},
+        {{{"name", "a.b"}, {"values", {{"gap", 1.5}}}},
+         "The value \"gap\" of the behaviour of the ship \"raider\" of \"raiders\" must be a whole "
+         "number, true, false or a name"},
+    };
+    for (const auto& each : wrong) {
+        behaviour = each.value;
+        const auto why = refusal(file);
+        EXPECT_NE(why.find(each.says), std::string::npos) << each.value << ": " << why;
+    }
 }
 
 TEST(fleet_ships, a_mod_cannot_change_it) {
