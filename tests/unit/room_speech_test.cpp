@@ -128,7 +128,8 @@ content::font letters(int w, int h) {
     return font;
 }
 
-/// A room `w` by `h` in which the thing at `who` asks something, three answers up.
+/// A room `w` by `h` in which the thing at `who` asks something, three answers up; its words are
+/// drawn `scale` times as large as the screen's font, whose letters are `size` times the usual.
 struct asking_room {
     content::font font;
     input::bindings keys = ui::default_bindings();
@@ -139,8 +140,9 @@ struct asking_room {
     std::shared_ptr<still_script> script = std::make_shared<still_script>();
     std::unique_ptr<room::screen> shown;
     asking_room(int w, int h, const std::string& who, std::string strip_font = {},
-                std::string hint = {}, bool menu_first = false)
-        : font(letters(h / 60, h / 45)), r({w, h}) {
+                std::string hint = {}, bool menu_first = false, room::words_scale scale = {},
+                int size = 1)
+        : font(letters(size * (h / 60), size * (h / 45))), r({w, h}) {
         ui::install_ui_palette(r);
         script->said.leave_hint = std::move(hint);
         room::room_setup s;
@@ -162,6 +164,7 @@ struct asking_room {
         room::screen::assets a;
         a.room = std::move(d);
         a.script = script;
+        a.words = scale;
         a.font = [h](std::string_view) {
             return std::make_shared<const content::font>(letters(h / 20, h / 15));
         };
@@ -222,6 +225,47 @@ TEST(room_speech, the_words_keep_their_own_font_where_the_menu_of_a_choice_has_a
     asking_room first(1280, 720, who, "big", {}, true);
     EXPECT_EQ(words(first).w, words(plain).w);
     EXPECT_EQ(words(first).h, words(plain).h);
+}
+
+TEST(room_speech, the_menu_of_a_choice_is_as_large_as_the_rooms_words) {
+    // Words drawn at twice the font's size are laid out as those of a font twice as large.
+    const std::string who = "[580, 200, 120, 240]";
+    for (const bool menu_first : {false, true}) {
+        SCOPED_TRACE(menu_first);
+        asking_room small(1280, 720, who, {}, {}, menu_first);
+        asking_room full(1280, 720, who, {}, {}, menu_first, {2, 1});
+        asking_room like(1280, 720, who, {}, {}, menu_first, {}, 2);
+        const auto same = [](const render::rect& a, const render::rect& b) {
+            EXPECT_EQ(a.x, b.x);
+            EXPECT_EQ(a.y, b.y);
+            EXPECT_EQ(a.w, b.w);
+            EXPECT_EQ(a.h, b.h);
+        };
+        same(full.menu(), like.menu());
+        EXPECT_GT(full.menu().w, small.menu().w * 3 / 2);
+        EXPECT_GT(full.menu().h, small.menu().h * 3 / 2);
+        const auto said = [](const asking_room& a) {
+            return a.shown->speech_look(a.r, a.font, a.colours, a.shown->room().lines().front())
+                .area;
+        };
+        EXPECT_EQ(said(full).w, said(like).w) << "the words measured for the menu's place";
+        EXPECT_EQ(said(full).h, said(like).h);
+        // And its letters are drawn so: rows of the second answer's words, a button not chosen.
+        const auto drawn = [](asking_room& a) {
+            const int words = ui::theme_in({}, a.r.palette()).find("button_text")->second;
+            const auto band = a.shown->strip_drawn(a.ctx)->band(1);
+            int rows = 0;
+            for (int y = band.y + 1; y < band.y + band.h - 1; ++y) {
+                bool lit = false;
+                for (int x = band.x + 1; x < band.x + band.w - 1; ++x)
+                    lit = lit || a.r.get_pixel({}, x, y) == words;
+                rows += lit;
+            }
+            return rows;
+        };
+        EXPECT_GT(drawn(small), 0);
+        EXPECT_EQ(drawn(full), 2 * drawn(small));
+    }
 }
 
 TEST(room_speech, the_menu_of_a_choice_stands_over_the_small_line_at_the_foot_whatever_its_font) {
