@@ -824,13 +824,14 @@ std::size_t channels_off(const content::image& drawn, const content::image& trut
     return off;
 }
 
-/// What is told where `drawn`, the last layer `device` drew of `scene`, is not the software painter's
-/// `truth`: where the wrong pixels are, how many of them hold what the layer has without one of its
-/// parts, and which step is at fault. The layer is read again undrawn (right then: the read back was
-/// wrong, not the drawing), its particles' own picture is compared with that of the layer drawn again
-/// (the same then: they were laid over wrongly, or the meshes were wrong), and it is drawn again on
-/// this device and on another, and by the software painter (other than `truth` then: that was wrong).
-/// Last, other pictures are drawn on fresh textures for `fresh_seconds` (none where 0).
+/// What is told where `drawn`, the last layer `device` drew of `scene`, is not the software
+/// painter's `truth`: where the wrong pixels are, how many of them hold what the layer has without
+/// one of its parts, and which step is at fault. The layer is read again undrawn (right then: the
+/// read back was wrong, not the drawing), its particles' own picture is compared with that of the
+/// layer drawn again (the same then: they were laid over wrongly, or the meshes were wrong), and it
+/// is drawn again on this device and on another, and by the software painter (other than `truth`
+/// then: that was wrong). Last, other pictures are drawn on fresh textures for `fresh_seconds`
+/// (none where 0).
 std::string told_of_layer(const walled_particles& scene, int samples,
                           const std::shared_ptr<render::gpu_surface>& device,
                           const content::image& drawn, const content::image& truth,
@@ -1002,9 +1003,10 @@ TEST_F(gpu, the_blocks_of_a_picture_that_wrong_pixels_lie_in_are_told) {
                         "16 hold the wanted colour turned by four bits\n  the pair at 8,4 "),
               std::string::npos)
         << told;
-    EXPECT_NE(told.find("f0000fff f0000fff f0000fff f0000fff ff0000ff 00000000 ff0000ff ff0000ff  | "
-                        "ff0000ff"),
-              std::string::npos)
+    EXPECT_NE(
+        told.find("f0000fff f0000fff f0000fff f0000fff ff0000ff 00000000 ff0000ff ff0000ff  | "
+                  "ff0000ff"),
+        std::string::npos)
         << told;
 }
 

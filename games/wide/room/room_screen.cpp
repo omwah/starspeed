@@ -1013,8 +1013,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             for (const auto& said : d.lines()) {
                 auto& box = pages_[said.id];
                 box.handle(ctx.input);
-                const auto& made =
-                    shape_of(ctx.renderer, font_of(words_font(ctx), said.look.font), ctx.colors, said);
+                const auto& made = shape_of(ctx.renderer, font_of(words_font(ctx), said.look.font),
+                                            ctx.colors, said);
                 box.hold(made.pages);
             }
     }

@@ -3,10 +3,10 @@
 /// tests that failed: the blocks the wrong pixels lie in and what they hold, and pictures drawn on
 /// textures made for them, over and over, in the ways a cure could draw or read them.
 ///
-/// Why blocks: Intel's GPUs keep what is drawn compressed, in blocks of 4 x 4 pixels taken in pairs,
-/// with marks elsewhere that say which are. A block read without its marks shows the compressed
-/// bytes. That is a guess at a fault seen now and then on one, never proven: red (255,0,0,255) came
-/// back as 255,15,0,240, its 32 bits turned by four.
+/// Why blocks: Intel's GPUs keep what is drawn compressed, in blocks of 4 x 4 pixels taken in
+/// pairs, with marks elsewhere that say which are. A block read without its marks shows the
+/// compressed bytes. That is a guess at a fault seen now and then on one, never proven: red
+/// (255,0,0,255) came back as 255,15,0,240, its 32 bits turned by four.
 
 #include "content/content.h"
 #include "gpu_frame_check.h"
@@ -27,8 +27,8 @@
 
 namespace starspeed::test {
 
-/// Whether the pixel `at` differs beyond what blending rounds. (A colour is told by what it comes to
-/// over black: a nearly clear one's own rounds.)
+/// Whether the pixel `at` differs beyond what blending rounds. (A colour is told by what it comes
+/// to over black: a nearly clear one's own rounds.)
 inline bool pixel_off(const content::image& got, const content::image& wanted, std::size_t at) {
     const auto* a = &got.pixels[at * 4];
     const auto* b = &wanted.pixels[at * 4];
@@ -89,8 +89,8 @@ inline std::string told_blocks(const content::image& got, const content::image& 
     return out;
 }
 
-/// What the last layer that `surface` drew holds now, against `truth`: the layer read again, and, of
-/// the picture its particles were laid on before that was copied over the layer, their box. (The
+/// What the last layer that `surface` drew holds now, against `truth`: the layer read again, and,
+/// of the picture its particles were laid on before that was copied over the layer, their box. (The
 /// first right: the layer was read back wrongly. Both wrong: the laying was, or what it read. Only
 /// the first wrong: the copy was.)
 inline std::string told_of_laid(platform::sdl_gpu_surface& surface, const content::image& truth) {
@@ -116,7 +116,8 @@ inline std::string told_of_laid(platform::sdl_gpu_surface& surface, const conten
     return "the layer read again: " + told(with->texture(), {0, 0, truth.width, truth.height}) +
            "; the particles' box, " + std::to_string(box.x) + "," + std::to_string(box.y) + " of " +
            std::to_string(box.w) + " x " + std::to_string(box.h) +
-           ", of the picture they were laid on: " + told(with->laid(), {box.x, box.y, box.w, box.h});
+           ", of the picture they were laid on: " +
+           told(with->laid(), {box.x, box.y, box.w, box.h});
 }
 
 /// Pictures drawn on textures made for each and read back, in turn in each way below, for `seconds`
@@ -124,11 +125,11 @@ inline std::string told_of_laid(platform::sdl_gpu_surface& surface, const conten
 /// `later` those of them that were right when read a second time.
 struct fresh_targets {
     enum way : std::size_t {
-        as_drawn,     ///< drawn and read in one command buffer, as the program does
-        never_read,   ///< on a texture no shader can read
-        read_apart,   ///< read in a command buffer of its own, the drawing waited for
-        storage,      ///< on a texture a compute shader may write (some drivers compress none)
-        laid,         ///< a box of it drawn, not cleared first, and copied over another, as particles are
+        as_drawn,   ///< drawn and read in one command buffer, as the program does
+        never_read, ///< on a texture no shader can read
+        read_apart, ///< read in a command buffer of its own, the drawing waited for
+        storage,    ///< on a texture a compute shader may write (some drivers compress none)
+        laid, ///< a box of it drawn, not cleared first, and copied over another, as particles are
         laid_cleared, ///< the same, cleared first
         laid_apart,   ///< the same, not cleared, copied and read in command buffers of their own
         ways
@@ -170,9 +171,9 @@ struct fresh_targets {
     static constexpr int width = 256, height = 160;
     static constexpr SDL_Rect box{32, 32, 160, 96}; ///< what the ways that lay draw
 
-    /// What is drawn: plain colours, squares, a slope and noise, so that some blocks pack and some not;
-    /// `other` is its negative. (The memory of a texture let go of is taken again: with one picture a
-    /// drawing that was lost would show the same picture, drawn there before.)
+    /// What is drawn: plain colours, squares, a slope and noise, so that some blocks pack and some
+    /// not; `other` is its negative. (The memory of a texture let go of is taken again: with one
+    /// picture a drawing that was lost would show the same picture, drawn there before.)
     static content::image pattern(bool other) {
         content::image p;
         p.width = width, p.height = height;
@@ -189,7 +190,8 @@ struct fresh_targets {
                                 : std::array{static_cast<int>(noise >> 24),
                                              static_cast<int>(noise >> 16 & 255), 0, 255};
                 for (std::size_t k = 0; k < 4; ++k)
-                    p.pixels.push_back(static_cast<std::uint8_t>(other && k < 3 ? 255 - c[k] : c[k]));
+                    p.pixels.push_back(
+                        static_cast<std::uint8_t>(other && k < 3 ? 255 - c[k] : c[k]));
             }
         return p;
     }
@@ -222,9 +224,10 @@ struct fresh_targets {
         const auto failed = [&out](const char* what) {
             out.error = std::string(what) + ": " + SDL_GetError();
         };
-        with.vertex = platform::make_shader(device, shaders::quad_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
-        with.fragment =
-            platform::make_shader(device, shaders::quad_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
+        with.vertex =
+            platform::make_shader(device, shaders::quad_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+        with.fragment = platform::make_shader(device, shaders::quad_fragment,
+                                              SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
         with.nearest = platform::make_sampler(device, SDL_GPU_FILTER_NEAREST);
         bool filled = true;
         for (std::size_t n = 0; n < pictures.size(); ++n) {
@@ -308,7 +311,8 @@ struct fresh_targets {
                             from.texture = over, to.texture = on;
                             from.x = to.x = static_cast<Uint32>(box.x);
                             from.y = to.y = static_cast<Uint32>(box.y);
-                            SDL_CopyGPUTextureToTexture(copy, &from, &to, static_cast<Uint32>(box.w),
+                            SDL_CopyGPUTextureToTexture(copy, &from, &to,
+                                                        static_cast<Uint32>(box.w),
                                                         static_cast<Uint32>(box.h), 1, false);
                             SDL_EndGPUCopyPass(copy);
                         }
@@ -327,8 +331,9 @@ struct fresh_targets {
                         out.first = std::string(names[n]) + ": " + told_difference(got, wanted) +
                                     "; " + told_blocks(got, wanted);
                     if (auto* again = begin())
-                        out.later[n] += read_texture(device, again, on, width, height, out.error)
-                                            .pixels == wanted.pixels;
+                        out.later[n] +=
+                            read_texture(device, again, on, width, height, out.error).pixels ==
+                            wanted.pixels;
                 }
                 for (auto* texture : {on, over})
                     if (texture)
@@ -342,7 +347,8 @@ struct fresh_targets {
     }
 
 private:
-    static bool fill(SDL_GPUDevice* device, SDL_GPUTexture* texture, const content::image& picture) {
+    static bool fill(SDL_GPUDevice* device, SDL_GPUTexture* texture,
+                     const content::image& picture) {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         info.size = static_cast<Uint32>(picture.pixels.size());

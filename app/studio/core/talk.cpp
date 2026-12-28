@@ -1067,10 +1067,10 @@ core::result<std::string> with_reply(const std::string& words, std::size_t label
             const json named = side_of((*nodes)[n], side);
             for (std::size_t i = 0; i < named.size(); ++i)
                 if (named[i] == *was)
-                    if (auto ok = put(out,
-                                      "nodes/" + std::to_string(n) + "/" + side + "/" +
-                                          std::to_string(i),
-                                      text);
+                    if (auto ok =
+                            put(out,
+                                "nodes/" + std::to_string(n) + "/" + side + "/" + std::to_string(i),
+                                text);
                         !ok)
                         return std::unexpected(ok.error());
         }

@@ -1316,14 +1316,13 @@ TEST_F(gpu_frame, particles_are_drawn_once_over_the_meshes_and_half_clear_over_w
         EXPECT_LT(off, 20u);
         // (Right the second time: something was lost while the painters' GPU made what it draws
         // particles with, at the first layer that has any.)
-        EXPECT_EQ(off_read, 0u) << "on " << g->gpu().name() << ", " << g->gpu().driver_version()
-                                << "\n  read back: " << test::told_difference(read, made)
-                                << "\n  drawn and read back again: "
-                                << test::told_difference(frame_of(*painter, false), made)
-                                << "\n  " << test::told_blocks(read, made) << "\n  "
-                                << test::fresh_targets::run(g->gpu().device(),
-                                                            test::fresh_targets_seconds)
-                                       .told();
+        EXPECT_EQ(off_read, 0u)
+            << "on " << g->gpu().name() << ", " << g->gpu().driver_version()
+            << "\n  read back: " << test::told_difference(read, made)
+            << "\n  drawn and read back again: "
+            << test::told_difference(frame_of(*painter, false), made) << "\n  "
+            << test::told_blocks(read, made) << "\n  "
+            << test::fresh_targets::run(g->gpu().device(), test::fresh_targets_seconds).told();
         const auto over_square = pixel(made, w * k / 2, h * k / 2);
         EXPECT_NEAR(over_square[0], 252, 4);
         EXPECT_NEAR(over_square[1], 120, 4);
