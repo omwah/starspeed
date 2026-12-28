@@ -389,7 +389,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/unpictured_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "bcdd312ddc0591df68f36f4a93f5da3a325d9869402f255911409c4e4cb101ee"
+sha256 = "ea8b3fbf3fa0f8aec6614a791049856f687fe168c487a72a5e5ea6f2a7292ed0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -398,7 +398,7 @@ generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/unpictured_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
 seed = 1
-sha256 = "082616ba0af0e2ef187484e893ec1e3151481a008c16161eed0570d68d1ec212"
+sha256 = "36a90528500d90f3dcd5d35c6ac7c1cdd32e444a8dbb5f031a117c179a07f8bc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -451,7 +451,7 @@ path = "pictures/sheets.cuts.json"
 generator = "tools/sheets.py"
 command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
 inputs = ["tools/icons.py", "tools/keepsake_art.py", "tools/held_art.py", "tools/mind_art.py", "tools/unpictured_art.py", "tools/outline_art.py", "tools/glb_read.py", "models/hornet.glb", "tools/broken_art.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
-sha256 = "a14e8d74b822d4ddc523a3cbf47b9e29fe085015cf13795ca2f52e1704f14880"
+sha256 = "50518545b71eff78d181f077883420e4bd3748cde5c5085db0794899944ada5a"
 licence = "CC0-1.0"
 
 [[file]]

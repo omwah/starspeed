@@ -26,8 +26,13 @@ using namespace long_ebb_tests;
 
 /// The game's files with a part "tide_coil", which the drive's seventh socket takes after its spin
 /// coil, and the goods "lamp_salt": what the studio writes for them.
+/// With `outlines` there is a part "plain_<outline>" more for each outline of the plain picture,
+/// which every socket takes, and the coil is of the round one.
 struct with_additions final : vfs::file_source {
-    with_additions() : pack_(std::move(*vfs::directory_source::open(game_dir))) { add_them(); }
+    explicit with_additions(bool outlines = false)
+        : pack_(std::move(*vfs::directory_source::open(game_dir))) {
+        add_them(outlines);
+    }
     bool exists(const std::string& path) const override { return pack_->exists(path); }
     core::result<vfs::bytes> read(const std::string& path) const override {
         return added_.exists(path) ? added_.read(path) : pack_->read(path);
@@ -35,12 +40,14 @@ struct with_additions final : vfs::file_source {
     std::vector<std::string> list() const override { return pack_->list(); }
 
 private:
-    void add_them();
+    void add_them(bool outlines);
     std::unique_ptr<vfs::directory_source> pack_;
     vfs::memory_source added_;
 };
 
-void with_additions::add_them() {
+constexpr std::array outline_names{"round", "square", "octagon", "hexagon"};
+
+void with_additions::add_them(bool outlines) {
     auto items = json_of("rules/items.json"), ship = json_of("rules/ship.json"),
          room = json_of("layouts/engine_room.json"), trade = json_of("layouts/trade.json");
     const auto add = [&](const char* id, const char* family, const char* kind, const char* name,
@@ -64,6 +71,20 @@ void with_additions::add_them() {
                                           {"name", "Lamp salt"},
                                           {"about", "Burns blue."},
                                           {"count", true}});
+    if (outlines) {
+        items["items"][items["items"].size() - 2]["outline"] = "round";
+        items["items"].back()["outline"] = "octagon";
+        for (const std::string outline : outline_names) {
+            const auto id = "plain_" + outline, name = "A " + outline + " part";
+            add(id.c_str(), "ship", "fitted", name.c_str(), "It is plain.");
+            items["items"].back()["outline"] = outline;
+            room["columns"].push_back(
+                {{"tiers", {{{"one", name}, {"many", name + "s"}}}}, {"about", "It is plain."}});
+            for (auto& bay : ship["bays"])
+                for (auto& socket : bay["sockets"])
+                    socket["takes"].push_back(id);
+        }
+    }
     added_.add("rules/items.json", items.dump());
     added_.add("rules/ship.json", ship.dump());
     added_.add("layouts/engine_room.json", room.dump());
@@ -192,6 +213,105 @@ TEST(long_ebb_added_part, a_part_and_goods_without_pictures_are_shown_and_old_ga
     keep(broken, "added_part_knocked_out");
     EXPECT_TRUE(differs(fitted, broken, socket));
     EXPECT_TRUE(differs(spares, broken, socket));
+}
+
+/// The game with the additions and an empty hold.
+std::unique_ptr<play> play_with_additions(const char* name, bool outlines) {
+    auto game = std::make_unique<play>(name);
+    game->run.files = {};
+    game->run.files.mount("pack", std::make_unique<with_additions>(outlines));
+    game->run.dir_ += "/.";
+    if (!game->begin())
+        return nullptr;
+    auto& goods = game->run.game->world().get<games::trade::ship_cargo>(game->player()).goods;
+    for (int i = 0; i < static_cast<int>(game->run.host->data().items->size()); ++i)
+        if (const int held = goods.count(i); held > 0)
+            goods.add(i, -held);
+    return game;
+}
+
+void click_at(play& game, std::array<int, 2> at) {
+    point_at(game, at);
+    game.walk->feed(key("mouse:left", true));
+    game.walk->run_ticks(1);
+    game.walk->feed(key("mouse:left", false));
+    game.walk->run_ticks(3);
+}
+
+TEST(long_ebb_added_part, it_is_fitted_with_a_spare_of_the_sockets_own_part_aboard) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto game = play_with_additions("starspeed_long_ebb_added_part_choice", false);
+    ASSERT_TRUE(game);
+    const int coil = game->item("tide_coil"), spin = game->item("spin_coil");
+    auto& goods = game->run.game->world().get<games::trade::ship_cargo>(game->player()).goods;
+    goods.add(coil, 1);
+    goods.add(spin, 1);
+    ASSERT_NE(open_room(*game), nullptr);
+    const auto record = json_of("layouts/engine_room.json");
+    const auto cells = record.at("rack").at("cells").get<std::vector<box>>();
+    const auto socket = middle(record.at("picks").at(0).at(6).at("area").get<box>());
+    auto* const ship = game->view().player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    auto& holds = ship->bays[0][6];
+    ASSERT_EQ(holds.part, -1);
+    // Picked in the rack, where it stands after the spin coil, it goes in the socket.
+    click_at(*game, middle(cells[1]));
+    keep(game->walk->picture(), "chosen_in_the_rack");
+    click_at(*game, socket);
+    EXPECT_EQ(holds.part, coil);
+    // Clicks alone go through what fits: out, the spin coil in, out, and the new one again.
+    click_at(*game, socket);
+    EXPECT_EQ(holds.part, -1);
+    click_at(*game, socket);
+    EXPECT_EQ(holds.part, spin);
+    click_at(*game, socket);
+    click_at(*game, socket);
+    EXPECT_EQ(holds.part, coil);
+}
+
+TEST(long_ebb_added_part, every_outline_leaves_every_kind_of_socket_to_be_seen) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto game = play_with_additions("starspeed_long_ebb_added_part_outlines", true);
+    ASSERT_TRUE(game);
+    auto& goods = game->run.game->world().get<games::trade::ship_cargo>(game->player()).goods;
+    for (const std::string outline : outline_names)
+        goods.add(game->item(("plain_" + outline).c_str()), 1);
+    ASSERT_NE(open_room(*game), nullptr);
+    auto* const ship = game->view().player_model().declared();
+    ASSERT_NE(ship, nullptr);
+    for (auto& bay : ship->bays)
+        for (auto& socket : bay)
+            socket.part = -1, socket.hit = false, socket.lost = -1;
+    game->walk->run_ticks(3);
+    const auto empty = game->walk->picture();
+    keep(empty, "outlines_empty");
+    const auto each_socket = [&](auto&& change) {
+        for (auto& bay : ship->bays)
+            for (std::size_t s = 0; s < bay.size(); ++s)
+                change(bay[s], game->item((std::string("plain_") + outline_names[s % 4]).c_str()));
+        game->walk->run_ticks(3);
+        return game->walk->picture();
+    };
+    const auto fitted = each_socket([](auto& socket, int part) { socket.part = part; });
+    keep(fitted, "outlines_fitted");
+    const auto broken = each_socket([](auto& socket, int part) {
+        socket.part = -1, socket.hit = true, socket.lost = static_cast<std::int8_t>(part);
+    });
+    keep(broken, "outlines_knocked_out");
+    // The well is 80 across and round in the drive: its corners are the socket's own.
+    for (const auto& place : json_of("layouts/engine_room.json").at("board")) {
+        const auto at = place.at("at").get<std::array<int, 2>>();
+        const auto where = place.at("group").dump() + " " + place.at("slot").dump();
+        const box whole{at[0], at[1], at[0] + 79, at[1] + 79};
+        EXPECT_TRUE(differs(empty, fitted, whole)) << where;
+        EXPECT_TRUE(differs(fitted, broken, whole)) << where;
+        for (const int x : {0, 72})
+            for (const int y : {0, 72}) {
+                const box corner{at[0] + x, at[1] + y, at[0] + x + 7, at[1] + y + 7};
+                EXPECT_FALSE(differs(empty, fitted, corner)) << where;
+                EXPECT_FALSE(differs(empty, broken, corner)) << where;
+            }
+    }
 }
 
 } // namespace

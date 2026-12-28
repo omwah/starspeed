@@ -9,11 +9,12 @@ drawn by the program's toolkit with no picture, in the body font's second size.
 
 The items and bays come from rules/items.json and rules/ship.json, so a change to either is followed
 here by running the script again. An item added without a picture of its own on the trade page's sheet has that of
-another item, which tools/trade_pictures.json names by the item's id ({"deep_eye": "range_eye"}), and its line of words
+another item, which tools/trade_pictures.json names by the item's id ({"deep_eye": "range_eye"}), or, where that names
+none, the plain one of the outline its rules/items.json entry says, and its line of words
 is in words/screens.json (trade.about) as every item's is. starspeed-studio writes both when it adds a part, and the
-entries of layouts/trade.json as this script writes them, so running it keeps them. The engine room has nothing to
-draw for such a part, and is written without it. An item in the hold added since (HELD does not have it) has an entry in
-the room's rack with a plain mark, as the studio writes it too.
+entries of layouts/trade.json as this script writes them, so running it keeps them. The engine room shows such a part,
+and an item in the hold added since (HELD does not have it), with the plain picture: the part has a column with its name
+and words and no picture, and the item an entry without one, as the studio writes them too.
 """
 import json
 import os
@@ -71,9 +72,10 @@ def trade():
     for item, picture in TRADE_PICTURES.items():
         assert picture in drawn, ("the trade page's sheet has no picture of %s, so tools/trade_pictures.json cannot lend it "
                                   "to %s: name an item that has one, as {\"%s\": \"%s\"}" % (picture, item, item, drawn[0]))
-    # (An item with neither a picture nor another's has the plain one, which comes after the items'.)
+    # (An item with neither a picture nor another's has a plain one, which come after the items': the game takes
+    # that of the item's own outline, where rules/items.json says one.)
     pictured = [TRADE_PICTURES.get(i, i) for i in ids]
-    plain = len(drawn)
+    plain = len(drawn) + places.PLAIN_OUTLINES.index(places.PLAIN_USUAL)
     # (The page is one table: its places are the page's, whatever kind of item is on it, so a side has
     # the places of both of the rules' tables together: six parts and eight goods. The pane is 286 wide
     # and 544 high on the backdrop: the pictures of the items are drawn on it at TILE, three across
@@ -141,8 +143,9 @@ def trade():
         "pieces": {"button": cut["button"], "marked_button": cut["marked_button"],
                    "blinked_button": cut["blinked_button"], "blink_area": sheet["blink_area"],
                    "marker": cut["marker"], "bar": cut["bar"]},
-        "items": {"cuts": [cut[i] for i in drawn] + [cut["unpictured"]],
-                  "pictures": [drawn.index(p) if p in drawn else plain for p in pictured], "unpictured": plain},
+        "items": {"cuts": [cut[i] for i in drawn] + [cut["unpictured." + o] for o in places.PLAIN_OUTLINES],
+                  "pictures": [drawn.index(p) if p in drawn else plain for p in pictured], "unpictured": plain,
+                  "outlines": {o: len(drawn) + k for k, o in enumerate(places.PLAIN_OUTLINES)}},
         "page": {
             "backdrop": [0, 0],
             "title": [d(title[0]) + 40, d(title[1]) + 38],
@@ -224,6 +227,25 @@ def socket_kind(bay, slot, takes):
     return planned
 
 
+# The bays by the shape of their sockets (tools/sheets.py seat): the outline a new part for one of them is given first.
+SOCKET_SHAPES = {"round": ("drive", "eyes"), "square": ("lance", "power"), "hexagon": ("screens",)}
+
+
+def unpictured(index_a, bays):
+    """The pictures of a part that has none of its own: the usual ones, and those of each outline an item can have."""
+    def of(outline):
+        name = "unpictured." + outline
+        return {"fitted": index_a[name], "spare": index_a["spare." + name], "broken": index_a["broken." + name]}
+
+    assert sorted(b for shape in SOCKET_SHAPES.values() for b in shape) == sorted(bays), "every bay has a shape"
+    outlines = {}
+    for outline in places.PLAIN_OUTLINES:
+        outlines[outline] = of(outline)
+        if outline in SOCKET_SHAPES:
+            outlines[outline]["bays"] = [i for i, bay in enumerate(bays) if bay in SOCKET_SHAPES[outline]]
+    return dict(of(places.PLAIN_USUAL), outlines=outlines)
+
+
 def engine_room():
     r = places.ROOM
     sa, sb = CUTS["sheets"]["room_parts"], CUTS["sheets"]["room_marks"]
@@ -250,12 +272,11 @@ def engine_room():
         assert len(sockets) == r["bay_sockets"][b]
         bay_picks = []
         for k, takes in enumerate(sockets):
-            # (a part that has no picture here is left out: the room shows a socket that holds it bare)
+            # (the place names the parts its pictures are of, so the order rules/ship.json has them in, and any
+            # part without a picture there, change nothing here: the room draws such a part with the plain one)
             seen = [p for p in takes if p in list_of]
-            first = seen[0] if seen else places.ROOM_KINDS[b][k]
-            pictured = takes[:3]  # (a place has pictures for three kinds of part)
-            while pictured and pictured[-1] not in list_of:
-                pictured = pictured[:-1]
+            first = places.ROOM_KINDS[b][k]
+            pictured = ([first] + [p for p in seen if p != first])[:3]  # (a place has pictures for three)
             # (a part's picture, 80 x 80, is set in the middle of its well, and the well is what is picked)
             wx, wy = r["sockets"][b][k]
             x, y = places.room_centre(wx, wy, 40, 40, 80)
@@ -266,9 +287,10 @@ def engine_room():
             side = sb["cuts"][outline][2]
             board.append({"group": b, "slot": k, "at": [x, y], "style": "kinds", "checked": True,
                           "outline": {"picture": index_b[outline], "at": list(places.room_centre(wx, wy, 40, 40, side))},
-                          "lists": [list_of.get(p, -1) for p in pictured], "ghost": index_b["ghost." + first],
+                          "parts": pictured, "lists": [list_of[p] for p in pictured],
+                          "ghost": index_b["ghost." + first],
                           # (a socket takes one kind of part, whose faint shape it shows while it is empty)
-                          "empty": index_b["ghost." + first], "empty_about": takes_words(takes[0]),
+                          "empty": index_b["ghost." + first], "empty_about": takes_words(first),
                           # (a socket whose part was knocked out shows that part wrecked: broken_art.py)
                           "broken": [index_a[sa["broken"][p]] if p in sa["broken"] else -1 for p in pictured]})
             bay_picks.append({"area": [px, py, px + well - 1, py + well - 1], "slot": k, "column": -1})
@@ -343,10 +365,10 @@ def engine_room():
         "tip": {"x": tip["x"], "y": tip["y"], "width": tip["width"], "step": tip["step"], "lines": tip["lines"],
                 "name_colour": MARK, "colour": TEXT, "joiner": " - ", "empty": "Empty socket",
                 "empty_about": "Nothing is fitted here. Click to fit a spare.",
-                "also_takes": "It also takes: {}."},
+                "also_takes": "It also takes: {}. Pick a part in the rack to fit that one.",
+                "takes": "This socket takes: {}. Click to fit a spare."},
         # (what stands for a part without a picture of its own: tools/unpictured_art.py)
-        "unpictured": {"fitted": index_a["unpictured"], "spare": index_a["spare.unpictured"],
-                       "broken": index_a["broken.unpictured"]},
+        "unpictured": unpictured(index_a, [bay["name"] for bay in bays]),
         "keepsakes": keepsakes(index_a, about),
         "spare_count": {"colour": MARK, "fill": BLACK},
         "rack": rack(rack_cells),
@@ -377,7 +399,9 @@ def rack(cells):
     left, right = cells[0][0] - 13, cells[0][2] + 14
     top, bottom = cells[0][1] - 1, cells[-1][3] + 1
     return {"cells": cells, "up": [left, top - ARROW_HEIGHT + 1, right, top],
-            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM}
+            "down": [left, bottom, right, bottom + ARROW_HEIGHT - 1], "arrow": MARK, "dim": DIM,
+            # (a part picked here is the one a click on an empty socket that takes it fits)
+            "choose": GO}
 
 
 # What the tug holds that has no socket and no spare part's picture, in the order of rules/items.json, which is

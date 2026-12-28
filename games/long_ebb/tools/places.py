@@ -340,6 +340,10 @@ def room_centre(x, y, w, h, size):
     return (px - size // 2, py - size // 2)
 
 
+# The outlines that the pictures of a part without its own come in (unpictured_art.py), in the order the studio offers
+# them, and the one of an item that names none in rules/items.json.
+PLAIN_OUTLINES = ("round", "square", "octagon", "hexagon")
+PLAIN_USUAL = "square"
 # The one kind of part each socket of the engine room is for, bay by bay in the order of ROOM["sockets"]: coil and
 # bell by turns round the drive and fore and aft screen by turns round the screens, as a new tug has them; three
 # emitters at the breech end of the lance's bench and three lenses at the muzzle end; four cells; and on the eyes'

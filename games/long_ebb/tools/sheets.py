@@ -318,7 +318,7 @@ def room_parts(src):
     rec["order"] = list(s.cuts)
     rec["lists"] = lists
     rec["fixed"] = board
-    rec["spares"] = ["spare." + n_ for n_ in SPARES + list(mind_art.MINDS) + [unpictured_art.NAME]]
+    rec["spares"] = ["spare." + n_ for n_ in SPARES + list(mind_art.MINDS) + list(unpictured_art.NAMES)]
     rec["broken"] = {part: "broken." + part for part in broken_art.PARTS}
     return s, rec
 
@@ -413,7 +413,7 @@ def main():
     # the two minds' pictures on the trade page's sheet, after the other items' (mind_art.py)
     packed["trade_sheet"], made["trade_sheet"] = mind_art.laid_trade(
         packed["trade_sheet"], made["trade_sheet"], {mind: mind_art.trade(src, mind) for mind in mind_art.MINDS})
-    # and the one of an item without a picture (unpictured_art.py), which is no item's
+    # and those of items without pictures (unpictured_art.py), which are no items'
     packed["trade_sheet"], made["trade_sheet"] = unpictured_art.laid_trade(
         packed["trade_sheet"], made["trade_sheet"], unpictured_art.trade(src))
     for name, a in packed.items():

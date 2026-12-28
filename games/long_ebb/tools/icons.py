@@ -1,5 +1,5 @@
 """Renders the small things the sheets are packed from, in Blender, all in code: the 21 items and the two minds, the
-plain module that stands for a part or goods with no picture of their own (`unpictured`), the moving frames of the five parts that move on the engine room's board, seven stars and twelve
+plain module that stands for a part or goods with no picture of their own (`unpictured`, in four outlines), the moving frames of the five parts that move on the engine room's board, seven stars and twelve
 planets.
 
     blender --background --factory-startup --python tools/icons.py -- <out dir> [--only name,name]
@@ -164,20 +164,33 @@ def wing_mind(M, st):
         B.poly(laid, part["triangles"], shape)
 
 
-def unpictured(M, st):
+# The outlines of the module that stands for whatever has no picture yet: the corners of each (one of many is round), how
+# far it is turned about its middle, and how far its corners are from there. Each is as large as goes in the round well
+# of a socket (rules/ship.json's bays have round, square and six-sided ones) with room left round it.
+OUTLINES = {"round": (64, 0.0, 1.08), "square": (4, 45.0, 1.2), "octagon": (8, 22.5, 1.12), "hexagon": (6, 0.0, 1.14)}
+
+
+def unpictured(M, st, outline="square"):
     """What stands for anything added to the game that has no picture yet: a sealed module that says nothing of what
-    it does. A pale steel housing between two dark end plates, a brass plug on top and below, and on its face a
-    blank label held by four pins."""
+    it does, seen nearly from the front, in one of OUTLINES. A pale steel housing between two darker plates, on its face a
+    blank label held by four pins with a brass plug over it and one under it."""
+    corners, turn, far = OUTLINES[outline]
     shell = B.mat("shell", pal("steel", 13), 0.45, 0.5, grain=0.15)
-    B.box((0, 0, 0), (1.2, 0.95, 1.1), shell, 0.08)
-    for z in (-0.62, 0.62):
-        B.box((0, 0, z), (1.36, 1.1, 0.2), M["dark"], 0.05)
-    for z in (-0.82, 0.82):
-        B.cyl((0, 0, z), 0.24, 0.24, M["brass"], bevel=0.03)
-    B.box((0, -0.5, 0), (0.84, 0.05, 0.62), B.mat("label", pal("grey", 14), 0.8), 0.02)
-    for x in (-0.33, 0.33):
-        for z in (-0.22, 0.22):
-            B.cyl((x, -0.54, z), 0.045, 0.05, M["dark"], rot=(R(90), 0, 0), verts=12)
+    rim = B.mat("rim", pal("steel", 8), 0.5, 0.4, grain=0.15)
+
+    def slab(y, reach, deep, m, bevel=0.03):
+        B.cyl((0, y, 0), reach * far, deep, m, rot=(R(90), R(turn), 0), verts=corners, bevel=bevel, smooth=corners > 8)
+
+    slab(0.34, 1.0, 0.16, rim)
+    slab(0.0, 0.9, 0.6, shell)
+    slab(-0.34, 1.0, 0.16, rim)
+    slab(-0.46, 0.84, 0.12, shell, 0.04)
+    B.box((0, -0.54, 0), (1.0, 0.05, 0.56), B.mat("label", pal("grey", 14), 0.8), 0.02)
+    for x in (-0.41, 0.41):
+        for z in (-0.19, 0.19):
+            B.cyl((x, -0.58, z), 0.045, 0.05, M["dark"], rot=(R(90), 0, 0), verts=12)
+    for z in (-0.52, 0.52):
+        B.cyl((0, -0.56, z), 0.11, 0.12, M["brass"], rot=(R(90), 0, 0), bevel=0.03)
 
 
 def gnat(M, st):
@@ -311,7 +324,8 @@ ITEMS = [("spin_coil", spin_coil), ("thrust_bell", thrust_bell), ("lance_emitter
          ("range_eye", range_eye), ("gnat", gnat), ("hornet", hornet), ("maul", maul), ("scoop_pod", scoop_pod),
          ("hail_buoy", hail_buoy), ("plating", plating), ("seed_case", seed_case), ("fuel", fuel),
          ("tide_chart", tide_chart), ("keel_weld", keel_weld), ("wake_line", wake_line), ("ballast_ice", ballast_ice),
-         ("gun_mind", gun_mind), ("wing_mind", wing_mind), ("unpictured", unpictured)]
+         ("gun_mind", gun_mind), ("wing_mind", wing_mind)] + [
+             ("unpictured." + o, lambda M, st, o=o: unpictured(M, st, o)) for o in OUTLINES]
 
 # The seven suns of the Shoal, in the cluster's order: two colours of its face, how busy it is.
 STARS = [("glow", 20, 28, 5.0), ("vellid", 11, 15, 8.0), ("vellid", 9, 15, 3.0), ("orrow", 8, 14, 6.0),
@@ -357,6 +371,10 @@ def body_mat(c0, c1, stretch, scale, emit, seed):
     return m
 
 
+# Where the plain modules are seen from, so that their outline is what is seen of them.
+FRONT = (1.1, -5.4, 1.5)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     out = os.path.abspath(args[0])
@@ -371,7 +389,10 @@ def main():
             continue
         B.reset(seed=1)
         fn(mats(), st)
-        B.camera((3.0, -4.2, 2.8), look=(0, 0, 0), ortho=2.7)
+        if name.startswith("unpictured."):
+            B.camera(FRONT, look=(0, 0, 0), ortho=2.7)
+        else:
+            B.camera((3.0, -4.2, 2.8), look=(0, 0, 0), ortho=2.7)
         B.sun((R(50), 0, R(40)), 3.5, (255, 248, 235), angle=0.2)
         B.sun((R(70), 0, R(-130)), 1.0, pal("ice", 10))
         B.world((70, 76, 90), 0.5)

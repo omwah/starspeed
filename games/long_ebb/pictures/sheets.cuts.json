@@ -199,9 +199,27 @@
      96,
      96
     ],
-    "unpictured": [
+    "unpictured.round": [
      672,
      192,
+     96,
+     96
+    ],
+    "unpictured.square": [
+     768,
+     192,
+     96,
+     96
+    ],
+    "unpictured.octagon": [
+     864,
+     192,
+     96,
+     96
+    ],
+    "unpictured.hexagon": [
+     768,
+     96,
      96,
      96
     ]
@@ -273,7 +291,7 @@
   "room_parts": {
    "size": [
     800,
-    560
+    640
    ],
    "cuts": {
     "spin_coil.still": [
@@ -600,15 +618,51 @@
      64,
      64
     ],
-    "unpictured": [
-     720,
-     400,
+    "unpictured.round": [
+     0,
+     480,
      80,
      80
     ],
-    "spare.unpictured": [
-     0,
+    "unpictured.square": [
+     80,
      480,
+     80,
+     80
+    ],
+    "unpictured.octagon": [
+     160,
+     480,
+     80,
+     80
+    ],
+    "unpictured.hexagon": [
+     240,
+     480,
+     80,
+     80
+    ],
+    "spare.unpictured.round": [
+     0,
+     560,
+     80,
+     64
+    ],
+    "spare.unpictured.square": [
+     80,
+     560,
+     80,
+     64
+    ],
+    "spare.unpictured.octagon": [
+     160,
+     560,
+     80,
+     64
+    ],
+    "spare.unpictured.hexagon": [
+     240,
+     560,
      80,
      64
     ],
@@ -678,8 +732,26 @@
      80,
      80
     ],
-    "broken.unpictured": [
+    "broken.unpictured.round": [
+     320,
+     480,
      80,
+     80
+    ],
+    "broken.unpictured.square": [
+     400,
+     480,
+     80,
+     80
+    ],
+    "broken.unpictured.octagon": [
+     480,
+     480,
+     80,
+     80
+    ],
+    "broken.unpictured.hexagon": [
+     560,
      480,
      80,
      80
@@ -740,8 +812,14 @@
     "held.keel_weld",
     "held.wake_line",
     "held.ballast_ice",
-    "unpictured",
-    "spare.unpictured",
+    "unpictured.round",
+    "unpictured.square",
+    "unpictured.octagon",
+    "unpictured.hexagon",
+    "spare.unpictured.round",
+    "spare.unpictured.square",
+    "spare.unpictured.octagon",
+    "spare.unpictured.hexagon",
     "broken.spin_coil",
     "broken.thrust_bell",
     "broken.lance_emitter",
@@ -753,7 +831,10 @@
     "broken.range_eye",
     "broken.gun_mind",
     "broken.wing_mind",
-    "broken.unpictured"
+    "broken.unpictured.round",
+    "broken.unpictured.square",
+    "broken.unpictured.octagon",
+    "broken.unpictured.hexagon"
    ],
    "lists": {
     "spin_coil": {
@@ -818,7 +899,10 @@
     "spare.plating",
     "spare.gun_mind",
     "spare.wing_mind",
-    "spare.unpictured"
+    "spare.unpictured.round",
+    "spare.unpictured.square",
+    "spare.unpictured.octagon",
+    "spare.unpictured.hexagon"
    ],
    "broken": {
     "spin_coil": "broken.spin_coil",
@@ -832,7 +916,10 @@
     "range_eye": "broken.range_eye",
     "gun_mind": "broken.gun_mind",
     "wing_mind": "broken.wing_mind",
-    "unpictured": "broken.unpictured"
+    "unpictured.round": "broken.unpictured.round",
+    "unpictured.square": "broken.unpictured.square",
+    "unpictured.octagon": "broken.unpictured.octagon",
+    "unpictured.hexagon": "broken.unpictured.hexagon"
    },
    "drawn_in": "pixels of a 1920 x 1080 screen"
   },

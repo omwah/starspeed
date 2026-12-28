@@ -92,7 +92,8 @@ def laid(sheet, record, trade, trade_cuts):
         if name not in record["order"]:
             record["order"].append(name)
     # (broken_art.py's pictures, "broken.*", come after them)
-    own = [n for n in record["order"] if not n.startswith("broken.") and not n.endswith(("_mind", "unpictured"))]
+    own = [n for n in record["order"] if not n.startswith("broken.") and not n.endswith("_mind")
+           and "unpictured" not in n]
     assert own[-len(PLACES):] == list(PLACES), "these come last but for the wrecks, in their order"
     return grown, record
 

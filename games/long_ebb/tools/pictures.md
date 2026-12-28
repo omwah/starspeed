@@ -805,7 +805,7 @@ planets are in 960 x 540 units.
   An item added without a picture of its own has the plain module's, `unpictured` (below), unless
   `tools/trade_pictures.json` names another item whose picture it borrows, by the two items' ids;
   `tools/layouts.py` reads it, and the studio writes it.
-- `room_parts` (800 x 560): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
+- `room_parts` (800 x 640): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
   lance lens, cell stack) as `.still`, `.f0`, `.f1`, `.f2` (`lists`), the four that do not as one picture
   (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`. A part on
   the board is drawn on the seat of its kind of socket (a cradle, a rack's saddle, a six-sided pad, a tray, a
@@ -835,12 +835,14 @@ planets are in 960 x 540 units.
   the older cuts; on `trade_sheet`, after the other items, `gun_mind` and `wing_mind` (96 x 96, its `trade()`). `mind_art.py --check` makes the wingman's ghost
   again and compares it with the sheet.
   `tools/layouts.py` finds all of these by name, as it finds every part's.
-- What has no picture of its own (a part or goods added to the game and not drawn yet) is shown by one plain
-  picture, `unpictured`: a sealed steel module between two dark end plates, with a blank label, rendered by
-  `tools/icons.py` as the other parts are. `tools/unpictured_art.py` lays it where nothing else moves: on
-  `room_parts`, `unpictured` (80 x 80, on the plain tray, for a socket of any kind; nothing on it moves),
-  `spare.unpictured` (80 x 64, for the rack) and its wreck `broken.unpictured` (`tools/broken_art.py`), and on
-  `trade_sheet`, `unpictured` (96 x 96, not one of `items`). `tools/layouts.py` names them as the `unpictured` of
+- What has no picture of its own (a part or goods added to the game and not drawn yet) is shown by a plain
+  picture in one of four outlines, `unpictured.round`, `.square` (the usual one), `.octagon` and `.hexagon`: a sealed
+  steel module between two dark end plates, with a blank label, rendered by `tools/icons.py` as the other parts
+  are. The item's `outline` in `rules/items.json` says which it has. `tools/unpictured_art.py` lays them where nothing
+  else moves: on `room_parts`, in two rows under every other cut, `unpictured.<outline>` (80 x 80, with no seat and
+  clear round it, no farther than 38 from the middle, so that a socket of any kind is seen round it; nothing on it moves),
+  `spare.unpictured.<outline>` (80 x 64, for the rack) and the wrecks `broken.unpictured.<outline>`
+  (`tools/broken_art.py`), and on `trade_sheet`, `unpictured.<outline>` (96 x 96, not one of `items`). `tools/layouts.py` names them as the `unpictured` of
   `layouts/engine_room.json` and of `layouts/trade.json`. A repaint must keep it told from every real part, and
   saying nothing of what the thing does.
 - `room_marks` (624 x 368): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
