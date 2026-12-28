@@ -29,6 +29,7 @@ import places
 
 SEED = 1620
 FAR_STARS, FAR_LIGHT = 700, 0.5  # how many far stars there are under the glass, and how much of their light is left
+UNHELD = "Uninhabited"  # what the legend calls a sun that no people holds
 DUST_LIGHT = 0.5  # how bright the dust is under the glass: low, so that no sun or name is lost over it
 
 
@@ -204,7 +205,7 @@ def _ball(np, colour, radius):
 
 
 def _legend(idx, P, game, np, font, Q):
-    """The legend's card, written into its well: each people, and nobody, with the balls of the suns it
+    """The legend's card, written into its well: each people, and UNHELD, with the balls of the suns it
     holds as a game begins, in the game's own words and its body font."""
     x0, y0, w, h = places.CHART["legend"]
 
@@ -215,7 +216,7 @@ def _legend(idx, P, game, np, font, Q):
     words = read("content", "screen_words.json")
     look = read("content", "star_map.json")["systems"]
     suns = [(s.get("species"), look[s["name"].lower()]["colour"]) for s in read("clusters", "1.json")["systems"]]
-    owners = [(2 + i, name) for i, name in enumerate(words["species_names"])] + [(None, words["system_page"]["nobody"])]
+    owners = [(2 + i, name) for i, name in enumerate(words["species_names"])] + [(None, UNHELD)]
     body = font.Font(os.path.join(game, "fonts"), "body", 1)
 
     def entry(name, step):

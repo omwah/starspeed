@@ -12,6 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import chart_table
 import ending_places
 import font
 import places
@@ -106,6 +107,8 @@ def main():
     check("star chart help", large, [chart_words["help"]["words"]], (chart["help"][2] - 40) // 2, 2)
     check("star chart fuel lines", large, [label + "9999" for label in labels[:2]],
           (min(w for _, _, w, _ in chart["fuel"]) - 32) // 2, 2)
+    check("star chart legend", large, json.load(open(os.path.join(root, "content", "screen_words.json")))["species_names"] +
+          [chart_table.UNHELD], (chart["legend"][2] - 28 - 2 * 44 - 16 - 12) // 2, 2)
     # screens in 1920 x 1080 (second size of body: a unit is one pixel, and a 960-unit is two)
     check("talk choice (300 less 8 a side)", large, CHOICES, 284, 2)
     check("talk right-hand button", large, BUTTONS[:2], 136, 2)

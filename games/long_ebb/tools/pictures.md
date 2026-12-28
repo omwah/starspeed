@@ -782,9 +782,9 @@ these rectangles from `places`. Choices made where the design left room:
   (`DUST_LIGHT`) and faint far stars. How the systems look and turn is `content/star_map.json`. The game writes over the
   table too: each system's name `name_rise` above its sun, a mark of `box_half` round the chosen one, the heading in
   `title`, the chosen system's name in `bar`, the fuel in the two wells of `fuel`, the keys in `help`; those wells are
-  plain black. The legend `[1544, 120, 328, 420]` is part of the picture: each people, and nobody, with the balls of the
+  plain black. The legend `[1544, 120, 328, 420]` is part of the picture: each people, and `Uninhabited`, with the balls of the
   suns it holds (`clusters/1.json`) in the colours of `content/star_map.json`, in the body font and the game's own words
-  (`species_names`, and `nobody` of `system_page`, in `content/screen_words.json`). A game's layout test checks that every
+  (`species_names` in `content/screen_words.json`; `UNHELD` in `tools/chart_table.py`). A game's layout test checks that every
   system stays inside the glass as the map turns and that nothing is written outside the wells.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black: the floor of an embrasure whose four walls
   recede to it from a painted rim on the bulkhead.

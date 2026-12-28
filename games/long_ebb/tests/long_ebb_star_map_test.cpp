@@ -104,6 +104,50 @@ TEST(long_ebb_star_map, it_turns_stands_when_told_and_is_seen_from_above_by_a_ke
     EXPECT_NEAR(motion.eye().tilt, tilt, .5);
 }
 
+TEST(long_ebb_star_map,
+     turned_on_the_way_to_the_view_from_above_or_back_it_shows_every_system_again) {
+    SKIP_WITHOUT_LARGE_FILES();
+    for (const bool level : {false, true}) {
+        play game("starspeed_long_ebb_star_map_way");
+        ASSERT_TRUE(game.begin());
+        if (level)
+            for (int i = 0; i < 7; ++i)
+                game.run.game->world().get<games::star_system_info>(game.system(i)).z =
+                    level_heights[static_cast<std::size_t>(i)];
+        auto chart = game.run.game->make_named("chart", {});
+        auto* const map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+        ASSERT_NE(map, nullptr);
+        game.run.session->screens().push(std::move(chart));
+        game.walk->run_ticks(2);
+        const auto layout = json_of("layouts/chart.json");
+        const int width = layout.at("view").at("width").get<int>(),
+                  height = layout.at("view").at("height").get<int>();
+        for (const bool back : {false, true})
+            for (const int ticks : {1, 9, 18, 26}) {
+                if (back) {
+                    ASSERT_TRUE(press(*game.walk, "key:home"));
+                    game.walk->run_ticks(60);
+                }
+                ASSERT_TRUE(press(*game.walk, "key:home"));
+                game.walk->run_ticks(ticks);
+                game.walk->feed(key("key:d", true));
+                game.walk->run_ticks(3);
+                game.walk->feed(key("key:d", false));
+                game.walk->run_ticks(300);
+                EXPECT_FALSE(map->space_motion()->above())
+                    << (level ? "level, " : "") << (back ? "back, " : "") << ticks;
+                for (int i = 0; i < 7; ++i) {
+                    const auto at = map->shown_at(game.system(i));
+                    ASSERT_TRUE(at);
+                    EXPECT_TRUE(at->x > 80 && at->x < width - 80 && at->y > 78 &&
+                                at->y < height - 40)
+                        << (level ? "level, " : "") << (back ? "back, " : "") << ticks << ": "
+                        << game.info(i).name << " " << at->x << " " << at->y;
+                }
+            }
+    }
+}
+
 TEST(long_ebb_star_map, it_fills_the_glass_and_stays_as_large_while_it_turns) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_star_map_fills");
@@ -177,8 +221,9 @@ TEST(long_ebb_star_map, its_look_gives_each_sun_a_colour_and_draws_no_line_but_t
     using shape = games::supply::star_map_look::shape;
     using which_lines = games::supply::star_map_look::which_lines;
     EXPECT_EQ(look->lines.which, which_lines::none);
-    // (A faint ring and small lights that turn with the map show which way it goes.)
-    EXPECT_EQ(look->grid.form, games::supply::star_map_look::grid_look::shape::ring);
+    // (A faint disc and small lights that turn with the map show which way it goes.)
+    EXPECT_EQ(look->grid.form, games::supply::star_map_look::grid_look::shape::disc);
+    EXPECT_FALSE(look->grid.uprights);
     EXPECT_LT(std::max({look->grid.colour.r, look->grid.colour.g, look->grid.colour.b}), 120);
     EXPECT_GT(look->dust.count, 0);
     EXPECT_EQ(look->turn.height_drawn, 100) << "the lengths seen are those the tug travels";

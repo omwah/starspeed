@@ -2,8 +2,8 @@
   "dots": {"shape": "ball", "size": 44, "colours": "sun", "depth": 1.5},
   "lines": {"which": "none"},
   "course": {"width": 3.5},
-  "grid": {"show": true, "shape": "ring", "level": "middle", "colour": [72, 80, 112], "uprights": true},
-  "dust": {"count": 160, "colour": [140, 150, 190]},
+  "grid": {"show": true, "shape": "disc", "level": "middle", "colour": [58, 64, 92], "uprights": false},
+  "dust": {"count": 220, "colour": [150, 160, 200]},
   "turn": {"seconds": 40, "yaw": 45, "tilt": 30, "height_drawn": 100,
            "room": {"sides": 85, "above": 84, "below": 46}},
   "systems": {
