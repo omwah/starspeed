@@ -338,11 +338,52 @@ core::result<std::string> json_append_alike(std::string_view text, std::string_v
         text.substr(before.begin + 1, before.children.front().member - before.begin - 1));
     const std::string tail(
         text.substr(before.children.back().end, before.end - 1 - before.children.back().end));
+    // (How much further in a line of what lies inside starts, where such have lines of their own.)
+    const auto inner_indent = *indent_of(text, before.children.front().member);
+    const bool deep =
+        inner_indent.size() > indent->size() && inner_indent.starts_with(*indent) &&
+        std::ranges::any_of(before.children, [&](const node& one) {
+            return !one.children.empty() && indent_of(text, one.children.front().member);
+        });
+    const auto laid = [&](const json& inner) {
+        if (!deep || !inner.is_structured() || inner.empty())
+            return one_line(inner);
+        const auto lines = inner.dump(static_cast<int>(inner_indent.size() - indent->size()),
+                                      inner_indent.back(), false, json::error_handler_t::replace);
+        std::string out;
+        for (const char c : lines)
+            out += c == '\n' ? line_end(text, before.member) + inner_indent : std::string(1, c);
+        return out;
+    };
     std::string made = "{";
     for (const auto& [key, inner] : value.items())
-        made += (made.size() == 1 ? "" : ",") + lead + json(key).dump() + ": " + one_line(inner);
+        made += (made.size() == 1 ? "" : ",") + lead + json(key).dump() + ": " + laid(inner);
     std::string out(text);
     out.insert(before.end, "," + line_end(text, before.member) + *indent + made + tail + "}");
+    return out;
+}
+
+core::result<std::string> json_replace(std::string_view text, std::string_view list,
+                                       std::size_t first, std::size_t count,
+                                       const std::vector<json>& values) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = place_parts(list);
+    const node* const held = walk(text, *root, parts, parts.size());
+    if (!held || held->kind != '[' || count == 0 || values.empty() ||
+        first + count > held->children.size())
+        return core::fail(core::errc::not_found,
+                          "there are no such elements at " + std::string(list));
+    const node& from = held->children[first];
+    const auto indent = indent_of(text, from.member);
+    const std::string between =
+        indent ? "," + line_end(text, from.member) + *indent : std::string(", ");
+    std::string made;
+    for (const auto& one : values)
+        made += (made.empty() ? "" : between) + one_line(one);
+    std::string out(text);
+    out.replace(from.begin, held->children[first + count - 1].end - from.begin, made);
     return out;
 }
 

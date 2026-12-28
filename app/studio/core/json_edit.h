@@ -45,9 +45,16 @@ core::result<std::string> json_set(std::string_view text, std::string_view at,
                                    const nlohmann::ordered_json& value);
 
 /// `text` with the object `value` after the last element of the list at `list`, a member to a line
-/// where that element has a line for each.
+/// where that element has a line for each, and the lists and objects in it likewise where that
+/// element's are laid out so.
 core::result<std::string> json_append_alike(std::string_view text, std::string_view list,
                                             const nlohmann::ordered_json& value);
+
+/// `text` with the elements `values`, each on one line, in place of the `count` elements from
+/// `first` on of the list at `list` (one at least of each). What is around them stays as it is.
+core::result<std::string> json_replace(std::string_view text, std::string_view list,
+                                       std::size_t first, std::size_t count,
+                                       const std::vector<nlohmann::ordered_json>& values);
 
 /// `text` without the member or element at `at`.
 core::result<std::string> json_remove(std::string_view text, std::string_view at);

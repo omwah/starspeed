@@ -4,8 +4,10 @@
 // saved games from loading.
 
 #include "studio/core/held_game.h"
+#include "studio/core/socket_edit.h"
 
 #include <imgui.h>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -29,6 +31,8 @@ public:
     void read_again() { read_ = false; }
     /// The item's picture, `side` across, at the cursor (an empty place where it has none).
     void draw(app& owner, const project& pack, const held_game& game, int item, float side);
+    /// The page's picture number `cut` (`trade_page::plain`, the plain one), likewise.
+    void draw_cut(app& owner, const project& pack, const held_game& game, int cut, float side);
 
 private:
     /// The sheet they are cut from, as it was last read.
@@ -36,6 +40,30 @@ private:
     int width_ = 0, height_ = 0;
     bool read_ = false, there_ = false;
 };
+
+/// The sockets a new part is to go in, as boxes to tick under the names of the bays. They start as
+/// those of the part it is like, and again as another is chosen.
+class socket_boxes {
+public:
+    /// Has the ticks be those of the part `like` (its id; empty: none), if it is another than
+    /// before.
+    void start_as(const held_game& game, const std::string& like);
+    /// Has the ticks start anew with the next part.
+    void forget() { like_.reset(); }
+    void tick(std::size_t bay, std::size_t socket, bool on);
+    /// Draws them. Where a box is goes into `places`, as `new drive 1`.
+    void draw(const held_game& game, std::map<std::string, ImVec2>& places);
+    /// The ticks as `part.add` takes them.
+    nlohmann::ordered_json chosen(const held_game& game) const;
+
+private:
+    std::optional<std::string> like_;
+    socket_choice ticked_;
+    bool anew_ = false; ///< the ticks have just been set: the bays with one are drawn open
+};
+
+/// A bay's name for a heading, as the game has it.
+std::string bay_title(const held_game& game, std::size_t bay);
 
 /// What `part.mentions` or `item.mentions` found of the thing called `name`, and the button that
 /// removes it. `checked` is the box to tick where something may mean it. Whether the button was

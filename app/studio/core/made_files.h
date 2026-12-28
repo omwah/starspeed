@@ -39,6 +39,9 @@ struct maker {
     /// Whether the tool has the engine room say of each empty socket what part it takes, with the
     /// part's name as `change_socket_words` puts it there (hold_slots.h).
     bool socket_words = false;
+    /// Whether it gives the room a column with a name and words, and no picture, for each part it
+    /// knows no picture of, as the studio does (hold_slots.h too).
+    bool part_columns = false;
 };
 
 /// The tools the pack lists; none where it has no list. A list that cannot be read is an error.

@@ -200,7 +200,8 @@ void part_view::sockets_panel() {
     for (const auto& bay : bays) {
         const auto bay_name = bay["bay"].get<std::string>();
         const auto& sockets = bay["sockets"];
-        heading(with_a_capital(plain_words(bay_name)));
+        const auto number = bay_called(*game_, bay_name);
+        heading(number ? bay_title(*game_, *number) : bay_name);
         ImGui::PushID((std::to_string(opened_) + "/" + bay_name).c_str());
         std::optional<std::size_t> taken, fitted;
         bool takes = false;

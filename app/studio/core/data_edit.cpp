@@ -152,6 +152,21 @@ core::result<void> data_edit::append_alike(const std::string& file, const std::s
     return {};
 }
 
+core::result<void> data_edit::replace(const std::string& file, const std::string& list,
+                                      std::size_t first, std::size_t count,
+                                      const std::vector<json>& values) {
+    const auto now = text(file);
+    if (!now)
+        return std::unexpected(now.error());
+    const auto old = json_at(*now, list);
+    auto made = json_replace(*now, list, first, count, values);
+    if (!made)
+        return core::fail(made.error().code, file + ": " + made.error().message + ".");
+    texts_[file] = std::move(*made);
+    note(file, list, old ? *old : json(nullptr), value(file, list));
+    return {};
+}
+
 core::result<void> data_edit::remove(const std::string& file, const std::string& at, bool emptied) {
     auto now = text(file);
     if (!now)

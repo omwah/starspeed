@@ -3,6 +3,7 @@
 #include "studio/window/app.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/resource_picture.h"
+#include "studio/window/value_field.h"
 
 #include <SDL3/SDL_render.h>
 #include <utility>
@@ -18,6 +19,16 @@ trade_pictures::~trade_pictures() {
 void trade_pictures::draw(app& owner, const project& pack, const held_game& game, int item,
                           float side) {
     const auto& page = game.content->trading().page;
+    const auto at = static_cast<std::size_t>(item);
+    draw_cut(owner, pack, game,
+             page && at < page->page.layout.item_picture.size() ? page->page.layout.item_picture[at]
+                                                                : -1,
+             side);
+}
+
+void trade_pictures::draw_cut(app& owner, const project& pack, const held_game& game, int number,
+                              float side) {
+    const auto& page = game.content->trading().page;
     if (page && !std::exchange(read_, true)) {
         const auto from = picture_in(pack, "pictures/" + page->page.layout.sheet + ".png");
         if (from) {
@@ -27,18 +38,90 @@ void trade_pictures::draw(app& owner, const project& pack, const held_game& game
         }
         there_ = from.has_value();
     }
-    const auto at = static_cast<std::size_t>(item);
-    if (!page || !sheet_ || !there_ || at >= page->page.layout.item_picture.size()) {
+    const auto at = static_cast<std::size_t>(number);
+    if (!page || !sheet_ || !there_ || at >= page->page.layout.item_cuts.size()) {
         ImGui::Dummy(ImVec2(side, side));
         return;
     }
-    const auto& layout = page->page.layout;
-    const auto cut = layout.item_cuts[static_cast<std::size_t>(layout.item_picture[at])];
+    const auto cut = page->page.layout.item_cuts[at];
     const float w = static_cast<float>(width_), h = static_cast<float>(height_);
     ImGui::Image(
         reinterpret_cast<ImTextureID>(sheet_), ImVec2(side, side),
         ImVec2(static_cast<float>(cut.x) / w, static_cast<float>(cut.y) / h),
         ImVec2(static_cast<float>(cut.x + cut.w) / w, static_cast<float>(cut.y + cut.h) / h));
+}
+
+std::string bay_title(const held_game& game, std::size_t bay) {
+    return with_a_capital(plain_words(in_small_letters(bay_words(game, bay))));
+}
+
+void socket_boxes::start_as(const held_game& game, const std::string& like) {
+    if (like_ == like && ticked_.size() == game.data().ship.bays.size())
+        return;
+    like_ = like;
+    anew_ = true;
+    ticked_ = sockets_that_take(game, like.empty() ? -1 : game.data().items->find(like));
+}
+
+void socket_boxes::tick(std::size_t bay, std::size_t socket, bool on) {
+    if (bay >= ticked_.size())
+        return;
+    if (on)
+        ticked_[bay].insert(socket);
+    else
+        ticked_[bay].erase(socket);
+}
+
+void socket_boxes::draw(const held_game& game, std::map<std::string, ImVec2>& places) {
+    dim(tr("parts.goes_in"));
+    const auto& bays = game.data().ship.bays;
+    const auto name = [&](const std::string& id) {
+        const int item = game.data().items->find(id);
+        return item < 0 || game.data().items->at(item).name.empty()
+                   ? plain_words(id)
+                   : game.data().items->at(item).name;
+    };
+    bool any = false;
+    for (std::size_t b = 0; b < ticked_.size() && b < bays.size(); ++b) {
+        const auto& sockets = bays[b].sockets;
+        any = any || !ticked_[b].empty();
+        ImGui::PushID(static_cast<int>(b));
+        // (A bay with a tick is open from the start; the others show how many they have.)
+        if (anew_)
+            ImGui::SetNextItemOpen(!ticked_[b].empty());
+        const bool open = ImGui::TreeNodeEx(
+            "bay", ImGuiTreeNodeFlags_NoTreePushOnOpen, "%s",
+            tr("parts.goes_in_bay", {bay_title(game, b), std::to_string(ticked_[b].size()),
+                                     std::to_string(sockets.size())})
+                .c_str());
+        places["new " + bays[b].name] = middle_of_last();
+        for (std::size_t s = 0; open && s < sockets.size(); ++s) {
+            std::string takes;
+            for (const auto& one : sockets[s].takes)
+                takes += (takes.empty() ? "" : ", ") + name(one);
+            ImGui::PushID(static_cast<int>(s));
+            bool on = ticked_[b].contains(s);
+            if (ImGui::Checkbox(tr("parts.goes_in_socket", {std::to_string(s + 1), takes}).c_str(),
+                                &on))
+                tick(b, s, on);
+            places["new " + bays[b].name + " " + std::to_string(s + 1)] = middle_of_last();
+            ImGui::PopID();
+        }
+        ImGui::PopID();
+    }
+    anew_ = false;
+    if (any)
+        dim(tr("parts.goes_in_words"));
+    else
+        coloured(colour::amber, tr("parts.goes_in_none"));
+}
+
+json socket_boxes::chosen(const held_game& game) const {
+    json out = json::object();
+    for (std::size_t b = 0; b < ticked_.size() && b < game.data().ship.bays.size(); ++b)
+        for (const auto socket : ticked_[b])
+            out[game.data().ship.bays[b].name].push_back(socket + 1);
+    return out;
 }
 
 std::optional<bool> mentions_shown(const json& mentions, const std::string& name, bool& checked) {

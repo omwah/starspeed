@@ -61,9 +61,10 @@ public:
     /// told in the panel What changed; a refusal for the sake of saved games is asked about.
     bool change(const std::string& command, const nlohmann::ordered_json& args);
     /// Adds a part, as the box below the list does: `words` is what the trade page says of it, and
-    /// `picture` the item whose picture it has there (empty: not said).
+    /// `picture` the item whose picture it has there (empty: not said). `sockets` are those it
+    /// goes in, by the bays (null: those of `like`).
     bool add(const std::string& name, const std::string& like, const std::string& words = {},
-             const std::string& picture = {});
+             const std::string& picture = {}, const nlohmann::ordered_json& sockets = {});
     /// Types into the box below the list, and has it brought into sight.
     void type_new(const std::string& name, const std::string& like, const std::string& words,
                   const std::string& picture);
@@ -135,6 +136,7 @@ private:
     /// The count and the percent of a bonus whose box was cleared, by the part and the bonus.
     std::map<std::string, json> kept_extras_;
     std::string new_name_, new_like_, new_words_, new_picture_;
+    socket_boxes new_sockets_;
     bool show_new_ = false;
     trade_page trade_; ///< the pack's trading page
     trade_pictures pictures_;

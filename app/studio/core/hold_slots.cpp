@@ -3,6 +3,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 namespace starspeed::studio {
@@ -15,6 +16,15 @@ constexpr const char* slots_at = "keepsakes/slots";
 
 /// The most entries the game reads.
 constexpr std::size_t most_slots = 16;
+
+constexpr const char* columns_at = "columns";
+
+bool is_named(const json& column) {
+    return column.is_object() && column.contains("tiers") && !column["tiers"].empty();
+}
+bool has_picture(const json& column) {
+    return column.is_object() && column.contains("cells");
+}
 
 } // namespace
 
@@ -46,15 +56,108 @@ core::result<hold_slots> hold_slots_of(const project& pack, const held_game& gam
     return out;
 }
 
-bool only_hold_slots_differ(std::string_view before, std::string_view after) {
+core::result<part_column> part_column_of(const project& pack, const held_game& game, int item) {
+    part_column out;
+    const auto text = game.texts->find(engine_room_file);
+    if (text == game.texts->end() || !game.data().ship_layout)
+        return out;
+    const auto room = parse_json(text->second);
+    if (!room || !room->is_object() || !room->contains("columns") ||
+        !room->at("columns").is_array())
+        return out;
+    out.room = true;
+    out.shows_plain = room->contains("unpictured") && room->contains("rack");
+    const auto& parts = game.data().ship_layout->parts;
+    out.place = static_cast<std::size_t>((item < 0 ? parts.end() : std::ranges::find(parts, item)) -
+                                         parts.begin());
+    const auto& columns = room->at("columns");
+    out.within = out.place < columns.size();
+    if (out.within) {
+        out.named = is_named(columns[out.place]);
+        out.pictured = has_picture(columns[out.place]);
+    }
+    const auto makers = makers_of(pack);
+    if (!makers)
+        return std::unexpected(makers.error());
+    for (const auto& one : *makers)
+        if (!one.part_columns && !tool_that_writes({one}, engine_room_file, {}).empty())
+            out.tool = one.run;
+    return out;
+}
+
+bool only_room_items_differ(std::string_view before, std::string_view after, bool slots,
+                            bool columns) {
     auto was = parse_json(before), is = parse_json(after);
     if (!was || !is)
         return false;
-    const json::json_pointer at("/keepsakes/slots");
-    for (auto* const doc : {&*was, &*is})
-        if (doc->contains(at) && doc->at(at).is_array())
+    const json::json_pointer at("/keepsakes/slots"), in("/columns");
+    for (auto* const doc : {&*was, &*is}) {
+        if (slots && doc->contains(at) && doc->at(at).is_array())
             doc->at(at) = json::array();
+        if (columns && doc->contains(in) && doc->at(in).is_array()) {
+            json kept = json::array();
+            for (const auto& one : doc->at(in))
+                if (!is_named(one) || has_picture(one))
+                    kept.push_back(one);
+            while (!kept.empty() && kept.back().empty())
+                kept.erase(kept.size() - 1);
+            doc->at(in) = std::move(kept);
+        }
+    }
     return *was == *is;
+}
+
+std::string several_of(const std::string& name) {
+    const auto ends = [&](std::string_view with) { return name.ends_with(with); };
+    if (ends("s") || ends("x") || ends("z") || ends("ch") || ends("sh"))
+        return name + "es";
+    if (name.size() > 1 && ends("y") &&
+        std::string_view("aeiou").find(name[name.size() - 2]) == std::string_view::npos)
+        return name.substr(0, name.size() - 1) + "ies";
+    return name + "s";
+}
+
+core::result<void> add_part_column(data_edit& edit, const part_column& column,
+                                   const std::string& name, const std::string& line) {
+    core::result<void> ok;
+    // (The last parts may have none.)
+    for (auto size = edit.value(engine_room_file, columns_at).size(); ok && size < column.place;
+         ++size)
+        ok = edit.append(engine_room_file, columns_at, json::object());
+    if (!ok)
+        return ok;
+    json made{{"tiers", json::array()}};
+    made["tiers"].push_back({{"one", name}, {"many", several_of(name)}});
+    if (!line.empty())
+        made["about"] = hold_slot_words(name, line);
+    return edit.append_alike(engine_room_file, columns_at, made);
+}
+
+core::result<void> change_part_column(data_edit& edit, const part_column& column,
+                                      const std::string& old_name, const std::string& old_line,
+                                      const std::string& name, const std::string& line) {
+    const auto at = std::string(columns_at) + "/" + std::to_string(column.place);
+    core::result<void> ok;
+    const auto change = [&](const std::string& place, const std::string& was,
+                            const std::string& now) {
+        if (ok && edit.value(engine_room_file, at + place) == was)
+            ok = edit.set(engine_room_file, at + place, now);
+    };
+    change("/tiers/0/one", old_name, name);
+    change("/tiers/0/many", several_of(old_name), several_of(name));
+    if (!old_line.empty())
+        change("/about", hold_slot_words(old_name, old_line), hold_slot_words(name, line));
+    return ok;
+}
+
+core::result<void> remove_part_column(data_edit& edit, const part_column& column) {
+    const auto at = std::string(columns_at) + "/";
+    auto ok = edit.remove(engine_room_file, at + std::to_string(column.place));
+    // (Those that stood empty before it, so that it had its place.)
+    for (auto left = edit.value(engine_room_file, columns_at);
+         ok && left.size() > 1 && left.back().empty(); left.erase(left.size() - 1))
+        ok = edit.remove(engine_room_file, at + std::to_string(left.size() - 1));
+    return ok;
 }
 
 std::string hold_slot_words(const std::string& name, const std::string& line) {

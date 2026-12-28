@@ -174,10 +174,10 @@ core::result<list> list_of(const project& pack) {
                 made.words = std::move(*pairs);
                 continue;
             }
-            if (key == "hold_slots") {
+            if (key == "hold_slots" || key == "part_columns") {
                 if (!value.is_boolean())
-                    return wrong("\"hold_slots\" must be true or false.");
-                made.hold_slots = value.get<bool>();
+                    return wrong("\"" + key + "\" must be true or false.");
+                (key == "hold_slots" ? made.hold_slots : made.part_columns) = value.get<bool>();
                 continue;
             }
             if (key == "socket_words") {
@@ -187,9 +187,11 @@ core::result<list> list_of(const project& pack) {
                 continue;
             }
             if (key != "writes" && key != "reads")
-                return wrong("a tool has \"run\", \"writes\", \"reads\", \"trade_page\", "
-                             "\"words\", \"hold_slots\" and \"socket_words\", and not \"" +
-                             key + "\".");
+                return wrong(
+                    "a tool has \"run\", \"writes\", \"reads\", \"trade_page\", "
+                    "\"words\", \"hold_slots\", \"part_columns\" and \"socket_words\", and "
+                    "not \"" +
+                    key + "\".");
             if (!value.is_array() || !std::ranges::all_of(value, [](const json& v) {
                     return v.is_string() && !v.get<std::string>().empty();
                 }))
@@ -260,7 +262,8 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
                 continue;
             if (only_copied_words_differ(one, path, before, after))
                 continue;
-            if (one.hold_slots && path == engine_room_file && only_hold_slots_differ(before, after))
+            if (path == engine_room_file &&
+                only_room_items_differ(before, after, one.hold_slots, one.part_columns))
                 continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "

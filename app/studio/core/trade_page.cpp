@@ -45,6 +45,9 @@ core::result<trade_page> trade_page_of(const project& pack, const held_game& gam
     out.there = true;
     const auto lines = json_at(text->second, "words/about");
     out.has_lines = lines && lines->is_array();
+    if (const auto plain = json_at(text->second, "items/unpictured");
+        plain && whole_from(*plain, 0, 255))
+        out.plain = plain->get<int>();
     const auto makers = makers_of(pack);
     if (!makers)
         return std::unexpected(makers.error());
@@ -196,35 +199,54 @@ core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
                : ok;
 }
 
+namespace {
+
+/// The number of the picture that the page shows for the item `picture`, or of the plain one.
+json picture_shown(const data_edit& edit, const trade_page& page, int picture) {
+    return picture == plain_picture
+               ? json(page.plain.value_or(0))
+               : edit.value(trade_page_file, "items/pictures/" + std::to_string(picture));
+}
+
+/// Has the tool that writes the page, if one does, give the item `id` the picture of the item
+/// `picture`, or the plain one.
+core::result<void> tell_the_tool(data_edit& edit, const trade_page& page, const held_game& game,
+                                 const std::string& id, int picture) {
+    if (page.tool.empty())
+        return {};
+    const auto& file = page.reads.pictures_file;
+    const auto lent_to = [&](int item) {
+        return edit.value(file, place_part(game.data().items->at(item).id));
+    };
+    // (The item asked for may have another's picture itself, or the plain one.)
+    if (picture == plain_picture || (page.plain && !lent_to(picture).is_string() &&
+                                     picture_shown(edit, page, picture) == *page.plain))
+        return edit.remove(file, place_part(id));
+    const auto lent = lent_to(picture);
+    return edit.set(file, place_part(id),
+                    lent.is_string() ? lent.get<std::string>() : game.data().items->at(picture).id);
+}
+
+} // namespace
+
 core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
                                       const held_game& game, int item, int picture) {
-    const auto shown = edit.value(trade_page_file, "items/pictures/" + std::to_string(picture));
+    const auto shown = picture_shown(edit, page, picture);
     const auto ok = edit.set(trade_page_file, "items/pictures/" + std::to_string(item), shown);
-    if (!ok || page.tool.empty())
-        return ok;
-    // (The item asked for may have another's picture itself.)
-    const auto& like = game.data().items->at(picture).id;
-    const auto lent = edit.value(page.reads.pictures_file, place_part(like));
-    return edit.set(page.reads.pictures_file, place_part(game.data().items->at(item).id),
-                    lent.is_string() ? lent.get<std::string>() : like);
+    return ok ? tell_the_tool(edit, page, game, game.data().items->at(item).id, picture) : ok;
 }
 
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,
                                      const std::string& id, const std::string& name,
                                      const std::string& words, int picture) {
-    const auto shown = edit.value(trade_page_file, "items/pictures/" + std::to_string(picture));
-    auto ok = edit.append(trade_page_file, "items/pictures", shown);
+    auto ok = edit.append(trade_page_file, "items/pictures", picture_shown(edit, page, picture));
     if (ok)
         ok = edit.append(trade_page_file, "words/items", name);
     if (ok && page.has_lines)
         ok = edit.append(trade_page_file, "words/about", words);
     if (!ok || page.tool.empty())
         return ok;
-    // (The item asked for may have another's picture itself.)
-    const auto& like = game.data().items->at(picture).id;
-    const auto lent = edit.value(page.reads.pictures_file, place_part(like));
-    ok = edit.set(page.reads.pictures_file, place_part(id),
-                  lent.is_string() ? lent.get<std::string>() : like);
+    ok = tell_the_tool(edit, page, game, id, picture);
     if (ok && page.has_lines)
         ok = edit.set(page.reads.words_file, at_item(page.reads.words_at, id), words);
     return ok;

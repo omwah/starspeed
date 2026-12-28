@@ -180,6 +180,7 @@ bool part_view::change(const std::string& command, const json& args) {
         new_name_.clear();
         new_words_.clear();
         new_picture_.clear();
+        new_sockets_.forget();
         const auto found = std::ranges::find(all_, args["name"].get<std::string>(), &entry::name);
         if (found != all_.end())
             choose(static_cast<std::size_t>(found - all_.begin()));
@@ -231,8 +232,10 @@ bool part_view::fit(const std::string& bay, std::size_t socket, json part) {
 }
 
 bool part_view::add(const std::string& name, const std::string& like, const std::string& words,
-                    const std::string& picture) {
+                    const std::string& picture, const json& sockets) {
     json args{{"name", name}};
+    if (!sockets.is_null())
+        args["sockets"] = sockets;
     for (const auto& [key, value] :
          {std::pair{"like", &like}, std::pair{"words", &words}, std::pair{"picture", &picture}})
         if (!value->empty())
@@ -394,11 +397,14 @@ void part_view::new_part() {
                 new_like_ = one.id;
         ImGui::EndCombo();
     }
+    new_sockets_.start_as(*game_, new_like_);
+    new_sockets_.draw(*game_, places_);
     new_on_trade_page();
-    const auto picture = new_picture_.empty() ? new_like_ : new_picture_;
+    // (Without a choice it has the plain picture, where the page has one.)
+    const auto picture = new_picture_.empty() && !trade_.plain ? new_like_ : new_picture_;
     const bool ready = !new_name_.empty() && trade_.why_not.empty() &&
                        (!trade_.has_lines || !new_words_.empty()) &&
-                       (!trade_.there || !picture.empty());
+                       (!trade_.there || trade_.plain || !picture.empty());
     ImGui::BeginDisabled(!ready);
     make = ImGui::Button(tr("parts.add").c_str(), ImVec2(-1, 0)) || make;
     ImGui::EndDisabled();
@@ -411,7 +417,7 @@ void part_view::new_part() {
         const auto name = new_name_, like = new_like_,
                    words = trade_.has_lines ? new_words_ : std::string(),
                    shown = trade_.there ? picture : std::string();
-        add(name, like, words, shown);
+        add(name, like, words, shown, new_sockets_.chosen(*game_));
     }
 }
 
@@ -439,12 +445,18 @@ void part_view::new_on_trade_page() {
         const auto& one = items.at(item);
         return one.name.empty() ? one.id : one.name;
     };
-    const int shown = new_picture_.empty() ? like : items.find(new_picture_);
+    const int shown = new_picture_.empty() ? (trade_.plain ? -1 : like) : items.find(new_picture_);
+    const auto none = tr(trade_.plain ? "parts.new_picture_plain" : "parts.new_picture_none");
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##picture",
-                          shown < 0 ? tr("parts.new_picture_none").c_str() : name(shown).c_str(),
+    if (ImGui::BeginCombo("##picture", shown < 0 ? none.c_str() : name(shown).c_str(),
                           ImGuiComboFlags_HeightLarge)) {
         ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0, .5f));
+        if (trade_.plain) {
+            pictures_.draw_cut(owner_, on_.pack, *game_, *trade_.plain, px(36));
+            ImGui::SameLine();
+            if (ImGui::Selectable(none.c_str(), shown < 0, 0, ImVec2(0, px(36))))
+                new_picture_.clear();
+        }
         for (int item = 0; item < static_cast<int>(items.size()); ++item) {
             const float side = px(36);
             item_picture(item, side);
@@ -460,6 +472,8 @@ void part_view::new_on_trade_page() {
                               (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2};
     if (shown >= 0)
         item_picture(shown, px(72));
+    else if (trade_.plain)
+        pictures_.draw_cut(owner_, on_.pack, *game_, *trade_.plain, px(72));
 }
 
 void part_view::item_picture(int item, float side) {

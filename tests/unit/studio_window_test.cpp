@@ -5322,6 +5322,32 @@ TEST(StudioPartsWindow, ANewPartIsAskedForItsWordsAndPictureWhereTheTradePageHas
     const auto page = on.pack.read("layouts/trade.json");
     ASSERT_TRUE(page && *page);
     EXPECT_EQ(json::parse(**page)["items"]["pictures"].back(), 16);
+    // The boxes began as the sockets of the part it is like; one is cleared and another ticked.
+    EXPECT_EQ(part_told(on, "deep_eye")["fits_sockets"], 1);
+    const auto press = [&](const std::string& name) {
+        const auto box = shown.field_place(name);
+        ASSERT_TRUE(box) << name;
+        window.rest();
+        window.click(box->x, box->y);
+        settle(window);
+    };
+    shown.type_new("Far eye", "range_eye", "Far eye: sees far.", {});
+    settle(window);
+    press("new eyes 1");
+    press("new eyes 3");
+    press("new eyes 4");
+    press_add();
+    ASSERT_EQ(shown.part(), "far_eye") << window.panels->hint();
+    const auto eyes = json::parse(**on.pack.read("rules/ship.json"))["bays"][4]["sockets"];
+    std::vector<bool> takes;
+    for (const auto& one : eyes)
+        takes.push_back(std::ranges::find(one["takes"], "far_eye") != one["takes"].end());
+    EXPECT_EQ(takes, (std::vector<bool>{false, false, true, true})) << eyes.dump();
+    // Without another's picture it has the plain one.
+    const auto items = json::parse(**on.pack.read("layouts/trade.json"))["items"];
+    EXPECT_EQ(items["pictures"].back(), items["unpictured"]);
+    shown.open("deep_eye");
+    settle(window);
     shown.ask_removal();
     EXPECT_EQ(shown.mentions()["can_be_removed"], true);
     EXPECT_TRUE(shown.remove(false) || shown.asking());
@@ -5374,6 +5400,14 @@ TEST(StudioPartsWindow, IsPicturedForApproval) {
         shown.type_new("Deep eye", "range_eye", "Deep eye: sees ships from farther off.", {});
         settle(window);
         window.save(out / "trade_1_a_new_part.png");
+        for (const char* const name : {"new eyes 1", "new drive"}) {
+            const auto box = shown.field_place(name);
+            ASSERT_TRUE(box) << name;
+            window.rest();
+            window.click(box->x, box->y);
+            settle(window);
+        }
+        window.save(out / "trade_1b_no_socket.png");
         const auto at = shown.field_place("new_picture");
         ASSERT_TRUE(at);
         window.rest();
@@ -6250,8 +6284,8 @@ TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfter
         window.click(at->x, at->y);
         settle(window);
     };
-    // Without a picture the button is not there to be pressed.
-    shown.type_new({.name = "Lamp salt", .words = "Lamp salt: burns blue."});
+    // Without words the button is not there to be pressed.
+    shown.type_new({.name = "Lamp salt"});
     press_add();
     EXPECT_FALSE(shown.row_place("lamp_salt"));
     shown.type_new(
@@ -6260,6 +6294,14 @@ TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfter
     ASSERT_EQ(shown.item(), "lamp_salt") << window.panels->hint();
     EXPECT_TRUE(tab_in_front("item_changes"));
     EXPECT_FALSE(answer(on, "item.show", {{"item", "lamp_salt"}})["left"].empty());
+    // Without a picture of another's it has the plain one, and its form says so.
+    shown.type_new({.name = "Grey salt", .words = "Grey salt: burns grey."});
+    press_add();
+    ASSERT_EQ(shown.item(), "grey_salt") << window.panels->hint();
+    EXPECT_TRUE(
+        answer(on, "item.show", {{"item", "grey_salt"}})["trade_page"]["picture_of"].is_null());
+    shown.open("lamp_salt");
+    settle(window);
     shown.ask_removal();
     settle(window);
     EXPECT_TRUE(tab_in_front("item_mentions"));

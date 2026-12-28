@@ -6,9 +6,9 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/socket_edit.h"
 
 #include <algorithm>
-#include <set>
 
 namespace starspeed::studio {
 
@@ -94,34 +94,6 @@ result set(studio_session& on, const std::string& command, const json& args) {
     });
 }
 
-/// One entry of a bay's list of sockets, which stands for `count` sockets alike.
-struct entry_of_sockets {
-    std::size_t first = 0, count = 1;
-    json entry;
-};
-
-std::vector<entry_of_sockets> entries_of(const json& sockets) {
-    std::vector<entry_of_sockets> out;
-    std::size_t at = 0;
-    for (const auto& one : sockets) {
-        const auto repeat = one.value("repeat", std::size_t{1});
-        out.push_back({at, repeat, one});
-        at += repeat;
-    }
-    return out;
-}
-
-/// The entry `was` for `count` sockets that take `takes`.
-json entry_with(const json& was, std::size_t count, const json& takes) {
-    json out = was;
-    out["takes"] = takes;
-    if (count > 1)
-        out["repeat"] = count;
-    else
-        out.erase("repeat");
-    return out;
-}
-
 /// The sockets of the bay as they are to be, and what is to be said of them.
 result change_sockets(studio_session& on, const std::string& command, const json& args) {
     const auto what = read_part(on, args);
@@ -132,43 +104,23 @@ result change_sockets(studio_session& on, const std::string& command, const json
         return refuse(copy_it_first(game, ship_rules_file));
     const auto& id = part_id(game, item);
     const auto& bays = game.data().ship.bays;
-    const auto name = args["bay"].get<std::string>();
-    const auto bay = std::ranges::find(bays, name, &games::combat::ship_shape::bay::name);
-    if (bay == bays.end()) {
-        std::vector<std::string> known;
-        for (const auto& one : bays)
-            known.push_back(one.name);
-        return core::fail(core::errc::not_found, "The ship has no bay named " + name +
-                                                     ". Its bays are: " + listed(known) + ".");
-    }
+    const auto found_bay = bay_called(game, args["bay"].get<std::string>());
+    if (!found_bay)
+        return std::unexpected(found_bay.error());
+    const auto b = *found_bay;
+    const auto* const bay = &bays[b];
+    const auto& name = bay->name;
     const auto count = bay->sockets.size();
-    std::set<std::size_t> wanted;
-    for (const auto& one : args["sockets"]) {
-        if (!whole_from(one, 1, static_cast<long long>(count)))
-            return refuse("The bay " + name + " has the sockets 1 to " + std::to_string(count) +
-                          ", and not " + one_line(one) +
-                          ". Give the numbers of all its sockets that are to take the part, for "
-                          "example sockets=[1, 2], or sockets=[] for none.");
-        wanted.insert(one.get<std::size_t>() - 1);
-    }
-    const auto b = static_cast<std::size_t>(bay - bays.begin());
-    // (What each socket is to take. The first of a socket's parts is the one a refit puts there, so
-    // a new one goes last.)
-    std::vector<json> takes(count);
-    for (std::size_t s = 0; s < count; ++s) {
-        takes[s] = json(bay->sockets[s].takes);
-        const auto found = std::ranges::find(takes[s], json(id));
-        if (wanted.contains(s) && found == takes[s].end()) {
-            takes[s].push_back(id);
-        } else if (!wanted.contains(s) && found != takes[s].end()) {
-            if (takes[s].size() == 1)
-                return refuse("Socket " + std::to_string(s + 1) + " of the bay " + name +
-                              " takes only " + id +
-                              ", and a socket must take at least one part. Let it take another "
-                              "part first, with part.sockets for that part.");
-            takes[s].erase(found);
-        }
-    }
+    const auto named = sockets_named(game, b, args["sockets"]);
+    if (!named)
+        return std::unexpected(named.error());
+    const auto& wanted = *named;
+    for (std::size_t s = 0; s < count; ++s)
+        if (!wanted.contains(s) && bay->sockets[s].takes == std::vector<std::string>{id})
+            return refuse("Socket " + std::to_string(s + 1) + " of the bay " + name +
+                          " takes only " + id +
+                          ", and a socket must take at least one part. Let it take another "
+                          "part first, with part.sockets for that part.");
     // (Such an encounter could not be played any more.)
     std::vector<std::string> fitted_by;
     for (const auto& one : encounters_fitting(game, id))
@@ -184,49 +136,16 @@ result change_sockets(studio_session& on, const std::string& command, const json
                       ". Such an encounter would not start. Change the player's parts in the "
                       "encounter first, or leave the socket as it is. Nothing was written.");
     data_edit edit(on);
-    const auto place = "bays/" + std::to_string(b) + "/sockets";
-    const auto entries = entries_of(edit.value(ship_rules_file, place));
-    const auto alike = [&](const entry_of_sockets& one) {
-        for (std::size_t s = one.first; s < one.first + one.count; ++s)
-            if (takes[s] != takes[one.first])
-                return false;
-        return true;
-    };
-    core::result<void> ok;
-    if (std::ranges::all_of(entries, alike)) {
-        for (std::size_t e = 0; e < entries.size() && ok; ++e) {
-            const auto& was = entries[e].entry["takes"];
-            const auto& now = takes[entries[e].first];
-            const auto at = place + "/" + std::to_string(e) + "/takes";
-            if (now.size() > was.size())
-                ok = edit.append(ship_rules_file, at, id);
-            else if (now.size() < was.size())
-                ok = edit.remove(
-                    ship_rules_file,
-                    at + "/" + std::to_string(std::ranges::find(was, json(id)) - was.begin()));
-        }
-    } else {
-        json list = json::array();
-        for (const auto& one : entries)
-            for (std::size_t s = one.first, end = one.first + one.count; s < end;) {
-                std::size_t next = s + 1;
-                while (next < end && takes[next] == takes[s])
-                    ++next;
-                list.push_back(entry_with(one.entry, next - s, takes[s]));
-                s = next;
-            }
-        ok = edit.set(ship_rules_file, place, list);
-    }
-    if (!ok)
+    if (const auto ok = take_in_sockets(edit, b, id, wanted); !ok)
         return std::unexpected(ok.error());
     const auto& fitted = game.data().ship.fitted;
     if (b < fitted.size())
         for (std::size_t s = 0; s < fitted[b].size(); ++s)
             if (fitted[b][s] == id && !wanted.contains(s)) {
-                ok = edit.set(ship_rules_file,
-                              "new_ship/fitted/" + place_part(name) + "/" + std::to_string(s),
-                              nullptr);
-                if (!ok)
+                if (const auto ok = edit.set(
+                        ship_rules_file,
+                        "new_ship/fitted/" + place_part(name) + "/" + std::to_string(s), nullptr);
+                    !ok)
                     return std::unexpected(ok.error());
                 edit.say("Socket " + std::to_string(s + 1) + " of the bay " + name +
                          " is now empty in a new game's ship, because it held " + id + ".");

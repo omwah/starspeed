@@ -22,6 +22,7 @@ struct studio_session;
 /// A new item as the box below the list has it.
 struct typed_item {
     std::string name{}, kind = "carried", like{}, words{}, picture{};
+    nlohmann::ordered_json sockets{}; ///< of a part (null: not said)
 };
 
 class item_view {
@@ -73,9 +74,10 @@ private:
     void list_panel();
     void new_item();
     /// A choice among the items `of` takes, each with its picture; true where `now` is another.
+    /// `none_is_plain`: no item is the plain picture, and is shown with it.
     template <typename Of>
     bool item_choice(const char* id, std::string& now, const std::string& none, bool may_be_none,
-                     Of&& of);
+                     Of&& of, bool none_is_plain = false);
     void item_panel();
     void prices();
     void form_panel();
@@ -100,6 +102,7 @@ private:
     trade_page trade_; ///< the pack's trading page
     trade_pictures pictures_;
     typed_item new_;
+    socket_boxes new_sockets_;
     bool show_new_ = false;
     json told_; ///< what the last change did
     json mentions_;

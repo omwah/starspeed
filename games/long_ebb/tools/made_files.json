@@ -60,7 +60,8 @@
         ["words/screens.json#names/about", "layouts/engine_room.json#keepsakes/slots/*/about"]
       ],
       "hold_slots": true,
-      "socket_words": true
+      "socket_words": true,
+      "part_columns": true
     },
     {
       "run": "python3 tools/fight_tables.py",

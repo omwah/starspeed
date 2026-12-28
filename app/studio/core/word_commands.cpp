@@ -250,6 +250,16 @@ result set(studio_session& on, const std::string& command, const json& args) {
                                                      about.name, text);
                     !ok)
                     return std::unexpected(ok.error());
+            if (about.kind == games::trade::item_kind::fitted) {
+                const auto column = part_column_of(on.pack, *game, number);
+                if (!column)
+                    return std::unexpected(column.error());
+                if (column->plain() && column->tool.empty())
+                    if (const auto ok = change_part_column(edit, *column, about.name, line->words,
+                                                           about.name, text);
+                        !ok)
+                        return std::unexpected(ok.error());
+            }
         }
     }
     std::optional<game_word> now;

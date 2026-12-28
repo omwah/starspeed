@@ -39,6 +39,10 @@ public:
     /// The same for an object, laid out as the last one of the list is.
     core::result<void> append_alike(const std::string& file, const std::string& list,
                                     const nlohmann::ordered_json& value);
+    /// Puts `values` in place of the `count` elements from `first` on of the list at `list`.
+    core::result<void> replace(const std::string& file, const std::string& list, std::size_t first,
+                               std::size_t count,
+                               const std::vector<nlohmann::ordered_json>& values);
     /// Takes away what is at `at`, and with `emptied` the objects that hold nothing more by it.
     core::result<void> remove(const std::string& file, const std::string& at, bool emptied = false);
 

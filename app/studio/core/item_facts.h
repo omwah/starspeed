@@ -20,10 +20,13 @@ const char* kind_name(const held_game& game, int item);
 /// The line the trade page says of the item (empty: none).
 std::string trade_line(const held_game& game, int item);
 
-/// The item whose picture the trade page shows for this one (none: the item has its own, or the
-/// pack lays out no trade page).
+/// The item whose picture the trade page shows for this one, or `plain_picture` where it shows the
+/// plain one (none: the item has its own, or the pack lays out no trade page).
 core::result<std::optional<int>> picture_lent_by(const project& pack, const held_game& game,
                                                  int item);
+
+/// Says that the engine room does not show a part, for want of a plain picture.
+extern const char* const no_plain_part;
 
 /// How many of the item a new game's hold has.
 int in_new_game(const held_game& game, int item);

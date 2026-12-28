@@ -251,6 +251,9 @@ constexpr word_place all_places[] = {
     {"layouts/engine_room.json", "tip/empty", "The engine room: the name of an empty socket."},
     {"layouts/engine_room.json", "tip/empty_about",
      "The engine room: what it says of an empty socket."},
+    {"layouts/engine_room.json", "tip/also_takes",
+     "The engine room: what it says of an empty socket that takes more than one part ({} is their "
+     "names)."},
     {"layouts/ending.json", "outcomes/*/paragraphs", "The ending {0}: a paragraph."},
     {"layouts/ending.json", "outcomes/*/prompt", "The ending {0}: how to go on."},
 };

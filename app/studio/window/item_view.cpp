@@ -170,6 +170,7 @@ bool item_view::change(const std::string& command, const json& args) {
         const auto kind = new_.kind;
         new_ = {};
         new_.kind = kind;
+        new_sockets_.forget();
         choose(all_.empty() ? 0 : all_.size() - 1);
     }
     return true;
@@ -185,6 +186,8 @@ bool item_view::add(const typed_item& one) {
                                      std::pair{"picture", &one.picture}})
         if (!value->empty())
             args[key] = *value;
+    if (!one.sockets.is_null())
+        args["sockets"] = one.sockets;
     return change("item.add", args);
 }
 
@@ -323,15 +326,21 @@ void item_view::list_panel() {
 
 template <typename Of>
 bool item_view::item_choice(const char* id, std::string& now, const std::string& none,
-                            bool may_be_none, Of&& of) {
+                            bool may_be_none, Of&& of, bool none_is_plain) {
     ImGui::SetNextItemWidth(-1);
     const auto was = now;
     if (ImGui::BeginCombo(id, now.empty() ? none.c_str() : name_of(now).c_str(),
                           ImGuiComboFlags_HeightLarge)) {
-        if (may_be_none && ImGui::Selectable(none.c_str(), now.empty()))
-            now.clear();
         ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0, .5f));
         const float side = trade_.there ? px(36) : 0;
+        const bool plain = none_is_plain && trade_.plain;
+        if (may_be_none && plain) {
+            pictures_.draw_cut(owner_, on_.pack, *game_, *trade_.plain, side);
+            ImGui::SameLine();
+        }
+        if (may_be_none &&
+            ImGui::Selectable(none.c_str(), now.empty(), 0, ImVec2(0, plain ? side : 0)))
+            now.clear();
         for (std::size_t i = 0; i < all_.size(); ++i) {
             if (!of(all_[i]))
                 continue;
@@ -375,6 +384,11 @@ void item_view::new_item() {
     dim(tr(new_.kind == "fitted" ? "parts.like" : "items.like"));
     item_choice("##like", new_.like, tr("items.like_none"), true,
                 [&](const json& one) { return one["kind"] == new_.kind; });
+    const bool a_part = new_.kind == "fitted" && game_->data().ship_layout;
+    if (a_part) {
+        new_sockets_.start_as(*game_, new_.like);
+        new_sockets_.draw(*game_, places_);
+    }
     if (trade_.has_lines) {
         dim(tr("parts.new_words"));
         ImGui::SetNextItemWidth(-1);
@@ -385,14 +399,19 @@ void item_view::new_item() {
     }
     if (trade_.there) {
         dim(tr("parts.new_picture"));
-        auto shown = new_.picture.empty() ? new_.like : new_.picture;
-        if (item_choice("##picture", shown, tr("parts.new_picture_none"), false,
-                        [](const json&) { return true; }))
+        // (Without a choice it has the plain picture, where the page has one.)
+        const bool plain = trade_.plain.has_value();
+        auto shown = new_.picture.empty() && !plain ? new_.like : new_.picture;
+        if (item_choice(
+                "##picture", shown,
+                tr(plain ? "parts.new_picture_plain" : "parts.new_picture_none"), plain,
+                [](const json&) { return true; }, true))
             new_.picture = shown;
         places_["new_picture"] = middle_of_last();
     }
-    const bool ready = !new_.name.empty() && (!trade_.has_lines || !new_.words.empty()) &&
-                       (!trade_.there || !new_.picture.empty() || !new_.like.empty());
+    const bool ready =
+        !new_.name.empty() && (!trade_.has_lines || !new_.words.empty()) &&
+        (!trade_.there || trade_.plain || !new_.picture.empty() || !new_.like.empty());
     ImGui::BeginDisabled(!ready);
     make = ImGui::Button(tr("items.add").c_str(), ImVec2(-1, 0)) || make;
     ImGui::EndDisabled();
@@ -406,6 +425,8 @@ void item_view::new_item() {
             one.words.clear();
         if (!trade_.there)
             one.picture.clear();
+        if (a_part)
+            one.sockets = new_sockets_.chosen(*game_);
         add(one);
     }
 }
@@ -534,15 +555,22 @@ void item_view::form_panel() {
             ImGui::PopID();
             places_["words"] = middle_of_last();
         }
-        const auto of = shown_["trade_page"]["picture_of"].get<std::string>();
+        // (Empty: the plain picture.)
+        const auto& by = shown_["trade_page"]["picture_of"];
+        const auto of = by.is_null() ? std::string() : by.get<std::string>();
+        const bool may_be_plain =
+            trade_.plain && of != id && game_->data().items->at(static_cast<int>(at_)).added_later;
         dim(tr("items.picture"));
         auto picture = of;
-        if (item_choice("##picture", picture, {}, false,
-                        [&](const json& one) { return one["item"] != id || of == id; }) &&
+        if (item_choice(
+                "##picture", picture, tr("parts.new_picture_plain"), may_be_plain,
+                [&](const json& one) { return one["item"] != id || of == id; }, true) &&
             picture != id)
-            now = {"picture", picture};
+            now = {"picture", picture.empty() ? json() : json(picture)};
         places_["picture"] = middle_of_last();
-        dim(of == id ? tr("items.own_picture") : tr("items.lent_picture", {name_of(of)}));
+        dim(of == id     ? tr("items.own_picture")
+            : of.empty() ? tr("items.plain_picture")
+                         : tr("items.lent_picture", {name_of(of)}));
     }
     std::vector<std::pair<json, std::string>> families;
     for (const auto& one : game_->data().items->families())

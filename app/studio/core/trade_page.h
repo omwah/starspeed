@@ -26,7 +26,11 @@ struct trade_page {
     std::string why_not;      ///< why its items' entries cannot be changed (empty: they can)
     std::string tool;         ///< how the tool that writes it is run (empty: none does)
     trade_page_sources reads; ///< where that tool reads the words and the pictures
+    /// Which of its pictures is the plain one, that an item without a picture has (`unpictured`).
+    std::optional<int> plain;
 };
+/// In place of the item whose picture another gets: the page's plain picture.
+inline constexpr int plain_picture = -1;
 core::result<trade_page> trade_page_of(const project& pack, const held_game& game);
 
 /// Whether the trading page `after` is `before` but for its items' entries.
@@ -67,11 +71,13 @@ core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
 /// Gives the item the line `line`, there and where the tool that writes the page reads it.
 core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
                                        const held_game& game, int item, const std::string& line);
-/// Gives the item the picture that the page shows for the item `picture`, likewise.
+/// Gives the item the picture that the page shows for the item `picture`, or the plain one,
+/// likewise.
 core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
                                       const held_game& game, int item, int picture);
 
-/// Adds the entries of a new item, the last one, with the picture of the item `picture`.
+/// Adds the entries of a new item, the last one, with the picture of the item `picture`, or the
+/// plain one.
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,
                                      const std::string& id, const std::string& name,
                                      const std::string& words, int picture);

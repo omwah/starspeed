@@ -15,6 +15,7 @@
 #include "studio/core/part_facts.h"
 #include "studio/core/price_edit.h"
 #include "studio/core/resources.h"
+#include "studio/core/socket_edit.h"
 #include "studio/core/trade_page.h"
 
 #include <algorithm>
@@ -240,9 +241,16 @@ bool is_a_price(const std::vector<std::string>& path) {
            (path[path.size() - 2] == "sells" || path[path.size() - 2] == "buys");
 }
 
+/// What the engine room has for the item as a part of the ship; nothing for another.
+core::result<part_column> column_of(const project& pack, const held_game& game, int item) {
+    return game.data().items->at(item).kind == games::trade::item_kind::fitted
+               ? part_column_of(pack, game, item)
+               : part_column{};
+}
+
 /// Whether what a file has there goes with the part when it is removed.
 bool goes_with_it(const std::string& file, const value_in& one, const held_game& game, int item,
-                  const trade_page& page, const hold_slots& slots) {
+                  const trade_page& page, const hold_slots& slots, const part_column& column) {
     const auto place = std::to_string(item);
     if (page.there && page.why_not.empty()) {
         const auto& id = part_id(game, item);
@@ -259,8 +267,10 @@ bool goes_with_it(const std::string& file, const value_in& one, const held_game&
         }
     }
     if (file == engine_room_file)
-        return slots.entry && slots.tool.empty() &&
-               under(one, {"keepsakes", "slots", std::to_string(*slots.entry)});
+        return (slots.entry && slots.tool.empty() &&
+                under(one, {"keepsakes", "slots", std::to_string(*slots.entry)})) ||
+               (column.plain() && column.tool.empty() &&
+                under(one, {"columns", std::to_string(column.place)}));
     if (file == items_file)
         return under(one, {"items", place});
     if (one.text != part_id(game, item))
@@ -306,6 +316,9 @@ core::result<mentions_of_part> look(const project& pack, const held_game& game, 
     const auto slots = hold_slots_of(pack, game, id);
     if (!slots)
         return std::unexpected(slots.error());
+    const auto column = column_of(pack, game, item);
+    if (!column)
+        return std::unexpected(column.error());
     const auto& name = game.data().items->at(item).name;
     const bool common = id.find('_') == std::string::npos;
     const auto item_list = item_list_of(pack);
@@ -338,7 +351,7 @@ core::result<mentions_of_part> look(const project& pack, const held_game& game, 
             if (one.number)
                 continue;
             const bool own = script ? file == *item_list && one.text == id
-                                    : goes_with_it(file, one, game, item, *page, *slots);
+                                    : goes_with_it(file, one, game, item, *page, *slots, *column);
             // (Another item that has this one's picture keeps it when this one goes.)
             if (!own && !page->tool.empty() && file == page->reads.pictures_file)
                 continue;
@@ -427,7 +440,8 @@ std::string holds_it_back(const held_game& game, int item) {
 
 /// Why the pack's own layouts keep items from being added (`item` -1) or `item` from being removed;
 /// empty: they do not. Of the layouts the studio changes only what the trading page has for each
-/// item and what the engine room has for those in the hold. `thing`: what the command calls it.
+/// item, and what the engine room has for those in the hold and for the parts without pictures.
+/// `thing`: what the command calls it.
 core::result<std::string> layouts_hold_back(const project& pack, const held_game& game, int item,
                                             const std::string& thing) {
     const auto makers = makers_of(pack);
@@ -441,22 +455,28 @@ core::result<std::string> layouts_hold_back(const project& pack, const held_game
                (thing == "item" ? "an item " : "a part ") + (item < 0 ? "to" : "of") +
                " this pack, because " + page->why_not;
     // (A column of spares goes by the part's place: the last parts may have none.)
-    if (const auto room = game.texts->find(engine_room_file);
-        room != game.texts->end() && item >= 0 && game.data().ship_layout &&
-        game.data().items->at(item).kind == games::trade::item_kind::fitted) {
-        const auto& fits = game.data().ship_layout->parts;
-        const auto columns = json_at(room->second, "columns");
+    if (item >= 0) {
+        const auto column = column_of(pack, game, item);
+        if (!column)
+            return std::unexpected(column.error());
         const auto tool = tool_that_writes(*makers, engine_room_file, {});
-        if (columns && static_cast<std::ptrdiff_t>(columns->size()) >
-                           std::ranges::find(fits, item) - fits.begin())
+        if (column->within && !column->plain())
             return "The studio cannot remove this " + thing + ", because " + engine_room_file +
-                   " has a column of spares for each part, and the studio does not change that "
-                   "file. " +
+                   (column->pictured ? " has pictures made for it"
+                                     : " has an empty column of spares in its place") +
+                   ". The studio removes from that file only what it adds for a part without a "
+                   "picture. " +
                    (tool.empty()
                         ? "Change rules/items.json and that file by hand, both at once."
                         : "Change rules/items.json by hand, and what the tool reads that writes "
                           "the layout, and run the tool: " +
                               tool + ".");
+        if (column->within && !column->tool.empty())
+            return "The studio cannot remove this " + thing + ", because " + engine_room_file +
+                   " has a column for it, which the tool '" + column->tool +
+                   "' writes. If the tool makes a column for each part without a picture by "
+                   "itself, say so in " +
+                   std::string(made_files_path) + ", with that tool: \"part_columns\": true.";
     }
     if (item >= 0) {
         const auto slots = hold_slots_of(pack, game, part_id(game, item));
@@ -525,9 +545,15 @@ core::result<void> change_line(data_edit& edit, const project& pack, const held_
     const auto slots = hold_slots_of(pack, game, part_id(game, item));
     if (!slots)
         return std::unexpected(slots.error());
-    return slots->entry && slots->tool.empty() && held.is_string()
-               ? change_hold_slot(edit, *slots->entry, name, held.get<std::string>(), name, line)
-               : core::result<void>{};
+    const auto column = column_of(pack, game, item);
+    if (!column)
+        return std::unexpected(column.error());
+    core::result<void> ok;
+    if (held.is_string() && slots->entry && slots->tool.empty())
+        ok = change_hold_slot(edit, *slots->entry, name, held.get<std::string>(), name, line);
+    if (ok && held.is_string() && column->plain() && column->tool.empty())
+        ok = change_part_column(edit, *column, name, held.get<std::string>(), name, line);
+    return ok;
 }
 
 result change_name(data_edit& edit, const project& pack, const held_game& game, int item,
@@ -574,16 +600,22 @@ result change_name(data_edit& edit, const project& pack, const held_game& game, 
     const auto slots = hold_slots_of(pack, game, was.id);
     if (!slots)
         return std::unexpected(slots.error());
-    const bool in_room = slots->entry && slots->tool.empty();
-    if (in_room) {
-        const auto words = [](const json& one) {
-            return one.is_string() ? one.get<std::string>() : std::string();
-        };
-        if (const auto ok =
-                change_hold_slot(edit, *slots->entry, was.name, words(line), name, words(line_now));
+    const auto column = column_of(pack, game, item);
+    if (!column)
+        return std::unexpected(column.error());
+    const auto text_of = [](const json& one) {
+        return one.is_string() ? one.get<std::string>() : std::string();
+    };
+    if (slots->entry && slots->tool.empty())
+        if (const auto ok = change_hold_slot(edit, *slots->entry, was.name, text_of(line), name,
+                                             text_of(line_now));
             !ok)
             return std::unexpected(ok.error());
-    }
+    if (column->plain() && column->tool.empty())
+        if (const auto ok =
+                change_part_column(edit, *column, was.name, text_of(line), name, text_of(line_now));
+            !ok)
+            return std::unexpected(ok.error());
     if (!was.name.empty())
         if (const auto ok = change_socket_words(edit, pack, game, was.name, name); !ok)
             return std::unexpected(ok.error());
@@ -793,6 +825,23 @@ result add(studio_session& on, const std::string& command, const json& args) {
                           "of the kind tank. Leave it out.");
     }
     const bool part = kind == "fitted" && game->data().ship_layout;
+    // (Without a choice of sockets a part goes where the one it is like does.)
+    socket_choice sockets;
+    if (args.contains("sockets")) {
+        if (!part)
+            return refuse("Only a part of the ship goes in sockets, and this item is of the kind " +
+                          kind + ". Leave sockets= out, or give kind=fitted.");
+        if (from_program(*game, ship_rules_file))
+            return refuse(copy_it_first(*game, ship_rules_file));
+        auto chosen = sockets_chosen(*game, args["sockets"]);
+        if (!chosen)
+            return std::unexpected(chosen.error());
+        sockets = std::move(*chosen);
+    } else if (part && like && !from_program(*game, ship_rules_file)) {
+        sockets = sockets_that_take(*game, *like);
+    }
+    const bool in_sockets =
+        std::ranges::any_of(sockets, [](const auto& bay) { return !bay.empty(); });
     data_edit edit(on);
     const auto layouts = layouts_hold_back(on.pack, *game, -1, thing);
     if (!layouts)
@@ -812,7 +861,8 @@ result add(studio_session& on, const std::string& command, const json& args) {
     if (!page->there && args.contains("picture"))
         return refuse("The pack has no trade page of its own (layouts/trade.json), and the game's "
                       "own page shows no pictures of items. Leave picture= out.");
-    std::optional<int> picture = like;
+    // (Without a choice of a picture the item has the plain one, where the page has one.)
+    std::optional<int> picture = page->plain ? std::optional(plain_picture) : like;
     if (args.contains("picture")) {
         const auto found = item_called(*game, args["picture"].get<std::string>());
         if (!found)
@@ -859,10 +909,10 @@ result add(studio_session& on, const std::string& command, const json& args) {
     if (page->there) {
         if (const auto ok = add_to_trade_page(edit, *page, *game, id, name, words, *picture); !ok)
             return std::unexpected(ok.error());
-        edit.say(
-            "The trade page shows " + name + " with the picture of " +
-            (items.at(*picture).name.empty() ? items.at(*picture).id : items.at(*picture).name) +
-            (page->has_lines ? " and the words given." : "."));
+        edit.say("The trade page shows " + name + " with the " +
+                 (*picture == plain_picture ? "plain picture"
+                                            : "picture of " + part_name(*game, *picture)) +
+                 (page->has_lines ? " and the words given." : "."));
         if (!page->tool.empty())
             edit.say("The tool that writes the trade page reads these too, so they stay when it "
                      "is run again.");
@@ -896,29 +946,22 @@ result add(studio_session& on, const std::string& command, const json& args) {
             for (const auto& [at, price] : prices_by_id(edit, file, like_id))
                 if (const auto ok = edit.set(file, at + "/" + place_part(id), price); !ok)
                     return std::unexpected(ok.error());
-        if (part && !from_program(*game, ship_rules_file)) {
-            const auto bays = edit.value(ship_rules_file, "bays");
-            for (std::size_t b = 0; b < bays.size(); ++b)
-                for (std::size_t s = 0; s < bays[b]["sockets"].size(); ++s) {
-                    const auto& takes = bays[b]["sockets"][s]["takes"];
-                    if (std::ranges::find(takes, json(like_id)) == takes.end())
-                        continue;
-                    const auto at =
-                        "bays/" + std::to_string(b) + "/sockets/" + std::to_string(s) + "/takes";
-                    if (const auto ok = edit.append(ship_rules_file, at, id); !ok)
-                        return std::unexpected(ok.error());
-                }
-        }
-        const auto called = part_name(*game, *like);
-        edit.say(part ? name + " goes in the sockets that take " + called +
-                            " and is traded at its prices."
-                      : name + " is traded where " + called + " is, at its prices" +
-                            (args.contains("prices") ? ", but for those given." : "."));
+        edit.say(name + " is traded where " + part_name(*game, *like) + " is, at its prices" +
+                 (args.contains("prices") ? ", but for those given." : "."));
     } else if (!any_item) {
-        edit.say("No socket takes " + name +
-                 " yet and nobody trades it. Say which sockets take it with part.sockets, and give "
-                 "it prices with price.set.");
+        edit.say("Nobody trades " + name + " yet. Give it prices with price.set.");
     }
+    for (std::size_t b = 0; b < sockets.size(); ++b)
+        if (!sockets[b].empty())
+            if (const auto ok = take_in_sockets(edit, b, id, sockets[b]); !ok)
+                return std::unexpected(ok.error());
+    if (in_sockets)
+        edit.say(name + " can be fitted in these sockets: " + sockets_in_words(*game, sockets) +
+                 ".");
+    else if (part)
+        edit.say("No socket takes " + name +
+                 ", so it cannot be fitted. The ship can only carry it as a spare. Say which "
+                 "sockets take it with part.sockets.");
     if (args.contains("prices"))
         if (const auto ok =
                 set_peoples_prices(edit, *game, static_cast<int>(items.size()), id, args["prices"]);
@@ -932,10 +975,23 @@ result add(studio_session& on, const std::string& command, const json& args) {
                  ". What it does depends on the game's rules: rules that count a part by its id do "
                  "not know a new one, so look at what it does with part.show part=" +
                  id + ".");
-        if (!any_item && edit.text(engine_room_file))
-            edit.say("The engine room has no picture and no line of words for it, so a player does "
-                     "not see it there. They go in layouts/engine_room.json, which the studio does "
-                     "not change.");
+        const auto column = part_column_of(on.pack, *game, -1);
+        if (!column)
+            return std::unexpected(column.error());
+        if (column->shows_plain && column->tool.empty()) {
+            if (const auto ok = add_part_column(edit, *column, name, words); !ok)
+                return std::unexpected(ok.error());
+            edit.say("The engine room shows " + name + " with the plain picture, " +
+                     (in_sockets ? "among the spares and in a socket." : "among the spares."));
+        } else if (column->shows_plain) {
+            edit.say("The studio did not add " + name + " to the engine room, because the tool '" +
+                     column->tool +
+                     "' writes it. If the tool makes a column for each part without a picture by "
+                     "itself, say so in " +
+                     std::string(made_files_path) + ", with that tool: \"part_columns\": true.");
+        } else if (column->room) {
+            edit.say(no_plain_part);
+        }
     } else {
         edit.say("The pack's files and scripts find it as " + id +
                  ". It can be traded and carried. Anything more it is to do, a conversation or a "
@@ -970,6 +1026,7 @@ core::result<void> take_from_ship(data_edit& edit, const std::string& id) {
         if (!one.number && one.text == id)
             if (const auto what = place_in_ship(one); what != ship_place::none)
                 places.emplace_back(one.path, what);
+    const auto bays = edit.value(ship_rules_file, "bays");
     // (From the last to the first, so that the places of a list stay as they were found.)
     for (auto& [path, what] : std::views::reverse(places)) {
         if (what == ship_place::whole_entry)
@@ -983,6 +1040,9 @@ core::result<void> take_from_ship(data_edit& edit, const std::string& id) {
         if (!ok)
             return ok;
     }
+    for (std::size_t b = 0; b < bays.size(); ++b)
+        if (const auto ok = join_sockets(edit, b, bays[b]["sockets"]); !ok)
+            return ok;
     return {};
 }
 
@@ -1043,6 +1103,13 @@ result remove(studio_session& on, const std::string& command, const json& args) 
         if (slots->entry)
             ok = remove_hold_slot(edit, *slots->entry);
     }
+    if (ok) {
+        const auto column = column_of(on.pack, game, item);
+        if (!column)
+            return std::unexpected(column.error());
+        if (column->within)
+            ok = remove_part_column(edit, *column);
+    }
     if (ok)
         ok = edit.remove(items_file, "items/" + place);
     if (ok)
@@ -1083,13 +1150,15 @@ void add_part_list_commands(std::vector<command>& all) {
                        {{"name", type::text, true, "the name the player reads"},
                         {"like", type::text, false,
                          "a part whose sockets and prices it gets too; left out, no socket takes "
-                         "it and nobody trades it"},
+                         "it, but for those given, and nobody trades it"},
+                        {"sockets", type::object, false, sockets_help},
                         {"words", type::text, false,
                          "the line the pack's trade page says of it; needed where the page has "
                          "such lines"},
                         {"picture", type::text, false,
                          "the item, by its id or name, whose picture it has on the pack's trade "
-                         "page; left out, that of the part like= names"}}),
+                         "page; left out, the plain picture where the page has one, or that of the "
+                         "part like= names"}}),
                    add});
     all.push_back({"part.rename", true,
                    "changes the name the player reads. The pack's files and scripts still find the "
@@ -1102,18 +1171,20 @@ void add_part_list_commands(std::vector<command>& all) {
                    "removed",
                    {part},
                    mentions});
-    all.push_back({"part.remove", true,
-                   "removes a part with its prices, its stores, its place in the sockets and what "
-                   "the trade page has for it. It is "
-                   "refused while a socket takes nothing else, or while anything else in the pack "
-                   "mentions it",
-                   with_data_arguments(
-                       {part,
-                        {"mentions_checked", type::flag, false,
-                         "true: a person has looked at the mentions (part.mentions lists them), "
-                         "and none means this part. Ask the person whose pack it is before giving "
-                         "it"}}),
-                   remove});
+    all.push_back(
+        {"part.remove", true,
+         "removes a part with its prices, its stores, its place in the sockets and what "
+         "the trade page and the engine room have for it. It is "
+         "refused while the engine room has pictures made for it, while a socket takes nothing "
+         "else, or while anything else in the pack "
+         "mentions it",
+         with_data_arguments(
+             {part,
+              {"mentions_checked", type::flag, false,
+               "true: a person has looked at the mentions (part.mentions lists them), "
+               "and none means this part. Ask the person whose pack it is before giving "
+               "it"}}),
+         remove});
 }
 
 } // namespace starspeed::studio

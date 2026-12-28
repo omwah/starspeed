@@ -71,19 +71,21 @@ int in_new_ship(const held_game& game, int item) {
     return count;
 }
 
-/// Whether the engine room has a column of spares for the part.
-bool has_column(const held_game& game, int item) {
+/// What the engine room shows for something in the hold without a picture.
+std::string plain_mark(const held_game& game) {
     const auto room = game.texts->find(engine_room_file);
-    if (room == game.texts->end() || !game.data().ship_layout)
-        return true;
-    const auto columns = json_at(room->second, "columns");
-    const auto& fits = game.data().ship_layout->parts;
-    const auto at = static_cast<std::size_t>(std::ranges::find(fits, item) - fits.begin());
-    return !columns || !columns->is_array() ||
-           (at < columns->size() && !(*columns)[at].is_null() && !(*columns)[at].empty());
+    return room != game.texts->end() && json_at(room->second, "unpictured") &&
+                   json_at(room->second, "rack")
+               ? "the plain picture"
+               : "a plain mark";
 }
 
 } // namespace
+
+const char* const no_plain_part =
+    "The engine room has no picture for it, so a player does not see it there. The studio can show "
+    "a new part there only where layouts/engine_room.json has a rack and, under unpictured, the "
+    "pictures that stand for a part without its own.";
 
 std::string no_items_of_its_own(const held_game& game) {
     if (from_program(game, items_file))
@@ -122,6 +124,9 @@ core::result<std::optional<int>> picture_lent_by(const project& pack, const held
     const auto page = trade_page_of(pack, game);
     if (!page)
         return std::unexpected(page.error());
+    if (page->plain &&
+        json_at(text->second, "items/pictures/" + std::to_string(item)) == json(*page->plain))
+        return std::optional(plain_picture);
     if (!page->tool.empty() && !page->reads.pictures_file.empty()) {
         const auto lent = pack.read(page->reads.pictures_file);
         if (!lent)
@@ -170,14 +175,15 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
         const auto sheet = "pictures/" +
                            (text && text->is_string() ? text->get<std::string>() : "trade_sheet") +
                            ".png";
+        const bool plain = **lent == plain_picture;
         out.push_back(
-            "It has no picture of its own. The trade page shows it with the picture of " +
-            part_name(game, **lent) + ". The studio draws no pictures: have one drawn into " +
-            sheet +
+            "It has no picture of its own. The trade page shows it with the " +
+            (plain ? std::string("plain picture") : "picture of " + part_name(game, **lent)) +
+            ". The studio draws no pictures: have one drawn into " + sheet +
             (page->tool.empty()
                  ? std::string(", add its place there to items.cuts in layouts/trade.json, and "
                                "give the item that place's number in items.pictures.")
-                 : ", take the item out of " + page->reads.pictures_file +
+                 : (plain ? "" : ", take the item out of " + page->reads.pictures_file) +
                        ", and run the tool: " + page->tool + "."));
     }
     const bool fitted = one.kind == item_kind::fitted;
@@ -185,11 +191,18 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
     if (!slots)
         return std::unexpected(slots.error());
     // (The room may show a part among what is in the hold.)
-    if (fitted && data.ship_layout && !slots->entry && !has_column(game, item))
-        out.push_back(
-            "The engine room has no picture and no words for it, so a player does not see "
-            "it there. They go in layouts/engine_room.json, which the studio does not "
-            "change for a part.");
+    if (fitted && data.ship_layout && !slots->entry) {
+        const auto column = part_column_of(pack, game, item);
+        if (!column)
+            return std::unexpected(column.error());
+        if (column->room && column->plain() && column->shows_plain)
+            out.push_back("The engine room shows it with the plain picture, because it has no "
+                          "picture there. A picture is given in layouts/engine_room.json, as a "
+                          "cell of its column. Where a tool writes that file, the tool must give "
+                          "it.");
+        else if (column->room && !column->pictured)
+            out.push_back(no_plain_part);
+    }
     if (!fitted) {
         if (slots->there && !slots->entry)
             out.push_back("The engine room does not show it among what is in the hold. " +
@@ -199,8 +212,9 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
                                : std::string("Its entry goes in layouts/engine_room.json, under "
                                              "keepsakes.")));
         else if (slots->entry && !slots->pictured)
-            out.push_back("The engine room shows it with a plain mark, because it has no picture "
-                          "there. A picture is given in layouts/engine_room.json, under "
+            out.push_back("The engine room shows it with " + plain_mark(game) +
+                          ", because it has no picture there. A picture is given in "
+                          "layouts/engine_room.json, under "
                           "keepsakes. Where a tool writes that file, the tool must give it.");
     }
     // (That a part has a use without a socket is for the game to say: a craft is one.)
@@ -264,7 +278,11 @@ core::result<json> item_shown(const project& pack, const held_game& game, int it
         const auto lent = picture_lent_by(pack, game, item);
         if (!lent)
             return std::unexpected(lent.error());
-        shown["picture_of"] = part_id(game, lent->value_or(item));
+        if (*lent == plain_picture)
+            shown["picture_of"] = nullptr;
+        else
+            shown["picture_of"] = part_id(game, lent->value_or(item));
+        shown["has_plain_picture"] = page->plain.has_value();
         out["trade_page"] = std::move(shown);
     }
     json prices = json::array();

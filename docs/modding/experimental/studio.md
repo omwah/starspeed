@@ -419,7 +419,7 @@ starspeed-studio my-pack part.set part=cell_stack 'values={"power_per_cell": 40}
 starspeed-studio my-pack part.sockets part=range_eye bay=eyes sockets=[1,2]
 starspeed-studio my-pack part.bonus adds_to=turn part=spin_coil above=3 percent=20
 starspeed-studio my-pack part.add name="Deep eye" like=eye
-starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye: sees ships from farther off." picture=range_eye
+starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye: sees ships from farther off." 'sockets={"eyes": [1, 2]}'
 ```
 
 | Command | What it does |
@@ -429,10 +429,10 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
 | `part.set part= values=` | changes values of the part |
 | `part.sockets part= bay= sockets=` | says which sockets of a bay take the part, by their numbers from 1 |
 | `part.bonus adds_to= part= above= percent=` | says which part adds something where more of it is fitted than a count (`above_count`); without `part`, none does |
-| `part.add name= like= words= picture=` | adds a part, with the sockets and prices of another where `like` names one; `words` and `picture` are for the pack's own [trade page](#a-new-part-on-the-trade-page) |
+| `part.add name= like= sockets= words= picture=` | adds a part, with the sockets and prices of another where `like` names one; `sockets` says which [sockets](#the-sockets-of-a-new-part) take it instead; `words` and `picture` are for the pack's own [trade page](#a-new-part-on-the-trade-page) |
 | `part.rename part= name=` | changes the name the player reads |
 | `part.mentions part=` | every place in the pack that mentions the part, and whether it can be removed |
-| `part.remove part=` | removes it with its prices, its stores, its place in the sockets and what the trade page has for it |
+| `part.remove part=` | removes it with its prices, its stores, its place in the sockets and what the trade page and the engine room have for it |
 
 - What a part does is not written in a file: the game's rules work it out. `part.show` measures it. It gives a new game's
   ship none of the part, one, two and so on, with the other parts as they are, and tells what the ship then does in a
@@ -458,9 +458,27 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.
-- Of the layouts the studio changes only the entries for items on the trade page and for goods in the engine room. A new part has no picture in
-  `layouts/engine_room.json`, so a player does not see it in the engine room, and a part with a column of spares there
-  cannot be removed.
+- Of the layouts the studio changes only the entries for items on the trade page, and in the engine room those for goods
+  and for parts without a picture. A part with pictures of its own in the engine room cannot be removed.
+
+### The sockets of a new part
+
+`sockets` gives the numbers of the sockets, from 1, by the names of the bays: `{"drive": [1, 3], "power": [2]}`. A bay may
+be named as the ship's file has it or as the player reads it in the engine room. Without `sockets`, the part goes in the
+sockets that take the part `like` names. With `{}`, or with neither, no socket takes it, and the answer says that it cannot
+be fitted. The same argument is there in `item.add` for an item of the kind `fitted`.
+
+The part comes last in what a socket takes. A socket's first part stays the one that its outline shows and that an
+[empty socket is called by](layouts-engine_room.md).
+
+### A new part in the engine room
+
+Where the pack's engine room has a rack of spares and [a plain picture](layouts-engine_room.md#a-part-without-a-picture)
+(`unpictured`), as The Long Ebb's has, `part.add` gives the new part a column there, with its name, the word for
+several of it and the line of the trade page. The player then sees it with the plain picture among the spares, in a socket, and
+knocked out. The word for several is made from the name (`Deep eyes`). `part.rename` and a change of the words
+change the column too, and `part.remove` takes it away. In a room without these the part is not shown, and `left` in
+`item.show` says so.
 
 ### A new part on the trade page
 
@@ -470,7 +488,8 @@ them out. Nothing else of the page changes.
 
 - `words` is the line, needed where the page has such lines. It must be English letters, digits and signs, and fit the
   one line the page has for it.
-- `picture` is an item, by its id or name, whose picture the part has. Without it, the part has the picture of the one
+- `picture` is an item, by its id or name, whose picture the part has. Without it, the part has the page's plain picture,
+  which `items.unpictured` in [the page](layouts-trade.md) names, and where the page has none, the picture of the item
   `like` names. The studio draws no new picture.
 - The page needs no more room for a new item, because its lists scroll. A pack can have 64 items.
 
@@ -494,7 +513,7 @@ starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "pri
 |---|---|
 | `item.list` | every item with its kind and family, and how many things are left to do for it |
 | `item.show item=` | the item in every place the pack has it, and what is left to do |
-| `item.add name= kind= like= family= words= picture= prices= in_new_game=` | adds an item at the end of the list |
+| `item.add name= kind= like= sockets= family= words= picture= prices= in_new_game=` | adds an item at the end of the list |
 | `item.set item= values=` | changes its `name`, `words`, `picture`, `family`, `currency`, `in_new_game` and `prices`, all in one step |
 | `item.mentions item=` | every place in the pack that mentions the item, and whether it can be removed |
 | `item.remove item=` | removes it with its prices, how many a new game has, and what the trade page and the engine room have for it |
@@ -502,13 +521,14 @@ starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "pri
 - `kind` is `carried` (goods in the hold), `fitted` (a part of the ship) or `tank`. It is needed unless `like` names an
   item, whose kind, family and prices the new one gets. A pack has one item for its tank.
 - `words` and `picture` are for a [trade page of the pack's own](#a-new-part-on-the-trade-page). `picture` is another item,
-  whose picture this one shows.
+  whose picture this one shows. Left out, a new item has the page's plain picture, if there is one. `item.set` with
+  `{"picture": null}` gives an added item that picture again.
 - In `prices`, `sells` is what a people charges and `buys` what it pays. `null` ends the trade. A people or a side left out
   stays as it was. Prices at one system are changed with [`price.set`](#prices).
 - The answer's `left` says what is still to be done, for example that the item has no picture of its own, or that a player
   has no way to get it. The studio draws no pictures.
-- In a pack with an engine room of its own (`layouts/engine_room.json`), goods get an entry under `keepsakes` with a plain
-  mark in place of a picture. The room has at most 16 such entries.
+- In a pack with an engine room of its own (`layouts/engine_room.json`), goods get an entry under `keepsakes` without a
+  picture. The room shows them with its plain picture, or with a plain mark if it has none. The room has at most 16 such entries.
 - The kind of an item is not changed, because saved games count an item by its kind.
 - A saved game from before an item was added still loads. One from before an item was removed does not, so `item.remove`
   asks for `breaks_saves=true`, and so does a change of `currency`.
@@ -765,7 +785,8 @@ A pack whose script lists the ids of all its items, one to a line in quotes, nam
 `"item_list": "items.lua"`. Adding or removing an item then changes that list too.
 
 A tool that writes `layouts/engine_room.json`, and makes the entries under `keepsakes` from the pack's list of items, says so
-with `"hold_slots": true` beside its `writes`. Only then does the studio add, change or remove those entries.
+with `"hold_slots": true` beside its `writes`. Only then does the studio add, change or remove those entries. In the same way
+`"part_columns": true` says that the tool makes an entry under `columns` for each part it has no picture of.
 
 Such a tool may also make what the engine room says of each empty socket (`empty_about` under `board`) with the name of the
 part the socket takes, as in "This socket takes a spin coil." It says so with `"socket_words": true`, and a renamed part is
@@ -787,7 +808,7 @@ A tool that writes `layouts/trade.json` can also say where it reads what the pag
 
 `words` is a file in `words/` and the place in it of the lines, by each item's id. `pictures` is a file in `tools/` that
 gives, for an item without a picture of its own, the id of the item whose picture it has: `{"deep_eye": "range_eye"}`.
-It may be `{}`, and must be there. The studio then writes an added part's entries [there and in the
+An item that is neither there nor pictured by the tool has the page's plain picture. The file may be `{}`, and must be there. The studio then writes an added part's entries [there and in the
 page](#a-new-part-on-the-trade-page), and the tool must make the same page of them.
 
 ## Lighting
@@ -1340,8 +1361,10 @@ Browser opens it here.
 - **Sockets** has a box for each socket: tick it and the socket takes the part. Beside it is what a new game's ship has there.
 - The inspector has the name, the values with their units, the ships that use the part, and its prices, which are changed in
   the Systems workspace. A value that reaches new games only says so.
-- **A new part**, under the list: type a name, choose a part whose sockets and prices it gets, and press Enter. Where the
-  pack has its own trade page, also type what the page says of it and choose the item whose picture it has there.
+- **A new part**, under the list: type a name, choose a part it is like, whose prices it gets, and press Enter. Below are the ship's bays with
+  a box for each socket, ticked as for the part it is like: tick those the new part can go in. With none ticked, the window says that the
+  part cannot be fitted. Where the pack has its own trade page, also type what the page says of it. It has the plain picture there unless you
+  choose an item whose picture it is to have.
 - **See what mentions it**, at the end of the inspector, lists every place in the pack that mentions the part, and has the
   button that removes it.
 
@@ -1364,7 +1387,7 @@ in the list or with the up and down arrow keys.
 - The inspector has its name, the words and picture on the trade page, its family, how many a new game has, and whether it is
   the money. For a part, a button opens it in the Parts workspace.
 - **A new item**, under the list: type a name, say of what kind it is, and press Enter. An item under **Prices like** gives it
-  its prices and family.
+  its prices and family. A part of the ship has the boxes for its sockets here too.
 - **See what mentions it**, at the end of the inspector, has the button that removes the item, as for a part.
 
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.

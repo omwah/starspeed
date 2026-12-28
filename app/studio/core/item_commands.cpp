@@ -65,7 +65,7 @@ core::result<std::string> text_of_value(const json& values, const char* name,
 }
 
 core::result<void> change_picture(data_edit& edit, const project& pack, const held_game& game,
-                                  int item, const std::string& of) {
+                                  int item, const json& of) {
     const auto page = trade_page_of(pack, game);
     if (!page)
         return std::unexpected(page.error());
@@ -74,7 +74,26 @@ core::result<void> change_picture(data_edit& edit, const project& pack, const he
                       "own page shows no pictures of items. Leave picture out.");
     if (!page->why_not.empty())
         return refuse("The studio cannot change the picture of an item, because " + page->why_not);
-    const auto picture = item_called(game, of);
+    if (of.is_null()) {
+        const auto lent = picture_lent_by(pack, game, item);
+        if (!lent)
+            return std::unexpected(lent.error());
+        if (!page->plain)
+            return refuse("The pack's trade page has no plain picture (items.unpictured in "
+                          "layouts/trade.json). Say whose picture the item is to have, by the id "
+                          "or name of another item.");
+        if (!*lent || !game.data().items->at(item).added_later)
+            return refuse(part_name(game, item) +
+                          " has a picture of its own, so the studio does not give it the plain "
+                          "one. Only an item added without a picture has that. A picture it had "
+                          "before a change comes back with undo.");
+        return lend_on_trade_page(edit, *page, game, item, plain_picture);
+    }
+    if (!of.is_string())
+        return refuse("The value picture must be the id or name of the item whose picture this "
+                      "one is to have, for example values={\"picture\": \"" +
+                      game.data().items->at(0).id + "\"}, or null for the plain picture.");
+    const auto picture = item_called(game, of.get<std::string>());
     if (!picture)
         return std::unexpected(picture.error());
     if (*picture == item)
@@ -161,13 +180,9 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 others.push_back(row);
         still = std::move(others);
     }
-    if (values.contains("picture")) {
-        const auto of = text_of_value(values, "picture", game.data().items->at(0).id);
-        if (!of)
-            return std::unexpected(of.error());
-        if (const auto ok = change_picture(edit, on.pack, game, item, *of); !ok)
+    if (values.contains("picture"))
+        if (const auto ok = change_picture(edit, on.pack, game, item, values["picture"]); !ok)
             return std::unexpected(ok.error());
-    }
     if (values.contains("family")) {
         const auto family = text_of_value(values, "family", "cargo");
         if (!family)
@@ -243,6 +258,7 @@ void add_item_commands(std::vector<command>& all) {
                "tank holds); left out, that of the item like= names"},
               {"like", type::text, false,
                "an item whose prices and family it gets too, and a part's sockets"},
+              {"sockets", type::object, false, sockets_help},
               {"family", type::text, false,
                "the family it is shown in on the trade page; left out, that of the item like= "
                "names, or of the first item of its kind"},
@@ -250,7 +266,7 @@ void add_item_commands(std::vector<command>& all) {
                "the line the pack's trade page says of it; needed where the page has such lines"},
               {"picture", type::text, false,
                "the item, by its id or name, whose picture it has on the pack's trade page; left "
-               "out, that of the item like= names"},
+               "out, the plain picture where the page has one, or that of the item like= names"},
               prices,
               {"in_new_game", type::whole, false, "how many a new game's hold has"}}),
          add_an_item});
@@ -261,7 +277,8 @@ void add_item_commands(std::vector<command>& all) {
          with_data_arguments(
              {item,
               {"values", type::object, true,
-               "the values by name: name, words, picture (another item's id), family, currency, "
+               "the values by name: name, words, picture (another item's id, or null for the plain "
+               "picture), family, currency, "
                "in_new_game and prices, for example {\"words\": \"Lamp oil: burned in every "
                "lamp.\", \"prices\": {\"traders\": {\"sells\": 3}}}"}}),
          set});
