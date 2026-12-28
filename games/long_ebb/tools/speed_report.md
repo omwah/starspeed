@@ -31,14 +31,14 @@ units to the metre.
   thrust it stops in 64 frames, 4.3 s (the turn at `player_turn_rate` 8192 a second takes 60 of
   them), 758 units.
 - The bases are where the tug arrives from, in units (`content/cockpit.json`): the Ark 38,021 to her
-  middle, Lectern and Shepherd 100,000 each, Anvil 104,000. The dock marks are at 36,812 (Ark, beside her airlock), 85,509
-  (Lectern), 87,949 (Anvil) and 96,119 (Shepherd): the farthest thing the tug flies to is Shepherd's
+  middle, Lectern and Shepherd 100,000 each, Anvil 82,337. The dock marks are at 36,812 (Ark, beside her airlock), 85,509
+  (Lectern), 67,999 (Anvil) and 96,119 (Shepherd): the farthest thing the tug flies to is Shepherd's
   dock. (The second bodies' `place_distance` of 50,000 is the unit their places are given in, not a distance
   flown; the world stands 25,000 off.)
 
 So as shipped (100) the farthest base takes **five minutes to pass (298 s to the middle of Lectern
-or Shepherd, 310 s to Anvil's, 287 s to Shepherd's dock) and a little more to stop at**, and the Ark two minutes.
-At the fast setting (1150) they are 27.5 s, 28.5 s, 26.5 s and 11.5 s: see the tables below.
+or Shepherd, 246 s to Anvil's, 287 s to Shepherd's dock) and a little more to stop at**, and the Ark two minutes.
+At the fast setting (1150) they are 27.5 s, 22.9 s, 26.5 s and 11.5 s: see the tables below.
 
 ## The switch
 
@@ -71,14 +71,14 @@ Times are in seconds at 15 frames a second. "Pass" is the time at full throttle 
 tug has gone as far as the middle of the base, or as its dock mark (flying straight, never braking).
 "Arrive" is the time to come to rest as near the mark as whole frames of full throttle allow without
 passing it (the throttle cut as late as it can be, or the tug turned about for the burn); it stops
-short of the mark by at most 22 units at 100 (as shipped) and 165 at the fast setting (1150; a pilot
+short of the mark by at most 22 units at 100 (as shipped) and 234 at the fast setting (1150; a pilot
 trims that with the throttle).
 
 | | Middle | Dock mark | Pass the middle, at 100 | Pass the middle, fast setting (1150) | Pass the mark, at 100 | Pass the mark, fast setting | Arrive (cut), at 100 | Arrive (cut), fast setting | Arrive (turned about), fast setting |
 |---|---|---|---|---|---|---|---|---|---|
 | Ark | 38,021 | 36,812 | 114.4 | 11.5 | 110.8 | 11.2 | 113.7 | 14.1 | 13.2 |
 | Lectern | 100,000 | 85,509 | 298.0 | 27.5 | 255.1 | 23.8 | 258.0 | 26.7 | 25.7 |
-| Anvil | 104,000 | 87,949 | 309.9 | 28.5 | 262.3 | 24.4 | 265.2 | 27.3 | 26.3 |
+| Anvil | 82,337 | 67,999 | 245.7 | 22.9 | 203.2 | 19.3 | 206.1 | 22.1 | 21.2 |
 | Shepherd | 100,000 | 96,119 | 298.0 | 27.5 | 286.5 | 26.5 | 289.4 | 29.4 | 28.5 |
 
 | | As shipped (100) | Fast setting (1150) | Top speed alone (`player_speed_percent` 1437, setting 100) |
@@ -91,11 +91,12 @@ trims that with the throttle).
 | Farthest pass (Shepherd's mark) | 286.5 s | 26.5 s | 42.3 s |
 | Farthest arrival (Shepherd's mark) | 289.4 s | 29.4 s | 71.7 s (58.7 turned about) |
 
-**Acceptance: at the fast setting (1150) the farthest base is passed in 28.5 s (Anvil's middle, 104,000 off:
-5 percent under 30 s) and the farthest dock mark in 26.5 s (Shepherd's: 12 percent under).** (Until Anvil's station was
-made anew its dock mark, 115,374 off, was the farthest, at 31.5 s.)
-Arriving at rest costs about three seconds more (29.4 s at Shepherd's dock, 27.3 at Anvil's, 26.7 at
-Lectern's, 14.1 at the Ark's): the thrust and the braking grow with the speed, so the tug is as
+**Acceptance: at the fast setting (1150) the farthest base is passed in 27.5 s (the middle of Lectern
+or Shepherd, 100,000 off: 8 percent under 30 s) and the farthest dock mark in 26.5 s (Shepherd's: 12 percent under).** (Until Anvil's station was
+made anew its dock mark, 115,374 off, was the farthest, at 31.5 s.) Anvil's dock is 1.85 times as far as the ark's and takes 1.8 times
+as long to come to rest at (206.1 s against 113.7), as asked: no more than twice.
+Arriving at rest costs about three seconds more (29.4 s at Shepherd's dock, 26.7 at Lectern's, 22.1 at
+Anvil's, 14.1 at the Ark's): the thrust and the braking grow with the speed, so the tug is as
 quick to stop as it was.
 
 **With today's thrust no top speed brings the farthest base in 30 s.** At 128 fine units a frame a

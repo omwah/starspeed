@@ -214,7 +214,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build anvil && blender --background --factory-startup --python tools/rooms.py -- system_anvil tools/build && python3 tools/pictures.py tools/build . system_anvil"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 seed = 1310
-sha256 = "1383c367bb475adbcb58fbe967450a2e7c8a4024865cdbae08528ad4063a1fc7"
+sha256 = "6d2ac7d0663198f68f557b6889aaa4e867ed61ab51af55ad2f3bfb49cfe78dbc"
 licence = "CC0-1.0"
 
 [[file]]

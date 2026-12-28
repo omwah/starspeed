@@ -87,7 +87,7 @@ one colour and glows. The axes are the ships' and the ark's: +y up, +z along the
 left. The origin is on the spine. Under 2,000 triangles each, but Anvil's under 16,000 (`FORGE_LIMIT`). Paper and tent cloth are runs whose night colour is
 a lamp's: lit paper by day, a lantern by night. The forge's fire (its radiators' fins and heat, its windows) is
 of plain colours and does not glow, since the game's glow about so many faces would hide the station; the lamps along
-its deck's edge and at its bay glow.
+its deck's edge and round its dock glow.
 
 For the ship viewer the same files are meshes 19, 20 and 21 of the player's set (`models/ships.json`,
 `tools/fight_tables.py`), at a scale of 1,000 as the ark is (a set's list takes no more), so far smaller than
@@ -144,8 +144,7 @@ no box is in the bay or in the way into it, and that every number is in the 16-b
 
 ### The dock
 
-Each station has a cradle on a boom straight out to its right (Anvil's stands in a recess of its side, with no
-boom and no arms), with the tug bay in its outer face, open outward:
+Lectern's and Shepherd's stations have a cradle on a boom straight out to the right, with the tug bay in its outer face, open outward:
 2,000 deep, 912 wide (along the spine) and 800 high (the tug is 1,040 x 430 x 373
 and lies in it nose inward; the ark has no bay, the tug lies alongside her airlock). Two arms at the mouth, a lamp at each one's root and tip, four lamps at the mouth's
 corners, two on the back wall and a beacon over the mouth. The mark is worked out in `stations.py`, `dock()`:
@@ -158,8 +157,14 @@ line, between the arms. The way in is clear of every box for 24,000 units out fr
 | | Where the boom is | What is nearest the way in |
 |---|---|---|
 | Lectern | between the first bulb and the second | the necklace's cells, 16,600 units forward of the cradle |
-| Anvil | none: the bay is let into the foundation's right side, the after one of two | the recess's own walls |
 | Shepherd | between the first hoop and the second | the two hoops, 6,400 and 6,600 units from the cradle along the spine |
+
+**Anvil's dock is flush in a wall** (`Station.alongside`, `berth` in `anvil_station.py`): a round hatch with a painted ring
+and four lamps, low in the back wall of the after bay on the right. Nothing stands out of the wall. The bay is 3,984
+deep, 8,832 along the spine and 7,072 high. The tug lies along the back wall as it lies at the ark: its nose along the
+spine (to the heel), its left side the ark's `DOCK_GAP` (170) off the wall and its underside as far off the floor, the
+middle of its crew door at the hatch, turned as the station is. It comes along the station's right side and goes in
+sideways by its thruster (`flown_along_its_side_and_in_sideways_the_tug_docks_at_anvils_back_wall`).
 
 ### Where each lies
 
@@ -167,7 +172,7 @@ Chosen with pictures of the arrival (`EBB_COCKPIT_SHOTS` and the cockpit tests):
 cockpit's window (which is 45 degrees to each side of the tug's heading and 22 above and below it, the way the
 bodies are drawn), clear of the system's world and sun, with its right side, where the boom and the bay are,
 turned toward the tug in part. A station's size is its distance times about 0.64 to 0.92 of the ark's ratio (the ark is
-31,050 long at 38,021 off), so each stays whole in the window; they are 100,000 units off (Anvil 104,000, so that its nearest part leaves 40,000 of room). The tug's top speed is 9
+31,050 long at 38,021 off), so each stays whole in the window; they are 100,000 units off, but Anvil's 82,000 (below). The tug's top speed is 9
 units a frame and 15 frames a second (135 units a second) at a pace of 100, so a flight to the middle is about 12
 minutes (it was 26 to 30); the game's pace of 200 makes it about five minutes, and the fast setting
 (`ship_speed_percent` 1150, not shipped) 27.5 seconds (`speed_report.md`); the hull's near corner is 55,000 to 80,000
@@ -175,22 +180,24 @@ units off.
 
 | | Lectern | Anvil | Shepherd |
 |---|---|---|---|
-| Middle from where the tug arrives | 100,000 units | 104,000 | 100,000 |
-| Direction | 31.4 degrees left, 3.0 up | 25.0 right, 0.2 up | 29.4 right, 1.8 down |
-| `place` | -148657, 15566, -82887 | 143907, 4944, -100099 | 76683, -24491, -133084 |
-| `axis`, `turned` | -480 -572 665, 16657 | -201 932 301, 17777 | -39 963 267, 3987 |
+| Middle from where the tug arrives | 100,000 units | 82,337 | 100,000 |
+| Direction | 31.4 degrees left, 3.0 up | 32.1 right, 5.9 up | 29.4 right, 1.8 down |
+| `place` | -148657, 15566, -82887 | 127085, 19833, -52828 | 76683, -24491, -133084 |
+| `axis`, `turned` | -480 -572 665, 16657 | -201 932 301, 20000 | -39 963 267, 3987 |
 | Light | the system's own (the world's) | | |
 
 `place` is worked out from the distance and direction by `second_body_at`'s rule backwards (the game halves it,
 `world_distance` over the second bodies' `place_distance`); the direction from the tug is the one the stations had before they were brought in
-(from 240,000 to 280,000 units off), so the yaw and pitch above are as they were, but Anvil's, larger since, stands 2.2 degrees further right, clear of its world. `axis` is where the model's +y (the station's up) points as a level ship that faces
+(from 240,000 to 280,000 units off), so the yaw and pitch above are as they were, but for Anvil's. **Anvil's is nearer:** its dock is 68,000 units from the
+arrival, 1.85 times as far as the ark's (36,812; it is to be no more than twice), and its nearest part 28,400 (the ark's: 26,000). It is turned 12 degrees
+further horn-on than it was at 104,000, so that all of it stays in the window at that distance (from 6.4 to 44 degrees right, 21 up and down) and clear of its world. `axis` is where the model's +y (the station's up) points as a level ship that faces
 the world sees it, and `turned` turns the station about it (its spine faces the tug at 0).
 
 ### The mass
 
 `body_mass` gives the tug at its arrival the pull the ark gives it there, 0.0020 fine units a frame a frame: the
 ark's 5,650,000 times the square of how much farther the station's middle is from the arrival than hers (38,021).
-39,080,000 for Lectern and Shepherd and 42,270,000 for Anvil (the mass is as the square of the distance; it was 306,400,000, 264,200,000 and 225,100,000 at 280,000, 260,000 and 240,000). At each station's tug bay (a third of the radius from
+39,080,000 for Lectern and Shepherd and 26,500,000 for Anvil (the mass is as the square of the distance; it was 306,400,000, 264,200,000 and 225,100,000 at 280,000, 260,000 and 240,000). At each station's tug bay (a third of the radius from
 the middle) the pull is under what the ark pulls with at her hull (0.010), so a docked tug stays docked
 (a test holds both).
 

@@ -289,7 +289,7 @@ def foundation(s):
 
 def recess(s, side, y0, y1, number):
     """A bay let into the foundation's side: five dark walls, lamps in its roof, lit doors at its back, and a pod on
-    its floor where the tug's own bay (Station.cradle) does not stand in it."""
+    its floor where the tug does not dock (berth)."""
     own = side > 0 and number == 0
     a, b = side * BACK, side * WIDE
     lip = side * SIDE
@@ -306,16 +306,15 @@ def recess(s, side, y0, y1, number):
     doors = 5
     for k in range(doors):
         y = y0 + (y1 - y0) * (k + 0.5) / doors
-        if own and k in (1, 2, 3):
-            continue
-        panel(s, side, side * (BACK + 0.001), y, FLOOR + 0.0055, 0.0035, 0.0055, EMBER if k % 2 else DULL)
+        if not own or k != 2:   # (the tug's hatch is in the middle one's place)
+            panel(s, side, side * (BACK + 0.001), y, FLOOR + 0.0055, 0.0035, 0.0055, EMBER if k % 2 else DULL)
         for n in range(6):
             panel(s, side, side * (BACK + 0.001), y - 0.0075 + 0.003 * n, FLOOR + 0.030 + 0.024 * (k % 3), 0.0008, 0.0006, WINDOW if n % 4 else WINDOW_DIM)
     for k in range(12):
         y, x = y0 + (y1 - y0) * (k // 2 + 0.5) / 6, 0.122 + 0.022 * (k % 2)
         face(s, ((side * x, y - 0.0045, BELT - 0.001), (side * (x + 0.0015), y - 0.0045, BELT - 0.001), (side * (x + 0.0015), y + 0.0045, BELT - 0.001),
                  (side * x, y + 0.0045, BELT - 0.001)), (0, 0, -1), WINDOW)
-    # cargo on the floor, in stacks towards the ends; and pods where the tug's bay does not stand
+    # cargo on the floor, in stacks towards the ends; and pods where the tug does not dock
     rnd = np.random.RandomState(40 + number + (2 if side > 0 else 0))
     for k in range(12):
         y = y0 + (y1 - y0) * (0.05 + 0.18 * rnd.rand() + 0.72 * (k % 2))
@@ -549,19 +548,25 @@ def deck(s):
                  (side * x, y1, TOP + z - 0.006), (side * x, y1, TOP)], 0.0035, RUST)
 
 
+def berth(s):
+    """Where the tug docks: at the back wall of the after bay on the right, low over the floor, its left side to the wall
+    and its nose to the heel. Nothing stands out of the wall: a round hatch in it, a painted ring and four lamps."""
+    y0, y1 = BAYS[0]
+    y, z = s.alongside((BACK, WIDE), (y0, y1), (FLOOR, BELT))
+    x, sides = BACK + 0.0010, 24
+    ring = [(np.cos(2 * np.pi * k / sides), np.sin(2 * np.pi * k / sides)) for k in range(sides + 1)]
+    face(s, [(x, y + 0.0026 * c, z + 0.0026 * d) for c, d in ring[:-1:2]], (1, 0, 0), EMBER)
+    for (c0, d0), (c1, d1) in zip(ring, ring[1:]):
+        face(s, [(x, y + r * c, z + r * d) for r, c, d in ((0.0036, c0, d0), (0.0044, c0, d0), (0.0044, c1, d1), (0.0036, c1, d1))], (1, 0, 0), LINE)
+    for along, up in ((-0.0125, 0), (0.0125, 0), (-0.0125, 0.0100), (0.0125, 0.0100)):
+        s.lamp(at(x, y + along, z + up), np.array([0, 0.0009, 0]), np.array([0, 0, 0.0009]), at(1, 0, 0), EDGE_LAMP)
+
+
 def anvil(s):
     foundation(s)
     works(s)
     deck(s)
-    # the tug's bay stands in the after bay on the right, its mouth level with the station's side
-    s.cradle(sum(BAYS[0]) / 2, BACK, 0.0, reaching=False)
-    # a lit line round its mouth, and light on its back wall
-    (_, mouth), (y0, y1), (z0, z1) = [(a / s.unit, b / s.unit) for a, b in s.bay]
-    x, thick = mouth + 0.0006, 0.0016
-    for ya, yb, za, zb in ((y0 - 2 * thick, y1 + 2 * thick, z0 - 2 * thick, z0 - thick), (y0 - 2 * thick, y0 - thick, z0 - thick, z1 + thick),
-                           (y1 + thick, y1 + 2 * thick, z0 - thick, z1 + thick)):
-        panel(s, 1, x, (ya + yb) / 2, (za + zb) / 2, (yb - ya) / 2, (zb - za) / 2, WINDOW)
-    panel(s, 1, s.bay[0][0] / s.unit + 0.0004, (y0 + y1) / 2, (z0 + z1) / 2, (y1 - y0) * 0.3, (z1 - z0) * 0.32, EMBER)
+    berth(s)
     # where its smoke leaves it: over the four great radiators, and the two at the horn's side
     for side, x, y, z, long, high, _, deep in DECK_RADIATORS[:4]:
         s.vents.append((at(side * (x - deep / 2), y, z + high), at(0, 0, 1)))

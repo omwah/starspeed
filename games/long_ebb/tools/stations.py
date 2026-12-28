@@ -36,15 +36,16 @@ import numpy as np
 
 import anvil_station
 import ark as A
+import ark_mk2 as M
 
 # The stations as bodies of the fight's space: `model` is its mesh's name in the set `bodies`, `body_radius` the
 # model's unit in the fight's units (so its size; the ark's is 17,000 and she is 31,050 long), `body_mass` its
 # pull on a ship: the ark's 5,650,000 times the square of how much farther its middle is from where the tug
 # arrives than hers (38,021), which gives the tug at its arrival the pull she gives, 0.0020 fine units a frame
-# a frame (tools/stations.md). (Anvil's middle is 104,000 units off, so that its nearest part leaves 40,000 of room.)
+# a frame (tools/stations.md). (Anvil's is nearer, so that its dock is under twice as far as the ark's.)
 BODIES = {
     "lectern": {"model": "lectern_station", "body_radius": 33500, "body_mass": 39080000},
-    "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 42270000},
+    "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 26500000},
     "shepherd": {"model": "shepherd_station", "body_radius": 25000, "body_mass": 39080000},
 }
 # Where each station lies and how it is turned, as a place's second body has them (tools/bodies_pair.md): `place`
@@ -55,7 +56,7 @@ BODIES = {
 PLACING = {
     "lectern": {"place": [-148657, 15566, -82887], "axis": [-480, -572, 665], "turned": 16657,
                 "docked": "Docked at the great lantern."},
-    "anvil": {"place": [143907, 4944, -100099], "axis": [-201, 932, 301], "turned": 17777,
+    "anvil": {"place": [127085, 19833, -52828], "axis": [-201, 932, 301], "turned": 20000,
               "docked": "Docked at the forge."},
     "shepherd": {"place": [76683, -24491, -133084], "axis": [-39, 963, 267], "turned": 3987,
                  "docked": "Docked at the riding station."},
@@ -79,7 +80,7 @@ ARM = {"out": 5600, "down": 2400, "half": 160}
 # lamp inside), its fourth number the place on the ramp `glow`.
 DOCK_LAMP = ("lamp", "glow", 0.95)
 # What each station's cradle is made of, and the dark of its bay (of its own place's colours).
-DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)), "anvil": (("lit", "grey", 0.3), ("lit", "grey", 0.08)),
+DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)),
          "shepherd": (("lit", "ice", 0.42), ("lit", "ice", 0.08))}
 
 PAPER = ("night", "vellid", 0.95, 0.9)
@@ -125,7 +126,9 @@ class Station(A.Parts):
         self.slabs = []          # boxes square to the station given as whole units: (low corner, size)
         self.vents = []          # (place, way): where smoke leaves it, in the model's axes
         self.bay = None          # the tug bay: ((x0, x1), (y0, y1), (z0, z1)) in the body's frame, the fight's units
-        self.dock = DOCKS[name]  # what its cradle is made of, and the dark of the bay
+        self.berth = None        # where the tug docks, if not in the middle of the bay: the mark and how it lies
+        self.arms = 0            # the arms at the bay's mouth, the last of its boxes
+        self.dock = DOCKS.get(name)  # what its cradle is made of, and the dark of the bay
 
     # -- hit boxes ---------------------------------------------------------------------------------
     def hbox(self, along, out, angle, half_round, half_along, half_out):
@@ -224,12 +227,26 @@ class Station(A.Parts):
         """A place of the body's frame (the fight's units) in the model's axes."""
         return np.array([-x, z, y], dtype=np.float64) / self.unit
 
-    def cradle(self, along, out, spine, reaching=True):
+    def alongside(self, across, along, up):
+        """A bay in the station's own side as the tug's, in the model's units: from its back wall to its mouth, from end
+        to end and from its floor to its roof. The tug lies along the back wall, low over the floor, as it lies at the
+        ark: its nose along the spine, its left side the ark's DOCK_GAP off the wall, and as far off the floor. Gives
+        the place on the wall, along and up, that the middle of its crew door comes to."""
+        k, tug, door = self.unit, A.TUG, M.CREW_DOOR
+        h = HULL_UNIT
+        # (in whole hit box units, none of it in a wall for the rounding)
+        self.bay = tuple((h * int(np.ceil(low * k / h - 0.01)), h * int(np.floor(high * k / h - 0.5))) for low, high in (across, along, up))
+        (x, _), (y0, y1), (z, _) = self.bay
+        mark = [x + M.DOCK_GAP + tug["side"], (y0 + y1) // 2 - door["ahead"], z + M.DOCK_GAP + tug["down"]]
+        self.berth = mark, [0, 0, 0]
+        return (mark[1] + door["ahead"]) / k, (mark[2] + door["up"]) / k
+
+    def cradle(self, along, out, spine):
         """The tug dock: a boom from the spine (`spine` is its radius there) straight out to the station's
         right, and at its end a cradle whose back wall is `out` from the spine, with the tug bay in it,
         open outward; two arms and four lamps at the bay's mouth, two lamps on its back wall and a beacon
         over it. All of it is square to the station and on whole hit box units, so the bay's walls are
-        the boxes' faces. Not `reaching`, it has no boom and no arms: it stands in a station's own side."""
+        the boxes' faces."""
         h = HULL_UNIT
         k = self.unit
         x0 = h * int(round(out * k / h))
@@ -272,11 +289,10 @@ class Station(A.Parts):
                        ((bx[0], y0, bz[0]), (x1 - bx[0], by[0] - y0, bz[1] - bz[0])),         # its two ends
                        ((bx[0], by[1], bz[0]), (x1 - bx[0], y1 - by[1], bz[1] - bz[0]))]
         # the boom
-        if reaching:
-            s0 = h * int(spine * k / h)
-            ym = h * int(round((y0 + y1) / 2 / h))
-            A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
-            self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
+        s0 = h * int(spine * k / h)
+        ym = h * int(round((y0 + y1) / 2 / h))
+        A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
+        self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
         # the lamps: the mouth's four corners, the back wall's two, the beacon over the mouth
         along_y, up, outward = self.body(0, 1, 0) * k, self.body(0, 0, 1) * k, np.array([-1.0, 0.0, 0.0])
         for y in by:
@@ -286,8 +302,8 @@ class Station(A.Parts):
             self.lamp(self.body(bx[0] + 8, y + inward, (bz[0] + bz[1]) / 2), along_y * 80 / k, up * 80 / k, outward, DOCK_LAMP)
         self.lamp(self.body(x1 + 8, (y0 + y1) / 2, z1 - 160), along_y * 640 / k, up * 120 / k, outward, DOCK_LAMP)
         # the arms: from the outer face's lower corners outward and down, a lamp at each one's root and tip
-        self.arms = 2 if reaching else 0
-        for y in (y0 + ARM["half"], y1 - ARM["half"]) if reaching else ():
+        self.arms = 2
+        for y in (y0 + ARM["half"], y1 - ARM["half"]):
             p, q = (x1 - 160, z0 + 240), (x1 + ARM["out"], z0 - ARM["down"])
             A.bar(self, self.body(p[0], y, p[1]), self.body(q[0], y, q[1]), ARM["half"] / k, 3, self.dock[0], ends=True)
             long = float(np.hypot(q[0] - p[0], q[1] - p[1]))
@@ -497,11 +513,13 @@ def hull(made):
 def dock(made):
     """Where the tug docks, in the body's frame and the fight's units, with the ark's terms: the mark
     its middle comes to in the bay, how it lies there (a quarter turn to the left of the station's own attitude:
-    its nose inward, towards the spine, its up the station's), and the terms of having docked."""
+    its nose inward, towards the spine, its up the station's), and the terms of having docked. Or as the station's
+    `berth` has it."""
     (x0, x1), (y0, y1), (z0, z1) = made.bay
     tug = A.TUG
     at = [(x0 + x1 + tug["ahead"] - tug["behind"]) // 2, (y0 + y1) // 2, (z0 + z1 + tug["down"] - tug["up"]) // 2]
-    return {"at": at, "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
+    at, turn = made.berth or (at, [-16384, 0, 0])
+    return {"at": at, "turn": turn, "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
 
 
 def lamps(made):

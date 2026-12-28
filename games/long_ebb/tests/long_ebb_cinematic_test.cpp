@@ -1018,7 +1018,7 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_hornet_at_the_forge)
     flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 3000},
                              {"over the works", {0, 0, 40000}, {0, 0, 0}, 3000},
-                             {"to the dock", {15000, -14744, -28}, {9062, -14744, -28}, 3000},
+                             {"to the dock", {15000, -15074, -4391}, {6433, -15074, -4391}, 3000},
                              {"under the bottom", {0, 5000, -7440}, {0, 25000, -7440}, -1}},
                             true);
 }
@@ -1028,7 +1028,7 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_forge) {
     flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 900},
                              {"from the bow", {0, 60000, 0}, {0, 0, 0}, 900},
-                             {"to the dock", {15000, -14744, -28}, {9062, -14744, -28}, 900},
+                             {"to the dock", {15000, -15074, -4391}, {6433, -15074, -4391}, 900},
                              {"under the bottom", {0, 5000, -7640}, {0, 25000, -7640}, -1}},
                             false);
 }
