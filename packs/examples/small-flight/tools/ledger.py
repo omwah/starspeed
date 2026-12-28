@@ -27,7 +27,6 @@ PAINTED = {
     "pictures/title.png": "title",
     "pictures/cockpit.png": "cockpit",
     "pictures/systems/haven.png": "depot",
-    "pictures/chart_table.png": "navmap",
 }
 PICTURES = "python3 tools/pictures.py <folder of the four generated pictures>"
 IMPORT = "starspeed-pack sprite import"
@@ -36,6 +35,7 @@ IMPORT_COMMAND = "starspeed-pack sprite import sprites/warden.ase"
 RULES = [
     ("tools/palette.json", "tools/pictures.py", PICTURES, ["tools/prompts.json"], "CC0-1.0"),
     ("pictures/room_*.png", "tools/room.py", PICTURES, ["tools/palette.json"], "CC0-1.0"),
+    ("pictures/chart_table.png", "tools/chart_table.py", "python3 tools/chart_table.py", ["tools/palette.json"], "CC0-1.0"),
     ("pictures/berth.png", "tools/berth.py", "python3 tools/berth.py", ["tools/palette.json"], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/room.py", PICTURES, [], "CC0-1.0"),
     ("sprites/*.ase", "tools/sprites.py", "python3 tools/sprites.py", ["tools/palette.json"], "CC0-1.0"),
@@ -98,7 +98,7 @@ def text():
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-flight --provenance",
              "# packs/examples/small-flight/ASSETS.toml`.",
              "#",
-             "# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt",
+             "# The three painted pictures were generated for this pack with an image-generation tool, each from the prompt",
              "# written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far",
              "# larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures",
              "# the pack holds. They are released under CC0-1.0 with the rest of the pack.",

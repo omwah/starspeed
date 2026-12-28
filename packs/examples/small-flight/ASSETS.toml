@@ -2,7 +2,7 @@
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-flight --provenance
 # packs/examples/small-flight/ASSETS.toml`.
 #
-# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt
+# The three painted pictures were generated for this pack with an image-generation tool, each from the prompt
 # written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far
 # larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures
 # the pack holds. They are released under CC0-1.0 with the rest of the pack.
@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "d6397f08bccbdbe8de5cec805ef974cc19d052c0b5d445209cb185526c1e008f"
+sha256 = "339eaaedcc4f117f83de9b5aced5a5a5ab572218fff3cadc2c47415b6f80a75a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -81,7 +81,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/star_map.json"
 generator = "hand-written"
-sha256 = "383b9dd643235dc6b0344599e2fa1b60a6a85f923bdcb002bdbbe331c6a412a4"
+sha256 = "a7f08981141161d727586ffb36c8d249dd9f37820d3e38f31b2500664fc13baf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -289,13 +289,12 @@ inputs = ["tools/palette.json"]
 sha256 = "3e72f12b9dc2254a9a38affbed8067d2318d385398526950815e3673112e39e9"
 licence = "CC0-1.0"
 
-# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a painted navigation star-chart seen from straight above that fills the whole picture edge to edge, with no frame, no border, no lamps and no machinery. A dark deep-blue starfield dusted with many tiny faint stars and a soft violet nebula haze, thin pale-blue gridlines and a few clearly visible concentric range rings centred in the middle, the middle two thirds calm so that markers can be drawn over it, slightly darker toward the edges, no large bright stars, no planets, no ships, flat painted style
 [[file]]
 path = "pictures/chart_table.png"
-generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
-inputs = ["tools/prompts.json"]
-sha256 = "fc0aac91ead03542be8226f0a3991a08da055fa3834d788c69b39d1f6f6fcbae"
+generator = "tools/chart_table.py"
+command = "python3 tools/chart_table.py"
+inputs = ["tools/palette.json"]
+sha256 = "f5b6121d48606307c2896a977dcbe76e775a7ee927e9deffa51317a02acb5b0c"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: the inside of a small spaceship cockpit seen from the pilot seat, painted flat and symmetrical. A big wide viewing window fills the upper two thirds of the picture, and through it there is only plain black empty space with no stars, no planets and no ships. Heavy riveted metal struts frame the window. Under it a dark console runs the full width, with a plain empty recessed panel in the middle and an empty recessed panel at each end, all of them blank, with no instruments, no gauges, no screens, no buttons and no readouts at all, only dark metal, rivets and a few warm amber lamps. Deep blue and amber palette, flat painted style
@@ -586,6 +585,12 @@ sha256 = "d55da117c448e52b74f09d11a05992ccd79311c21275db009dc7c80d88c7204f"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/chart_table.py"
+generator = "hand-written"
+sha256 = "741387caf7d5897bb2213f43949f22a93e60c52bbda9bc163cf6adc0b3d488d5"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/cockpit.py"
 generator = "hand-written"
 sha256 = "dccbab65237fc456afca7b803d2dde635155fc79339ab5055a4c08914f830806"
@@ -642,7 +647,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "1bb913cb828029af14651ed31248193facd30f75198b67c7358ace4f47e7a287"
+sha256 = "487dd6c95ce79c316d376b92c0be4cae0c244e95c018197d5a12bfa98e71b3b0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -668,7 +673,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "e571f4b6e83bf8595549eeea984351ae5746945960de49da1e2b46024e0aefc6"
+sha256 = "53ded01187ff0069bbe5f472fa60f485173491c2647c409eba426e204f42ef15"
 licence = "CC0-1.0"
 
 [[file]]

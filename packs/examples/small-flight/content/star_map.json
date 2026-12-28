@@ -9,7 +9,7 @@
     ]
   },
   "course": {"colour": [244, 176, 66], "width": 1.75},
-  "grid": {"colour": [66, 78, 104], "uprights": true},
+  "dust": {"count": 90, "colour": [150, 160, 200]},
   "names": {"colour": [188, 190, 200], "chosen_colour": [255, 214, 130]},
   "turn": {"seconds": 40, "yaw": 25, "tilt": 28, "height_drawn": 300},
   "systems": {

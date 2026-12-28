@@ -17,9 +17,10 @@ large, and the pack ships what the game reads). This script is what the pack kee
          pictures/cockpit.png        cockpit.png at 640 x 360 (the cockpit: tools/cockpit.py then draws the
                                      instruments' wells and pieces on it)
          pictures/systems/haven.png  depot.png at 320 x 180 (the system page of Haven)
-         pictures/chart_table.png    navmap.png at 640 x 360 (the star chart's map: layouts/chart.json)
 
-Last, tools/room.py draws the engine room's three pictures (pictures/room_back.png, room_parts.png and
+     (navmap.png, an earlier painting of the star chart, only lends its colours to the palette.)
+
+Then tools/chart_table.py draws the star chart's background on that palette. Last, tools/room.py draws the engine room's three pictures (pictures/room_back.png, room_parts.png and
 room_marks.png) with the same palette: they are drawn, not painted.
 
 No dithering is used: the pictures are flat paint, and plain indices compress best.
@@ -32,6 +33,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import chart_table
 import cockpit
 import palette
 import pngio
@@ -46,7 +48,7 @@ OUTPUTS = {
     "title": [("pictures/title.png", 1)],
     "cockpit": [("pictures/cockpit.png", 1)],
     "depot": [("pictures/systems/haven.png", 2)],
-    "navmap": [("pictures/chart_table.png", 1)],
+    "navmap": [],
 }
 
 
@@ -176,6 +178,7 @@ def main(argv):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             pngio.write_indexed(target, len(indexed[0]), len(indexed), indexed, table)
             print(path, len(indexed[0]), "x", len(indexed), os.path.getsize(target), "bytes")
+    chart_table.write(out, table)
     room.write(out, table)
     return 0
 
