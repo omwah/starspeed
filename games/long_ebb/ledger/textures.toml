@@ -31,6 +31,24 @@ sha256 = "70c1d9c0d2f93884cc9de85ba25d753a220a8225b6b06fb16eec77e5f3637cf0"
 licence = "CC0-1.0"
 
 [[file]]
+path = "textures/forge_iron.png"
+generator = "tools/forge_textures.py"
+command = "python3 tools/forge_textures.py ."
+inputs = []
+seed = 0
+sha256 = "0aa4699a4291da885bf018aa97225d66b89aa9c9a3059081dee1a19da85ffb11"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/forge_works.png"
+generator = "tools/forge_textures.py"
+command = "python3 tools/forge_textures.py ."
+inputs = []
+seed = 0
+sha256 = "377fcf7864248cb612d890a5e4f51c60f0d8453ef60c9f64d3811dc588b2c718"
+licence = "CC0-1.0"
+
+[[file]]
 path = "textures/ground.png"
 generator = "tools/round_textures.py"
 command = "python3 tools/round_textures.py ."
@@ -117,7 +135,7 @@ generator = "tools/textures.py"
 command = "blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates ."
 inputs = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
 seed = 0
-sha256 = "e0f8aad736c2c02f518acc51f7027e0411fbc02cc323b982d2ce78dfe4c61e73"
+sha256 = "8e2b4c93bd0f4b5938d7227978b0f433ccd157bd40aea62efa230b9e04e79657"
 licence = "CC0-1.0"
 
 [[file]]

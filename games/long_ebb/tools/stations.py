@@ -1,7 +1,7 @@
 """The shapes of the three stations, one a people: triangles, what each is made of, hit boxes, the tug's dock.
 
     import stations
-    made = stations.build("anvil")             # the model's shape (under 2,000 triangles)
+    made = stations.build("anvil")             # the model's shape
     made = stations.build("anvil", detail=3)   # the picture's shape (round things rounder)
     made.tris, made.mats, made.lamps           # as ark.py's Parts has them
     stations.hull(made), stations.dock(made)   # its hit boxes and where the tug docks
@@ -10,14 +10,13 @@
     lectern   the Vellid's great lantern: three paper bulbs one on another on a mast, the first with one lit
               belt, the second with two, the third with three (clause one, two, three), a necklace of twelve
               archive cells on a hoop round the middle one, four creased vanes at the foot, a lamp on a pole
-    anvil     the Orrow's forge: an eight-sided hooped shaft, the crucible amidships with its belt of heat, the
-              great ring round it on three spokes with a hearth at each spoke's end, six radiator panels and
-              three stacks aft, the furnace's open bell astern, four ore tanks and the forged head forward
+    anvil     the Orrow's forge: an orbital factory on one long iron foundation in the shape of a smith's anvil,
+              its deck crowded with works, round-cornered radiators in its sides and among the works, and bays
+              let into both sides (tools/anvil_station.py has the shape)
     shepherd  the Sesh's riding station: a mast through three hoops, each smaller towards the comet, seven
               tents round the outer one, two battened sails in a V, four tethers down to grapnels set in ice
 
-Each is a thing of space: a spine with rings, spokes, panels, tanks and lines about it, nothing that stands on
-ground, and nothing of any of them is laid out as a face. One builder serves the model of the set `bodies`
+Each is a thing of space, nothing that stands on ground, and nothing of any of them is laid out as a face. One builder serves the model of the set `bodies`
 (tools/bodies3d.py), the ship viewer's mesh (tools/fight_tables.py) and Anvil's page (tools/systems.py), so the
 three show the same station. tools/stations.md says what is of this script's own choosing.
 
@@ -35,6 +34,7 @@ sys.dont_write_bytecode = True
 
 import numpy as np
 
+import anvil_station
 import ark as A
 
 # The stations as bodies of the fight's space: `model` is its mesh's name in the set `bodies`, `body_radius` the
@@ -44,7 +44,7 @@ import ark as A
 # a frame (tools/stations.md).
 BODIES = {
     "lectern": {"model": "lectern_station", "body_radius": 33500, "body_mass": 39080000},
-    "anvil": {"model": "anvil_station", "body_radius": 47000, "body_mass": 39080000},
+    "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 39080000},
     "shepherd": {"model": "shepherd_station", "body_radius": 25000, "body_mass": 39080000},
 }
 # Where each station lies and how it is turned, as a place's second body has them (tools/bodies_pair.md): `place`
@@ -55,7 +55,7 @@ BODIES = {
 PLACING = {
     "lectern": {"place": [-148657, 15566, -82887], "axis": [-480, -572, 665], "turned": 16657,
                 "docked": "Docked at the great lantern."},
-    "anvil": {"place": [132727, 4945, -99530], "axis": [-80, 436, -896], "turned": 14473,
+    "anvil": {"place": [139748, 4944, -96420], "axis": [-201, 932, 301], "turned": 17777,
               "docked": "Docked at the forge."},
     "shepherd": {"place": [76683, -24491, -133084], "axis": [-39, 963, 267], "turned": 3987,
                  "docked": "Docked at the riding station."},
@@ -81,18 +81,6 @@ DOCK_LAMP = ("lamp", "glow", 0.95)
 # What each station's cradle is made of, and the dark of its bay (of its own place's colours).
 DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)), "anvil": (("lit", "grey", 0.3), ("lit", "grey", 0.08)),
          "shepherd": (("lit", "ice", 0.42), ("lit", "ice", 0.08))}
-
-IRON = ("lit", "grey", 0.36)
-IRON_DARK = ("lit", "grey", 0.24)
-IRON_PLATE = ("lit", "grey", 0.5)
-FORGED = ("lit", "orrow", 0.42)
-FORGED_DARK = ("lit", "orrow", 0.3)
-FORGED_HOT = ("lit", "orrow", 0.66)
-SOOT = ("lit", "grey", 0.07)
-HEAT = ("fire", "glow", 0.52)
-HEARTH = ("fire", "glow", 0.7)
-EMBER = ("fire", "glow", 0.34)
-FORGE_LAMP = ("lamp", "glow", 0.84)
 
 PAPER = ("night", "vellid", 0.95, 0.9)
 PAPER_SHADE = ("night", "vellid", 0.82, 0.8)
@@ -236,12 +224,12 @@ class Station(A.Parts):
         """A place of the body's frame (the fight's units) in the model's axes."""
         return np.array([-x, z, y], dtype=np.float64) / self.unit
 
-    def cradle(self, along, out, spine):
+    def cradle(self, along, out, spine, reaching=True):
         """The tug dock: a boom from the spine (`spine` is its radius there) straight out to the station's
         right, and at its end a cradle whose back wall is `out` from the spine, with the tug bay in it,
         open outward; two arms and four lamps at the bay's mouth, two lamps on its back wall and a beacon
         over it. All of it is square to the station and on whole hit box units, so the bay's walls are
-        the boxes' faces."""
+        the boxes' faces. Not `reaching`, it has no boom and no arms: it stands in a station's own side."""
         h = HULL_UNIT
         k = self.unit
         x0 = h * int(round(out * k / h))
@@ -284,10 +272,11 @@ class Station(A.Parts):
                        ((bx[0], y0, bz[0]), (x1 - bx[0], by[0] - y0, bz[1] - bz[0])),         # its two ends
                        ((bx[0], by[1], bz[0]), (x1 - bx[0], y1 - by[1], bz[1] - bz[0]))]
         # the boom
-        s0 = h * int(spine * k / h)
-        ym = h * int(round((y0 + y1) / 2 / h))
-        A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
-        self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
+        if reaching:
+            s0 = h * int(spine * k / h)
+            ym = h * int(round((y0 + y1) / 2 / h))
+            A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
+            self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
         # the lamps: the mouth's four corners, the back wall's two, the beacon over the mouth
         along_y, up, outward = self.body(0, 1, 0) * k, self.body(0, 0, 1) * k, np.array([-1.0, 0.0, 0.0])
         for y in by:
@@ -297,7 +286,8 @@ class Station(A.Parts):
             self.lamp(self.body(bx[0] + 8, y + inward, (bz[0] + bz[1]) / 2), along_y * 80 / k, up * 80 / k, outward, DOCK_LAMP)
         self.lamp(self.body(x1 + 8, (y0 + y1) / 2, z1 - 160), along_y * 640 / k, up * 120 / k, outward, DOCK_LAMP)
         # the arms: from the outer face's lower corners outward and down, a lamp at each one's root and tip
-        for y in (y0 + ARM["half"], y1 - ARM["half"]):
+        self.arms = 2 if reaching else 0
+        for y in (y0 + ARM["half"], y1 - ARM["half"]) if reaching else ():
             p, q = (x1 - 160, z0 + 240), (x1 + ARM["out"], z0 - ARM["down"])
             A.bar(self, self.body(p[0], y, p[1]), self.body(q[0], y, q[1]), ARM["half"] / k, 3, self.dock[0], ends=True)
             long = float(np.hypot(q[0] - p[0], q[1] - p[1]))
@@ -306,87 +296,6 @@ class Station(A.Parts):
                                float(np.degrees(np.arctan2(p[1] - q[1], q[0] - p[0])))))
             for x, z in ((q[0] + 8, q[1]), (x1 + 8, z0 + 240)):
                 self.lamp(self.body(x, y, z), along_y * 200 / k, up * 200 / k, outward, DOCK_LAMP)
-
-
-# -------------------------------------------------------------------------------------------------
-# The Orrow's forge
-# -------------------------------------------------------------------------------------------------
-def anvil(s):
-    fine = s.fine
-    sides = 8
-    # the shaft, eight-sided and hooped, from the furnace to the head
-    shaft, hoop = 0.034, 0.05
-    profile, mats = [(-0.8, shaft)], []
-    for along in (-0.62, -0.44, 0.28, 0.46, 0.64):
-        for a, r, mat in ((along - 0.02, shaft, IRON), (along - 0.014, hoop, FORGED), (along + 0.014, hoop, FORGED),
-                          (along + 0.02, shaft, FORGED)):
-            profile.append((a, r))
-            mats.append(mat)
-    profile.append((0.78, shaft))
-    mats.append(IRON)
-    s.lathe(profile, sides, mats)
-    s.squares(-0.8, 0.78, hoop * 0.9)
-    # the head across the bow: forged, eight-sided, its sides hot and cold by turns
-    s.lathe([(0.76, shaft), (0.8, 0.2), (0.92, 0.2), (0.96, 0.13), (0.96, 0.0)], sides,
-            [IRON_DARK, lambda j: FORGED_HOT if j % 2 else FORGED, IRON_PLATE, IRON])
-    s.prism(0.76, 0.96, 0.2)
-    # the crucible amidships, the belt of heat round it
-    s.lathe([(-0.27, shaft), (-0.21, 0.2), (-0.13, 0.24), (-0.07, 0.24), (-0.035, 0.245), (0.0, 0.24), (0.06, 0.24),
-             (0.13, 0.2), (0.19, shaft)], sides,
-            [IRON_DARK, FORGED_DARK, lambda j: IRON if j % 2 else IRON_PLATE, HEAT, HEAT, lambda j: IRON if j % 2 else IRON_PLATE,
-             FORGED_DARK, IRON_DARK])
-    s.lamps.append((place(-0.035), 0.3, HEAT[2]))
-    s.prism(-0.25, 0.17, 0.245)
-    # the great ring round it on three spokes, forge lamps on its rim, and a hearth at each spoke's end:
-    # a short drum on the ring, its mouth open aft and lit from the fire inside
-    ring_at, ring_r, tube, chords = -0.035, 0.52, 0.034, 16
-    s.ring(ring_at, ring_r, tube, chords, lambda i: IRON if (i // 2) % 2 else IRON_DARK, turn=np.pi / chords)
-    for n in range(3):
-        angle = np.radians(90.0 + 120.0 * n)
-        s.spoke(ring_at, angle, 0.22, ring_r - tube * 0.6, 0.022, 6 if fine else 4, FORGED)
-        about = (ring_r, angle)
-        s.lathe([(-0.14, 0.0), (-0.14, 0.066), (-0.1, 0.075), (0.05, 0.075), (0.09, 0.05), (0.09, 0.0)], 12 if fine else 6,
-                [SOOT, IRON_DARK, FORGED, IRON_DARK, IRON], about=about)
-        s.lathe([(-0.125, 0.0), (-0.125, 0.056)], 12 if fine else 6, [HEARTH], about=about)
-        s.lamps.append((place(-0.125, ring_r, angle), 0.07, HEARTH[2]))
-        s.hbox(-0.025, ring_r, angle, 0.066, 0.115, 0.066)
-        s.vents.append((place(-0.14, ring_r, angle), np.array([0.0, 0.0, -1.0])))
-    for n in range(chords):
-        if n % 5 == 2:
-            continue                                          # (some are out)
-        angle = 2 * np.pi * (n + 0.5) / chords + np.pi / chords
-        out = place(0.0, 1.0, angle)
-        side = np.array([-np.sin(angle), np.cos(angle), 0.0])
-        s.lamp(place(ring_at, ring_r + tube * 0.74, angle), side * 0.012, np.array([0, 0, 0.012]), out, FORGE_LAMP)
-    # six radiator panels aft, dark, each with the heat showing along its root
-    for n in range(6):
-        angle = np.radians(30.0 + 60.0 * n)
-        s.slat(-0.72, -0.36, 0.05, 0.4, angle, 0.006, IRON_DARK, IRON)
-        for side in (-1.0, 1.0):
-            way = side * np.array([-np.sin(angle), np.cos(angle), 0.0])
-            s.lamp(place(-0.54, 0.085, angle) + way * 0.0065, np.array([0, 0, 0.17]), place(0, 0.022, angle), way, EMBER, glow=0.03)
-            s.lamp(place(-0.54, 0.39, angle) + way * 0.0065, np.array([0, 0, 0.17]), place(0, 0.006, angle), way, FORGED_HOT, glow=0.0)
-    s.lamps = [lamp for lamp in s.lamps if lamp[1] > 0.0]
-    # the furnace astern: its block, three stacks out of it, and its open bell with the fire in it
-    s.lathe([(-0.8, shaft), (-0.8, 0.1), (-0.84, 0.11), (-0.96, 0.19), (-0.9, 0.15), (-0.9, 0.0)], 16 if fine else sides,
-            [SOOT, IRON, FORGED_DARK, SOOT, HEARTH])
-    s.lamps.append((place(-0.92), 0.2, HEARTH[2]))
-    s.squares(-0.96, -0.8, 0.15)
-    for n in range(3):
-        angle = np.radians(30.0 + 120.0 * n)
-        s.spoke(-0.77, angle, 0.04, 0.3, 0.03, 6 if fine else 4, IRON, half_b=0.02)
-        out = place(0.0, 1.0, angle)
-        s.lamp(place(-0.77, 0.301, angle), np.array([-np.sin(angle), np.cos(angle), 0.0]) * 0.014, np.array([0, 0, 0.014]), out, HEAT)
-        s.vents.append((place(-0.77, 0.3, angle), out))
-    # four ore tanks about the shaft, forward
-    for n in range(4):
-        about = (0.105, np.radians(45.0 + 90.0 * n))
-        s.lathe([(0.3, 0.0), (0.31, 0.045), (0.33, 0.062), (0.44, 0.062), (0.45, 0.066), (0.47, 0.066), (0.48, 0.062), (0.59, 0.062),
-                 (0.61, 0.045), (0.62, 0.0)], 12 if fine else 6,
-                [IRON, IRON_PLATE, IRON_PLATE, FORGED, FORGED, FORGED, IRON_PLATE, IRON_PLATE, IRON], about=about)
-        s.hbox(0.46, about[0], about[1], 0.062, 0.16, 0.062)
-    # the tug dock, on a boom to the station's right between the tanks and the head
-    s.cradle(0.7, 0.3, hoop)
 
 
 # -------------------------------------------------------------------------------------------------
@@ -543,7 +452,7 @@ def shepherd(s):
     s.cradle(-0.01, 0.13, mast)
 
 
-MAKERS = {"lectern": lectern, "anvil": anvil, "shepherd": shepherd}
+MAKERS = {"lectern": lectern, "anvil": anvil_station.anvil, "shepherd": shepherd}
 
 
 def build(name, detail=1):
@@ -648,7 +557,7 @@ def way_in_is_clear(made, boxes):
                 points.append((x / h, y / h, z / h))
     hit = inside(boxes, points)
     # (the two arms stand at the mouth's sides, under it: they are the dock's own)
-    arms = inside(boxes[len(made.boxes) - 2:len(made.boxes)], points)
+    arms = inside(boxes[len(made.boxes) - made.arms:len(made.boxes)], points)
     return not (hit & ~arms).any()
 
 

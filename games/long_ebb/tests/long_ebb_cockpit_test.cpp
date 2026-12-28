@@ -2865,7 +2865,7 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
     // A probe's places are in hit box units (16 of the fight's), in the station's frame: x to its
     // right, y along its spine, z up. `chord_end` is on a hoop near the end of one of its straight
     // pieces (a box rolled the wrong way would not hold it), `open` inside that hoop, between its
-    // spokes.
+    // spokes; at Anvil, which has no hoop, they are in the horn and in the open under it.
     struct station {
         const char* system;
         const char* model;
@@ -2875,7 +2875,7 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
     };
     for (const auto& s :
          {station{"lectern", "lectern_station", 64320, 61, {-1111, 168, 73}, {-809, 168, 217}},
-          station{"anvil", "anvil_station", 90240, 55, {-1469, -103, 368}, {-1031, -103, 427}},
+          station{"anvil", "anvil_station", 112690, 64, {295, -3319, 258}, {0, -3429, -184}},
           station{
               "shepherd", "shepherd_station", 45650, 63, {-1320, 219, 87}, {-1057, 219, 283}}}) {
         ASSERT_TRUE(record.contains(s.system)) << s.system;
@@ -2925,9 +2925,10 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
         }
         EXPECT_EQ(dock.at("turn"), (json{-16384, 0, 0})) << s.system;
         // The boom that carries the cradle is to the station's right, and nothing is to its left
-        // there.
+        // there; but Anvil's bay is let into its foundation, which is solid across.
         EXPECT_TRUE(touched(mark[0] / 32, mark[1] / 16, 0)) << s.system << ": the boom";
-        EXPECT_FALSE(touched(-mark[0] / 32, mark[1] / 16, 0)) << s.system;
+        EXPECT_EQ(touched(-mark[0] / 32, mark[1] / 16, 0), std::string(s.system) == "anvil")
+            << s.system;
         // The tug as it lies at the mark, as one box of its own size in hit box units (rounded
         // outward: 448 wide, 1,056 long and 384 high), touches none of the station's boxes; moved
         // by more than the room it has it is in a wall; and the way out of the mouth, to the
@@ -3820,7 +3821,7 @@ struct station_look {
 
 const station_look stations[] = {
     {"lectern", "lectern_station", 33500, 100000, -31.4, 3.0, 39080000},
-    {"anvil", "anvil_station", 47000, 100000, 22.8, 0.2, 39080000},
+    {"anvil", "anvil_station", 59000, 100000, 25.0, 0.2, 39080000},
     {"shepherd", "shepherd_station", 25000, 100000, 29.4, -1.8, 39080000},
 };
 
@@ -3950,7 +3951,7 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
     for (const auto& p :
          {probe_places{"lectern", {-1111 * 16, 168 * 16, 73 * 16}, {-809 * 16, 168 * 16, 217 * 16}},
           probe_places{
-              "anvil", {-1469 * 16, -103 * 16, 368 * 16}, {-1031 * 16, -103 * 16, 427 * 16}},
+              "anvil", {295 * 16, -3319 * 16, 258 * 16}, {0, -3429 * 16, -184 * 16}},
           probe_places{
               "shepherd", {-1320 * 16, 219 * 16, 87 * 16}, {-1057 * 16, 219 * 16, 283 * 16}}}) {
         SCOPED_TRACE(p.system);
@@ -3975,12 +3976,12 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
         // Far from every box a probe touches nothing; at the spine's end one sixteen times as far
         // as a box of units would be is touched.
         EXPECT_FALSE(touched(0, 0, place.at("body_radius").get<int>() * 2));
-        // The boom and the cradle on the station's right, the bay open, the tug at the mark clear
-        // and the way out clear for 24,000 units.
+        // The boom and the cradle on the station's right (at Anvil the foundation, solid across),
+        // the bay open, the tug at the mark clear and the way out clear for 24,000 units.
         const auto& dock = place.at("dock");
         const auto mark = dock.at("at").get<std::array<int, 3>>();
         EXPECT_TRUE(touched(mark[0] / 2, mark[1], 0)) << "the boom";
-        EXPECT_FALSE(touched(-mark[0] / 2, mark[1], 0));
+        EXPECT_EQ(touched(-mark[0] / 2, mark[1], 0), std::string(p.system) == "anvil");
         wide::pose docked;
         docked.at = {mark[0] * 256, mark[1] * 256, mark[2] * 256};
         const auto turn = [&](std::size_t k) {

@@ -54,7 +54,7 @@ PLAYER_SIDE = [
 
 # What the ship viewer shows besides (content/viewer.json): Harbour's ark, which is a body of scenery in a fight
 # (the set `bodies`) and not a thing of the player's side, and after her the three stations (tools/stations.py), which
-# are listed as she is: at a scale of 1,000, far under their own size (a unit of the forge's model is 47,000 units
+# are listed as she is: at a scale of 1,000, far under their own size (a unit of the forge's model is 59,000 units
 # of the fight). Her mesh comes after the others in the player's set. A
 # set's list takes a scale of at most 1,000 and a unit of her model is 17,000 units of the fight (tools/ark.py; her
 # shape is tools/ark_mk2.py), so she is listed at a seventeenth of her size, and her radius is how far she reaches
@@ -88,7 +88,7 @@ SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
 # which a distant view's depth cannot tell apart).
 with open(os.path.join(HERE, "lamp_glow.json"), encoding="utf-8") as f:
     LAMP_GLOW = json.load(f)
-DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004}
+DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004, "anvil_station": 0.004}
 
 # The meshes whose surface closes on itself everywhere (a mesh's `closed`: its faces turned away are not drawn).
 # tools/check_models.py checks each.

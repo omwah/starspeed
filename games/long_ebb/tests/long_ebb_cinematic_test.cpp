@@ -773,7 +773,7 @@ TEST(long_ebb_cinematic,
 
 namespace {
 
-/// The body of scenery of a fight with that radius (the forge's 47,000, the ark's 17,000), or -1.
+/// The body of scenery of a fight with that radius (the forge's 59,000, the ark's 17,000), or -1.
 int scenery_of(wide::wide_world& world, int radius) {
     for (int i = 0; i < world.count; ++i)
         if (world.bodies[static_cast<std::size_t>(i)].category == 8 &&
@@ -1012,23 +1012,24 @@ void flights_keep_the_camera(const char* system, int radius,
 
 TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_hornet_at_the_forge) {
     SKIP_WITHOUT_LARGE_FILES();
-    // (The forge's axes: x right, y along the spine, z up; it is 50,701 x 90,240 x 53,115 units.
+    // (The forge's axes: x right, y along the spine, z up; it is 20,804 x 112,690 x 23,418 units.
     // Before the camera knew the station's own boxes, it kept out of a cube of its radius, 94,000
     // units on a side, and stood 17,000 to 80,000 units from the craft by its side.)
-    flights_keep_the_camera("Anvil", 47000,
+    flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 3000},
-                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 3000},
-                             {"under the shaft", {0, 5000, -11800}, {0, 25000, -11800}, -1}},
+                             {"over the works", {0, 0, 40000}, {0, 0, 0}, 3000},
+                             {"to the dock", {15000, -14744, -28}, {9062, -14744, -28}, 3000},
+                             {"under the bottom", {0, 5000, -7440}, {0, 25000, -7440}, -1}},
                             true);
 }
 
 TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_forge) {
     SKIP_WITHOUT_LARGE_FILES();
-    flights_keep_the_camera("Anvil", 47000,
+    flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 900},
                              {"from the bow", {0, 60000, 0}, {0, 0, 0}, 900},
-                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 900},
-                             {"under the shaft", {0, 5000, -12330}, {0, 25000, -12330}, -1}},
+                             {"to the dock", {15000, -14744, -28}, {9062, -14744, -28}, 900},
+                             {"under the bottom", {0, 5000, -7640}, {0, 25000, -7640}, -1}},
                             false);
 }
 

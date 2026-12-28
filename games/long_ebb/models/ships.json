@@ -177,11 +177,16 @@
    "name": "anvil_station",
    "file": "anvil_station.glb",
    "scale": 1000.0,
-   "radius": 979,
+   "radius": 971,
+   "decal_gap": 0.004,
    "levels": [
     {
+     "file": "anvil_station_mid.glb",
+     "under": 200
+    },
+    {
      "file": "anvil_station_far.glb",
-     "under": 40
+     "under": 60
     }
    ]
   },

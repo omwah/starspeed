@@ -13,20 +13,20 @@ is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `seco
 | People | Vellid | Orrow | Sesh |
 | What | the great lantern, an archive | the forge | the riding station, on the comet |
 | Model | `models/lectern_station.glb` | `models/anvil_station.glb` | `models/shepherd_station.glb` |
-| `body_radius` (the model's unit) | 33,500 | 47,000 | 25,000 |
-| Size across, high, along the spine | 40,456 x 39,530 x 64,320 | 50,701 x 53,115 x 90,240 | 45,634 x 44,800 x 45,650 |
-| Longest, in tug lengths (1,040) and at 24 units a metre | 62; 2.7 km | 87; 3.8 km | 44; 1.9 km |
-| Triangles, colours | 1,750, 13 | 1,564, 12 | 740, 18 |
-| Hit boxes | 61 | 55 | 63 |
-| Share of its surface in a box | 0.993 | 0.987 | 0.941 |
-| Lamps | 30 | 44 | 26 |
-| Dock mark (x, y, z) | 14,070, -6,200, -28 | 17,110, 32,904, -28 | 6,262, -248, -28 |
+| `body_radius` (the model's unit) | 33,500 | 59,000 | 25,000 |
+| Size across, high, along the spine | 40,456 x 39,530 x 64,320 | 20,804 x 23,418 x 112,690 | 45,634 x 44,800 x 45,650 |
+| Longest, in tug lengths (1,040) and at 24 units a metre | 62; 2.7 km | 108; 4.7 km | 44; 1.9 km |
+| Triangles, colours | 1,750, 13 | 15,286, 21 | 740, 18 |
+| Hit boxes | 61 | 64 | 63 |
+| Share of its surface in a box | 0.993 | 0.933 | 0.941 |
+| Lamps | 30 | 53 | 26 |
+| Dock mark (x, y, z) | 14,070, -6,200, -28 | 9,062, -14,744, -28 | 6,262, -248, -28 |
 
-The ark is 31,050 units long (thirty tugs), so the stations are 1.5 to 3 times her length. They were 3.5 to 7.7 times
+The ark is 31,050 units long (thirty tugs), so the stations are 1.5 to 3.6 times her length. They were 3.5 to 7.7 times
 until 2026-12-06, when the owner asked for them about 100,000 units from where the tug arrives (they were 240,000
 to 280,000 off): each is the earlier station made smaller by the same ratio as its distance, so that it looks as large
 in the window as it did (the tug bay, the boom and the arms keep their size, which is the tug's). The sizes are this
-script's choice within what was asked (larger than the ark): the forge is the largest,
+script's choice within what was asked (larger than the ark): the forge is the largest (its details are kept small and many, so that it reads so: a lit window is 100 units wide),
 since the Orrow's is the heavy industry of the three; the great lantern is tall and slight; the Sesh's station is
 the smallest and the lightest, "light and quick", and is mostly hoop and line.
 
@@ -41,14 +41,14 @@ From `games/long_ebb/` (no Blender):
     python3 tools/models_ledger.py                 # ledger/models.toml
     python3 tools/preview_stations.py . OUT_DIR    # pictures to look at (below)
 
-`tools/stations.py` has the shapes and needs numpy only; nothing in it is random. The same builder serves the
+`tools/stations.py` has the shapes and needs numpy only; the works on Anvil's deck are drawn from fixed seeds, so every run is the same (`tools/anvil_station.py` has that station's shape, `tools/forge_textures.py` its two textures). The same builder serves the
 model, the ship viewer's mesh and Anvil's page of the system view (`tools/systems.py`, `forge_station`), so the
 three show the same forge.
 
 ## What each looks like
 
-Each is a thing of space: a spine with rings, spokes, panels, tanks and lines about it. None stands on ground,
-none is a building, and nothing of any of them is laid out as a face (no pair of lit openings over a third, and
+Each is a thing of space: a spine with rings, spokes, panels and lines about it, or at Anvil one long iron body. None stands on ground,
+none is a ship, and nothing of any of them is laid out as a face (no pair of lit openings over a third, and
 what repeats round a spine repeats in threes, fours, sixes or sevens all the way round).
 
 - **Lectern, the great lantern.** The story's "one great lantern close by" ("three bulbs"), as a station: a mast
@@ -57,12 +57,16 @@ what repeats round a spine repeats in threes, fours, sixes or sevens all the way
   clause three. Round the middle bulb is the necklace, a hoop on four spokes with twelve archive cells on it, each
   a small lantern with a lit band. A lamp on a pole at the top (the kite's "lantern on a pole at the bow"), a cap
   and four creased vanes of paper at the foot (the kite's creased wings).
-- **Anvil, the forge.** An eight-sided hooped shaft (the hammer's is hooped and eight-sided). Amidships the
-  crucible, with a belt of heat right round it. Round the crucible the great ring on three spokes, forge lamps on
-  its rim (some out), and at each spoke's end a hearth: a short drum whose mouth is open aft and lit from the fire
-  inside. Aft, six radiator panels with the heat showing along their roots, three stacks, and the furnace's open
-  bell with the fire in it. Forward, four ore tanks about the shaft and the forged head across the bow, its sides
-  hot and cold by turns. `stations.py` gives the six places smoke leaves it (`vents`), which the page draws.
+- **Anvil, the forge.** An orbital factory on one long iron foundation: a smith's anvil drawn out to a carrier's
+  length, flat underneath, with a horn that overhangs a narrow waist and a spread foot at its after end, and a
+  heel at the other. The deck is crowded with the works, boxes of many sizes against and on one another, sooted
+  and here and there rusted, set down without a plan; pipes, sheds and cargo pods stand between them, and
+  the horn's deck is left open for loading. Radiators with rounded corners, their fins hot at the foot, are let into
+  both sides (four a side) and stand among the works (six). Two bays are let into each side; the tug's is the
+  after one on the right, under the painted sign. It has no mast, no crane, no bridge and no engine.
+  `anvil_station.py` gives the places smoke leaves it (`vents`), which the page draws. The textures `forge_iron`
+  and `forge_works` lay plates, slots and small lit windows on it where the player has surface detail on; without
+  them its plain colours carry the look.
 - **Shepherd, the riding station.** The riding-ring's three hoops, set on a mast and each smaller towards the
   comet, three spokes of line to each. Seven tents round the outer hoop, lit from inside by night, a bead of light
   on each peak and lamps round the hoop between them. Two battened sails in a V above the hoops (the skiff's), a
@@ -80,10 +84,10 @@ they were. Whether they stay once the stations stand in the fight's space is for
 As every model of the set `bodies` (`tools/bodies3d.md`): 1 unit is `body_radius` units of the fight, nothing lies
 further than 1 from the origin, each material is a run of palette entries of the place's own ramps, a lamp is of
 one colour and glows. The axes are the ships' and the ark's: +y up, +z along the spine, so +x is the station's
-left. The origin is on the spine. Under 2,000 triangles each. Paper and tent cloth are runs whose night colour is
-a lamp's: lit paper by day, a lantern by night. The forge's wide faces of fire (the crucible's belt, the hearths' and
-the bell's mouths, the radiators' roots) are of one colour and do not glow, since the game's glow about so wide a face
-would hide the station; its small lamps glow.
+left. The origin is on the spine. Under 2,000 triangles each, but Anvil's under 16,000 (`FORGE_LIMIT`). Paper and tent cloth are runs whose night colour is
+a lamp's: lit paper by day, a lantern by night. The forge's fire (its radiators' fins and heat, its windows) is
+of plain colours and does not glow, since the game's glow about so many faces would hide the station; the lamps along
+its deck's edge and at its bay glow.
 
 For the ship viewer the same files are meshes 19, 20 and 21 of the player's set (`models/ships.json`,
 `tools/fight_tables.py`), at a scale of 1,000 as the ark is (a set's list takes no more), so far smaller than
@@ -118,7 +122,7 @@ console says on docking there ("Docked at the great lantern."); a dock without i
 ### Why `hull_unit`
 
 A hit box's numbers are held in 16 bits (`from` -32,768 to 32,767, `size` to 32,767), and the ark, 31,050 long,
-just fits. A station was up to 240,000 units long (90,240 now), so its boxes are written in units of sixteen: the largest number
+just fits. A station was up to 240,000 units long (112,690 now), so its boxes are written in units of sixteen: the largest number
 is then 12,344 and the list reads through the game's own reader of boxes as it stands. The game's `hull_unit` (an
 optional key of a second body, 1 to 64, 1 if left out: the ark's boxes are as they were) multiplies each box's
 corner and size when the shape is made (`shape_parts::unit` in `games/wide/combat/contact.h`, `scenery_spec::hull_unit`);
@@ -130,16 +134,18 @@ station's length).
 ### The boxes
 
 Every solid part is made by a call that adds its box with it (`stations.py`: `ring`, `spoke`, `slat`, `prism`,
-`squares`, `hbox`, `cradle`), so the boxes follow the shape. A box is square to the station or rolled about the
+`squares`, `hbox`, `cradle`; `solid` in `anvil_station.py`), so the boxes follow the shape. A box is square to the station or rolled about the
 spine's way; no other turn is used, as with the ark. A hoop is a box for each of its straight pieces; a round
 thing on the spine is two squares, one turned an eighth, or four slabs through the spine for an eight-sided one.
-Left out: the battens of the Sesh's sails (the sail's box holds them), the grapnels' hooks, the lamps. A tent's
+Left out: the battens of the Sesh's sails (the sail's box holds them), the grapnels' hooks, the lamps, and on Anvil's
+deck the pipes and the small sheds along the edge. A tent's
 box holds its lower two thirds. `check_models.py` asks that at least 0.9 of each one's surface is in a box, that
 no box is in the bay or in the way into it, and that every number is in the 16-bit range.
 
 ### The dock
 
-Each station has a cradle on a boom straight out to its right, with the tug bay in its outer face, open outward:
+Each station has a cradle on a boom straight out to its right (Anvil's stands in a recess of its side, with no
+boom and no arms), with the tug bay in its outer face, open outward:
 2,000 deep, 912 wide (along the spine) and 800 high (the tug is 1,040 x 430 x 373
 and lies in it nose inward; the ark has no bay, the tug lies alongside her airlock). Two arms at the mouth, a lamp at each one's root and tip, four lamps at the mouth's
 corners, two on the back wall and a beacon over the mouth. The mark is worked out in `stations.py`, `dock()`:
@@ -152,7 +158,7 @@ line, between the arms. The way in is clear of every box for 24,000 units out fr
 | | Where the boom is | What is nearest the way in |
 |---|---|---|
 | Lectern | between the first bulb and the second | the necklace's cells, 16,600 units forward of the cradle |
-| Anvil | between the ore tanks and the head | the head, 5,900 units forward of the cradle |
+| Anvil | none: the bay is let into the foundation's right side, the after one of two | the recess's own walls |
 | Shepherd | between the first hoop and the second | the two hoops, 6,400 and 6,600 units from the cradle along the spine |
 
 ### Where each lies
@@ -170,14 +176,14 @@ units off.
 | | Lectern | Anvil | Shepherd |
 |---|---|---|---|
 | Middle from where the tug arrives | 100,000 units | 100,000 | 100,000 |
-| Direction | 31.4 degrees left, 3.0 up | 22.8 right, 0.2 up | 29.4 right, 1.8 down |
-| `place` | -148657, 15566, -82887 | 132727, 4945, -99530 | 76683, -24491, -133084 |
-| `axis`, `turned` | -480 -572 665, 16657 | -80 436 -896, 14473 | -39 963 267, 3987 |
+| Direction | 31.4 degrees left, 3.0 up | 25.0 right, 0.2 up | 29.4 right, 1.8 down |
+| `place` | -148657, 15566, -82887 | 139748, 4944, -96420 | 76683, -24491, -133084 |
+| `axis`, `turned` | -480 -572 665, 16657 | -201 932 301, 17777 | -39 963 267, 3987 |
 | Light | the system's own (the world's) | | |
 
 `place` is worked out from the distance and direction by `second_body_at`'s rule backwards (the game halves it,
 `world_distance` over the second bodies' `place_distance`); the direction from the tug is the one the stations had before they were brought in
-(from 240,000 to 280,000 units off), so the yaw and pitch above are as they were. `axis` is where the model's +y (the station's up) points as a level ship that faces
+(from 240,000 to 280,000 units off), so the yaw and pitch above are as they were, but Anvil's, larger since, stands 2.2 degrees further right, clear of its world. `axis` is where the model's +y (the station's up) points as a level ship that faces
 the world sees it, and `turned` turns the station about it (its spine faces the tug at 0).
 
 ### The mass

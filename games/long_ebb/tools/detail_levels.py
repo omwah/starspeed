@@ -25,9 +25,11 @@ LEVELS = {}
 for _name in ["ark" + loans for loans in ("", "_chart", "_weld", "_chart_weld", "_line", "_chart_line", "_weld_line",
                                           "_chart_weld_line", "_unfurled")]:
     LEVELS[_name] = SHIP
-for _name in ("lectern_station", "anvil_station", "shepherd_station", "tug", "hornet", "maul", "kite", "hammer",
+for _name in ("lectern_station", "shepherd_station", "tug", "hornet", "maul", "kite", "hammer",
               "skiff"):
     LEVELS[_name] = SHIP
+# (The forge has a small box or a fin wherever one looks, so its coarser forms begin sooner.)
+LEVELS["anvil_station"] = (("mid", 200), ("far", 60))
 for _name in ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater"):
     LEVELS[_name] = WORLD
 
