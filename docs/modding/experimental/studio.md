@@ -193,7 +193,7 @@ is grey, point at it to read why: there are changes to save first, or the game w
 | `encounter.move name=N ships=[0,2] by=[x,y,z]` | several ships moved together as far, as one step; 0 is your ship |
 | `encounter.why name=N values={"var": 1} seen=0` | whether it would happen, question by question |
 | `render encounter=N out=FILE.png` | the cockpit as the game draws it, 140 ticks in |
-| `render encounter=N view=behind out=FILE.png` | the ships where they are placed, as the window's composed view shows them: `behind`, `cockpit` or `free`, the last with `eye=[x,y,z] aim=[x,y,z]` if wanted |
+| `render encounter=N view=behind out=FILE.png` | the ships where they are placed, as the window's composed view shows them: `behind`, `cockpit` or `free`, the last with `eye=[x,y,z] aim=[x,y,z]` if wanted, each number from -4000000 to 4000000 |
 | `render encounter=N view=grid select=ship:2 out=FILE.png` | an editing box: `grid`, `above`, `side`, `front` or `composed_edit`, the last with `of=behind`, `cockpit` or `free` |
 | `encounter.in_view name=N view=behind` | for each ship, the sun and the worlds: whether it is in the composed view, where in it, how large, how far off, and which way |
 
@@ -1311,6 +1311,8 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   the next ship, the arrow keys, Page Up and Page Down move those chosen by 10 (with Shift by 100), and Delete takes them
   out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
   the inspector has the numbers of the file.
+  **Your seat**, over the 3D grid, looks ahead from your ship until you turn the view, and **Any angle**, in the list of
+  views, is a flat view that you turn by its ball.
   The distances that the behaviour of the ship chosen goes by are drawn as circles round your ship.
 - **Fight feel** has [the numbers of every fight](#how-fights-feel) in groups, with what they come to at the top. Type a word
   to find a value by its name or its meaning.

@@ -9,6 +9,10 @@
 
 namespace starspeed::studio {
 
+/// How far from the middle a view may look from, or look at, each way: a scene holds a place up to
+/// 4194304 units off, and the camera's own aim lies a little beyond its eye.
+inline constexpr int farthest_look = 4000000;
+
 struct encounter_look {
     std::string view; ///< behind, cockpit, free, composed_edit, grid, above, side or front
     std::string from = "behind"; ///< where the composed view looks from: behind, cockpit or free

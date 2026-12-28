@@ -2904,6 +2904,8 @@ TEST(StudioLayout, TheCommandsTellAndDrawWhatTheViewsShow) {
     window.panels->open_encounter("layout");
     settle(window);
     const auto& view = window.panels->encounters()->layout();
+    const auto options = answer(on, "encounter.options", json::object());
+    int sized = 0;
     for (int who = 1; who <= 3; ++who) {
         const auto& one = told["ships"][static_cast<std::size_t>(who)];
         const auto& at = was["ships"][static_cast<std::size_t>(who - 1)]["place"];
@@ -2913,7 +2915,20 @@ TEST(StudioLayout, TheCommandsTellAndDrawWhatTheViewsShow) {
         EXPECT_NEAR(one["at"][0].get<double>(), seen.x / view.sight().width, .002);
         EXPECT_NEAR(one["at"][1].get<double>(), seen.y / view.sight().height, .002);
         EXPECT_NEAR(one["distance"].get<double>(), seen.distance, 2);
+        // (As large as the window's own marks have it: a model does not fill its radius.)
+        for (const auto& people : options["species"])
+            for (const auto& kind : people["kinds"])
+                if (people["species"] == one["species"] && kind["kind"] == one["kind"]) {
+                    const auto drawn = studio::layout::see(
+                        view.sight(),
+                        {at[0].get<double>(), at[1].get<double>(), at[2].get<double>()},
+                        kind["size"].get<double>() * .72);
+                    EXPECT_NEAR(one["width"].get<double>(), 2 * drawn.radius / view.sight().width,
+                                .002);
+                    ++sized;
+                }
     }
+    EXPECT_EQ(sized, 3);
     EXPECT_EQ(
         answer(on, "encounter.in_view", {{"name", "layout"}, {"view", "cockpit"}})["ships"].size(),
         3u);
@@ -3431,6 +3446,104 @@ TEST(StudioLayout, TheKeysLeaveTheShipsAloneWhileASunOrWorldIsChosen) {
     window.frame();
     EXPECT_EQ(shown.chosen(), 1);
     EXPECT_EQ(shown.bodies().chosen(), "");
+}
+
+TEST(StudioLayout, NoViewLooksFromFartherThanASceneHolds) {
+    auto on = laid_out("studio_layout_far", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& view = window.panels->encounters()->layout();
+    view.look(look_from::free);
+    settle(window);
+    ImGuiIO& io = ImGui::GetIO();
+    const auto inside = [](const studio::layout::vec3& eye) {
+        const double most = studio::farthest_look + 1.0;
+        return std::abs(eye.x) <= most && std::abs(eye.y) <= most && std::abs(eye.z) <= most;
+    };
+    const auto wheel = [&](int number, float by) {
+        const auto at = held(window, grip::move, 0, number);
+        io.AddMousePosEvent(at.x + 5, at.y + 5);
+        window.frame();
+        for (int i = 0; i < 120; ++i) {
+            io.AddMouseWheelEvent(0, by);
+            window.frame();
+        }
+        settle(window);
+    };
+    wheel(0, -1);
+    EXPECT_GT(view.camera().distance, 1000000);
+    EXPECT_TRUE(inside(view.camera().eye()));
+    wheel(2, -1);
+    EXPECT_GT(studio::layout::length(view.sight().eye), 1000000);
+    EXPECT_TRUE(inside(view.sight().eye));
+    // Turned about there, and from behind too.
+    const auto at = held(window, grip::move, 0);
+    window.drag(ImVec2(at.x + 60, at.y + 60), ImVec2(at.x + 260, at.y + 90), 2);
+    EXPECT_TRUE(inside(view.camera().eye()));
+    view.look(look_from::behind);
+    settle(window);
+    wheel(2, -1);
+    EXPECT_TRUE(inside(view.sight().eye));
+    EXPECT_EQ(view.scene()->trouble(), "");
+}
+
+TEST(StudioLayout, AShipDraggedPastTheLimitIsRefusedAndStays) {
+    auto on = laid_out("studio_layout_past", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    window.panels->encounters()->layout().show(0, box::above);
+    settle(window);
+    const auto was = laid(on);
+    ImGuiIO& io = ImGui::GetIO();
+    auto at = held(window, grip::move, 1);
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    for (int i = 0; i < 60; ++i) {
+        io.AddMouseWheelEvent(0, -1);
+        window.frame();
+    }
+    settle(window);
+    at = held(window, grip::move, 1);
+    window.drag(at, ImVec2(at.x + 80, at.y));
+    EXPECT_EQ(laid(on), was);
+    EXPECT_NE(window.panels->hint().find("1000000"), std::string::npos) << window.panels->hint();
+}
+
+TEST(StudioLayout, ASlowPictureIsDrawnLessOftenWhileSomethingIsDragged) {
+    auto on = laid_out("studio_layout_slow", true);
+    panels_alone window(on, 1600, 900);
+    window.panels->open_encounter("layout");
+    settle(window);
+    auto& view = window.panels->encounters()->layout();
+    ImGuiIO& io = ImGui::GetIO();
+    const auto drawn_in_a_drag = [&](double slow) {
+        view.slow_from(slow);
+        view.fit();
+        settle(window);
+        window.rest();
+        const auto at = held(window, grip::move, 1);
+        io.AddMousePosEvent(at.x, at.y);
+        window.frame();
+        io.AddMouseButtonEvent(0, true);
+        window.frame();
+        const int before = view.scene()->drawn(0);
+        for (int i = 1; i <= 18; ++i) { // (three tenths of a second)
+            io.AddMousePosEvent(at.x + 3.0f * static_cast<float>(i), at.y);
+            window.frame();
+        }
+        const int drawn = view.scene()->drawn(0) - before;
+        io.AddMouseButtonEvent(0, false);
+        settle(window);
+        window.panels->undo();
+        settle(window);
+        return drawn;
+    };
+    EXPECT_GE(drawn_in_a_drag(1e9), 12);
+    const int few = drawn_in_a_drag(0);
+    EXPECT_GE(few, 1);
+    EXPECT_LE(few, 3);
 }
 
 TEST(StudioLayout, TheMarksOfTheComposedViewLieWhereThePictureDrawsTheShip) {
@@ -4479,6 +4592,79 @@ TEST(StudioShipsWindow, ArrowKeysMoveAShipAsOneChangePutBeforeThePointerTakesAno
     EXPECT_EQ(small_fleet(on, "vellid"), kites);
     now = small_fleet(on, "orrow");
     EXPECT_EQ(now[0]["place_as_flown"][0].get<int>(), was[0]["place_as_flown"][0].get<int>() + 100);
+}
+
+TEST(StudioShipsWindow, AFleetIsLookedAtFromYourSeatAndFromAnyAngleAndKeepsWithinTheLimit) {
+    auto on = laid_out("studio_ships_views");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_fleet(window, "orrow/spark");
+    auto& view = shown.layout();
+    const json was = small_fleet(on, "orrow");
+    view.show(0, box::grid);
+    settle(window);
+    EXPECT_TRUE(view.handle(grip::move, 0));
+    view.look_from_seat(0);
+    settle(window);
+    EXPECT_LT(studio::layout::length(view.camera().eye()), 2000);
+    EXPECT_GT(view.camera().forward().y, .99);
+    EXPECT_FALSE(view.handle(grip::move, 0)) << "your own ship is in its own way";
+    const auto ahead = ship_at(window, grip::move, 1);
+    window.drag(ImVec2(ahead.x + 70, ahead.y + 60), ImVec2(ahead.x + 100, ahead.y + 90), 2);
+    EXPECT_LT(view.camera().forward().y, .999);
+
+    // Any angle is flat, and is turned like the others.
+    view.show(0, box::composed);
+    settle(window);
+    ASSERT_EQ(view.shows(0), box::composed);
+    const auto before = ship_at(window, grip::move, 1);
+    window.drag(ImVec2(before.x + 70, before.y + 60), ImVec2(before.x + 170, before.y + 60), 2);
+    const auto after = ship_at(window, grip::move, 1);
+    EXPECT_GT(std::hypot(after.x - before.x, after.y - before.y), 5);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+    window.drag(after, ImVec2(after.x + 30, after.y));
+    EXPECT_NE(small_fleet(on, "orrow")[0]["place"], was[0]["place"]);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+
+    // Past the limit it is refused, and not put at the edge.
+    view.show(0, box::above);
+    settle(window);
+    auto at = ship_at(window, grip::move, 1);
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    for (int i = 0; i < 60; ++i) {
+        io.AddMouseWheelEvent(0, -1);
+        window.frame();
+    }
+    at = ship_at(window, grip::move, 1);
+    window.drag(at, ImVec2(at.x + 80, at.y));
+    EXPECT_EQ(small_fleet(on, "orrow"), was);
+    EXPECT_NE(window.panels->hint().find("at most 1000000"), std::string::npos)
+        << window.panels->hint();
+
+    // A move by the keys is kept by a middle click, by reading again and by closing.
+    view.fit();
+    at = ship_at(window, grip::move, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    const int x = was[0]["place_as_flown"][0].get<int>();
+    const auto now = [&] { return small_fleet(on, "orrow")[0]["place_as_flown"][0].get<int>(); };
+    type_key(window, ImGuiKey_RightArrow);
+    window.drag(ImVec2(at.x + 60, at.y + 60), ImVec2(at.x + 80, at.y + 60), 2);
+    EXPECT_EQ(now(), x + 10);
+    type_key(window, ImGuiKey_RightArrow);
+    window.panels->reload();
+    EXPECT_EQ(now(), x + 20);
+    settle(window);
+    window.panels->save();
+    at = ship_at(window, grip::move, 1);
+    window.click(at.x, at.y);
+    type_key(window, ImGuiKey_RightArrow);
+    window.panels->close_asked();
+    EXPECT_EQ(now(), x + 30);
+    EXPECT_TRUE(window.panels->open()) << "it closed without asking";
 }
 
 /// Changes a file of the pack on disk, as another program would.

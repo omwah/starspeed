@@ -147,7 +147,8 @@ json told(const layout_view& view, const std::vector<layout_item>& items) {
         json one{{"ship", i}};
         if (i > 0)
             one.update({{"species", items[i].species}, {"kind", items[i].kind}});
-        ships.push_back(where(std::move(one), drawn::at_of(items[i]), items[i].size));
+        ships.push_back(
+            where(std::move(one), drawn::at_of(items[i]), items[i].size * drawn::drawn_size));
         in += i > 0 && ships.back()["in_picture"] == true ? 1 : 0;
     }
     for (const auto& one : view.worlds())

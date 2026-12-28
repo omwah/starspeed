@@ -212,6 +212,7 @@ private:
     int pace() const;
     /// A place as the file has it, from one as it is flown.
     std::array<int, 3> written(const std::array<long long, 3>& flown) const;
+    bool in_a_fleet(const std::array<long long, 3>& at) const;
     bool put_fleet(json ships, std::size_t fleet);
     void add_ship(const std::array<int, 3>& at);
     void remove_ships(const std::vector<int>& who);

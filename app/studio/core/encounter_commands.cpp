@@ -673,15 +673,16 @@ core::result<std::array<double, 3>> place_arg(const json& args, const char* key)
     std::array<double, 3> out{};
     bool good = given.is_array() && given.size() == 3;
     for (std::size_t i = 0; good && i < 3; ++i) {
-        good = given[i].is_number() && std::abs(given[i].get<double>()) <= 10000000;
+        good = given[i].is_number() && std::abs(given[i].get<double>()) <= farthest_look;
         if (good)
             out[i] = given[i].get<double>();
     }
     if (!good)
         return refuse("'" + std::string(key) +
-                      "' must be a place [across, ahead, up]: three numbers, each at most 10000000 "
-                      "either way, for example " +
-                      key + "=[-4000,-2000,3000].");
+                      "' must be a place [across, ahead, up]: three numbers, each from -" +
+                      std::to_string(farthest_look) + " to " + std::to_string(farthest_look) +
+                      ", which is as far as a scene of the game reaches, for example " + key +
+                      "=[-4000,-2000,3000].");
     return out;
 }
 

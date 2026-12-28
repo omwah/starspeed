@@ -27,7 +27,7 @@ constexpr float two_wide = 396;       ///< two boxes need a panel this wide
 constexpr double near_by = 100000;    ///< a world this near is shown where only they are laid out
 constexpr double far_off = 1e30;      ///< (no limit)
 constexpr double beyond_yours = 6000; ///< where a ship is placed with none chosen to go by
-constexpr double drawn_size = .72;    ///< how much of its radius a ship's model fills
+constexpr double seat_sees = 10000;   ///< how far ahead a look from the seat turns about
 
 constexpr const char* box_names[] = {"layout.space", "layout.above", "layout.side", "layout.front",
                                      "layout.composed_edit"};
@@ -173,7 +173,7 @@ void layout_view::boxes() {
     const bool beside = room.x >= 2 * px(two_wide) && room.x > left * 1.5f;
     const bool two = beside || (room.x >= px(two_wide) && left >= 2 * px(lowest_box) + gap);
     boxes_shown_ = two ? 2 : 1;
-    if (from_ == from::cockpit && shows_composed(boxes_shown_)) {
+    if (with_composed() && from_ == from::cockpit && shows_composed(boxes_shown_)) {
         hint += " " + tr("layout.seat_hint");
         left = left_of(hint);
     }
@@ -196,6 +196,29 @@ void layout_view::boxes() {
     ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
     ImGui::TextWrapped("%s", hint.c_str());
     ImGui::PopStyleColor();
+}
+
+/// The plane of a flat box. The last kind faces the way the composed view looks; where there is
+/// none, any way it is turned.
+layout::plane layout_view::plane_of(const shown_box& b) const {
+    return b.kind == box::above  ? layout::from_above
+           : b.kind == box::side ? layout::from_side
+           : b.kind == box::front
+               ? layout::from_front
+               : layout::facing(with_composed() ? plane_sight_.forward : b.eye.forward());
+}
+
+void layout_view::look_from_seat(int number) {
+    auto& b = boxes_[static_cast<std::size_t>(number)];
+    if (items_.empty())
+        return;
+    const auto& own = items_.front();
+    const double h = degrees(own.heading), up = degrees(own.pitch);
+    b.eye.yaw = h, b.eye.down = std::clamp(-up, -89.0, 89.0);
+    b.eye.distance = seat_sees;
+    b.eye.target =
+        at_of(own) + b.eye.forward() * (own.size * .5 + seat_sees) + b.eye.up() * (own.size * .2);
+    b.fit = false, b.seat = true;
 }
 
 // ---- how a box sees the world
@@ -225,13 +248,11 @@ void layout_view::fit_box(int number, ImVec2 size) {
         for (const auto& ring : rings_)
             wide = std::max(wide, ring.radius * 1.4);
         b.eye.target = (low + high) * .5;
-        b.eye.distance = std::clamp(wide * 1.05 + 3800, 4000.0, 4e9);
+        b.eye.distance = std::clamp(wide * 1.05 + 3800, 4000.0, 4e6);
+        keep_in_reach(b.eye);
         return;
     }
-    const auto plane = b.kind == box::above   ? layout::from_above
-                       : b.kind == box::side  ? layout::from_side
-                       : b.kind == box::front ? layout::from_front
-                                              : layout::facing(plane_sight_.forward);
+    const auto plane = plane_of(b);
     const vec3 right = plane.right(), up = plane.up();
     for (const auto& ring : rings_)
         for (const vec3& way : {right, up})
@@ -257,7 +278,7 @@ layout_view::pane layout_view::pane_of(int number, ImVec2 at, ImVec2 size) {
     auto& b = boxes_[static_cast<std::size_t>(number)];
     // (Every frame until moved by hand, as the panel finds its size only after a few.)
     if (b.fit && grip_ == grip::none)
-        fit_box(number, size);
+        b.seat = false, fit_box(number, size);
     pane p;
     p.number = number;
     p.kind = b.kind;
@@ -265,10 +286,7 @@ layout_view::pane layout_view::pane_of(int number, ImVec2 at, ImVec2 size) {
     p.end = ImVec2(at.x + size.x, at.y + size.y);
     p.mouse = ImGui::GetIO().MousePos;
     if (p.flat()) {
-        const auto plane = b.kind == box::above   ? layout::from_above
-                           : b.kind == box::side  ? layout::from_side
-                           : b.kind == box::front ? layout::from_front
-                                                  : layout::facing(plane_sight_.forward);
+        const auto plane = plane_of(b);
         p.right = plane.right(), p.up = plane.up();
         p.forward = {p.up.y * p.right.z - p.up.z * p.right.y,
                      p.up.z * p.right.x - p.up.x * p.right.z,
@@ -278,8 +296,16 @@ layout_view::pane layout_view::pane_of(int number, ImVec2 at, ImVec2 size) {
         p.centre = ImVec2(at.x + size.x / 2, at.y + size.y / 2);
         return p;
     }
-    p.right = b.eye.right(), p.up = b.eye.up(), p.forward = b.eye.forward();
-    p.view = {b.eye.eye(), p.right, p.up, p.forward};
+    // (While its picture is held back, the marks go by what that picture was drawn from.)
+    b.eye.target.x = std::clamp<double>(b.eye.target.x, -farthest_look, farthest_look);
+    b.eye.target.y = std::clamp<double>(b.eye.target.y, -farthest_look, farthest_look);
+    b.eye.target.z = std::clamp<double>(b.eye.target.z, -farthest_look, farthest_look);
+    keep_in_reach(b.eye);
+    if (b.drawn_items.empty() || !holds_back(b.took, b.drawn_at))
+        b.drawn_eye = b.eye, b.drawn_items = now_, b.drawn_at = ImGui::GetTime();
+    const auto& eye = b.drawn_eye;
+    p.right = eye.right(), p.up = eye.up(), p.forward = eye.forward();
+    p.view = {eye.eye(), p.right, p.up, p.forward};
     p.view.squash = scene_->squash();
     return p;
 }
@@ -314,7 +340,7 @@ void layout_view::draw_grid(const pane& p, ImDrawList* d, std::vector<ImRect>& t
             }
         }
         std::string text = tr("layout.map_grid", {distance_words(step)});
-        if (p.kind == box::composed)
+        if (p.kind == box::composed && with_composed())
             text += "   " + tr("layout.faces");
         const float wrap = std::max(
             p.end.x - p.at.x - px(16) - (p.has_ball() ? 2 * ball_radius() + px(16) : 0), px(40));
@@ -491,17 +517,19 @@ void layout_view::one_box(int number, ImVec2 size) {
     auto& b = boxes_[static_cast<std::size_t>(number)];
     ImGui::PushID(number);
     const float began = ImGui::GetCursorPosY();
+    const auto name_of = [&](int kind) {
+        return tr(static_cast<box>(kind) == box::composed && !with_composed() ? "layout.any_angle"
+                                                                              : box_names[kind]);
+    };
     float list = 0;
-    for (const char* one : box_names)
-        list = std::max(list, ImGui::CalcTextSize(tr(one).c_str()).x);
+    for (int i = 0; i < static_cast<int>(std::size(box_names)); ++i)
+        list = std::max(list, ImGui::CalcTextSize(name_of(i).c_str()).x);
     ImGui::SetNextItemWidth(list + ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().FramePadding.x +
                             px(4));
-    if (ImGui::BeginCombo("##shows", tr(box_names[static_cast<std::size_t>(b.kind)]).c_str())) {
+    if (ImGui::BeginCombo("##shows", name_of(static_cast<int>(b.kind)).c_str())) {
         for (int i = 0; i < static_cast<int>(std::size(box_names)); ++i) {
             const auto kind = static_cast<box>(i);
-            if (kind == box::composed && !with_composed())
-                continue;
-            if (ImGui::Selectable(tr(box_names[i]).c_str(), b.kind == kind))
+            if (ImGui::Selectable(name_of(i).c_str(), b.kind == kind))
                 show(number, kind);
         }
         ImGui::EndCombo();
@@ -510,6 +538,10 @@ void layout_view::one_box(int number, ImVec2 size) {
         same_line_if_fits(button_width(tr("layout.everything").c_str()));
         if (ImGui::Button(tr("layout.everything").c_str()))
             b.fit = b.everything = true;
+    } else if (b.kind == box::grid) {
+        same_line_if_fits(button_width(tr("layout.seat").c_str()));
+        if (ImGui::Button(tr("layout.seat").c_str()))
+            look_from_seat(number);
     }
     draw_box(number, ImVec2(size.x, size.y - (ImGui::GetCursorPosY() - began)));
     ImGui::PopID();
@@ -532,16 +564,20 @@ void layout_view::draw_box(int number, ImVec2 size) {
     pane p = pane_of(number, corner, size);
     if (!p.flat()) {
         layout_shot shot;
-        for (const auto& one : now_)
+        for (const auto& one : b.drawn_items)
             shot.ships.push_back({one.species, one.kind, one.place, one.heading, one.pitch});
+        shot.ships.front().shown = !b.seat;
         const auto round = [](const vec3& v) {
             return std::array<int, 3>{static_cast<int>(std::lround(v.x)),
                                       static_cast<int>(std::lround(v.y)),
                                       static_cast<int>(std::lround(v.z))};
         };
         shot.eye = round(p.view.eye);
-        shot.aim = round(p.view.eye + p.forward * std::max(1000.0, b.eye.distance));
+        shot.aim = round(p.view.eye + p.forward * std::max(1000.0, b.drawn_eye.distance));
+        const int before = scene_->drawn(number);
         const auto* const picture = scene_->picture(shot, number);
+        if (scene_->drawn(number) != before)
+            b.took = scene_->took();
         SDL_Texture* const texture = put_picture(picture, number);
         if (!picture || !texture) {
             words(d, ImVec2(corner.x + px(10), corner.y + px(10)), colour::amber, scene_->trouble(),
@@ -570,7 +606,8 @@ void layout_view::draw_box(int number, ImVec2 size) {
     // in a flat box. (Their words come after the ships' own.)
     const vec3 own = at_of(now_.front());
     std::vector<std::optional<ImVec2>> ring_at;
-    for (std::size_t i = 0; i < rings_.size(); ++i) {
+    const bool from_seat = !p.flat() && b.seat; // (your own ship is not in the picture then)
+    for (std::size_t i = 0; i < rings_.size() && !from_seat; ++i) {
         const auto& ring = rings_[i];
         constexpr int parts = 72;
         const auto along = [&](double degrees_round) {
@@ -638,6 +675,8 @@ void layout_view::draw_box(int number, ImVec2 size) {
     const double foot = round_step(8000 / 8.0) * .06;
     for (std::size_t i = 0; i < now_.size(); ++i) {
         const int who = static_cast<int>(i);
+        if (from_seat && who == 0)
+            continue;
         const auto& one = now_[i];
         const vec3 at = at_of(one);
         const ImU32 ink = one.wrong ? colour::bad : one.ink;
@@ -656,8 +695,8 @@ void layout_view::draw_box(int number, ImVec2 size) {
         const float r =
             p.flat() ? std::max(px(4), static_cast<float>(one.size / p.per(at)))
                      : std::max(px(9), static_cast<float>(one.size * drawn_size / p.per(at)));
-        const bool hollow =
-            p.kind == box::composed && layout::dot(at - plane_sight_.eye, plane_sight_.forward) < 0;
+        const bool hollow = p.kind == box::composed && with_composed() &&
+                            layout::dot(at - plane_sight_.eye, plane_sight_.forward) < 0;
         if (p.flat()) {
             if (!hollow)
                 d->AddCircleFilled(c, r, faded(ink, .28f), 0);
@@ -779,13 +818,18 @@ void layout_view::take_pointer(pane& p, bool hovered, bool activated, bool let_g
             b.scale = std::clamp(b.scale * nearer, 1e-10, 2.0);
             b.middle = b.middle + (p.under(p.mouse) - b.middle) * (1 - was / b.scale);
         } else {
+            const auto before = b.eye;
             const double was = b.eye.distance;
-            b.eye.distance = std::clamp(was / nearer, 600.0, 4e9);
+            b.seat = false;
+            b.eye.distance = std::clamp(was / nearer, 600.0, 4e6);
             const vec3 at =
                 p.view.eye + p.view.ray(static_cast<double>((p.mouse.x - p.at.x) / p.by),
                                         static_cast<double>((p.mouse.y - p.at.y) / p.by)) *
                                  was;
             b.eye.target = b.eye.target + (at - b.eye.target) * (1 - b.eye.distance / was);
+            // (No farther than a scene holds the eye.)
+            if (!in_reach(b.eye.eye()))
+                b.eye = before;
         }
     }
 
@@ -860,7 +904,8 @@ void layout_view::take_pointer(pane& p, bool hovered, bool activated, bool let_g
                 cancel();
                 out_.kind = layout_edit::what::add;
                 const auto place = [](double v) {
-                    return static_cast<int>(std::clamp(tens(v), -farthest, farthest));
+                    // (Too far is refused, not put at the edge.)
+                    return static_cast<int>(std::clamp(tens(v), -farthest_shown, farthest_shown));
                 };
                 out_.by = {place(to->x), place(to->y), place(to->z)};
                 return;
@@ -876,9 +921,10 @@ void layout_view::take_pointer(pane& p, bool hovered, bool activated, bool let_g
             picked_ = {held_};
     } else if (grip_ == grip::ball && !moved_) {
         if (const auto end = ball_end(p.ball(), p.right, p.up, p.forward, p.mouse)) {
-            if (p.kind == box::composed) {
+            if (p.kind == box::composed && with_composed()) {
                 look_from_end(*end);
             } else {
+                b.seat = false;
                 const auto to = seen_from_end(*end, b.eye.yaw);
                 b.eye.yaw = to.yaw, b.eye.down = to.down;
             }
@@ -921,7 +967,7 @@ void layout_view::drag(pane& p) {
     const auto sideways = static_cast<double>(io.MouseDelta.x),
                downwards = static_cast<double>(io.MouseDelta.y);
     if (grip_ == grip::slide) {
-        b.fit = false;
+        b.fit = b.seat = false;
         if (p.flat())
             b.middle = b.middle - p.right * (sideways / b.scale) + p.up * (downwards / b.scale);
         else
@@ -929,9 +975,10 @@ void layout_view::drag(pane& p) {
                            p.right * (sideways * b.eye.distance / (p.view.focal() * p.by)) +
                            p.up * (downwards * b.eye.distance / (p.view.focal() * p.by));
     } else if (grip_ == grip::turn || grip_ == grip::ball) {
-        if (p.kind == box::composed) {
+        if (p.kind == box::composed && with_composed()) {
             turn_composed(sideways * degrees_a_point, downwards * degrees_a_point);
-        } else if (p.kind == box::grid) {
+        } else if (p.kind == box::grid || p.kind == box::composed) {
+            b.seat = false;
             b.eye.yaw = std::fmod(b.eye.yaw + sideways * degrees_a_point, 360.0);
             b.eye.down = std::clamp(b.eye.down + downwards * degrees_a_point, -89.0, 89.0);
         }
@@ -948,6 +995,8 @@ void layout_view::drag(pane& p) {
             by_ = {0, 0, p.raised(from_screen_.y - p.mouse.y, at)};
         else
             by_ = p.across(from_screen_, p.mouse, at);
+        for (double& one : by_)
+            one = std::clamp(one, -2 * farthest_shown, 2 * farthest_shown);
         b.fit = false;
     } else if (held_ >= 0 && (grip_ == grip::heading || grip_ == grip::pitch)) {
         // The angle whose knob is nearest the pointer; of two as near, the one nearer to what it

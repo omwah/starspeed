@@ -313,6 +313,15 @@ TEST(StudioEncounter, AViewIsAskedOfTheWindowAndRefusedInWholeSentences) {
         refused(on, "render", args);
     }
     refused(on, "render", {{"room", "bridge"}, {"view", "grid"}, {"out", out}});
+    // A place is as far off as a scene holds one, and no farther.
+    run(on, "encounter.in_view", {{"name", "made"}, {"view", "free"}, {"eye", {4000000, 0, 0}}});
+    for (const char* key : {"eye", "aim"})
+        for (const double far : {4000001.0, -4200000.0, 2200000000.0}) {
+            json args{{"name", "made"}, {"view", "free"}, {"eye", {0, -5000, 0}}};
+            args[key] = {0, far, 0};
+            const auto why = refused(on, "encounter.in_view", args);
+            EXPECT_NE(why.find("from -4000000 to 4000000"), std::string::npos) << why;
+        }
 }
 
 TEST(StudioEncounter, ShipsAreMovedTogetherAsOneStep) {

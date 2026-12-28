@@ -21,6 +21,7 @@ using layout::vec3;
 namespace {
 
 constexpr double nudge_wait = .6;   ///< seconds after the last arrow key until the move is made
+constexpr double slow_wait = .15;   ///< a slow picture is drawn only so often (seconds)
 constexpr float beside_least = 560; ///< a panel this wide has room for the composed view as well
 constexpr const char* look_words[] = {"behind", "cockpit", "free"};
 constexpr const char* look_file = "composed_view.json";
@@ -78,6 +79,8 @@ void layout_view::forget() {
     for (auto& one : pictures_)
         one.drawn = -1;
     composed_items_.clear();
+    for (auto& one : boxes_)
+        one.drawn_items.clear();
 }
 
 void layout_view::place_bodies(const games::supply::body_places& places) {
@@ -89,8 +92,6 @@ void layout_view::place_bodies(const games::supply::body_places& places) {
 
 void layout_view::show(int number, box kind) {
     auto& one = boxes_[static_cast<std::size_t>(number)];
-    if (kind == box::composed && !with_composed())
-        kind = box::above;
     if (one.kind == kind)
         return;
     if (pane_ == number)
@@ -174,7 +175,7 @@ std::vector<layout_item> layout_view::dragged() const {
             for (std::size_t k = 0; k < 3; ++k)
                 out[i].place[k] = static_cast<int>(std::clamp(
                     out[i].place[k] + (dragging ? by_[k] : 0.0) + static_cast<double>(nudged_[k]),
-                    -farthest, farthest));
+                    -farthest_shown, farthest_shown));
         if (moved_ && who == held_ && grip_ == grip::heading)
             out[i].heading = angle_;
         if (moved_ && who == held_ && grip_ == grip::pitch)
@@ -250,7 +251,7 @@ layout::sight layout_view::sight_of(const layout_item& own) const {
                zoom_;
     };
     const vec3 from_at = put(eye), way = put(aim) - from_at;
-    out.eye = at + from_at;
+    out.eye = at + from_at * part_in_reach(at, from_at);
     out.look(way * (1 / std::max(layout::length(way), 1.0)));
     return out;
 }
@@ -310,7 +311,7 @@ void layout_view::centre_on(int who) {
         return;
     const vec3 at = at_of(now_[static_cast<std::size_t>(who)]);
     for (auto& one : boxes_) {
-        one.fit = false;
+        one.fit = one.seat = false;
         one.eye.target = at;
         one.middle = at;
     }
@@ -335,6 +336,12 @@ void layout_view::click(int who, bool add) {
         *chosen_ = who;
     }
     last_chosen_ = *chosen_;
+}
+
+/// Whether a picture that took `took` milliseconds and was drawn at `at` is left as it is while
+/// something is dragged.
+bool layout_view::holds_back(double took, double at) const {
+    return grip_ != grip::none && took > slow_ && ImGui::GetTime() - at < slow_wait;
 }
 
 void layout_view::choose_none() {
@@ -427,6 +434,7 @@ void layout_view::begin(const std::vector<layout_item>& items, const std::string
             free_set_ = true;
         }
         free_fit_ = false;
+        keep_in_reach(free_);
         plane_sight_ = sight_of(items_.front());
         sight_ = sight_of(now_.front());
     }

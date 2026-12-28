@@ -18,10 +18,6 @@ using layout::vec3;
 
 namespace {
 
-constexpr double slow = 30;       ///< a picture that takes longer, in milliseconds,
-constexpr double slow_wait = .15; ///< is drawn only so often while something is dragged (seconds)
-constexpr double drawn_size = .72;
-
 constexpr const char* from_names[] = {"layout.behind", "layout.cockpit", "layout.free"};
 
 } // namespace
@@ -129,8 +125,7 @@ void layout_view::composed() {
 
     // The picture, drawn again where what it shows has changed.
     const double now = ImGui::GetTime();
-    const bool wait = grip_ != grip::none && composed_took_ > slow && !composed_items_.empty() &&
-                      now - composed_at_ < slow_wait;
+    const bool wait = !composed_items_.empty() && holds_back(composed_took_, composed_at_);
     if (!wait) {
         composed_items_ = now_;
         composed_sight_ = sight_;
@@ -324,10 +319,12 @@ void layout_view::composed_pointer(bool hovered, bool activated, bool let_go, Im
         if (from_ == from::behind) {
             zoom_ = std::clamp(zoom_ * farther, .3, 200.0);
         } else if (from_ == from::free) {
-            const double was = free_.distance;
-            free_.distance = std::clamp(was * farther, 300.0, 4e6);
+            const auto was = free_;
+            free_.distance = std::clamp(was.distance * farther, 300.0, 4e6);
             const vec3 own = at_of(items_.front());
-            free_.target = own + (free_.target - own) * (free_.distance / was);
+            free_.target = own + (free_.target - own) * (free_.distance / was.distance);
+            if (!in_reach(free_.eye()))
+                free_ = was;
         }
     }
     if (activated) {

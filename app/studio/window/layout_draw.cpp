@@ -20,6 +20,32 @@ vec3 at_of(const layout_body& one) {
     return {one.at[0], one.at[1], one.at[2]};
 }
 
+bool in_reach(const layout::vec3& at) {
+    return std::abs(at.x) <= farthest_look && std::abs(at.y) <= farthest_look &&
+           std::abs(at.z) <= farthest_look;
+}
+
+double part_in_reach(const layout::vec3& at, const layout::vec3& by) {
+    double part = 1;
+    for (const auto& [from, way] :
+         {std::pair{at.x, by.x}, std::pair{at.y, by.y}, std::pair{at.z, by.z}})
+        if (std::abs(from + way) > farthest_look && way != 0)
+            part = std::min(part, std::max(0.0, (std::copysign(farthest_look, way) - from) / way));
+    return part;
+}
+
+void keep_in_reach(layout::orbit& eye) {
+    if (in_reach(eye.eye()))
+        return;
+    if (in_reach(eye.target)) {
+        eye.distance *= part_in_reach(eye.target, eye.forward() * -eye.distance);
+        return;
+    }
+    const auto held = [](double v) { return std::clamp<double>(v, -farthest_look, farthest_look); };
+    const auto at = eye.eye();
+    eye.target = layout::vec3{held(at.x), held(at.y), held(at.z)} + eye.forward() * eye.distance;
+}
+
 double degrees(int angle) {
     return static_cast<std::int16_t>(angle & (turn - 1)) * 360.0 / turn;
 }

@@ -169,6 +169,11 @@ public:
     const content::image* composed_picture();
     /// The editing box `number` alone, without its list, in `size` of the window.
     void draw_box(int number, ImVec2 size);
+    /// Pictures that take longer than this, in milliseconds, are drawn less often while something
+    /// is dragged.
+    void slow_from(double milliseconds) { slow_ = milliseconds; }
+    /// Looks from the player's ship ahead, in the 3D grid of the box `number`.
+    void look_from_seat(int number);
     /// How many editing boxes the last frame had.
     int boxes_shown() const { return boxes_shown_; }
 
@@ -181,6 +186,11 @@ private:
         double scale = 0;        ///< points a unit takes
         bool fit = true;         ///< all is to be shown
         bool everything = false; ///< with the sun and worlds
+        bool seat = false;       ///< seen from the player's ship, until it is looked about
+        // what its picture was last drawn from, when, and how long that took
+        layout::orbit drawn_eye;
+        std::vector<layout_item> drawn_items;
+        double drawn_at = -1, took = 0;
     };
     /// How a box shows the world this frame (layout_boxes.cpp).
     struct pane;
@@ -194,6 +204,7 @@ private:
         int width = 0, height = 0, drawn = -1;
     };
 
+    bool holds_back(double took, double at) const;
     bool with_composed() const { return !player_fixed_; }
     bool can_edit() const { return editable_ && !ships_fixed_; }
     bool can_move(int who) const { return can_edit() && !(player_fixed_ && who == 0); }
@@ -216,6 +227,7 @@ private:
     // layout_boxes.cpp
     void bar();
     void one_box(int number, ImVec2 size);
+    layout::plane plane_of(const shown_box& b) const;
     pane pane_of(int number, ImVec2 at, ImVec2 size);
     void fit_box(int number, ImVec2 size);
     void draw_grid(const pane& p, ImDrawList* d, std::vector<ImRect>& taken);
@@ -276,6 +288,7 @@ private:
     std::vector<layout_item> composed_items_;
     layout::sight composed_sight_;
     double composed_at_ = -1, composed_took_ = 0;
+    double slow_ = 30;
 
     std::set<int> picked_;
     int last_chosen_ = -1, chosen_before_ = -1;
@@ -294,7 +307,7 @@ private:
 };
 
 /// The words of the commands for what a box shows and where the composed view looks from:
-/// grid, above, side, front, composed_edit; behind, cockpit, free.
+/// grid, above, side, front, composed_edit (of a fleet: any angle); behind, cockpit, free.
 std::optional<layout_view::box> box_called(std::string_view word);
 std::optional<layout_view::from> look_called(std::string_view word);
 

@@ -22,7 +22,8 @@ constexpr int turn = 65536;
 /// Ships face the player unless the file says another heading.
 constexpr int usual_heading = 0x8000;
 constexpr std::size_t most_fleets = 4;
-/// How far an arrow key moves a ship, as it is flown.
+/// How far from yours a ship may be placed each way, as it is flown: the game's own limit.
+constexpr long long most_away = 1000000;
 
 /// A ship as the file is to have it: without what it need not say.
 json plain_ship(const json& ship) {
@@ -61,11 +62,19 @@ int ship_view::pace() const {
                : 100;
 }
 
+/// Whether a ship may be placed at `at`, as flown; where not, it is told and nothing is changed.
+bool ship_view::in_a_fleet(const std::array<long long, 3>& at) const {
+    if (std::ranges::all_of(at, [](long long v) { return std::abs(v) <= most_away; }))
+        return true;
+    owner_.tell(tr("ships.too_far", {std::to_string(most_away)}));
+    return false;
+}
+
 std::array<int, 3> ship_view::written(const std::array<long long, 3>& flown) const {
     std::array<int, 3> out{};
     for (std::size_t k = 0; k < 3; ++k)
         out[k] = static_cast<int>(std::lround(
-            static_cast<double>(std::clamp(flown[k], -1000000LL, 1000000LL)) * 100 / pace()));
+            static_cast<double>(std::clamp(flown[k], -most_away, most_away)) * 100 / pace()));
     return out;
 }
 
@@ -122,6 +131,8 @@ bool ship_view::move_ships(const std::vector<int>& who, const std::array<int, 3>
         std::array<long long, 3> to{};
         for (std::size_t k = 0; k < 3; ++k)
             to[k] = ship["place_as_flown"][k].get<long long>() + by[k];
+        if (!in_a_fleet(to))
+            return false;
         ship["place"] = written(to);
     }
     return put_fleet(std::move(ships), fleet_);
@@ -129,7 +140,7 @@ bool ship_view::move_ships(const std::vector<int>& who, const std::array<int, 3>
 
 void ship_view::add_ship(const std::array<int, 3>& at) {
     const auto* const people = people_shown();
-    if (!people)
+    if (!people || !in_a_fleet({at[0], at[1], at[2]}))
         return;
     auto ships = fleet_ships();
     // (The kind chosen beside the button.)
