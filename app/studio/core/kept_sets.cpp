@@ -16,7 +16,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr std::size_t longest_name = 60;
+constexpr std::ptrdiff_t longest_name = 60; ///< in letters
 
 std::unexpected<core::error> refuse(std::string why) {
     return core::fail(core::errc::invalid, std::move(why));
@@ -59,8 +59,11 @@ core::result<kept_set> read_set(const fs::path& path) {
 } // namespace
 
 core::result<void> may_be_called(const std::string& name) {
+    // (A letter of another alphabet is several bytes, of which all but the first begin so.)
+    const auto letters = std::ranges::count_if(
+        name, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; });
     const bool good =
-        !name.empty() && name.size() <= longest_name && name.front() != ' ' && name.back() != ' ' &&
+        !name.empty() && letters <= longest_name && name.front() != ' ' && name.back() != ' ' &&
         std::ranges::none_of(name, [](unsigned char c) { return c < 0x20 || c == 0x7f; });
     // (Words that are no UTF-8 cannot be written down.)
     if (!good || !parse_json(json(name).dump(-1, ' ', false, json::error_handler_t::replace)) ||

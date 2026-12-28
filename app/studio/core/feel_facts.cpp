@@ -79,7 +79,8 @@ const std::vector<more_values>& more() {
 constexpr std::string_view of_the_narrow_world[]{
     "player_struck_radius", "craft_check_radius", "halt_hull",         "halt_damage",
     "player_box_bumps",     "bump_full_speed",    "bump_keep_percent", "bump_rebound",
-    "bump_rest_frames",     "bump_push_other",    "bounce_ticks",      "bump_damage_shift"};
+    "bump_rest_frames",     "bump_push_other",    "bounce_ticks",      "bump_damage_shift",
+    "sight_range"};
 constexpr const char* set_by_the_cockpit = "player_top_speed";
 
 bool is_idle(const named_value& value) {
@@ -133,6 +134,7 @@ public:
     std::vector<fight_trouble> look() {
         engines_trouble();
         shot_trouble();
+        end_trouble();
         craft_trouble();
         bump_trouble();
         fleet_trouble();
@@ -219,6 +221,28 @@ private:
                 strange(std::string(name) + " none", std::string("the shots of ") + whose +
                                                          " do no damage, because " + name +
                                                          " is 0.");
+        if (n_.bolt_radius > n_.player_radius)
+            strange("vast bolts",
+                    "the shots of the turret and of a flown fighter are larger than the player's "
+                    "ship, " +
+                        metres_words(n_.bolt_radius) +
+                        " from their middle to their edge, so they "
+                        "hit nearly all they pass. 4 is a usual "
+                        "bolt_radius.");
+    }
+
+    void end_trouble() {
+        if (n_.damage_per_hull > 10)
+            strange("ships hardly break",
+                    "a ship is gone only after damage of " + std::to_string(n_.damage_per_hull) +
+                        " times its hull, so a fight takes very long. 2 is a usual "
+                        "damage_per_hull.");
+        if (n_.flee_distance > 20000)
+            strange("no getting away",
+                    "a ship that runs from a fight is gone only when it is " +
+                        metres_words(n_.flee_distance) +
+                        " away, so the end of a fight takes long. 4000 to 10000 is a usual "
+                        "flee_distance.");
     }
 
     void craft_trouble() {

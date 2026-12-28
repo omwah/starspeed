@@ -246,6 +246,9 @@ TEST(StudioFeel, AStrangeFightIsMadeAndWarnedOf) {
         {{{"gun_speed", 200}, {"gun_life_ticks", 60}}, "so it can outrun the shots"},
         {{{"cannon_damage", 0}}, "do no damage, because cannon_damage is 0"},
         {{{"blaster_rise", 0}}, "never charged again"},
+        {{{"damage_per_hull", 100}}, "ship is gone only after damage of 100 times its hull"},
+        {{{"flee_distance", 32767}}, "so the end of a fight takes long"},
+        {{{"bolt_radius", 32767}}, "are larger than the player's ship"},
         {{{"unguided_limit", 0}}, "No craft without guidance can be launched"},
         {{{"come_home_distance", 500}}, "A launched craft turns back 41.7 metres from the ship"},
         {{{"wingman_clear", 3000}}, "breaks off before it is near enough to fire"},
@@ -270,6 +273,8 @@ TEST(StudioFeel, ANumberNoFightOfThePackReadsIsToldToDoNothing) {
     auto on = opened("starspeed_studio_feel_idle");
     const json halt = run(on, "fight.set", set_values({{"halt_damage", 70}}));
     EXPECT_TRUE(says(halt, "halt_damage of rules/fight.json does nothing in this pack's fights"));
+    EXPECT_TRUE(says(run(on, "fight.set", set_values({{"sight_range", 0}})),
+                     "sight_range of rules/fight.json does nothing in this pack's fights"));
     const json rest =
         run(on, "data.set", {{"file", numbers}, {"at", "bump_rest_frames"}, {"value", 31}});
     EXPECT_TRUE(says(rest, "The one these fights read is bump_rest_frames of "
@@ -329,6 +334,15 @@ TEST(StudioFeel, ASetIsKeptComparedAndUsedAgain) {
         for (const char* const name : {"", " a", "two\nlines", "\xff"})
             EXPECT_TRUE(has(refused(on, "fight.keep", {{"name", name}}), "1 to 60 letters"));
     }
+}
+
+TEST(StudioFeel, TheNameOfASetIsCountedInLetters) {
+    auto on = opened("starspeed_studio_feel_letters");
+    std::string name;
+    for (int i = 0; i < 60; ++i)
+        name += "\u00e9";
+    run(on, "fight.keep", {{"name", name}});
+    EXPECT_TRUE(has(refused(on, "fight.keep", {{"name", name + "e"}}), "1 to 60"));
 }
 
 TEST(StudioFeel, ASetOfAnotherVersionIsUsedAsFarAsItGoes) {
