@@ -187,6 +187,15 @@ TEST(ports, what_is_wrong_with_a_bodys_ports_is_refused) {
     told(R"(, "ports": [{"id": "a", "at": [0, 0, 0], "tolerance": 3}])",
          "'tolerance' is not known");
     told(R"(, "ports": [{"id": "a", "at": [0, 0, 0], "out": [0, 0, 0]}])", "no direction");
+    told(R"(, "dock": {"at": [0, 0, 0], "out": [0, 0, 0]})", "no direction");
+}
+
+TEST(ports, a_dock_too_may_say_which_way_a_ship_let_go_is_pushed) {
+    const auto got = cockpit_with(R"(, "dock": {"at": [5, 0, -9], "out": [1, 0, 0]})");
+    ASSERT_TRUE(got) << got.error().message;
+    const auto& ports = got->scenery.second.places.begin()->second.ports;
+    ASSERT_EQ(ports.size(), 1u);
+    EXPECT_EQ(ports[0].out, (std::array<int, 3>{1, 0, 0}));
 }
 
 TEST(ports, the_names_are_matched_against_the_bodies) {

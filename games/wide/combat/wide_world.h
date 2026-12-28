@@ -136,7 +136,7 @@ struct dock_spec {
 struct scenery_spec {
     /// The most boxes a body of scenery may have (a ship's model has 64, which its lost parts are
     /// counted by).
-    static constexpr std::size_t most_hull_boxes = 128;
+    static constexpr std::size_t most_hull_boxes = 192;
     vec at;                  ///< where its middle is (fine units)
     std::int32_t radius = 0; ///< its size, and the keep-out sphere's if it is solid (whole units)
     std::uint16_t model = 0; ///< which mesh is drawn for it (the screen's own numbering)

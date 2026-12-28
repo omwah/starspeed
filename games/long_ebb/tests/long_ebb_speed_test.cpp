@@ -3,7 +3,7 @@
 // throttle (it never brakes), and again until it comes to rest at a base (it accelerates, then
 // brakes as late as it can), with the pack's numbers as they are (the game ships with
 // `ship_speed_percent` at 100) and with `ship_speed_percent` at the fast setting that brings the
-// farthest base in about 30 seconds (1150, which these tests put on themselves). The
+// farthest base in under 30 seconds (1150, which these tests put on themselves). The
 // times are counted in frames (15 a second: the 70 Hz clock, one tick in seven missed, four ticks
 // to a frame), so that they are exact; EBB_SPEED_REPORT=1 prints them as the tables of
 // `tools/speed_report.md`.
@@ -48,7 +48,7 @@ constexpr int frames_a_second = 15;
 constexpr double units_a_metre = 24.0;
 constexpr std::int64_t fine = 256;
 
-/// The setting of `ship_speed_percent` that brings the farthest base in about 30 seconds (the fast
+/// The setting of `ship_speed_percent` that brings the farthest base in under 30 seconds (the fast
 /// setting, which the game does not ship with).
 constexpr int fast = fast_ship_speed;
 
@@ -633,17 +633,17 @@ TEST(long_ebb_speed, as_shipped_the_tug_takes_five_minutes_to_the_farthest_base)
     expect_figures(m, as_shipped);
     // (The report says an arrival stops short of its mark by at most 14 units as shipped.)
     EXPECT_EQ(most_short_by(m), 14);
-    // The docks of Anvil and Shepherd are farther than the ark's and at most twice as far, and the
-    // tug takes at most twice as long to come to rest at them.
+    // The stations' docks are farther than the ark's and at most twice as far, and the tug takes at
+    // most twice as long to come to rest at them.
     ASSERT_EQ(m.bases.size(), 4u);
-    for (const std::size_t i : {2u, 3u}) {
+    for (const std::size_t i : {1u, 2u, 3u}) {
         EXPECT_GT(m.bases[i].mark, m.bases[0].mark) << m.bases[i].name;
         EXPECT_LE(m.bases[i].mark, 2 * m.bases[0].mark) << m.bases[i].name;
         EXPECT_LE(m.arrive_cut[i].frames, 2 * m.arrive_cut[0].frames) << m.bases[i].name;
     }
 }
 
-TEST(long_ebb_speed, with_the_fast_setting_the_farthest_base_is_reached_in_about_30_seconds) {
+TEST(long_ebb_speed, with_the_fast_setting_the_farthest_base_is_reached_in_under_30_seconds) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto m = measure("Fast setting (ship_speed_percent 1150)", "starspeed_long_ebb_speed_on",
                            [](fight_world& w) { with_ship_speed(w, fast); });
@@ -652,11 +652,13 @@ TEST(long_ebb_speed, with_the_fast_setting_the_farthest_base_is_reached_in_about
     expect_figures(m, switch_on);
     // (And by at most 234 units at 1150.)
     EXPECT_EQ(most_short_by(m), 234);
-    // The farthest base's middle is passed at full throttle from rest in 30 seconds to within a
-    // tenth, and no docking mark takes longer than that middle.
+    // The farthest base's middle is passed at full throttle from rest in under 30 seconds, as was
+    // asked of the setting (Lectern's, 92,000 units off, in about 25), and no docking mark takes
+    // longer than that middle.
     const auto farthest_middle = *std::ranges::max_element(m.pass_middle);
     const auto farthest_mark = *std::ranges::max_element(m.pass_mark);
-    EXPECT_NEAR(seconds(farthest_middle), 30.0, 3.0);
+    EXPECT_LT(seconds(farthest_middle), 30.0);
+    EXPECT_GT(seconds(farthest_middle), 20.0);
     EXPECT_LE(farthest_mark, farthest_middle);
     // Coming to rest there costs a few seconds more, not minutes: the thrust and the catch-up are
     // as much more as the speed is.

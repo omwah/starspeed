@@ -87,7 +87,7 @@ def the_stations():
         # at its arrival, is near it: from 40,000 to 400,000 units)
         if not 40000 <= longest <= 400000:
             bad.append("is %d units at its longest" % longest)
-        if len(boxes) > 128:
+        if len(boxes) > 192:
             bad.append("%d boxes" % len(boxes))
         # (a box's numbers are the game's: a corner from -32,768 to 32,767, a size to 32,767)
         if any(not -32768 <= v <= 32767 for b in boxes for v in b["from"]) or \

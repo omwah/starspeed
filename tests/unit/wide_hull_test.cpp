@@ -139,12 +139,12 @@ TEST(wide_hull, the_tug_is_stopped_by_a_box_of_the_hull_and_not_by_the_sphere_ro
     EXPECT_LT(nearest, 1000 * 256);
 }
 
-TEST(wide_hull, a_body_of_scenery_may_have_as_many_as_128_boxes_and_the_last_is_as_solid) {
-    // The block is the last of 128 boxes, the others off to one side.
+TEST(wide_hull, a_body_of_scenery_may_have_as_many_as_192_boxes_and_the_last_is_as_solid) {
+    // The block is the last of 192 boxes, the others off to one side.
     std::vector<hit_box> many(wide::scenery_spec::most_hull_boxes - 1,
                               box(700, 700, 700, 10, 10, 10));
     many.push_back(block().front());
-    ASSERT_EQ(many.size(), 128u);
+    ASSERT_EQ(many.size(), 192u);
     sortie s;
     const int ark = s.body(1000, 6000, many);
     ASSERT_GE(ark, 2);
@@ -154,12 +154,12 @@ TEST(wide_hull, a_body_of_scenery_may_have_as_many_as_128_boxes_and_the_last_is_
     EXPECT_LT(s.gap_to(ark), (100 + 60) * 256);
     // A list of more is refused, with the number it may have.
     std::string list = "[";
-    for (int i = 0; i < 129; ++i)
+    for (int i = 0; i < 193; ++i)
         list += std::string(i ? "," : "") + R"({"from": [0, 0, 0], "size": [1, 1, 1]})";
     const auto read = supply::read_hit_box_list(nlohmann::json::parse(list + "]"),
                                                 "content/cockpit.json", "'hull'");
     ASSERT_FALSE(read);
-    EXPECT_NE(read.error().message.find("has more than 128 boxes"), std::string::npos)
+    EXPECT_NE(read.error().message.find("has more than 192 boxes"), std::string::npos)
         << read.error().message;
 }
 

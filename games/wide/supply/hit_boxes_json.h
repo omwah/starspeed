@@ -16,7 +16,7 @@ constexpr std::size_t hit_boxes_most_models = 128;
 constexpr std::size_t hit_boxes_most_boxes = 64;
 constexpr std::size_t hit_boxes_most_species = 64;
 /// The most boxes a body of scenery (a station, a hulk) may have as its `hull`.
-constexpr std::size_t hull_most_boxes = 128;
+constexpr std::size_t hull_most_boxes = 192;
 
 /// Reads the boxes of the models from `text` (the file named `where`):
 ///

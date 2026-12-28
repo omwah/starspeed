@@ -1041,3 +1041,71 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_ark) {
                              {"from the bow", {0, 30000, 0}, {0, 0, 0}, 900}},
                             false);
 }
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_lecterns_rings) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The station's axes: x right, y ahead, z up out of the rings' plane; the gap between the
+    // outer ring and the middle one is 3,600 units wide and its middle 27,100 from the middle.)
+    flights_keep_the_camera("Lectern", 36000,
+                            {{"from the right", {60000, 0, 0}, {0, 0, 0}, 900},
+                             {"at the dome", {0, 0, 40000}, {0, 0, 0}, 900},
+                             {"down through a gap", {27100, 0, 700}, {27100, 0, -9000}, 900},
+                             {"up through a gap", {0, 27100, -700}, {0, 27100, 9000}, 900},
+                             {"to the dock", {45000, -330, -1303}, {33185, -330, -1303}, 900}},
+                            false);
+}
+
+TEST(long_ebb_cinematic, the_dock_view_sees_the_tug_in_lecterns_bay_and_on_its_way_in) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto layout = the_layout();
+    quiet_fight game("starspeed_long_ebb_cinematic_dock_lectern", "Lectern");
+    ASSERT_TRUE(game.begin());
+    auto& world = game.world();
+    const int large = scenery_of(world, 36000);
+    ASSERT_GE(large, 0);
+    const auto station = world.bodies[static_cast<std::size_t>(large)];
+    const auto* const hull = world.scenery_hull(large);
+    ASSERT_NE(hull, nullptr);
+    const auto mark = json_of("content/cockpit.json")
+                          .at("scenery")
+                          .at("second")
+                          .at("places")
+                          .at("lectern")
+                          .at("dock")
+                          .at("at")
+                          .get<std::array<std::int64_t, 3>>();
+    const int index = index_of(layout, "dock");
+    const double half =
+        std::tan(layout.views[static_cast<std::size_t>(index)].fov * 3.14159265358979 / 360.0);
+    // From 5,000 units out, where it goes in sideways, to the mark: at each place the tug is still.
+    for (const std::int64_t out : {5000, 3000, 2000, 1200, 600, 250, 0}) {
+        SCOPED_TRACE(out);
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous = beside(station, {mark[0] + out, mark[1], mark[2]});
+        tug.set_facing(station.facing);
+        tug.drift = {}, tug.spin = {}, tug.speed = 0;
+        ASSERT_TRUE(game.screen().show_cinematic(index));
+        for (int step = 0; step < 6; ++step) {
+            ASSERT_TRUE(game.hold(step < 3 ? 10 : 100));
+            const auto eye = game.screen().cinematic_eye();
+            const auto at = game.screen().drawn_at(0);
+            ASSERT_TRUE(eye && at);
+            EXPECT_TRUE(outside_the_hull(world, 0, *eye)) << step;
+            EXPECT_TRUE(outside_the_hull(world, large, *eye)) << step;
+            EXPECT_FALSE(line_through_boxes(*hull, station.at, station.facing, eye->at, *at))
+                << step << ": a part of the station is between the camera and the tug";
+            const auto rel =
+                wide::unrotate(eye->facing, wide::vec64{std::int64_t{at->x} - eye->at.x,
+                                                        std::int64_t{at->y} - eye->at.y,
+                                                        std::int64_t{at->z} - eye->at.z});
+            EXPECT_TRUE(rel.y > 0 && std::abs(double(rel.x)) < half * double(rel.y) &&
+                        std::abs(double(rel.z)) < half * 9 / 16 * double(rel.y))
+                << step << ": the tug is in the picture";
+        }
+        if (out == 0) {
+            const auto picture = game.walk->picture();
+            shoot(picture, "dock_at_lectern.png");
+            EXPECT_GT(lit_in_the_middle(picture), 60000);
+        }
+    }
+}

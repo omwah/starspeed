@@ -25,18 +25,18 @@ LEVELS = {}
 for _name in ["ark" + loans for loans in ("", "_chart", "_weld", "_chart_weld", "_line", "_chart_line", "_weld_line",
                                           "_chart_weld_line", "_unfurled")]:
     LEVELS[_name] = SHIP
-for _name in ("lectern_station", "tug", "hornet", "maul", "kite", "hammer",
-              "skiff"):
+for _name in ("tug", "hornet", "maul", "kite", "hammer", "skiff"):
     LEVELS[_name] = SHIP
 # (The forge has a small box or a fin wherever one looks, so its coarser forms begin sooner.)
 LEVELS["anvil_station"] = (("mid", 200), ("far", 60))
 for _name in ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater"):
     LEVELS[_name] = WORLD
 
-# Levels that are built, not simplified: the lines of the glass of the Sesh's domes are loose pieces, which the way above
-# would leave out one by one. tools/bodies3d.py writes them, from tools/stations.py: the file's suffix, the pixels, the
+# Levels that are built, not simplified: the lines of the glass of the Sesh's domes and the windows, trees and ribs of the
+# Vellid's rings are loose pieces, which the way above would leave out one by one. tools/bodies3d.py writes them, from tools/stations.py: the file's suffix, the pixels, the
 # station's `detail`.
-BUILT = {"shepherd_station": (("mid", 600, -1), ("far", 180, -2), ("tiny", 90, -3))}
+BUILT = {"lectern_station": (("mid", 600, -1), ("far", 180, -2), ("tiny", 90, -3)),
+         "shepherd_station": (("mid", 600, -1), ("far", 180, -2), ("tiny", 90, -3))}
 
 PIECE, STRAY = 1.5, 0.75
 # How much a border between materials holds its place, beside the surface itself (1: as much; less lets the border

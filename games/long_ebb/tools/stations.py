@@ -7,9 +7,9 @@
     stations.hull(made), stations.dock(made)   # its hit boxes and where the tug docks
     python3 tools/stations.py                  # prints each station's size, triangles, boxes and coverage
 
-    lectern   the Vellid's great lantern: three paper bulbs one on another on a mast, the first with one lit
-              belt, the second with two, the third with three (clause one, two, three), a necklace of twelve
-              archive cells on a hoop round the middle one, four creased vanes at the foot, a lamp on a pole
+    lectern   the Vellid's archive: three rings of white and gold in one plane round a dome of glass with the
+              library in it, joined by eight corridors; docks let into the outer ring's wall
+              (tools/lectern_station.py has the shape)
     anvil     the Orrow's forge: an orbital factory on one long iron foundation in the shape of a smith's anvil,
               its deck crowded with works, round-cornered radiators in its sides and among the works, and bays
               let into both sides (tools/anvil_station.py has the shape)
@@ -38,6 +38,7 @@ import numpy as np
 import anvil_station
 import ark as A
 import ark_mk2 as M
+import lectern_station
 
 # The stations as bodies of the fight's space: `model` is its mesh's name in the set `bodies`, `body_radius` the
 # model's unit in the fight's units (so its size; the ark's is 17,000 and she is 31,050 long), `body_mass` its
@@ -45,7 +46,7 @@ import ark_mk2 as M
 # arrives than hers (38,021), which gives the tug at its arrival the pull she gives, 0.0020 fine units a frame
 # a frame (tools/stations.md). (Anvil's is nearer, so that its dock is under twice as far as the ark's.)
 BODIES = {
-    "lectern": {"model": "lectern_station", "body_radius": 33500, "body_mass": 39080000},
+    "lectern": {"model": "lectern_station", "body_radius": 36000, "body_mass": 33080000},
     "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 26500000},
     "shepherd": {"model": "shepherd_station", "body_radius": 30000, "body_mass": 27580000},
 }
@@ -55,8 +56,8 @@ BODIES = {
 # how far it is turned about that axis (65536 to a turn: its spine, which faces the ship at 0, goes to the ship's
 # right), `docked` what the console says on docking. Chosen with pictures of the arrival (tools/stations.md).
 PLACING = {
-    "lectern": {"place": [-148657, 15566, -82887], "axis": [-480, -572, 665], "turned": 16657,
-                "docked": "Docked at the great lantern."},
+    "lectern": {"place": [-109141, 28014, -95463], "axis": [-162, 706, 690], "turned": 17360,
+                "docked": "Docked at the archive."},
     "anvil": {"place": [127085, 19833, -52828], "axis": [-201, 932, 301], "turned": 20000,
               "docked": "Docked at the forge."},
     "shepherd": {"place": [53726, -20097, -107904], "axis": [338, 513, -789], "turned": 3987,
@@ -66,34 +67,18 @@ NAMES = tuple(BODIES)
 # A hit box's numbers are whole numbers of this many units of the fight: the game's boxes hold numbers to 32,767
 # and a station was up to 240,000 units long (112,690 now).
 HULL_UNIT = 16
-# The tug bay of a station's cradle, in the fight's units: how deep it goes in from the cradle's outer face, how
-# wide it is along the spine, how high, and how thick the cradle is under it, over it, behind it and at each end.
+# The tug bay in the foot of Shepherd's station, in the fight's units: how deep it goes in from the block's lower face, how
+# wide it is and how high (its size along the way the tug's up points).
 # The tug is 1,040 long, 430 wide and 373 high and lies in it nose inward.
-BAY = {"deep": 2000, "wide": 912, "high": 800, "floor": 400, "roof": 400, "back": 2000, "end": 1152}
-# The boom that carries the cradle (half its thickness) and the two arms at the bay's mouth (how far each reaches
-# outward and downward, and half its thickness), in the fight's units.
-BOOM = 640
-ARM = {"out": 5600, "down": 2400, "half": 160}
+BAY = {"deep": 2000, "wide": 912, "high": 800}
 
 # A material: (kind, ramp, place on the ramp). `lit` is lit by the sun; `lamp` shines by itself and the game lays
 # a soft glow about it; `fire` shines by itself with no glow about it (a wide face of fire, whose glow would hide
 # the station); `night` is lit by the sun and shines by itself where it is turned from it (paper or cloth with a
 # lamp inside), its fourth number the place on the ramp `glow`.
 DOCK_LAMP = ("lamp", "glow", 0.95)
-# What each station's cradle is made of, and the dark of its bay (of its own place's colours).
-DOCKS = {"lectern": (("lit", "dust", 0.46), ("lit", "dust", 0.1)),
-         "shepherd": (("lit", "grey", 0.6), ("lit", "grey", 0.1))}
-
-PAPER = ("night", "vellid", 0.95, 0.9)
-PAPER_SHADE = ("night", "vellid", 0.82, 0.8)
-CELL = ("night", "vellid", 0.88, 0.84)
-CAP = ("lit", "dust", 0.38)
-POLE = ("lit", "dust", 0.26)
-HOOP = ("lit", "dust", 0.55)
-VANE = ("lit", "vellid", 0.66)
-VANE_SHADE = ("lit", "dust", 0.72)
-BELT = ("lamp", "glow", 0.9)
-CELL_LAMP = ("lamp", "glow", 0.78)
+# What the block of Shepherd's dock is made of, and the dark of its bay.
+FOOT = (("lit", "grey", 0.6), ("lit", "grey", 0.1))
 
 METAL_PALE = ("lit", "grey", 0.8)
 METAL = ("lit", "grey", 0.68)
@@ -137,9 +122,8 @@ class Station(A.Parts):
         self.vents = []          # (place, way): where smoke leaves it, in the model's axes
         self.bay = None          # the tug bay: ((x0, x1), (y0, y1), (z0, z1)) in the body's frame, the fight's units
         self.nose = (-1, 0, 0)   # the way the tug's nose points as it lies in the bay, in the body's frame
+        self.out = None          # the way the tug is pushed when it is let go, if not from the middle through the mark
         self.berth = None        # where the tug docks, if not in the middle of the bay: the mark and how it lies
-        self.arms = 0            # the arms at the bay's mouth, the last of its boxes
-        self.dock = DOCKS.get(name)  # what its cradle is made of, and the dark of the bay
 
     # -- hit boxes ---------------------------------------------------------------------------------
     def hbox(self, along, out, angle, half_round, half_along, half_out):
@@ -276,83 +260,11 @@ class Station(A.Parts):
         self.berth = mark, [0, 0, 0]
         return (mark[1] + door["ahead"]) / k, (mark[2] + door["up"]) / k
 
-    def cradle(self, along, out, spine):
-        """The tug dock: a boom from the spine (`spine` is its radius there) straight out to the station's
-        right, and at its end a cradle whose back wall is `out` from the spine, with the tug bay in it,
-        open outward; two arms and four lamps at the bay's mouth, two lamps on its back wall and a beacon
-        over it. All of it is square to the station and on whole hit box units, so the bay's walls are
-        the boxes' faces."""
-        h = HULL_UNIT
-        k = self.unit
-        x0 = h * int(round(out * k / h))
-        x1 = x0 + BAY["back"] + BAY["deep"]
-        y0 = h * int(round((along * k - BAY["wide"] / 2 - BAY["end"]) / h))
-        y1 = y0 + 2 * BAY["end"] + BAY["wide"]
-        z0 = -(BAY["floor"] + BAY["high"] + BAY["roof"]) // 2
-        z1 = z0 + BAY["floor"] + BAY["high"] + BAY["roof"]
-        bx, by, bz = (x1 - BAY["deep"], x1), (y0 + BAY["end"], y0 + BAY["end"] + BAY["wide"]), (z0 + BAY["floor"], z0 + BAY["floor"] + BAY["high"])
-        self.bay = (bx, by, bz)
-
-        def face(lo, hi, way, mat):
-            """A flat face between two corners of the body's frame that share one number, facing `way`."""
-            flat = [n for n in range(3) if lo[n] == hi[n]][0]
-            a, b = [n for n in range(3) if n != flat]
-            c = []
-            for pa, pb in ((lo[a], lo[b]), (hi[a], lo[b]), (hi[a], hi[b]), (lo[a], hi[b])):
-                q = [0, 0, 0]
-                q[flat], q[a], q[b] = lo[flat], pa, pb
-                c.append(self.body(*q))
-            self.quad(c[0], c[1], c[2], c[3], np.array([-way[0], way[2], way[1]], dtype=np.float64), mat)
-
-        # the cradle's outside, its outer face round the mouth, and the bay's five walls
-        face((x0, y0, z0), (x0, y1, z1), (-1, 0, 0), self.dock[0])
-        face((x0, y0, z0), (x1, y0, z1), (0, -1, 0), self.dock[0])
-        face((x0, y1, z0), (x1, y1, z1), (0, 1, 0), self.dock[0])
-        face((x0, y0, z0), (x1, y1, z0), (0, 0, -1), self.dock[0])
-        face((x0, y0, z1), (x1, y1, z1), (0, 0, 1), self.dock[0])
-        for lo, hi in (((x1, y0, z0), (x1, by[0], z1)), ((x1, by[1], z0), (x1, y1, z1)),
-                       ((x1, by[0], z0), (x1, by[1], bz[0])), ((x1, by[0], bz[1]), (x1, by[1], z1))):
-            face(lo, hi, (1, 0, 0), self.dock[0])
-        face((bx[0], by[0], bz[0]), (bx[1], by[1], bz[0]), (0, 0, 1), self.dock[0])
-        face((bx[0], by[0], bz[1]), (bx[1], by[1], bz[1]), (0, 0, -1), self.dock[1])
-        face((bx[0], by[0], bz[0]), (bx[1], by[0], bz[1]), (0, 1, 0), self.dock[1])
-        face((bx[0], by[1], bz[0]), (bx[1], by[1], bz[1]), (0, -1, 0), self.dock[1])
-        face((bx[0], by[0], bz[0]), (bx[0], by[1], bz[1]), (1, 0, 0), self.dock[1])
-        self.slabs += [((x0, y0, z0), (x1 - x0, y1 - y0, bz[0] - z0)),                        # its floor
-                       ((x0, y0, bz[1]), (x1 - x0, y1 - y0, z1 - bz[1])),                     # its roof
-                       ((x0, y0, bz[0]), (bx[0] - x0, y1 - y0, bz[1] - bz[0])),               # the bay's back wall
-                       ((bx[0], y0, bz[0]), (x1 - bx[0], by[0] - y0, bz[1] - bz[0])),         # its two ends
-                       ((bx[0], by[1], bz[0]), (x1 - bx[0], y1 - by[1], bz[1] - bz[0]))]
-        # the boom
-        s0 = h * int(spine * k / h)
-        ym = h * int(round((y0 + y1) / 2 / h))
-        A.bar(self, self.body(s0, ym, 0), self.body(x0, ym, 0), BOOM / k, 4, self.dock[0])
-        self.slabs.append(((s0, ym - BOOM, -BOOM), (x0 - s0, 2 * BOOM, 2 * BOOM)))
-        # the lamps: the mouth's four corners, the back wall's two, the beacon over the mouth
-        along_y, up, outward = self.body(0, 1, 0) * k, self.body(0, 0, 1) * k, np.array([-1.0, 0.0, 0.0])
-        for y in by:
-            for z in bz:
-                self.lamp(self.body(x1 + 8, y, z), along_y * 110 / k, up * 110 / k, outward, DOCK_LAMP)
-            inward = 140 if y == by[0] else -140
-            self.lamp(self.body(bx[0] + 8, y + inward, (bz[0] + bz[1]) / 2), along_y * 80 / k, up * 80 / k, outward, DOCK_LAMP)
-        self.lamp(self.body(x1 + 8, (y0 + y1) / 2, z1 - 160), along_y * 640 / k, up * 120 / k, outward, DOCK_LAMP)
-        # the arms: from the outer face's lower corners outward and down, a lamp at each one's root and tip
-        self.arms = 2
-        for y in (y0 + ARM["half"], y1 - ARM["half"]):
-            p, q = (x1 - 160, z0 + 240), (x1 + ARM["out"], z0 - ARM["down"])
-            A.bar(self, self.body(p[0], y, p[1]), self.body(q[0], y, q[1]), ARM["half"] / k, 3, self.dock[0], ends=True)
-            long = float(np.hypot(q[0] - p[0], q[1] - p[1]))
-            # (a rolled box's own right is (cos roll, -sin roll) in (x, z): it is laid along the arm)
-            self.boxes.append((((p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2), (long / 2, ARM["half"], ARM["half"]),
-                               float(np.degrees(np.arctan2(p[1] - q[1], q[0] - p[0])))))
-            for x, z in ((q[0] + 8, q[1]), (x1 + 8, z0 + 240)):
-                self.lamp(self.body(x, y, z), along_y * 200 / k, up * 200 / k, outward, DOCK_LAMP)
-
     def foot(self, high, low):
         """The tug dock at the stalk's foot, on the line the station turns about, so that a turning station carries
         its mark nowhere: a square block from `high` to `low` with the tug bay in its lower face, open
         downward (the tug lies in it nose up, its own up towards the body's -y); lamps at the mouth's corners, two
-        on the back wall, a beacon on the side the tug's up is on. On whole hit box units, as the cradle is."""
+        on the back wall, a beacon on the side the tug's up is on. On whole hit box units."""
         h, k = HULL_UNIT, self.unit
         z0, z1 = h * int(round(low * k / h)), h * int(round(high * k / h))
         wide, deep = 1408, 1360
@@ -372,7 +284,7 @@ class Station(A.Parts):
                 c.append(self.body(*q))
             self.quad(c[0], c[1], c[2], c[3], np.array([-way[0], way[2], way[1]], dtype=np.float64), mat)
 
-        out, dark = self.dock
+        out, dark = FOOT
         for n, half in ((0, wide), (1, deep)):
             for way in (-1, 1):
                 lo, hi, to = [-wide, -deep, z0], [wide, deep, z1], [0, 0, 0]
@@ -403,82 +315,6 @@ class Station(A.Parts):
                 at[n], to[n] = way * (half + 8), way
                 to = self.body(*to) * k
                 self.lamp(self.body(*at), np.cross((0.0, 1.0, 0.0), to) * 480 / k, np.array([0.0, 120 / k, 0.0]), to, DOCK_LAMP)
-
-
-# -------------------------------------------------------------------------------------------------
-# The Vellid's great lantern
-# -------------------------------------------------------------------------------------------------
-def lectern(s):
-    fine = s.fine
-    sides = 24 if fine else 12
-    mast = 0.012
-    s.lathe([(-0.96, 0.0), (-0.96, mast), (0.9, mast), (0.9, 0.0)], 6, [POLE, POLE, POLE])
-    s.hbox(-0.03, 0.0, np.pi / 2, mast, 0.93, mast)
-    # three bulbs of paper, one on another, ribbed and capped; the first has one lit belt, the second two,
-    # the third three
-    for count, (middle, radius, half) in enumerate(((-0.44, 0.22, 0.19), (0.08, 0.26, 0.2), (0.52, 0.19, 0.17)), start=1):
-        paper = lambda j: PAPER if j % 2 else PAPER_SHADE
-        belts = [middle + half * 0.3 * (n - (count - 1) / 2) for n in range(count)]
-        thin = half * 0.045
-
-        def bulge(a):
-            """The bulb's radius at `a`: a ball flattened at its two ends."""
-            t = (a - middle) / half
-            return radius * (0.34 + 0.66 * np.sqrt(max(0.0, 1.0 - t * t)) ** 0.9)
-
-        cuts = [middle - half * 0.92, middle - half * 0.72, middle - half * 0.42] + \
-            [a + k * thin for a in belts for k in (-1, 1)] + [middle + half * 0.42, middle + half * 0.72, middle + half * 0.92]
-        cuts = sorted(cuts)
-        profile = [(middle - half, mast), (middle - half, radius * 0.3), (cuts[0], radius * 0.36)]
-        mats = [CAP, CAP]
-        for a in cuts:
-            if a > cuts[0]:
-                lit = any(abs((a + profile[-1][0]) / 2 - b) < thin * 0.6 for b in belts)
-                mats.append(BELT if lit else paper)
-            profile.append((a, bulge(a)))
-        profile[2] = (cuts[0], bulge(cuts[0]))
-        del profile[3]
-        profile += [(middle + half, radius * 0.3), (middle + half, mast)]
-        mats += [CAP, CAP]
-        s.lathe(profile, sides, mats)
-        for b in belts:
-            s.lamps.append((place(b), bulge(b), BELT[2]))
-        for lo, hi in ((-1.0, -0.5), (-0.5, 0.5), (0.5, 1.0)):
-            widest = max(bulge(middle + half * t) for t in np.linspace(lo, hi, 9))
-            s.squares(middle + half * lo, middle + half * hi, widest * 0.9)
-    # the necklace round the middle bulb: twelve archive cells, small lanterns, on a hoop held by four spokes
-    ring_at, ring_r, cells = 0.08, 0.54, 12
-    s.ring(ring_at, ring_r, 0.012, cells, lambda i: HOOP)
-    for n in range(4):
-        s.spoke(ring_at, np.radians(45.0 + 90.0 * n), 0.25, ring_r - 0.006, 0.007, 3, POLE)
-    for n in range(cells):
-        angle = 2 * np.pi * n / cells
-        s.lathe([(ring_at - 0.07, 0.0), (ring_at - 0.058, 0.03), (ring_at - 0.008, 0.05), (ring_at + 0.008, 0.05), (ring_at + 0.058, 0.03),
-                 (ring_at + 0.07, 0.0)], 8 if fine else 5, [CAP, CELL, CELL_LAMP, CELL, CAP], about=(ring_r, angle), turn=angle)
-        s.lamps.append((place(ring_at, ring_r, angle), 0.05, CELL_LAMP[2]))
-        s.hbox(ring_at, ring_r, angle, 0.046, 0.066, 0.046)
-    # the lamp on its pole at the top
-    s.lathe([(0.9, 0.0), (0.91, 0.03), (0.935, 0.04), (0.96, 0.02), (0.96, 0.0)], 8 if fine else 6, [CAP, BELT, BELT, CAP])
-    s.lamps.append((place(0.935), 0.06, BELT[2]))
-    s.hbox(0.93, 0.0, np.pi / 2, 0.034, 0.03, 0.034)
-    # the foot: a cap, and four creased vanes of paper
-    s.lathe([(-0.96, 0.0), (-0.96, 0.07), (-0.9, 0.07), (-0.88, mast)], 8, [CAP, CAP, CAP])
-    s.hbox(-0.925, 0.0, np.pi / 2, 0.06, 0.035, 0.06)
-    for n in range(4):
-        angle = np.radians(45.0 + 90.0 * n)
-        side = np.array([-np.sin(angle), np.cos(angle), 0.0])
-        root_lo, root_hi = place(-0.92, 0.03, angle), place(-0.7, 0.03, angle)
-        tip_lo, tip_hi, crease = place(-0.93, 0.32, angle), place(-0.8, 0.29, angle), place(-0.85, 0.18, angle) + side * 0.03
-        for a, b, c, mat in ((root_lo, tip_lo, crease, VANE), (tip_lo, tip_hi, crease, VANE_SHADE), (tip_hi, root_hi, crease, VANE),
-                             (root_hi, root_lo, crease, VANE_SHADE)):
-            normal = np.cross(b - a, c - a)
-            # (its two sides are a little apart, so that neither shows through the other)
-            back = -0.002 * normal / np.sqrt((normal * normal).sum())
-            s.tri(a, b, c, normal, mat)
-            s.tri(a + back, b + back, c + back, -normal, VANE_SHADE if mat is VANE else VANE)
-        s.hbox(-0.815, 0.175, angle, 0.032, 0.115, 0.145)
-    # the tug dock, on a boom to the station's right between the first bulb and the second
-    s.cradle(-0.185, 0.33, mast)
 
 
 # -------------------------------------------------------------------------------------------------
@@ -996,7 +832,7 @@ def shepherd(s, form=None):
     s.foot(-0.8, -0.9)
 
 
-MAKERS = {"lectern": lectern, "anvil": anvil_station.anvil, "shepherd": shepherd}
+MAKERS = {"lectern": lambda s: lectern_station.lectern(s, lattice, panes), "anvil": anvil_station.anvil, "shepherd": shepherd}
 
 
 def build(name, detail=1, form=None):
@@ -1069,7 +905,8 @@ def dock(made):
     """Where the tug docks, in the body's frame and the fight's units, with the ark's terms: the mark
     its middle comes to in the bay, how it lies there (a quarter turn to the left of the station's own attitude:
     its nose inward, towards the spine, its up the station's; in a bay at a stalk's foot, nose up, its own up
-    towards the body's -y), and the terms of having docked. Or as the station's `berth` has it."""
+    towards the body's -y), and the terms of having docked. Or as the station's `berth` has it. `out`: the way it is
+    pushed when it is let go, where the station gives one (else from the station's middle through the mark)."""
     (x0, x1), (y0, y1), (z0, z1) = made.bay
     tug = A.TUG
     if made.nose == (0, 0, 1):
@@ -1077,7 +914,7 @@ def dock(made):
         return {"at": at, "turn": [0, 16384, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
     at = [(x0 + x1 + tug["ahead"] - tug["behind"]) // 2, (y0 + y1) // 2, (z0 + z1 + tug["down"] - tug["up"]) // 2]
     at, turn = made.berth or (at, [-16384, 0, 0])
-    return {"at": at, "turn": turn, "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
+    return {"at": at, "turn": turn, **({"out": made.out} if made.out else {}), "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15}
 
 
 def lamps(made):
@@ -1133,10 +970,7 @@ def way_in_is_clear(made, boxes):
         for y in np.linspace(y0 - grow, y1 + grow, 7):
             for z in np.linspace(z0 - grow, z1 + grow, 7):
                 points.append((x / h, y / h, z / h))
-    hit = inside(boxes, points)
-    # (the two arms stand at the mouth's sides, under it: they are the dock's own)
-    arms = inside(boxes[len(made.boxes) - made.arms:len(made.boxes)], points)
-    return not (hit & ~arms).any()
+    return not inside(boxes, points).any()
 
 
 def record(lights):

@@ -88,7 +88,7 @@ SHOWN += [("ark_unfurled", "ark_unfurled.glb", SHOWN_SCALE,
 # which a distant view's depth cannot tell apart).
 with open(os.path.join(HERE, "lamp_glow.json"), encoding="utf-8") as f:
     LAMP_GLOW = json.load(f)
-DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004, "anvil_station": 0.004}
+DECAL_GAP = {"ark": 0.004, "ark_unfurled": 0.004, "anvil_station": 0.004, "lectern_station": 0.004}
 
 # The meshes whose surface closes on itself everywhere (a mesh's `closed`: its faces turned away are not drawn).
 # tools/check_models.py checks each.
@@ -174,6 +174,8 @@ def files():
         shown.append({"name": name, "file": file, "scale": scale, "radius": radius})
         if name in DECAL_GAP:
             shown[-1]["decal_gap"] = DECAL_GAP[name]
+        if name == "lectern_station":
+            shown[-1]["smooth"] = True   # (as in the set of bodies: its rings are round)
     out["models/ships.json"] = {"meshes": marked([mesh(*entry) for entry in PLAYER_SIDE] + shown),
                                 "lamp_glow": LAMP_GLOW}
     for fleet, models in FLEETS.items():

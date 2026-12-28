@@ -53,9 +53,9 @@ A ship that a ram has set spinning stops its own spin by steering against it, as
 
 The main menu has an Extras page (`menus.json`) with a ship viewer and practice combat. The viewer (`content/viewer.json`)
 turns each of the game's ten ship models, the ark and the three stations in turn (fourteen in all), the tug, the ark
-*Patient Hand*, the great lantern of Lectern, the forge of Anvil, the domes of Shepherd, the Hornet, the Gnat, the
+*Patient Hand*, the archive of Lectern, the forge of Anvil, the domes of Shepherd, the Hornet, the Gnat, the
 Maul, the hail buoy, the heavy bolt, the Vellid kite, the Orrow hammer and spark and the Sesh skiff, each with its name
-and a line about it (the ark is thirty tugs long and the stations 44 to 87; the viewer brings every model as near as it is large). Holding the left
+and a line about it (the ark is thirty tugs long and the stations 54 to 108; the viewer brings every model as near as it is large). Holding the left
 mouse button and dragging turns the model by hand (across the page is half a turn of yaw, up and down tips it so that the end nearest you lifts, from any heading); the
 model's own turn waits while the button is down and goes on from the angle it was left at when the button is let go, and
 the next model starts square. The mouse's wheel zooms it, from half to three times its usual size. Practice combat offers
@@ -133,7 +133,7 @@ All five are [timelines of starspeed-studio](../../docs/modding/experimental/stu
 `scripts/studio/<name>.lua`; `scripts/scenes.lua` only plays them. `tools/scene_timelines.py` makes them by the studio's
 commands, and `starspeed-studio games/long_ebb window scene=<name>` opens one to change its cameras and ships by hand.
 `first_sight` and `leaving_the_shoal` play differently for what they are given: type it in the field above the picture
-(`{"replaced": true}`, `{"outcome": "cast_off"}`). The tool does not write over what was changed in the window: it
+(`{"replaced": true, "view": "middle"}`, `{"outcome": "cast_off"}`). The tool does not write over what was changed in the window: it
 lists the differences and leaves that scene, unless it is run with `--replace`.
 
 **The ark changes as each loan is brought home** (docked at her with it aboard), in any order: the tide chart puts a dome on

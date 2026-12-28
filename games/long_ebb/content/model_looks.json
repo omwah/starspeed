@@ -54,7 +54,10 @@
   "ark": {
     "all": {"texture": "large_plate", "size": 0.12, "strength": 80}},
   "lectern_station": {
-    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+    "all": {"texture": null},
+    "e6_10_13_109_111": {"texture": "large_plate", "size": 0.045, "strength": 40, "shine": 45},
+    "e35_41_44_85_88": {"shine": 85},
+    "e201": {"glass": 14, "shine": 80}},
   "anvil_station": {
     "all": {"texture": null},
     "e2_3_4_5_6": {"texture": "forge_iron"},

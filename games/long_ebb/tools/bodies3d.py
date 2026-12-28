@@ -76,6 +76,8 @@ FORGE_LIMIT = 16000
 # The Sesh's station has twelve domes, each with a thousand panes of glass and a country in it, which are drawn only near by
 # (detail_levels.py's BUILT: a quarter of them where the tug arrives, and fewer from farther off).
 DOMES_LIMIT = 120000
+# The Vellid's station is three rings with a window for each window, and gardens on them; near by only, as the Sesh's.
+RINGS_LIMIT = 200000
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -85,7 +87,7 @@ MOST_COLOURS = 64
 RAMPS = {
     "harbour": ("steel", "paint", "grey", "glow", "dust", "sesh"),
     "margin": ("vellid", "dust", "glow"),
-    "lectern": ("vellid", "dust", "glow"),
+    "lectern": ("vellid", "dust", "glow", "grey", "paint", "go", "ice"),
     "anvil": ("grey", "orrow", "glow", "paint"),
     "slag": ("orrow", "grey", "glow", "ice"),
     "shepherd": ("ice", "sesh", "signal", "glow", "paint", "grey"),
@@ -842,6 +844,8 @@ def limit_of(model):
         return FORGE_LIMIT
     if model == "shepherd_station":
         return DOMES_LIMIT
+    if model == "lectern_station":
+        return RINGS_LIMIT
     return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
@@ -929,6 +933,8 @@ def glb(name, mesh):
 DECAL_GAP = {name: 0.004 for name in ARKS}
 # (and the forge's windows, fins and painted lines, 0.6 to 4 thousandths)
 DECAL_GAP["anvil_station"] = 0.004
+# (and the windows, bands and lines on the Vellid's rings, 0.4 to 3 thousandths)
+DECAL_GAP["lectern_station"] = 0.004
 
 
 def closed(name):
@@ -938,9 +944,9 @@ def closed(name):
     return name not in ARKS and name != "lowwater" and not name.endswith("_station") and name != "harbour_world"
 
 
-# The worlds that are meshes of their own colours: the light moves evenly over them, with no bands (a mesh's `smooth`; a
-# ball is always lit so).
-SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# The worlds that are meshes of their own colours, and the round white rings of the Vellid's station: the light moves
+# evenly over them, with no bands (a mesh's `smooth`; a ball is always lit so).
+SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater", "lectern_station")
 
 # Harbour's world and the suns, painted as balls from a picture beside their model (<name>_ball.png).
 BALLS = ("harbour_world",) + tuple(place + "_sun" for place in PLACES)
