@@ -9,6 +9,7 @@
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/held_game.h"
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/made_files.h"
@@ -227,6 +228,14 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
             return refuse("the studio makes no trading page");
         if (!only_items_differ(*change.before, *change.after))
             return refuse("the studio changes only what the trading page has for each item");
+        return {};
+    }
+    if (path == engine_room_file) {
+        if (!change.before)
+            return refuse("the studio makes no engine room");
+        if (!only_hold_slots_differ(*change.before, *change.after))
+            return refuse("the studio changes only what the engine room has for the items in the "
+                          "hold");
         return {};
     }
     if (const auto fault = change.before

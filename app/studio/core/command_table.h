@@ -77,6 +77,9 @@ void add_part_commands(std::vector<command>& all);
 /// Adds the commands that add, rename and remove parts (part_list_commands.cpp).
 void add_part_list_commands(std::vector<command>& all);
 
+/// Adds the commands of everything a game trades in (item_commands.cpp).
+void add_item_commands(std::vector<command>& all);
+
 /// Adds the commands of the ships of other peoples and of their fleets (fleet_commands.cpp).
 void add_fleet_commands(std::vector<command>& all);
 

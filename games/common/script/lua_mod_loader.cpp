@@ -1324,6 +1324,19 @@ void lua_mod_loader::give_game(lua_mod& mod) const {
         }
     }
     lua_rawset(l, -3); // species_list
+    lua_pushliteral(l, "items");
+    lua_newtable(l);
+    if (sources_.data && sources_.data->items) {
+        lua_Integer number = 0;
+        for (const auto& item : sources_.data->items->items()) {
+            lua_newtable(l);
+            set(l, "number", number);
+            set(l, "id", std::string_view(item.id));
+            set(l, "name", std::string_view(item.name));
+            lua_rawseti(l, -2, ++number);
+        }
+    }
+    lua_rawset(l, -3); // items
     // (Whether a game is in hand, whose variables `vars` reads and writes: none in a menu before
     // one is begun, as for a 3D scene a menu line plays.)
     lua_pushliteral(l, "playing");

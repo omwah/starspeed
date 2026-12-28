@@ -15,6 +15,7 @@
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/fight_feel.h"
+#include "studio/window/item_view.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/map_scene.h"
 #include "studio/window/part_view.h"
@@ -347,6 +348,9 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
          {"recording", "mt32", "midi", "volume", "priority", "loop", "loop_start_ms"})
         for (const char* key : {"sounds.value.", "sounds.about."})
             EXPECT_TRUE(studio::has_words(std::string(key) + value)) << key << value;
+    for (const char* kind : {"fitted", "carried", "tank"})
+        for (const char* where : {"items.kind.", "items.kind_words.", "items.new_kind."})
+            EXPECT_TRUE(studio::has_words(std::string(where) + kind)) << where << kind;
     for (const char* extra : {"gun_rate", "drive", "turn", "shield_front", "shield_back"})
         EXPECT_TRUE(studio::has_words(std::string("parts.extra.") + extra)) << extra;
     for (const char* unit : {"seconds", "metres", "metres_a_second", "metres_a_second_each_second",
@@ -1568,6 +1572,11 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
             window.panels->open_words("content/fight_words.json#fleet_gone");
             settle(window);
             EXPECT_EQ(cut_off(), "") << "words";
+            for (const char* const item : {"cell_stack", "ballast_ice", "fuel"}) {
+                window.panels->open_items(item);
+                settle(window);
+                EXPECT_EQ(cut_off(), "") << item;
+            }
         }
     }
 }
@@ -5117,4 +5126,143 @@ TEST(StudioStarMapWindow, IsPicturedOnALargePackForApproval) {
     window.click(at.x, at.y);
     settle(window);
     window.save(fs::path(into) / "9_a_pack_with_days_and_suns.png");
+}
+
+// ---- everything the game trades in --------------------------------------------------------------
+
+TEST(StudioItemsWindow, AnItemIsChosenInTheListAndWithTheArrowKeys) {
+    auto on = laid_out("studio_items_choose");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items({});
+    auto& shown = *window.panels->items();
+    settle(window);
+    EXPECT_EQ(shown.item(), "spin_coil");
+    type_key(window, ImGuiKey_DownArrow);
+    EXPECT_EQ(shown.item(), "thrust_bell");
+    const auto row = shown.row_place("spin_coil");
+    ASSERT_TRUE(row);
+    window.rest();
+    window.click(row->x, row->y);
+    EXPECT_EQ(shown.item(), "spin_coil");
+    shown.open("Ballast ice");
+    settle(window);
+    EXPECT_EQ(shown.item(), "ballast_ice");
+    EXPECT_NE(window.panels->why_not_played(), "");
+}
+
+TEST(StudioItemsWindow, WhatIsTypedInAFieldIsOneChangeInEveryPlaceAndAnUndoBringsItBack) {
+    auto on = laid_out("studio_items_field");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items("ballast_ice");
+    auto& shown = *window.panels->items();
+    settle(window);
+    const auto type_in = [&](const char* field, const char* text) {
+        const auto at = shown.field_place(field);
+        ASSERT_TRUE(at) << field;
+        window.rest();
+        window.click(at->x - 30, at->y);
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
+        type_key(window, ImGuiKey_A);
+        ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
+        ImGui::GetIO().AddInputCharactersUTF8(text);
+        settle(window);
+        type_key(window, ImGuiKey_Enter);
+        settle(window);
+    };
+    const auto told = [&] { return answer(on, "item.show", {{"item", "ballast_ice"}}); };
+    const auto was = told();
+    type_in("name", "Keel ice");
+    EXPECT_EQ(told()["name"], "Keel ice") << window.panels->hint();
+    EXPECT_EQ(shown.shown_name(), "Keel ice");
+    type_in("sells vellid", "9");
+    EXPECT_EQ(told()["prices"][0]["people"], was["prices"][0]["people"]);
+    const auto sells = [&] {
+        for (const auto& one : told()["prices"])
+            if (one["people"] == "vellid")
+                return one["sells"];
+        return json();
+    };
+    EXPECT_EQ(sells(), 9) << window.panels->hint();
+    answer(on, "undo");
+    answer(on, "undo");
+    EXPECT_EQ(told(), was);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioItemsWindow, AnItemIsAddedByItsButtonShowsWhatIsLeftAndIsRemovedAfterAYes) {
+    auto on = laid_out("studio_items_new");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_items({});
+    auto& shown = *window.panels->items();
+    settle(window);
+    const auto press_add = [&] {
+        settle(window);
+        const auto at = shown.field_place("new_add");
+        ASSERT_TRUE(at);
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    // Without a picture the button is not there to be pressed.
+    shown.type_new({.name = "Lamp salt", .words = "Lamp salt: burns blue."});
+    press_add();
+    EXPECT_FALSE(shown.row_place("lamp_salt"));
+    shown.type_new(
+        {.name = "Lamp salt", .words = "Lamp salt: burns blue.", .picture = "ballast_ice"});
+    press_add();
+    ASSERT_EQ(shown.item(), "lamp_salt") << window.panels->hint();
+    EXPECT_TRUE(tab_in_front("item_changes"));
+    EXPECT_FALSE(answer(on, "item.show", {{"item", "lamp_salt"}})["left"].empty());
+    shown.ask_removal();
+    settle(window);
+    EXPECT_TRUE(tab_in_front("item_mentions"));
+    EXPECT_EQ(shown.mentions()["can_be_removed"], true);
+    EXPECT_FALSE(shown.remove(false));
+    ASSERT_TRUE(shown.asking());
+    settle(window);
+    shown.answer(false);
+    settle(window);
+    EXPECT_TRUE(shown.row_place("lamp_salt"));
+    shown.remove(false);
+    shown.answer(true);
+    settle(window);
+    EXPECT_FALSE(shown.row_place("lamp_salt"));
+}
+
+/// Pictures of the Items workspace, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioItemsWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_items_stills");
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    window.panels->open_items("ballast_ice");
+    auto& shown = *window.panels->items();
+    settle(window);
+    window.save(out / "1_goods_in_the_hold.png");
+    studio::typed_item salt{.name = "Lamp salt",
+                            .like = "ballast_ice",
+                            .words = "Lamp salt: keeps a lamp burning in thin air."};
+    shown.type_new(salt);
+    settle(window);
+    window.save(out / "2_a_new_item.png");
+    shown.add(salt);
+    settle(window);
+    window.save(out / "3_added_and_what_is_left.png");
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "4_what_goes_with_it.png");
+    shown.remove(false);
+    settle(window);
+    window.save(out / "5_saved_games_asked_about.png");
+    shown.answer(false);
+    shown.open("range_eye");
+    settle(window);
+    window.save(out / "6_a_part_of_the_ship.png");
+    shown.open("ballast_ice");
+    shown.ask_removal();
+    settle(window);
+    window.save(out / "7_goods_the_pack_needs.png");
 }

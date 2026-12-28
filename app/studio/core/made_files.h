@@ -33,6 +33,9 @@ struct maker {
     std::optional<trade_page_sources> trade_page;
     /// The words the tool copies as they are: from where, and to where (see word_links.h).
     std::vector<std::pair<std::string, std::string>> words;
+    /// Whether the tool gives the engine room (`layouts/engine_room.json`) an entry for each item
+    /// of the hold as the studio does (hold_slots.h).
+    bool hold_slots = false;
 };
 
 /// The tools the pack lists; none where it has no list. A list that cannot be read is an error.

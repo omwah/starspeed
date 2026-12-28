@@ -1,5 +1,6 @@
 #include "studio/core/made_files.h"
 
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/word_links.h"
@@ -151,7 +152,7 @@ core::result<list> list_of(const project& pack) {
         if (!one.is_object() || !one.contains("run") || !one.at("run").is_string() ||
             !one.contains("writes"))
             return wrong("each tool must have \"run\", a text, and \"writes\", a list of files.");
-        maker made{one.at("run").get<std::string>(), {}, {}, {}, {}};
+        maker made{one.at("run").get<std::string>(), {}, {}, {}, {}, false};
         for (const auto& [key, value] : one.items()) {
             if (key == "run")
                 continue;
@@ -173,9 +174,15 @@ core::result<list> list_of(const project& pack) {
                 made.words = std::move(*pairs);
                 continue;
             }
+            if (key == "hold_slots") {
+                if (!value.is_boolean())
+                    return wrong("\"hold_slots\" must be true or false.");
+                made.hold_slots = value.get<bool>();
+                continue;
+            }
             if (key != "writes" && key != "reads")
-                return wrong("a tool has \"run\", \"writes\", \"reads\", \"trade_page\" and "
-                             "\"words\", and not \"" +
+                return wrong("a tool has \"run\", \"writes\", \"reads\", \"trade_page\", "
+                             "\"words\" and \"hold_slots\", and not \"" +
                              key + "\".");
             if (!value.is_array() || !std::ranges::all_of(value, [](const json& v) {
                     return v.is_string() && !v.get<std::string>().empty();
@@ -246,6 +253,8 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
             if (one.trade_page && path == trade_page_file && only_items_differ(before, after))
                 continue;
             if (only_copied_words_differ(one, path, before, after))
+                continue;
+            if (one.hold_slots && path == engine_room_file && only_hold_slots_differ(before, after))
                 continue;
             const std::string tail =
                 ", which would write over the change. Change what the tool makes it from, then run "

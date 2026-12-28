@@ -36,6 +36,9 @@ public:
     /// Adds `value` after the last one of the list at `list`.
     core::result<void> append(const std::string& file, const std::string& list,
                               const nlohmann::ordered_json& value);
+    /// The same for an object, laid out as the last one of the list is.
+    core::result<void> append_alike(const std::string& file, const std::string& list,
+                                    const nlohmann::ordered_json& value);
     /// Takes away what is at `at`, and with `emptied` the objects that hold nothing more by it.
     core::result<void> remove(const std::string& file, const std::string& at, bool emptied = false);
 

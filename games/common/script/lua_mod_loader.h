@@ -31,8 +31,8 @@
 /// player's keys can be bound to,
 ///   with codes such as `"key:z"`, used in a `"fight"`, in `"menus"`, in `"both"` or on the
 ///   `"chart"`;
-/// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
-/// of each);
+/// - `ss.game`: `module`, `api`, `clusters` (their numbers), `species_list` (`number` and `name`
+/// of each) and `items` (`number`, from 0 as the events give an item, `id` and `name` of each);
 /// - `ss.system(name)`: the number of the system the game's files call `name` (experimental);
 /// - `ss.system_name(index)`: the name of the system at that place (from 0) of the cluster being
 ///   played, as the events give a system, or nil (experimental);

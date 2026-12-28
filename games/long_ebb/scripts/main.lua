@@ -23,10 +23,11 @@ ss.on("deposit_mined", function(e)
   end
 end)
 
--- The peoples' numbers by name (the game's own list), and the items by number (`items.lua`).
+-- The peoples' numbers by name, and the items' ids by number, from the game's own lists.
 local people = {}
 for _, s in ipairs(ss.game.species_list) do people[s.name] = s.number end
-local items = require("items")
+local items = {}
+for _, item in ipairs(ss.game.items) do items[item.number] = item.id end
 local lender_of = { tide_chart = "vellid", keel_weld = "orrow", wake_line = "sesh" }
 
 -- What a deal does to the story. A loan that comes aboard is noted (`loan_<people>`), a keel weld
@@ -35,13 +36,13 @@ local lender_of = { tide_chart = "vellid", keel_weld = "orrow", wake_line = "ses
 -- raises the grievance, which a script cannot write).
 ss.on("trade_completed", function(e)
   for _, item in ipairs(e.received) do
-    local id = items[item + 1]
+    local id = items[item]
     if lender_of[id] then ss.vars.set("loan_" .. lender_of[id], 1) end
     if id == "keel_weld" and e.species == people.sesh then ss.vars.set("stolen_weld", 1) end
   end
   if e.species == people.sesh and ss.vars.get("ebb.oath") == 1 and ss.vars.get("ebb.oath_broken") == 0 then
     for _, item in ipairs(e.given) do
-      local id = items[item + 1]
+      local id = items[item]
       if id == "lance_emitter" or id == "lance_lens" then
         ss.vars.add("oath_breaches", 1)
         break

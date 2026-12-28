@@ -61,6 +61,7 @@ constexpr std::string_view usage =
     "       starspeed-studio [options] <pack dir> window part=NAME\n"
     "       starspeed-studio [options] <pack dir> window words=all|WORDS TO LOOK FOR|FILE#PLACE\n"
     "       starspeed-studio [options] <pack dir> window sound=NAME\n"
+    "       starspeed-studio [options] <pack dir> window item=NAME\n"
     "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
     "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
     "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
@@ -181,6 +182,8 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             options.words = value;
         else if (key == "sound")
             options.sound = value;
+        else if (key == "item")
+            options.item = value;
         else if (key == "tick")
             options.tick = number;
         else if (key == "talk")

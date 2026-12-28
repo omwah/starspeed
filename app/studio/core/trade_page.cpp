@@ -187,6 +187,28 @@ core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
     return ok ? edit.set(trade_page_file, "words/about/" + place, line) : ok;
 }
 
+core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
+                                       const held_game& game, int item, const std::string& line) {
+    const auto ok = edit.set(trade_page_file, "words/about/" + std::to_string(item), line);
+    return ok && !page.tool.empty()
+               ? edit.set(page.reads.words_file,
+                          at_item(page.reads.words_at, game.data().items->at(item).id), line)
+               : ok;
+}
+
+core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
+                                      const held_game& game, int item, int picture) {
+    const auto shown = edit.value(trade_page_file, "items/pictures/" + std::to_string(picture));
+    const auto ok = edit.set(trade_page_file, "items/pictures/" + std::to_string(item), shown);
+    if (!ok || page.tool.empty())
+        return ok;
+    // (The item asked for may have another's picture itself.)
+    const auto& like = game.data().items->at(picture).id;
+    const auto lent = edit.value(page.reads.pictures_file, place_part(like));
+    return edit.set(page.reads.pictures_file, place_part(game.data().items->at(item).id),
+                    lent.is_string() ? lent.get<std::string>() : like);
+}
+
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,
                                      const std::string& id, const std::string& name,
                                      const std::string& words, int picture) {

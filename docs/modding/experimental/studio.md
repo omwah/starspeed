@@ -65,6 +65,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `people.show`, `people.set`, `journey.show`, `journey.set` | the [peoples and whom a journey meets](#peoples-and-journeys) |
 | `ship.show`, `ship.set`, `ship.fit`, `craft.show`, `craft.set` | the [player's ship and the craft it launches](#the-players-ship) |
 | `part.list`, `part.show`, `part.set` and the others | what the [parts of the player's ship](#the-parts-of-the-ship) do |
+| `item.list`, `item.show`, `item.add`, `item.set` and the others | [everything the game trades in](#items) |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
 | `behaviour.phases`, `behaviour.new`, `behaviour.set`, `behaviour.remove`, `behaviour.add_phase`, `behaviour.set_phase`, `behaviour.set_ends`, `behaviour.move_phase`, `behaviour.remove_phase` | [behaviours made of phases](#a-behaviour-of-your-own), with no script |
@@ -446,7 +447,7 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
 - `part.remove` is refused while a socket takes nothing else, while the ship needs the part, or while anything else
   mentions it. A person who has read the mentions can go on with `mentions_checked=true`. The items after it move up by
   one, so a script that gives an item by its number has to be changed.
-- Of the layouts the studio changes only the trade page's entries for items. A new part has no picture in
+- Of the layouts the studio changes only the entries for items on the trade page and for goods in the engine room. A new part has no picture in
   `layouts/engine_room.json`, so a player does not see it in the engine room, and a part with a column of spares there
   cannot be removed.
 
@@ -465,6 +466,45 @@ them out. Nothing else of the page changes.
 Where [a tool writes the page](#files-that-a-tool-writes), the studio also writes the words and the picture where the
 tool reads them, which `trade_page` in `tools/made_files.json` says. Running the tool then keeps the part. A pack whose
 tool does not say so can have no parts added or removed here.
+
+## Items
+
+An item is anything the game trades in: goods in the hold, a part of the ship, or what the fuel tank holds. The pack lists
+them in `rules/items.json` ([the file](items.md)), and has more to say of each in other files. These commands change
+all of them at once, and tell what they cannot do.
+
+```sh
+starspeed-studio my-pack item.show item=oil
+starspeed-studio my-pack item.add name="Lamp salt" like=oil words="Lamp salt: burns blue."
+starspeed-studio my-pack item.set item=lamp_salt 'values={"in_new_game": 2, "prices": {"traders": {"sells": 3, "buys": null}}}'
+```
+
+| Command | What it does |
+|---|---|
+| `item.list` | every item with its kind and family, and how many things are left to do for it |
+| `item.show item=` | the item in every place the pack has it, and what is left to do |
+| `item.add name= kind= like= family= words= picture= prices= in_new_game=` | adds an item at the end of the list |
+| `item.set item= values=` | changes its `name`, `words`, `picture`, `family`, `currency`, `in_new_game` and `prices`, all in one step |
+| `item.mentions item=` | every place in the pack that mentions the item, and whether it can be removed |
+| `item.remove item=` | removes it with its prices, how many a new game has, and what the trade page and the engine room have for it |
+
+- `kind` is `carried` (goods in the hold), `fitted` (a part of the ship) or `tank`. It is needed unless `like` names an
+  item, whose kind, family and prices the new one gets. A pack has one item for its tank.
+- `words` and `picture` are for a [trade page of the pack's own](#a-new-part-on-the-trade-page). `picture` is another item,
+  whose picture this one shows.
+- In `prices`, `sells` is what a people charges and `buys` what it pays. `null` ends the trade. A people or a side left out
+  stays as it was. Prices at one system are changed with [`price.set`](#prices).
+- The answer's `left` says what is still to be done, for example that the item has no picture of its own, or that a player
+  has no way to get it. The studio draws no pictures.
+- In a pack with an engine room of its own (`layouts/engine_room.json`), goods get an entry under `keepsakes` with a plain
+  mark in place of a picture. The room has at most 16 such entries.
+- The kind of an item is not changed, because saved games count an item by its kind.
+- A saved game from before an item was added still loads. One from before an item was removed does not, so `item.remove`
+  asks for `breaks_saves=true`.
+- What a part does in the ship is changed with [the commands for parts](#the-parts-of-the-ship). `part.add` and
+  `part.remove` do for a part what these do.
+
+A script finds the items in `ss.game.items`, each with its `number`, `id` and `name`, so it needs no list of its own.
 
 ## Other ships and their fleets
 
@@ -709,7 +749,10 @@ A pack whose own tools write some of its files says so in `tools/made_files.json
 answer names the tool to run again. The file is not needed, and the game does not read it.
 
 A pack whose script lists the ids of all its items, one to a line in quotes, names that script beside `tools`:
-`"item_list": "items.lua"`. Adding or removing a part then changes that list too.
+`"item_list": "items.lua"`. Adding or removing an item then changes that list too.
+
+A tool that writes `layouts/engine_room.json`, and makes the entries under `keepsakes` from the pack's list of items, says so
+with `"hold_slots": true` beside its `writes`. Only then does the studio add, change or remove those entries.
 
 ### Checksums of files
 
@@ -1055,6 +1098,7 @@ starspeed-studio [options] my-pack window ship=player|CRAFT|PEOPLE/KIND
 starspeed-studio [options] my-pack window part=NAME
 starspeed-studio [options] my-pack window words=all|WORDS TO LOOK FOR|FILE#PLACE
 starspeed-studio [options] my-pack window sound=NAME
+starspeed-studio [options] my-pack window item=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
@@ -1264,6 +1308,16 @@ Browser opens it here.
   place that has the new words.
 - Grey rows are only read. The inspector says why, and where to change them.
 
+**Items** (at the top) has [everything the game trades in](#items): the parts of the ship, the goods and the fuel. Choose one
+in the list or with the up and down arrow keys.
+
+- The middle has the item as the trade page shows it, what is left to do for it, and what each people charges and pays.
+- The inspector has its name, the words and picture on the trade page, its family, how many a new game has, and whether it is
+  the money. For a part, a button opens it in the Parts workspace.
+- **A new item**, under the list: type a name, say of what kind it is, and press Enter. An item under **Prices like** gives it
+  its prices and family.
+- **See what mentions it**, at the end of the inspector, has the button that removes the item, as for a part.
+
 There is no free view of a scene's stage, and bodies are moved with the mouse only by the paths of their movements.
 Conversations are in [the Talk workspace](#conversations). The window brings its own fonts, Noto Sans and DejaVu Sans
 Mono ([their licences](../../../app/studio/fonts/README.md)).
@@ -1290,8 +1344,8 @@ A picture made with `window shot=` is at 100% unless `scale=` says otherwise.
 `talk=NAME [state=NAME]` the Talk workspace, with `room=NAME [select=ID]` the Room workspace, with
 `encounter=NAME [select=ship:N]` the Encounter workspace, with
 `system=NAME` the Systems workspace, with `ship=player`, a craft or `PEOPLE/KIND` the Ships workspace,
-with `part=NAME` the Parts workspace, with `words=all`, words to look for or a place the Words workspace, and with
-`sound=NAME` the Sounds workspace.
+with `part=NAME` the Parts workspace, with `item=NAME` the Items workspace, with `words=all`, words to look for or a place
+the Words workspace, and with `sound=NAME` the Sounds workspace.
 
 ### Words
 

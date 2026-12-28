@@ -216,6 +216,7 @@ std::string resource_panel::shown_here() const {
     case workspace::ship: // (a ship is no resource: `in_tab` asks its view)
     case workspace::part:
     case workspace::words:
+    case workspace::item:
     case workspace::sound: // (likewise)
         return {};
     case workspace::encounter:
@@ -226,9 +227,9 @@ std::string resource_panel::shown_here() const {
 
 std::string resource_panel::window_name(workspace which) {
     // (A window is docked in one place: each workspace has the panel under an id of its own.)
-    constexpr const char* ids[] = {"Browser",           "Browser talk",   "Browser room",
-                                   "Browser encounter", "Browser system", "Browser ship",
-                                   "Browser part",      "Browser words",  "Browser sound"};
+    constexpr const char* ids[] = {
+        "Browser",      "Browser talk", "Browser room",  "Browser encounter", "Browser system",
+        "Browser ship", "Browser part", "Browser words", "Browser sound",     "Browser item"};
     return tr("panel.browser") + "###" + ids[static_cast<int>(which)];
 }
 

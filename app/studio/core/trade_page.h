@@ -64,6 +64,13 @@ core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,
                                         const held_game& game, int item, const std::string& was,
                                         const std::string& now);
 
+/// Gives the item the line `line`, there and where the tool that writes the page reads it.
+core::result<void> write_on_trade_page(data_edit& edit, const trade_page& page,
+                                       const held_game& game, int item, const std::string& line);
+/// Gives the item the picture that the page shows for the item `picture`, likewise.
+core::result<void> lend_on_trade_page(data_edit& edit, const trade_page& page,
+                                      const held_game& game, int item, int picture);
+
 /// Adds the entries of a new item, the last one, with the picture of the item `picture`.
 core::result<void> add_to_trade_page(data_edit& edit, const trade_page& page, const held_game& game,
                                      const std::string& id, const std::string& name,

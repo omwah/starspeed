@@ -13,16 +13,19 @@
 namespace starspeed::studio {
 
 /// A field that keeps what is being dragged or typed until it is left: true when `value` is then
-/// another than it was. While it is held, `live` (if any) has what it stands at.
+/// another than it was. While it is held, `live` (if any) has what it stands at. An empty label
+/// leaves the field the whole width; tell such fields apart with `ImGui::PushID`.
 template <typename Draw>
 bool held_value(const char* label, nlohmann::ordered_json& value, Draw&& draw,
                 nlohmann::ordered_json* live = nullptr) {
     static nlohmann::ordered_json editing;
     static ImGuiID editing_id = 0;
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
-    const float words = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SameLine(std::max(words, std::min(px(150), ImGui::GetContentRegionAvail().x * .5f)));
+    if (*label) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s", label);
+        const float words = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x;
+        ImGui::SameLine(std::max(words, std::min(px(150), ImGui::GetContentRegionAvail().x * .5f)));
+    }
     ImGui::SetNextItemWidth(-1);
     ImGui::PushID(label);
     const ImGuiID id = ImGui::GetID("v");

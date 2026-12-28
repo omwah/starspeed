@@ -44,6 +44,11 @@ core::result<nlohmann::ordered_json> json_at(std::string_view text, std::string_
 core::result<std::string> json_set(std::string_view text, std::string_view at,
                                    const nlohmann::ordered_json& value);
 
+/// `text` with the object `value` after the last element of the list at `list`, a member to a line
+/// where that element has a line for each.
+core::result<std::string> json_append_alike(std::string_view text, std::string_view list,
+                                            const nlohmann::ordered_json& value);
+
 /// `text` without the member or element at `at`.
 core::result<std::string> json_remove(std::string_view text, std::string_view at);
 

@@ -4,6 +4,7 @@
 #include "studio/core/timeline_script.h"
 #include "studio/core/trial.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/item_view.h"
 #include "studio/window/part_view.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
@@ -208,6 +209,14 @@ void app::open_sounds(const std::string& name) {
     sound_view_->open(name);
 }
 
+void app::open_items(const std::string& name) {
+    leave_scene();
+    space_ = workspace::item;
+    if (!items_)
+        items_ = std::make_unique<item_view>(*this, on_);
+    items_->open(name);
+}
+
 void app::room_changed() {
     can_undo_ = true;
     scene_stale_ = true;
@@ -373,6 +382,8 @@ void app::changed() {
             words_->open({});
         else if (space_ == workspace::sound)
             sound_view_->open({});
+        else if (space_ == workspace::item)
+            items_->open({});
         else
             room_->open({});
         return;
@@ -706,6 +717,8 @@ void app::frame() {
         words_->frame();
     } else if (space_ == workspace::sound) {
         sound_view_->frame();
+    } else if (space_ == workspace::item) {
+        items_->frame();
     } else {
         if (scene_stale_)
             changed();

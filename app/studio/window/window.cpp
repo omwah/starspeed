@@ -165,6 +165,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_words(options.words);
         if (!options.sound.empty())
             panels.open_sounds(options.sound);
+        if (!options.item.empty())
+            panels.open_items(options.item);
         if (!language_trouble.empty())
             panels.tell(language_trouble);
         if (!size_trouble.empty())

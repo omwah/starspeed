@@ -28,6 +28,7 @@ struct window_options {
     std::string words; ///< the Words workspace is shown, with these looked for, or at this place
                        ///< (empty: it is not)
     std::string sound; ///< the Sounds workspace is shown, with this one (empty: it is not)
+    std::string item;  ///< the Items workspace is shown, with this one (empty: it is not)
     std::string shown; ///< a resource the Inspector shows, as `model:ships:tug`
     std::string language = "en"; ///< the language of the window's words
     std::filesystem::path shot;  ///< draw the window into this .png with no window shown, and end

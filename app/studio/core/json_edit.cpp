@@ -316,6 +316,36 @@ core::result<std::string> json_set(std::string_view text, std::string_view at, c
     return out;
 }
 
+core::result<std::string> json_append_alike(std::string_view text, std::string_view list,
+                                            const json& value) {
+    const auto root = scan(text);
+    if (!root)
+        return std::unexpected(root.error());
+    const auto parts = place_parts(list);
+    const node* const held = walk(text, *root, parts, parts.size());
+    if (!held || held->kind != '[')
+        return core::fail(core::errc::not_found, "there is no list at " + std::string(list));
+    const auto last = std::string(list) + "/-";
+    if (held->children.empty() || !value.is_object() || value.empty())
+        return json_set(text, last, value);
+    const node& before = held->children.back();
+    const auto indent = indent_of(text, before.member);
+    if (before.kind != '{' || before.children.empty() || !indent ||
+        !indent_of(text, before.children.front().member))
+        return json_set(text, last, value);
+    // (What stands between the bracket and the first member, and after the last one.)
+    const std::string lead(
+        text.substr(before.begin + 1, before.children.front().member - before.begin - 1));
+    const std::string tail(
+        text.substr(before.children.back().end, before.end - 1 - before.children.back().end));
+    std::string made = "{";
+    for (const auto& [key, inner] : value.items())
+        made += (made.size() == 1 ? "" : ",") + lead + json(key).dump() + ": " + one_line(inner);
+    std::string out(text);
+    out.insert(before.end, "," + line_end(text, before.member) + *indent + made + tail + "}");
+    return out;
+}
+
 core::result<std::string> json_remove(std::string_view text, std::string_view at) {
     const auto root = scan(text);
     if (!root)

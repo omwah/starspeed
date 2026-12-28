@@ -38,7 +38,6 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
-#include <regex>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -64,19 +63,6 @@ bool says(const std::vector<std::string>& lines, const std::string& text) {
 } // namespace
 
 // ------------------------------------------------------------------ the game's files
-
-TEST(long_ebb_story, the_scripts_list_of_items_is_the_games_in_order) {
-    const auto items = json_of("rules/items.json").at("items");
-    std::vector<std::string> listed;
-    static const std::regex line(R"re(^\s*"([a-z0-9_]+)",\s*$)re");
-    std::istringstream in(text_of("items.lua"));
-    for (std::string l; std::getline(in, l);)
-        if (std::smatch found; std::regex_match(l, found, line))
-            listed.push_back(found[1]);
-    ASSERT_EQ(listed.size(), items.size());
-    for (std::size_t i = 0; i < items.size(); ++i)
-        EXPECT_EQ(listed[i], items[i].at("id").get<std::string>()) << "item " << i;
-}
 
 TEST(long_ebb_story, two_systems_drown_on_the_days_the_words_say_and_a_drowned_one_has_a_name) {
     // The words that tell of a system that drowns say the day its cluster's file gives.
@@ -860,9 +846,7 @@ TEST(long_ebb_story, each_ending_shows_its_page_its_scene_and_the_fade_of_its_ou
         const char* narration;
     };
     const std::array<outcome, 3> outcomes{{
-        {"fair",
-         2,
-         "The Vellid entered her going in their record, under the word friend.",
+        {"fair", 2, "The Vellid entered her going in their record, under the word friend.",
          "The Marrow went with her"},
         {"cast", 1, "The Vellid chart had been read by the Sesh", "Nobody came out"},
         {"winter", 0, "No one had taken the ark in.", "The sails stayed furled."},

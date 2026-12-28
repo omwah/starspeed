@@ -137,6 +137,20 @@ core::result<void> data_edit::append(const std::string& file, const std::string&
     return {};
 }
 
+core::result<void> data_edit::append_alike(const std::string& file, const std::string& list,
+                                           const json& value) {
+    const auto now = text(file);
+    if (!now)
+        return std::unexpected(now.error());
+    const auto held = json_at(*now, list);
+    auto made = json_append_alike(*now, list, value);
+    if (!made)
+        return core::fail(made.error().code, file + ": " + made.error().message + ".");
+    texts_[file] = std::move(*made);
+    note(file, list + "/" + std::to_string(held->size()), nullptr, value);
+    return {};
+}
+
 core::result<void> data_edit::remove(const std::string& file, const std::string& at, bool emptied) {
     auto now = text(file);
     if (!now)

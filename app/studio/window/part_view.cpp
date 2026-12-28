@@ -2,11 +2,10 @@
 
 #include "studio/window/app.h"
 #include "studio/window/form_parts.h"
+#include "studio/window/item_parts.h"
 #include "studio/window/resource_panel.h"
-#include "studio/window/resource_picture.h"
 #include "studio/window/value_field.h"
 
-#include <SDL3/SDL_render.h>
 #include <algorithm>
 #include <imgui_internal.h>
 #include <imgui_stdlib.h>
@@ -16,9 +15,7 @@ namespace starspeed::studio {
 
 using json = nlohmann::ordered_json;
 
-part_view::~part_view() {
-    SDL_DestroyTexture(sheet_);
-}
+part_view::~part_view() = default;
 
 std::string part_view::part() const {
     const auto* const one = shown();
@@ -78,6 +75,7 @@ void part_view::choose(std::size_t at) {
 void part_view::read() {
     const auto was = part();
     ++reads_;
+    pictures_.read_again();
     trouble_.clear();
     all_.clear();
     fields_.clear();
@@ -282,30 +280,9 @@ void part_view::answer(bool make_it) {
 }
 
 void part_view::saves_question() {
-    const std::string title = tr("ships.saves_title") + "###part_saves";
-    if (question_ && !ImGui::IsPopupOpen(title.c_str()))
-        ImGui::OpenPopup(title.c_str());
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
-                            ImVec2(.5f, .5f));
-    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        return;
-    if (question_) {
-        ImGui::PushTextWrapPos(px(460));
-        ImGui::TextUnformatted(tr("ships.saves_words").c_str());
-        ImGui::PushStyleColor(ImGuiCol_Text, colour::dim);
-        ImGui::TextUnformatted(question_->lacks.c_str());
-        ImGui::PopStyleColor();
-        ImGui::PopTextWrapPos();
-        if (ImGui::Button(tr("ships.saves_no").c_str()) ||
-            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
-            answer(false);
-        same_line_if_fits(button_width(tr("ships.saves_yes").c_str()));
-        if (ImGui::Button(tr("ships.saves_yes").c_str()))
-            answer(true);
-    }
-    if (!question_)
-        ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
+    if (const auto made =
+            saves_asked("part_saves", question_ ? std::optional(question_->lacks) : std::nullopt))
+        answer(*made);
 }
 
 // ---- the panels --------------------------------------------------------------------------------
@@ -486,27 +463,7 @@ void part_view::new_on_trade_page() {
 }
 
 void part_view::item_picture(int item, float side) {
-    const auto& page = game_->content->trading().page;
-    if (page && std::exchange(sheet_of_, reads_) != reads_) {
-        texture held{sheet_, sheet_w_, sheet_h_};
-        const auto from = picture_in(on_.pack, "pictures/" + page->page.layout.sheet + ".png");
-        if (from)
-            owner_.upload(held, *from);
-        sheet_ = held.held, sheet_w_ = held.width, sheet_h_ = held.height;
-        sheet_there_ = from.has_value();
-    }
-    const auto at = static_cast<std::size_t>(item);
-    if (!page || !sheet_ || !sheet_there_ || at >= page->page.layout.item_picture.size()) {
-        ImGui::Dummy(ImVec2(side, side));
-        return;
-    }
-    const auto& layout = page->page.layout;
-    const auto cut = layout.item_cuts[static_cast<std::size_t>(layout.item_picture[at])];
-    const float w = static_cast<float>(sheet_w_), h = static_cast<float>(sheet_h_);
-    ImGui::Image(
-        reinterpret_cast<ImTextureID>(sheet_), ImVec2(side, side),
-        ImVec2(static_cast<float>(cut.x) / w, static_cast<float>(cut.y) / h),
-        ImVec2(static_cast<float>(cut.x + cut.w) / w, static_cast<float>(cut.y + cut.h) / h));
+    pictures_.draw(owner_, on_.pack, *game_, item, side);
 }
 
 /// What the last change did, in the command's own sentences.
@@ -527,46 +484,10 @@ void part_view::mentions_panel() {
         ImGui::End();
         return;
     }
+    // (Copies: the pack is read again.)
     const std::string name = shown()->name;
-    const bool free = mentions_["can_be_removed"].get<bool>();
-    const bool to_check = mentions_["needs_mentions_checked"].get<bool>();
-    if (free || to_check) {
-        if (free) {
-            coloured(colour::sound, tr("parts.nothing_mentions", {name}));
-        } else {
-            coloured(colour::amber, tr("parts.still_mentioned", {name}));
-            ImGui::Checkbox(tr("parts.mentions_checked", {name}).c_str(), &mentions_checked_);
-        }
-        ImGui::BeginDisabled(!free && !mentions_checked_);
-        const bool take = ImGui::Button(tr("parts.remove_it", {name}).c_str());
-        ImGui::EndDisabled();
-        if (take) {
-            remove(to_check);
-            ImGui::End();
-            return;
-        }
-    }
-    // (Why it cannot be removed at all is the first of them.)
-    bool first = !free && !to_check;
-    for (const auto& one : mentions_["says"]) {
-        coloured(first ? colour::amber : colour::dim, one.get<std::string>());
-        first = false;
-    }
-    const auto lines = [&](const char* list, const char* words, ImU32 ink) {
-        const json& all = mentions_[list];
-        if (all.empty())
-            return;
-        heading(tr(words, {std::to_string(all.size())}));
-        ImGui::PushStyleColor(ImGuiCol_Text, ink);
-        for (const auto& one : all)
-            wrapped(tr("systems.mention", {one["file"].get<std::string>(), one["line"].dump(),
-                                           one["text"].get<std::string>()}));
-        ImGui::PopStyleColor();
-    };
-    lines("found_by", "parts.found_by", colour::text);
-    lines("said_in_words", "systems.said_in_words", colour::text);
-    lines("written_by_tools", "systems.written_by_tools", colour::dim);
-    lines("goes_with_it", "parts.goes_with_it", colour::dim);
+    if (const auto checked = mentions_shown(mentions_, name, mentions_checked_))
+        remove(*checked);
     ImGui::End();
 }
 

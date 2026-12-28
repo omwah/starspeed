@@ -1073,6 +1073,18 @@ TEST_F(lua_mods, are_refused_actions_that_are_not_theirs_to_add) {
         << twice.error().message;
 }
 
+TEST_F(lua_mods, are_told_of_the_games_items_by_the_numbers_that_events_give) {
+    trade::item fuel{.id = "fuel", .family = "ship", .name = "Fuel"};
+    trade::item salt{.id = "salt", .family = "cargo", .name = ""};
+    auto table = trade::item_table::make({fuel, salt});
+    ASSERT_TRUE(table) << table.error().message;
+    data_.items = std::make_shared<const trade::item_table>(std::move(*table));
+    const auto loaded = load_one(R"(
+        for _, item in ipairs(starspeed.game.items) do print(item.number, item.id, item.name) end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: 0\tfuel\tFuel", "m: 1\tsalt\t"}));
+}
+
 TEST_F(lua_mods, are_told_of_the_game) {
     const std::string tell = R"(
         local g = starspeed.game
@@ -1419,7 +1431,8 @@ TEST_F(lua_travel, keeps_a_nested_calls_lack_of_memory_inside_the_mod) {
     EXPECT_EQ(asked_, std::vector<std::string>{"fuel 3 1"});
 }
 
-// The hooks of a meeting on a journey: whether a fleet answers a hail, and how long the meeting lasts.
+// The hooks of a meeting on a journey: whether a fleet answers a hail, and how long the meeting
+// lasts.
 TEST_F(lua_travel, a_meeting_answers_a_hail_as_the_rules_say_until_a_mod_changes_it) {
     EXPECT_TRUE(rules().answers_hail(1, 2, false));
     EXPECT_FALSE(rules().answers_hail(1, 2, true));
@@ -2708,7 +2721,6 @@ TEST_F(lua_mods, are_not_told_of_experimental_parts_they_declare) {
     EXPECT_TRUE(log_.empty());
 }
 
-
 // ---- 3D scenes ---------------------------------------------------------------------------------
 
 /// A scene a script registered, played on a director of its own (no screen): resumed when what it
@@ -2725,8 +2737,9 @@ struct scene_run {
               const std::function<void(starspeed::games::scene3d::director_setup&)>& adjust = {}) {
         starspeed::games::scene3d::director_setup setup;
         setup.env = rig.env();
-        setup.models = [](std::string_view, std::string_view)
-            -> core::result<starspeed::games::scene3d::found_model> {
+        setup.models =
+            [](std::string_view,
+               std::string_view) -> core::result<starspeed::games::scene3d::found_model> {
             return starspeed::games::scene3d::found_model{3, 40};
         };
         setup.log = true;
@@ -3285,9 +3298,8 @@ TEST_F(lua_mods, end_a_scene_at_an_error_and_leave_the_mod_on) {
     publish(hooks::game_loaded{});
     EXPECT_TRUE(loader_->mod("m")->active());
     const auto said = [&](const std::string& words) {
-        return std::ranges::any_of(log_, [&](const std::string& line) {
-            return line.find(words) != std::string::npos;
-        });
+        return std::ranges::any_of(
+            log_, [&](const std::string& line) { return line.find(words) != std::string::npos; });
     };
     EXPECT_TRUE(said("the scene has no body \"none\"")) << log_.front();
     EXPECT_TRUE(said("m: false\t") && said("s.random gives the scene's own"));
@@ -3450,8 +3462,8 @@ TEST_F(lua_mods, register_scenes_in_their_main_chunk_by_names_no_other_has) {
         data_.cues = {};
         const auto loaded = load_experimental(source);
         ASSERT_FALSE(loaded) << source;
-        EXPECT_NE(loaded.error().message.find(words), std::string::npos)
-            << source << "\n" << loaded.error().message;
+        EXPECT_NE(loaded.error().message.find(words), std::string::npos) << source << "\n"
+                                                                         << loaded.error().message;
     }
     // Outside its main chunk, and outside a scene, nothing of a scene's is called.
     ASSERT_TRUE(load_experimental(R"(
@@ -3468,8 +3480,7 @@ TEST_F(lua_mods, register_scenes_in_their_main_chunk_by_names_no_other_has) {
     publish(hooks::game_loaded{});
     ASSERT_EQ(log_.size(), 2u);
     EXPECT_NE(log_[0].find("for the mod's main chunk"), std::string::npos) << log_[0];
-    EXPECT_NE(log_[1].find("is for the function of a 3D scene that is playing"),
-              std::string::npos)
+    EXPECT_NE(log_[1].find("is for the function of a 3D scene that is playing"), std::string::npos)
         << log_[1];
 }
 
@@ -3922,7 +3933,7 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
 
 TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) {
     ASSERT_TRUE(load_one(R"(
-        for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1, playing = 1})[name], name) end
+        for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1, items = 1, playing = 1})[name], name) end
         for name, value in pairs(starspeed) do
             if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" then
                 for inner in pairs(value) do print(name .. "." .. inner) end
@@ -4031,9 +4042,8 @@ TEST_F(lua_mods, a_scene_says_words_waits_for_a_key_and_is_given_the_answer_of_i
     EXPECT_TRUE(d.sayings(d.tick()).empty());
     const auto lines = d.take_log();
     const auto said = [&](const std::string& words) {
-        return std::ranges::any_of(lines, [&](const std::string& line) {
-            return line.find(words) != std::string::npos;
-        });
+        return std::ranges::any_of(
+            lines, [&](const std::string& line) { return line.find(words) != std::string::npos; });
     };
     EXPECT_TRUE(said("tick 0: say words (GUARD): Halt."));
     EXPECT_TRUE(said("tick 20: key"));
@@ -4042,7 +4052,8 @@ TEST_F(lua_mods, a_scene_says_words_waits_for_a_key_and_is_given_the_answer_of_i
     EXPECT_TRUE(said("tick 63: no key"));
 }
 
-TEST_F(lua_mods, a_scene_refuses_words_and_choices_that_cannot_be_and_waits_for_no_key_any_key_skips) {
+TEST_F(lua_mods,
+       a_scene_refuses_words_and_choices_that_cannot_be_and_waits_for_no_key_any_key_skips) {
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
         local function try(what, ...) print(what, pcall(...)) end
