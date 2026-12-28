@@ -2,6 +2,7 @@
 
 #include "studio/core/data_edit.h"
 #include "studio/core/game_words.h"
+#include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/part_facts.h"
@@ -37,6 +38,11 @@ bool is_system_name(const word_at& place) {
 
 bool is_item_name(const word_at& place) {
     return place.file == "rules/items.json" && place.at.ends_with("/name");
+}
+
+/// The trade page's line about an item.
+bool is_trade_line(const word_at& place) {
+    return place.file == trade_page_file && place.at.starts_with("words/about/");
 }
 
 /// The member of the row that says what kind of words they are, where there is one.
@@ -140,7 +146,7 @@ result find(studio_session& on, const std::string&, const json& args) {
     return out;
 }
 
-/// Runs the command that renames a system or a part in place of `words.set`.
+/// Runs the command that renames a system or an item in place of `words.set`.
 result renamed_by(studio_session& on, const std::string& name, json given, const json& args) {
     for (const char* const key : {"preview", "breaks_saves"})
         if (args.contains(key))
@@ -181,13 +187,12 @@ result set(studio_session& on, const std::string& command, const json& args) {
         return renamed_by(on, "system.rename",
                           {{"system", system->words}, {"cluster", cluster}, {"name", text}}, args);
     }
-    const auto* const item = member_that(*one, is_item_name);
-    int number = -1;
-    if (item) {
-        number = std::stoi(place_parts(item->place.at)[1]);
+    if (const auto* const item = member_that(*one, is_item_name)) {
+        const auto number = std::stoi(place_parts(item->place.at)[1]);
         const auto& id = game->data().items->at(number).id;
         if (const auto part = part_called(*game, id); part && *part == number)
             return renamed_by(on, "part.rename", {{"part", id}, {"name", text}}, args);
+        return renamed_by(on, "item.set", {{"item", id}, {"values", {{"name", text}}}}, args);
     }
 
     data_edit edit(on);
@@ -232,14 +237,20 @@ result set(studio_session& on, const std::string& command, const json& args) {
         if (const auto ok = edit.set(file, at, text); !ok)
             return std::unexpected(ok.error());
     }
-    if (item) {
-        const auto page = trade_page_of(on.pack, *game);
-        if (!page)
-            return std::unexpected(page.error());
-        if (page->there && page->why_not.empty())
-            if (const auto ok = rename_on_trade_page(edit, *page, *game, number, item->words, text);
-                !ok)
-                return std::unexpected(ok.error());
+    // (The engine room says of what is in the hold what the trade page says of it, in its own way.)
+    if (const auto* const line = member_that(*one, is_trade_line)) {
+        const auto number = std::stoi(place_parts(line->place.at)[2]);
+        if (static_cast<std::size_t>(number) < game->data().items->size()) {
+            const auto& about = game->data().items->at(number);
+            const auto slots = hold_slots_of(on.pack, *game, about.id);
+            if (!slots)
+                return std::unexpected(slots.error());
+            if (slots->entry && slots->tool.empty())
+                if (const auto ok = change_hold_slot(edit, *slots->entry, about.name, line->words,
+                                                     about.name, text);
+                    !ok)
+                    return std::unexpected(ok.error());
+        }
     }
     std::optional<game_word> now;
     auto out = edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
@@ -290,8 +301,8 @@ void add_word_commands(std::vector<command>& all) {
          find});
     all.push_back({"words.set", true,
                    "Changes words the player reads, at every place that has them as a copy. The "
-                   "name of a star system or of a part is changed by system.rename or part.rename, "
-                   "which this command runs.",
+                   "name of a star system, a part or another item is changed by system.rename, "
+                   "part.rename or item.set, which this command runs.",
                    with_data_arguments({{"place", type::text, true,
                                          "where the words are, as words.find tells it, for example "
                                          "content/fight_words.json#fleet_gone"},

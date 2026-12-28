@@ -2838,6 +2838,23 @@ TEST(StudioItems, GoodsAreAddedInEveryPlaceAtOnceAndTheToolThatWritesThePagesKee
 #ifndef _WIN32
     EXPECT_TRUE(layouts_script(on.pack, " --check"));
 #endif
+    // The commands of words reach the same places.
+    run(on, "words.set",
+        {{"place", "words/screens.json#trade/about/lamp_salt"},
+         {"text", "Grey salt: burns green."}});
+    const json named =
+        run(on, "words.set",
+            {{"place", "rules/items.json#items/lamp_salt/name"}, {"text", "Green salt"}});
+    EXPECT_EQ(named["done_by"], "item.set");
+    run(on, "save");
+    const json hold = held_file(on, "layouts/engine_room.json")["keepsakes"]["slots"].back();
+    EXPECT_EQ(hold["name"], "Green salt");
+    EXPECT_EQ(hold["about"], "Burns green.");
+    EXPECT_EQ(held_file(on, "layouts/trade.json")["words"]["about"].back(),
+              "Green salt: burns green.");
+#ifndef _WIN32
+    EXPECT_TRUE(layouts_script(on.pack, " --check"));
+#endif
     expect_true_ledgers(on.pack, {"words/screens.json"});
 
     const json found = run(on, "item.mentions", {{"item", "lamp_salt"}});

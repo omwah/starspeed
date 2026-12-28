@@ -637,8 +637,8 @@ starspeed-studio my-pack words.set place=content/fight_words.json#fleet_gone tex
   something else makes are only listed.
 
 `words.set` takes one line of English letters, digits and signs. What the game fills in, as `%d` or `{pilot}`, must stay.
-Words that do not fit are taken, and the answer says so. The name of a star system or a part is changed by
-`system.rename` or `part.rename`, which it runs. Undo takes all the places back at once.
+Words that do not fit are taken, and the answer says so. The name of a star system, a part or another
+item is changed by `system.rename`, `part.rename` or `item.set`, which it runs. Undo takes all the places back at once.
 
 ### Words a pack has twice
 
@@ -1102,7 +1102,7 @@ starspeed-studio [options] my-pack window item=NAME
 ```
 
 The window is built where the game has SDL3. It does everything through the commands above, and shows each one it
-runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships, parts and words, chosen at the top; each keeps its
+runs at the bottom. It has one workspace each for scenes, conversations, rooms, encounters, star systems, ships, parts, items, words and sounds, chosen at the top; each keeps its
 own arrangement of panels.
 
 The **Browser**, at the left, is the same in every workspace: [everything the pack has](#everything-a-pack-has).
