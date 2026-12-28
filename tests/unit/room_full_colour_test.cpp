@@ -224,14 +224,14 @@ TEST(room_full_colour, a_picture_in_full_colour_is_drawn_as_it_is_blended_pixel_
 
 namespace {
 
-/// The example pack small-rooms in a folder of its own; with `full`, the chandlery's backdrop put
+/// The example pack small-trade in a folder of its own; with `full`, the store room's backdrop put
 /// in full colour (`painted`), in colours on no palette of the pack's.
 fs::path rooms_pack(const std::string& name, bool full, bool truecolour, content::image& painted) {
     const fs::path source = STARSPEED_SOURCE_DIR;
     const fs::path pack = test_files::temp_root() / name;
     fs::remove_all(pack);
-    fs::copy(source / "packs/examples/small-rooms", pack, fs::copy_options::recursive);
-    const auto file = pack / "pictures/chandlery.png";
+    fs::copy(source / "packs/examples/small-trade", pack, fs::copy_options::recursive);
+    const auto file = pack / "pictures/store_room.png";
     const auto text_of = [](const fs::path& path) {
         std::ifstream in(path, std::ios::binary);
         return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -294,7 +294,7 @@ TEST(room_full_colour, a_game_that_does_not_say_truecolour_shows_it_and_all_else
     content::image painted;
     const auto before = rooms_pack("full_colour_before", false, false, painted);
     const auto after = rooms_pack("full_colour_after", true, false, painted);
-    const auto room = played(after, "chandlery");
+    const auto room = played(after, "store_room");
     ASSERT_EQ(room.width, painted.width) << "a pixel to a unit, as the game's other pictures";
     ASSERT_EQ(room.height, painted.height);
     std::size_t same = 0;
@@ -303,7 +303,7 @@ TEST(room_full_colour, a_game_that_does_not_say_truecolour_shows_it_and_all_else
             same += shown(room, x, y) == shown(painted, x, y);
     EXPECT_GT(same, room.pixels.size() / 4 * 9 / 10);
     // (The other room, on the palette, and the page the game begins on.)
-    for (const std::string other : {"workshop", ""}) {
+    for (const std::string other : {"lamp_wheel", ""}) {
         const auto was = played(before, other), is = played(after, other);
         EXPECT_EQ(was.width, is.width) << other;
         EXPECT_EQ(was.pixels, is.pixels) << other;
@@ -332,14 +332,22 @@ TEST(room_full_colour, only_a_backdrop_in_full_colour_changes_what_a_game_is_dra
     // (One that may stand in for a room's backdrop is.)
     fs::create_directories(plain / "content");
     std::ofstream(plain / "content/stand_ins.json")
-        << R"({"pictures": {"chandlery": {"var": "late", "of": ["chandlery", "unused"]}}})";
+        << R"({"pictures": {"store_room": {"var": "late", "of": ["store_room", "unused"]}}})";
     EXPECT_TRUE(has(plain));
     EXPECT_TRUE(has(rooms_pack("full_colour_one", true, false, painted)));
 }
 
 TEST(room_full_colour, the_example_packs_room_shows_it_as_the_launcher_plays_it) {
-    content::image full;
-    const auto picture = played(rooms_pack("room_full_colour_pack", true, true, full), "chandlery");
+    // The chandlery of small-rooms, whose backdrop the room import drew in full colour.
+    const fs::path pack = fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-rooms";
+    std::ifstream in(pack / "pictures/chandlery.png", std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                          std::istreambuf_iterator<char>()};
+    const auto read = formats::decode_png(bytes);
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->format, content::pixel_format::rgba8);
+    const content::image& full = *read;
+    const auto picture = played(pack, "chandlery");
     ASSERT_EQ(picture.format, content::pixel_format::rgba8);
     const int k = picture.width / full.width;
     ASSERT_EQ(picture.height, full.height * k);
@@ -350,7 +358,7 @@ TEST(room_full_colour, the_example_packs_room_shows_it_as_the_launcher_plays_it)
             same += shown(picture, x, y) == shown(full, x / k, y / k);
     const auto all = picture.pixels.size() / 4;
     EXPECT_GT(same, all * 9 / 10) << same << " of " << all;
-    // (And the floor's corner, which nothing stands on, is the picture's own.)
-    for (int x = 600; x < 640; ++x)
-        EXPECT_EQ(shown(picture, x * k, 300 * k), shown(full, x, 300)) << x;
+    // (And a strip of the bare floor, which nothing stands on, is the picture's own.)
+    for (int x = 960; x < 1040; ++x)
+        EXPECT_EQ(shown(picture, x * k, 640 * k), shown(full, x, 640)) << x;
 }

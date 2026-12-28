@@ -3,10 +3,10 @@ starspeed-input 1
 # Small Rooms: New game; Return on the chart opens the page of Hollin, Return talks to Tamsin Reed, the harbour-master
 # (her speaker an Aseprite sprite, sprites/harbourmaster.ase, idling and talking). Go on, then "Take me to the
 # chandlery.": her talk ends, and the script asks for the chandlery, which opens over the page by its entry "street"
-# (Maren calls a greeting in the background). A click on the floor behind the barrels walks the captain round their
-# foot (a hole in the walkable floor) to stand behind them, drawn behind the stack (a walk-behind).
+# (Maren calls a greeting in the background). A click on the floor behind the crates (right) walks the captain round
+# the counter to stand there, short of their foot (a hole in the walkable floor), drawn behind them (a walk-behind).
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
-# 720: twice a place of the room.
+# 720, which in a room are the room's own.
 seed 3
 intro 0
 10 down key:return
@@ -19,8 +19,8 @@ intro 0
 151 up key:return
 200 down key:return
 201 up key:return
-300 pointer 398 586
-301 pointer 400 588
+300 pointer 1178 638
+301 pointer 1180 640
 310 down mouse:left
 311 up mouse:left
-600 end
+800 end

@@ -6,7 +6,7 @@ starspeed-input 1
 # as it stood (the key gone from its peg, the captain where he stood), and a click on the signal lantern puts up its
 # choice of shutters, the script's handlers given again (the room's function ran again, r.loaded() true).
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
-# 720: twice a place of the room.
+# 720, which in a room are the room's own.
 seed 3
 intro 0
 10 down key:return
@@ -19,12 +19,12 @@ intro 0
 151 up key:return
 200 down key:return
 201 up key:return
-300 pointer 730 318
-301 pointer 732 320
+300 pointer 830 398
+301 pointer 832 400
 310 down mouse:left
 311 up mouse:left
-560 pointer 398 302
-561 pointer 400 304
+560 pointer 438 280
+561 pointer 440 282
 570 down mouse:left
 571 up mouse:left
 720 down key:return
@@ -61,8 +61,8 @@ intro 0
 929 up key:s
 940 down key:return
 941 up key:return
-1000 pointer 762 298
-1001 pointer 764 300
+1000 pointer 702 368
+1001 pointer 704 370
 1010 down mouse:left
 1011 up mouse:left
 1200 end

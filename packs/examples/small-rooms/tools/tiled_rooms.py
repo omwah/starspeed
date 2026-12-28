@@ -1,42 +1,56 @@
-"""Writes the maps of Small Rooms' two rooms in the Tiled editor's JSON form, from which `starspeed-pack room import`
-makes the rooms' set files. Python standard library alone; Tiled need not be installed (open a map in Tiled 1.10 or
-later to see and change it, then import it again).
+"""Writes the maps of Small Rooms' two rooms as the Tiled editor's JSON, painted with the tiles of rooms/tiles/, from
+which `starspeed-pack room import` makes the rooms' set files and their backdrops. Python standard library alone; Tiled
+need not be installed.
 
     python3 tools/tiled_rooms.py [<out folder: the pack's directory>]
     python3 tools/tiled_rooms.py --check     # exits 1 if a map is not what this writes
     starspeed-pack room import rooms/chandlery.tmj
     starspeed-pack room import rooms/workshop.tmj
 
-Each map is 80 by 45 tiles of 8 pixels, the room's 640 by 360 units (a pixel of the map is a unit of the room), and
-its places are tools/layout.py's, which the backdrops are drawn from. The layers (docs/modding/experimental/
-tiled-rooms.md):
+This is how the maps were first laid out. A map is an ordinary one of Tiled's: open it, paint, move things, save and
+import it, and this script is not needed again (it would write the map as it was).
 
-    backdrop       an image layer: ../pictures/chandlery.png, ../pictures/workshop.png
-    objects        hotspots (rectangles) and sprite objects (points, with the property sprite): the chandlery's door,
-                   window, tide clock, curtain, barrels, bell, ship in a bottle and Maren; the workshop's doorway,
-                   pegboard, key, signal lantern, stove, fire, workbench and high window. Exits say where they go
+Each map is 20 by 15 tiles of 64 by 48 pixels, the room's 1280 by 720 units (a pixel of the map is a unit of the room).
+The pieces' places in the sheets and their outlines are tools/pieces.json's, which tools/sheets.py wrote. The layers
+(docs/modding/experimental/tiled-rooms.md), the lowest first:
+
+    floor, walls, fittings, furniture, goods     tile layers: the backdrop
+    objects        hotspots (rectangles) and sprite objects (points, with the property sprite). Exits say where they go
                    (exit: leave, or room:entry); walk_to names a point of the layer marks
     marks          the points the objects' walk_to name
     entries        street and workshop (the chandlery), shop (the workshop)
-    walkable       the floor (a polygon), and a hole of the class "hole" (the barrels' foot; the workbench's)
-    walk_behinds   the counter and the barrels; the workbench's top and its two trestles
+    walkable       the floor (a polygon), and holes of the class "hole", the feet of what stands on it
+    walk_behinds   the counter, and each thing on the floor by its outline
     actors         the captain, the player's, where the room puts its feet with no entry
 
-and the map's properties give each room's seed and its scale line. A map cannot hold an object's states: they are
-written once by hand in the set file (the tide clock's, Maren's, the lantern's and the fire's), and each import keeps
-them. The files are written in the form Tiled writes (keys sorted, one to a line): the same bytes on every run.
+The map's property full_colour has its backdrop drawn in the tiles' own colours; seed is the room's. A map cannot hold
+an object's states: they are written once by hand in the set file, and each import keeps them. The same bytes come out
+on every run.
 """
 import json
+import math
 import os
 import sys
 
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # (run with python3 -I too, as the tests run it)
-
-import layout  # noqa: E402
 ROOT = os.path.dirname(HERE)
+with open(os.path.join(HERE, "pieces.json"), encoding="utf-8") as _f:
+    SHEETS = json.load(_f)
+PIECES = SHEETS["pieces"]
+COLUMNS, (TW, TH) = SHEETS["columns"], SHEETS["tile"]
+W, H = 20, 15
+DEEP = SHEETS["floor"]                       # a unit of floor depth, in pixels
+WALL = SHEETS["wall"]                        # the wall's height, in rows
+FOOT = WALL * TH                             # where the wall meets the floor
+MIDDLE = SHEETS["front_row"]                 # the row under the furniture in the middle of the floor
+STAND = 1.3                                  # how far from the wall one stands to look at what is on it
+
+
+def at(d):
+    """The picture's row at floor depth `d`, in units from the wall."""
+    return round(FOOT + d * DEEP)
 
 
 def prop(name, kind, value):
@@ -47,13 +61,37 @@ def text(name, value):
     return prop(name, "string", value)
 
 
+def above(name, column, edge):
+    """A piece stood with its lower edge under row `edge`: (name, column, row of its top)."""
+    return name, column, edge - PIECES[name]["size"][1]
+
+
+def baseline(y):
+    return [prop("baseline", "int", y)]
+
+
 class Map:
-    def __init__(self, backdrop):
-        self.layers = [{"id": 1, "image": "../pictures/%s.png" % backdrop, "imageheight": 360, "imagewidth": 640,
-                        "name": "backdrop", "opacity": 1, "repeatx": False, "repeaty": False, "type": "imagelayer",
-                        "visible": True, "x": 0, "y": 0}]
-        self.next_object = 1
-        self.marks = []
+    def __init__(self, sheets):
+        self.layers, self.next_object, self.marks, self.placed = [], 1, [], {}
+        self.first, self.tilesets, first = {}, [], 1
+        for sheet in sheets:
+            self.first[sheet] = first
+            self.tilesets.append({"firstgid": first, "source": "tiles/%s.tsj" % sheet})
+            first += SHEETS["tiles"][sheet]
+
+    def paint(self, name, stamps):
+        """A tile layer: each stamp a piece, its column and its top row. An empty cell of a piece hides nothing."""
+        cells = [0] * (W * H)
+        for piece, column, row in stamps:
+            p = PIECES[piece]
+            (c0, r0), (w, h) = p["at"], p["size"]
+            self.placed[piece] = (column, row)
+            for j in range(h):
+                for i in range(w):
+                    if 0 <= row + j < H and 0 <= column + i < W and p["cells"][j][i] == "1":
+                        cells[(row + j) * W + column + i] = self.first[p["sheet"]] + (r0 + j) * COLUMNS + c0 + i
+        self.layers.append({"data": cells, "height": H, "id": len(self.layers) + 1, "name": name, "opacity": 1,
+                            "type": "tilelayer", "visible": True, "width": W, "x": 0, "y": 0})
 
     def layer(self, name, objects):
         self.layers.append({"draworder": "topdown", "id": len(self.layers) + 1, "name": name, "objects": objects,
@@ -72,98 +110,158 @@ class Map:
         return self.obj(name, x, y, props=props, point=True)
 
     def rect(self, name, box, props=(), kind=""):
-        x, y, w, h = box
-        return self.obj(name, x, y, w, h, props, kind)
+        return self.obj(name, *box, props=props, kind=kind)
 
     def polygon(self, name, corners, props=(), kind=""):
         x0, y0 = corners[0]
         return self.obj(name, x0, y0, props=props, kind=kind,
                         polygon=[{"x": x - x0, "y": y - y0} for x, y in corners])
 
-    def stand(self, name, x, y, facing):
+    def stand(self, name, x, y, facing="n"):
         """A point of marks where the captain stands to act on `name`: its walk_to (an object reference) and facing."""
         mark = self.point(name + "_stand", x, y)
         self.marks.append(mark)
         return [prop("walk_to", "object", mark["id"]), text("facing", facing)]
 
-    def json(self, seed, scale):
-        (far_y, far), (near_y, near) = scale
-        return {"compressionlevel": -1, "height": 45, "infinite": False, "layers": self.layers,
+    def outline(self, piece):
+        column, row = self.placed[piece]
+        return [(x + column * TW, min(y + row * TH, H * TH - 1)) for x, y in PIECES[piece]["outline"]]
+
+    def box(self, piece):
+        xs, ys = zip(*self.outline(piece))
+        return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+    def hole(self, piece, deep):
+        """The floor under a thing `deep` units deep, a little more all round."""
+        x, y, w, h = self.box(piece)
+        left, right = max(32, x - 6), min(1248, x + w + 6)
+        top, bottom = int(y + h - deep * DEEP - 4), min(706, y + h + 4)
+        return self.rect(piece + "_foot", (left, top, right - left, bottom - top), kind="hole")
+
+    def behind(self, piece):
+        _, y, _, h = self.box(piece)
+        return self.polygon(piece, self.outline(piece), baseline(y + h))
+
+    def captain(self, x, y, facing):
+        self.layer("actors", [self.point("captain", x, y, [text("costume", "captain"), text("facing", facing),
+                                                            prop("speed", "int", 210), prop("player", "bool", True)])])
+
+    def json(self, seed):
+        return {"compressionlevel": -1, "height": H, "infinite": False, "layers": self.layers,
                 "nextlayerid": len(self.layers) + 1, "nextobjectid": self.next_object, "orientation": "orthogonal",
-                "properties": [text("scale_far", "%d, %d" % (far_y, far)),
-                               text("scale_near", "%d, %d" % (near_y, near)), prop("seed", "int", seed)],
-                "renderorder": "right-down", "tiledversion": "1.10.2", "tileheight": 8, "tilesets": [],
-                "tilewidth": 8, "type": "map", "version": "1.10", "width": 80}
+                "properties": [prop("full_colour", "bool", True), prop("seed", "int", seed)],
+                "renderorder": "right-down", "tiledversion": "1.12.2", "tileheight": TH, "tilesets": self.tilesets,
+                "tilewidth": TW, "type": "map", "version": "1.10", "width": W}
+
+
+def along(name, *columns, top=0):
+    return [(name, c, top) for c in columns]
 
 
 def chandlery():
-    L = layout.SHOP
-    m = Map("chandlery")
-    objects = [
-        m.rect("front_door", L["front_door"],
-               [text("name", "The door to the quay"), text("exit", "leave")] + m.stand("front_door", 62, 264, "n")),
-        m.rect("window", L["window"], [text("name", "The window on the harbour")] + m.stand("window", 190, 262, "n")),
-        m.point("clock", *L["clock_at"],
-                [text("name", "The tide clock"), text("sprite", "tide_clock")] + m.stand("clock", 292, 262, "n")),
-        m.rect("curtain", L["doorway"],
+    m = Map(["chandlery"])
+    rows = max(1, round(3.7 * DEEP / TH))              # the counter: its rows of floor, the depth of its front and back
+    front = rows * TH / DEEP - .45
+    back = front - 1.2
+    edge = WALL + rows
+    m.paint("floor", along("floor_by_wall", *range(0, W, 2), top=WALL) + [("floor_pool", 6, WALL)])
+    m.paint("walls", [("wall_brace", 0, 0), ("door_quay", 2, 0), ("wall_plain", 4, 0), ("window_harbour", 6, 0),
+                      ("lamp_wall", 10, 0), ("door_workshop", 12, 0)] + along("wall_plain", 14, 16, 18))
+    m.paint("fittings", [above("paddles", 0, WALL + 1), above("drawers", 7, WALL + 1), above("shelf_jars", 14, WALL + 1),
+                         above("shelf_rope", 16, WALL + 1), above("shelf_ship", 18, WALL + 1),
+                         above("rug", 7, edge + 1)] +
+            [s for s in (("loft_stores", 2, 0), ("ship_hung", 7, 0), ("loft_goods", 14, 0)) if s[0] in PIECES])
+    m.paint("furniture", [above("barrels", 0, 15), above("crates", 17, 15), above("table", 8, MIDDLE),
+                          above("chair", 11, MIDDLE), above("counter_left", 14, edge),
+                          above("counter_middle", 16, edge), above("counter_right", 18, edge)])
+    m.paint("goods", [above("rope_coil", 5, 14), above("bucket", 4, 15), above("stool", 13, edge + 1),
+                      above("bell", 14, edge), above("books", 15, edge), above("lantern", 19, edge)])
+    before = at(front + .8)                            # where one stands before the counter
+    counter = (896, at(back) - 111, 384, at(front) - at(back) + 115)
+    m.layer("objects", [
+        m.rect("front_door", (138, FOOT - 262, 108, 262),
+               [text("name", "The door to the quay"), text("exit", "leave")] + m.stand("front_door", 192, at(STAND))),
+        m.rect("window", (392, FOOT - 248, 240, 138),
+               [text("name", "The window on the harbour")] + m.stand("window", 440, at(1.5))),
+        m.point("clock", 320, at(.5),
+                [text("name", "The tide clock"), text("sprite", "tide_clock")] + m.stand("clock", 408, at(STAND), "w")),
+        m.rect("curtain", (778, FOOT - 262, 108, 262),
                [text("name", "The way to the workshop"), text("exit", "workshop:shop")] +
-               m.stand("curtain", 366, 262, "n")),
-        m.rect("barrels", (204, 244, 46, 36),
-               [text("name", "Barrels of pine tar")] + m.stand("barrels", 228, 338, "n")),
-        m.rect("bell", (436, 182, 22, 16), [text("name", "The counter bell")] + m.stand("bell", 448, 292, "n")),
-        m.rect("bottle", L["bottle"], [text("name", "A ship in a bottle")] + m.stand("bottle", 580, 292, "n")),
-        m.point("maren", *L["maren_at"],
-                [text("name", "Maren, the chandler"), text("sprite", "maren")] + m.stand("maren", 504, 292, "n")),
-    ]
-    m.layer("objects", objects)
-    m.layer("marks", m.marks)
-    m.layer("entries", [m.point("street", 62, 272, [text("facing", "s")]),
-                        m.point("workshop", 366, 268, [text("facing", "s")])])
-    m.layer("walkable", [m.polygon("floor", L["walkable"]), m.polygon("barrels_foot", L["hole"], kind="hole")])
-    m.layer("walk_behinds", [
-        m.rect("counter", (414, 190, 226, 72), [prop("baseline", "int", 262)]),
-        m.polygon("barrels", [(182, 280), (204, 280), (204, 244), (250, 244), (250, 280), (272, 280), (272, 326),
-                              (182, 326)], [prop("baseline", "int", 322)]),
+               m.stand("curtain", 832, at(STAND))),
+        m.rect("barrels", m.box("barrels"), [text("name", "Barrels of pine tar")] + m.stand("barrels", 250, 690, "w")),
+        m.rect("bell", m.box("bell"), [text("name", "The counter bell")] + m.stand("bell", 960, before)),
+        m.rect("bottle", (1172, at(.5) - 204, 92, 56),
+               [text("name", "A ship in a bottle")] + m.stand("bottle", 1190, before)),
+        m.point("maren", 1088, at((.85 + back) / 2 + .1),
+                [text("name", "Maren, the chandler"), text("sprite", "maren")] + m.stand("maren", 1010, before)),
     ])
-    m.layer("actors", [m.point("captain", 62, 272, [text("costume", "captain"), text("facing", "s"),
-                                                     prop("speed", "int", 110), prop("player", "bool", True)])])
-    return m.json(5, L["scale"])
+    m.layer("marks", m.marks)
+    m.layer("entries", [m.point("street", 192, at(1.7), [text("facing", "s")]),
+                        m.point("workshop", 832, at(1.7), [text("facing", "s")])])
+    y = at(front) + 8
+    m.layer("walkable", [m.polygon("floor", [(30, at(1.1)), (884, at(1.1)), (884, y), (1250, y), (1250, 708), (30, 708)]),
+                         m.hole("table", 1.5), m.hole("chair", .8), m.hole("barrels", 1.4), m.hole("crates", 1.3),
+                         m.hole("stool", .5), m.hole("rope_coil", .6), m.hole("bucket", .5)])
+    m.layer("walk_behinds", [m.rect("counter", counter, baseline(at(front) + 4))] +
+            [m.behind(p) for p in ("table", "chair", "barrels", "crates", "stool", "rope_coil", "bucket")])
+    m.captain(192, at(1.7), "s")
+    return m.json(5)
 
 
 def workshop():
-    L = layout.WORKSHOP
-    m = Map("workshop")
-    x, y, w, h = L["bench"]
-    objects = [
-        m.rect("doorway", L["doorway"],
+    m = Map(["chandlery", "workshop"])
+    m.paint("floor", along("sfloor", *range(0, W, 2), top=WALL) + [("sfloor_fire", 14, WALL)])
+    m.paint("walls", [("swall_door", 0, 0), ("swall_lamp", 2, 0), ("swall_window", 8, 0)] +
+            along("swall_plain", 4, 6, *range(10, 20, 2)))
+    m.paint("fittings", [above("pegboard", 4, WALL), above("wall_shelf", 10, WALL), above("drawers", 10, WALL + 1),
+                         above("shavings", 7, MIDDLE), above("logs", 18, WALL + math.ceil(2 * DEEP / TH))])
+    m.paint("furniture", [above("stove", 15, WALL + 3), above("barrel", 0, 15), above("anvil", 2, 15),
+                          above("grindstone", 13, 15), above("crates", 17, 15), above("bench", 7, MIDDLE)])
+    m.paint("goods", [above("bucket", 14, WALL + math.ceil(DEEP / TH)), above("stool", 5, 15)] +
+            [s for s in (("loft_stores", 4, 0), ("loft_goods", 10, 0)) if s[0] in PIECES])
+    m.layer("objects", [
+        m.rect("doorway", (10, FOOT - 262, 108, 262),
                [text("name", "The way back to the shop"), text("exit", "chandlery:workshop")] +
-               m.stand("doorway", 66, 268, "w")),
-        m.rect("pegboard", L["pegboard"],
-               [text("name", "The pegboard of tools")] + m.stand("pegboard", 180, 270, "n")),
-        m.point("key", *L["key_at"],
-                [text("name", "A brass key"), text("sprite", "key")] + m.stand("key", 200, 270, "n")),
-        m.point("lantern", *L["lantern_at"],
-                [text("name", "The signal lantern"), text("sprite", "lantern")] + m.stand("lantern", 382, 276, "n")),
-        m.rect("stove", L["stove"], [text("name", "The stove")] + m.stand("stove", 548, 280, "n")),
-        m.point("fire", *L["fire_at"], [text("sprite", "fire")]),
-        m.rect("bench", (x, y - 14, w, h + 14), [text("name", "The workbench")] + m.stand("bench", 330, 350, "n")),
-        m.rect("high_window", (286, 40, 64, 40), [text("name", "The high window")]),
-    ]
-    m.layer("objects", objects)
-    m.layer("marks", m.marks)
-    m.layer("entries", [m.point("shop", 70, 274, [text("facing", "e")])])
-    m.layer("walkable", [m.polygon("floor", L["walkable"]), m.polygon("bench_foot", L["hole"], kind="hole")])
-    m.layer("walk_behinds", [
-        m.rect("bench_top", (x - 2, y - 14, w + 4, 32), [prop("baseline", "int", 346)]),
-        m.rect("left_trestle", (x + 10, y + 18, 26, h - 18), [prop("baseline", "int", 346)]),
-        m.rect("right_trestle", (x + w - 36, y + 18, 26, h - 18), [prop("baseline", "int", 346)]),
+               m.stand("doorway", 64, at(STAND))),
+        m.rect("pegboard", (258, FOOT - 254, 252, 146),
+               [text("name", "The pegboard of tools")] + m.stand("pegboard", 384, at(STAND))),
+        m.point("key", 440, round(FOOT - 223 + .4 * DEEP),
+                [text("name", "A brass key"), text("sprite", "key")] + m.stand("key", 440, at(STAND))),
+        m.point("lantern", 704, at(.5) - 80,
+                [text("name", "The signal lantern"), text("sprite", "lantern")] + m.stand("lantern", 796, at(1.5), "w")),
+        m.rect("stove", (984, at(.3) - 134, 150, at(1.7) - at(.3) + 134),
+               [text("name", "The stove")] + m.stand("stove", 1056, at(3))),
+        m.point("fire", 1056, at(1.65) - 47, [text("sprite", "fire")]),
+        m.rect("bench", m.box("bench"), [text("name", "The workbench")] + m.stand("bench", 608, at(2) + 30, "s")),
+        m.rect("high_window", (530, FOOT - 248, 92, 96), [text("name", "The high window")]),
     ])
-    m.layer("actors", [m.point("captain", 70, 274, [text("costume", "captain"), text("facing", "e"),
-                                                     prop("speed", "int", 110), prop("player", "bool", True)])])
-    return m.json(9, L["scale"])
+    m.layer("marks", m.marks)
+    m.layer("entries", [m.point("shop", 64, at(1.7), [text("facing", "e")])])
+    y = at(1.9) + 6
+    m.layer("walkable", [m.polygon("floor", [(30, at(1.1)), (820, at(1.1)), (820, y), (1250, y), (1250, 708), (30, 708)]),
+                         m.hole("bench", 1.5), m.hole("anvil", 1.3), m.hole("grindstone", 1.3), m.hole("stool", .5),
+                         m.hole("barrel", 1.3), m.hole("crates", 1.3)])
+    m.layer("walk_behinds", [m.behind(p) for p in ("bench", "anvil", "grindstone", "barrel", "crates", "stool")])
+    m.captain(64, at(1.7), "e")
+    return m.json(9)
 
 
 MAPS = {"chandlery": chandlery, "workshop": workshop}
+
+
+def written(made):
+    """The map's text, a tile layer's cells a row of the room to a line, as Tiled writes them."""
+    layers = [json.dumps(one, sort_keys=True, ensure_ascii=False) for one in made["layers"]]
+    for i, one in enumerate(made["layers"]):
+        if "data" in one:
+            rows = ",\n   ".join(", ".join(map(str, one["data"][r * W:(r + 1) * W])) for r in range(H))
+            layers[i] = layers[i].replace(json.dumps(one["data"]), "[\n   " + rows + "]")
+        else:
+            layers[i] = layers[i].replace('"objects": [{', '"objects": [\n   {').replace('}, {"height"', '},\n   {"height"')
+    rest = json.dumps(dict(made, layers="LAYERS"), indent=1, sort_keys=True, ensure_ascii=False)
+    out = rest.replace('"LAYERS"', "[\n  " + ",\n  ".join(layers) + "]") + "\n"
+    assert json.loads(out) == made
+    return out
 
 
 def main():
@@ -172,7 +270,7 @@ def main():
     stale = False
     for name, made in MAPS.items():
         path = os.path.join(out, "rooms", name + ".tmj")
-        want = json.dumps(made(), indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        want = written(made())
         if "--check" in sys.argv:
             have = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
             if have != want:

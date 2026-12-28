@@ -456,14 +456,14 @@ TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
     EXPECT_NE(said.find("its tick 0 did not come in the 0 ticks run: no picture"), std::string::npos) << said;
     EXPECT_FALSE(fs::exists(shot));
     // With --answers, a page opened over the room is closed at once: a picture asked for at the tick it is closed
-    // is the room's (small-rooms' trade page, opened by Maren's talk at tick 316 as this run plays it), not lost.
+    // is the room's (small-rooms' trade page, opened by Maren's talk at tick 277 as this run plays it), not lost.
     EXPECT_EQ(launch(source / "packs/examples/small-rooms",
-                     "--room chandlery --entry street --clicks 520,200 --answers 1 --ticks 900 --shot " +
-                         quoted(shot) + " --shot-tick 316",
+                     "--room chandlery --entry street --clicks 1088,340 --answers 1 --ticks 900 --shot " +
+                         quoted(shot) + " --shot-tick 277",
                      said),
               0)
         << said;
-    EXPECT_NE(said.find("(tick 316)"), std::string::npos) << said;
+    EXPECT_NE(said.find("(tick 277)"), std::string::npos) << said;
     EXPECT_TRUE(fs::exists(shot));
     // A room that is not, an entry it has not, and options that need --room or do not mix.
     EXPECT_EQ(launch(source / "packs/examples/small-trade", "--room nowhere --ticks 5", said), 1);

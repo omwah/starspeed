@@ -1,0 +1,15 @@
+{
+ "columns": 20,
+ "image": "workshop.png",
+ "imageheight": 720,
+ "imagewidth": 1280,
+ "margin": 0,
+ "name": "workshop",
+ "spacing": 0,
+ "tilecount": 300,
+ "tiledversion": "1.12.2",
+ "tileheight": 48,
+ "tilewidth": 64,
+ "type": "tileset",
+ "version": "1.10"
+}

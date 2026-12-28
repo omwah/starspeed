@@ -18,8 +18,9 @@ shutter, and wind the clock. The game may be saved in either room and loaded bac
 | A sprite of an Aseprite file in a room | `sprites/lantern.ase`, the workshop's signal lantern |
 | A sprite's events and points | `sprites/tide_clock.json` (`events`: `chime`; `points`: `head`), `sprites/maren.json` (`pleased`) |
 | Mirrored tags | `sprites/captain.json`: each `_e` tag makes its `_w` (`mirror_as`) |
-| Two rooms, each drawn as a map of the Tiled editor and imported | `rooms/chandlery.tmj`, `rooms/workshop.tmj` (written by `tools/tiled_rooms.py`), imported to `rooms/chandlery.json` and `rooms/workshop.json`; `starspeed-pack check` imports them again and warns where a set file is not what its map imports to |
-| Objects with states, and `on_click` handlers that wait | the tide clock (`stopped`, `winding`, `running`, `chime`), Maren (`idle`, `shelf`, `nod`), the lantern (`dark`, `red`, `green`, `white`), the fire (`low`, `high`); their states written once by hand in the set files, kept by each import; `scripts/rooms.lua` |
+| Two rooms, each painted with tiles and laid out as a map of the Tiled editor, and imported | `rooms/chandlery.tmj`, `rooms/workshop.tmj` and their tiles, `rooms/tiles/`, imported to `rooms/chandlery.json` and `rooms/workshop.json`; `starspeed-pack check` imports them again and warns where a set file is not what its map imports to |
+| Objects with states, and `on_click` handlers that wait | the tide clock (`stopped`, `winding`, `running`, `chime`), Maren (`idle`, `shelf`, `reach`, `back`, `back_nod`, `nod`, some going on to another by `next`), the lantern (`dark`, `red`, `green`, `white`), the fire (`low`, `high`); their states written once by hand in the set files, kept by each import; `scripts/rooms.lua` |
+| Backdrops in full colour, drawn by the import from the map's tiles | `pictures/chandlery.png`, `pictures/workshop.png` (the maps' property `full_colour`; `truecolour` in `game.toml`) |
 | Hotspots | the door, the window, the curtain, the barrels, the bell and the ship in a bottle; the workshop's doorway, pegboard, stove, workbench and high window |
 | An object pointed at by its pixels | the brass key (`sprites/key.json`, `"hit": "pixels"`): the pegboard behind its ring is the pegboard |
 | Words said over an object, words in the background, captions | `r.say` (the captain, Maren), `r.say_background` (Maren's greeting), `r.caption` (the high window) |
@@ -30,9 +31,8 @@ shutter, and wind the clock. The game may be saved in either room and loaded bac
 | The game's variables, read by a graph | `mod.small-rooms.key`, `mod.small-rooms.wound` (`ss.vars`), read by Maren's lines' `when` |
 | Trade over a room, and its trader told | `r.trade({species = 3, by = maren})`, `maren:on_trade` (she turns to her shelves, and nods after a deal) |
 | A walking player's actor | the captain, `actors` of each set file, `"player": true`; costume `sprites/captain.json` |
-| A walkable area with a hole | the chandlery's floor less the barrels' foot; the workshop's floor less the workbench's |
-| Walk-behinds | the counter (Maren stands behind it), the barrels; the workbench's top and its two trestles |
-| A scale line | `scale` of each set file: the captain smaller at the back of the room |
+| A walkable area with holes | each room's floor less the foot of each thing that stands on it (the table, the barrels, the workbench) |
+| Walk-behinds | the counter (Maren stands behind it), and each thing on the floor by its outline |
 | Entries and exits between rooms | the curtain (`exit` to `workshop:shop`), the doorway (`chandlery:workshop`), the front door (`leave`); the entries `street`, `workshop` and `shop` |
 | A room entered by a script's request | `ss.room_open("chandlery", {}, {entry = "street"})`, as Tamsin's talk closes (`talk_closed`), after her line set `mod.small-rooms.go_in` (an effect of `dialog/harbour.json`) |
 | The rooms' events | `room_clicked` (a door's sound for each exit taken) |
@@ -63,7 +63,7 @@ Check the pack and its ledger, walk every screen and room, enter a room alone, o
 
 | Recording | Ends on | What it does |
 |---|---|---|
-| `harbour.input` | the chandlery | New game, the page of Hollin, Tamsin's talk (her sprite speaker), her line into the chandlery; a click walks the captain round the barrels' foot to stand behind them |
+| `harbour.input` | the chandlery | New game, the page of Hollin, Tamsin's talk (her sprite speaker), her line into the chandlery; a click walks the captain round the counter to stand behind the crates |
 | `chandlery.input` | the chandlery | Maren's talk in the room, "Show me your stock.", the trade page over the room, a deal, and Maren told of it |
 | `clock.input` | the chandlery | the workshop: the key taken, the lantern set to green; back in the shop the clock wound and chiming; Maren's talk at its "thanks" state, and "Let the clock chime." |
 | `save.input` | the workshop | the key taken; Alt+G saves the game in the room, Alt+L loads it, the room comes back as it stood; the lantern's choice |
@@ -71,8 +71,8 @@ Check the pack and its ledger, walk every screen and room, enter a room alone, o
 The walk (`--walk`) enters each room as its set file puts the captain and by each of its entries, acts on every
 object from each, and plays the other answers of the choices met (Maren's talk, the barrels, the lantern) once, from
 the first entry that meets them: it does not click places of the floor, nor act on one object after another in one
-visit, nor play Maren's talk to its end down every loop of it. The recordings play what it does not: the walk round
-the barrels, the key carried to the clock, the trade and the save.
+visit, nor play Maren's talk to its end down every loop of it. The recordings play what it does not: the walk behind
+the crates, the key carried to the clock, the trade and the save.
 
 Each recording's first line under `# expect-screen:` names the screen it ends on, which the test of the example packs
 (`tests/unit/example_pack_test.cpp`) checks; `tests/unit/room_example_test.cpp` plays them through the game's real
@@ -81,44 +81,92 @@ screens and checks what each changed.
 ## What the files are
 
 - `game.toml`: the pack's id, name, format 6, its parts (`chart`, `trade` and `talks`; no travel: Hollin is the
-  one place) and the script. Every screen and both rooms are laid out in 640 by 360 units, two pixels to a unit.
+  one place) and the script. The menus and pages are laid out in 640 by 360 units, two
+  pixels to a unit; both rooms in 1280 by 720, a pixel to a unit.
 - `species.json`, `clusters.json`, `clusters/1.json`, `prices.json`, `rules/items.json`, `rules/numbers.json`,
   `content/`: the game's data. The harbourfolk (2) keep Hollin; the chandlers (3) are Maren's people, met only in
   her shop.
 - `dialog/`, `words/`, `scenes/2d/`: the two conversations, their words and their sprite speakers.
 - `menus.json`, `layouts/window_pages.json`: the title's menu, and where the Settings, the save and the load
   dialogs are drawn.
-- `rooms/`, `sprites/`, `scripts/rooms.lua`: the rooms, their sprites and the script that runs them.
+- `rooms/`: each room's map (`.tmj`), what the import made of it (`.json`), and the tiles the maps are painted with
+  (`tiles/`).
+- `sprites/`, `scripts/rooms.lua`: the people and things of the rooms, and the script that runs them.
 - `rules/saving.json`: where the game may be saved: the chart, the page of a system, and a room over that page.
-- `pictures/`, `audio/`, `fonts/`: drawn and made by the scripts of `tools/`, all with the Python standard library
-  but `tools/fonts.py`, which needs Pillow and the DejaVu fonts. Each script makes the same bytes on every run:
+- `pictures/`: the two rooms' backdrops (drawn by the import), the title and the page of Hollin.
+- `audio/`, `fonts/`, `recordings/`: the sounds, the typefaces and the recordings above.
 
-| Script | What it makes |
-|---|---|
-| `tools/palette.py` | the one palette every picture and sprite shares: ramps of sixteen by what is drawn in them, entries 216 to 239 the menus' colours; 240 to 255 left to the toolkit, which a room puts its colours in |
-| `tools/layout.py` | where things stand in the rooms, shared by the backdrops and the maps |
-| `tools/backdrops.py` | `pictures/`: the two rooms' backdrops, the title, the page of Hollin |
-| `tools/figures.py` | the captain, Maren (JSON and sheets) and the harbour-master (`.ase`) |
-| `tools/props.py` | the tide clock, the key, the fire (JSON and sheets) and the signal lantern (`.ase`) |
-| `tools/tiled_rooms.py` | the rooms' maps, `rooms/*.tmj` (`--check`: whether they are as written) |
-| `tools/sounds.py` | `audio/` |
-| `tools/fonts.py` | `fonts/` |
-| `tools/ledger.py` | `ASSETS.toml`, run last (`--check`: whether it is as written) |
+The rooms are seen from low down, 12 degrees above level: walls and fronts are upright, and the floor is a shallow
+strip along the bottom. The tiles and the people were rendered mostly from [Kenney](https://kenney.nl)'s free 3D models
+(CC0; `LICENSE` lists the kits).
+
+## Change a room in Tiled
+
+You need [Tiled](https://www.mapeditor.org) (made with 1.12.2) and `starspeed-pack`. None of the scripts of `tools/`
+is needed.
+
+1. Open `rooms/chandlery.tmj` in Tiled. The tiles come with it.
+2. Change what you like. The layers `floor`, `walls`, `fittings`, `furniture` and `goods` are the picture. Each thing
+   is whole in the tile sheet: drag a box over it there to pick it up as a stamp, and click to put it down. The
+   layers of objects are what the game knows of the room: where a click works (`objects`), where the captain may walk
+   (`walkable`, whose holes are the feet of the furniture), and what he goes behind (`walk_behinds`). If you move a
+   barrel, move its hole and its walk-behind too.
+3. Save (Ctrl+S), as it is: the game's tools read Tiled's own JSON maps.
+4. Import it, from the pack's folder. This draws the backdrop, `pictures/chandlery.png`, and writes
+   `rooms/chandlery.json`:
+
+       starspeed-pack room import rooms/chandlery.tmj
+
+5. Look at it. The preview draws the walkable floor, the hotspots and the walk-behinds over the backdrop:
+
+       starspeed-pack room preview rooms/chandlery.json --out ../preview.png
+       starspeed --data . --room chandlery
+
+An import writes over the backdrop and the set file, so change the map and not those two. The one thing kept from the
+set file is the objects' `states` (the lantern's four shutters), which a map cannot hold: write those by hand, once.
+`starspeed-pack check` says when a map was changed and not imported. A room's picture is as large as its map: 20 by 15
+tiles of 64 by 48 pixels, 1280 by 720.
+
+## The scripts that made the files
+
+The scripts of `tools/` made the pack's files in the first place, each the same bytes on every run, but for
+`render.py`, whose pictures may differ by a hair that no eye sees. Those marked * need nothing but Python; `sheets.py`
+needs numpy and Pillow, `fonts.py` Pillow and the DejaVu fonts, and `render.py` runs in Blender (5.3).
+
+- `render/render.py` (with `people.py`, `workshop.py` and `view.py`): renders every tile piece and every frame of the
+  people from Kenney's kits. `view.py` holds the angle.
+- `sheets.py`: from the renders, `rooms/tiles/`, the sprites of the rooms, `pieces.json` (where each piece is in the
+  sheets) and `palette.json` (the palette's colours).
+- `palette.py` *: the one palette every sprite, the title and the page of Hollin share: 1 to 215 for what is drawn, 216
+  to 239 the menus' colours, 240 to 255 left to the toolkit, which a room puts its colours in.
+- `backdrops.py` *: the title and the page of Hollin.
+- `figures.py` *: the harbour-master (`.ase`).
+- `tiled_rooms.py` *: the maps as they were first laid out (`--check`: whether they still are). Once you change a map
+  in Tiled, do not run this: it would write the map as it was.
+- `sounds.py` *: `audio/`; `fonts.py`: `fonts/`.
+- `ledger.py` *: `ASSETS.toml`, run last (`--check`: whether it is as written).
 
 `draw.py`, `pngio.py` and `aseio.py` are the canvas, the PNG writer and the Aseprite writer the scripts share.
 
-To make the files again, from the pack's folder: `python3 tools/backdrops.py`, `python3 tools/figures.py`,
-`python3 tools/props.py`, `python3 tools/tiled_rooms.py`, `starspeed-pack room import rooms/chandlery.tmj` and
-`rooms/workshop.tmj`, `python3 tools/sounds.py`, then `python3 tools/ledger.py`.
+To make the pictures again, from the pack's folder, with Kenney Game Assets All-in-1 unpacked in `<bundle>` and an
+empty folder of yours for `<renders>`:
+
+    blender -b --factory-startup --disable-autoexec -noaudio -P tools/render/render.py -- <bundle> <renders>
+    python3 tools/sheets.py <renders>
+    python3 tools/backdrops.py
+    python3 tools/figures.py
+    python3 tools/tiled_rooms.py
+    starspeed-pack room import rooms/chandlery.tmj
+    starspeed-pack room import rooms/workshop.tmj
+    python3 tools/ledger.py
 
 ## Make it your own
 
 1. Change `id` and `name` in `game.toml`.
-2. Draw a backdrop on the pack's palette (`starspeed-pack picture` brings a full-colour picture onto it), open a map
-   of `rooms/` in Tiled, draw the floor, its holes, the walk-behinds and the hotspots over it, export it as JSON and
-   `starspeed-pack room import` it. `starspeed-pack room preview` draws what the set file says.
+2. Paint a room with the tiles of `rooms/tiles/`, or with a tile sheet of your own, as "Change a room in Tiled" tells.
 3. Register the room in `scripts/rooms.lua` with `starspeed.room` and give its objects their handlers.
 4. `starspeed-pack check`, `starspeed --walk`, and `starspeed --room <name>` to try it alone.
 
 `ASSETS.toml` and `LICENSE` say where each file comes from and its licence: the pack is CC0-1.0, except the font
-atlases, made from the DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
+atlases, made from the DejaVu fonts (`fonts/LICENSE-DejaVu.txt`). The rooms' tiles and people are rendered mostly from
+Kenney's CC0 kits, listed in `LICENSE`.

@@ -1,6 +1,6 @@
 // The example pack small-rooms (packs/examples/small-rooms), the sprite and room layer in one place, played by its
 // recordings through the game's real screens: Tamsin's talk on the page of Hollin leading into the chandlery by a
-// script's request, the captain walking round the barrels' foot to stand behind them, Maren's talk shown in the
+// script's request, the captain walking to stand behind the crates, Maren's talk shown in the
 // room and changing it (room_state:), the trade page over the room and Maren told of the deal, the workshop by an
 // exit (the key taken, the lantern's shutter chosen), the tide clock wound and chiming, the save in a room and the
 // load back into it; and the same pictures and state in every replay.
@@ -80,7 +80,7 @@ struct example_run {
 
 } // namespace
 
-TEST(room_example, the_harbour_masters_talk_leads_into_the_chandlery_and_the_captain_walks_behind_the_barrels) {
+TEST(room_example, the_harbour_masters_talk_leads_into_the_chandlery_and_the_captain_walks_behind_the_crates) {
     // (harbour.input to the tick the talk is up: Tamsin's speaker, an Aseprite sprite.)
     {
         example_run w("talk", "harbour.input", 120);
@@ -99,12 +99,12 @@ TEST(room_example, the_harbour_masters_talk_leads_into_the_chandlery_and_the_cap
     EXPECT_EQ(shop->room().entry(), "street");
     EXPECT_EQ(w.variable("mod.small-rooms.go_in"), 0) << "taken as the talk closed";
     EXPECT_EQ(w.variable("room.chandlery.visits"), 1);
-    // The captain went round the barrels' foot (a hole of the floor) and stands behind the stack: above the
-    // baseline of its walk-behind (322), within its width, where the backdrop's barrels are drawn over the legs.
+    // The captain stands behind the crates: above the baseline of their walk-behind (715), within its width, where the
+    // backdrop's crates are drawn over the legs.
     const auto& captain = shop->room().at(shop->room().player());
-    EXPECT_EQ(captain.record.x, 200);
-    EXPECT_EQ(captain.record.y, 294);
-    EXPECT_LT(captain.record.y, 322);
+    EXPECT_EQ(captain.record.x, 1180);
+    EXPECT_EQ(captain.record.y, 640);
+    EXPECT_LT(captain.record.y, 715);
     EXPECT_FALSE(shop->room().moving(shop->room().player()));
 }
 

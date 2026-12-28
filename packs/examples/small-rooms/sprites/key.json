@@ -2,11 +2,10 @@
   "format": 1,
   "sheet": "key.png",
   "frames": [
-    {"cut": [0, 0, 16, 34], "origin": [8, 1], "ticks": 70}
+    {"cut": [0, 0, 32, 56], "origin": [16, 5], "ticks": 70}
   ],
   "tags": {
     "idle": {"from": 0, "to": 0}
   },
-  "points": {},
   "hit": "pixels"
 }

@@ -32,7 +32,7 @@ ss.on("room_clicked", function(e)
   if DOORS[e.object] then ss.sound("effect.room.door") end
 end)
 
--- The chandlery. Maren (an object of the set file, a sprite in three states) talks with her conversation shown in
+-- The chandlery. Maren (an object of the set file, a sprite in several states) talks with her conversation shown in
 -- the room (r.talk): its words over her, its lines in the strip. Her graph's actions change the room
 -- (room_state:): "Show me your stock." sets the room's variable trade, which this script reads as the talk ends
 -- and opens the trade page over the room (r.trade); she turns to her shelves while it is open (on_trade).
@@ -65,7 +65,7 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
     if what == "open" then
       maren:set_state("shelf")
     else
-      maren:set_state(deals > 0 and "nod" or "idle")
+      maren:set_state(deals > 0 and "back_nod" or "back")     -- (she turns round again, and nods after a deal)
     end
   end
 
@@ -94,6 +94,11 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
 
   function bell:on_click()
     r.sound("effect.room.chime")
+    maren:set_state("shelf")          -- she turns to her shelves, then "reach" (the state's next)
+    r.wait(330)
+    maren:set_state("back_nod")
+    maren:wait_tag()                  -- round again,
+    maren:wait_tag()                  -- and a nod
     r.say({ by = maren, text = "I'm right here, love. No need to ring." })
   end
 
@@ -108,7 +113,7 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
 
   function window:on_click()
     captain:face("s")
-    r.say({ by = captain, text = "The moon on the swell, and two masts at their moorings." })
+    r.say({ by = captain, text = "The last of the sun on the swell, and two ships at their moorings." })
   end
 
   function bottle:on_click()
@@ -164,7 +169,7 @@ ss.room("workshop", function(r, args)
   end
 
   function high_window:on_click()
-    r.caption({ text = "The moon over Hollin, through a pane the size of a book.", x = 320, y = 20,
+    r.caption({ text = "Dusk over Hollin, through a pane the size of a book.", x = 640, y = 40,
                 align = "centre", ticks = 210 })
   end
 end)

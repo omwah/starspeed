@@ -1,7 +1,8 @@
 # Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-rooms --provenance
-# packs/examples/small-rooms/ASSETS.toml`. Every picture, sprite and sound was drawn or made by the scripts
-# in tools/ for this pack; the font atlases are drawn from the DejaVu typefaces.
+# packs/examples/small-rooms/ASSETS.toml`. The rooms' tiles, and the sprites seen in them, are rendered from
+# Kenney's CC0 kits (kenney.nl; LICENSE lists them) by the scripts in tools/; every other picture and sound
+# was made by the scripts in tools/ for this pack; the font atlases are drawn from the DejaVu typefaces.
 
 [ledger]
 version = 1
@@ -10,13 +11,13 @@ allowed = ["CC0-1.0", "Bitstream-Vera"]
 [[file]]
 path = "LICENSE"
 generator = "hand-written"
-sha256 = "05302d3c62d79866df0c28198a2ced34da07e6353114a11006e6b6d5482a534d"
+sha256 = "dc341d0c56274d596baf533ee7052636de8058f729181ba7739ac0ac5a8c0f56"
 licence = "CC0-1.0"
 
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "6fc1384a80dcc75b5582dd98b8734a42622147536c6066641e0a3b5d9fcaebff"
+sha256 = "8bb45c0bf02a5ccf5868af3091373c673ed27916f48015498536cc0b7f90fd2c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -146,13 +147,13 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "1446f0e5638501b7d4632abfe27d56b842ff94fe675fdd8011cefdb326b4840a"
+sha256 = "506e701ed0fa797bfcd24204b937220d0d73534c62d51780742549d8eecd4192"
 licence = "CC0-1.0"
 
 [[file]]
 path = "layouts/window_pages.json"
 generator = "hand-written"
-sha256 = "6e7674b9e0887af9033650dcd4f580863e2e1327807f51feb65ac8ba23f681a3"
+sha256 = "fb53d2b5cd44aa819c5c34650262d7f3225a02a09198d29c7ede91c6312db956"
 licence = "CC0-1.0"
 
 [[file]]
@@ -161,36 +162,38 @@ generator = "hand-written"
 sha256 = "dae051a3b073116de76683738779289b6a8225f34b4dd1851e9d9982032fa455"
 licence = "CC0-1.0"
 
+# the backdrop, drawn from the map's tiles
 [[file]]
 path = "pictures/chandlery.png"
-generator = "tools/backdrops.py"
-command = "python3 tools/backdrops.py"
-inputs = ["tools/palette.py", "tools/layout.py"]
-sha256 = "6f70dab88f0ba5c1a0fd9b56b32ca5ce9966bbd9452f58d5c1c900861d6e2a37"
+generator = "starspeed-pack room import"
+command = "starspeed-pack room import rooms/chandlery.tmj"
+inputs = ["rooms/chandlery.tmj", "rooms/tiles/chandlery.png"]
+sha256 = "fe7fa5a7279386ff0420bcd03977612904c194e7a148e2307c923d6a7e941626"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/systems/hollin.png"
 generator = "tools/backdrops.py"
 command = "python3 tools/backdrops.py"
-inputs = ["tools/palette.py", "tools/layout.py"]
-sha256 = "b05ae0ea3ef85c3b265a8c6e0d8653ef4c9febaa49371e2a40243f4493206e94"
+inputs = ["tools/palette.py", "tools/palette.json"]
+sha256 = "37c68859a19520483203bbdd98ff7d3cd91b6e181adc8aa3da0a2dd0602faeb6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "pictures/title.png"
 generator = "tools/backdrops.py"
 command = "python3 tools/backdrops.py"
-inputs = ["tools/palette.py", "tools/layout.py"]
-sha256 = "3b28bb638763b7f28b72f2fcad91427f13391a1425a9c3570ab4c3bf39a66fb0"
+inputs = ["tools/palette.py", "tools/palette.json"]
+sha256 = "33b76eb256f48a0a89fcab6a4348de6094c5c11b516c4c6fb9b09c5af4dafb76"
 licence = "CC0-1.0"
 
+# the backdrop, drawn from the map's tiles
 [[file]]
 path = "pictures/workshop.png"
-generator = "tools/backdrops.py"
-command = "python3 tools/backdrops.py"
-inputs = ["tools/palette.py", "tools/layout.py"]
-sha256 = "fe7e20a5fc05b076dec9d14d699c4e5779868f866f166d3f9374ef49b02afa9a"
+generator = "starspeed-pack room import"
+command = "starspeed-pack room import rooms/workshop.tmj"
+inputs = ["rooms/workshop.tmj", "rooms/tiles/chandlery.png", "rooms/tiles/workshop.png"]
+sha256 = "e0cf24b498b9af93a5bcc2e0fe974b1ba35355eddb74a9c08f4ef6198de361b9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -202,25 +205,25 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/chandlery.input"
 generator = "hand-written"
-sha256 = "a17486cf72a02deb9286ff0a7612ecbbfc1d35df0ba234f5fa8e84c438d223f4"
+sha256 = "1d7646f4ef5d034217cb2e7115e6e8a8247ede3416a58a906952b53a810ac36a"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/clock.input"
 generator = "hand-written"
-sha256 = "6d145ccc72512b27ce4fba8dd733943bc766b691056b6e21dbcd57b8e52187ec"
+sha256 = "f793af6c0b6fb2dce6e408b363b8c698cf88902314f5e990f7f98def72a2d8be"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/harbour.input"
 generator = "hand-written"
-sha256 = "9cdf179291240066a095165a3a6e883ac4daabc6435dfa22a6abbb3ae78f1252"
+sha256 = "ad2f7f54329069e9a9446d187377f759820b2fa50c5d05389f69691f937e5521"
 licence = "CC0-1.0"
 
 [[file]]
 path = "recordings/save.input"
 generator = "hand-written"
-sha256 = "168ed3db630b6811dd95b80d557f527bdc89be15101a49bcb704c8290f9611b0"
+sha256 = "cb416cbb10526170a0fe1988678c7de4a0e0c3a3e5f482d1d4195863aa0ab030"
 licence = "CC0-1.0"
 
 # the states of the tide clock and of Maren were written once by hand; each import keeps them
@@ -229,15 +232,49 @@ path = "rooms/chandlery.json"
 generator = "starspeed-pack room import"
 command = "starspeed-pack room import rooms/chandlery.tmj"
 inputs = ["rooms/chandlery.tmj"]
-sha256 = "1c5141b25159261f1b9e0d3f71a858811c91078638f69244d100556b89b7d55f"
+sha256 = "eb7ed0fde6439b568d1ad18a54b683a22a851c41df0aa5c8ef67e242437d1047"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/chandlery.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
-inputs = ["tools/layout.py"]
-sha256 = "849d9782fc8fe80c7170ece906769cdacc591281a1d45a0f9c5dbac083e22091"
+inputs = ["tools/pieces.json"]
+sha256 = "ca528e18e4a1f50d4cfb7b167df4d7b5b39e811723ec700ea876512b5e99cb22"
+licence = "CC0-1.0"
+
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
+[[file]]
+path = "rooms/tiles/chandlery.png"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "b07696940f679153889b6f18306d26a64bc9f20845d9d530e1bacc997719938c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/tiles/chandlery.tsj"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "1da18cfed2556caaa38da19938ffd95406e36192a16dd22cc8973c0f38b1478e"
+licence = "CC0-1.0"
+
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
+[[file]]
+path = "rooms/tiles/workshop.png"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "30e42f24033222e380967f18d6bf8e2340a46c0e06e7647566116c23b1049afb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/tiles/workshop.tsj"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "2bd4ee78ff8c01dc22fc9ed34c217a06db67177afca309061da19ef4565048e4"
 licence = "CC0-1.0"
 
 # the states of the signal lantern and of the fire were written once by hand; each import keeps them
@@ -246,15 +283,15 @@ path = "rooms/workshop.json"
 generator = "starspeed-pack room import"
 command = "starspeed-pack room import rooms/workshop.tmj"
 inputs = ["rooms/workshop.tmj"]
-sha256 = "833619f402afb73e5f62b9d84a153592c4b32eedfcb9632d6deeaf57024eeee4"
+sha256 = "54c7db3ecdc88ea4811534e29792d30f354e7eb2006c67bd5a8eb5f99ab15add"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/workshop.tmj"
 generator = "tools/tiled_rooms.py"
 command = "python3 tools/tiled_rooms.py"
-inputs = ["tools/layout.py"]
-sha256 = "e2479aa494257f6000e38d8f71badf0dfebc64b609c7a7363f3e5c44f8464b23"
+inputs = ["tools/pieces.json"]
+sha256 = "151e9c1de10599748266a28bc5b0323902cbe568e3542f57f121c67d28a0ac95"
 licence = "CC0-1.0"
 
 [[file]]
@@ -284,13 +321,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/2d/maren.json"
 generator = "hand-written"
-sha256 = "0f2e45fbbd8f2f52836b7c9002affae98230dddccff33d575c2f811e8cae690e"
+sha256 = "6273a5263a1d29371609cf1853227d7cf1d5f9a9580e04b9618c61380b6dbdc9"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scripts/rooms.lua"
 generator = "hand-written"
-sha256 = "75bb19d8496c6d13fed60b0e82030653fe2ddc8c4f47fb0071a5d20a57f652d6"
+sha256 = "5ce686ef759ad132b8af95960d63468386366630665f9a3813228d269e2d7e0c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -301,98 +338,104 @@ licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/captain.json"
-generator = "tools/figures.py"
-command = "python3 tools/figures.py"
-inputs = ["tools/palette.py"]
-sha256 = "04a44efbe61ab3eaf289418789905ed676732d54f9b4c9e44d1ba3a6ab68d0e4"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "b947e8af796ddb2f6bce45fb7461930493f19ade16589ff2a19e3bd8d18d5fbd"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/captain.png"
-generator = "tools/figures.py"
-command = "python3 tools/figures.py"
-inputs = ["tools/palette.py"]
-sha256 = "b2993b8908f64a80a3e83e63a28bf932f230d4d65f848cced46e32479871eb33"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "62c2bf59e6a70910be012ab32ad8a60fff24a463fff66e0411dc0070b0fd173a"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/fire.json"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "b05866e0c14b50843f0c4a345bec7de024e5f840d1ca38e8a9253c3faf9e44d7"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "35798c23bd607f31621786a7931fa2957585fc37da55fb94343fd1ceb8894c95"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/fire.png"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "be867211386c4bcf16075a3f538503db5ca3df68e60dbf38452f3e1fcdc6d7e8"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "22e86fd15ffc40202a60ed27cba969e6873944b33f67fc2e7152ceb50cabf829"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/harbourmaster.ase"
 generator = "tools/figures.py"
 command = "python3 tools/figures.py"
-inputs = ["tools/palette.py"]
-sha256 = "4a2c1954cfc5f5b4708472658f84f7caa7e20401abb1a9b079e99bd4cc1ec5ef"
+inputs = ["tools/palette.py", "tools/palette.json"]
+sha256 = "3afedf88a58c026d377f325c4432a603d3b581d09727035af2c39e7f91e60243"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/key.json"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "178415b1630866992ddc70ef36e8c979e8391ab05759a096c5446608123ceb52"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "6ec1027f63ba48b0298a0f5032ea397a75c166792ce02180e088bc87c85d2539"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/key.png"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "e773447c05828359f32f1fcc8344660277d7dc0731681b44cb27585129d65db0"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "0e46589be746a34c7056a1c399b966cd197c07cdbb70a70acd40676e5d7a8a06"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/lantern.ase"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "647fe2540afdea292cf1200669729337a68e5c9be1430c2183c4c6c134e055af"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "198df916e9044b3fca298352ceefc0c08ad888f4fe3cf89e06a10530a115c14f"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/maren.json"
-generator = "tools/figures.py"
-command = "python3 tools/figures.py"
-inputs = ["tools/palette.py"]
-sha256 = "13e227afeac1c32805e6619510a87d778e556438a0a7f5b36abf7f78070eada8"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "0973384d1f7493629ebf969ff73fb1cfda0c062cdb0548c559e8f26f849a8f77"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/maren.png"
-generator = "tools/figures.py"
-command = "python3 tools/figures.py"
-inputs = ["tools/palette.py"]
-sha256 = "0c2014065d7d11bb64f17acbc3f102dd53a5be52904e5d86fbae18c622b3c791"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "b74116b1e3b711701c994d49157e5dbb3ab413936bf301474d202174dd50a0e7"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/tide_clock.json"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "319b8bdf7e7ce531c6cf9b1afd02095769a9697f03ca527e63d65f0d7c43f4ee"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "16c24eb8f670c8d78b5fb9003f4483bd5b6987ebca9a241a10ae226ef8f99a7f"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "sprites/tide_clock.png"
-generator = "tools/props.py"
-command = "python3 tools/props.py"
-inputs = ["tools/palette.py"]
-sha256 = "80fc60da2b502381c8283e556b6fd5054e98234ff175ed66c037fb2b6db14e82"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "3ef0d0b5bf0f82be58988b346de8d765a7f1616311c050e1ee83aace8b379155"
 licence = "CC0-1.0"
 
 [[file]]
@@ -404,7 +447,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/backdrops.py"
 generator = "hand-written"
-sha256 = "a3537138cd9e6e5cc8c10b9a4d61191ef6d8eb7a070020871b7d2643b61dacc0"
+sha256 = "3ffb2943925a81c0093cefb27e022e2a522f4138382af732a738dea55f60c059"
 licence = "CC0-1.0"
 
 [[file]]
@@ -416,7 +459,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/figures.py"
 generator = "hand-written"
-sha256 = "76fc49d65d4d7eb77bc594d24e8332392e7bb960c051e6f13204ebdf3fa51c6a"
+sha256 = "eb039f61f8e53c554b2455bbc29eb44b5e40c6a9d91f0840c07899e246e49dac"
 licence = "CC0-1.0"
 
 [[file]]
@@ -426,21 +469,31 @@ sha256 = "38ca4b3d8761623b2ab2e8ab4606a02b8708bd9e40c4f34258de6c5bfd2d2967"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tools/layout.py"
+path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "1da5e73e5fc6cffeb2ec33cc1a0fac07938fb59fa9873c6ee517a27af59b01bf"
+sha256 = "031c8c2f7ea9db61a86214cb092bd6aad2e329ffff6e761d29a591bbe755e664"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tools/ledger.py"
-generator = "hand-written"
-sha256 = "c6777eb1d9dad44f1179e8f2e57c1a6b4a39af12ecd30d62759a9bfb75f111dc"
+path = "tools/palette.json"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "192da380897f345c30ba4eb7c76119c48361a10977eb73fddc57a36b76d7e84b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/palette.py"
 generator = "hand-written"
-sha256 = "9ce1c062decf8dd29006e3b610509f360d890bac652fcfb2f9d35d6ba6163c45"
+sha256 = "7a28241d7cd47c4a8170fde6ed3ea74a732e6182c2de28d2419e601c3c04775e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/pieces.json"
+generator = "tools/sheets.py"
+command = "python3 tools/sheets.py <renders>"
+inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
+sha256 = "dbe0ead95d4a551c271bf3e7a5dccb5db910d45f59b13a1dffa11d48017a1a43"
 licence = "CC0-1.0"
 
 [[file]]
@@ -450,9 +503,33 @@ sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
 licence = "CC0-1.0"
 
 [[file]]
-path = "tools/props.py"
+path = "tools/render/people.py"
 generator = "hand-written"
-sha256 = "9db4ff844033c88e199e800942a88cd56241749199013455a8176a0fafa59e2d"
+sha256 = "9b82b292a96d2a2dba3dc5ab4af66e376daff892c0d1062a8fc74c42b98f20c3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/render/render.py"
+generator = "hand-written"
+sha256 = "21e80a3c3c047637d3accc506972d77e01f9bf8ad29eb49ef975fc274dcadd1e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/render/view.py"
+generator = "hand-written"
+sha256 = "0f5a7c62dcbf8848771bbf531cca60176e20d6c9c8d6320554f1b71f9b01039d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/render/workshop.py"
+generator = "hand-written"
+sha256 = "67f4582c8b48d88b45be5815580f7bc9a3f96c3f8650505768edb5fa265e38de"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/sheets.py"
+generator = "hand-written"
+sha256 = "d9222034814247e95e07930b2af0dad554d049956fa00ef6b98243f3472a2a5b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -464,7 +541,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/tiled_rooms.py"
 generator = "hand-written"
-sha256 = "312c7ba08e5d7cb042f3cffef6feb4cfa3467304639e6169028e2d84a6e5d998"
+sha256 = "67319b7cd4c58e00791246a8b7d89cc014a683c16a479976ba4d333fd71014c1"
 licence = "CC0-1.0"
 
 [[file]]

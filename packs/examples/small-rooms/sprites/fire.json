@@ -2,17 +2,18 @@
   "format": 1,
   "sheet": "fire.png",
   "frames": [
-    {"cut": [0, 0, 48, 32], "origin": [24, 31], "ticks": 8},
-    {"cut": [48, 0, 48, 32], "origin": [24, 31], "ticks": 8},
-    {"cut": [96, 0, 48, 32], "origin": [24, 31], "ticks": 8},
-    {"cut": [144, 0, 48, 32], "origin": [24, 31], "ticks": 6},
-    {"cut": [192, 0, 48, 32], "origin": [24, 31], "ticks": 6},
-    {"cut": [240, 0, 48, 32], "origin": [24, 31], "ticks": 6}
+    {"cut": [0, 0, 80, 56], "origin": [40, 54], "ticks": 8},
+    {"cut": [80, 0, 80, 56], "origin": [40, 54], "ticks": 8},
+    {"cut": [160, 0, 80, 56], "origin": [40, 54], "ticks": 8},
+    {"cut": [240, 0, 80, 56], "origin": [40, 54], "ticks": 8},
+    {"cut": [320, 0, 80, 56], "origin": [40, 54], "ticks": 6},
+    {"cut": [400, 0, 80, 56], "origin": [40, 54], "ticks": 6},
+    {"cut": [480, 0, 80, 56], "origin": [40, 54], "ticks": 6},
+    {"cut": [560, 0, 80, 56], "origin": [40, 54], "ticks": 6}
   ],
   "tags": {
-    "low": {"from": 0, "to": 2},
-    "high": {"from": 3, "to": 5}
+    "low": {"from": 0, "to": 3},
+    "high": {"from": 4, "to": 7}
   },
-  "points": {},
   "hit": "box"
 }

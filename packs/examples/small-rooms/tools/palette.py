@@ -1,28 +1,20 @@
-"""The one palette of Small Rooms, shared by every picture and sprite of the pack.
+"""The one palette of Small Rooms, shared by its sprites, its title and the page of Hollin.
 
-The game puts up the palette of the picture it shows, so every picture carries the same 256 entries. They are
-ramps of sixteen, each from a dark colour to a light one, named for what is drawn in them:
+The game shows one palette at a time, that of the picture behind its menus (pictures/title.png), and every sprite and
+palette picture must hold the same 256 entries. (The two rooms' backdrops are in full colour and hold none.)
 
-    0          black; index 0 of a sprite or a backdrop's walk-behind is clear, so nothing drawn uses it
-    1-15       wood: floorboards, the counter, shelves, barrels (entry 1 is the darkest ink of every outline)
-    16-31      plaster: the walls, warm cream under lamplight
-    32-47      sea: the harbour at night, from the deep to the moonlit swell
-    48-63      brass: the tide clock, lamps, a key
-    64-79      stone and iron: the stove, the hearth, tools
-    80-95      bottle glass and the lantern's green
-    96-111     rust: Maren's coat, a red shutter, roof tiles
-    112-127    skin
-    128-143    the captain's blue coat
-    144-159    lamplight, from amber to the white of a flame
-    160-175    dusk: the sky over the harbour
-    176-191    rope and canvas
-    192-207    the harbour-master's oilskin (sea green)
-    208-215    hair, from black to grey
+    0          black; index 0 of a sprite is clear, so nothing drawn uses it
+    1-215      made for this pack's own sprites and pictures by tools/sheets.py, from dark to light, and kept in
+               tools/palette.json (entry 1, the darkest, is the ink of every drawn outline)
     216-239    the drawn parts of the menu and the system page: ink, frames, words
     240-255    left to the toolkit: a room puts its own colours there (rooms.md), so nothing of a room uses them
 
-Nothing here is random: the same table comes out on every run. Standard library only.
+The pictures that a script draws (tools/backdrops.py, tools/figures.py) are drawn in ramps of up to sixteen colours,
+each from a dark colour to a light one and named for what is drawn in it (RAMPS); `shade` gives the entry of the palette
+nearest to a colour of a ramp. Standard library only.
 """
+import json
+import os
 import sys
 
 sys.dont_write_bytecode = True
@@ -67,6 +59,7 @@ UI = {
     "amber": (222, 246, 184, 84),
     "amber_dark": (223, 150, 96, 34),
     "title": (224, 255, 222, 150),
+    "red": (225, 132, 49, 29),
 }
 ENTRY = {name: value[0] for name, value in UI.items()}
 
@@ -75,22 +68,43 @@ ENTRY = {name: value[0] for name, value in UI.items()}
 TOOLKIT = _ramp((16, 18, 30), (250, 246, 236), 16)
 
 
-def first(name):
-    return RAMPS[name][0]
+MADE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "palette.json")
+BY_RAMP = False     # sheets.py sets it while it makes the palette: `shade` then gives the ramps' own numbers
+_near = {}
+
+
+def ramps():
+    """The colours of the ramps by the ramps' own numbers (1 to 215), what the drawn pictures would have if they could."""
+    out = [(0, 0, 0)] * 256
+    for start, colours in RAMPS.values():
+        out[start:start + len(colours)] = colours
+    return out
+
+
+def made():
+    """The 215 colours of tools/palette.json, entries 1 to 215."""
+    with open(MADE, encoding="utf-8") as f:
+        return [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in json.load(f)]
 
 
 def shade(name, level):
-    """The entry of `name`'s ramp at `level` (0 the darkest; 15, or 13 for wood, or 7 for hair, the lightest)."""
+    """The entry nearest to `name`'s ramp at `level` (0 the darkest; 15, or 13 for wood, or 7 for hair, the lightest)."""
     start, colours = RAMPS[name]
-    return start + max(0, min(len(colours) - 1, level))
+    level = max(0, min(len(colours) - 1, level))
+    if BY_RAMP:
+        return start + level
+    if not _near:
+        table_ = made()
+        for ramp, (_, shades) in RAMPS.items():
+            for i, (r, g, b) in enumerate(shades):
+                _near[ramp, i] = 1 + min(range(len(table_)), key=lambda k: (
+                    3 * (table_[k][0] - r) ** 2 + 6 * (table_[k][1] - g) ** 2 + 2 * (table_[k][2] - b) ** 2))
+    return _near[name, level]
 
 
 def table():
     """The whole palette: 256 (r, g, b) entries."""
-    out = [(0, 0, 0)] * 256
-    for start, colours in RAMPS.values():
-        for i, colour in enumerate(colours):
-            out[start + i] = colour
+    out = [(0, 0, 0)] + made() + [(0, 0, 0)] * 40
     for entry, r, g, b in UI.values():
         out[entry] = (r, g, b)
     for i, colour in enumerate(TOOLKIT):

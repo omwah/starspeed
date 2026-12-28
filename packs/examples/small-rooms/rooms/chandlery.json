@@ -1,46 +1,57 @@
 {
   "format": 3,
-  "space": [640, 360],
+  "space": [1280, 720],
   "backdrop": "chandlery",
   "seed": 5,
   "objects": [
-    {"id": "front_door", "name": "The door to the quay", "area": {"box": [24, 70, 76, 166]},
-     "walk_to": [62, 264], "facing": "n", "exit": "leave"},
-    {"id": "window", "name": "The window on the harbour", "area": {"box": [124, 56, 134, 112]},
-     "walk_to": [190, 262], "facing": "n"},
-    {"id": "clock", "name": "The tide clock", "sprite": "tide_clock", "at": [292, 194],
-     "walk_to": [292, 262], "facing": "n",
+    {"id": "front_door", "name": "The door to the quay", "area": {"box": [138, 218, 108, 262]},
+     "walk_to": [192, 497], "facing": "n", "exit": "leave"},
+    {"id": "window", "name": "The window on the harbour", "area": {"box": [392, 232, 240, 138]},
+     "walk_to": [440, 500], "facing": "n"},
+    {"id": "clock", "name": "The tide clock", "sprite": "tide_clock", "at": [320, 487],
+     "walk_to": [408, 497], "facing": "w",
      "states": {"chime": {"next": "running", "tag": "chime"}, "running": {"tag": "running"}, "stopped": {"tag": "stopped"}, "winding": {"next": "running", "tag": "winding"}},
      "state": "stopped"},
-    {"id": "curtain", "name": "The way to the workshop", "area": {"box": [330, 82, 72, 154]},
-     "walk_to": [366, 262], "facing": "n", "exit": {"room": "workshop", "entry": "shop"}},
-    {"id": "barrels", "name": "Barrels of pine tar", "area": {"box": [204, 244, 46, 36]},
-     "walk_to": [228, 338], "facing": "n"},
-    {"id": "bell", "name": "The counter bell", "area": {"box": [436, 182, 22, 16]},
-     "walk_to": [448, 292], "facing": "n"},
-    {"id": "bottle", "name": "A ship in a bottle", "area": {"box": [556, 112, 50, 22]},
-     "walk_to": [580, 292], "facing": "n"},
-    {"id": "maren", "name": "Maren, the chandler", "sprite": "maren", "at": [520, 236],
-     "walk_to": [504, 292], "facing": "n",
-     "states": {"idle": {"tag": "idle"}, "nod": {"next": "idle", "tag": "nod"}, "shelf": {"tag": "shelf"}},
+    {"id": "curtain", "name": "The way to the workshop", "area": {"box": [778, 218, 108, 262]},
+     "walk_to": [832, 497], "facing": "n", "exit": {"room": "workshop", "entry": "shop"}},
+    {"id": "barrels", "name": "Barrels of pine tar", "area": {"box": [7, 515, 177, 198]},
+     "walk_to": [250, 690], "facing": "w"},
+    {"id": "bell", "name": "The counter bell", "area": {"box": [914, 387, 28, 25]},
+     "walk_to": [960, 533], "facing": "n"},
+    {"id": "bottle", "name": "A ship in a bottle", "area": {"box": [1172, 283, 92, 56]},
+     "walk_to": [1190, 533], "facing": "n"},
+    {"id": "maren", "name": "Maren, the chandler", "sprite": "maren", "at": [1088, 500],
+     "walk_to": [1010, 533], "facing": "n",
+     "states": {"back": {"next": "idle", "tag": "back"}, "back_nod": {"next": "nod", "tag": "back"}, "idle": {"tag": "idle"}, "nod": {"next": "idle", "tag": "nod"}, "reach": {"tag": "shelf"}, "shelf": {"next": "reach", "tag": "turn"}},
      "state": "idle"}
   ],
   "entries": [
-    {"id": "street", "at": [62, 272], "facing": "s"},
-    {"id": "workshop", "at": [366, 268], "facing": "s"}
+    {"id": "street", "at": [192, 503], "facing": "s"},
+    {"id": "workshop", "at": [832, 503], "facing": "s"}
   ],
   "walkable": [
-    {"outline": [[14, 252], [414, 252], [418, 270], [630, 270], [636, 354], [4, 354]],
-     "holes": [[[180, 298], [274, 298], [274, 324], [180, 324]]]}
+    {"outline": [[30, 495], [884, 495], [884, 530], [1250, 530], [1250, 708], [30, 708]],
+     "holes": [[[516, 692], [700, 692], [700, 706], [516, 706]], [[705, 699], [768, 699], [768, 706], [705, 706]], [[32, 690], [190, 690], [190, 706], [32, 706]], [[1090, 693], [1248, 693], [1248, 706], [1090, 706]], [[838, 557], [890, 557], [890, 572], [838, 572]], [[321, 655], [383, 655], [383, 671], [321, 671]], [[267, 703], [309, 703], [309, 706], [267, 706]]]}
   ],
   "walk_behinds": [
-    {"poly": [[414, 190], [640, 190], [640, 262], [414, 262]], "baseline": 262},
-    {"poly": [[182, 280], [204, 280], [204, 244], [250, 244], [250, 280], [272, 280], [272, 326], [182, 326]],
-     "baseline": 322}
+    {"poly": [[896, 395], [1280, 395], [1280, 526], [896, 526]], "baseline": 526},
+    {"poly": [[647, 585], [647, 601], [522, 601], [522, 716], [694, 716], [694, 601], [675, 601], [675, 585]],
+     "baseline": 716},
+    {"poly": [[711, 602], [711, 714], [762, 714], [762, 698], [761, 698], [761, 602]],
+     "baseline": 714},
+    {"poly": [[60, 515], [60, 531], [52, 531], [52, 595], [24, 595], [24, 611], [14, 611], [14, 627], [7, 627], [7, 691], [13, 691], [13, 707], [21, 707], [21, 713], [172, 713], [172, 707], [178, 707], [178, 691], [184, 691], [184, 627], [177, 627], [177, 611], [166, 611], [166, 595], [138, 595], [138, 531], [130, 531], [130, 515]],
+     "baseline": 713},
+    {"poly": [[1110, 576], [1110, 592], [1104, 592], [1104, 624], [1096, 624], [1096, 704], [1098, 704], [1098, 715], [1266, 715], [1266, 704], [1268, 704], [1268, 672], [1267, 672], [1267, 640], [1252, 640], [1252, 624], [1172, 624], [1172, 576]],
+     "baseline": 715},
+    {"poly": [[844, 496], [844, 512], [851, 512], [851, 528], [854, 528], [854, 568], [874, 568], [874, 528], [877, 528], [877, 512], [884, 512], [884, 496]],
+     "baseline": 568},
+    {"poly": [[327, 627], [327, 667], [375, 667], [375, 659], [377, 659], [377, 627]],
+     "baseline": 667},
+    {"poly": [[273, 671], [273, 703], [275, 703], [275, 714], [301, 714], [301, 703], [303, 703], [303, 671]],
+     "baseline": 714}
   ],
-  "scale": {"far": [252, 84], "near": [354, 108]},
   "actors": [
-    {"id": "captain", "costume": "captain", "at": [62, 272], "facing": "s", "speed": 110,
+    {"id": "captain", "costume": "captain", "at": [192, 503], "facing": "s", "speed": 210,
      "player": true}
   ]
 }

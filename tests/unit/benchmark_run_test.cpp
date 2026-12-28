@@ -322,7 +322,8 @@ TEST(benchmark_program, a_recording_with_the_pointer_plays_the_same_at_another_s
     };
     const std::string own = state("1280x720");
     EXPECT_FALSE(own.empty());
-    EXPECT_EQ(state("1920x1080"), own);
+    // (Twice the picture: its rooms are 1280 by 720 units, which a benchmark draws at whole pixels to a unit.)
+    EXPECT_EQ(state("2560x1440"), own);
 }
 
 TEST(benchmark_program, says_when_a_sets_files_are_not_those_it_lists) {

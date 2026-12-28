@@ -9,7 +9,7 @@ starspeed-input 1
 # on her shows her talk, which opens at its "thanks" state now (room_state:thanked=1 and room_state:state:maren:nod);
 # Return goes on, Down and Return take "Let the clock chime." (room_state:state:clock:chime).
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
-# 720: twice a place of the room.
+# 720, which in a room are the room's own.
 seed 3
 intro 0
 10 down key:return
@@ -22,18 +22,18 @@ intro 0
 151 up key:return
 200 down key:return
 201 up key:return
-300 pointer 730 318
-301 pointer 732 320
+300 pointer 830 398
+301 pointer 832 400
 310 down mouse:left
 311 up mouse:left
-560 pointer 398 302
-561 pointer 400 304
+560 pointer 438 280
+561 pointer 440 282
 570 down mouse:left
 571 up mouse:left
 720 down key:return
 721 up key:return
-760 pointer 762 298
-761 pointer 764 300
+760 pointer 702 368
+761 pointer 704 370
 770 down mouse:left
 771 up mouse:left
 1000 down key:up
@@ -42,24 +42,24 @@ intro 0
 1011 up key:up
 1020 down key:return
 1021 up key:return
-1060 pointer 126 318
-1061 pointer 128 320
+1060 pointer 62 398
+1061 pointer 64 400
 1070 down mouse:left
 1071 up mouse:left
-1300 pointer 582 298
-1301 pointer 584 300
-1310 down mouse:left
-1311 up mouse:left
-1620 down key:return
-1621 up key:return
-1660 pointer 1038 398
-1661 pointer 1040 400
-1670 down mouse:left
-1671 up mouse:left
-1900 down key:return
-1901 up key:return
-1960 down key:down
-1961 up key:down
-1980 down key:return
-1981 up key:return
-2100 end
+1360 pointer 318 378
+1361 pointer 320 380
+1370 down mouse:left
+1371 up mouse:left
+1680 down key:return
+1681 up key:return
+1720 pointer 1086 338
+1721 pointer 1088 340
+1730 down mouse:left
+1731 up mouse:left
+1960 down key:return
+1961 up key:return
+2020 down key:down
+2021 up key:down
+2040 down key:return
+2041 up key:return
+2160 end

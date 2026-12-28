@@ -1,0 +1,15 @@
+{
+ "columns": 20,
+ "image": "chandlery.png",
+ "imageheight": 1152,
+ "imagewidth": 1280,
+ "margin": 0,
+ "name": "chandlery",
+ "spacing": 0,
+ "tilecount": 480,
+ "tiledversion": "1.12.2",
+ "tileheight": 48,
+ "tilewidth": 64,
+ "type": "tileset",
+ "version": "1.10"
+}
