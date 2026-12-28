@@ -2,7 +2,7 @@
   "format": 1,
   "sky": {"stars": true, "dust": true},
   "bodies": [{"id": "tug", "model": "ships:tug", "kind": "ship", "owner": "player", "at": [0, -14000, 0]}],
-  "cameras": {"rush": {"of": "tug", "at": [-1500, 900, 420], "look_at": [0, 0, 0], "fov": 60, "motion": {"kind": "orbit", "degrees_per_second": 9}}, "ahead": {"of": "tug", "at": [420, -2300, 640], "look_at": [0, 2400, 0], "fov": 70, "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}},
+  "cameras": {"rush": {"of": "tug", "at": [-1500, 900, 420], "look_at": [0, 0, 0], "fov": 60, "motion": {"kind": "orbit", "degrees_per_second": 9}}, "ahead": {"of": "tug", "at": [420, -2300, 640], "look_at": [0, 2400, 0], "fov": 70, "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}, "ahead_shepherd": {"of": "tug", "at": [330, -2450, 640], "look_at": [1060, 2400, 240], "fov": 76, "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}},
   "seed": 3,
   "system": {"at": "trigger"},
   "cockpits": {"seat": {"of": "tug", "layout": "ship"}}

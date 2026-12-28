@@ -33,6 +33,9 @@ TEMPO = 60
 ARK = "sys.second"
 DOCK = ARK + ".dock"
 
+# Shepherd's place among the game's star systems, as the game's script gives it to a scene.
+SHEPHERD = 5
+
 
 def beats(ticks):
     whole, rest = divmod(ticks, 70)
@@ -62,8 +65,8 @@ def camera_move(at, ticks, title, movement, /, **params):
     return clip("camera_move", at, ticks, title, movement="starspeed." + movement, version=1, params=params)
 
 
-def cut(at, camera, title):
-    return clip("camera", at, title=title, camera=camera)
+def cut(at, camera, title, when=None):
+    return clip("camera", at, title=title, when=when, camera=camera)
 
 
 def wheelhouse(at, title="The wheelhouse", when=None):
@@ -223,18 +226,23 @@ def first_departure():
 def first_sight():
     """The tug in the drive's rush, the place ahead as the rush falls away, then the wheelhouse. With `args.replaced`
     the game shows nothing of the tug coming out (it stands in its cockpit as the scene ends), so the scene shows it
-    all; without, the cockpit shows the rush falling away after the scene, so the scene ends in the rush."""
+    all; without, the cockpit shows the rush falling away after the scene, so the scene ends in the rush. Shepherd
+    (`args.system` 5) has a camera of its own: its station is large and to the right, and is seen whole beside the
+    tug."""
     standing = {"arg": "replaced", "is": True}
     rushing = {"arg": "replaced", "is_not": True}
     return {
         "ticks": 525,
-        "walk_args": [{"replaced": False}, {"replaced": True}],
+        "walk_args": [{"replaced": False}, {"replaced": True}, {"replaced": True, "system": SHEPHERD}],
         "set": {"seed": 3, "system": {"at": "trigger"}, "sky": {"stars": True, "dust": True},
                 "bodies": [tug([0, -14000, 0])],
                 "cameras": {"rush": {"of": "tug", "at": [-1500, 900, 420], "look_at": [0, 0, 0], "fov": 60,
                                      "motion": {"kind": "orbit", "degrees_per_second": 9}},
                             "ahead": {"of": "tug", "at": [420, -2300, 640], "look_at": [0, 2400, 0], "fov": 70,
-                                      "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}},
+                                      "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}},
+                            "ahead_shepherd": {"of": "tug", "at": [330, -2450, 640], "look_at": [1060, 2400, 240],
+                                               "fov": 76,
+                                               "motion": {"kind": "chase", "place_lag": 120, "turn_lag": 60}}},
                 "cockpits": SEAT},
         "clips": [
             cut(0, "rush", "The rush"),
@@ -248,7 +256,8 @@ def first_sight():
             light(210, "stern", 100, 70, when=standing),
             sound(0, "drive.loop", when=rushing),
             sound(0, "drive.loop", 185, fade_out=10, when=standing),
-            cut(175, "ahead", "The place ahead"),
+            cut(175, "ahead", "The place ahead", when={"arg": "system", "is_not": SHEPHERD}),
+            cut(175, "ahead_shepherd", "Shepherd ahead", when={"arg": "system", "is": SHEPHERD}),
             # The tug comes out of the drive in the scene's picture.
             sound(175, "cockpit.drive_slowing", when=standing),
             clip("drive", 175, 105, when=standing, level=0, ease="out"),
