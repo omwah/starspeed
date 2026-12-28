@@ -211,7 +211,7 @@ TEST(star_map_look, a_refused_value_is_told_in_a_few_words_however_deep_or_long)
     ASSERT_FALSE(lighting);
     EXPECT_LT(lighting.error().message.size(), 400u);
     using nlohmann::json;
-    EXPECT_EQ(core::json_told(json(std::string(39, 'a') + "\u00e9 and more")),
+    EXPECT_EQ(core::json_told(json(std::string(39, 'a') + "\xC3\xA9 and more")),
               "\"" + std::string(39, 'a') + "...\"");
     EXPECT_EQ(core::json_told(json{{"a", 1}, {"b", 2}}), "(an object of 2 keys)");
     EXPECT_EQ(core::json_told(json{1, "b", nullptr}), "[1,\"b\",null]");
