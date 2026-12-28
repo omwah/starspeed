@@ -402,6 +402,27 @@ TEST(StudioWordsCommands, WordsPastTheEdgeOfAMenuOrAnOpeningAreRefused) {
     EXPECT_FALSE(on.pack.unsaved());
 }
 
+TEST(StudioWordsCommands, WordsOfAFileTheGameDoesNotReadCannotBeChanged) {
+    auto on = opened("studio_words_unread");
+    spill(on.pack.dir() / "clusters/notes.json", R"({"systems": [{"name": "Old Harbour"}]})");
+    spill(on.pack.dir() / "clusters/99999999999.json", R"({"systems": [{"name": "Far one"}]})");
+    int seen = 0;
+    for (const char* const file :
+         {"content/stations.json", "clusters/notes.json", "clusters/99999999999.json"}) {
+        const auto found = run(on, "words.find", {{"place", file}, {"most", 5000}});
+        for (const auto& one : found["words"]) {
+            ++seen;
+            EXPECT_EQ(one["can_change"], false) << one.dump();
+            EXPECT_EQ(one["why"], "The game does not read " + std::string(file) +
+                                      ", so a change of its words would do nothing.");
+            EXPECT_TRUE(
+                has(refused(on, "words.set", {{"place", one["place"]}, {"text", "New words"}}),
+                    "The game does not read"));
+        }
+    }
+    EXPECT_GT(seen, 3);
+}
+
 TEST(StudioWordsCommands, ADayInWordsIsComparedWithTheSystemItIsSaidOf) {
     auto on = opened("studio_words_days");
     const auto days = run(on, "words.find", {{"days", true}});

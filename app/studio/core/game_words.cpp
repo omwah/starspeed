@@ -503,6 +503,10 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
                 why_file[file] = "The room is made by " + *by +
                                  ", which would write over the change. Change the words there, or "
                                  "take the room over with the command room.take_over.";
+        if ((is_data_file(file) || file.starts_with("clusters/")) &&
+            !game.asked.contains(vfs::normalise_path(file)))
+            why_file[file] =
+                "The game does not read " + file + ", so a change of its words would do nothing.";
         for (auto& one : words_in(file, *doc)) {
             if (one.in == shown_in::description) {
                 const auto index = std::stoul(place_parts(one.at).back());
@@ -608,8 +612,12 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
             made.why_not = "The tool '" + main.made_by + "' writes " + main.place.file +
                            " and makes these words. Change them in the tool or in what it reads, "
                            "and run it again in the pack's folder.";
-        else if (const auto why = why_file.find(main.place.file); why != why_file.end())
-            made.why_not = why->second;
+        // (All the places are changed together, so one that cannot be keeps the others as they
+        // are.)
+        for (const auto& one : made.at)
+            if (const auto why = why_file.find(one.place.file);
+                made.why_not.empty() && one.made_by.empty() && why != why_file.end())
+                made.why_not = why->second;
         made.days = days_in(made.words, systems, about);
         out.push_back(std::move(made));
     }
