@@ -95,7 +95,7 @@ in Oklab with an ordered dither of the lightness) and holds the PNG writer every
 | `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
 | `pictures/room_fans.png` | 1024 x 546 | the engine room's three fans turning: 12, 14 and 9 pictures of each one's disc (124, 116 and 66 pixels across), colour 0 clear round it (see "Engine room" under the panels) |
 | `pictures/room_fans.png` | 1024 x 546 | the engine room's three fans turning: 12, 14 and 9 pictures of each one's disc (124, 116 and 66 pixels across), colour 0 clear round it (see "Engine room" under the panels) |
-| `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with the map of the Shoal under its glass (1920 x 1080 units) |
+| `pictures/chart_table.png` | 1920 x 1080 | the star chart: a navigator's table with dust under its glass, over which the game draws the map, and a legend of the suns (1920 x 1080 units) |
 | `pictures/hit_effects.png` | 1024 x 672 | the sprites of a blow: strips of eight frames (64, 96 and 128 pixels square), and under them the pieces of a destroyed ship: strips of sixteen frames of 32 x 32; colour 0 clear (see "The sprites of a blow") |
 | `pictures/chart_dial.png` | 1280 x 960 | the star chart's dial: 41 needle frames of 160 x 160, one for each day of the run, eight to a row, colour 0 clear (see "The chart's dial") |
 | `pictures/chart_tide.png` | 1432 x 836 | the star chart's view: the Ebb risen over the map; the game shows its lower part, as high as the day's percent (see "The tide over the chart") |
@@ -292,13 +292,14 @@ game over the left of the picture (from x 20, y 170; the widest page reaches x 4
   her lamps, her drive and her power casing give light (`marrow` and `TUG_LOOKS` in `systems.py`). She is seen from off her starboard bow and a
   little above, and a lamp of the scene's own lights the flank she turns from the sun.
 - **The suns** are the seven of the cockpit's window (`suns.py`, worked out large by `system_bodies.py --suns`), each in its
-  own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), seen from
+  own ramp with its own corona, and they stand as the chart has the systems (`clusters/1.json`), but at the lower
+  heights `SKY` gives (the chart's would put suns over the game's name and behind the ark), seen from
   Harbour's side of it. `SKY` in `views.py` holds the sums: the eye looks across the chart from Harbour along a
   heading of -16 degrees (from the chart's +x toward its +y: between Anvil and Slag, the two farthest, with
   Shepherd and Lowwater to the left hand and Margin and Lectern to the right) from 8 degrees over the chart's
   plane, from far enough off that nothing is larger for being nearer, 2.7 pixels to a unit of the chart. So a sun
   stands to the left or the right of Harbour's by how far its system lies to that hand, and over or under it by
-  how far it lies beyond Harbour and how high in the chart. Harbour's sun, which the ark lies at, has a face of 22
+  how far it lies beyond Harbour and how high `SKY` has it. Harbour's sun, which the ark lies at, has a face of 22
   pixels' radius; another's is 8 x its number (`systems.SCALE`) / its distance from Harbour, so the farther are
   the smaller. None is moved by hand from where the sums put it.
 
@@ -774,21 +775,17 @@ these rectangles from `places`. Choices made where the design left room:
   of `layouts/engine_room.json`. A repaint of a fan must keep it inside that disc and clear of every socket.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
 - **Star chart** (`CHART`, in 1920 x 1080 units; `tools/chart_table.py`). The table is rendered by `rooms.py`
-  (`chart_table`), and `pictures.py` then draws the map under its glass and the legend's card, so only the 2D half
-  need be run again after a change to the map: `python3 tools/pictures.py tools/build . chart_table`. The glass is the
-  chart's view `[64, 104, 1432, 836]`, seen from straight above and kept still (`eye`: a quarter turn, the eye 4000
-  back, a lens of 200, about `[157, 102, 20]`, shown at `centre`): `places.chart_point` gives where the view shows a
-  point of the cluster, by the program's own sums, 6.4 pixels to a unit across and 4.8 down. The map is drawn from
-  `clusters/1.json`: each system a star in its holder's colour (Vellid violet-white, Orrow forge orange, Sesh cyan,
-  the ark's gold, nobody's cold blue), ringed twice for a home, once for a colony, with a broken ring for an empty
-  place; dust, a grid of ten units numbered at every fifth line, range rings 25 units apart about Harbour, the
-  constellation's lines (`LINKS`), a compass and a scale. The game writes over it: each system's name `name_rise`
-  above its star (the lines stop short of where the names go), a mark of `box_half` round the chosen one, the heading
-  in `title`, the chosen system's name in `bar`, the fuel in the two wells of `fuel`, the keys in `help`; those wells
-  are plain black. The legend `[1544, 120, 328, 420]` is part of the picture and is written in the body font from the
-  game's own words (`species_names`, and `nobody` and `kinds` of `system_page`, in `content/screen_words.json`): run
-  the 2D half again when those words change. A game's layout test checks that the stars are under the view's places
-  and that nothing is written outside the wells.
+  (`chart_table`), and `pictures.py` then draws the dust under its glass and the legend's card. After a change to the
+  legend's words, a sun's colour or the dust, `python3 tools/chart_table.py .` draws those again on the picture that is
+  there (`--check` tells whether it is as written), with no render. The glass is the chart's view `[64, 104, 1432, 836]`.
+  The game draws the systems over it in three dimensions and turns them, so nothing of the map is painted: only dim dust
+  (`DUST_LIGHT`) and faint far stars. How the systems look and turn is `content/star_map.json`. The game writes over the
+  table too: each system's name `name_rise` above its sun, a mark of `box_half` round the chosen one, the heading in
+  `title`, the chosen system's name in `bar`, the fuel in the two wells of `fuel`, the keys in `help`; those wells are
+  plain black. The legend `[1544, 120, 328, 420]` is part of the picture: each people, and nobody, with the balls of the
+  suns it holds (`clusters/1.json`) in the colours of `content/star_map.json`, in the body font and the game's own words
+  (`species_names`, and `nobody` of `system_page`, in `content/screen_words.json`). A game's layout test checks that every
+  system stays inside the glass as the map turns and that nothing is written outside the wells.
 - **Window pages.** The window `[180, 80, 600, 380]` is plain black: the floor of an embrasure whose four walls
   recede to it from a painted rim on the bulkhead.
 - **Conversation.** A speaker's frame is 320 x 320 units at `[320, 10]` of the scene.

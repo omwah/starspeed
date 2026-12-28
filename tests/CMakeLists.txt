@@ -163,6 +163,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pac
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_pace_test.cpp) # the one number that makes its fights faster, and nothing passing through anything at the highest of it
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_timing_test.cpp) # how long a whole run takes a player
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_journeys_test.cpp) # the endings reached by journeys, their days and fuel, and Harbour arrived at on the days of the run
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_star_map_test.cpp) # its star map in three dimensions: every journey as many legs as it was, the turning, the view from above, and the heights of a game saved before
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_extras_test.cpp) # its Extras menu: the ship viewer and practice combat
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_practice_test.cpp) # its practice engine room and the fights flown with that tug
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_surplus_test.cpp) # what each part past a new tug's count gives in a fight

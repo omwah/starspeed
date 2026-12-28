@@ -300,7 +300,7 @@ back.
 
 ### The star map in three dimensions
 
-A pack may show its star chart in three dimensions (the example Small Flight does; see [the chart's
+A pack may show its star chart in three dimensions (The Long Ebb and the example Small Flight do; see [the chart's
 layout](modding/experimental/layouts-chart.md)). The map turns slowly by itself.
 
 - **Mouse:** pointing at a system chooses it, and a click on the chosen system goes there, as the button is let go. The

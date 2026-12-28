@@ -25,10 +25,23 @@ words, the pause and settings pages): `fonts/body_large_fine.png` is the same le
 the measures (`fine_of` in `fonts/body.json`), drawn a pixel to a pixel, where the font itself would be drawn in 2 by
 2 blocks and look stair-stepped.
 
-The star chart (`layouts/chart.json`, `pictures/chart_table.png`) is a map of the Shoal on a navigator's table: the
-seven systems as stars in their holders' colours with their names, the course to the chosen one, and the fuel it
-takes. The pointer roams the table freely: the system nearest it is ringed and named, with its distance and fuel;
-a click chooses it and a second click (or Enter) flies there. The arrow keys (or `,` and `.`) choose a system as before.
+The star chart (`layouts/chart.json`, `pictures/chart_table.png`, `content/star_map.json`) is a map of the Shoal in three
+dimensions under the glass of a navigator's table. The seven systems are small shaded balls in the colours of their suns,
+with their names. The map turns slowly by itself, once in 40 seconds; the only line is the course to the chosen system.
+The legend on the table tells whose each sun is. Pointing at a system chooses it and shows its distance and fuel; a click
+on it (or Enter) flies there. The arrow keys (or `,` and `.`) choose a system too. W, A, S and D or a drag turn the map,
+Home shows it from straight above, and Space stops the turning ([all its
+keys](../../docs/controls.md#the-star-map-in-three-dimensions)).
+
+What to change for another look, all in `content/star_map.json`, which is written by hand: `turn.seconds` (the turning),
+`grid.show` (a level grid, with a thin line from each system down to it that shows its height), `lines` (lines between
+systems) and each system's `colour` and `size`. After a change of a colour run `python3 tools/chart_table.py .`, which draws
+the legend's balls again, and then the ledgers' scripts (`tools/pictures_ledger.py`, `tools/assets_ledger.py`).
+
+The systems' heights in `clusters/1.json` go from 0 (Lowwater, which drowns first) to 97. They change a journey's length
+but not its legs, so no journey's days or fuel; `tests/long_ebb_star_map_test.cpp` holds each of the 21 journeys to its
+legs, with three units to spare. A game keeps the heights it was begun with, so one saved before the systems had
+heights still shows them nearly level.
 
 The journey is the cockpit: the drive spins up (the stars streak only at light speed, between systems; at the ship's
 own speed they hardly move), and at the destination the ship comes out of the drive with the world and the sun of the system
@@ -152,9 +165,8 @@ a tug that arrives there is warned on the console (and again every twenty second
 in the system is *stranded*: the drive is refused with a line, from the chart and from the cockpit, and the Log says so; the
 pod, which ends the run on the last day, is its way out. Once its day has come the system is *drowned*: no jump goes into it,
 nor into one the Ebb would drown before the journey ends (a journey's days are two for each leg), and the chart shows it
-dim, the whole system (its star from `pictures/chart_table_dim.png`, which `tools/chart_table.py` draws from the same map
-code as the chart's picture, and its name in a dim steady colour, the chosen system's too; the box round the chosen one
-stays), with no words. The tide itself rises over the chart with the day, from the lower
+dim, the whole system (its ball dark and dull, and its name in a dim steady colour, the chosen system's too; the box round
+the chosen one stays), with no words. The tide itself rises over the chart with the day, from the lower
 edge of the view: the lower part of `pictures/chart_tide.png` (`map.tide.picture` of `layouts/chart.json`; `tools/tide_art.py`
 draws it), a cold dark sea of dust in forty swells, one for each day, whose leading crest is ragged and through whose
 seams a drowned system glimmers. The navigator's dial under the fuel on the chart reads the day of the run: its needle

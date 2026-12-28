@@ -495,17 +495,16 @@ def system_view():
 
 
 def chart():
-    """The star chart, in 1920 x 1080 units: the map's picture (pictures/chart_table.png, made by
-    tools/chart_table.py for the places of places.py) under the view, which is seen from straight above
-    and does not turn, so each system's marks and name lie on its painted star; the chosen system's name
-    in the bar, the two fuel lines at the right, a heading and a line of help."""
+    """The star chart, in 1920 x 1080 units: the table's picture (pictures/chart_table.png, made by
+    tools/chart_table.py for the places of places.py), and over its glass the map in three dimensions, which
+    the game draws and turns (its suns, its course and its turning are content/star_map.json, written by
+    hand); the chosen system's name in the bar, the two fuel lines at the right, a heading and a line of help."""
     c = places.CHART
     vx, vy, vw, vh = c["view"]
     tx, ty, _, th = c["title"]
     bx, by, bw, bh = c["bar"]
     hx, hy, _, hh = c["help"]
     line = 35  # (the body font's line)
-    eye = c["eye"]
     name, chosen = 205, MARK
     fuel = []
     for x, y, _, h in c["fuel"]:
@@ -513,6 +512,7 @@ def chart():
     return {
         "space": [1920, 1080],
         "shape": "square",
+        "mode": "space",
         "view": {"x": vx, "y": vy, "width": vw, "height": vh},
         "centre": {"x": c["centre"][0], "y": c["centre"][1]},
         "bar": {"x": bx, "y": by + (bh - line) // 2, "width": bw, "colour": 91},
@@ -523,17 +523,13 @@ def chart():
                   "adrift": 224, "box_half": c["box_half"]},
         "plain": {
             "title": {"x": tx + 20, "y": ty + (th - line) // 2, "words": "THE SHOAL"},
-            "help": {"x": hx + 20, "y": hy + (hh - line) // 2, "words": "ARROWS CHOOSE  ENTER GO  ESC BACK"},
+            "help": {"x": hx + 20, "y": hy + (hh - line) // 2, "words": "WASD TURN  HOME ABOVE  ENTER GO"},
         },
-        "steps": {"key_turn": 0, "key_zoom": 0, "pointer_turn": 0, "spin": 0},
-        "eye": {"yaw": eye["yaw"], "pitch": eye["pitch"], "zoom": eye["zoom"], "lens": eye["lens"],
-                "at": list(eye["at"])},
         "map": {"picture": "chart_table",
                 "names": {"dx": 0, "dy": -c["name_rise"], "colour": name, "chosen_colour": chosen},
                 "title_colour": 89, "help_colour": 28,
                 "pointer": {"colour": MARK, "reach": 80, "size": 14},
                 "tide": {"colour": 200, "spacing": 8, "picture": "chart_tide"},
-                "dim": {"picture": "chart_table_dim", "reach": 96},
                 # the navigator's dial under the fuel reads the day of the run (tools/chart_dial.py)
                 "dial": {"x": chart_dial.ORIGIN[0], "y": chart_dial.ORIGIN[1], "sheet": "chart_dial",
                          "frame": [chart_dial.FRAME, chart_dial.FRAME], "frames": chart_dial.DAYS + 1,

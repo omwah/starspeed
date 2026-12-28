@@ -173,7 +173,7 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view) {
         mark.system = system;
         switch (standing.stage) {
         case tide_stage::drowned:
-            // (The whole system dim: its place from the dim picture, its name in the dim colour
+            // (The whole system dim: its ball drawn dark and dull, its name in the dim colour
             // even when it is the chosen one.)
             mark.colour = mark_drowned_colour;
             mark.name_colour = mark_drowned_colour;

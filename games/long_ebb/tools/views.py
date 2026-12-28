@@ -126,8 +126,11 @@ def tug(at, size, rot=(0, 0, 0)):
 # is `face` * its number (systems.SCALE) / its distance from Harbour in the chart's units, so the farther are
 # the smaller. Every sun stands where these sums put it: none is moved by hand. They are chosen so that each
 # sun, its corona with it, is an eighth of the ark's width or more from the ark, and clear of the game's name,
-# of the menu's lines (the widest page's reach x 460) and of the tug.
-SKY = {"heading": -16.0, "above": 8.0, "scale": 2.7, "harbour": (685, 235), "home": 22.0, "face": 8.0}
+# of the menu's lines (the widest page's reach x 460) and of the tug. `heights` are how high each system is for
+# this picture: lower than in the chart, whose map in three dimensions has them far above and below one another;
+# by those the suns would stand over the game's name and behind the ark.
+SKY = {"heading": -16.0, "above": 8.0, "scale": 2.7, "harbour": (685, 235), "home": 22.0, "face": 8.0,
+       "heights": {"harbour": 20, "margin": 10, "lectern": 35, "anvil": 25, "slag": 5, "shepherd": 30, "lowwater": 15}}
 HARBOUR_FACE = 0.44  # the share of its picture's half side that Harbour's sun's face takes (suns.py)
 SKY_FAR = 600.0      # how far off the eye the suns' pictures stand
 LENS = 30.0
@@ -137,7 +140,8 @@ def sky_places():
     """The seven suns of the title: for each place its name, where its middle is in the picture (960 x 540, from
     the top left) and its face's radius there, in pixels."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "clusters", "1.json"), encoding="utf-8") as f:
-        at = {s["name"].lower(): s["position"] for s in json.load(f)["systems"]}
+        at = {s["name"].lower(): s["position"][:2] for s in json.load(f)["systems"]}
+    at = {place: (*flat, SKY["heights"][place]) for place, flat in at.items()}
     home = at["harbour"]
     turn, tilt = R(SKY["heading"]), R(SKY["above"])
     out = []

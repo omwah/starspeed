@@ -366,8 +366,8 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     world.forced = &forced;
     using site = games::common::encounter_site;
     const std::vector<std::pair<std::array<int, 3>, int>> systems{
-        {{120, 110, 20}, 5}, {{95, 70, 10}, 2},   {{80, 30, 35}, 2},  {{210, 60, 25}, 3},
-        {{235, 105, 5}, 3},  {{170, 170, 30}, 4}, {{110, 175, 15}, 0}};
+        {{120, 110, 72}, 5}, {{95, 70, 51}, 2},   {{80, 30, 89}, 2}, {{210, 60, 75}, 3},
+        {{235, 105, 97}, 3}, {{170, 170, 68}, 4}, {{110, 175, 0}, 0}};
     for (const auto& [at, species] : systems) {
         site s;
         s.x = static_cast<std::int16_t>(at[0]);
@@ -378,7 +378,7 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     }
     // Out in the open, far from any home: about one leg in three meets someone, and only the Sesh,
     // the Orrow or the Vellid, in the proportions of the table (four, two and one in eight).
-    world.position = {200, 200, 100};
+    world.position = {200, 200, 140};
     std::map<int, int> met;
     int first_level = -1;
     for (int i = 0; i < 600; ++i) {
@@ -397,16 +397,16 @@ TEST(long_ebb_rules, one_leg_in_three_meets_a_fleet_of_the_species_the_table_nam
     EXPECT_EQ(first_level, 0) << "before day 20 the fleets are small";
     // Near Margin the nearest home is the Vellid's; near the ark it is the Warden's, who is never
     // met on a journey.
-    world.position = {95, 70, 10};
+    world.position = {95, 70, 51};
     int near_vellid = 0;
     for (int i = 0; i < 600; ++i)
         near_vellid += travel.roll_encounter(world).species == 2 ? 1 : 0;
     EXPECT_GT(near_vellid, 40);
-    world.position = {120, 110, 20};
+    world.position = {120, 110, 72};
     for (int i = 0; i < 300; ++i)
         EXPECT_NE(travel.roll_encounter(world).species, 5);
     // A species that has set out to find the ship is the next one met, once.
-    world.position = {200, 200, 100};
+    world.position = {200, 200, 140};
     forced = 3;
     bool seen = false;
     for (int i = 0; i < 100 && !seen; ++i)
@@ -1330,7 +1330,7 @@ TEST(long_ebb_rules,
     }
 }
 
-TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_of_one_another) {
+TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_its_systems_in_its_glass) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto file = nlohmann::json::parse(text_of("layouts/chart.json"));
     ASSERT_EQ(file.at("space"), (nlohmann::json{1920, 1080}));
@@ -1349,16 +1349,7 @@ TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_o
     ASSERT_EQ(picture->height, 1080);
     ASSERT_EQ(picture->format, content::pixel_format::indexed8);
     ASSERT_TRUE(picture->pal);
-    // The view keeps still, seen from straight above, so the picture's stars stay under the marks.
-    EXPECT_EQ(places.spin, 0);
-    EXPECT_EQ(places.key_turn, 0);
-    EXPECT_EQ(places.pointer_turn, 0);
-    EXPECT_EQ(places.key_zoom, 0);
-    const auto eye = map->camera();
-    ASSERT_TRUE(game.walk->run_ticks(40));
-    EXPECT_EQ(map->camera().yaw, eye.yaw);
-    EXPECT_EQ(map->camera().pitch, eye.pitch);
-    EXPECT_EQ(map->camera().zoom, eye.zoom);
+    ASSERT_TRUE(map->is_space()) << "in three dimensions";
 
     struct box {
         int left, top, right, bottom; ///< right and bottom are one past the last pixel
@@ -1382,38 +1373,29 @@ TEST(long_ebb_rules, the_chart_is_a_map_whose_words_lie_in_its_wells_and_clear_o
         systems.push_back(e);
     ASSERT_EQ(systems.size(), 7u);
 
-    // Each system's name is written inside the view, clear of every other name and of every
-    // system's mark (the box round a chosen one), its own too.
+    // However the map is turned, each system with its mark (the box round a chosen one) and its
+    // name is inside the view. (That no name is written over another is the map's own rule.)
     ASSERT_TRUE(places.map->names);
-    std::vector<std::pair<std::string, box>> names, marks;
     const int half = places.box_half;
-    EXPECT_GE(half, 28) << "the mark goes round the star's rings";
-    for (const auto e : systems) {
-        const auto& info = world.get<games::star_system_info>(e);
-        const auto at = map->shown_at(e);
-        ASSERT_TRUE(at);
-        const int x = view.left + at->x, y = view.top + at->y;
-        const int w = width(info.name);
-        const int left = x + places.map->names->offset.x - w / 2;
-        const int top = y + places.map->names->offset.y;
-        names.push_back({info.name, box{left, top, left + w, top + line}});
-        marks.push_back({info.name, box{x - half, y - half, x + half + 1, y + half + 1}});
-    }
-    for (std::size_t i = 0; i < names.size(); ++i) {
-        EXPECT_TRUE(names[i].second.within(view)) << names[i].first;
-        EXPECT_TRUE(marks[i].second.within(view)) << marks[i].first;
-        for (std::size_t k = 0; k < names.size(); ++k) {
-            EXPECT_FALSE(names[i].second.meets(marks[k].second))
-                << names[i].first << " is written over the mark of " << marks[k].first;
-            if (k != i) {
-                EXPECT_FALSE(names[i].second.meets(names[k].second))
-                    << names[i].first << " and " << names[k].first;
-                EXPECT_FALSE(marks[i].second.meets(marks[k].second))
-                    << marks[i].first << " and " << marks[k].first;
-            }
+    for (int second = 0; second < 40; ++second) {
+        for (const auto e : systems) {
+            const auto& name = world.get<games::star_system_info>(e).name;
+            const auto at = map->shown_at(e);
+            ASSERT_TRUE(at);
+            const int x = view.left + at->x, y = view.top + at->y, w = width(name);
+            const int left = x + places.map->names->offset.x - w / 2;
+            const int top = y + places.map->names->offset.y;
+            EXPECT_TRUE((box{left, top, left + w, top + line}.within(view)))
+                << name << " after " << second << " seconds";
+            EXPECT_TRUE((box{x - half, y - half, x + half + 1, y + half + 1}.within(view)))
+                << name << " after " << second << " seconds";
         }
-        // The name fits the bar too, where the chosen system's is centred.
-        EXPECT_LE(width(names[i].first) + 16, places.bar_width) << names[i].first;
+        ASSERT_TRUE(game.walk->run_ticks(70));
+    }
+    // The name fits the bar too, where the chosen system's is centred.
+    for (const auto e : systems) {
+        const auto& name = world.get<games::star_system_info>(e).name;
+        EXPECT_LE(width(name) + 16, places.bar_width) << name;
     }
 
     // The wells: whatever is drawn outside the view (and the dial's box) is drawn on the picture's

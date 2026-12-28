@@ -4,6 +4,7 @@
   1080
  ],
  "shape": "square",
+ "mode": "space",
  "view": {
   "x": 64,
   "y": 104,
@@ -49,31 +50,14 @@
   "help": {
    "x": 1244,
    "y": 994,
-   "words": "ARROWS CHOOSE  ENTER GO  ESC BACK"
+   "words": "WASD TURN  HOME ABOVE  ENTER GO"
   }
- },
- "steps": {
-  "key_turn": 0,
-  "key_zoom": 0,
-  "pointer_turn": 0,
-  "spin": 0
- },
- "eye": {
-  "yaw": 0,
-  "pitch": 49152,
-  "zoom": -4000,
-  "lens": 200,
-  "at": [
-   157,
-   102,
-   20
-  ]
  },
  "map": {
   "picture": "chart_table",
   "names": {
    "dx": 0,
-   "dy": -76,
+   "dy": -70,
    "colour": 205,
    "chosen_colour": 224
   },
@@ -88,10 +72,6 @@
    "colour": 200,
    "spacing": 8,
    "picture": "chart_tide"
-  },
-  "dim": {
-   "picture": "chart_table_dim",
-   "reach": 96
   },
   "dial": {
    "x": 1556,

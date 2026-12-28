@@ -1,0 +1,16 @@
+{
+  "dots": {"shape": "ball", "size": 34, "colours": "sun"},
+  "lines": {"which": "none"},
+  "course": {"width": 3.5},
+  "grid": {"show": false, "colour": [62, 70, 96], "uprights": true},
+  "turn": {"seconds": 40, "yaw": 45, "tilt": 30, "height_drawn": 100},
+  "systems": {
+    "harbour": {"colour": [255, 208, 104], "size": 42},
+    "margin": {"colour": [240, 232, 208]},
+    "lectern": {"colour": [212, 140, 212]},
+    "anvil": {"colour": [246, 134, 62]},
+    "slag": {"colour": [178, 60, 16]},
+    "shepherd": {"colour": [126, 224, 164]},
+    "lowwater": {"colour": [150, 206, 244]}
+  }
+}

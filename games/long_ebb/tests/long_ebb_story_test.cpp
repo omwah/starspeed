@@ -117,10 +117,10 @@ TEST(long_ebb_story, the_first_journey_starts_from_harbour_not_from_beside_it) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_story_first_leg");
     ASSERT_TRUE(game.begin());
-    // Harbour to Margin is 48 units, one leg and two days; from ten units off the home base it
-    // would be 62 units and two legs.
+    // Harbour to Margin is 51 units, one leg and two days; from ten units off the home base it
+    // would be 64 units and two legs.
     ASSERT_TRUE(game.fly_to(1));
-    EXPECT_EQ(game.var("score.total"), 48);
+    EXPECT_EQ(game.var("score.total"), 51);
     EXPECT_EQ(game.var("mod.long-ebb.day"), 2);
 }
 

@@ -1454,17 +1454,9 @@ licence = "CC0-1.0"
 path = "pictures/chart_table.png"
 generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
-inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json"]
+inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json", "content/star_map.json"]
 seed = 1145
-sha256 = "46722e3631a892ebb67e5b3276abb0e681cba4a72ade039c691a2e57493f9bda"
-licence = "CC0-1.0"
-
-[[file]]
-path = "pictures/chart_table_dim.png"
-generator = "tools/chart_table.py"
-command = "python3 tools/chart_table.py ."
-inputs = ["pictures/chart_table.png", "tools/chart_table.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json"]
-sha256 = "be2ebb39bf81bb5c6f1ecee94344f422125a5414433a6b4fd69661ea2c3fdb89"
+sha256 = "548bbf66a27308b961ddb9a3c45beb24c3b21d6bafbb7ca9fda38542f1c6496b"
 licence = "CC0-1.0"
 
 [[file]]

@@ -406,6 +406,7 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     play game("starspeed_long_ebb_tide_picture");
     ASSERT_TRUE(game.begin());
     ASSERT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_TRUE(press(*game.walk, "key:space")); // (the map stands, to be compared)
     game.walk->run_ticks(10);
     const auto before = game.walk->picture_hash();
     set_day(game, 12);
@@ -511,6 +512,7 @@ TEST(long_ebb_tide, the_tide_over_the_chart_is_its_picture_from_the_lower_edge_a
     play game("starspeed_long_ebb_tide_overlay");
     ASSERT_TRUE(game.begin());
     ASSERT_EQ(game.walk->screen_name(), "chart");
+    ASSERT_TRUE(press(*game.walk, "key:space")); // (the map stands, to be compared)
     game.walk->run_ticks(10);
     const content::image before = game.walk->picture();
     const std::uint32_t line = 0x6A9DC2; // (entry 200, the colour the lines would be drawn in)

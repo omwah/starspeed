@@ -1340,9 +1340,10 @@ TEST(room_exits, settings_have_the_star_maps_line_and_keys_only_in_a_game_whose_
     }
     const auto saves = test_files::temp_root() / "room_exits_no_star_map";
     fs::remove_all(saves);
-    long_ebb_tests::long_ebb_run other(saves);
+    long_ebb_tests::long_ebb_run other(
+        saves, (fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade").string());
     ASSERT_TRUE(other.start());
-    EXPECT_FALSE(other.game->star_map_offered());
+    EXPECT_FALSE(other.game->star_map_offered()) << "a chart that is a flat map";
 }
 
 TEST(room_exits, a_window_whose_glass_is_no_picture_is_refused_in_full_sentences) {

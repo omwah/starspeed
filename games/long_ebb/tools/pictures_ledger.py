@@ -108,12 +108,7 @@ def entries():
     out.append(("pictures/chart_table.png", "tools/pictures.py", ROOMS,
                 ROOM_INPUTS + ["tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json",
                                "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png",
-                               "clusters/1.json", "content/screen_words.json"], sum(b"chart_table")))
-    # the same map with every star dim, drawn again by the same code (the chart draws a square of it over a drowned system)
-    out.append(("pictures/chart_table_dim.png", "tools/chart_table.py", "python3 tools/chart_table.py .",
-                ["pictures/chart_table.png", "tools/chart_table.py", "tools/places.py", "tools/quantise.py",
-                 "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json",
-                 "fonts/body.json", "fonts/body_large.png", "clusters/1.json"], None))
+                               "clusters/1.json", "content/screen_words.json", "content/star_map.json"], sum(b"chart_table")))
     # the ending: what rises at the end (the ark alone, three times), and the three scenes
     out.append(("pictures/ending.png", "tools/pictures.py", ENDING % ("ending_fair_sail,ending_cast_sail,ending_winter_sail", "ending"),
                 ENDING_INPUTS, None))

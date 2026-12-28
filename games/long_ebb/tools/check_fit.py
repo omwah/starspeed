@@ -106,17 +106,6 @@ def main():
     check("star chart help", large, [chart_words["help"]["words"]], (chart["help"][2] - 40) // 2, 2)
     check("star chart fuel lines", large, [label + "9999" for label in labels[:2]],
           (min(w for _, _, w, _ in chart["fuel"]) - 32) // 2, 2)
-    reach = max(large.width(n) for n in names["systems"]) // 2
-    shown = [places.chart_point(*s["position"])
-             for s in json.load(open(os.path.join(root, "clusters", "1.json")))["systems"]]
-    apart = min(max(abs(a[0] - b[0]) - 2 * reach, abs(a[1] - b[1]) - large.line)
-                for i, a in enumerate(shown) for b in shown[i + 1:])
-    inside = all(reach <= x < chart["view"][2] - reach and chart["name_rise"] <= y < chart["view"][3] - chart["box_half"]
-                 for x, y in shown)
-    print("%-34s the closest two names %d pixels apart, all inside the glass: %s  %s" % (
-        "star chart names", apart, "yes" if inside else "no", "ok " if apart > 0 and inside else "BAD"))
-    if apart <= 0 or not inside:
-        bad.append("star chart names")
     # screens in 1920 x 1080 (second size of body: a unit is one pixel, and a 960-unit is two)
     check("talk choice (300 less 8 a side)", large, CHOICES, 284, 2)
     check("talk right-hand button", large, BUTTONS[:2], 136, 2)
