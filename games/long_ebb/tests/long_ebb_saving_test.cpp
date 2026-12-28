@@ -111,7 +111,9 @@ int line_of(play& game, const std::string& label) {
     if (want < 0)
         return ::testing::AssertionFailure()
                << "no line '" << label << "' on " << game.walk->screen_name();
-    for (int step = 0; step < 12 && static_cast<int>(menu_of(game)->selected()) != want; ++step)
+    const auto lines = menu_of(game)->items().size();
+    for (std::size_t step = 0; step < lines && static_cast<int>(menu_of(game)->selected()) != want;
+         ++step)
         press(*game.walk, "key:down");
     if (static_cast<int>(menu_of(game)->selected()) != want)
         return ::testing::AssertionFailure() << "the arrows do not reach '" << label << "'";
