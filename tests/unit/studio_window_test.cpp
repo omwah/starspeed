@@ -4900,6 +4900,23 @@ TEST(StudioStarMapWindow, ANearlyLevelViewSaysThatItCannotTellHowFar) {
     EXPECT_LT(position_of(on, "Haven")[2], was[2]);
 }
 
+TEST(StudioTalkWindow, AListOfConversationsTheGameDoesNotReadStillOpens) {
+    auto on = opened(fresh("studio_talks_broken"));
+    std::ofstream(on.pack.dir() / "dialog/conversations.json", std::ios::binary) << "[1]";
+    panels_alone window(on, 1280, 800);
+    settle(window);
+    window.panels->show_talk("", "");
+    settle(window);
+    window.panels->open_system("");
+    settle(window);
+    // (The program in the window's stage says why it cannot run the game.)
+    const auto stage = studio::stage::open(on.pack, nullptr);
+    ASSERT_FALSE(stage);
+    EXPECT_NE(stage.error().message.find("conversation 1 of the list must be an object"),
+              std::string::npos)
+        << stage.error().message;
+}
+
 TEST(StudioStarMapWindow, AMoveThatWaitsForTheKeysIsMadeBeforeAnythingElse) {
     auto on = opened(fresh("studio_star_map_waits"));
     panels_alone window(on, 1600, 900);
