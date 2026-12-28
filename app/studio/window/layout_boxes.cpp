@@ -672,8 +672,11 @@ void layout_view::draw_box(int number, ImVec2 size) {
             p.flat() ? std::max(r + px(14), px(20)) * p.per(at) : std::max(one.size * 1.6, 400.0);
         if (const auto tip = p.screen(at + nose * long_as)) {
             d->AddLine(c, *tip, ink, px(2));
-            if (p.flat())
+            if (p.flat()) {
                 d->AddCircleFilled(*tip, px(2.5f), ink);
+                taken.emplace_back(std::min(c.x, tip->x) - px(3), std::min(c.y, tip->y) - px(3),
+                                   std::max(c.x, tip->x) + px(3), std::max(c.y, tip->y) + px(3));
+            }
         }
         std::string text = (one.wrong ? "! " : "") + one.label;
         if (one.place[2] != 0 && !p.flat())

@@ -79,7 +79,8 @@ void words_clear(ImDrawList* d, ImVec2 at, ImU32 ink, const std::string& text, c
     const float line = size.y / 2;
     for (int down = -40; down <= 40; ++down)
         for (const float across :
-             {0.0f, -size.x / 4, size.x / 4, -size.x / 2, size.x / 2, -size.x - px(30)}) {
+             {0.0f, -size.x / 4, size.x / 4, -size.x / 2, size.x / 2, -size.x - px(30),
+              -size.x - px(21)}) {
             const ImVec2 p = held(ImVec2(at.x + across, at.y + static_cast<float>(down) * line));
             const float far = std::hypot((p.x - at.x) / 2, p.y - at.y);
             if (far < least &&
