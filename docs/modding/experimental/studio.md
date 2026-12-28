@@ -1136,11 +1136,30 @@ the views do with the sun and worlds.
 arrow keys while the chart has them. Every change is one step of the undo, and **What changed**, below, names its files with
 the old and the new value and says whether games already begun take it. The [system](#star-systems) and price commands do the same.
 
-- **Chart** shows the cluster from above, and under it from the side, which gives each system's height. The numbers on
+- **Chart** shows the cluster from above, and under it from the front, or from the left with the button **Heights from the left**, which gives each system's height. The numbers on
   the lines are the legs of the journeys from the system chosen. Drag a system to move it: the numbers follow, and those
-  that change are marked. Drag it in the side view to raise or lower it. Shift with the arrow keys, Page Up
+  that change are marked. Drag it in the strip below to raise or lower it. Shift with the arrow keys, Page Up
   and Page Down moves it by 1, as one change once Shift is let go. The wheel comes nearer, right-drag slides, and
-  **Show all** comes back. Days and fuel are not shown: the pack's scripts and the ship decide them.
+  **Show all** comes back. The fuel and the days are on the star map.
+- **Star map** shows the [star map in three dimensions](layouts-chart.md) as the game draws it, for a pack that has it,
+  with handles over it:
+  - Drag a system to move it at its height: a disc shows the level, and a thin line how high it is. The double arrow over it
+    changes the height alone. Escape drops the move, and each drag is one undo step. A view that is nearly level cannot
+    tell how far away the pointer means; the studio then says so. Tilt the map, or use the Chart.
+  - The arrow keys move the system by 1, with Shift by 10, and Page Up and Page Down change its height. Keys pressed one
+    after the other are one change.
+  - A click with Shift takes one more system. They then move together.
+  - Drag beside the systems to turn the map, with the right button to slide it. The wheel comes nearer. **As it opens**,
+    **From above**, **From the front** and **From the side** look from there. The map stands still here; **Turn by
+    itself** shows how it turns in the game.
+  - Click a system and then another: the line between them says how far apart they are, with the legs, the fuel and
+    the days of the journey. Type another distance or number of legs under the picture and press Enter: the second system moves along the
+    line. **Join with a line** draws a line between the two on the game's map.
+  - The rings lie where the first, second, third and fourth leg end. While a system is moved, the lines tell every journey from it,
+    and those whose legs change are marked.
+  - The inspector has the dot, colour, size, picture and frame of the system, each with **Automatic**, and the lines, the
+    grid, the names and the turning of the whole map ([the same as the commands](#how-the-star-map-looks)). **Open it as it is seen now**
+    makes the game's map open at the angle you see.
 - **Goods** has every item, with what each people charge and pay, and first what is charged and paid at the system
   chosen. Click a price to change it above the table. A people's price holds at every system they hold, which are named
   there. A price at one system is as elsewhere, more or less than elsewhere by a number, or a price of its own (0: not

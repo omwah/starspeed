@@ -3,6 +3,8 @@
 // is saved; and the window can be drawn with no display.
 #include "engine/platform/gpu.h"
 #include "formats/modern/png.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/screens/chart_screen.h"
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
@@ -14,6 +16,7 @@
 #include "studio/window/encounter_view.h"
 #include "studio/window/fight_feel.h"
 #include "studio/window/layout_view.h"
+#include "studio/window/map_scene.h"
 #include "studio/window/part_view.h"
 #include "studio/window/particle_picture.h"
 #include "studio/window/particle_view.h"
@@ -24,6 +27,7 @@
 #include "studio/window/sound_view.h"
 #include "studio/window/stage.h"
 #include "studio/window/strings.h"
+#include "studio/window/system_map.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"
@@ -35,6 +39,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -46,6 +51,7 @@
 #include <nlohmann/json.hpp>
 #include <regex>
 #include <set>
+#include <span>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -269,18 +275,21 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const auto kind : studio::resource_kinds)
         for (const char* key : {"assets.one.", "assets.many."})
             EXPECT_TRUE(studio::has_words(key + std::string(kind))) << key << kind;
-    for (const char* panel :
-         {"browser",        "contents",       "preview",         "inspector",
-          "playlist",       "talks",          "graph",           "words",
-          "call",           "line",           "things",          "room",
-          "room_inspector", "systems",        "chart",           "goods",
-          "system_bodies",  "system_changes", "system_mentions", "system_inspector",
-          "ships",          "ship_model",     "ship_compare",    "fleets",
-          "ship_changes",   "try_fight",      "ship_inspector",  "parts",
-          "part_does",      "part_sockets",   "part_changes",    "part_mentions",
-          "part_inspector", "all_words",      "word_files",      "word_changes",
-          "word_inspector", "sounds",         "sound_heard",     "sound_files",
-          "sound_changes",  "sound_inspector"})
+    for (const char* panel : {"browser",        "contents",        "preview",
+                              "inspector",      "playlist",        "talks",
+                              "graph",          "words",           "call",
+                              "line",           "things",          "room",
+                              "room_inspector", "systems",         "chart",
+                              "goods",          "star_map",        "system_bodies",
+                              "system_changes", "system_mentions", "system_inspector",
+                              "ships",          "ship_model",      "ship_compare",
+                              "fleets",         "ship_changes",    "try_fight",
+                              "ship_inspector", "parts",           "part_does",
+                              "part_sockets",   "part_changes",    "part_mentions",
+                              "part_inspector", "all_words",       "word_files",
+                              "word_changes",   "word_inspector",  "sounds",
+                              "sound_heard",    "sound_files",     "sound_changes",
+                              "sound_inspector"})
         EXPECT_TRUE(studio::has_words(std::string("panel.") + panel)) << panel;
     for (const char* strength : {"sun", "shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
@@ -4584,4 +4593,421 @@ TEST(StudioSoundsWindow, IsPicturedForApproval) {
     shown.set({{"recording", "audio/title_gm.ogg"}});
     settle(window);
     window.save(out / "6_what_a_change_says.png");
+}
+
+// ---- the star map in three dimensions -----------------------------------------------------------
+
+/// A session on The Long Ebb with its flat chart made the star map in three dimensions.
+studio::studio_session deep_ebb(const std::string& name) {
+    auto on = on_pack(fresh(name), "games/long_ebb", STARSPEED_LAUNCHER);
+    const auto file = on.pack.dir() / "layouts/chart.json";
+    json chart = json::parse(bytes_of(file));
+    chart["mode"] = "space";
+    std::ofstream(file, std::ios::binary) << chart.dump(1);
+    return on;
+}
+
+ImVec2 on_the_map(panels_alone& window, std::size_t system) {
+    settle(window);
+    const auto& places = window.panels->systems()->map().places;
+    const auto found = places.find(system);
+    EXPECT_NE(found, places.end()) << system << " is not on the star map";
+    return found == places.end() ? ImVec2(0, 0) : found->second;
+}
+
+/// The window on the example pack with its star map in front, seen from `tilt` degrees above.
+void open_map(panels_alone& window, const std::string& system) {
+    window.panels->open_system(system);
+    window.panels->systems()->show(system_tab::map);
+    settle(window);
+    settle(window);
+    ASSERT_TRUE(window.panels->systems()->showing_map());
+    ASSERT_TRUE(window.panels->systems()->map().scene) << window.panels->systems()->map().trouble;
+}
+
+constexpr std::size_t haven = 0, gaunt = 1, ashgate = 2, skerry = 3;
+
+TEST(StudioStarMapWindow, ItsPictureIsTheOneTheGameDraws) {
+    for (const bool ebb : {false, true}) {
+        auto on = ebb ? deep_ebb("studio_star_map_same_ebb")
+                      : on_pack(fresh("studio_star_map_same"), "packs/examples/small-flight",
+                                STARSPEED_LAUNCHER);
+        auto game = studio::stage::open(on.pack, nullptr);
+        ASSERT_TRUE(game) << game.error().message;
+        ASSERT_TRUE((*game)->show(
+            [](starspeed::games::common::campaign& engine)
+                -> starspeed::core::result<std::unique_ptr<starspeed::games::ui::screen>> {
+                return engine.start_new_game(1);
+            }));
+        ASSERT_TRUE((*game)->seek(200));
+        auto* const chart =
+            dynamic_cast<starspeed::games::screens::starmap_screen*>((*game)->screen());
+        ASSERT_TRUE(chart && chart->is_space());
+        const auto theirs = *(*game)->picture();
+
+        auto scene = studio::map_scene::open(on.pack, 1, nullptr);
+        ASSERT_TRUE(scene) << scene.error().message;
+        (*scene)->eye().look_from(chart->space_motion()->eye());
+        const auto* const ours = (*scene)->picture();
+        ASSERT_TRUE(ours);
+        ASSERT_EQ(ours->pixels.size(), theirs.pixels.size());
+        // (The sign in the corner says that one turns and the other stands.)
+        const auto sign = chart->turning_sign();
+        const auto size =
+            ours->pixels.size() / static_cast<std::size_t>(ours->width * ours->height);
+        int other = 0;
+        for (int y = 0; y < ours->height; ++y)
+            for (int x = 0; x < ours->width; ++x) {
+                const int px = x * (*scene)->page()[0] / ours->width,
+                          py = y * (*scene)->page()[1] / ours->height;
+                if (px >= sign.x && px < sign.x + sign.w && py >= sign.y && py < sign.y + sign.h)
+                    continue;
+                const auto at = static_cast<std::size_t>(y * ours->width + x) * size;
+                other += !std::equal(ours->pixels.begin() + static_cast<std::ptrdiff_t>(at),
+                                     ours->pixels.begin() + static_cast<std::ptrdiff_t>(at + size),
+                                     theirs.pixels.begin() + static_cast<std::ptrdiff_t>(at));
+            }
+        EXPECT_EQ(other, 0) << (ebb ? "The Long Ebb" : "the example");
+        // And a system put elsewhere is drawn elsewhere.
+        const auto before = ours->pixels;
+        (*scene)->put(ebb ? "margin" : "gaunt", {100, 100, 30});
+        EXPECT_NE((*scene)->picture()->pixels, before);
+    }
+}
+
+TEST(StudioStarMapWindow, ADragMovesASystemAtItsHeightAsOneStep) {
+    auto on = opened(fresh("studio_star_map_drag"));
+    const auto file = on.pack.dir() / "clusters/1.json";
+    const auto bytes = bytes_of(file);
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const json was = position_of(on, "Gaunt");
+    const auto at = on_the_map(window, gaunt);
+    const ImVec2 to(at.x + 50, at.y + 20);
+    window.drag(at, to);
+    settle(window);
+    const json moved = position_of(on, "Gaunt");
+    EXPECT_NE(moved, was);
+    EXPECT_EQ(moved[2], was[2]) << "its height changed";
+    // It is where the pointer let it go, and nothing else has moved.
+    const auto now = on_the_map(window, gaunt);
+    EXPECT_NEAR(now.x, to.x, 4);
+    EXPECT_NEAR(now.y, to.y, 4);
+    EXPECT_EQ(position_of(on, "Haven"), (json{60, 120, 20}));
+    EXPECT_EQ(window.panels->systems()->system(), "Gaunt");
+
+    // The arrow changes its height alone.
+    ASSERT_TRUE(map.arrow);
+    const ImVec2 arrow = *map.arrow;
+    window.drag(arrow, ImVec2(arrow.x + 15, arrow.y - 40));
+    settle(window);
+    const json raised = position_of(on, "Gaunt");
+    EXPECT_EQ(raised[0], moved[0]);
+    EXPECT_EQ(raised[1], moved[1]);
+    EXPECT_GT(raised[2], moved[2]);
+    EXPECT_NEAR(on_the_map(window, gaunt).y, now.y - 40, 6);
+
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), moved);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), was);
+    EXPECT_FALSE(studio::run_command(on, "undo", json::object())) << "a drag was several steps";
+    EXPECT_EQ(bytes_of(file), bytes);
+}
+
+TEST(StudioStarMapWindow, ANearlyLevelViewSaysThatItCannotTellHowFar) {
+    auto on = opened(fresh("studio_star_map_level"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    auto eye = map.scene->eye().eye();
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    const json was = position_of(on, "Haven");
+    const auto at = on_the_map(window, haven);
+    window.drag(at, ImVec2(at.x + 40, at.y + 5));
+    settle(window);
+    EXPECT_EQ(position_of(on, "Haven"), was);
+    EXPECT_TRUE(map.nearly_level);
+    // Its height can be changed there.
+    ASSERT_TRUE(map.arrow);
+    const ImVec2 arrow = *map.arrow;
+    window.drag(arrow, ImVec2(arrow.x, arrow.y + 30));
+    settle(window);
+    EXPECT_LT(position_of(on, "Haven")[2], was[2]);
+}
+
+TEST(StudioStarMapWindow, SeveralMoveTogetherByThePointerAndByTheKeys) {
+    auto on = opened(fresh("studio_star_map_several"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto held = [&](const char* name) { return position_of(on, name); };
+    const json first = held("Skerry"), second = held("Ashgate");
+    auto at = on_the_map(window, skerry);
+    window.rest();
+    window.click(at.x, at.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    at = on_the_map(window, ashgate);
+    window.rest();
+    window.click(at.x, at.y);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    EXPECT_EQ(map.picked, (std::set<std::size_t>{ashgate, skerry}));
+
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_RightArrow);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    type_key(window, ImGuiKey_DownArrow);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    type_key(window, ImGuiKey_PageUp);
+    EXPECT_EQ(held("Skerry"), first) << "it moved before the keys rested";
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    const auto by = [](const json& from, int x, int y, int z) {
+        return json{from[0].get<int>() + x, from[1].get<int>() + y, from[2].get<int>() + z};
+    };
+    EXPECT_EQ(held("Skerry"), by(first, 2, 10, 1));
+    EXPECT_EQ(held("Ashgate"), by(second, 2, 10, 1));
+
+    // Escape drops what the keys moved and what the pointer drags.
+    type_key(window, ImGuiKey_RightArrow);
+    type_key(window, ImGuiKey_Escape);
+    for (int i = 0; i < 50; ++i)
+        window.frame();
+    EXPECT_EQ(held("Skerry"), by(first, 2, 10, 1));
+
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(held("Skerry"), first);
+    EXPECT_EQ(held("Ashgate"), second);
+}
+
+TEST(StudioStarMapWindow, DraggingBesideTheSystemsTurnsTheMapAndChangesNothing) {
+    auto on = opened(fresh("studio_star_map_turn"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto before = map.scene->eye().eye();
+    // (A place far from every system.)
+    ImVec2 best{};
+    float most = 0;
+    for (float x = map.area[0].x + 20; x < map.area[1].x - 120; x += 20)
+        for (float y = map.area[0].y + 20; y < map.area[1].y - 60; y += 20) {
+            float near = map.arrow ? std::hypot(map.arrow->x - x, map.arrow->y - y) : 1e9f;
+            for (const auto& [i, c] : map.places)
+                near = std::min(near, std::hypot(c.x - x, c.y - y));
+            if (near > most)
+                most = near, best = ImVec2(x, y);
+        }
+    window.drag(best, ImVec2(best.x + 90, best.y + 25));
+    const auto after = map.scene->eye().eye();
+    EXPECT_GT(after.turn, before.turn);
+    EXPECT_GT(after.tilt, before.tilt);
+    EXPECT_FALSE(on.pack.unsaved());
+    // It stands still until it is asked to turn.
+    settle(window);
+    EXPECT_EQ(map.scene->eye().eye().turn, after.turn);
+    map.scene->eye().set_turning(true);
+    for (int i = 0; i < 120; ++i)
+        window.frame();
+    EXPECT_NE(map.scene->eye().eye().turn, after.turn);
+}
+
+TEST(StudioStarMapWindow, TheListAndTheMapMeasureFromTheOneBefore) {
+    auto on = opened(fresh("studio_star_map_measure"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    EXPECT_EQ(window.panels->systems()->system(), "Gaunt");
+    EXPECT_EQ(map.from, haven);
+    EXPECT_FALSE(on.pack.unsaved()) << "a click changed something";
+    ASSERT_TRUE(map.sums);
+    EXPECT_EQ(map.sums->between(1, {60, 120, 20}, {150, 50, 10}).legs, 2);
+    EXPECT_EQ(map.rings.at(1).front(), 60);
+    // After a change of the look the map is made anew and looked at as before.
+    auto eye = map.scene->eye().eye();
+    eye.turn += 33;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    answer(on, "starmap.set_system",
+           {{"system", "Gaunt"}, {"values", {{"colour", {255, 0, 0}}, {"shape", "ball"}}}});
+    window.panels->systems()->read();
+    settle(window);
+    ASSERT_TRUE(map.scene) << map.trouble;
+    EXPECT_NEAR(map.scene->eye().eye().turn, eye.turn, 1e-6);
+}
+
+TEST(StudioStarMapWindow, ATypedDistanceMovesTheSecondOneAlongTheLine) {
+    auto on = opened(fresh("studio_star_map_typed"));
+    panels_alone window(on, 1600, 900);
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    const auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    const auto type = [&](std::size_t field, const char* text) {
+        window.rest();
+        window.click(map.fields[field].x, map.fields[field].y);
+        press(window, ImGuiKey_A);
+        ImGui::GetIO().AddInputCharactersUTF8(text);
+        window.frame();
+        type_key(window, ImGuiKey_Enter);
+        settle(window);
+    };
+    const auto is = [&] {
+        const auto a = position_of(on, "Gaunt");
+        return map.sums->between(1, {60, 120, 20},
+                                 {a[0].get<int>(), a[1].get<int>(), a[2].get<int>()});
+    };
+    const json was = position_of(on, "Gaunt");
+    type(0, "75");
+    EXPECT_NEAR(is().distance, 75, 1);
+    EXPECT_EQ(position_of(on, "Haven"), (json{60, 120, 20}));
+    type(1, "1");
+    EXPECT_EQ(is().legs, 1);
+    window.panels->undo();
+    settle(window);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(position_of(on, "Gaunt"), was);
+}
+
+TEST(StudioStarMapWindow, APackWithoutTheMapIsToldWhatItNeeds) {
+    auto on = laid_out("studio_star_map_none");
+    panels_alone window(on);
+    window.panels->open_system("Harbour");
+    window.panels->systems()->show(system_tab::map);
+    settle(window);
+    settle(window);
+    EXPECT_TRUE(window.panels->systems()->showing_map());
+    EXPECT_FALSE(window.panels->systems()->map().scene);
+    EXPECT_NE(window.panels->systems()->map().trouble.find("not the star map in three dimensions"),
+              std::string::npos);
+}
+
+TEST(StudioStarMapWindow, TheCommandsDrawTheMapAndTheSuns) {
+    auto on = deep_ebb("studio_star_map_drawn");
+    on.draw_star_map = studio::draw_star_map;
+    on.draw_sun = studio::draw_sun;
+    const auto dir = on.pack.dir().parent_path();
+    const auto draw = [&](const char* name, json args) {
+        args["out"] = (dir / name).string();
+        answer(on, "starmap.picture", args);
+        const auto bytes = bytes_of(dir / name);
+        const auto read = starspeed::formats::decode_png(
+            std::span(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+        EXPECT_TRUE(read);
+        return read ? *read : starspeed::content::image();
+    };
+    const auto first = draw("first.png", {{"size", 640}});
+    EXPECT_EQ(first.width, 640);
+    EXPECT_NE(draw("turned.png", {{"size", 640}, {"yaw", 100}, {"tilt", 60}}).pixels, first.pixels);
+
+    answer(on, "starmap.make_picture", {{"system", "Harbour"}});
+    const auto made = on.pack.read("pictures/suns/harbour.png");
+    ASSERT_TRUE(made && *made);
+    const auto sun = starspeed::formats::decode_png(
+        std::span(reinterpret_cast<const std::uint8_t*>((*made)->data()), (*made)->size()));
+    ASSERT_TRUE(sun);
+    ASSERT_EQ(sun->pixels.size(), 128u * 128 * 4);
+    EXPECT_EQ(sun->pixels[3], 0) << "its corner is not clear";
+    const auto middle = (64u * 128 + 64) * 4;
+    EXPECT_EQ(sun->pixels[middle + 3], 255);
+    EXPECT_GT(std::max(sun->pixels[middle], sun->pixels[middle + 1]), 120);
+    // It is on the map before it is saved.
+    EXPECT_NE(draw("with_sun.png", {{"size", 640}}).pixels, first.pixels);
+}
+
+/// Pictures of the star map, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioStarMapWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = opened(fresh("studio_star_map_stills"));
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    open_map(window, "Haven");
+    auto& map = window.panels->systems()->map();
+    window.save(out / "1_the_map_and_its_form.png");
+    ImGuiIO& io = ImGui::GetIO();
+    auto at = on_the_map(window, gaunt);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    window.save(out / "2_the_distance_between_two.png");
+    window.rest();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        io.AddMousePosEvent(at.x - static_cast<float>(i) * 14, at.y + static_cast<float>(i) * 5);
+        window.frame();
+    }
+    window.save(out / "3_a_system_being_dragged.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    window.save(out / "4_what_the_move_changed.png");
+    ASSERT_TRUE(map.arrow);
+    at = *map.arrow;
+    window.rest();
+    io.AddMousePosEvent(at.x, at.y);
+    window.frame();
+    io.AddMouseButtonEvent(0, true);
+    window.frame();
+    for (int i = 1; i <= 8; ++i) {
+        io.AddMousePosEvent(at.x, at.y - static_cast<float>(i) * 9);
+        window.frame();
+    }
+    window.save(out / "5_its_height_by_the_arrow.png");
+    io.AddMouseButtonEvent(0, false);
+    settle(window);
+    at = on_the_map(window, skerry);
+    io.AddKeyEvent(ImGuiMod_Shift, true);
+    window.rest();
+    window.click(at.x, at.y);
+    io.AddKeyEvent(ImGuiMod_Shift, false);
+    settle(window);
+    window.save(out / "6_two_chosen_together.png");
+    auto eye = map.scene->eye().eye();
+    eye.tilt = 4;
+    map.scene->eye().look_from(eye);
+    at = on_the_map(window, skerry);
+    window.drag(at, ImVec2(at.x + 40, at.y));
+    window.save(out / "7_a_nearly_level_view.png");
+    window.panels->open_system("Ashgate");
+    eye.tilt = 90, eye.turn = 0;
+    map.scene->eye().look_from(eye);
+    settle(window);
+    window.save(out / "8_from_above_a_system_with_a_picture.png");
+}
+
+TEST(StudioStarMapWindow, IsPicturedOnALargePackForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    auto on = deep_ebb("studio_star_map_stills_ebb");
+    on.draw_sun = studio::draw_sun;
+    answer(on, "starmap.set",
+           {{"values", {{"lines", {{"which", "near"}}}, {"grid", json::object()}}}});
+    for (const char* system : {"Harbour", "Margin"})
+        answer(on, "starmap.make_picture", {{"system", system}});
+    panels_alone window(on, 1600, 900);
+    window.paint();
+    open_map(window, "Harbour");
+    const auto at = on_the_map(window, 1);
+    window.rest();
+    window.click(at.x, at.y);
+    settle(window);
+    window.save(fs::path(into) / "9_a_pack_with_days_and_suns.png");
 }

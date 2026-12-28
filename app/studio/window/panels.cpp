@@ -423,13 +423,14 @@ void app::hint_bar() {
         hint = tr(space_ == workspace::talk        ? "talk.hint.start"
                   : space_ == workspace::room      ? "rooms.hint"
                   : space_ == workspace::encounter ? "encounter.hint"
-                  : space_ == workspace::system
-                      ? (systems_->showing_bodies() ? "layout.system_hint" : "systems.hint")
-                  : space_ == workspace::ship  ? ships_->hint()
-                  : space_ == workspace::part  ? "parts.hint"
-                  : space_ == workspace::words ? "all_words.hint"
-                  : space_ == workspace::sound ? "sounds.hint"
-                                               : "hint.start");
+                  : space_ == workspace::system ? (systems_->showing_bodies() ? "layout.system_hint"
+                                                   : systems_->showing_map()  ? "systems.map.hint"
+                                                                              : "systems.hint")
+                  : space_ == workspace::ship   ? ships_->hint()
+                  : space_ == workspace::part   ? "parts.hint"
+                  : space_ == workspace::words  ? "all_words.hint"
+                  : space_ == workspace::sound  ? "sounds.hint"
+                                                : "hint.start");
     std::string command = last_command_;
     if (command.size() > 90)
         command = command.substr(0, 87) + "...";
@@ -506,7 +507,7 @@ namespace {
 
 /// The dockspaces' names, in the order of `workspace`.
 constexpr const char* dock_names[] = {"dock_scene_2",     "dock_talk_2",   "dock_room_2",
-                                      "dock_encounter_2", "dock_system_2", "dock_ship_2",
+                                      "dock_encounter_2", "dock_system_3", "dock_ship_2",
                                       "dock_part_2",      "dock_words_2",  "dock_sound_2"};
 
 void widen(ImGuiDockNode* node, float by) {

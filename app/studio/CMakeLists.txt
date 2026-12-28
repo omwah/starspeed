@@ -89,7 +89,7 @@ if(TARGET starspeed::platform)
               window/particle_view.cpp window/path_model.cpp
               window/video_panel.cpp window/resource_panel.cpp
               window/layout_view.cpp window/layout_panel.cpp window/body_panel.cpp
-              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp
+              window/system_view.cpp window/system_chart.cpp window/system_goods.cpp window/system_map.cpp
               window/ship_view.cpp window/ship_form.cpp window/ship_fleet.cpp window/ship_behaviour.cpp
               window/fight_feel.cpp
               window/value_field.cpp window/part_view.cpp window/part_form.cpp window/word_view.cpp
