@@ -12,7 +12,6 @@ import sys
 
 sys.dont_write_bytecode = True
 
-import chart_table
 import ending_places
 import font
 import places
@@ -71,12 +70,12 @@ def main():
     root = os.path.dirname(os.path.abspath(d))
     page = json.load(open(os.path.join(root, "content", "screen_words.json")))["system_page"]
     names = json.load(open(os.path.join(root, "words", "screens.json")))["names"]
-    owners = list(names["species"].values()) + [page["nobody"]]
+    owners = list(names["species"].values())
     frame_x, _, frame_w, _ = places.SYSTEM["frame"]
     line_room = frame_x + frame_w - places.SYSTEM["words_x"] - 24
     _, _, desc_w, desc_lines, _ = places.SYSTEM["description"]
     check("system page owner, kind and position", large,
-          [page["owner"] + o for o in owners] + [page["status"] + k for k in page["kinds"]] +
+          [page["owner"] + o for o in owners] + [page["unheld"]] + [page["status"] + k for k in page["kinds"]] +
           [page["position"] + "999, 999, 999", page["deposits"], page["nothing"]], line_room, 2)
     check("system page message", large, page["messages"] + page["unvisited"][:1], line_room, 2)
     check("system page deposit", large, [k + page["mined_mark"] for k in page["deposit_kinds"]],
@@ -108,7 +107,7 @@ def main():
     check("star chart fuel lines", large, [label + "9999" for label in labels[:2]],
           (min(w for _, _, w, _ in chart["fuel"]) - 32) // 2, 2)
     check("star chart legend", large, json.load(open(os.path.join(root, "content", "screen_words.json")))["species_names"] +
-          [chart_table.UNHELD], (chart["legend"][2] - 28 - 2 * 44 - 16 - 12) // 2, 2)
+          [page["unheld"]], (chart["legend"][2] - 28 - 2 * 44 - 16 - 12) // 2, 2)
     # screens in 1920 x 1080 (second size of body: a unit is one pixel, and a 960-unit is two)
     check("talk choice (300 less 8 a side)", large, CHOICES, 284, 2)
     check("talk right-hand button", large, BUTTONS[:2], 136, 2)

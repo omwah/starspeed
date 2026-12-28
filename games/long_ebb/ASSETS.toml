@@ -1456,7 +1456,7 @@ generator = "tools/pictures.py"
 command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
 inputs = ["tools/rooms.py", "tools/machines.py", "tools/cockpit_art.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/chart_table.py", "tools/chart_dial.py", "tools/compass.py", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json", "fonts/body.json", "fonts/body_large.png", "clusters/1.json", "content/screen_words.json", "content/star_map.json"]
 seed = 1145
-sha256 = "c26b8336ba43e79ef2cb63d43bda7f5d673760095cd6b5e6ff6780437d981498"
+sha256 = "3f792bbbc7598a9afbb34845943a15be7cb1a7f86aca1b1b3c9f731bd16c38ca"
 licence = "CC0-1.0"
 
 [[file]]

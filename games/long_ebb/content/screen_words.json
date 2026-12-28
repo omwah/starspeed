@@ -16,7 +16,7 @@
     "position": "Position: ",
     "deposits": "Deposits:",
     "nothing": "None",
-    "nobody": "Nobody",
+    "unheld": "Uninhabited",
     "kinds": ["Home", "Colony", "Empty"],
     "deposit_kinds": ["Ballast ice"],
     "mined_mark": " (mined)",
@@ -28,7 +28,7 @@
     "descriptions": ["The ark lies here. Home, while it lasts.", "A Vellid copy house. It drowns on day 30.",
                      "The Vellid council and its stacks.", "The Orrow forge, in a hollowed moon.",
                      "Orrow ore ground. Its ice is not yours.", "The Sesh comet tents.",
-                     "Nobody's. Free ice, until day 16."]
+                     "Free ice, until day 16."]
   },
   "ending": [
     "Press a key.",

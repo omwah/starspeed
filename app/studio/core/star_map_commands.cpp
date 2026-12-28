@@ -137,8 +137,8 @@ result show(studio_session& on, const std::string&, const json&) {
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
-    static constexpr std::array<const char*, 6> groups{"dots", "lines", "course",
-                                                       "grid", "names", "turn"};
+    static constexpr std::array<const char*, 7> groups{"dots", "lines", "course", "grid",
+                                                       "dust", "names", "turn"};
     const std::string example = "for example starmap.set values='{\"dots\": {\"shape\": \"ball\", "
                                 "\"size\": 12}, \"turn\": {\"yaw\": 30}}'";
     const auto& values = args["values"];
@@ -154,7 +154,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
                           "starmap.set_system system=Harbour values='{\"size\": 14}'.");
         if (std::ranges::find(groups, group) == groups.end())
             return refuse("The star map has no values named " + group +
-                          ". It has dots, lines, course, grid, names and turn, " + example + ".");
+                          ". It has dots, lines, course, grid, dust, names and turn, " + example +
+                          ".");
         core::result<void> ok;
         if (given.is_null()) {
             ok = edit.remove(file, group);
@@ -663,9 +664,11 @@ void add_star_map_commands(std::vector<command>& all) {
          with_data_arguments(
              {{"values", type::object, true,
                "the values to change: dots {shape, size, colours (sun or holder), picture, frame, "
-               "frame_colour}, lines {which (none, listed or near), colour, width, dashed}, course "
-               "{colour, width}, grid {show, colour, uprights}, names {colour, chosen_colour}, "
-               "turn {seconds, yaw, tilt, height_drawn}. null makes a value the usual one again"}}),
+               "frame_colour, depth}, lines {which (none, listed or near), colour, width, dashed}, "
+               "course {colour, width}, grid {show, shape (squares, disc or ring), level (lowest or "
+               "middle), colour, uprights}, dust {count, colour}, names {colour, chosen_colour}, "
+               "turn {seconds, yaw, tilt, height_drawn, room {sides, above, below}}. null makes a "
+               "value the usual one again"}}),
          set});
     all.push_back({"starmap.set_system", true, "changes how one star system looks on the star map",
                    with_data_arguments(

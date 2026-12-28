@@ -175,6 +175,7 @@
         "deposits": {"type": "string"},
         "nothing": {"type": "string"},
         "nobody": {"type": "string"},
+        "unheld": {"type": "string", "description": "The whole line of the owner at a place nobody holds, in place of owner and nobody. The menu then has no lines for talking and trading there."},
         "kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 3},
         "deposit_kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
         "mined_mark": {"type": "string"},

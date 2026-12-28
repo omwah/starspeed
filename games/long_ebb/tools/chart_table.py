@@ -11,7 +11,7 @@ Two halves, both for the places of places.py (CHART):
 
 The glass has nothing of the map itself: the game draws the systems over it in three dimensions and turns
 them (layouts/chart.json, `"mode": "space"`), and whatever were painted here would stay behind. So there is only
-dust and a few faint, far stars. The legend tells whose each sun is: the balls of the suns a people holds
+dust. (The stars behind the map are the game's own, and turn with it.) The legend tells whose each sun is: the balls of the suns a people holds
 (clusters/1.json) in the colours the game draws them in (content/star_map.json), by the people's name. The game
 writes the systems' names, its marks, the heading, the bar, the fuel and the help over the picture, so the wells
 for those are left plain. The navigator's dial under the fuel is rendered with a needle fixed at one place;
@@ -28,8 +28,6 @@ sys.dont_write_bytecode = True
 import places
 
 SEED = 1620
-FAR_STARS, FAR_LIGHT = 700, 0.5  # how many far stars there are under the glass, and how much of their light is left
-UNHELD = "Uninhabited"  # what the legend calls a sun that no people holds
 DUST_LIGHT = 0.5  # how bright the dust is under the glass: low, so that no sun or name is lost over it
 
 
@@ -170,19 +168,15 @@ def _glass(P, np, gaussian_filter):
     dense = np.clip((billow - 0.36) * 2.3, 0, 1) * (0.16 + 0.95 * lane)
     rift = np.clip((cloud(26) - 0.56) * 4.0, 0, 1) * lane
     dense *= 1.0 - 0.6 * rift
+    # (none in the lower left corner, where a scrap of it looks like a smudge)
+    corner = np.clip((np.hypot(u / 0.40, (1.0 - v) / 0.45) - 0.7) / 0.3, 0, 1)
+    dense *= corner * corner * (3.0 - 2.0 * corner)
     rgb += dense[..., None] * col("dust", 6) * 0.62 * DUST_LIGHT
     rgb += (dense ** 2.4)[..., None] * col("dust", 10) * 0.42 * DUST_LIGHT
     rgb += (dense ** 5.0)[..., None] * col("dust", 13) * 0.25 * DUST_LIGHT
     # the cold bank the Ebb comes in from, at the left
-    bank = np.clip(1.0 - u * 2.6, 0, 1) ** 1.6 * np.clip((cloud(70) - 0.3) * 2.0, 0, 1)
+    bank = np.clip(1.0 - u * 2.6, 0, 1) ** 1.6 * np.clip((cloud(70) - 0.3) * 2.0, 0, 1) * corner
     rgb += bank[..., None] * col("ice", 5) * 0.34 * DUST_LIGHT
-    # the far stars, a pixel each and faint, so that none is taken for a system
-    far = np.zeros((H, W, 3), dtype=np.float32)
-    tints = [col("ice", 14), col("vellid", 14), col("glow", 29), col("warden", 13), col("grey", 14)]
-    for _ in range(FAR_STARS):
-        sx, sy = rng.randint(0, W), rng.randint(0, H)
-        far[sy, sx] += tints[rng.randint(len(tints))] * FAR_LIGHT * (0.16 + 0.6 * rng.random_sample() ** 3.0)
-    rgb += far * (1.0 - 0.55 * dense[..., None])
     # the glass: darker towards its edges, and the rim's shadow along the top and the left
     edge = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
     rgb *= (0.55 + 0.45 * np.clip(edge / 26.0, 0, 1) ** 0.6)[..., None]
@@ -205,7 +199,7 @@ def _ball(np, colour, radius):
 
 
 def _legend(idx, P, game, np, font, Q):
-    """The legend's card, written into its well: each people, and UNHELD, with the balls of the suns it
+    """The legend's card, written into its well: each people, and the suns nobody holds, with the balls of the suns it
     holds as a game begins, in the game's own words and its body font."""
     x0, y0, w, h = places.CHART["legend"]
 
@@ -216,7 +210,7 @@ def _legend(idx, P, game, np, font, Q):
     words = read("content", "screen_words.json")
     look = read("content", "star_map.json")["systems"]
     suns = [(s.get("species"), look[s["name"].lower()]["colour"]) for s in read("clusters", "1.json")["systems"]]
-    owners = [(2 + i, name) for i, name in enumerate(words["species_names"])] + [(None, UNHELD)]
+    owners = [(2 + i, name) for i, name in enumerate(words["species_names"])] + [(None, words["system_page"]["unheld"])]
     body = font.Font(os.path.join(game, "fonts"), "body", 1)
 
     def entry(name, step):

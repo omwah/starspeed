@@ -105,7 +105,8 @@
     {
       "run": "python3 tools/pictures.py tools/build . (the star chart's picture; tools/pictures.md says what goes before it)",
       "writes": ["pictures/chart_table.png"],
-      "reads": ["clusters/1.json", "content/screen_words.json#species_names", "content/star_map.json#systems"]
+      "reads": ["clusters/1.json", "content/screen_words.json#species_names", "content/screen_words.json#system_page/unheld",
+                "content/star_map.json#systems"]
     }
   ]
 }

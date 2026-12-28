@@ -197,6 +197,9 @@ void system_screen::make_menu() {
                 shown.push_back({added_[i].first, true});
                 lines_.push_back(6 + static_cast<int>(i));
             }
+        // (Where the game has a line of its own for a place with no owner, no line names one.)
+        if (what < 2 && surveyed() && owner_ == no_species && !words_.unheld.empty())
+            continue;
         // (A page that leaves out what cannot apply: nobody to talk to or trade with here, no mining,
         // flying or ship viewer in the game.)
         if (layout_.hide_closed && ((what < 2 && !all[static_cast<std::size_t>(what)].enabled) ||
@@ -513,7 +516,11 @@ void system_screen::draw(screen_context& ctx) {
         draw_menu();
         return;
     }
-    at(L.owner, (words_.owner.empty() ? "OWNER: " : words_.owner) + owner_name(s.species), c.text);
+    at(L.owner,
+       s.species == no_species && !words_.unheld.empty()
+           ? words_.unheld
+           : (words_.owner.empty() ? "OWNER: " : words_.owner) + owner_name(s.species),
+       c.text);
     // (The kinds of place are listed home, colony, uninhabited.)
     const std::size_t kind_at = s.kind == 2 ? 0 : s.kind == 1 ? 1 : 2;
     at(L.status,

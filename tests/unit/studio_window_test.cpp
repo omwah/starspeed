@@ -6127,9 +6127,10 @@ TEST(StudioStarMapWindow, ATypedDistanceMovesTheSecondOneAlongTheLine) {
 }
 
 TEST(StudioStarMapWindow, APackWithoutTheMapIsToldWhatItNeeds) {
-    auto on = laid_out("studio_star_map_none");
+    auto on =
+        on_pack(fresh("studio_star_map_none"), "packs/examples/small-trade", STARSPEED_LAUNCHER);
     panels_alone window(on);
-    window.panels->open_system("Harbour");
+    window.panels->open_system("Lantern");
     window.panels->systems()->show(system_tab::map);
     settle(window);
     settle(window);

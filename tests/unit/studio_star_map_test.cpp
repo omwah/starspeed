@@ -216,7 +216,7 @@ TEST(StudioStarMap, WhatIsWrongIsRefusedInWholeSentences) {
     expect("starmap.set", {{"values", json::object()}}, "Give at least one value");
     expect("starmap.set", {{"values", {{"dots", {{"size", 0}}}}}}, "a number from 1 to 128");
     expect("starmap.set", {{"values", {{"stars", json::object()}}}},
-           "It has dots, lines, course, grid, names and turn");
+           "It has dots, lines, course, grid, dust, names and turn");
     expect("starmap.set", {{"values", {{"systems", json::object()}}}}, "starmap.set_system");
     expect("starmap.set", {{"values", {{"lines", {{"list", json::array()}}}}}}, "starmap.set_line");
     expect("starmap.set", {{"values", {{"grid", true}}}}, "must be an object");

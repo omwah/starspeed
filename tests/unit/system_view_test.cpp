@@ -1047,6 +1047,31 @@ TEST(system_view_words, a_place_with_no_owner_is_named_by_the_games_word_for_nob
     }
 }
 
+TEST(system_view_words,
+     a_place_with_no_owner_can_have_a_line_of_its_own_and_no_lines_that_name_one) {
+    world_of_one w({});
+    w.world.get<star_system_info>(w.systems[0]).species = 0;
+    for (const bool own : {false, true}) {
+        supply::system_page_words words;
+        words.menu = {"Talk to ", "Trade with ", "Mine"};
+        if (own)
+            words.unheld = "Uninhabited";
+        auto page = w.page();
+        page->set_words(words);
+        recording_renderer r;
+        input::bindings b = ui::default_bindings();
+        input::input_state in(b);
+        ui::theme theme;
+        const auto font = test_font();
+        ui::screen_context ctx{r, in, font, theme, 9};
+        page->draw(ctx);
+        EXPECT_EQ(r.text("Uninhabited") != nullptr, own);
+        for (const char* line : {"OWNER: NONE", "Talk to NONE", "Trade with NONE"})
+            EXPECT_EQ(r.text(line) == nullptr, own) << line;
+        EXPECT_NE(r.text("Mine"), nullptr);
+    }
+}
+
 namespace {
 
 /// A page of the first system of a world of one, with a talk and a trade that are alert screens

@@ -60,6 +60,8 @@ constexpr word_place all_places[] = {
      in::system_line},
     {screens, "system_page/nothing", "A system's page, where it has no deposits."},
     {screens, "system_page/nobody", "A system's page, where nobody holds the system."},
+    {screens, "system_page/unheld",
+     "A system's page, where nobody holds the system: the whole line of its holder."},
     {screens, "system_page/kinds/0", "A system's page: the kind of place that is a home."},
     {screens, "system_page/kinds/1", "A system's page: the kind of place that is a colony."},
     {screens, "system_page/kinds/2", "A system's page: the kind of place where nobody lives."},

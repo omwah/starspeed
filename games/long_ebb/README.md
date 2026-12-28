@@ -40,7 +40,7 @@ What to change for another look, all in `content/star_map.json`, which is writte
 faint disc; `shape` can be `ring` or `squares` too, `uprights` true draws a thin line from each sun to it, and `show` false leaves it out), `dust.count` (the lights), `dots.depth` (how
 strongly near and far suns differ), `lines` (lines between
 systems) and each system's `colour` and `size`. After a change of a colour run `python3 tools/chart_table.py .`, which draws
-the legend's balls again (and its word for a sun nobody holds, `UNHELD` in that script), and then the ledgers' scripts (`tools/pictures_ledger.py`, `tools/assets_ledger.py`).
+the legend's balls again (and its words, `species_names` and `unheld` of `content/screen_words.json`), and then the ledgers' scripts (`tools/pictures_ledger.py`, `tools/assets_ledger.py`).
 
 The systems' heights in `clusters/1.json` go from 0 (Lowwater, which drowns first) to 97. They change a journey's length
 but not its legs, so no journey's days or fuel; `tests/long_ebb_star_map_test.cpp` holds each of the 21 journeys to its

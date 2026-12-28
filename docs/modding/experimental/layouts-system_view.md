@@ -110,6 +110,7 @@ original games' word. The [schema](../schemas/screen_words.schema.json) lists ev
 |---|---|---|
 | `owner`, `status`, `position`, `deposits` | what stands before the owner's name, the kind of place, the position, and the deposits' heading | `OWNER: `, `STATUS: `, `POSITION: `, `DEPOSITS:` |
 | `nobody` | the owner of a place that has none | `NONE` |
+| `unheld` | the whole line of the owner at a place that has none, in place of `owner` and `nobody`, for example `Uninhabited`. The talking and trading lines, which name the owner, are then left out of the menu there | none |
 | `kinds` | up to three words for a home, a colony and an uninhabited place | `HOME`, `COLONY`, `UNINHABITED` |
 | `deposit_kinds` | up to 32: what each kind of deposit is called, by its number (`starspeed-pack check` warns of a kind of `rules/systems.json` that has no name here) | `TYPE n` |
 | `mined_mark` | what follows a deposit that is mined | ` (MINED)` |

@@ -240,7 +240,9 @@ public:
     /// Puts the eye there at once.
     void look_from(const camera& eye) {
         leave_above();
-        eye_ = eye;
+        nearer_ = 1, aside_ = {};
+        const double depth = eye_.depth; // (how near and far are told apart is the map's own)
+        eye_ = eye, eye_.depth = depth;
     }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }

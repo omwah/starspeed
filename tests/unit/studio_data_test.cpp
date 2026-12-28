@@ -263,7 +263,7 @@ TEST(StudioData, ASystemIsShownWholeAndItsJourneysAreTold) {
     const json shown = run(on, "system.show", {{"system", "MARGIN"}});
     EXPECT_EQ(shown["system"], "Margin");
     const auto& values = shown["values"];
-    EXPECT_EQ(values["position"]["value"], json({95, 70, 10}));
+    EXPECT_EQ(values["position"]["value"], json({95, 70, 51}));
     EXPECT_EQ(values["position"]["file"], "clusters/1.json");
     EXPECT_EQ(values["position"]["change_with"], "system.set");
     EXPECT_EQ(values["holder"]["value"], "vellid");
@@ -276,7 +276,7 @@ TEST(StudioData, ASystemIsShownWholeAndItsJourneysAreTold) {
     EXPECT_EQ(entry_of(shown["journeys"], "to", "Shepherd")["legs"], 3);
     // (Moved away from Harbour, the way there is longer, and a preview changes nothing.)
     const json far{
-        {"system", "Margin"}, {"values", {{"position", {60, 70, 10}}}}, {"preview", true}};
+        {"system", "Margin"}, {"values", {{"position", {60, 70, 51}}}}, {"preview", true}};
     const json told = run(on, "system.set", far);
     EXPECT_TRUE(says(told, "Harbour to Margin: 1 leg, now 2."));
     EXPECT_TRUE(says(told, "Games already begun keep Margin as it was."));
@@ -789,10 +789,10 @@ TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
     auto on = opened("starspeed_studio_systems_add");
     const std::string cluster = "clusters/1.json", cockpit = "content/cockpit.json",
                       ports = "rules/ports.json", words = "content/screen_words.json",
-                      second = "words/screens.json";
+                      second = "words/screens.json", map = "content/star_map.json";
     const json list = run(on, "system.list")["systems"];
     const json args{{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"like", "lectern"}};
-    there_and_back(on, "system.add", args, {cluster, cockpit, ports, words, second});
+    there_and_back(on, "system.add", args, {cluster, cockpit, ports, words, second, map});
     const json bare{{"name", "Far Reach"}, {"position", {60, 90, 5}}};
     const json plain = run(on, "system.add",
                            {{"name", "Far Reach"}, {"position", {60, 90, 5}}, {"preview", true}});

@@ -54,8 +54,11 @@ struct system_page_words {
     /// Before the owner's name, the kind of place, the position and the heading of the deposits
     /// ("OWNER: ", "STATUS: ", "POSITION: ", "DEPOSITS:").
     std::string owner, status, position, deposits;
-    std::string nothing;            ///< what is written when there are no deposits
-    std::string nobody;             ///< the owner of a place that has none ("NONE")
+    std::string nothing; ///< what is written when there are no deposits
+    std::string nobody;  ///< the owner of a place that has none ("NONE")
+    /// The whole line of the owner of a place that has none, in place of `owner` and `nobody`; the
+    /// menu then leaves out talking and trading there, whose lines name the owner (empty: neither).
+    std::string unheld;
     std::vector<std::string> kinds; ///< home, colony and uninhabited places
     /// What each kind of deposit is called, by its number (the original games' "TYPE n").
     std::vector<std::string> deposit_kinds;
