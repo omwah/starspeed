@@ -83,7 +83,8 @@ high as its `z`; the nearer a system is to the eye, the larger and brighter it i
             "dots": {"colour": 224, "radius": 4}, "pointer": {"colour": 224, "reach": 60, "size": 8}}
 
 - It is drawn in `view`, its middle at `centre`, and finds its own distance, so that every system is in the view
-  however the map is turned. `eye`, `steps` and the map's `dim` are not read, and `starspeed-pack check` says so.
+  however the map is turned. It keeps well away from the edges, unless the look file gives `turn.room`: then it is as
+  large as the view lets it be at each tilt, and as large all the way round. `eye`, `steps` and the map's `dim` are not read, and `starspeed-pack check` says so.
 - `map.dots`, `map.names` and `map.pointer` are as on the flat map. The systems are always drawn as dots and the
   pointer always roams; the keys give their colours and sizes. [`content/star_map.json`](#how-the-star-map-looks)
   gives the systems shapes, pictures and colours of their own. A name that would lie over another goes to
@@ -123,13 +124,14 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
 
 | Key | What it says |
 |---|---|
-| `dots` | how all the systems are drawn: `shape`, `size`, `colours`, and `picture`, `frame` and `frame_colour` for one picture for all |
+| `dots` | how all the systems are drawn: `shape`, `size`, `colours`, `depth` (1 to 4: how strongly near and far ones differ in size and brightness; 1 is as they would be seen), and `picture`, `frame` and `frame_colour` for one picture for all |
 | `systems` | the same for single systems, and a `colour`. What a system does not give is that of `dots` |
 | `lines` | lines between systems (see below); without the key there are none |
 | `course` | the `colour` and `width` of the line to the chosen system, in place of `marks.course` |
-| `grid` | a level grid at the height of the lowest system, in `colour`; with `uprights` (true unless given) a thin line goes from each system down to it. Without the key, or with `"show": false`, there is none |
+| `grid` | a level grid in `colour`, at the height of the lowest system or, with `"level": "middle"`, through the middle of the map; with `uprights` (true unless given) a thin line goes from each system to it. `shape` is `squares` (without the key), `disc` (three rings with spokes) or `ring` (one ring with marks round it); the last two are fainter at the back. Without the key, or with `"show": false`, there is none |
+| `dust` | small lights about the systems that turn with the map, the near ones larger and brighter: `count` of them (0 to 1000, 150 unless given) in `colour`. Without the key there are none |
 | `names` | the `colour` of the names and the `chosen_colour`, in place of those of `map.names` |
-| `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels |
+| `turn` | the `seconds` of a full turn (5 to 3600), how the map is seen as it opens (`yaw` and `tilt`, in degrees), and how large the heights are drawn (`height_drawn`, in per cent). With other than 100 the lengths seen are not those a ship travels. `room` (`sides`, `above` and `below`, in the chart's units) makes the map fill the view but for that much at its edges, which the names and the marks need |
 
 - **Names.** A system is named as other files find it: by its [`id`](packs.md#a-systems-id-and-systems-taken-out), or by
   its name where it has none. Large and small letters count the same. A system that gets another name as the game goes

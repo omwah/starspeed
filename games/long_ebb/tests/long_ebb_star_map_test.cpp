@@ -104,6 +104,35 @@ TEST(long_ebb_star_map, it_turns_stands_when_told_and_is_seen_from_above_by_a_ke
     EXPECT_NEAR(motion.eye().tilt, tilt, .5);
 }
 
+TEST(long_ebb_star_map, it_fills_the_glass_and_stays_as_large_while_it_turns) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_star_map_fills");
+    ASSERT_TRUE(game.begin());
+    const auto* const map = chart_of(game);
+    ASSERT_NE(map, nullptr);
+    const auto layout = json_of("layouts/chart.json");
+    const int width = layout.at("view").at("width").get<int>(),
+              height = layout.at("view").at("height").get<int>();
+    int left = width, right = 0, top = height, bottom = 0;
+    const double distance = map->space_motion()->eye().distance;
+    for (int second = 0; second < 40; ++second) {
+        for (int i = 0; i < 7; ++i) {
+            const auto at = map->shown_at(game.system(i));
+            ASSERT_TRUE(at);
+            left = std::min(left, at->x), right = std::max(right, at->x);
+            top = std::min(top, at->y), bottom = std::max(bottom, at->y);
+        }
+        game.walk->run_ticks(70);
+        EXPECT_EQ(map->space_motion()->eye().distance, distance);
+    }
+    EXPECT_GT((right - left) * 100, width * 82) << "of the glass's width";
+    EXPECT_GT((bottom - top) * 100, height * 78) << "and of its height, less the names' room";
+    EXPECT_GE(left, 80);
+    EXPECT_LE(right, width - 80);
+    EXPECT_GE(top, 78);
+    EXPECT_LE(bottom, height - 40);
+}
+
 TEST(long_ebb_star_map, every_name_is_shown_through_a_whole_turn_and_seldom_changes_its_place) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_star_map_names");
@@ -148,7 +177,10 @@ TEST(long_ebb_star_map, its_look_gives_each_sun_a_colour_and_draws_no_line_but_t
     using shape = games::supply::star_map_look::shape;
     using which_lines = games::supply::star_map_look::which_lines;
     EXPECT_EQ(look->lines.which, which_lines::none);
-    EXPECT_FALSE(look->grid.show);
+    // (A faint ring and small lights that turn with the map show which way it goes.)
+    EXPECT_EQ(look->grid.form, games::supply::star_map_look::grid_look::shape::ring);
+    EXPECT_LT(std::max({look->grid.colour.r, look->grid.colour.g, look->grid.colour.b}), 120);
+    EXPECT_GT(look->dust.count, 0);
     EXPECT_EQ(look->turn.height_drawn, 100) << "the lengths seen are those the tug travels";
     for (int i = 0; i < 7; ++i) {
         auto name = game.info(i).name;

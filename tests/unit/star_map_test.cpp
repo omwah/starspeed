@@ -147,6 +147,92 @@ TEST(star_map,
     }
 }
 
+TEST(star_map, a_map_that_fills_its_window_reaches_the_room_left_at_its_edges_and_never_goes_over) {
+    const auto places = cluster();
+    const star_map::margins room{50, 40, 24};
+    star_map::motion::start start;
+    start.fill = room;
+    star_map::motion m(page, places, true, start);
+    EXPECT_LT(m.eye().distance, star_map::motion(page, places, true).eye().distance * .8);
+    // (Tilted as the player tilts it, and from there back.)
+    for (int tip = 0; tip < 30; ++tip) {
+        double left = 1e9, right = -1e9, top = 1e9, bottom = -1e9;
+        for (int turn = 0; turn < 360; ++turn) {
+            auto eye = m.eye();
+            eye.turn = turn;
+            const star_map::view v(page, eye);
+            for (const auto& p : places) {
+                const auto s = v.at(p);
+                ASSERT_TRUE(s);
+                left = std::min(left, s->x), right = std::max(right, s->x);
+                top = std::min(top, s->y), bottom = std::max(bottom, s->y);
+            }
+        }
+        const double least = std::min({left - room.sides, 640 - room.sides - right,
+                                       top - room.above, 360 - room.below - bottom});
+        EXPECT_GT(least, -1.5) << m.eye().tilt;
+        EXPECT_LT(least, 6) << m.eye().tilt;
+        m.push(0, tip < 8 ? -4 : 5);
+    }
+    // It goes round at the distance it has.
+    const double distance = m.eye().distance;
+    for (int i = 0; i < 2800; ++i) {
+        m.tick();
+        ASSERT_EQ(m.eye().distance, distance);
+    }
+}
+
+TEST(star_map, a_map_that_fills_its_window_goes_back_from_above_little_by_little) {
+    star_map::motion::start start;
+    start.fill = star_map::margins{50, 40, 24};
+    star_map::motion m(page, cluster(), false, start);
+    const auto opened = m.eye();
+    m.go_above();
+    for (int i = 0; i < 60; ++i)
+        m.tick();
+    const auto above = m.eye();
+    m.push(0, -(90 - opened.tilt));
+    EXPECT_FALSE(m.above());
+    for (int i = 0; i < 200; ++i) {
+        const double before = m.eye().distance;
+        m.tick();
+        EXPECT_LT(std::abs(m.eye().distance / before - 1), .06) << i;
+    }
+    EXPECT_LE(above.distance, m.eye().distance * 1.5);
+    EXPECT_NEAR(m.eye().distance, opened.distance, 1e-6);
+    EXPECT_NEAR(orbit_view::length(m.eye().target - opened.target), 0, 1e-6);
+}
+
+TEST(star_map, depth_tells_near_from_far_more_strongly) {
+    star_map::camera eye{{0, 0, 0}, 0, 30, 300};
+    const auto apart = [&] {
+        const star_map::view v(page, eye);
+        return v.at({0, -80, 0})->size / v.at({0, 80, 0})->size;
+    };
+    const double as_seen = apart();
+    eye.depth = 2;
+    EXPECT_NEAR(apart(), as_seen * as_seen, 1e-9);
+}
+
+TEST(star_map, the_lights_about_it_are_always_the_same_and_near_ones_pass_the_other_way) {
+    const auto lights = star_map::dust_about({1, 2, 3}, 100, 200);
+    ASSERT_EQ(lights.size(), 200u);
+    EXPECT_EQ(star_map::dust_about({1, 2, 3}, 100, 200).front().x, lights.front().x);
+    int near = 0, far = 0;
+    const star_map::view v(page, {{1, 2, 3}, 0, 30, 400}), later(page, {{1, 2, 3}, 1, 30, 400});
+    for (const auto& at : lights) {
+        EXPECT_LE(std::hypot(at.x - 1, at.y - 2), 201);
+        const auto a = v.at(at), b = later.at(at);
+        if (!a || !b || std::abs(at.y - 2) < 60)
+            continue;
+        const bool front = at.y < 2;
+        (front ? near : far) += b->x < a->x ? 1 : -1;
+    }
+    EXPECT_GT(std::abs(near), 20);
+    EXPECT_GT(std::abs(far), 20);
+    EXPECT_LT(near * far, 0);
+}
+
 TEST(star_map, of_two_systems_over_each_other_the_nearer_is_under_the_pointer) {
     const star_map::camera above{{0, 0, 0}, 0, 90, 400};
     const star_map::view v(page, above);

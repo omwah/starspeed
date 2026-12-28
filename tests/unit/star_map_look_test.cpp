@@ -168,6 +168,45 @@ TEST(star_map_look, each_key_is_read_and_systems_go_by_small_letters) {
     EXPECT_EQ(harbour->frame_colour, (rgb{16, 17, 18}));
 }
 
+TEST(star_map_look, the_room_the_dust_the_depth_and_the_shape_of_the_grid_are_read) {
+    const auto look = look_of(R"({"dots": {"depth": 2}, "dust": {"count": 90, "colour": [1, 2, 3]},
+        "grid": {"shape": "ring", "level": "middle"},
+        "turn": {"room": {"sides": 40, "above": 36, "below": 20}}})");
+    EXPECT_EQ(look.dots.depth, 2);
+    EXPECT_EQ(look.dust.count, 90);
+    EXPECT_EQ(look.dust.colour, (rgb{1, 2, 3}));
+    EXPECT_EQ(look.grid.form, star_map_look::grid_look::shape::ring);
+    EXPECT_TRUE(look.grid.middle);
+    ASSERT_TRUE(look.turn.room);
+    EXPECT_EQ(look.turn.room->above, 36);
+    const auto usual = look_of(R"({"grid": {}})");
+    EXPECT_EQ(usual.dots.depth, 1);
+    EXPECT_EQ(usual.dust.count, 0);
+    EXPECT_EQ(usual.grid.form, star_map_look::grid_look::shape::squares);
+    EXPECT_FALSE(usual.grid.middle || usual.turn.room);
+    EXPECT_EQ(look_of(R"({"dust": {}})").dust.count, 150);
+}
+
+TEST(star_map_look, a_ring_a_disc_and_dust_are_drawn_and_only_where_asked) {
+    const auto lit = [](const std::string& text) {
+        looked s(text);
+        const auto& image = s.drawn();
+        int n = 0;
+        for (int y = 0; y < image.height; ++y)
+            for (int x = 0; x < image.width; ++x) {
+                const auto c = at(image, x, y);
+                n += c.g > 40 && c.r < c.g / 2 && c.b > c.g * 3 / 4;
+            }
+        return n;
+    };
+    const int none = lit("{}");
+    const int ring = lit(R"({"grid": {"shape": "ring", "colour": [0, 250, 250]}})"),
+              disc = lit(R"({"grid": {"shape": "disc", "colour": [0, 250, 250]}})");
+    EXPECT_GT(ring, none + 200);
+    EXPECT_GT(disc, ring);
+    EXPECT_GT(lit(R"({"dust": {"count": 200, "colour": [0, 250, 250]}})"), none + 100);
+}
+
 TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
     const auto told = [](const std::string& text, const std::string& part) {
         const auto read = supply::read_star_map_json(text, "content/star_map.json");
@@ -192,6 +231,11 @@ TEST(star_map_look, a_fault_is_told_with_its_place_and_what_is_accepted) {
                                          "wide the line is, in the chart's units, a number from "
                                          "0.25 to 32");
     told(R"({"turn": {"tilt": 95}})", "'turn.tilt'");
+    told(R"({"turn": {"room": {"sides": -1}}})", "'turn.room.sides': The value -1");
+    told(R"({"grid": {"shape": "net"}})", "'grid.shape': The value \"net\" is not accepted.");
+    told(R"({"grid": {"level": 3}})", "'grid.level'");
+    told(R"({"dots": {"depth": 0.5}})", "'dots.depth'");
+    told(R"({"dust": {"count": 5000}})", "'dust.count'");
     told(R"({"systems": {"a": {"picture": "../x"}}})", "'systems.a.picture'");
     told(R"({"systems": {"a": {"frame": "round"}}})", "'systems.a': 'frame' and 'frame_colour'");
     told(R"({"systems": {"a": {}, "A": {}}})", "'systems.a': The system is given twice.");

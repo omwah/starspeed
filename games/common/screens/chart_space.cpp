@@ -59,14 +59,24 @@ void starmap_screen::open_space() {
     if (!space.dots)
         space.dots = std::make_shared<star_map::dot_store>();
     star_map::motion::start start;
-    if (space.look)
-        start = {space.look->turn.seconds, space.look->turn.yaw, space.look->turn.tilt};
+    if (space.look) {
+        const auto& turn = space.look->turn;
+        start = {turn.seconds, turn.yaw, turn.tilt, space.look->dots.depth, std::nullopt};
+        if (turn.room)
+            start.fill = star_map::margins{turn.room->sides, turn.room->above, turn.room->below};
+    }
     space_.emplace(
         space_state{star_map::motion(space_window(), std::move(places), turns_by_itself_, start),
                     std::nullopt,
                     {},
                     {},
+                    {},
                     {}});
+    if (space.look && space.look->dust.count > 0)
+        space_->lights =
+            star_map::dust{space.look->dust.colour,
+                           star_map::dust_about(space_->motion.middle(), space_->motion.reach(),
+                                                space.look->dust.count)};
     using which_lines = supply::star_map_look::which_lines;
     if (!space.look || space.look->lines.which == which_lines::none)
         return;
@@ -356,7 +366,11 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
         p.name_x = l.map->names->offset.x, p.name_y = l.map->names->offset.y;
     const auto& look = map_->space.look;
     if (look && look->grid.show)
-        p.level = star_map::grid{look->grid.colour, look->grid.uprights};
+        p.level =
+            star_map::grid{look->grid.colour, look->grid.uprights,
+                           static_cast<star_map::grid::shape>(look->grid.form), look->grid.middle};
+    p.lights = space_->lights;
+    p.middle = space_->motion.middle();
     for (const auto& line : space_->lines)
         p.links.push_back(
             {p.systems[line.from].at, p.systems[line.to].at, line.colour, line.width, line.dashed});

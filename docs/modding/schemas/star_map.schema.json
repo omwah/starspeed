@@ -18,7 +18,8 @@
         "colours": {"description": "Where a system's automatic colour is from. sun (without the key): its sun's colour (sun_radar_colour in content/cockpit.json), else that of whoever holds it. holder: the other way round. A system with neither has one of a fixed list, always the same.", "enum": ["sun", "holder"]},
         "picture": {"description": "A small picture, as suns/harbour for pictures/suns/harbour.png. It may have full colour and clear parts, and always faces the player.", "type": "string", "minLength": 1, "maxLength": 200},
         "frame": {"description": "round: the picture is cut to a circle. square (without the key): it is shown whole.", "enum": ["round", "square"]},
-        "frame_colour": {"description": "The colour of a line round the picture (none without the key).", "$ref": "#/$defs/colour"}
+        "frame_colour": {"description": "The colour of a line round the picture (none without the key).", "$ref": "#/$defs/colour"},
+        "depth": {"description": "How strongly near and far systems differ in size and brightness (default 1: as they would be seen; 2 about twice as much).", "type": "number", "minimum": 1, "maximum": 4}
       }
     },
     "lines": {
@@ -54,13 +55,24 @@
       }
     },
     "grid": {
-      "description": "A level grid under the systems, at the height of the lowest, which shows how high the others are. Without the key there is none.",
+      "description": "A level grid, which shows how high the others are. Without the key there is none.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "show": {"description": "Whether it is drawn (true without the key).", "type": "boolean"},
+        "level": {"description": "lowest (without the key): the grid lies at the height of the lowest system. middle: it goes through the middle of the map, some systems over it and some under.", "enum": ["lowest", "middle"]},
+        "shape": {"description": "squares (without the key): squares of a round number of units. disc: three rings with spokes, about the middle the map turns about. ring: the outer ring alone, with marks round it. A disc and a ring are fainter at the back.", "enum": ["squares", "disc", "ring"]},
         "colour": {"description": "Its colour (default [40, 50, 60]).", "$ref": "#/$defs/colour"},
-        "uprights": {"description": "Whether a thin line goes from each system down to the grid (true without the key).", "type": "boolean"}
+        "uprights": {"description": "Whether a thin line goes from each system to the grid (true without the key).", "type": "boolean"}
+      }
+    },
+    "dust": {
+      "description": "Small lights about the systems that turn with the map, the near ones larger and brighter, so that the way it turns is seen. Without the key there are none.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "count": {"description": "How many there are (default 150).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "colour": {"description": "Their colour (default [120, 130, 160]).", "$ref": "#/$defs/colour"}
       }
     },
     "names": {
@@ -80,7 +92,17 @@
         "seconds": {"description": "How long it takes to turn once by itself (default 40).", "type": "number", "minimum": 5, "maximum": 3600},
         "yaw": {"description": "How far it is turned as it opens, in degrees (default 25).", "type": "number", "minimum": -360, "maximum": 360},
         "tilt": {"description": "How steeply it is looked down on as it opens, in degrees (default 30; 90 is from straight above).", "type": "number", "minimum": 4, "maximum": 90},
-        "height_drawn": {"description": "How large the systems' heights are drawn, in per cent (default 100). It changes the drawing alone, not how far a journey is.", "type": "number", "minimum": 0, "maximum": 1000}
+        "height_drawn": {"description": "How large the systems' heights are drawn, in per cent (default 100). It changes the drawing alone, not how far a journey is.", "type": "number", "minimum": 0, "maximum": 1000},
+        "room": {
+          "description": "With this key the map is as large as the view lets it be: at every turn and tilt all the systems are inside the view, less the room given here for the names and the marks about them, in the chart's units. Without it the map keeps well away from the edges.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sides": {"description": "The room left free at the left and at the right (default 0).", "type": "number", "minimum": 0, "maximum": 1000},
+            "above": {"description": "The room left free at the top (default 0).", "type": "number", "minimum": 0, "maximum": 1000},
+            "below": {"description": "The room left free at the bottom (default 0).", "type": "number", "minimum": 0, "maximum": 1000}
+          }
+        }
       }
     },
     "systems": {

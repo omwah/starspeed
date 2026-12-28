@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <ranges>
 
 namespace starspeed::games::screens::star_map {
@@ -11,7 +12,8 @@ namespace {
 
 constexpr double ticks_a_second = 70;
 constexpr int wait_after_push = 70; ///< ticks the turn by itself waits after the map was pushed
-constexpr int ticks_to_above = 28;  ///< and that the way to the view from above takes
+constexpr int tilts = 18; ///< the steps between the least tilt and the most the map is fitted at
+constexpr int ticks_to_above = 28;               ///< and that the way to the view from above takes
 constexpr double least_zoom = .2, most_zoom = 4; ///< of the distance the map starts from
 
 orbit_view::orbit orbit_of(const camera& c) {
@@ -50,7 +52,9 @@ std::optional<seen> view::at(const vec3& place) const {
         return std::nullopt;
     return seen{p->x - window_.width / 2.0 + window_.centre_x,
                 p->y - window_.height / 2.0 + window_.centre_y, p->depth,
-                std::clamp(camera_.distance / p->depth, .5, 2.5)};
+                camera_.depth == 1
+                    ? std::clamp(camera_.distance / p->depth, .5, 2.5)
+                    : std::clamp(std::pow(camera_.distance / p->depth, camera_.depth), .3, 3.0)};
 }
 
 std::optional<std::pair<seen, seen>> view::line(const vec3& a, const vec3& b) const {
@@ -140,6 +144,90 @@ double distance_to_fit(const window& in, camera from, std::span<const vec3> plac
     return fitting_distance(in, from, places, all_round, least * most_farther);
 }
 
+namespace {
+
+/// The least distance from `from.target` that shows the places with `free` at the edges.
+double least_distance(const window& in, const camera& from, std::span<const vec3> places,
+                      const margins& free, bool all_round) {
+    orbit_view::lens lens;
+    lens.width = in.width;
+    const double focal = lens.focal();
+    const auto room = [](double wanted, double size) { return std::max(wanted, size * .05); };
+    const double left = room(in.centre_x - free.sides, in.width),
+                 right = room(in.width - free.sides - in.centre_x, in.width),
+                 up = room(in.centre_y - free.above, in.height),
+                 down = room(in.height - free.below - in.centre_y, in.height);
+    double least = 1;
+    auto turned = from;
+    for (int step = 0; step < (all_round ? 72 : 1); ++step) {
+        turned.turn = from.turn + step * 5;
+        const auto o = orbit_of(turned);
+        const auto ahead = o.forward(), across = o.right(), over = o.up();
+        for (const auto& p : places) {
+            const auto off = p - from.target;
+            // (A place `x` across falls focal * x / (distance + depth) from the middle: at the edge
+            // of the room there is, that gives the distance. And none is so near that it would be
+            // drawn out of all measure.)
+            const double depth = orbit_view::dot(off, ahead), x = orbit_view::dot(off, across),
+                         y = orbit_view::dot(off, over);
+            least =
+                std::max({least, focal * std::max(x / right, -x / left) - depth,
+                          focal * in.squash * std::max(y / up, -y / down) - depth, -depth / .6});
+        }
+    }
+    return least * 1.002;
+}
+
+} // namespace
+
+camera largest_fit(const window& in, camera from, std::span<const vec3> places, const margins& free,
+                   bool all_round, bool upright_only) {
+    const double reach = extent_of(places).reach;
+    double lowest = from.target.z, highest = lowest;
+    for (const auto& p : places)
+        lowest = std::min(lowest, p.z), highest = std::max(highest, p.z);
+    from.distance = least_distance(in, from, places, free, all_round);
+    // (The distance has one hollow over the places looked at, so stepping down finds its bottom.)
+    for (double step = reach / 2; step > reach / 400;) {
+        auto best = from;
+        for (int x = -1; x <= 1; ++x)
+            for (int y = -1; y <= 1; ++y)
+                for (int z = -1; z <= 1; ++z) {
+                    if ((x == 0 && y == 0 && z == 0) || (upright_only && (x != 0 || y != 0)))
+                        continue;
+                    auto next = from;
+                    next.target = from.target + vec3{x * step, y * step, z * step};
+                    // (From above the height looked at hardly matters: it stays the cluster's.)
+                    next.target.z = std::clamp(next.target.z, lowest, highest);
+                    next.distance = least_distance(in, next, places, free, all_round);
+                    if (next.distance < best.distance - 1e-9)
+                        best = next;
+                }
+        if (best.distance < from.distance)
+            from = best;
+        else
+            step /= 2;
+    }
+    return from;
+}
+
+std::vector<vec3> dust_about(const vec3& middle, double reach, int count) {
+    std::vector<vec3> out;
+    out.reserve(static_cast<std::size_t>(std::max(count, 0)));
+    std::uint32_t state = 20011;
+    const auto part = [&] { // (-1 to 1)
+        state = state * 1664525u + 1013904223u;
+        return (state >> 8) / 8388608.0 - 1;
+    };
+    while (static_cast<int>(out.size()) < count) {
+        const vec3 at{part(), part(), part()};
+        const double flat = std::hypot(at.x, at.y);
+        if (flat <= 1 && flat > .2)
+            out.push_back(middle + vec3{at.x * 2 * reach, at.y * 2 * reach, at.z * reach});
+    }
+    return out;
+}
+
 bool inside(const window& in, double x, double y) {
     return x >= 0 && y >= 0 && x < in.width && y < in.height;
 }
@@ -202,6 +290,50 @@ double round_step(double wanted) {
     return 10 * ten;
 }
 
+/// How near a place is told to be by how strongly it is drawn: 1 at the front of the cluster, 0 at
+/// its back.
+double nearness(const view& v, const picture& p, double depth) {
+    const double front = v.from().distance - p.reach;
+    return 1 - std::clamp((depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
+}
+
+/// The rings and spokes, or the ring with its marks, at height `level`.
+void draw_round(render::renderer& r, const render::view& cut, const view& v, const picture& p,
+                double level) {
+    const double thin = v.in().scale();
+    double wide = 0;
+    for (const auto& s : p.systems)
+        wide = std::max(wide, std::hypot(s.at.x - p.middle.x, s.at.y - p.middle.y));
+    wide = std::max(wide * .97, 1.0);
+    const auto on = [&](double degrees, double out) {
+        const double a = orbit_view::rad(degrees);
+        return vec3{p.middle.x + std::sin(a) * wide * out, p.middle.y + std::cos(a) * wide * out,
+                    level};
+    };
+    const auto line = [&](const vec3& from, const vec3& to, double width, double strength) {
+        if (const auto ends = v.line(from, to)) {
+            const double near = nearness(v, p, (ends->first.depth + ends->second.depth) / 2);
+            r.smooth_line(cut, p.level->colour, ends->first.x, ends->first.y, ends->second.x,
+                          ends->second.y, width * (.6 + .8 * near) * thin,
+                          strength * (.25 + .75 * near));
+        }
+    };
+    const auto ring = [&](double out, double width, double strength) {
+        for (int a = 0; a < 360; a += 5)
+            line(on(a, out), on(a + 5, out), width, strength);
+    };
+    ring(1, 1, 1);
+    if (p.level->form == grid::shape::disc) {
+        ring(2 / 3.0, .75, .7), ring(1 / 3.0, .75, .7);
+        for (int a = 0; a < 360; a += 30)
+            for (int part = 1; part < 6; ++part) // (in parts, each as strong as it is near)
+                line(on(a, part / 6.0), on(a, (part + 1) / 6.0), .75, .7);
+        return;
+    }
+    for (int a = 0; a < 360; a += 10)
+        line(on(a, 1), on(a, a % 30 == 0 ? .9 : .95), .9, 1);
+}
+
 /// The grid: squares of a round number of the cluster's units, under all the systems.
 void draw_grid(render::renderer& r, const render::view& cut, const view& v, const picture& p) {
     if (!p.level || p.systems.empty())
@@ -212,6 +344,7 @@ void draw_grid(render::renderer& r, const render::view& cut, const view& v, cons
         high = {std::max(high.x, s.at.x), std::max(high.y, s.at.y), std::max(high.z, s.at.z)};
     }
     const double thin = v.in().scale();
+    const double level = p.level->middle ? p.middle.z : low.z;
     const double step = round_step(std::max({high.x - low.x, high.y - low.y, 10.0}) / 8);
     const auto line = [&](const vec3& from, const vec3& to, double width, double strength) {
         if (const auto ends = v.line(from, to))
@@ -222,15 +355,19 @@ void draw_grid(render::renderer& r, const render::view& cut, const view& v, cons
     const auto before = [&](double at) { return static_cast<long>(std::floor(at / step)) - 1; };
     const auto after = [&](double at) { return static_cast<long>(std::ceil(at / step)) + 1; };
     const long x0 = before(low.x), x1 = after(high.x), y0 = before(low.y), y1 = after(high.y);
-    for (long x = x0; x <= x1; ++x)
-        line({x * step, y0 * step, low.z}, {x * step, y1 * step, low.z}, .75 * thin, .8);
-    for (long y = y0; y <= y1; ++y)
-        line({x0 * step, y * step, low.z}, {x1 * step, y * step, low.z}, .75 * thin, .8);
+    if (p.level->form != grid::shape::squares)
+        draw_round(r, cut, v, p, level);
+    else
+        for (long x = x0; x <= x1; ++x)
+            line({x * step, y0 * step, level}, {x * step, y1 * step, level}, .75 * thin, .8);
+    if (p.level->form == grid::shape::squares)
+        for (long y = y0; y <= y1; ++y)
+            line({x0 * step, y * step, level}, {x1 * step, y * step, level}, .75 * thin, .8);
     if (!p.level->uprights)
         return;
     for (const auto& s : p.systems) {
-        const vec3 foot{s.at.x, s.at.y, low.z};
-        if (s.at.z - low.z > 1e-6)
+        const vec3 foot{s.at.x, s.at.y, level};
+        if (std::abs(s.at.z - level) > 1e-6)
             line(s.at, foot, thin, 1);
         if (const auto at = v.at(foot))
             r.smooth_dot(cut, p.level->colour, at->x, at->y, 1.5 * thin * at->size);
@@ -242,13 +379,12 @@ void draw_grid(render::renderer& r, const render::view& cut, const view& v, cons
 void draw_dots(render::renderer& r, const render::view& cut, const view& v, const picture& p,
                double part, double up = 0) {
     const falls seen_now(v, p.systems);
-    // What is at the back of the cluster is drawn half as strong as what is at its front.
-    const double front = v.from().distance - p.reach;
+    // What is at the back of the cluster is drawn half as strong as what is at its front, or less.
+    const double lost = 1 - std::pow(.5, v.from().depth);
     for (const auto i : seen_now.nearest | std::views::reverse) {
         const auto& s = *seen_now.places[i];
         const auto& system = p.systems[i];
-        const double back = std::clamp((s.depth - front) / (2 * std::max(p.reach, 1e-6)), 0.0, 1.0);
-        const double strength = (1 - back / 2) * system.strength * part,
+        const double strength = (1 - (1 - nearness(v, p, s.depth)) * lost) * system.strength * part,
                      radius = drawn_radius(v.in(), system, s);
         if (const auto& shown = system.picture; shown && shown->width > 0)
             r.smooth_picture(cut, *shown, s.x, s.y - up, 2 * radius,
@@ -262,6 +398,15 @@ void draw_dots(render::renderer& r, const render::view& cut, const view& v, cons
 
 void draw_cluster(render::renderer& r, const view& v, const picture& p) {
     const auto cut = cut_to(v.in());
+    if (p.lights)
+        for (const auto& at : p.lights->at)
+            if (const auto s = v.at(at); s && inside(v.in(), s->x, s->y)) {
+                // (Told over all the room the lights are in, twice the cluster's.)
+                const double near = std::clamp(
+                    .5 + (v.from().distance - s->depth) / (4 * std::max(p.reach, 1e-6)), 0.0, 1.0);
+                r.smooth_dot(cut, p.lights->colour, s->x, s->y,
+                             (.35 + 1.3 * near * near) * v.in().scale(), .15 + .75 * near);
+            }
     draw_grid(r, cut, v, p);
     for (const auto& l : p.links) {
         const auto part = [&](double from, double to) {
@@ -534,11 +679,51 @@ void draw(render::renderer& r, const content::font& font, const view& v, const p
 motion::motion(const window& in, std::vector<vec3> places, bool turning, const start& from)
     : window_(in), places_(std::move(places)), extent_(extent_of(places_)),
       seconds_round_(from.seconds_round), turning_(turning) {
-    eye_ = {extent_.middle, from.turn, from.tilt, 1};
-    fitted_ = eye_.distance = distance_to_fit(window_, eye_, places_, true);
+    eye_ = {extent_.middle, from.turn, from.tilt, 1, from.depth};
+    fill_ = from.fill;
+    if (fill_ && !places_.empty()) {
+        // The upright it turns about is the one that serves the tilt it opens with best.
+        const auto best = largest_fit(window_, eye_, places_, *fill_, true, false);
+        for (int i = 0; i <= tilts; ++i) {
+            auto tilted = best;
+            tilted.tilt = least_tilt + (most_tilt - least_tilt) * i / tilts;
+            tilted = largest_fit(window_, tilted, places_, *fill_, true, true);
+            targets_.push_back(tilted.target);
+        }
+    } else
+        targets_ = {extent_.middle}, usual_ = distance_to_fit(window_, eye_, places_, true);
+    const auto first = fit_at(eye_.tilt);
+    eye_.target = first.target, eye_.distance = first.distance;
+}
+
+vec3 motion::target_at(double tilt) const {
+    if (targets_.size() < 2)
+        return targets_.front();
+    const double at = std::clamp((tilt - least_tilt) / (most_tilt - least_tilt), 0.0, 1.0) * tilts;
+    const auto low = std::min(static_cast<std::size_t>(at), targets_.size() - 2);
+    return targets_[low] + (targets_[low + 1] - targets_[low]) * (at - static_cast<double>(low));
+}
+
+motion::fit motion::fit_at(double tilt) const {
+    const auto target = target_at(tilt);
+    if (!fill_ || places_.empty())
+        return {target, usual_};
+    return {target, least_distance(window_, {target, 0, tilt, 1}, places_, *fill_, true)};
+}
+
+void motion::settle() {
+    if (nearer_ == 1)
+        return;
+    const double next =
+        std::abs(1 - nearer_) < .002 ? 1 : std::min(nearer_ + (1 - nearer_) * .08, nearer_ * 1.03);
+    const double left = (1 - next) / (1 - nearer_);
+    eye_.distance *= next / nearer_;
+    eye_.target = eye_.target - aside_ * (1 - left);
+    aside_ = aside_ * left, nearer_ = next;
 }
 
 void motion::tick() {
+    settle();
     if (goal_) {
         const double part = 1.0 / std::max(1, steps_);
         eye_.target = eye_.target + (goal_->target - eye_.target) * part;
@@ -562,6 +747,13 @@ void motion::wait() {
 }
 
 void motion::leave_above() {
+    // (The view from above is nearer than one that turns can be. Left for a turn or a tilt, it goes
+    // back little by little.)
+    if (fill_ && before_ && !goal_) {
+        const auto usual = fit_at(eye_.tilt);
+        nearer_ = std::min(eye_.distance / usual.distance, 1.0);
+        aside_ = nearer_ < 1 ? eye_.target - usual.target : vec3{};
+    }
     before_.reset();
     goal_.reset();
 }
@@ -570,7 +762,11 @@ void motion::push(double right, double down) {
     leave_above();
     wait();
     eye_.turn = std::fmod(eye_.turn + right, 360.0);
+    const auto before = fit_at(eye_.tilt);
     eye_.tilt = std::clamp(eye_.tilt + down, least_tilt, most_tilt);
+    const auto after = fit_at(eye_.tilt);
+    eye_.distance *= after.distance / before.distance;
+    eye_.target = eye_.target + (after.target - before.target);
 }
 
 void motion::drag(double right, double down) {
@@ -589,15 +785,16 @@ void motion::slide(double right, double down) {
     const double along = eye_.distance / lens.focal();
     eye_.target =
         eye_.target - o.right() * (right * along) + o.up() * (down * along / window_.squash);
-    const auto off = eye_.target - extent_.middle;
+    const auto middle = fit_at(eye_.tilt).target, off = eye_.target - middle;
     if (const double far = orbit_view::length(off); far > extent_.reach)
-        eye_.target = extent_.middle + off * (extent_.reach / far);
+        eye_.target = middle + off * (extent_.reach / far);
 }
 
 void motion::zoom(double by) {
     if (goal_)
         eye_ = *goal_, goal_.reset();
-    eye_.distance = std::clamp(eye_.distance * by, fitted_ * least_zoom, fitted_ * most_zoom);
+    const double fitted = fit_at(eye_.tilt).distance;
+    eye_.distance = std::clamp(eye_.distance * by, fitted * least_zoom, fitted * most_zoom);
 }
 
 void motion::go_above() {
@@ -609,8 +806,15 @@ void motion::go_above() {
     }
     // (Pressed on the way back, it goes back to where that way was going.)
     before_ = goal_ ? *goal_ : eye_;
-    camera above{extent_.middle, 0, most_tilt, 1};
-    above.distance = distance_to_fit(window_, above, places_, false);
+    if (nearer_ != 1) { // (left a moment ago: it goes back to where that was going)
+        before_->distance /= nearer_, before_->target = before_->target - aside_;
+        nearer_ = 1, aside_ = {};
+    }
+    camera above{fit_at(most_tilt).target, 0, most_tilt, 1, eye_.depth};
+    if (fill_)
+        above = largest_fit(window_, above, places_, *fill_, false, false);
+    else
+        above.distance = distance_to_fit(window_, above, places_, false);
     goal_ = above;
 }
 

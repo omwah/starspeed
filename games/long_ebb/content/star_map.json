@@ -1,11 +1,13 @@
 {
-  "dots": {"shape": "ball", "size": 34, "colours": "sun"},
+  "dots": {"shape": "ball", "size": 44, "colours": "sun", "depth": 1.5},
   "lines": {"which": "none"},
   "course": {"width": 3.5},
-  "grid": {"show": false, "colour": [62, 70, 96], "uprights": true},
-  "turn": {"seconds": 40, "yaw": 45, "tilt": 30, "height_drawn": 100},
+  "grid": {"show": true, "shape": "ring", "level": "middle", "colour": [72, 80, 112], "uprights": true},
+  "dust": {"count": 160, "colour": [140, 150, 190]},
+  "turn": {"seconds": 40, "yaw": 45, "tilt": 30, "height_drawn": 100,
+           "room": {"sides": 85, "above": 84, "below": 46}},
   "systems": {
-    "harbour": {"colour": [255, 208, 104], "size": 42},
+    "harbour": {"colour": [255, 208, 104], "size": 54},
     "margin": {"colour": [240, 232, 208]},
     "lectern": {"colour": [212, 140, 212]},
     "anvil": {"colour": [246, 134, 62]},

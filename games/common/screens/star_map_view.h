@@ -48,6 +48,9 @@ constexpr double squash_of(core::layout_space::pixel_shape shape) {
 struct camera {
     vec3 target;
     double turn = 25, tilt = 30, distance = 400;
+    /// How strongly near and far are told apart: 1 as they are, 2 a near dot as much larger again
+    /// (and a far one as much smaller and fainter).
+    double depth = 1;
 };
 
 /// Where a place falls in the picture, from the window's top left.
@@ -97,6 +100,17 @@ extent extent_of(std::span<const vec3> places);
 inline constexpr double most_farther = 4;
 double distance_to_fit(const window& in, camera from, std::span<const vec3> places, bool all_round);
 
+/// Room left free at the window's edges, in its units, for what is drawn about the systems.
+struct margins {
+    double sides = 0, above = 0, below = 0;
+};
+/// The place to look at, and the distance from it, that show the places as large as they can be
+/// with `free` left at the edges: however the map is turned (`all_round`), else as `from` is. The
+/// search begins at the place `from` looks at; `upright_only` moves it up and down alone, so that
+/// the map goes on turning about the same upright.
+camera largest_fit(const window& in, camera from, std::span<const vec3> places, const margins& free,
+                   bool all_round, bool upright_only);
+
 /// A system as the map shows it.
 struct system {
     vec3 at;
@@ -118,11 +132,23 @@ struct link {
     bool dashed = false;
     bool course = false; ///< the ship's way: `draw_over` draws it too
 };
-/// A level grid under the systems, at the height of the lowest.
+/// A level grid: under the systems, at the height of the lowest, or through their middle.
 struct grid {
+    /// Squares of a round number of units; or, about the upright the map turns about, rings with
+    /// spokes, or one ring with marks. (The last two are fainter at the back.)
+    enum class shape { squares, disc, ring };
     render::ink colour = 15;
     bool uprights = true; ///< a thin line from each system down to it
+    shape form = shape::squares;
+    bool middle = false; ///< at the height of the map's middle, not under the lowest system
 };
+/// Small lights about the cluster that turn with it, the near ones larger and brighter.
+struct dust {
+    render::ink colour = 15;
+    std::vector<vec3> at;
+};
+/// `count` places for them, always the same, as far as about twice `reach` from `middle`.
+std::vector<vec3> dust_about(const vec3& middle, double reach, int count);
 /// A box round a place, at least `half` units each way from it.
 struct box {
     vec3 at;
@@ -134,6 +160,8 @@ struct box {
 struct picture {
     std::vector<system> systems;
     std::optional<grid> level;
+    std::optional<dust> lights;
+    vec3 middle; ///< what the map turns about
     std::vector<link> links;
     std::vector<box> boxes;
     std::optional<std::size_t> chosen; ///< its name is shown whatever other name it lies over
@@ -178,7 +206,10 @@ public:
 
     /// How it begins, and how long a full turn by itself takes.
     struct start {
-        double seconds_round = 40, turn = 25, tilt = 30;
+        double seconds_round = 40, turn = 25, tilt = 30, depth = 1;
+        /// As large as the window lets it be with this much free at the edges (none: from the
+        /// distance that shows it whole about the middle of its box).
+        std::optional<margins> fill{};
     };
 
     motion(const window& in, std::vector<vec3> places, bool turning)
@@ -192,6 +223,8 @@ public:
     }
     view seen_now() const { return {window_, eye_}; }
     double reach() const { return extent_.reach; }
+    /// The middle of what is shown: the map turns about the upright through it.
+    vec3 middle() const { return target_at(eye_.tilt); }
 
     /// One tick of the game goes by.
     void tick();
@@ -216,12 +249,26 @@ public:
 
 private:
     void leave_above();
+    void settle();
+    /// Where the map is looked at from, not moved nearer nor along, when tilted so.
+    struct fit {
+        vec3 target;
+        double distance = 1;
+    };
+    fit fit_at(double tilt) const;
+    vec3 target_at(double tilt) const;
 
     window window_;
     std::vector<vec3> places_;
     extent extent_;
     camera eye_;
-    double fitted_ = 1; ///< the distance the map starts from
+    std::vector<vec3> targets_; ///< from the least tilt to the most, evenly (one: for every tilt)
+    double usual_ = 1;          ///< the distance of a map that does not fill its window
+    std::optional<margins> fill_;
+    /// How much nearer and to the side the view from above was, which goes little by little once it
+    /// is left.
+    double nearer_ = 1;
+    vec3 aside_;
     double seconds_round_ = 40;
     bool turning_ = true;
     int waits_ = 0;                ///< ticks before it turns by itself again

@@ -27,6 +27,8 @@ struct star_map_look {
     struct dots_look : dot_look {
         /// Whether a system's automatic colour is its holder's before its sun's.
         bool holder_first = false;
+        /// How strongly near and far are told apart by size and brightness (1: as they are).
+        double depth = 1;
     } dots;
     struct system_look : dot_look {
         std::optional<content::rgb> colour;
@@ -60,7 +62,16 @@ struct star_map_look {
         bool show = false;
         content::rgb colour{40, 50, 60};
         bool uprights = true; ///< a thin line from each system down to the grid
+        /// Squares; rings with spokes; or one ring with marks (star_map::grid says how).
+        enum class shape { squares, disc, ring } form = shape::squares;
+        bool middle = false; ///< through the systems' middle, not under the lowest
     } grid;
+
+    /// Small lights about the cluster that turn with it.
+    struct dust_look {
+        int count = 0;
+        content::rgb colour{120, 130, 160};
+    } dust;
 
     struct names_look {
         std::optional<content::rgb> colour, chosen_colour;
@@ -69,6 +80,12 @@ struct star_map_look {
     struct turn_look {
         double seconds = 40, yaw = 25, tilt = 30;
         double height_drawn = 100; ///< per cent of the systems' heights
+        /// The room left free at the view's edges, in the chart's units: with it the map is as
+        /// large as it can be (none: it keeps well away from the edges).
+        struct margins {
+            double sides = 0, above = 0, below = 0;
+        };
+        std::optional<margins> room;
     } turn;
 
     /// The shape a system is drawn in, `own` being what the file says of it (null: nothing).

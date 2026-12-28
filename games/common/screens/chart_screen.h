@@ -363,6 +363,7 @@ private:
         };
         std::vector<line> lines;
         mutable std::vector<space_dot> dots;
+        std::optional<star_map::dust> lights;
         star_map::name_places names; ///< where each system's name was drawn last
     };
     std::optional<space_state> space_;
