@@ -432,7 +432,7 @@ TEST(StudioData, AnyValueIsFoundWithItsMeaningAndRange) {
     EXPECT_TRUE(has(set("rules/fight.json", "gun_sped", 1), "no single value"));
     EXPECT_TRUE(has(set("clusters/1.json", "systems/0/name", "Rim"), "system.rename"));
     EXPECT_TRUE(has(set("content/hit_boxes.json", "player/0", 1), "content/hit_boxes.json"));
-    EXPECT_TRUE(has(set("cues.json", "numbers", 1), "is not a data file the studio knows"));
+    EXPECT_TRUE(has(set("cues.json", "numbers", 1), "sound.set"));
     EXPECT_TRUE(
         has(refused(on, "set.set",
                     {{"file", "prices.json"}, {"at", "species/sesh/sells/fuel"}, {"value", 3}}),

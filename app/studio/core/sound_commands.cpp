@@ -553,8 +553,9 @@ void sound_change::tell() const {
         else
             edit.say("The game plays " + path +
                      " first, because it stands before the new file in cues.json, so nothing "
-                     "sounds different yet. Take that file away too, with " +
-                     key + "=null in values, to have the new one heard.");
+                     "sounds different yet. Take that file away too, to have the new one "
+                     "heard: choose None for it in the window, or give " +
+                     key + "=null in values.");
     }
 }
 
