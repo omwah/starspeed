@@ -406,6 +406,7 @@ end
 
 local function plain(name) return (name:gsub("_", " ")) end
 local function called(phase) return "the phase \"" .. plain(phase.name) .. "\"" end
+local function frames(n) return n .. (n == 1 and " frame" or " frames") end
 local function capital(text) return text:sub(1, 1):upper() .. text:sub(2) end
 
 local NEVER_ENDS = " The fight may never end."
@@ -413,6 +414,9 @@ local NEVER_ENDS = " The fight may never end."
 local NARROW = 16
 -- A ship that breaks away as far as this is out of the fight for most of it.
 local FAR_OFF = 20000
+-- A phase of so few frames is over before a ship has its aim, where it is not known how fast it turns; and a ship that runs
+-- so many frames into a fight has hardly been in it.
+local HARDLY_ANY, SOON = 5, 75
 
 -- Why the end `e` of `phase` cannot come true, in a sentence, or nil. Whether it `fires` there is known already.
 local function cannot_come(phase, e, fires)
@@ -443,7 +447,9 @@ local function notes_of(def, v, ship)
   for k, phase in ipairs(def.phases) do numbers[phase.name] = k end
 
   -- (Whether the ship fires in a phase, and why not where the phase says that it does.)
-  local fires, asked, silent = {}, false, {}
+  -- (`hurried`: how many frames a phase in which it flies at its mark is over after, too few to come round to it.)
+  local fires, asked, silent, hurried = {}, false, {}, {}
+  local round = ship and ship.turn_rate > 0 and QUARTER * 15 // ship.turn_rate or HARDLY_ANY
   for k, phase in ipairs(def.phases) do
     local values = phase.values
     fires[k] = values.fires == true
@@ -461,6 +467,11 @@ local function notes_of(def, v, ship)
               .. ", so it never fires there."
           end
         end
+      end
+    end
+    if fires[k] and (phase.does == "approach" or phase.does == "dart") then
+      for _, e in ipairs(phase.ends) do
+        if e.when == "after" and e.value < round then hurried[k] = math.min(e.value, hurried[k] or e.value) end
       end
     end
   end
@@ -486,12 +497,18 @@ local function notes_of(def, v, ship)
     at = at + 1
   end
 
-  local any = false
+  for _, e in ipairs(def.always) do
+    if e.when == "after" and e.value < SOON and def.phases[numbers[e.go]].does == "run" then
+      say("From any phase the ship runs after " .. frames(e.value) .. ", so the fight is over almost as it begins.")
+    end
+  end
+  local any, seldom = false, false
   for k, phase in ipairs(def.phases) do
     if not reached[k] then
       say("Nothing leads to " .. called(phase) .. ", so the ship never does it.")
     else
-      any = any or fires[k]
+      any = any or (fires[k] and not hurried[k])
+      seldom = seldom or (fires[k] and hurried[k] ~= nil)
       if silent[k] then say(silent[k]) end
       if phase.does ~= "run" then
         local hopeless = true
@@ -504,27 +521,33 @@ local function notes_of(def, v, ship)
         if phase.does == "keep_formation" and #def.phases == 1 then
           say("With nobody left to go with, the ship has no other phase to go on to, so it stops and turns to the player's ship.")
         elseif #phase.ends == 0 and not out_of_it and phase.does ~= "keep_formation" then
-          say("Nothing ends " .. called(phase) .. ", so once the ship is in it, it does that for the rest of the fight.")
+          say("Nothing ends " .. called(phase) .. ", so once the ship is in it, it does that for the rest of the fight."
+            .. (phase.does == "break_away" and NEVER_ENDS or ""))
         elseif #phase.ends > 0 and hopeless and not out_of_it then
-          say("So " .. called(phase) .. " may never end.")
+          say("So " .. called(phase) .. " may never end." .. (phase.does == "break_away" and NEVER_ENDS or ""))
         end
-        if phase.does == "break_away" and ship then
+        if phase.does == "break_away" then
+          -- (The end that comes first, of those it can be told of how far off the ship is by then.)
+          local nearest, off
           for _, e in ipairs(phase.ends) do
-            local away = e.when == "after" and ship.top_speed * phase.values.speed // 100 * e.value // 8 or 0
-            if away >= FAR_OFF then
-              say("In " .. called(phase) .. " it flies off for " .. e.value .. " frames, some " .. away .. " units, so it is seldom near."
-                .. NEVER_ENDS)
+            local away
+            if e.when == "after" and ship then
+              away = ship.top_speed * phase.values.speed // 100 * e.value // 8
+            elseif e.when == "farther_than" then
+              away = e.value
             end
+            if away and (not nearest or away < nearest) then nearest, off = away, e end
+          end
+          if nearest and nearest >= FAR_OFF then
+            say("In " .. called(phase) .. " it flies off " .. (off.when == "after"
+              and "for " .. frames(off.value) .. ", some " .. nearest .. " units,"
+              or "until it is farther than " .. nearest .. " units away,") .. " so it is seldom near." .. NEVER_ENDS)
           end
         end
-        if phase.does == "dart" and ship and fires[k] and ship.turn_rate > 0 then
-          for _, e in ipairs(phase.ends) do
-            local turn = QUARTER * 15 // ship.turn_rate
-            if e.when == "after" and e.value < turn then
-              say(capital(called(phase)) .. " ends after " .. e.value .. " frames, and the ship needs about " .. turn
-                .. " to come round to the player's ship, so it seldom or never fires there.")
-            end
-          end
+        if hurried[k] then
+          say(capital(called(phase)) .. " ends after " .. frames(hurried[k]) .. (ship and ship.turn_rate > 0
+            and ", and the ship needs about " .. round .. " to come round to the player's ship, so it"
+            or ", too soon for the ship to take aim, so it") .. " seldom or never fires there.")
         end
         if fires[k] and phase.values.fire_within < NARROW then
           say("In " .. called(phase) .. " it fires only with its aim within " .. phase.values.fire_within
@@ -533,7 +556,9 @@ local function notes_of(def, v, ship)
       end
     end
   end
-  if not any then
+  if not any and seldom then
+    say("The ship has no other phase to fire in." .. NEVER_ENDS)
+  elseif not any then
     if def.phases[1].does == "run" then
       say("The ship runs as soon as the fight begins.")
     elseif asked then

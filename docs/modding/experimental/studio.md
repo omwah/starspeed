@@ -579,7 +579,9 @@ starspeed-studio my-pack behaviour.set_ends behaviour=built.jab_and_break_away p
 ```
 
 `behaviour.show` tells such a behaviour in sentences too. The answers warn of a ship that never fires, a phase that nothing
-ends or that nothing leads to, and an end that cannot come true. A change that a ship with the behaviour could not fly by is
+ends or that nothing leads to, and an end that cannot come true. They warn too of a
+phase of attack that is over before the ship has its aim, and of a ship that flies so far off that the fight may never
+end. A change that a ship with the behaviour could not fly by is
 refused, and nothing is written.
 
 ## Comparing ships and trying a fight

@@ -1257,6 +1257,7 @@
   "phases.name": "Name of the phase",
   "phases.ends": "What ends it (the first that comes true)",
   "phases.no_end": "Nothing. The ship stays in this phase for the rest of the fight.",
+  "phases.no_end_but_any": "Nothing of its own. The ship leaves this phase only by what ends any phase.",
   "phases.run_has_no_end": "A ship that runs leaves the fight, so nothing comes after this.",
   "phases.formation_ends": "It also ends when nobody is left to go with: the ship goes on to the next phase.",
   "phases.when": "When",

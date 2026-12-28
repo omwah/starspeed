@@ -1888,6 +1888,46 @@ TEST(StudioBuiltBehaviours, WhatNeverFiresOrNeverEndsIsWarnedOfOnce) {
     EXPECT_FALSE(built_shown(on)["notes"].empty());
 }
 
+TEST(StudioBuiltBehaviours, AFightWithoutShotsOrEndIsWarnedOfHoweverItsPhasesAreEnded) {
+    auto on = opened("starspeed_studio_built_endless");
+    const auto made = [&](const char* phases, const char* always = "[]") {
+        const json done = run(on, "behaviour.new",
+                              {{"title", "Odd"},
+                               {"people", "sesh"},
+                               {"kind", "skiff"},
+                               {"phases", json::parse(phases)},
+                               {"always", json::parse(always)}});
+        const auto told = done["says"].dump();
+        run(on, "undo");
+        return told;
+    };
+    const auto off = made(R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "after", "value": 1}]},
+        {"name": "off", "do": "break_away", "ends": [{"when": "farther_than", "value": 40000}]}])");
+    EXPECT_TRUE(has(off, "ends after 1 frame, ")) << off;
+    EXPECT_TRUE(has(off, "The ship has no other phase to fire in. The fight may never end."))
+        << off;
+    EXPECT_TRUE(has(off, "it flies off until it is farther than 40000 units away, so it is seldom "
+                         "near. The fight may never end."))
+        << off;
+    const char* const last = R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "nearer_than", "value": 900}]},
+        {"name": "off", "do": "break_away"}])";
+    const auto gone = made(last);
+    EXPECT_TRUE(has(gone, "for the rest of the fight. The fight may never end.")) << gone;
+    // (What ends any phase ends that one too.)
+    const auto back = made(last, R"([{"when": "farther_than", "value": 5000, "go": "near"}])");
+    EXPECT_FALSE(has(back, "rest of the fight")) << back;
+    const auto runs = made(R"([
+        {"name": "near", "do": "approach", "ends": [{"when": "nearer_than", "value": 900}]},
+        {"name": "off", "do": "break_away", "ends": [{"when": "after", "value": 40}]},
+        {"name": "flee", "do": "run"}])",
+                           R"([{"when": "after", "value": 1, "go": "flee"}])");
+    EXPECT_TRUE(has(runs, "From any phase the ship runs after 1 frame, so the fight is over almost "
+                          "as it begins."))
+        << runs;
+}
+
 TEST(StudioBuiltBehaviours, AShipKeepsOnlyTheValuesItsPhasesStillTake) {
     auto on = opened("starspeed_studio_built_follow");
     run(on, "behaviour.new",

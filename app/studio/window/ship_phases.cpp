@@ -558,6 +558,11 @@ ship_view::asked_for ship_view::ends_rows(const json& ends, const json& phases,
     const std::string whose =
         "phase." + (phase ? phases[*phase]["name"].get<std::string>() : std::string("always"));
     const bool formation = phase && phases[*phase]["do"] == "keep_formation";
+    // (Whether what ends any phase leads out of this one.)
+    const json always = phase ? built_all_[built_].value("always", json::array()) : json::array();
+    const bool left_by_any = std::ranges::any_of(always, [&](const json& one) {
+        return one.value("go", std::string()) != phases[*phase]["name"].get<std::string>();
+    });
     // (What can end it. A value of the one before does not go over: each has its own.)
     std::vector<std::pair<std::string, std::string>> kinds;
     for (const auto& one : combat::phase_end_kinds())
@@ -639,7 +644,9 @@ ship_view::asked_for ship_view::ends_rows(const json& ends, const json& phases,
         ImGui::PopID();
     }
     if (ends.empty())
-        dim(tr(phase ? "phases.no_end" : "phases.no_always"));
+        dim(tr(!phase        ? "phases.no_always"
+               : left_by_any ? "phases.no_end_but_any"
+                             : "phases.no_end"));
     if (ends.size() < combat::most_phase_ends) {
         if (ImGui::SmallButton(tr("phases.add_end").c_str())) {
             json now = ends;
