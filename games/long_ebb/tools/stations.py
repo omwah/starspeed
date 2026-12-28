@@ -41,10 +41,10 @@ import ark as A
 # model's unit in the fight's units (so its size; the ark's is 17,000 and she is 31,050 long), `body_mass` its
 # pull on a ship: the ark's 5,650,000 times the square of how much farther its middle is from where the tug
 # arrives than hers (38,021), which gives the tug at its arrival the pull she gives, 0.0020 fine units a frame
-# a frame (tools/stations.md).
+# a frame (tools/stations.md). (Anvil's middle is 104,000 units off, so that its nearest part leaves 40,000 of room.)
 BODIES = {
     "lectern": {"model": "lectern_station", "body_radius": 33500, "body_mass": 39080000},
-    "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 39080000},
+    "anvil": {"model": "anvil_station", "body_radius": 59000, "body_mass": 42270000},
     "shepherd": {"model": "shepherd_station", "body_radius": 25000, "body_mass": 39080000},
 }
 # Where each station lies and how it is turned, as a place's second body has them (tools/bodies_pair.md): `place`
@@ -55,7 +55,7 @@ BODIES = {
 PLACING = {
     "lectern": {"place": [-148657, 15566, -82887], "axis": [-480, -572, 665], "turned": 16657,
                 "docked": "Docked at the great lantern."},
-    "anvil": {"place": [139748, 4944, -96420], "axis": [-201, 932, 301], "turned": 17777,
+    "anvil": {"place": [143907, 4944, -100099], "axis": [-201, 932, 301], "turned": 17777,
               "docked": "Docked at the forge."},
     "shepherd": {"place": [76683, -24491, -133084], "axis": [-39, 963, 267], "turned": 3987,
                  "docked": "Docked at the riding station."},

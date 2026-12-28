@@ -3821,7 +3821,7 @@ struct station_look {
 
 const station_look stations[] = {
     {"lectern", "lectern_station", 33500, 100000, -31.4, 3.0, 39080000},
-    {"anvil", "anvil_station", 59000, 100000, 25.0, 0.2, 39080000},
+    {"anvil", "anvil_station", 59000, 104000, 25.0, 0.2, 42270000},
     {"shepherd", "shepherd_station", 25000, 100000, 29.4, -1.8, 39080000},
 };
 

@@ -167,7 +167,7 @@ Chosen with pictures of the arrival (`EBB_COCKPIT_SHOTS` and the cockpit tests):
 cockpit's window (which is 45 degrees to each side of the tug's heading and 22 above and below it, the way the
 bodies are drawn), clear of the system's world and sun, with its right side, where the boom and the bay are,
 turned toward the tug in part. A station's size is its distance times about 0.64 to 0.92 of the ark's ratio (the ark is
-31,050 long at 38,021 off), so each stays whole in the window; the three are 100,000 units off. The tug's top speed is 9
+31,050 long at 38,021 off), so each stays whole in the window; they are 100,000 units off (Anvil 104,000, so that its nearest part leaves 40,000 of room). The tug's top speed is 9
 units a frame and 15 frames a second (135 units a second) at a pace of 100, so a flight to the middle is about 12
 minutes (it was 26 to 30); the game's pace of 200 makes it about five minutes, and the fast setting
 (`ship_speed_percent` 1150, not shipped) 27.5 seconds (`speed_report.md`); the hull's near corner is 55,000 to 80,000
@@ -175,9 +175,9 @@ units off.
 
 | | Lectern | Anvil | Shepherd |
 |---|---|---|---|
-| Middle from where the tug arrives | 100,000 units | 100,000 | 100,000 |
+| Middle from where the tug arrives | 100,000 units | 104,000 | 100,000 |
 | Direction | 31.4 degrees left, 3.0 up | 25.0 right, 0.2 up | 29.4 right, 1.8 down |
-| `place` | -148657, 15566, -82887 | 139748, 4944, -96420 | 76683, -24491, -133084 |
+| `place` | -148657, 15566, -82887 | 143907, 4944, -100099 | 76683, -24491, -133084 |
 | `axis`, `turned` | -480 -572 665, 16657 | -201 932 301, 17777 | -39 963 267, 3987 |
 | Light | the system's own (the world's) | | |
 
@@ -190,8 +190,7 @@ the world sees it, and `turned` turns the station about it (its spine faces the 
 
 `body_mass` gives the tug at its arrival the pull the ark gives it there, 0.0020 fine units a frame a frame: the
 ark's 5,650,000 times the square of how much farther the station's middle is from the arrival than hers (38,021).
-The same 39,080,000 for all three (the mass is as the square of the distance, and the three are the same distance
-off; it was 306,400,000, 264,200,000 and 225,100,000 at 280,000, 260,000 and 240,000). At each station's tug bay (a third of the radius from
+39,080,000 for Lectern and Shepherd and 42,270,000 for Anvil (the mass is as the square of the distance; it was 306,400,000, 264,200,000 and 225,100,000 at 280,000, 260,000 and 240,000). At each station's tug bay (a third of the radius from
 the middle) the pull is under what the ark pulls with at her hull (0.010), so a docked tug stays docked
 (a test holds both).
 

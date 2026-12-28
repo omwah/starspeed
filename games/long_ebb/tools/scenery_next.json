@@ -132,7 +132,7 @@
      {"from": [816, -359, -25], "size": [125, 72, 50]},
      {"from": [25, -428, -40], "size": [666, 80, 80]}
     ], "dock": {"at": [14070, -6200, -28], "turn": [-16384, 0, 0], "tolerance": 40, "approach": 120, "speed": 2, "lined": 2048, "hold": 15, "docked": "Docked at the great lantern."}},
-    "anvil": {"model": "anvil_station", "body_radius": 59000, "place": [139748, 4944, -96420], "axis": [-201, 932, 301], "light": [-854, 0, 521], "turn_seconds": 0, "turned": 17777, "body_mass": 39080000, "hull_unit": 16, "hull": [
+    "anvil": {"model": "anvil_station", "body_radius": 59000, "place": [143907, 4944, -100099], "axis": [-201, 932, 301], "light": [-854, 0, 521], "turn_seconds": 0, "turned": 17777, "body_mass": 42270000, "hull_unit": 16, "hull": [
      {"from": [-520, -1014, -295], "size": [520, 184, 40]},
      {"from": [-520, 1991, -295], "size": [1040, 184, 40]},
      {"from": [-628, -3245, 147], "size": [1256, 6564, 222]},

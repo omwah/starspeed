@@ -968,15 +968,15 @@ double kept_from(const screens::cinematic_view& view) {
 /// hornet, each in each of their views from outside: the camera is never in a hull, the body
 /// flown is within the field of view in every picture and nothing of the large body's hull is on
 /// the line between them (but for at most the ticks given where a view that turns about the body,
-/// skimming the forge's shaft, passes behind a thin part of it: 5 for the hornet's side view and
+/// skimming the forge's flat bottom, passes behind a part of it: 5 for the hornet's side view and
 /// 25 for the tug's stern, a view's place only just inside a part on its far side being kept just
 /// out of that side), the camera is never further from it than the view keeps it (and a
 /// twentieth for the chase's follow), and it moves in a tick by no more than the body flown and 48
-/// units for the tug (the most is 44, the stern's view turning under the shaft; the bow's camera,
+/// units for the tug (the stern's view turning under the forge moves most; the bow's camera,
 /// ahead of a tug that flies into the hull, is taken aside a little at each tick as the tug comes
-/// up to it) and 200 for the hornet (the most is 195, its side view turning about it under the
-/// shaft, whose place comes out from behind a thin part of the forge: the camera is kept out of
-/// hulls, not from behind them, and it is a cut).
+/// up to it) and 200 for the hornet (its side view turning about it under the forge moves most:
+/// where its place comes out from behind a part of the hull it is a cut, for the camera is kept
+/// out of hulls, not from behind them).
 void flights_keep_the_camera(const char* system, int radius,
                              const std::vector<hull_flight>& flights, bool hornet) {
     const auto layout = the_layout();
@@ -995,7 +995,7 @@ void flights_keep_the_camera(const char* system, int radius,
             EXPECT_GT(r.flew, hornet ? 1000.0 : 150.0) << where << ": it flew";
             EXPECT_EQ(r.in_hull, 0) << where;
             EXPECT_EQ(r.unseen, 0) << where;
-            // (The views that turn about the body, skimming the shaft, pass behind thin parts of
+            // (The views that turn about the body, skimming the bottom, pass behind parts of
             // it for at most these ticks.)
             const bool skims = f.gap < 0;
             const int behind_parts = skims && id == "craft_side" ? 5
