@@ -301,8 +301,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
                             "drive_parts_working", "fuel_for_a_whole_leg"})
         EXPECT_TRUE(studio::has_words(std::string("ships.comes_to.") + sum)) << sum;
     for (const char* unit :
-         {"units", "speed", "speed_a_frame", "fine", "frames", "ticks", "percent", "thousandths",
-          "mass_thousandths", "angle", "angle_a_frame", "turn_rate", "points"})
+         {"units", "speed", "speed_a_frame", "fine", "frames", "four_frames", "ticks", "percent",
+          "thousandths", "mass_thousandths", "angle", "angle_a_frame", "turn_rate", "points"})
         EXPECT_TRUE(studio::has_words(std::string("ships.unit.") + unit)) << unit;
     // (Those of the parts are put together from what part.show answers.)
     for (const char* pack : {"games/long_ebb", "packs/examples/small-flight"}) {

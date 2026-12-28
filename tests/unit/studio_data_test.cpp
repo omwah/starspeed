@@ -8,6 +8,7 @@
 #include "studio/core/held_game.h"
 #include "studio/core/project.h"
 #include "studio/core/trade_page.h"
+#include "studio/core/value_units.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -1565,6 +1566,22 @@ TEST(StudioParts, WhatAPartDoesIsMeasuredByTheGamesOwnRules) {
     const json buoy = run(on, "part.show", {{"part", "hail_buoy"}});
     EXPECT_EQ(buoy["jobs"], json::array({"is_the_probe"}));
     EXPECT_TRUE(buoy["with_so_many_fitted"].empty());
+}
+
+TEST(StudioParts, ATimeIsToldAsLongAsTheFightsMakeIt) {
+    const auto seconds = [](const char* name, double value) {
+        const auto known =
+            studio::in_known_units(studio::unit_of(name, "rules/fight_shape.json"), value);
+        return known && known->unit == "seconds" ? known->amount : -1;
+    };
+    // (Each of these is so many times a frame's 4 ticks, of which every frame takes one off.)
+    for (const char* const name : {"probe_ticks", "gun_life_ticks", "gun_alarm_ticks", "pod_ticks"})
+        EXPECT_EQ(seconds(name, 15), 4) << name;
+    // (These are added to it as they are.)
+    for (const char* const name : {"cannon_life_extra", "blaster_life_extra"})
+        EXPECT_EQ(seconds(name, 15), 1) << name;
+    EXPECT_EQ(seconds("gunner_settle_frames", 15), 1);
+    EXPECT_EQ(seconds("gun_delay", 60), 1);
 }
 
 TEST(StudioParts, AChangedValueIsOneValueOfTheFileAndSaysWhatItDoes) {

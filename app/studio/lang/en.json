@@ -1099,6 +1099,7 @@
   "ships.unit.speed_a_frame": "In speed units a frame",
   "ships.unit.fine": "In 32nds of a speed unit, each frame",
   "ships.unit.frames": "In frames, 15 to a second",
+  "ships.unit.four_frames": "In steps of 4 frames, 15 frames to a second",
   "ships.unit.ticks": "In ticks, 60 to a second",
   "ships.unit.percent": "In percent",
   "ships.unit.thousandths": "In thousandths",

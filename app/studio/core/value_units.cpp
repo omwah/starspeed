@@ -31,9 +31,12 @@ std::string unit_of(std::string name, const std::string& file) {
         return "fine";
     if (is({"throttle_spool", "thruster_ramp", "cooldown", "life", "steer_after",
             "wingman_tug_look", "wingman_tug_react"}) ||
-        ends({"_frames"}))
+        ends({"_frames", "_life_extra"}))
         return "frames";
-    if (ends({"_ticks", "_delay", "_life_extra"}) || name == "delay_per_emitter")
+    // (The fights count these in a frame's 4 ticks and take one off each frame.)
+    if (is({"pod_ticks", "probe_ticks", "gun_life_ticks", "gun_alarm_ticks"}))
+        return "four_frames";
+    if (ends({"_ticks", "_delay"}) || name == "delay_per_emitter")
         return "ticks";
     if (is({"hull_points_per_percent"}) || ends({"_damage"}))
         return "points";
@@ -83,6 +86,8 @@ std::optional<known_amount> in_known_units(const std::string& unit, double value
                   metres_a_second(value / fine_units_to_a_speed) * fight_frames_a_second);
     if (unit == "frames")
         return to("seconds", seconds_of_frames(value));
+    if (unit == "four_frames")
+        return to("seconds", seconds_of_frames(4 * value));
     if (unit == "ticks")
         return to("seconds", seconds_of_ticks(value));
     if (unit == "angle")
