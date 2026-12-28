@@ -481,6 +481,10 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
     return std::optional(std::move(text));
 }
 
+core::result<void> write_text(const fs::path& path, std::string_view text) {
+    return write_whole(path, text);
+}
+
 fs::path default_state_dir() {
     // (On Windows the variables are read as wide text: `getenv` gives them in the ANSI code
     // page, which is not UTF-8.)

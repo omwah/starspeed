@@ -46,6 +46,9 @@ struct step {
 /// The text of the file at `path`, or none if it is not there; fails if it cannot be read.
 core::result<std::optional<std::string>> read_text(const std::filesystem::path& path);
 
+/// Writes `text` to `path` whole or not at all, making the folders it lies in.
+core::result<void> write_text(const std::filesystem::path& path, std::string_view text);
+
 /// Where the undo histories are kept when none is named: `STARSPEED_STUDIO_STATE`, else
 /// `starspeed-studio` in the user's state folder.
 std::filesystem::path default_state_dir();

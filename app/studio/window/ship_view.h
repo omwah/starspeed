@@ -23,6 +23,7 @@
 namespace starspeed::studio {
 
 class app;
+class fight_feel;
 class layout_view;
 class resource_viewer;
 struct layout_ring;
@@ -31,7 +32,7 @@ struct studio_session;
 class ship_view {
 public:
     /// The panels in the middle, one over the other.
-    enum class tab { model, compare, fleets };
+    enum class tab { model, compare, fleets, feel, kept };
 
     ship_view(app& owner, studio_session& on, SDL_Renderer* renderer);
     ~ship_view();
@@ -55,11 +56,14 @@ public:
     std::string shown_name() const;
     /// Whether the fleets are what the middle shows.
     bool showing_fleet() const { return fleet_seen_; }
+    /// The key of the words the bar at the foot has while nothing else is told there.
+    const char* hint() const;
     /// Whether the ship shown or one of its weapons is drawn as the resource `id`.
     bool has_model(const std::string& id) const;
 
-    /// Starts the fight chosen in the panel Try a fight, on a copy of the pack.
-    void try_it();
+    /// Starts the fight chosen in the panel Try a fight, on a copy of the pack; with `set`, by the
+    /// numbers of that kept set.
+    void try_it(const std::string& set = {});
     /// Why it cannot be started now, in a sentence (empty: it can).
     std::string why_not_tried() const;
     /// Chooses what `try_it` fights: a practice fight, or the encounter `encounter`.
@@ -76,6 +80,7 @@ public:
     /// Why the ship shown cannot have the behaviour, as the list of them tells it (empty: it can).
     std::string why_not(const std::string& behaviour) const;
     layout_view& layout() { return *layout_; }
+    fight_feel& feel() { return *feel_; }
     /// The fleet shown, from 0, and the ship chosen in it, from 1 (-1: none).
     std::size_t fleet() const { return fleet_; }
     int in_fleet() const { return in_fleet_; }
@@ -223,6 +228,8 @@ private:
     int picture_width_ = 0, picture_height_ = 0;
     std::string picture_of_, picture_trouble_;
     double yaw_ = 215, down_ = 22, away_ = 1;
+
+    std::unique_ptr<fight_feel> feel_;
 
     // the fleets
     std::unique_ptr<layout_view> layout_;

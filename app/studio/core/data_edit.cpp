@@ -2,6 +2,7 @@
 
 #include "core/bytes.h"
 #include "core/sha256.h"
+#include "studio/core/feel_facts.h"
 #include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
@@ -424,6 +425,11 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     for (const auto& [file, now] : texts_)
         if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
             return refuse("the game does not read " + file + ", so the change would do nothing.");
+    // (What a person could not play is no change to make, whichever command makes it.)
+    const auto troubles = new_fight_troubles(before, *after);
+    for (const auto& one : troubles)
+        if (one.broken)
+            return refuse(one.words);
     if (const auto lacks = what_saves_lack(before, *after); !lacks.empty()) {
         std::string told_lacks;
         for (const auto& one : lacks)
@@ -437,6 +443,14 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     } else {
         // (Those that no longer load take nothing.)
         say_who_gets_it(before);
+    }
+    for (const auto& one : changes_)
+        if (const auto why = why_idle(before, {one.at, one.file, one.at}); !why.empty())
+            say(why);
+    for (const auto& one : troubles) {
+        std::string words = one.words;
+        words.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(words.front())));
+        say("Take care: " + words);
     }
     if (more)
         more(*this, *after);

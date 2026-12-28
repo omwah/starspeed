@@ -82,6 +82,10 @@ void add_ship_tool_commands(std::vector<command>& all);
 /// Adds the commands of the words the player reads (word_commands.cpp).
 void add_word_commands(std::vector<command>& all);
 
+/// Adds the commands of how fights feel: their numbers in groups, and sets of them kept to be
+/// compared and used again (feel_commands.cpp).
+void add_feel_commands(std::vector<command>& all);
+
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
 

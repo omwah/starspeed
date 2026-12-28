@@ -12,6 +12,7 @@
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_view.h"
+#include "studio/window/fight_feel.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/part_view.h"
 #include "studio/window/particle_picture.h"
@@ -1539,7 +1540,8 @@ TEST(StudioSize, NothingIsCutOffInASmallWindowAtAnySize) {
                 window.panels->open_ships(ship);
                 for (const auto tab :
                      {studio::ship_view::tab::model, studio::ship_view::tab::compare,
-                      studio::ship_view::tab::fleets}) {
+                      studio::ship_view::tab::fleets, studio::ship_view::tab::feel,
+                      studio::ship_view::tab::kept}) {
                     window.panels->ships()->show(tab);
                     settle(window);
                     EXPECT_EQ(cut_off(), "") << ship << ", tab " << static_cast<int>(tab);
@@ -3896,6 +3898,152 @@ TEST(StudioShipsWindow, BehavioursArePicturedForApproval) {
     shown.set_behaviour_value("clear_gap", 5000);
     settle(window);
     window.save(out / "6_a_file_that_cannot_be_read.png");
+}
+
+/// The Ships workspace with how fights feel in front, and only what `words` find in it.
+studio::ship_view& at_the_feel(panels_alone& window, const std::string& words) {
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    shown.show(ship_tab::feel);
+    shown.feel().look_for(words);
+    settle(window);
+    return shown;
+}
+
+json number_of(studio::studio_session& on, const std::string& group, const std::string& name) {
+    return answer(on, "fight.show", {{"group", group}})["values"][name]["value"];
+}
+
+TEST(StudioFeelWindow, EveryValueHasWordsAndItsGroupAHeading) {
+    for (const auto& [group, value] : studio::feel_values()) {
+        auto key = "ships.group." + group;
+        std::ranges::replace(key, ' ', '_');
+        EXPECT_TRUE(studio::has_words(key)) << key;
+        if (const auto unit = studio::unit_of(value.name, value.file); !unit.empty()) {
+            EXPECT_TRUE(studio::has_words("ships.unit." + unit)) << unit;
+        }
+    }
+    auto on = on_pack(fresh("studio_feel_words"), "games/long_ebb", STARSPEED_LAUNCHER);
+    const auto game = studio::read_game(on.pack);
+    ASSERT_TRUE(game);
+    for (const auto& one : studio::feel_comes_to(*game)) {
+        EXPECT_TRUE(studio::has_words("ships.felt." + one.name)) << one.name;
+        EXPECT_TRUE(studio::has_words("ships.felt_name." + one.name)) << one.name;
+    }
+}
+
+TEST(StudioFeelWindow, AValueIsFoundDraggedAndTakenBack) {
+    auto on = laid_out("studio_feel_drag");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_feel(window, "gun_speed");
+    const auto at = shown.feel().field_place("gun_speed");
+    ASSERT_TRUE(at);
+    EXPECT_FALSE(shown.feel().field_place("restitution")) << "it was not looked for";
+    window.rest();
+    window.drag(*at, ImVec2(at->x + 40, at->y));
+    settle(window);
+    EXPECT_GT(number_of(on, "gun", "gun_speed"), 800);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 800);
+
+    // A value that is 1 for yes is a box to tick.
+    shown.feel().look_for("shots_inherit_velocity");
+    settle(window);
+    const auto box = shown.feel().field_place("shots_inherit_velocity");
+    ASSERT_TRUE(box);
+    window.rest();
+    window.click(box->x, box->y);
+    EXPECT_EQ(number_of(on, "shots", "shots_inherit_velocity"), 0);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "shots", "shots_inherit_velocity"), 1);
+
+    // One that no fight of the pack reads cannot be dragged.
+    shown.feel().look_for("halt_damage");
+    settle(window);
+    const auto idle = shown.feel().field_place("halt_damage");
+    ASSERT_TRUE(idle);
+    window.rest();
+    window.drag(*idle, ImVec2(idle->x + 40, idle->y));
+    EXPECT_EQ(number_of(on, "not read", "halt_damage"), 64);
+    EXPECT_EQ(steps_back(on), 4); // (the encounter made for the test, and nothing else)
+}
+
+TEST(StudioFeelWindow, ASetIsKeptUsedAndForgotten) {
+    auto on = laid_out("studio_feel_kept");
+    panels_alone window(on, 1600, 900);
+    auto& shown = at_the_feel(window, "");
+    EXPECT_TRUE(shown.feel().keep("as it was"));
+    shown.show(ship_tab::kept);
+    settle(window);
+    EXPECT_EQ(shown.feel().chosen(), "as it was");
+    ASSERT_TRUE(shown.feel().compared().is_object());
+    EXPECT_TRUE(shown.feel().compared()["differ"].empty());
+    shown.change("fight.set", {{"values", {{"gun_speed", 500}}}});
+    settle(window);
+    ASSERT_EQ(shown.feel().compared()["differ"].size(), 1u);
+    EXPECT_EQ(shown.feel().compared()["differ"][0]["b"], 500);
+    // (Kept by an agent meanwhile, a set is there without the pack being read again.)
+    answer(on, "fight.keep", {{"name", "slow shots"}});
+    for (int i = 0; i < 70; ++i)
+        window.frame();
+    shown.feel().choose("as it was", "slow shots");
+    settle(window);
+    EXPECT_EQ(shown.feel().compared()["b"], "slow shots");
+    EXPECT_TRUE(shown.feel().use());
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 800);
+    window.panels->undo();
+    settle(window);
+    EXPECT_EQ(number_of(on, "gun", "gun_speed"), 500);
+    EXPECT_TRUE(shown.feel().forget());
+    settle(window);
+    EXPECT_EQ(shown.feel().chosen(), "");
+    EXPECT_EQ(answer(on, "fight.kept", json::object())["sets"].size(), 1u);
+}
+
+/// Pictures of how fights feel, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioFeelWindow, IsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_feel_stills");
+    {
+        panels_alone window(on, 1600, 900);
+        window.paint();
+        auto& shown = at_the_feel(window, "");
+        window.save(out / "1_fight_feel.png");
+        shown.feel().look_for("spin");
+        settle(window);
+        if (const auto at = shown.feel().field_place("spin_scale"))
+            ImGui::GetIO().AddMousePosEvent(at->x, at->y);
+        settle(window);
+        window.save(out / "2_values_found_by_a_word.png");
+        shown.feel().keep("as it was");
+        shown.change("fight.set", {{"values",
+                                    {{"gun_speed", 200},
+                                     {"gun_life_ticks", 40},
+                                     {"player_speed_percent", 160},
+                                     {"restitution", 600}}}});
+        shown.feel().look_for("");
+        settle(window);
+        window.save(out / "3_what_a_change_says.png");
+        shown.feel().keep("slow and heavy");
+        shown.feel().choose("as it was");
+        shown.show(ship_tab::kept);
+        settle(window);
+        window.save(out / "4_two_sets_compared.png");
+        shown.feel().look_for("halt");
+        shown.show(ship_tab::feel);
+        settle(window);
+        window.save(out / "5_values_that_do_nothing_here.png");
+    }
+    panels_alone narrow(on, 1280, 720);
+    narrow.paint();
+    at_the_feel(narrow, "");
+    narrow.save(out / "6_a_small_window.png");
 }
 
 /// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.

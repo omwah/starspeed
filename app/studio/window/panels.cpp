@@ -425,8 +425,7 @@ void app::hint_bar() {
                   : space_ == workspace::encounter ? "encounter.hint"
                   : space_ == workspace::system
                       ? (systems_->showing_bodies() ? "layout.system_hint" : "systems.hint")
-                  : space_ == workspace::ship
-                      ? (ships_->showing_fleet() ? "ships.fleet_hint" : "ships.hint")
+                  : space_ == workspace::ship  ? ships_->hint()
                   : space_ == workspace::part  ? "parts.hint"
                   : space_ == workspace::words ? "all_words.hint"
                   : space_ == workspace::sound ? "sounds.hint"

@@ -45,6 +45,11 @@ int limit(const std::optional<double>& given, int otherwise) {
     return given && std::abs(*given) < 2e9 ? static_cast<int>(*given) : otherwise;
 }
 
+/// Whether the value is 1 for yes and 0 for no.
+bool is_yes_or_no(const data_field& f) {
+    return f.kind == "whole number" && f.one_of.empty() && f.least == 0.0 && f.most == 1.0;
+}
+
 /// The unit, what the value may be, what it usually is and what it comes to.
 std::string about(const named_value& value, const data_field& f, const json& now,
                   std::optional<int> flies) {
@@ -61,12 +66,15 @@ std::string about(const named_value& value, const data_field& f, const json& now
                    {whole_or_not(known->amount).dump()}));
     if (!unit.empty())
         add(tr("ships.unit." + unit));
-    if (f.least && f.most && f.one_of.empty())
+    if (is_yes_or_no(f))
+        add(tr("ships.ticked"));
+    else if (f.least && f.most && f.one_of.empty())
         add(tr("ships.from_to", {whole_or_not(*f.least).dump(), whole_or_not(*f.most).dump()}));
     if (!f.usual.is_null())
         add(tr("ships.usually",
-               {f.usual.is_boolean() ? tr(f.usual == true ? "ships.yes" : "ships.no")
-                                     : f.usual.dump()}));
+               {f.usual.is_boolean() || is_yes_or_no(f)
+                    ? tr(f.usual == true || f.usual == 1 ? "ships.yes" : "ships.no")
+                    : f.usual.dump()}));
     else if (!f.there && !f.needed)
         add(tr("ships.left_out"));
     return out;
@@ -101,6 +109,14 @@ std::optional<json> value_field(const std::string& reading, const named_value& v
         label(words);
         if (ImGui::Checkbox("##v", &on)) {
             now = on;
+            changed = true;
+        }
+        place();
+    } else if (is_yes_or_no(f)) {
+        bool on = now == 1;
+        label(words);
+        if (ImGui::Checkbox("##v", &on)) {
+            now = on ? 1 : 0;
             changed = true;
         }
         place();

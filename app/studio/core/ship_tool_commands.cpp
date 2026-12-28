@@ -4,6 +4,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/fight_units.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/kept_sets.h"
 #include "studio/core/ship_facts.h"
 #include "studio/core/system_file.h"
 #include "studio/core/trial.h"
@@ -141,6 +142,15 @@ core::result<trial_of> trial_asked(studio_session& on, const json& args) {
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
+    if (args.contains("set")) {
+        const auto set = kept_set_named(on.pack, args["set"].get<std::string>());
+        if (!set)
+            return std::unexpected(set.error());
+        auto put = put_set(on, *game, *set);
+        if (!put)
+            return std::unexpected(put.error());
+        what.with = std::move(put->texts);
+    }
     if (encounter)
         return what;
     const auto number = people_called(*game, args["against"]);
@@ -180,6 +190,8 @@ result try_fight(studio_session& on, const std::string&, const json& args) {
                            ? json{{"against", args["against"]}, {"size", what->size}}
                            : json{{"encounter", what->encounter}}},
              {"state", "started"}};
+    if (args.contains("set"))
+        out["fight"]["set"] = args["set"];
     if (!waits) {
         out["says"] = json::array(
             {"The game plays a copy of the pack, with the changes held. The copy and its saved "
@@ -234,6 +246,8 @@ void add_ship_tool_commands(std::vector<command>& all) {
           {"size", type::any, false,
            "how large its fleet is: small (the usual), full, or a number from 1 to 4"},
           {"encounter", type::text, false, "an encounter of the pack, in place of against"},
+          {"set", type::text, false,
+           "a set of the fights' numbers that fight.keep kept, flown in place of the pack's own"},
           {"wait", type::flag, false,
            "true: answers when the game has ended. A command by itself always waits"}},
          try_fight});

@@ -67,6 +67,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
+| `fight.show`, `fight.set`, `fight.keep`, `fight.kept`, `fight.compare`, `fight.use`, `fight.forget` | [how fights feel](#how-fights-feel): all their numbers in groups, and sets of them to go back to |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
 | `sound.show`, `sound.set` | [sounds and music](#sounds-and-music): when each is heard, what is missing, and what plays |
 | `particle.list`, `emitter.list` and the others | [particles](#particles): the kinds there are, and what gives them off on models and in rooms |
@@ -485,6 +486,7 @@ stop a change of the ships' numbers.
 | `ship.compare` | the player's ship, its craft and every people's ships in one list, as they fly in a fight: the damage each takes, its radius, mass, top speed, seconds from rest to top speed, turning and weapons |
 | `ship.try against=P size=N` | starts the game in a practice fight against a people; `size` is `small`, `full` or a number from 1 to 4 |
 | `ship.try encounter=E` | starts the game in an encounter of the pack |
+| `ship.try ... set=N` | flies either with [a kept set](#how-fights-feel) of the fights' numbers in place of the pack's |
 
 ```
 starspeed-studio my-pack ship.compare
@@ -563,6 +565,46 @@ name a place too, as `words/screens.json#log`, so that the tool is named only af
 Where the studio does not know how much room words have, the pack can say it: `"word_rooms": [{"words":
 "words/screens.json#log", "font": "body", "size": 0, "width": 560, "lines": 1}]`. `font` is the name of one of the pack's
 fonts and `size` its number in that file, `width` is in the units of the page, and `lines` may be left out.
+
+## How fights feel
+
+The numbers of every fight of a pack are in `rules/fight.json` and `rules/fight_world.json`. These commands have all of
+them, in groups such as `gun`, `flight`, `bumps` and `gravity and scenery`. They need a pack whose `rules/fight_world.json`
+says `"world": "wide"`.
+
+| Command | What it does |
+|---|---|
+| `fight.show` | every number by group, what they come to for the player (`comes_to`) and what is wrong with them (`take_care`) |
+| `fight.show group=G` | each value of a group: what it means, its unit, what it may be, what is usual and what it comes to |
+| `fight.set values={...}` | changes values, whichever of the two files each lies in |
+| `fight.keep name=N` | keeps the numbers as they are now as a set; `replace=true` puts them in place of a set of that name |
+| `fight.kept` | the sets kept, and in how many values each differs from the pack |
+| `fight.compare a=N b=N` | only the values in which two sets differ, and what each set comes to; without `b`, the pack as it is |
+| `fight.use name=N` | gives the pack the numbers of a set, as one change |
+| `fight.forget name=N` | takes a set away for good |
+
+```
+starspeed-studio my-pack fight.keep name="as it was"
+starspeed-studio my-pack fight.set values='{"gun_speed": 900, "restitution": 500}'
+starspeed-studio my-pack ship.try against=raiders
+starspeed-studio my-pack fight.compare a="as it was"
+starspeed-studio my-pack fight.use name="as it was"
+```
+
+`ship.try against=P set=N` flies a fight with a set without giving it to the pack.
+
+A set lies beside the pack's undo history, in the studio's own folder on this computer. It is not in the pack, it does not
+go with it to others, and undo does not bring back a set that was forgotten. A set kept with another version of the game is
+used as far as the two have the same values, and the answer names the others.
+
+A change that would leave a fight nobody can play is refused, whichever command makes it: a main gun whose shots stand
+still, a ship that cannot turn or move, blasters that never have enough charge to fire. One that makes a fight strange is
+made, and the answer begins that sentence with "Take care:". So it is where an enemy can outrun the shots of the main gun,
+or a ship set spinning never stops.
+
+The group `not read` has the numbers that only the original games' fights read. They do nothing in a pack's fights. Both
+files have a `bump_rest_frames`: the one that a pack's fights read is `bump_rest_frames`, and the other is called
+`narrow.bump_rest_frames` here.
 
 ## Any value of a data file
 
@@ -1097,6 +1139,10 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   go. Delete takes a ship out. The views show places at the [pace of the fights](fight-world.md#the-pace-of-a-fight), and
   the inspector has the numbers of the file.
   The distances that the behaviour of the ship chosen goes by are drawn as circles round your ship.
+- **Fight feel** has [the numbers of every fight](#how-fights-feel) in groups, with what they come to at the top. Type a word
+  to find a value by its name or its meaning.
+- **Kept sets** keeps those numbers under a name. Choose a set to see where it differs from the pack or from another set,
+  to try a fight with it, or to give the pack its values.
 - **Try a fight**, below, starts the game in a practice fight or an encounter, as **Play in the game** does here. It plays
   [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
 - A change after which saved games would no longer load is asked about before it is made.

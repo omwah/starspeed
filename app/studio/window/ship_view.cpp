@@ -4,6 +4,7 @@
 #include "studio/core/fight_units.h"
 #include "studio/core/trial.h"
 #include "studio/window/app.h"
+#include "studio/window/fight_feel.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
@@ -54,6 +55,7 @@ std::string ship_view::entry::key() const {
 
 ship_view::ship_view(app& owner, studio_session& on, SDL_Renderer* renderer)
     : owner_(owner), on_(on), renderer_(renderer),
+      feel_(std::make_unique<fight_feel>(owner, on, *this)),
       layout_(std::make_unique<layout_view>(on.pack, renderer, owner.gpu())) {
     layout_->fix_player(true);
 }
@@ -81,6 +83,7 @@ void ship_view::open(const std::string& name) {
     question_.reset();
     let_go();
     read();
+    feel_->read(true);
     if (name.empty())
         return;
     const auto wanted = in_small_letters(name);
@@ -153,6 +156,7 @@ void ship_view::read() {
         return;
     }
     game_ = std::move(*game);
+    feel_->read(false);
 
     const auto own = player_ship_shown(*game_);
     if (own)
@@ -328,6 +332,7 @@ void ship_view::changed_elsewhere() {
     let_go();
     owner_.room_changed();
     read();
+    feel_->read(true);
     owner_.tell(tr("ships.changed_elsewhere"));
 }
 
@@ -401,7 +406,7 @@ void ship_view::arrange(ImGuiID space, ImVec2 size) {
     const ImGuiID bottom =
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .26f, nullptr, &middle);
     resource_panel::dock(left, workspace::ship, "ships");
-    for (const char* one : {"ship_model", "ship_compare", "fleets"})
+    for (const char* one : {"ship_model", "ship_compare", "fleets", "fight_feel", "kept_sets"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), middle);
     for (const char* one : {"ship_changes", "try_fight"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), bottom);
@@ -416,6 +421,7 @@ void ship_view::frame() {
     model_panel();
     compare_panel();
     fleet_panel();
+    feel_->frame(game_ ? &*game_ : nullptr, trouble_);
     // (The last to be drawn the first time is in front.)
     changes_panel();
     try_panel();
@@ -424,6 +430,8 @@ void ship_view::frame() {
     if (const auto which = std::exchange(show_next_, std::nullopt))
         ImGui::SetWindowFocus(panel(*which == tab::model     ? "ship_model"
                                     : *which == tab::compare ? "ship_compare"
+                                    : *which == tab::feel    ? "fight_feel"
+                                    : *which == tab::kept    ? "kept_sets"
                                                              : "fleets")
                                   .c_str());
     // (The arrow keys go from ship to ship from the start.)
@@ -431,6 +439,10 @@ void ship_view::frame() {
         ImGui::SetWindowFocus(panel("ships").c_str());
     if (show_changes_ && in_front(panel("ship_changes")))
         show_changes_ = false;
+}
+
+const char* ship_view::hint() const {
+    return fleet_seen_ ? "ships.fleet_hint" : feel_->seen() ? "ships.feel_hint" : "ships.hint";
 }
 
 ImU32 ship_view::ink_of(const entry& one) const {
@@ -755,7 +767,7 @@ std::string ship_view::why_not_tried() const {
                : tr("ships.try.nobody");
 }
 
-void ship_view::try_it() {
+void ship_view::try_it(const std::string& set) {
     if (const auto why = why_not_tried(); !why.empty()) {
         owner_.tell(why);
         return;
@@ -782,6 +794,8 @@ void ship_view::try_it() {
                                            })->name;
         args = {{"against", name}, {"size", try_size_}};
     }
+    if (!set.empty())
+        args["set"] = set;
     if (owner_.run("ship.try", args))
         owner_.say(tr("ships.try.started", {name}));
 }
