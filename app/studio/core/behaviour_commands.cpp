@@ -2,8 +2,10 @@
 // `fleet.set_behaviour` (fleet_commands.cpp). See commands.h.
 
 #include "studio/core/behaviours.h"
+#include "studio/core/built_behaviours.h"
 #include "studio/core/command_table.h"
 #include "studio/core/held_game.h"
+#include "studio/core/json_edit.h"
 
 #include <algorithm>
 #include <optional>
@@ -107,6 +109,19 @@ result show_behaviour(studio_session& on, const std::string&, const json& args) 
                     cannot[people + "/" + kind] = each["why"];
     if (!cannot.empty())
         out["ships_that_cannot"] = std::move(cannot);
+    // (One made of phases is told as the file has it, and in words.)
+    if (one->contains("odd")) {
+        const auto called = built_name(name);
+        const auto text = text_of(on.pack, "rules/fleet_ships.json");
+        const auto held = text ? json_at(*text, "behaviours/" + place_part(called))
+                               : std::unexpected(text.error());
+        if (!held)
+            return std::unexpected(held.error());
+        out["phases"] = held->at("phases");
+        out["always"] = held->value("always", json::array());
+        out["in_words"] = built_in_words(game->data().fleet_ships.behaviours.at(called));
+        out["notes"] = (*one)["odd"];
+    }
     out["says"] = json::array(
         {"fleet.set_behaviour gives a ship this behaviour or changes its values. A distance is "
          "taken at the pace of the fights, as the ships' own numbers are; fleet.show tells it as "

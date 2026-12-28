@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <functional>
 #include <imgui.h>
 #include <map>
 #include <memory>
@@ -32,7 +33,7 @@ struct studio_session;
 class ship_view {
 public:
     /// The panels in the middle, one over the other.
-    enum class tab { model, compare, fleets, feel, kept };
+    enum class tab { model, compare, fleets, phases, feel, kept };
 
     ship_view(app& owner, studio_session& on, SDL_Renderer* renderer);
     ~ship_view();
@@ -95,6 +96,14 @@ public:
     /// the form does.
     bool behave(const std::string& behaviour, int version);
     bool set_behaviour_value(const std::string& value, nlohmann::ordered_json now);
+    /// Makes a behaviour of phases, or a copy of `copy`, and shows it; `for_ship` gives it to the
+    /// ship shown too.
+    bool build_one(bool for_ship, const std::string& copy = {});
+    /// The behaviour of phases that is shown, by its name in the file (empty: none), and another.
+    const std::string& built() const { return built_; }
+    void show_built(const std::string& name);
+    /// Runs one of the commands that change the behaviour of phases shown.
+    bool change_built(const std::string& command, nlohmann::ordered_json args);
     /// Fits `part` (null: none) in a socket of a new game's ship, as the choice for it does.
     bool fit(const std::string& bay, std::size_t socket, nlohmann::ordered_json part);
     /// Whether it is asked if a change that breaks saved games is to be made, and the answer.
@@ -169,6 +178,23 @@ private:
     /// The distances the behaviour of a kind of ship goes by, round the player's ship.
     std::vector<layout_ring> rings_of(const std::string& people, const std::string& kind) const;
 
+    // ship_phases.cpp
+    /// A change that a panel was asked for, to be made once it is drawn.
+    using asked_for = std::optional<std::function<void()>>;
+    void read_built();
+    void phases_panel();
+    asked_for built_bar(const std::string& of_ship);
+    asked_for built_form();
+    void phase_row(const json& phases, const json& always);
+    asked_for phase_card(const json& phases, std::size_t index);
+    asked_for ends_rows(const json& ends, const json& phases, std::optional<std::size_t> phase);
+    /// The behaviour of phases that the ship shown has (empty: it has none).
+    std::string built_of_ship() const;
+    /// Whether the ship shown is flown by a behaviour, and so can be given one.
+    bool may_be_given_one() const;
+    /// A distance in `units` as the ship shown flies it; what has another unit stays.
+    int flown_distance(const std::string& unit, int value) const;
+
     // ship_fleet.cpp
     void fleet_panel();
     void fleet_bar();
@@ -241,6 +267,11 @@ private:
     bool fleet_seen_ = false;
     /// The ship chosen on its way to another place by the arrow keys, as it is flown.
     std::optional<std::array<int, 3>> moved_;
+
+    // the behaviours made of phases
+    json built_all_ = json::object(); ///< as the file has them
+    std::string built_, built_seen_;  ///< the one shown, and the ship it was last shown for
+    std::string open_phase_;          ///< the card to open and bring into sight
 
     // a fight to try
     bool try_encounter_ = false;

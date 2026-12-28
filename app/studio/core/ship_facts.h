@@ -50,6 +50,11 @@ nlohmann::ordered_json fleets_listed(const held_game& game);
 core::result<nlohmann::ordered_json>
 fleet_shown(const held_game& game, const nlohmann::ordered_json& people,
             const nlohmann::ordered_json* behaviours = nullptr);
+/// What of the people's fleets and of the encounters has more ships of a kind than its script takes
+/// in `after` and took in `before`, in a sentence (none: nothing). A kind that another goes with
+/// may be there once only.
+std::optional<std::string> fleets_too_large_now(const studio_session& on, const held_game& before,
+                                                const held_game& after, const std::string& people);
 /// What a value of a behaviour comes to at the pace of the fights: a distance or a speed that
 /// `param` describes (none: it is neither).
 std::optional<int> behaviour_value_flown(const held_game& game,

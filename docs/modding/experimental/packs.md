@@ -745,6 +745,57 @@ not do, stops the script as the game starts, with a sentence that says what is n
 the behaviour needs them. `small-flight` has [one behaviour](../../../packs/examples/small-flight/scripts/behaviours/close_and_hold.lua),
 and The Long Ebb [four](../../../games/long_ebb/scripts/behaviours).
 
+### A behaviour made of phases
+
+A behaviour can also be made with no Lua. `behaviours` in `rules/fleet_ships.json` puts it together from *phases*, and
+[`starspeed-studio`](studio.md#a-behaviour-of-your-own) has an editor for them. A script that calls `behaviours.fleet`
+has them at once. A ship has the one named `jab` as `built.jab`:
+
+```json
+"behaviours": {
+  "jab": {
+    "title": "Jab and break away",
+    "phases": [
+      {"name": "close_in", "do": "approach", "ends": [{"when": "nearer_than", "value": 1400}]},
+      {"name": "hold", "do": "hold_off", "values": {"gap": 1200}, "ends": [{"when": "after", "value": 90}]},
+      {"name": "away", "do": "break_away", "ends": [{"when": "after", "value": 45, "go": "close_in"}]},
+      {"name": "flee", "do": "run"}
+    ],
+    "always": [{"when": "hull_under", "value": 30, "go": "flee"}]
+  }
+}
+```
+
+A ship begins in the first phase. The first of its phase's `ends` to come true leads to the phase that `go` names, or to
+the next in the list where `go` is left out (from the last, the first). The ends under `always` are looked at before
+those, whatever the phase is. Each of them needs `go`, and counts once when it comes true. A ship changes its phase once
+a frame at most. A behaviour has one to 12 phases, a phase and `always` at most 6 ends, and a pack at most 32 behaviours.
+
+| `do` | What the ship does | Its `values`, with the usual ones |
+|---|---|---|
+| `approach` | flies straight at the player's ship | `speed` 100, `fires` true, `fire_within` 1536 |
+| `circle` | flies round it at a gap | `gap` 2600, `speed` 50, `side` "either" |
+| `dart` | lines up and flies at it | `speed` 75, `takes_turns` true, `fires` true, `fire_within` 1536 |
+| `break_away` | turns away and flies off | `speed` 100, `side` "either" |
+| `keep_formation` | goes with a ship of another kind | `gap` 1400, `fires` true, `fire_within` 1536 |
+| `hold_off` | comes no nearer than a gap | `gap` 1500, `speed` 100, `fires` true, `fire_within` 1536 |
+| `run` | leaves the fight, and its people with it | none, and no ends |
+
+| `when` | It comes true when | `value` |
+|---|---|---|
+| `nearer_than`, `farther_than` | the gap to the player's ship is under or over it | a distance |
+| `after` | that long has gone by since the phase began | frames, 15 to the second |
+| `has_fired` | the ship has fired so many shots in the phase; not in `always` | 1 to 100 |
+| `hull_under` | less than that of its hull is left | percent |
+| `ships_lost` | so many ships of its people are gone | 1 to 16 |
+| `rammed` | it has run into another ship | none |
+| `leader_gone` | nobody is left to go with; for `keep_formation` only | none |
+
+`speed` is in percent of the ship's top speed. Distances go by the pace of the fights, as a ship's other distances do. A
+ship that has such a behaviour gives two values at most: `weapon`, where a phase fires, and `follow`, the kind of ship it
+goes with, where one keeps formation. Names that begin with `built.` are for these alone: a script cannot register one.
+They need a game with the [wide world](fight-world.md).
+
 ## The ship
 
 *Experimental.* `rules/ship.json` describes the player's ship: its `bays` (one to 16, each with a plain `name` and one to 64

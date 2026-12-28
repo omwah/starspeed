@@ -188,6 +188,7 @@ void ship_view::read() {
             behaviours_trouble_ = behaviours.error().message;
         }
     }
+    read_built();
     peoples_ = fleets_listed(*game_)["peoples"];
     for (const auto& people : peoples_) {
         const auto name = people["people"].get<std::string>();
@@ -406,7 +407,8 @@ void ship_view::arrange(ImGuiID space, ImVec2 size) {
     const ImGuiID bottom =
         ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, .26f, nullptr, &middle);
     resource_panel::dock(left, workspace::ship, "ships");
-    for (const char* one : {"ship_model", "ship_compare", "fleets", "fight_feel", "kept_sets"})
+    for (const char* one :
+         {"ship_model", "ship_compare", "fleets", "ship_phases", "fight_feel", "kept_sets"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), middle);
     for (const char* one : {"ship_changes", "try_fight"})
         ImGui::DockBuilderDockWindow(panel(one).c_str(), bottom);
@@ -420,6 +422,7 @@ void ship_view::frame() {
     list_panel();
     model_panel();
     compare_panel();
+    phases_panel();
     fleet_panel();
     feel_->frame(game_ ? &*game_ : nullptr, trouble_);
     // (The last to be drawn the first time is in front.)
@@ -432,6 +435,7 @@ void ship_view::frame() {
                                     : *which == tab::compare ? "ship_compare"
                                     : *which == tab::feel    ? "fight_feel"
                                     : *which == tab::kept    ? "kept_sets"
+                                    : *which == tab::phases  ? "ship_phases"
                                                              : "fleets")
                                   .c_str());
     // (The arrow keys go from ship to ship from the start.)

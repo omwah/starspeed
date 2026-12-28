@@ -15,7 +15,9 @@
 namespace starspeed::studio {
 
 /// `behaviours`: every one, in the order registered, as `{name, version, title, about, needs,
-/// params: [{name, type, title, about, default, min, max, unit, around, choices}]}`.
+/// params: [{name, type, title, about, default, min, max, unit, around, choices}]}`. Those that
+/// the ships' file makes of phases come last, named `built.` and their name there, and have `odd`:
+/// what is odd about the behaviour whichever ship has it, a list of sentences.
 ///
 /// `peoples`: by name, for a people any of whose ships has a behaviour: `ships`, by kind `{name,
 /// version, values, notes}`, the values with those left out; `wrong`, by kind a sentence for each

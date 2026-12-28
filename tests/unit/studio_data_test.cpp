@@ -1734,6 +1734,201 @@ TEST(StudioBehaviours, ANewerVersionIsTakenOnlyWhereItIsAskedFor) {
     EXPECT_EQ(now()["values"]["stand_off"], 900);
 }
 
+// ---- behaviours made of phases
+// ------------------------------------------------------------------------
+
+/// One made for the skiff.
+json jab_for_the_skiff(studio::studio_session& on) {
+    return run(on, "behaviour.new",
+               {{"title", "Jab & run"}, {"people", "sesh"}, {"kind", "skiff"}});
+}
+json built_shown(studio::studio_session& on, const std::string& name = "built.jab_run") {
+    return run(on, "behaviour.show", {{"behaviour", name}});
+}
+
+TEST(StudioBuiltBehaviours, OneIsMadeGivenToAShipAndUndoneByteForByte) {
+    auto on = opened("starspeed_studio_built_new");
+    there_and_back(on, "behaviour.new", {{"title", "Jab"}}, {ships_file});
+    const json made = jab_for_the_skiff(on);
+    EXPECT_TRUE(says(made, "The behaviour \"Jab & run\" (built.jab_run) was made."));
+    EXPECT_TRUE(says(made, "The skiff has it now, in every fight."));
+    EXPECT_FALSE(says(made, "About the skiff")) << "the usual one has nothing odd about it";
+    const json shown = built_shown(on);
+    ASSERT_EQ(shown["phases"].size(), 3u);
+    EXPECT_EQ(shown["phases"][0]["do"], "approach");
+    EXPECT_EQ(shown["ships"], json::array({"sesh/skiff"}));
+    EXPECT_TRUE(shown["notes"].empty());
+    EXPECT_TRUE(has(shown["in_words"][0].get<std::string>(), "When the gap to the player's ship"));
+    // The values the skiff had were the other behaviour's.
+    EXPECT_EQ(run(on, "fleet.show", {{"people", "sesh"}})["ships"]["skiff"]["behaviour"]["name"],
+              "built.jab_run");
+    // Another of the same title has a name of its own.
+    EXPECT_TRUE(says(run(on, "behaviour.new", {{"title", "Jab & run"}, {"copy", "jab_run"}}),
+                     "(built.jab_run_2)"));
+    EXPECT_EQ(built_shown(on, "built.jab_run_2")["phases"], built_shown(on)["phases"]);
+    // The ships' own form takes and leaves it as any other.
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.circle_and_dart"}});
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "built.jab_run"}});
+}
+
+TEST(StudioBuiltBehaviours, ItsPhasesAreChangedAddedMovedAndTakenOut) {
+    auto on = opened("starspeed_studio_built_phases");
+    jab_for_the_skiff(on);
+    run(on, "save");
+    const json it{{"behaviour", "built.jab_run"}};
+    const auto with = [&](json args) {
+        args.update(it);
+        return args;
+    };
+    const auto names = [&] {
+        std::vector<std::string> out;
+        for (const auto& one : built_shown(on)["phases"])
+            out.push_back(one["name"]);
+        return out;
+    };
+    using list = std::vector<std::string>;
+    there_and_back(on, "behaviour.set_phase",
+                   with({{"phase", "close_in"}, {"values", {{"speed", 60}}}}), {ships_file});
+    there_and_back(on, "behaviour.add_phase", with({{"do", "dart"}}), {ships_file});
+    there_and_back(on, "behaviour.move_phase", with({{"phase", 3}, {"to", 1}}), {ships_file});
+    there_and_back(on, "behaviour.remove_phase", with({{"phase", "hold_off"}}), {ships_file});
+    there_and_back(
+        on, "behaviour.set_ends",
+        with({{"ends", json::parse(R"([{"when":"hull_under","value":30,"go":"break_away"}])")}}),
+        {ships_file});
+    there_and_back(on, "behaviour.set", with({{"title", "Peck"}, {"about", "It pecks."}}),
+                   {ships_file});
+
+    run(on, "behaviour.set_phase", with({{"phase", 1}, {"values", {{"speed", 60}}}}));
+    EXPECT_EQ(built_shown(on)["phases"][0]["values"], json({{"speed", 60}}));
+    // The usual value need not be in the file.
+    run(on, "behaviour.set_phase", with({{"phase", 1}, {"values", {{"speed", 100}}}}));
+    EXPECT_FALSE(built_shown(on)["phases"][0].contains("values"));
+
+    EXPECT_TRUE(says(run(on, "behaviour.add_phase", with({{"do", "run"}, {"name", "flee"}})),
+                     "What led from the last phase to the first still does."));
+    EXPECT_EQ(built_shown(on)["phases"][2]["ends"][0]["go"], "close_in");
+    run(on, "behaviour.set_ends",
+        with({{"ends", json::parse(R"([{"when":"hull_under","value":30,"go":"flee"}])")}}));
+    // A name goes with whatever leads to it, and what led to a phase taken out leads on.
+    run(on, "behaviour.set_phase", with({{"phase", "flee"}, {"name", "leave"}}));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "leave");
+    EXPECT_EQ(names(), (list{"close_in", "hold_off", "break_away", "leave"}));
+    run(on, "behaviour.move_phase", with({{"phase", "leave"}, {"to", 2}}));
+    EXPECT_EQ(names(), (list{"close_in", "leave", "hold_off", "break_away"}));
+    EXPECT_TRUE(says(run(on, "behaviour.remove_phase", with({{"phase", "leave"}})),
+                     "What led to leave leads to hold_off now"));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "hold_off");
+    // Another kind has its own values, and its name goes with it.
+    run(on, "behaviour.set_phase", with({{"phase", "hold_off"}, {"do", "circle"}}));
+    EXPECT_EQ(names(), (list{"close_in", "circle", "break_away"}));
+    EXPECT_EQ(built_shown(on)["always"][0]["go"], "circle");
+
+    const auto refuses = [&](const std::string& command, const json& args, const char* words) {
+        const auto before = built_shown(on);
+        EXPECT_TRUE(has(refused(on, command, with(args)), words)) << words;
+        EXPECT_EQ(built_shown(on), before);
+    };
+    refuses("behaviour.set_phase", {{"phase", 1}, {"values", {{"speed", 0}}}},
+            "must be a whole number from 1 to 100, for example 100. Nothing was written.");
+    refuses("behaviour.set_phase", {{"phase", 9}, {"name", "x"}}, "has no phase 9. Its phases are");
+    refuses("behaviour.set_phase", {{"phase", 1}, {"name", "circle"}}, "are named \"circle\"");
+    refuses("behaviour.set_phase", {{"phase", 1}}, "Say what to change of the phase");
+    refuses("behaviour.add_phase", {{"do", "wait"}}, "A phase must do one of: approach, circle");
+    refuses("behaviour.move_phase", {{"phase", 1}, {"to", 4}}, "a whole number from 1 to 3");
+    refuses("behaviour.set_ends",
+            {{"phase", 1}, {"ends", json::parse(R"([{"when":"rammed","go":"x"}])")}},
+            "there is no phase of that name");
+    refuses("behaviour.remove", json::object(), "because ships have it: sesh/skiff");
+    EXPECT_TRUE(has(refused(on, "behaviour.set_phase",
+                            {{"behaviour", "ebb.escort"}, {"phase", 1}, {"name", "x"}}),
+                    "is written in a script"));
+
+    run(on, "fleet.set_behaviour",
+        {{"people", "sesh"}, {"kind", "skiff"}, {"behaviour", "ebb.circle_and_dart"}});
+    run(on, "save");
+    there_and_back(on, "behaviour.remove", it, {ships_file});
+    run(on, "behaviour.remove", it);
+    run(on, "save");
+    EXPECT_FALSE(json::parse(slurp(on.pack.dir() / ships_file)).contains("behaviours"));
+}
+
+TEST(StudioBuiltBehaviours, WhatNeverFiresOrNeverEndsIsWarnedOfOnce) {
+    auto on = opened("starspeed_studio_built_odd");
+    jab_for_the_skiff(on);
+    const auto phase = [&](const char* name, const json& values) {
+        return run(on, "behaviour.set_phase",
+                   {{"behaviour", "built.jab_run"}, {"phase", name}, {"values", values}});
+    };
+    const auto ends = [&](const char* name, const char* text) {
+        return run(on, "behaviour.set_ends",
+                   {{"behaviour", "built.jab_run"}, {"phase", name}, {"ends", json::parse(text)}});
+    };
+    EXPECT_TRUE(
+        says(ends("hold_off", "[]"), "About the skiff: Nothing ends the phase \"hold off\""));
+    EXPECT_TRUE(says(ends("hold_off", R"([{"when": "nearer_than", "value": 300}])"),
+                     "that comes true only if the player's ship comes to it."));
+    ends("hold_off", R"([{"when": "after", "value": 120}])");
+    phase("close_in", {{"fires", false}});
+    EXPECT_TRUE(
+        says(phase("hold_off", {{"fires", false}}),
+             "The ship never fires, because no phase has it fire. The fight may never end."));
+    EXPECT_FALSE(says(phase("break_away", {{"speed", 90}}), "never fires")) << "it was said";
+    phase("hold_off", {{"fires", true}});
+    EXPECT_TRUE(says(phase("hold_off", {{"gap", 9000}}), "so it never fires there."));
+    phase("hold_off", {{"gap", nullptr}});
+    EXPECT_TRUE(
+        says(ends("close_in", R"([{"when": "nearer_than", "value": 1500, "go": "break_away"}])"),
+             "Nothing leads to the phase \"hold off\", so the ship never does it."));
+    EXPECT_FALSE(built_shown(on)["notes"].empty());
+}
+
+TEST(StudioBuiltBehaviours, AShipKeepsOnlyTheValuesItsPhasesStillTake) {
+    auto on = opened("starspeed_studio_built_follow");
+    run(on, "behaviour.new",
+        {{"title", "Beside"},
+         {"people", "orrow"},
+         {"kind", "spark"},
+         {"phases",
+          json::parse(
+              R"([{"name":"beside","do":"keep_formation"},{"name":"alone","do":"hold_off"}])")}});
+    const auto spark = [&] {
+        return run(on, "fleet.show", {{"people", "orrow"}})["ships"]["spark"]["behaviour"];
+    };
+    EXPECT_EQ(spark()["values"]["follow"], "hammer");
+    run(on, "behaviour.remove_phase", {{"behaviour", "built.beside"}, {"phase", "beside"}});
+    EXPECT_FALSE(spark()["values"].contains("follow"));
+    // A people with one kind of ship has nobody to go with.
+    EXPECT_TRUE(
+        has(refused(on, "behaviour.new",
+                    {{"title", "Beside"},
+                     {"people", "sesh"},
+                     {"kind", "skiff"},
+                     {"phases", json::parse(R"([{"name":"beside","do":"keep_formation"}])")}}),
+            "Nothing was written."));
+    // A ship without engines can have only one that holds off.
+    run(on, "behaviour.new", {{"title", "Watch"}, {"people", "vellid"}, {"kind", "kite"}});
+    EXPECT_EQ(built_shown(on, "built.watch")["phases"].size(), 1u);
+    EXPECT_TRUE(has(refused(on, "behaviour.add_phase", {{"behaviour", "watch"}, {"do", "circle"}}),
+                    "needs engines"));
+}
+
+TEST(StudioBuiltBehaviours, WhatThereIsIsToldAndEachOfItCanBeAdded) {
+    auto on = opened("starspeed_studio_built_told");
+    const json all = run(on, "behaviour.phases");
+    EXPECT_EQ(all["phases"].size(), 7u);
+    EXPECT_EQ(all["ends"].size(), 8u);
+    run(on, "behaviour.new", {{"title", "All"}});
+    for (const auto& one : all["phases"])
+        run(on, "behaviour.add_phase", {{"behaviour", "all"}, {"do", one["do"]}});
+    EXPECT_EQ(built_shown(on, "built.all")["phases"].size(), 10u);
+    // Where nothing flies by behaviours there is nothing to give one to.
+    auto small = opened("starspeed_studio_built_small", small_flight);
+    run(small, "behaviour.new", {{"title", "Jab"}, {"people", "raiders"}, {"kind", "raider"}});
+}
+
 TEST(StudioBehaviours, AShipAScriptFliesItselfIsToldAndLeftAlone) {
     auto on = opened("starspeed_studio_behaviours_scripted", small_flight);
     const auto path = on.pack.dir() / ships_file;
@@ -2373,11 +2568,15 @@ TEST(StudioParts, APartIsPutOnTheTradePageAndTheToolThatWritesThePageKeepsIt) {
 
 TEST(StudioParts, APartWithOtherLettersInItsNameIsWrittenAsTheToolWritesIt) {
     auto on = opened("starspeed_studio_parts_letters");
-    const json added = run(
-        on, "part.add", {{"name", "\xC5\x92il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
+    const json added =
+        run(on, "part.add",
+            {{"name", "\xC5\x92il"}, {"like", "range_eye"}, {"words", "Eye: sees far."}});
     EXPECT_TRUE(says(added, "The game's fonts have English letters only"));
     EXPECT_TRUE(says(added, "had better start with it"));
-    const json renamed = run(on, "part.rename", {{"part", "range_eye"}, {"name", "R\xC3\xA9" "al eye"}});
+    const json renamed = run(on, "part.rename",
+                             {{"part", "range_eye"},
+                              {"name", "R\xC3\xA9"
+                                       "al eye"}});
     run(on, "save");
     expect_true_ledgers(on.pack, {"words/screens.json"});
 #ifndef _WIN32

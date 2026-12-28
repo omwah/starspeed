@@ -473,6 +473,7 @@ function starspeed.system(name) end
 ---@return table<string, starspeed.fleet_ship> ships
 ---@return starspeed.fleet_start[][] fleets
 ---@return boolean paced
+---@return table? built the behaviours the file makes of phases, for `starspeed.behaviours`; nil where it has none
 function starspeed.fleet_ships(people) end
 
 ---Adds a behaviour that `rules/fleet_ships.json` can give a kind of ship (require("starspeed.behaviours") first).

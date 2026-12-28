@@ -67,6 +67,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `part.list`, `part.show`, `part.set` and the others | what the [parts of the player's ship](#the-parts-of-the-ship) do |
 | `fleet.list`, `fleet.show`, `fleet.set`, `fleet.set_ships` | the [ships of other peoples and their fleets](#other-ships-and-their-fleets) |
 | `behaviour.list`, `behaviour.show`, `fleet.set_behaviour` | [how those ships behave](#how-a-ship-behaves) in a fight |
+| `behaviour.phases`, `behaviour.new`, `behaviour.set`, `behaviour.remove`, `behaviour.add_phase`, `behaviour.set_phase`, `behaviour.set_ends`, `behaviour.move_phase`, `behaviour.remove_phase` | [behaviours made of phases](#a-behaviour-of-your-own), with no script |
 | `ship.compare`, `ship.try` | all ships [side by side, and a fight](#comparing-ships-and-trying-a-fight) tried in the game |
 | `fight.show`, `fight.set`, `fight.keep`, `fight.kept`, `fight.compare`, `fight.use`, `fight.forget` | [how fights feel](#how-fights-feel): all their numbers in groups, and sets of them to go back to |
 | `lighting.show`, `light.list`, `shine.list` and the others | [lighting](#lighting): its strengths, the models' lights and their shine |
@@ -508,13 +509,38 @@ starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff values='{"ci
 starspeed-studio my-pack fleet.set_behaviour people=sesh kind=skiff behaviour=ebb.charge_and_pass
 ```
 
-A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also says
-what does not go together, for example a ship that breaks off further out than it circles, one that never fires, or one
-that makes a fight that may never end. A behaviour that needs what
-the ship has not got (engines, a weapon, another ship to follow) is refused, and so is a change of the ship that takes away
-what its behaviour needs. Encounters fly their ships by the same behaviours. The studio chooses among the behaviours there
-are; a new one is written in Lua. A file in `scripts/behaviours/` that cannot be read is named in the answers, and does not
-stop a change of the ships' numbers.
+A distance is written as the ships' own numbers are, and the answer says what it is at the pace of the fights. It also
+says what does not go together, for example a ship that breaks off further out than it circles, one that never fires, or
+one that makes a fight that may never end. A behaviour that needs what the ship has not got (engines, a weapon, another
+ship to follow) is refused, and so is a change of the ship that takes away what its behaviour needs. Encounters fly
+their ships by the same behaviours. The studio chooses among the behaviours there are, those [made of
+phases](#a-behaviour-of-your-own) among them; any other new one is written in Lua. A file in `scripts/behaviours/` that
+cannot be read is named in the answers, and does not stop a change of the ships' numbers.
+
+### A behaviour of your own
+
+A behaviour can be put together from phases, with no script: approach, circle, dart in, break away, keep formation, hold off
+and run. Each has values and what ends it, and [the pack keeps them as data](packs.md#a-behaviour-made-of-phases).
+
+| Command | What it does |
+|---|---|
+| `behaviour.phases` | what there is: each kind of phase with its values, and each thing that can end one |
+| `behaviour.new title=T` | makes one, with the usual phases to begin with. `people` and `kind` give it to a ship, `copy` begins from another, and `phases` and `always` say it all at once |
+| `behaviour.add_phase behaviour=B do=D` | adds a phase, at the end or `at` a place, with `values` and `ends`. After a `run` added at the end, what led round to the first phase still does |
+| `behaviour.set_phase behaviour=B phase=P values={...}` | changes values of a phase; null puts one back to the usual. `do` has it do another thing, and `name` renames it |
+| `behaviour.set_ends behaviour=B phase=P ends=[...]` | says what ends a phase; without `phase`, what is looked at whatever the phase is |
+| `behaviour.move_phase`, `behaviour.remove_phase` | moves a phase to the place `to`, or takes it out. What led to it then leads to the phase after it |
+| `behaviour.set`, `behaviour.remove` | changes the title and the words about it, or removes one that no ship has |
+
+```sh
+starspeed-studio my-pack behaviour.new title="Jab and break away" people=sesh kind=skiff
+starspeed-studio my-pack behaviour.set_phase behaviour=built.jab_and_break_away phase=hold_off values='{"gap": 1200}'
+starspeed-studio my-pack behaviour.set_ends behaviour=built.jab_and_break_away phase=close_in ends='[{"when": "nearer_than", "value": 1300}]'
+```
+
+`behaviour.show` tells such a behaviour in sentences too. The answers warn of a ship that never fires, a phase that nothing
+ends or that nothing leads to, and an end that cannot come true. A change that a ship with the behaviour could not fly by is
+refused, and nothing is written.
 
 ## Comparing ships and trying a fight
 
@@ -1199,6 +1225,9 @@ keys. Every change is one step of the undo, and **What changed**, below, tells w
   to find a value by its name or its meaning.
 - **Kept sets** keeps those numbers under a name. Choose a set to see where it differs from the pack or from another set,
   to try a fight with it, or to give the pack its values.
+- **Behaviours**, a tab in the middle, builds [a behaviour of your own](#a-behaviour-of-your-own). The row at the top shows the
+  phases and what leads to what; a click on one goes to its card. Each card has what the ship does, its values and what ends
+  it. Warnings are above the row, and the whole behaviour is told in words at the foot.
 - **Try a fight**, below, starts the game in a practice fight or an encounter, as **Play in the game** does here. It plays
   [a temporary copy](#comparing-ships-and-trying-a-fight), so changes need not be saved first.
 - A change after which saved games would no longer load is asked about before it is made.

@@ -36,11 +36,11 @@ namespace {
 
 using starspeed::script::lua_mod;
 
-constexpr int most_actions = 32;  ///< a mod's
-constexpr int most_ship_rules = 64;  ///< a mod's
-constexpr int most_handlers = 16; ///< a mod's, for one event or one rule
-constexpr int most_pages = 32;    ///< a mod's
-constexpr int most_lines = 8;     ///< a mod's, in the menus
+constexpr int most_actions = 32;    ///< a mod's
+constexpr int most_ship_rules = 64; ///< a mod's
+constexpr int most_handlers = 16;   ///< a mod's, for one event or one rule
+constexpr int most_pages = 32;      ///< a mod's
+constexpr int most_lines = 8;       ///< a mod's, in the menus
 constexpr const char* species_wanted =
     "A species is given by its number in the game, a whole number from 0 to 2147483647, for "
     "example 5.";
@@ -152,8 +152,8 @@ struct lua_named_events {
     std::deque<pending> queue;
     int queued_this_tick = 0;
     std::size_t copied_this_tick = 0; ///< (as `copy_budget` measures it)
-    bool dropped_told = false; ///< the log has said, this tick, that events were dropped
-    bool too_much_told = false; ///< the log has said, this tick, that copies were dropped
+    bool dropped_told = false;        ///< the log has said, this tick, that events were dropped
+    bool too_much_told = false;       ///< the log has said, this tick, that copies were dropped
     bool delivering = false;
     int in_fight = 0; ///< how deep the handlers of what is told while a fight is on are
     std::set<std::string, std::less<>>
@@ -657,9 +657,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             }
         }
         std::string why = "No call can be offered here.";
-        const bool offered = sources_.offer_call &&
-                             sources_.offer_call(static_cast<int>(species), story, system, ring,
-                                                 again, why);
+        const bool offered =
+            sources_.offer_call &&
+            sources_.offer_call(static_cast<int>(species), story, system, ring, again, why);
         lua_pushboolean(l, offered);
         if (offered)
             return 1;
@@ -746,8 +746,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     const auto any_name = [writes_any, name_of, unsettled](lua_State* l, const char* call) {
         unsettled(call);
         if (!writes_any)
-            luaL_error(l, "ss.%s is for the game's own script: a mod writes its own variables "
-                          "with ss.vars.set and ss.vars.add",
+            luaL_error(l,
+                       "ss.%s is for the game's own script: a mod writes its own variables "
+                       "with ss.vars.set and ss.vars.add",
                        call);
         const std::string_view name = name_of(l);
         if (name.empty() || name.size() > 200)
@@ -971,6 +972,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     });
     // The ships the pack gives a people (`rules/fleet_ships.json`): the ships, the fleets and
     // whether the numbers are for the pace of the fights, as new tables with every value in them.
+    // Then what the file makes of phases, which starspeed.behaviours takes.
     mod.define("fleet_ships", [data = sources_.data, unsettled](lua_State* l) {
         unsettled("fleet_ships");
         if (lua_type(l, 1) != LUA_TSTRING)
@@ -1011,10 +1013,13 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 push_json(l, ships);
                 push_json(l, fleets);
                 lua_pushboolean(l, people->second.paced);
+                // (For the program's own library: nil where the file makes none of phases.)
+                push_json(l, built_behaviours_told(data->fleet_ships.behaviours,
+                                                   data->fight_numbers.damage_per_hull));
             }
         }
         // (Raised out here, where nothing is left to take down.)
-        return found ? 3 : lua_error(l);
+        return found ? 4 : lua_error(l);
     });
     mod.define("action", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;

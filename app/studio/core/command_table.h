@@ -83,6 +83,9 @@ void add_fleet_commands(std::vector<command>& all);
 /// Adds the commands that tell of behaviours (behaviour_commands.cpp).
 void add_behaviour_commands(std::vector<command>& all);
 
+/// Adds the commands that make behaviours of phases (built_commands.cpp).
+void add_built_commands(std::vector<command>& all);
+
 /// Adds the commands that compare the ships and try a fight (ship_tool_commands.cpp).
 void add_ship_tool_commands(std::vector<command>& all);
 

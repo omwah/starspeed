@@ -3476,6 +3476,71 @@ TEST(StudioShipsWindow, TheDistancesOfABehaviourAreDrawnRoundThePlayersShip) {
     EXPECT_TRUE(rings().empty());
 }
 
+TEST(StudioShipsWindow, ABehaviourIsBuiltOfPhasesWithThePointer) {
+    auto on = laid_out("studio_ships_phases");
+    panels_alone window(on, 1600, 1800);
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    const auto press_at = [&](const std::string& place) {
+        const auto at = shown.field_place(place);
+        ASSERT_TRUE(at) << place;
+        window.rest();
+        window.click(at->x, at->y);
+        settle(window);
+    };
+    const auto built = [&] {
+        const json all = answer(on, "behaviour.show", {{"behaviour", "built." + shown.built()}});
+        return all["phases"];
+    };
+    press_at("behaviour.phases"); // the button in the ship's own form
+    press_at("phase.new_for");
+    EXPECT_EQ(shown.built(), "behaviour_of_the_skiff");
+    EXPECT_EQ(value_of(on, "sesh", "skiff", "behaviour")["name"], "built.behaviour_of_the_skiff");
+    ASSERT_EQ(built().size(), 3u);
+    // A value dragged is one change.
+    const auto speed = shown.field_place("phase.close_in.speed");
+    ASSERT_TRUE(speed);
+    window.rest();
+    window.drag(*speed, ImVec2(speed->x - 40, speed->y));
+    settle(window);
+    EXPECT_LT(built()[0]["values"]["speed"], 100);
+    window.panels->undo();
+    settle(window);
+    EXPECT_FALSE(built()[0].contains("values"));
+    // So is the number of an end.
+    const auto number = shown.field_place("phase.hold_off.end.1.value");
+    ASSERT_TRUE(number);
+    const json was = built()[1]["ends"][0]["value"];
+    window.rest();
+    window.drag(*number, ImVec2(number->x + 40, number->y));
+    settle(window);
+    EXPECT_GT(built()[1]["ends"][0]["value"], was);
+    press_at("phase.hold_off.add_end");
+    EXPECT_EQ(built()[1]["ends"].size(), 2u);
+    press_at("phase.hold_off.end.2.drop");
+    EXPECT_EQ(built()[1]["ends"].size(), 1u);
+    press_at("phase.close_in.phases.later");
+    EXPECT_EQ(built()[0]["name"], "hold_off");
+    press_at("phase.close_in.phases.take_out");
+    EXPECT_EQ(built().size(), 2u);
+    EXPECT_TRUE(shown.change_built("behaviour.add_phase", {{"do", "run"}}));
+    settle(window);
+    EXPECT_TRUE(shown.field_place("phase.run.do"));
+    // What a command refuses changes nothing.
+    EXPECT_FALSE(
+        shown.change_built("behaviour.set_phase", {{"phase", "run"}, {"name", "hold_off"}}));
+    // The gaps of its phases are drawn round the player's ship.
+    shown.show(ship_tab::fleets);
+    settle(window);
+    EXPECT_TRUE(std::ranges::any_of(shown.layout().rings(), [](const auto& one) {
+        return one.label.starts_with("Hold off: Holds off at");
+    }));
+    while (shown.built() != "")
+        window.panels->undo(), settle(window);
+    EXPECT_EQ(value_of(on, "sesh", "skiff", "behaviour")["name"], "ebb.circle_and_dart");
+}
+
 TEST(StudioShipsWindow, WhatIsBeingTypedNeverLandsOnAnotherShip) {
     for (const std::string way : {"click", "open", "undo"}) {
         SCOPED_TRACE(way);
@@ -4054,6 +4119,48 @@ TEST(StudioFeelWindow, IsPicturedForApproval) {
     narrow.paint();
     at_the_feel(narrow, "");
     narrow.save(out / "6_a_small_window.png");
+}
+
+/// Pictures of a behaviour being built, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioShipsWindow, PhasesArePicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const fs::path out = into;
+    auto on = laid_out("studio_phases_stills");
+    panels_alone window(on, 1600, 1300);
+    window.paint();
+    window.panels->open_ships("sesh/skiff");
+    auto& shown = *window.panels->ships();
+    shown.show(ship_tab::phases);
+    settle(window);
+    window.save(out / "1_before_there_is_one.png");
+    shown.build_one(true);
+    settle(window);
+    window.save(out / "2_one_to_begin_with.png");
+    shown.change_built("behaviour.set", {{"title", "Jab and break away"}});
+    shown.change_built("behaviour.add_phase", {{"do", "dart"}, {"at", 3}});
+    shown.change_built("behaviour.add_phase", {{"do", "run"}});
+    shown.change_built(
+        "behaviour.set_ends",
+        {{"ends", json::array({{{"when", "hull_under"}, {"value", 30}, {"go", "run"}}})}});
+    settle(window);
+    window.save(out / "3_five_phases.png");
+    shown.change_built("behaviour.set_phase", {{"phase", "hold_off"}, {"values", {{"gap", 9000}}}});
+    shown.change_built("behaviour.set_ends", {{"phase", "dart"}, {"ends", json::array()}});
+    settle(window);
+    window.save(out / "4_warnings.png");
+    window.panels->undo();
+    window.panels->undo();
+    shown.show(ship_tab::fleets);
+    settle(window);
+    shown.layout().set_mode(studio::layout_view::mode::both);
+    settle(window);
+    window.save(out / "5_its_distances_round_your_ship.png");
+    shown.open("orrow/spark");
+    shown.show(ship_tab::phases);
+    settle(window);
+    window.save(out / "6_another_ship_can_be_given_it.png");
 }
 
 /// Pictures of the Ships workspace, saved where STARSPEED_STUDIO_STILLS names a folder.

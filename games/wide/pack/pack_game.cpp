@@ -191,7 +191,8 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     data.program.conversations.clear();
     data.program.save_layout = 0;
     data.program.own_rules = manifest.own_rules;
-    // (A pack on the common module meets fleets on its journeys by the engine's flow unless its game.json says not.)
+    // (A pack on the common module meets fleets on its journeys by the engine's flow unless its
+    // game.json says not.)
     data.rules.journey_meetings = manifest.runs_on == common_module_id;
     // (And names the views of a ship with windows or a turret unless its game.json says not.)
     data.rules.view_label = manifest.runs_on == common_module_id;
@@ -610,6 +611,14 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                     !added)
                     return added;
             }
+    if (!data.fleet_ships.behaviours.empty() &&
+        data.fight_world.world != combat::fight_world::kind::wide)
+        return core::fail(core::errc::invalid,
+                          std::string(common::fleet_ships_file) +
+                              ": \"behaviours\" are flown in the wide world only, and this game's "
+                              "fights are not. Give \"world\": \"wide\" in " +
+                              std::string(common::fight_world_file) +
+                              ", or take \"behaviours\" out");
     // (The wide world's Lua proxies see 64 objects at most; the shape's own limit is that, and a
     // wide pack holds to it whatever the limit becomes.)
     if (data.fight_world.world == combat::fight_world::kind::wide && data.fight_shape.objects > 64)
@@ -877,8 +886,8 @@ void leave_out_old_scene_mods(ext::player_mods& mods) {
                 std::ifstream in(file, std::ios::binary);
                 const std::string text((std::istreambuf_iterator<char>(in)),
                                        std::istreambuf_iterator<char>());
-                lines.push_back(old_scene_words((fs::path("scenes") / file.filename()).generic_string(),
-                                                scene_picture(text)));
+                lines.push_back(old_scene_words(
+                    (fs::path("scenes") / file.filename()).generic_string(), scene_picture(text)));
             }
         }
         if (lines.empty()) {

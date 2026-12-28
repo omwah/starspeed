@@ -77,6 +77,7 @@ local function could(people, ships, kind, def)
   return nil, first, lack
 end
 
+B.build(ss.built())
 local out = {}
 for people, ships in pairs(ss.asked()) do
   local fitted, wrong = B.fit_each(people, ships)
@@ -106,7 +107,7 @@ constexpr std::string_view listener = R"lua(
 local all, ss = {}, starspeed
 function ss.tell_behaviour(def)
   local one = { name = def.name, version = def.version, title = def.title, about = def.about, needs = def.needs or {},
-    params = {} }
+    params = {}, odd = def.odd }
   for k, p in ipairs(def.params or {}) do
     one.params[k] = { name = p.name, type = p.type, title = p.title, about = p.about, default = p.default, min = p.min,
       max = p.max, unit = p.unit, around = p.around, choices = p.choices }
@@ -146,7 +147,7 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
         }
         return found;
     }();
-    if (files.empty() && asked.empty())
+    if (files.empty() && asked.empty() && ships.behaviours.empty())
         return out;
 
     starspeed::script::runtime_services services;
@@ -168,6 +169,12 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
     auto& mod = runtime.open("studio");
     mod.define("asked", [&asked](lua_State* l) {
         games::script::push_json(l, asked);
+        return 1;
+    });
+    mod.define("built", [&](lua_State* l) {
+        games::script::push_json(
+            l, games::script::built_behaviours_told(ships.behaviours,
+                                                    game.data().fight_numbers.damage_per_hull));
         return 1;
     });
     // (The player's ship by the numbers a people's are written in: at a pace of 100, where they
@@ -235,6 +242,8 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
     for (auto& one : out["behaviours"]) {
         made(one, "needs", json::array());
         made(one, "params", json::array());
+        if (one["name"].get_ref<const std::string&>().starts_with(games::combat::built_prefix))
+            made(one, "odd", json::array());
     }
     for (auto& [name, people] : out["peoples"].items()) {
         made(people, "ships", json::object());
