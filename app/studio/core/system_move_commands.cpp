@@ -41,22 +41,6 @@ core::result<void> put_at(data_edit& edit, const system_place& place, const held
     return {};
 }
 
-/// What a move says besides the values: the journeys, and two systems at one place.
-void tell_moves(data_edit& to, const held_game& before, const held_game& after,
-                const std::vector<system_place>& moved) {
-    for (const auto& line : journeys_changed(before, after))
-        to.say(line);
-    for (const auto& line : costs_changed(before, after))
-        to.say(line);
-    for (const auto& one : moved)
-        for (const auto& other : systems_of(after))
-            if (other.cluster == one.cluster && other.index != one.index &&
-                !other.in(after).retired &&
-                position_of(other.in(after)) == position_of(one.in(after)))
-                to.say(one.in(after).name + " and " + other.in(after).name +
-                       " are at the same place now, so one hides the other on the map.");
-}
-
 result move(studio_session& on, const std::string& command, const json& args) {
     const std::string example = "for example system.move systems='[\"Harbour\", \"Margin\"]' "
                                 "by='[10, 0, -5]'";
@@ -145,7 +129,7 @@ result distances(studio_session& on, const std::string&, const json& args) {
         }
     json says = json::array();
     says.push_back("The distance is in units of the chart. The fuel is what the ship of a new "
-                   "game burns.");
+                   "game burns. A ship with a damaged drive can burn more.");
     if (const auto tank = sums.tank()) {
         out["tank"] = *tank;
         says.push_back("A full tank holds " + std::to_string(*tank) +

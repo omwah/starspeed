@@ -11,6 +11,7 @@
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/system_journeys.h"
 #include "studio/core/value_units.h"
 
 #include <algorithm>
@@ -253,6 +254,7 @@ result set_ship(studio_session& on, const std::string& command, const json& args
     }
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         say_results(to, *game, after);
+        tell_tank(to, *game, after);
         if (args["values"].contains("bolt_speed"))
             to.say("bolt_speed is also the speed of every other shot that has no speed of its "
                    "own, those of a launched fighter among them.");

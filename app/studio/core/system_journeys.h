@@ -2,7 +2,9 @@
 // What the journeys between a game's star systems come to: how far, how many legs, the fuel a new
 // game's ship burns and the days that go by; and what a change does to them.
 
+#include "studio/core/data_edit.h"
 #include "studio/core/held_game.h"
+#include "studio/core/system_file.h"
 
 #include <array>
 #include <functional>
@@ -59,5 +61,12 @@ std::optional<std::array<int, 3>> moved_to_distance(const std::array<int, 3>& at
 /// one for each journey that a full tank no longer pays or pays again. (`journeys_changed` of
 /// system_file.h tells the legs.)
 std::vector<std::string> costs_changed(const held_game& before, const held_game& after);
+
+/// Says in the answer what the move of the systems `moved` changes besides their places: the
+/// journeys, and two systems at one place.
+void tell_moves(data_edit& to, const held_game& before, const held_game& after,
+                const std::vector<system_place>& moved);
+/// Says which journeys a full tank no longer pays, where the change has made the tank smaller.
+void tell_tank(data_edit& to, const held_game& before, const held_game& after);
 
 } // namespace starspeed::studio

@@ -268,6 +268,34 @@ TEST(StudioStarMap, AMoveTellsTheLegsAndTheFuelAndAPreviewChangesNothing) {
               (json{90, 120, 20}));
 }
 
+TEST(StudioStarMap, APlaceSetAsAValueTellsWhatAMoveTells) {
+    auto on = opened("value");
+    const json by_value =
+        run(on, "data.set",
+            {{"file", cluster_file}, {"at", "systems/0/position"}, {"value", {90, 120, 20}}});
+    EXPECT_TRUE(says(by_value, "Haven to Ashgate: 4 legs, now 3."));
+    EXPECT_TRUE(says(by_value, "The fuel of these journeys changes: Haven to Gaunt "));
+    const json one = run(on, "data.set",
+                         {{"file", cluster_file}, {"at", "systems/0/position/0"}, {"value", 60}});
+    EXPECT_TRUE(says(one, "Haven to Ashgate: 3 legs, now 4."));
+}
+
+TEST(StudioStarMap, ATankTooSmallForAJourneyIsWarnedOf) {
+    auto on = opened("tank", "games/long_ebb");
+    const json small = run(on, "ship.set", {{"values", {{"tank", 30}}}});
+    EXPECT_TRUE(says(small, "A full tank holds 30 now. Every journey between two star systems "
+                            "takes more, 40 at the least"));
+    EXPECT_TRUE(says(small, "A player can fly nowhere then."));
+    EXPECT_TRUE(says(small, "in games already begun too"));
+    run(on, "undo");
+    const json value =
+        run(on, "data.set", {{"file", "rules/numbers.json"}, {"at", "tank"}, {"value", 30}});
+    EXPECT_TRUE(says(value, "A player can fly nowhere then."));
+    run(on, "undo");
+    EXPECT_FALSE(says(run(on, "ship.set", {{"values", {{"tank", 400}}}}), "A full tank holds"));
+    EXPECT_TRUE(says(run(on, "system.distances"), "A ship with a damaged drive can burn more."));
+}
+
 TEST(StudioStarMap, AMoveAmongVeryManySystemsWithShortLegsIsQuick) {
     auto on = opened("many");
     auto cluster = json::parse(slurp(on.pack.dir() / cluster_file));

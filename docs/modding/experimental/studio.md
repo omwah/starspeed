@@ -270,7 +270,8 @@ starspeed-studio my-pack system.set_deposits system=Harbour deposits='["ice", "i
 
 The answer to a change tells the journeys whose legs, fuel and days it changes, those that a full tank no longer pays,
 and a number the words still have. With `preview=true` it tells this and changes nothing. The fuel is what the ship of a
-new game burns, by the game's own rules. The days are known where the pack has a `numbers.lua` with a line such as
+new game burns, by the game's own rules; one with a damaged drive can burn more. A `data.set` of a system's position
+tells the same. The days are known where the pack has a `numbers.lua` with a line such as
 `days_a_leg = 2`; elsewhere they are `null`. What a new game
 copies from a system (its place, kind, holder, deposits and fields) reaches new games only; a game already begun keeps
 the system as it was: it has no system added since, and keeps one removed since, with its look.
@@ -392,6 +393,9 @@ its thrust, the damage of its gun, and whether it still flies by thrust. A value
 has it, with `there` false. `comes_to` gives speeds at the [pace of the fights](fight-world.md#the-pace-of-a-fight).
 `player_top_speed` of `rules/fight.json` cannot be changed here, because it does not set how fast the ship flies:
 `player_speed_percent` and the ship's power do.
+
+A tank made so small that it no longer pays for a journey between two star systems is warned of, with the systems a
+player can then not leave.
 
 A change of `ship.fit` reaches new games only, as does `starting_pods`. The others reach games already begun too.
 

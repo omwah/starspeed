@@ -6,6 +6,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/sounds.h"
+#include "studio/core/system_journeys.h"
 
 #include <algorithm>
 #include <optional>
@@ -219,7 +220,18 @@ result set(studio_session& on, const std::string& command, const json& args) {
         taken_out ? edit.remove(file, field->at, true) : edit.set(file, field->at, value);
     if (!ok)
         return std::unexpected(ok.error());
-    return edit.finish(command, args, *game);
+    const auto parts = place_parts(field->at);
+    const bool moves = file.starts_with("clusters/") && parts.size() > 2 && parts[0] == "systems" &&
+                       parts[2] == "position";
+    return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
+        std::vector<system_place> moved;
+        for (const auto& one : systems_of(after))
+            if (moves && one.file == file && std::to_string(one.index) == parts[1])
+                moved.push_back(one);
+        if (moves)
+            tell_moves(to, *game, after, moved);
+        tell_tank(to, *game, after);
+    });
 }
 
 } // namespace

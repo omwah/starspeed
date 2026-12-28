@@ -169,4 +169,71 @@ std::vector<std::string> costs_changed(const held_game& before, const held_game&
     return out;
 }
 
+void tell_moves(data_edit& to, const held_game& before, const held_game& after,
+                const std::vector<system_place>& moved) {
+    for (const auto& line : journeys_changed(before, after))
+        to.say(line);
+    for (const auto& line : costs_changed(before, after))
+        to.say(line);
+    for (const auto& one : moved)
+        for (const auto& other : systems_of(after))
+            if (other.cluster == one.cluster && other.index != one.index &&
+                !other.in(after).retired &&
+                position_of(other.in(after)) == position_of(one.in(after)))
+                to.say(one.in(after).name + " and " + other.in(after).name +
+                       " are at the same place now, so one hides the other on the map.");
+}
+
+void tell_tank(data_edit& to, const held_game& before, const held_game& after) {
+    const journey_sums old(before), now(after);
+    const auto tank = now.tank(), tank_was = old.tank();
+    if (!tank || (tank_was && *tank_was <= *tank))
+        return;
+    // (The systems a ship could leave, and those it still can.)
+    std::map<std::pair<int, std::size_t>, std::pair<bool, bool>> leaves;
+    int journeys = 0, refused = 0, anew = 0, least = 0;
+    const auto places = systems_of(after);
+    for (std::size_t i = 0; i < places.size(); ++i)
+        for (std::size_t j = i + 1; j < places.size(); ++j) {
+            const auto &a = places[i], &b = places[j];
+            if (a.cluster != b.cluster || a.in(after).retired || b.in(after).retired)
+                continue;
+            const int fuel =
+                now.between(a.cluster, position_of(a.in(after)), position_of(b.in(after))).fuel;
+            const bool could = !tank_was || fuel <= *tank_was, can = fuel <= *tank;
+            ++journeys;
+            refused += can ? 0 : 1;
+            anew += could && !can ? 1 : 0;
+            if (!can && (least == 0 || fuel < least))
+                least = fuel;
+            for (const auto* one : {&a, &b}) {
+                auto& way = leaves[{one->cluster, one->index}];
+                way.first = way.first || could;
+                way.second = way.second || can;
+            }
+        }
+    if (anew == 0)
+        return;
+    std::vector<std::string> stuck;
+    for (const auto& one : places)
+        if (const auto way = leaves.find({one.cluster, one.index});
+            way != leaves.end() && way->second.first && !way->second.second)
+            stuck.push_back(one.in(after).name);
+    std::string words =
+        "A full tank holds " + std::to_string(*tank) + " now. " +
+        (refused == journeys ? "Every journey between two star systems takes"
+                             : std::to_string(refused) + " of the " + std::to_string(journeys) +
+                                   (refused == 1 ? " journeys between two star systems takes"
+                                                 : " journeys between two star systems take")) +
+        " more, " + std::to_string(least) +
+        " at the least, and the game refuses a journey that takes more than the tank holds.";
+    if (refused == journeys)
+        words += " A player can fly nowhere then.";
+    else if (!stuck.empty())
+        words += " A player cannot leave " + listed(stuck) + " then.";
+    to.say("Take care: " + words +
+           " That is so in games already begun too. A ship with a damaged drive can burn more "
+           "still, so give the tank room to spare.");
+}
+
 } // namespace starspeed::studio
