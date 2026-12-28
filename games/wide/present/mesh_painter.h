@@ -50,6 +50,9 @@ struct mesh_model {
         int pattern = -1, mark = -1;
         render::pattern_lay lay = render::pattern_lay::faces;
         float strength = 0;
+        /// Of a pane of glass (`panes`): how much of what is behind it its colour covers, looked
+        /// at straight on (0 to 1).
+        float glass = 0;
         /// Where its glows are drawn one to a lamp, its lamps (empty: a glow to each triangle).
         std::vector<mesh_lamp> lamps;
     };
@@ -60,6 +63,10 @@ struct mesh_model {
         float radius = 0;
     };
     std::vector<part> parts;
+    /// Its parts of glass (`glaze`): see-through, tinted in their colour (see `add_panes`). They
+    /// are no part of the rest: they are no surface that hides or shadows anything, wear nothing,
+    /// and are left out where glass is not shown.
+    std::vector<part> panes;
     /// Set by `make_mesh_model` (and `bound_mesh`): the painters leave out a model whose box is
     /// wholly outside the picture. Without it they work through every triangle. A model whose
     /// points are moved afterwards is to be bounded again.
@@ -148,6 +155,23 @@ void glow_each_lamp(mesh_model& model);
 /// to within 60 degrees of it. Lamps stay as they are, and so do parts with no colour run.
 void light_evenly(mesh_model& model);
 
+/// Has the parts of `model` made of the material `material` be glass (`mesh_model::panes`), of
+/// which `cover` of what is behind is covered (0 to 1), and `shine` how strongly the sun glints on
+/// it. A lamp stays one. Run before `raise_decals`.
+void glaze(mesh_model& model, const std::string& material, float cover, float shine);
+
+/// What of its colour a pane covers what is behind it with (0 to 1), where one looked at straight
+/// on covers `cover` of it: `facing` is 1 there and 0 along its face, where glass is seen best.
+float glass_cover(float cover, float facing);
+
+/// Adds the panes of the glass of `model`, placed so, that fall inside `cut` to `out`. `light` is
+/// the way to the sun in model space (zero: none, the glass in its own colour), and `share` how
+/// much of the sun reaches it. Each pane has one colour all over: lighter the more it is turned to
+/// or from the sun, and near white where it throws the sun at the eye.
+void add_panes(const mesh_model& model, const mesh_placement& place,
+               const std::array<float, 3>& light, float share, const render::rect& cut,
+               std::vector<render::gpu_pane>& out);
+
 /// A lamp by itself: a round ball of one colour (0 to 1) and of `radius` about `at` (in the model's
 /// space), with one glow (see `glow_each_lamp`).
 mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
@@ -223,8 +247,8 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
 /// original draws is cut at that depth, as it is when drawn. None where all of it is nearer.
 std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_placement& place);
 
-/// Whether the patterns and markings of the models are drawn: by a graphics card alone
-/// (`automatic`), always, or never.
+/// Whether the patterns and markings of the models are drawn, or their glass: by a graphics card
+/// alone (`automatic`), always, or never.
 enum class surface_detail { automatic, on, off };
 
 /// That choice, which a presentation's painters read at each picture (null: automatic).
@@ -243,8 +267,11 @@ inline constexpr double least_patterned = 40, least_patterned_round = 25;
 /// renderer). With a layer in the target, the meshes of a `begin` to `end` are one pass of it,
 /// drawn on the layer as they would have been at once (each mesh, then its lamps' glows); with a
 /// layer of several samples (`render::mesh_layer::samples`), a pass for each sample, the meshes
-/// placed as it looks at them.
-std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail = nullptr);
+/// placed as it looks at them. The models' glass is drawn where `glass` says, and only on a layer,
+/// once over the finished meshes as the view's particles are.
+std::unique_ptr<model_painter> make_software_painter(mesh_source meshes,
+                                                     detail_choice detail = nullptr,
+                                                     detail_choice glass = nullptr);
 
 /// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
 /// over the target's RGBA picture, with their pictures and the game's light. If the device is
@@ -255,7 +282,8 @@ std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_
 /// samples a pass for each; the meshes and pictures are uploaded as they are drawn.
 std::unique_ptr<model_painter> make_gpu_painter(mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu,
-                                                detail_choice detail = nullptr);
+                                                detail_choice detail = nullptr,
+                                                detail_choice glass = nullptr);
 
 /// A point on the picture, with its depth as both painters keep it: 1 at the nearest the original
 /// draws toward 0 far off (`near / z` of a camera depth z), the greater kept. There is no far
@@ -319,8 +347,8 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
 /// A presentation in true colour: the two-plane renderer at `per_unit` pixels to a unit, and the
 /// GPU painter where `gpu` (if given, or later through `use_gpu`) has not been lost, else the
 /// software painter. It wants a GPU. What `presentation::show_surface_detail` was told last is what
-/// its painters draw of patterns and markings. `per_unit` is kept to 1 to
-/// `two_plane_renderer::max_pixels_per_unit`. A model with no mesh is not drawn.
+/// its painters draw of patterns and markings, and `show_glass` of glass. `per_unit` is kept to 1
+/// to `two_plane_renderer::max_pixels_per_unit`. A model with no mesh is not drawn.
 std::unique_ptr<presentation>
 make_truecolour_presentation(int per_unit, mesh_source meshes,
                              std::shared_ptr<render::gpu_surface> gpu = nullptr);

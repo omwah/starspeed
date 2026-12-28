@@ -107,6 +107,37 @@ TEST(lighting_check, a_part_that_shines_is_a_part_of_a_model_and_no_lamp) {
     EXPECT_FALSE(has(found, "The parts of ships:courier"));
 }
 
+TEST(lighting_check, a_part_of_glass_is_a_part_of_a_model_and_no_lamp_and_needs_its_format) {
+    const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "glass";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", pack,
+             fs::copy_options::recursive);
+    const auto told = [&](const std::string& looks) {
+        std::ofstream(pack / "content/model_looks.json", std::ios::binary) << looks;
+        return check_pack(pack);
+    };
+    auto found = told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})");
+    EXPECT_FALSE(has(found, "model_looks.json: "));
+    EXPECT_TRUE(has(found, "content/model_looks.json with 'glass' on 'courier', which needs pack "
+                           "format 11"));
+    std::string manifest;
+    {
+        std::ifstream in(pack / "game.toml", std::ios::binary);
+        manifest.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    const auto at = manifest.find("\nformat = 10");
+    ASSERT_NE(at, std::string::npos);
+    std::ofstream(pack / "game.toml", std::ios::binary)
+        << manifest.replace(at, 12, "\nformat = 11");
+    EXPECT_FALSE(has(told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})"), "format 11"));
+    found = told(R"({"parts": {"courier": {"chrome": {"glass": 20}}}})");
+    EXPECT_TRUE(has(found, "the model has no part 'chrome'"));
+    found = told(R"({"parts": {"courier": {"glass": {"glass": 20}}}})");
+    EXPECT_TRUE(has(found, "the part 'glass' is a lamp, which gives light itself and cannot be "
+                           "glass."));
+}
+
 TEST(lighting_check, a_scenes_own_strengths_need_the_packs_lighting) {
     const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "scene";
     fs::remove_all(pack);

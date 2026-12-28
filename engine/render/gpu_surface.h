@@ -153,6 +153,15 @@ struct gpu_particle {
 };
 static_assert(sizeof(gpu_particle) == 32);
 
+/// A triangle of tinted glass drawn over the meshes of a pass (`mesh_layer::pass::panes`), as
+/// pane.vert takes it (an instance): its corners in the layer's pixels, each with its depth as the
+/// depth kept (1 near to 0 far), its colour, and how much of what is behind it the colour covers.
+struct gpu_pane {
+    std::array<std::array<float, 3>, 3> corners{};
+    std::array<std::uint8_t, 4> rgba{};
+};
+static_assert(sizeof(gpu_pane) == 40);
+
 class mesh_layer;
 
 /// The work a device has done on shadow maps since it was opened.

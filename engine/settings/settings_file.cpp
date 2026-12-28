@@ -215,6 +215,8 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("video", "lights", lights_word(before.video.lights), lights_word(after.video.lights));
     compare("video", "surface_detail", surface_detail_word(before.video.surface_detail),
             surface_detail_word(after.video.surface_detail));
+    compare("video", "glass", surface_detail_word(before.video.glass),
+            surface_detail_word(after.video.glass));
     compare("audio", "volume", before.audio.volume, after.audio.volume);
     compare("audio", "music", before.audio.music, after.audio.music);
     compare("audio", "effects", before.audio.effects, after.audio.effects);

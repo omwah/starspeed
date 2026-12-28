@@ -197,6 +197,8 @@ public:
     virtual std::shared_ptr<const star_map_look> star_map() const { return nullptr; }
     /// Whether the game has textures for its models (`textures/textures.json`).
     virtual bool textured() const { return false; }
+    /// Whether any of its models has a part of glass (`glass` in `content/model_looks.json`).
+    virtual bool glazed() const { return false; }
     /// The docking ports' rules (`rules/ports.json`); null where the game gives no file (the
     /// original games', and every pack's without it).
     virtual const port_rules* ports() const { return nullptr; }

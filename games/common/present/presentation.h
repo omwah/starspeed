@@ -212,6 +212,9 @@ public:
     /// Whether its models are drawn with the patterns and markings a pack gives them (none: with a
     /// graphics card alone, the usual way). Taken at the next picture.
     virtual void show_surface_detail(std::optional<bool> shown) { (void)shown; }
+    /// Whether the parts of its models that a pack has as glass are drawn, see-through (none: with
+    /// a graphics card alone); without them those parts are open. Taken at the next picture.
+    virtual void show_glass(std::optional<bool> shown) { (void)shown; }
     /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
     virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };

@@ -631,17 +631,19 @@ core::result<void> gpu_frame_executor::compose(SDL_GPUCommandBuffer* cmd,
     }
 
     // The glows of a layer drawn here (each lamp's discs, outermost first, in the passes' order),
-    // then its particles.
+    // then its particles and its panes of glass.
     std::vector<std::byte> instances;
     if (drawn_here) {
         for (const auto& pass : f.meshes->passes())
             sent_.draws += pass.draws.size();
         const auto rings = rings_of(*f.meshes);
         const auto particles = particles_of(*f.meshes);
-        instances = instances_of(rings, particles);
+        const auto panes = panes_of(*f.meshes);
+        instances = instances_of(rings, particles, panes);
         sent_.layer_drawn = true;
         sent_.glow_rings = rings.size();
         sent_.particles = particles.size();
+        sent_.panes = panes.size();
     }
     // (Counted in 64 bits, and refused below where they do not fit in 32.)
     const auto instance_bytes = static_cast<std::uint64_t>(instances.size());

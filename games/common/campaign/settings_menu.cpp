@@ -905,31 +905,36 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  choice_of("Lights and particles", names_of({"Off", "Medium", "High"}), shown),
                  take});
         }
-        // (The patterns and markings on the models, in a run with a window of a game that has any.
-        // Taken at the next picture.)
-        if (preferences_->renderer_started() && content_->textured()) {
+        // (The patterns and markings on the models, and their glass, in a run with a window of a
+        // game that has any. Taken at the next picture.)
+        using video_settings = decltype(settings::settings::video);
+        const auto offer = [&](const std::string& words,
+                               settings::detail_choice video_settings::* which) {
             const bool card = preferences_->card();
-            const auto shown = [card](const settings::settings& s) {
-                return settings::detail_drawn(s.video.surface_detail, card);
+            const auto shown = [card, which](const settings::settings& s) {
+                return settings::detail_drawn(s.video.*which, card);
             };
-            const auto take = [](settings::settings& s, bool on) {
-                s.video.surface_detail =
-                    on ? settings::detail_choice::on : settings::detail_choice::off;
+            const auto take = [which](settings::settings& s, bool on) {
+                s.video.*which = on ? settings::detail_choice::on : settings::detail_choice::off;
             };
-            lines.push_back({[shown](const settings::settings& s) {
-                                 return "Surface detail: " + on_off(shown(s));
+            lines.push_back({[words, shown](const settings::settings& s) {
+                                 return words + ": " + on_off(shown(s));
                              },
                              [shown, take](settings::settings& s, int) { take(s, !shown(s)); },
                              {},
                              1,
-                             [shown](ui::control_page& page, const settings::settings& s,
-                                     const std::string& id, const render::renderer&,
-                                     const content::font&) {
-                                 page.toggle("Surface detail", shown(s), {.id = id});
+                             [words, shown](ui::control_page& page, const settings::settings& s,
+                                            const std::string& id, const render::renderer&,
+                                            const content::font&) {
+                                 page.toggle(words, shown(s), {.id = id});
                                  return true;
                              },
                              [take](settings::settings& s, int value) { take(s, value != 0); }});
-        }
+        };
+        if (preferences_->renderer_started() && content_->textured())
+            offer("Surface detail", &video_settings::surface_detail);
+        if (preferences_->renderer_started() && content_->glazed())
+            offer("See-through glass", &video_settings::glass);
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

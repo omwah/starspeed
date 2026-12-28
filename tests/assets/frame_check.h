@@ -324,6 +324,7 @@ public:
     void show_surface_detail(std::optional<bool> shown) override {
         below_->show_surface_detail(shown);
     }
+    void show_glass(std::optional<bool> shown) override { below_->show_glass(shown); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
         below_->use_gpu(std::move(gpu));
     }

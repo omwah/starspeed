@@ -112,6 +112,31 @@ materials have the same names.
 
 `shine` in `content/lighting.json` turns all of it up or down, 0 to 200 per cent.
 
+## Glass
+
+A part may be see-through (pack format 11). `glass` in its entry of `parts` says how much of what is behind it its own
+colour covers, looked at straight on: a whole number from 1 (all but clear) to 90, in per cent.
+
+```json
+{"parts": {"station": {"dome_panes": {"glass": 7, "shine": 75}}}}
+```
+
+- The tint is the material's colour in the glTF file, lighter the more a pane is turned to or from the sun. Along its
+  face a pane covers more than straight on, as glass does, so a dome is seen best at its edge.
+- With `shine` the sun glints on the panes that throw it at the eye; each flat triangle has one colour, so a dome of
+  many panes twinkles as it turns. The glints do not need lighting.
+- Glass is drawn once, after everything solid of the picture: it lies over the stars, the hulls and the lamps behind
+  it, and is hidden by what is in front of it. It hides nothing and throws no shadow, and no shadow falls on it. Two
+  panes one behind the other both show.
+- It wears no texture and no marking, and a part with a colour run is tinted in its base colour. A lamp cannot be glass.
+- Use few, large triangles, and model the panes a little inside the frame that holds them, so that the frame's lines
+  are in front. Give the coarser forms of the model panes of the same material.
+
+The player may turn it off: Settings, Display, **See-through glass** (`[video] glass`, or `--glass`), offered in a game
+that has any. The parts are then not drawn at all, so a model must look right with its panes open. A player who never
+chose has it on with a graphics card and off without one. A picture made without a window (`--shot`, `--video`) shows it
+unless told `--glass off`, and the studio always shows it.
+
 ## Particles
 
 Engines leave sparks behind them, a valve blows off, a torn cable throws sparks. `content/particles.json` says what kinds
