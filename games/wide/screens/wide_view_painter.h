@@ -95,6 +95,13 @@ struct wide_look_drawn {
     bool glare = false;
 };
 
+/// How much nearer, and as much smaller, a body of scenery of `radius` units whose middle is
+/// `away` units from the eye is drawn, so that all of it is within 60,000 units (1: where it is).
+inline double scenery_nearer(double away, double radius) {
+    const double reach = away + radius;
+    return reach > 60000.0 ? 60000.0 / reach : 1.0;
+}
+
 /// The sky and the dust a view is drawn with, and how they are placed in this picture.
 struct wide_sky_layers {
     const flight::sky* sky = nullptr;   ///< none, or one with no stars: no sky

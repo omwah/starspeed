@@ -154,9 +154,13 @@ screens::system_look campaign::system_look_of(std::string name,
         second != look.second.places.end() && models.contains(second->second.model)) {
         auto now = look;
         auto& model = now.second.places.at(name).model;
-        model = stood_in(models, model);
-        return parts->look_of_system(*content_, now, name, place->second, *direction, turned,
-                                     moved);
+        const auto plain = std::exchange(model, stood_in(models, model));
+        out = parts->look_of_system(*content_, now, name, place->second, *direction, turned, moved);
+        // (Its lamps are those of the model it stands in for.)
+        for (auto& body : out.bodies.items)
+            if (body.id == "sys.second")
+                body.model = plain;
+        return out;
     }
     return parts->look_of_system(*content_, look, name, place->second, *direction, turned, moved);
 }

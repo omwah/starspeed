@@ -319,6 +319,7 @@ void give_scenery_bodies(system_look& a, const supply::content_source& content,
             if (!ark->lit_from_eye)
                 body.light = light_of(direction, ark->light, ark_at, ark_moved != nullptr);
             body.id = "sys.second";
+            body.model = ark->model;
             out.items.push_back(body);
         }
     if (has_sun) {

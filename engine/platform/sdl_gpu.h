@@ -197,6 +197,10 @@ private:
     three_pipelines patterned_, patterned_ball_;
     mutable bool patterned_sunlit_tried_ = false;
     mutable three_pipelines patterned_sunlit_;
+    /// The same of `sunlit_` and `patterned_sunlit_` where shadows have sharp edges and no lamp
+    /// throws any: the same picture, drawn quicker (none: the others draw it).
+    mutable bool sharp_tried_ = false, patterned_sharp_tried_ = false;
+    mutable three_pipelines sharp_sunlit_, patterned_sharp_;
     SDL_GPUSampler* pattern_sampler_ = nullptr; ///< repeated
     SDL_GPUSampler* mark_sampler_ = nullptr;    ///< held to its edge
     static constexpr int none_yet = -1, being_made = -2;

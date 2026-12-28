@@ -50,7 +50,10 @@ windows are lit as a 3D scene is, by the same sun, lamps and shine: a pack does 
   see from its dark side. `flight_shade` in `content/lighting.json` says how dark it is, 0 to 200 per cent; `shade` is
   for 3D scenes alone. 0 is lighter still, 200 darker.
 - Shots, blasts and the flash of a blow light the hulls near them, and so do the lamps of `content/model_looks.json`,
-  those of the player's own ship among them.
+  those of the player's own ship among them. A system's second body has the lamps of its model's name, in the units of
+  its hull boxes; a stand-in (`content/stand_ins.json`) has those of the model it stands in for. Their `halo` is not
+  drawn in flight.
+- A blast is not in the picture a room's window shows, and lights nothing there.
 - The panel's picture of the target and the worlds and suns of the sky keep their own light.
 - Particles are not drawn in flight.
 

@@ -1,6 +1,7 @@
 // What lights a view of the wide world (see the header).
 #include "games/wide/screens/view_lights.h"
 
+#include "games/wide/screens/wide_view_painter.h"
 #include "render/surface.h"
 
 #include <algorithm>
@@ -298,19 +299,55 @@ bool flight_lights::light(present::view3d& view, const combat::wide_fight& fight
     lamp_gatherer lamps(from, lighting.lamps);
     for (int i = 0; i < world.count; ++i) {
         const auto& b = world.bodies[static_cast<std::size_t>(i)];
-        if (b.state() == 0 || b.category == 8)
+        // (What no view draws gives no light: a model with bit 7 set, as the ship's turret has.)
+        if (b.state() == 0 || b.category == 8 || (b.model & 0x80))
             continue;
-        if (b.state() == 0x8000)
-            lamps.add_blast(b);
-        else if (is_bolt(b))
+        if (b.state() == 0x8000) {
+            if (now.blasts)
+                lamps.add_blast(b);
+        } else if (is_bolt(b))
             lamps.add_shot(b);
         else if (const auto* const own = look_of(b.model).lamps; own && (b.owner & 0x80) == 0)
             lamps.add_model(b, *own);
     }
     for (const auto& [where, age] : now.blows)
         lamps.add_blow(where, age);
-    light_view(view, lighting, at, lamps.take());
+    auto all = lamps.take();
+    add_scenery(all, placed, world, eye);
+    light_view(view, lighting, at, std::move(all));
     return true;
+}
+
+void flight_lights::add_scenery(std::vector<render::lamp>& lamps, const placed_bodies& placed,
+                                const combat::wide::wide_world& world,
+                                const combat::wide::vec& eye) const {
+    for (std::size_t k = 0; placed.bodies && placed.scenery_index &&
+                            k < placed.scenery_index->size() && k < placed.bodies->items.size();
+         ++k) {
+        const auto& item = placed.bodies->items[k];
+        const int index = (*placed.scenery_index)[k];
+        if (item.model.empty() || index < 0 || index >= world.count)
+            continue;
+        const auto* const own =
+            supply::look_of(from_.lighting->looks, placed.bodies->set + ":" + item.model);
+        const auto& b = world.bodies[static_cast<std::size_t>(index)];
+        if (!own || b.state() == 0)
+            continue;
+        // (A body far off is drawn nearer and smaller, and its lamps with it.)
+        const auto nearer = scenery_nearer(std::hypot((b.at.x - double(eye.x)) / 256.0,
+                                                      (b.at.y - double(eye.y)) / 256.0,
+                                                      (b.at.z - double(eye.z)) / 256.0),
+                                           b.radius);
+        lamp_gatherer gathered(eye, from_.lighting->lamps);
+        gathered.add_model(b, *own);
+        for (auto l : gathered.take()) {
+            for (auto& part : l.at)
+                part *= nearer;
+            l.reach *= static_cast<float>(nearer);
+            l.clear *= static_cast<float>(nearer);
+            lamps.push_back(l);
+        }
+    }
 }
 
 std::optional<float> flight_lights::reaching(const combat::wide_fight& fight,

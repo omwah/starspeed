@@ -135,7 +135,7 @@ std::optional<content::image> outside_view(combat::wide_fight& fight, const outs
     target.per_unit = 1;
     target.layer = &meshes;
     wide_view_painter::body_drawn beads;
-    if (lights.light(view3d, fight, placed, seen.seen, {}))
+    if (lights.light(view3d, fight, placed, seen.seen, {.blows = {}, .blasts = false}))
         beads = [&lights](const seen_wide& item, const present::draw_object& body,
                           present::model_painter& with) { lights.draw_beads(item, body, with); };
     drawn.draw_objects(fight, 0, view3d, target, {seen.seen, {}, nullptr, false}, window, 0, false,

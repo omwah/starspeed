@@ -136,7 +136,7 @@ protected:
             tally.exact += d.inexact == 0 && d.worst_blended == 0 ? 1 : 0;
             tally.worst = std::max(tally.worst, d.worst_blended);
             tally.beyond += d.beyond;
-            if (!d.ok()) {
+            if (!d.same_size || d.beyond != 0 || d.worst_inexact > allowed_uneven) {
                 const auto& stack = c.run.session->screens();
                 tally.note(c.log.where + ": picture " + std::to_string(c.log.pictures) +
                            " of the run, " +
@@ -217,6 +217,8 @@ protected:
     content::image before; ///< the software executor's picture before, of the run checked
     /// Where given, each picture the GPU made is kept here too.
     std::vector<content::image>* keep_made = nullptr;
+    /// How many levels a pixel the GPU blended nothing on may differ by (0: it is the same).
+    int allowed_uneven = 0;
 };
 
 } // namespace
@@ -480,9 +482,10 @@ TEST_F(long_ebb_gpu_frames, the_flight_and_the_windows_are_lit_where_the_player_
         auto* const helm = dynamic_cast<games::room::screen*>(room.get());
         EXPECT_NE(helm, nullptr) << why;
         put(std::move(room));
+        // (A few pixels of the lit panes round the other way on the GPU: by one level, no more.)
+        allowed_uneven = 1;
         c.run.session->draw();
-        // (The room's own dust and steam are not looked at here.)
-        tally.trouble.clear();
+        allowed_uneven = 0;
         if (helm && helm->panes() && !helm->panes()->empty())
             out.window = helm->panes()->front().picture;
         entt::entity here = entt::null;

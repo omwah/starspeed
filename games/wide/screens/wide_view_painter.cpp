@@ -241,10 +241,9 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
     const present::model_ref mesh{set.set, body.mesh};
     if (!painter_->has_model(mesh))
         return;
-    constexpr double reach = 60000.0;
-    const double away =
-        std::sqrt(double(item.x) * item.x + double(item.y) * item.y + double(item.z) * item.z);
-    const double k = std::min(1.0, reach / std::max(1.0, away + item.radius));
+    const double k = scenery_nearer(
+        std::sqrt(double(item.x) * item.x + double(item.y) * item.y + double(item.z) * item.z),
+        item.radius);
     present::draw_object o;
     o.model = mesh;
     if (item.part[0] != 0 || item.part[1] != 0 || item.part[2] != 0) {

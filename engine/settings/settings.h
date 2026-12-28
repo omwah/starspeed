@@ -48,8 +48,9 @@ namespace starspeed::settings {
 ///                            # it); written only when not 0; only a game with 3D scenes offers it
 ///     lights = "auto"       # lighting and particles in a pack game that asks for them: "auto"
 ///                            # (medium with a graphics card, off without), "off", "medium" or
-///                            # "high" (--lights overrides it); nothing is drawn by it yet;
-///                            # written only when not "auto"
+///                            # "high" (--lights overrides it): the sun, shadows and lamps of its
+///                            # 3D scenes and of its flight, and the particles of its scenes and
+///                            # rooms; written only when not "auto"
 ///     detail = 3            # graphics detail in a fight, 1 .. 3 (3 the most)
 ///     field_of_view = 90     # degrees across a flown view, 30 .. 150, in a game that lets the
 ///                            # player choose it (left out: the game's own; the original games
@@ -209,7 +210,8 @@ struct settings {
         /// The samples a pixel the 3D scenes of a pack are drawn with, to smooth their edges: 4 or
         /// 8, or 0: not smoothed (`antialias_choices`).
         int antialias = 0;
-        /// The lighting and particles of a pack that asks for them. (Nothing is drawn by it yet.)
+        /// The lighting (3D scenes and flight) and the particles (scenes and rooms) of a pack that
+        /// asks for them.
         lights_choice lights = lights_choice::automatic;
         /// The patterns and markings on the models of a pack that has them.
         detail_choice surface_detail = detail_choice::automatic;

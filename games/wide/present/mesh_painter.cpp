@@ -463,6 +463,21 @@ bool turned_to(const std::array<double, 3>& eye, const std::array<std::array<dou
 /// How far past the window's edges, in pixels, a model's box is still taken to reach into it.
 constexpr double cut_margin = 2.0;
 
+/// Each side of what can be seen of `cut` where `place` is, as `w . camera + w[3] >= 0`.
+std::array<std::array<double, 4>, 5> sides_of(const mesh_placement& place,
+                                              const render::rect& cut) {
+    const double unit = place.per_unit, focal = place.focal;
+    const double left = (cut.x - cut_margin) / unit, right = (cut.x + cut.w + cut_margin) / unit;
+    const double top = (cut.y - cut_margin) / unit, bottom = (cut.y + cut.h + cut_margin) / unit;
+    return {{
+        {0, 0, 1, -near_depth},
+        {focal, 0, place.centre_x - left, 0},
+        {-focal, 0, right - place.centre_x, 0},
+        {0, focal, place.centre_y - top, 0},
+        {0, -focal, bottom - place.centre_y, 0},
+    }};
+}
+
 /// Whether nothing of `model`, placed so, can fall inside `cut`: its box is wholly beyond one of
 /// the window's edges, or wholly nearer than the original draws. A model with no box is never. (Its
 /// lamps' glows need no margin of their own: a glow is drawn only for a lamp whose middle and
@@ -470,18 +485,7 @@ constexpr double cut_margin = 2.0;
 bool wholly_outside(const mesh_model& model, const mesh_placement& place, const render::rect& cut) {
     if (!model.box)
         return false;
-    const double unit = place.per_unit, focal = place.focal;
-    const double left = (cut.x - cut_margin) / unit, right = (cut.x + cut.w + cut_margin) / unit;
-    const double top = (cut.y - cut_margin) / unit, bottom = (cut.y + cut.h + cut_margin) / unit;
-    // (Each side of what can be seen, as `w . camera + w[3] >= 0`.)
-    const std::array<std::array<double, 4>, 5> sides{{
-        {0, 0, 1, -near_depth},
-        {focal, 0, place.centre_x - left, 0},
-        {-focal, 0, right - place.centre_x, 0},
-        {0, focal, place.centre_y - top, 0},
-        {0, -focal, bottom - place.centre_y, 0},
-    }};
-    for (const auto& w : sides) {
+    for (const auto& w : sides_of(place, cut)) {
         double most = w[3];
         for (std::size_t c = 0; c < 3; ++c)
             most += w[c] * place.centre[c];
@@ -1916,6 +1920,28 @@ private:
         return out;
     }
 
+    /// Whether all that `l` could light is outside the picture.
+    bool out_of_sight(const render::lamp& l) const {
+        draw_object at;
+        const std::array<std::int32_t*, 3> whole{&at.x, &at.y, &at.z};
+        for (std::size_t c = 0; c < 3; ++c) {
+            const double down = std::floor(l.at[c]);
+            *whole[c] = static_cast<std::int32_t>(down);
+            at.part[c] = static_cast<float>(l.at[c] - down);
+        }
+        at.real_orientation = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+        const auto place = place_mesh(view_, at, target_.width, target_.height, target_.per_unit);
+        return std::ranges::any_of(
+            sides_of(place, window_pixels(view_, target_)), [&](const std::array<double, 4>& w) {
+                double middle = w[3], rise = 0;
+                for (std::size_t c = 0; c < 3; ++c)
+                    middle += w[c] * place.centre[c];
+                for (const auto& axis : place.axes)
+                    rise = std::hypot(rise, axis[0] * w[0] + axis[1] * w[1] + axis[2] * w[2]);
+                return middle + rise * l.reach < 0;
+            });
+    }
+
     /// The view's lamps that light it, the strongest `render::most_lamps` of them: each with how
     /// much of it is left (the weakest kept fades out before it is dropped).
     std::vector<render::lamp> strongest_lamps() const {
@@ -1923,7 +1949,7 @@ private:
         for (std::size_t i = 0; i < view_.lamps.size(); ++i) {
             const auto& l = view_.lamps[i];
             const double away = std::hypot(l.at[0], l.at[1], l.at[2]);
-            if (l.reach > 0 && l.strength > 0)
+            if (l.reach > 0 && l.strength > 0 && !out_of_sight(l))
                 ranked.emplace_back(l.strength * l.reach / (away + l.reach), i);
         }
         std::ranges::stable_sort(ranked, std::greater<>{}, [](const auto& r) { return r.first; });

@@ -2,8 +2,8 @@
 # Compiles every shader of the GPU path (engine/platform/shaders/*.vert and *.frag) to SPIR-V with the pinned
 # glslang release, checks each with spirv-val, and writes engine/platform/shaders/shaders.h, which is committed: no
 # build needs a shader compiler. A shader NAME.vert is the array NAME_vertex there, NAME.frag NAME_fragment; one that
-# asks whether PATTERNED is defined is there a second time with it defined, NAME_patterned_vertex. Needs
-# glslang and spirv-tools (on Ubuntu the packages glslang-tools and spirv-tools).
+# asks whether PATTERNED is defined is there a second time with it defined, NAME_patterned_vertex, and one that asks
+# for SHARP again with that, NAME_sharp_fragment and NAME_patterned_sharp_fragment. Needs glslang and spirv-tools (on Ubuntu the packages glslang-tools and spirv-tools).
 # Usage: tools/shaders/compile_shaders.sh [path to glslang]
 #        tools/shaders/compile_shaders.sh --check [path to glslang]
 # With --check nothing is written: the header is made in a temporary place and compared with the committed one, word
@@ -49,9 +49,14 @@ for source in engine/platform/shaders/*.vert engine/platform/shaders/*.frag; do
     variants=("$name")
     # (One for a mesh with a pattern or a marking too, from the same source.)
     grep -q "^#ifdef PATTERNED" "$source" && variants+=("${name%_*}_patterned_${name##*_}")
+    # (And of each one whose shadows have sharp edges.)
+    if grep -q "^#ifdef SHARP" "$source"; then
+        for variant in "${variants[@]}"; do variants+=("${variant%_*}_sharp_${variant##*_}"); done
+    fi
     for variant in "${variants[@]}"; do
         defined=()
-        [ "$variant" = "$name" ] || defined=(-DPATTERNED)
+        [[ "$variant" != *_patterned_* ]] || defined+=(-DPATTERNED)
+        [[ "$variant" != *_sharp_* ]] || defined+=(-DSHARP)
         "$glslang" -V --target-env vulkan1.0 "${defined[@]}" -o "$out/$variant.spv" "$source" \
             > "$out/$variant.log" || { cat "$out/$variant.log" >&2; exit 1; }
         [ $check = 1 ] || cat "$out/$variant.log"

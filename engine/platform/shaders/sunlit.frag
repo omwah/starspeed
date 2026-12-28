@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
 // The mesh painter's fragment shader for a face lit by a sun: as mesh.frag, with the light amount
 // taking the sun only where no shadow map holds something nearer it. A face of a colour run takes
 // its first entry, its night colour, in shadow. The first (sharpest) map the point lies in is
@@ -9,6 +10,9 @@
 // face that shines catches the sun and the lamps in hard glints of two steps: towards the light's
 // colour, or, on a colour run, towards the run's last entry, so that no colour comes in that the
 // model has not.
+// With SHARP defined it is what a pass whose shadows have sharp edges, and none from lamps, takes:
+// the same picture from a much smaller shader. (The loops are asked to stay loops: written out they
+// are more than some graphics chips can run sixteen pixels of at a time.)
 
 layout(location = 0) in vec2 uv;
 layout(location = 1) in float towards;
@@ -60,29 +64,31 @@ layout(set = 3, binding = 0) uniform paint {
 
 // Whether the sun reaches `depth` at `at` (in texels), taken between the four texels about it.
 float reaches(sampler2D map, vec2 at, float depth) {
-    ivec2 last = textureSize(map, 0) - 1;
     vec2 t = at - 0.5;
-    ivec2 i = ivec2(floor(t));
-    vec2 f = t - vec2(i);
-    float a = texelFetch(map, clamp(i, ivec2(0), last), 0).r > depth ? 0.0 : 1.0;
-    float b = texelFetch(map, clamp(i + ivec2(1, 0), ivec2(0), last), 0).r > depth ? 0.0 : 1.0;
-    float c = texelFetch(map, clamp(i + ivec2(0, 1), ivec2(0), last), 0).r > depth ? 0.0 : 1.0;
-    float d = texelFetch(map, clamp(i + ivec2(1, 1), ivec2(0), last), 0).r > depth ? 0.0 : 1.0;
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    vec2 i = floor(t);
+    vec2 f = t - i;
+    // (All four at once, from the corner they share; past the edge, the map's last.)
+    vec4 four = textureGather(map, (i + 1.0) / vec2(textureSize(map, 0)));
+    vec4 lit = vec4(lessThanEqual(four, vec4(depth)));
+    return mix(mix(lit.w, lit.z, f.x), mix(lit.x, lit.y, f.x), f.y);
 }
 
 float sunshine(sampler2D map, vec3 p, float bias) {
     vec2 at = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5) * vec2(textureSize(map, 0));
     float depth = p.z + bias;
+#ifdef SHARP
+    return smoothstep(0.25, 0.75, reaches(map, at, depth));
+#else
     if (soft <= 0.0)
         return smoothstep(0.25, 0.75, reaches(map, at, depth));
     float sum = 0.0;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x)
-            sum += reaches(map, at + vec2(x, y) * soft, depth);
+    [[dont_unroll]] for (int i = 0; i < 9; ++i)
+        sum += reaches(map, at + vec2(i % 3 - 1, i / 3 - 1) * soft, depth);
     return sum / 9.0;
+#endif
 }
 
+#ifndef SHARP
 // How much of a lamp `away` from the point reaches it past what its map holds nearer the lamp.
 float unshaded(sampler2D map, mat4 to_map, float texel, float away, vec3 n) {
     // (Looked up as much farther out along the normal as a soft edge looks farther to its sides, so
@@ -94,6 +100,7 @@ float unshaded(sampler2D map, mat4 to_map, float texel, float away, vec3 n) {
     vec3 at = p.xyz / p.w;
     return sunshine(map, at, at.z * texel);
 }
+#endif
 
 // How brightly the face's shine shows light from `way` (of length 1), seen from `to_eye`: nothing,
 // a third or whole. The more it shines the smaller the glint.
@@ -112,29 +119,34 @@ float lamplight(vec3 n, vec3 to_eye, out vec3 glow, out vec3 caught) {
     glow = vec3(0.0);
     caught = vec3(0.0);
     float amount = 0.0;
-    for (int i = 0; i < lamps; ++i) {
+    [[dont_unroll]] for (int i = 0; i < lamps; ++i) {
         vec3 way = lamp_at[i].xyz - at_point;
-        float away = length(way);
-        float near = 1.0 - (away * away) / (lamp_at[i].w * lamp_at[i].w);
-        if (near <= 0.0 || away <= 0.0)
+        // (What it does not reach, and a face turned from it, is told before anything dear.)
+        float near = 1.0 - dot(way, way) / (lamp_at[i].w * lamp_at[i].w);
+        float towards_it = dot(n, way);
+        if (near <= 0.0 || towards_it <= 0.0)
             continue;
+        float away = length(way);
         way /= away;
-        float a = near * near * max(dot(n, way), 0.0) * lamp_colour[i].w;
+        towards_it /= away;
+        float a = near * near * towards_it * lamp_colour[i].w;
         if (lamp_facing[i].w > -1.0)
             // (A cone fades all the way from its middle to its edge.)
             a *= smoothstep(lamp_facing[i].w, 1.0, dot(-way, lamp_facing[i].xyz));
         if (a <= 0.0)
             continue;
+#ifndef SHARP
         if (i == int(thrown.x))
             a *= mix(1.0, unshaded(lamp_map0, to_lamp_map[0], lamp_texel.x, away, n), thrown.z);
         else if (i == int(thrown.y))
             a *= mix(1.0, unshaded(lamp_map1, to_lamp_map[1], lamp_texel.y, away, n), thrown.w);
+#endif
         glow += lamp_colour[i].rgb * a;
         amount += a;
         // (As bright as the light there is, whichever way the face is turned to it.)
         if (eye.w > 0.0)
             caught += lamp_colour[i].rgb *
-                      (glint(n, way, to_eye) * min(a / max(dot(n, way), 0.05), 1.0));
+                      (glint(n, way, to_eye) * min(a / max(towards_it, 0.05), 1.0));
     }
     return amount;
 }

@@ -192,6 +192,7 @@ void sdl_gpu_surface::release_patterned() {
     release_three(patterned_);
     release_three(patterned_ball_);
     release_three(patterned_sunlit_);
+    release_three(patterned_sharp_);
     for (auto** sampler : {&pattern_sampler_, &mark_sampler_}) {
         if (*sampler)
             SDL_ReleaseGPUSampler(device_, *sampler);
@@ -418,6 +419,7 @@ void sdl_gpu_surface::release_sunlit() const {
     if (shadow_sampler_)
         SDL_ReleaseGPUSampler(device_, shadow_sampler_);
     shadow_sampler_ = nullptr;
+    release_three(sharp_sunlit_);
     drop_shadow_maps(shadow_maps_);
     drop_shadow_maps(lamp_maps_);
     shadow_size_ = 0;
@@ -976,14 +978,28 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
                             (!shadows_in_ || shadows_in_ == cmd);
         if (sunlit)
             wanted = d.cull > 0 ? sunlit_kept_ : d.cull < 0 ? sunlit_mirrored_ : sunlit_;
+        const bool sharp =
+            sunlit && d.sun->soft <= 0 && (lamp_shadows_none_ || d.sun->lamp_shadows <= 0);
         // (What has a pattern or a marking has shaders of its own; all else is drawn as ever.)
         auto laid = laid_on(d);
         if (laid.any() && sunlit && !std::exchange(patterned_sunlit_tried_, true))
             patterned_sunlit_ = make_three(shaders::sunlit_patterned_vertex,
                                            shaders::sunlit_patterned_fragment,
                                            sunlit_samplers + 2);
+        if (sharp && !std::exchange(laid.any() ? patterned_sharp_tried_ : sharp_tried_, true))
+            (laid.any() ? patterned_sharp_ : sharp_sunlit_) =
+                laid.any()
+                    ? make_three(shaders::sunlit_patterned_vertex,
+                                 shaders::sunlit_patterned_sharp_fragment, sunlit_samplers + 2)
+                    : make_three(shaders::sunlit_vertex, shaders::sunlit_sharp_fragment,
+                                 sunlit_samplers);
+        if (sharp && !laid.any() && sharp_sunlit_.both)
+            wanted = sharp_sunlit_.of(d.cull);
         if (laid.any()) {
-            const auto& three = sunlit ? patterned_sunlit_ : ball ? patterned_ball_ : patterned_;
+            const auto& three = sharp && patterned_sharp_.both ? patterned_sharp_
+                                : sunlit                       ? patterned_sunlit_
+                                : ball                         ? patterned_ball_
+                                                               : patterned_;
             if (three.both)
                 wanted = three.of(d.cull);
             else

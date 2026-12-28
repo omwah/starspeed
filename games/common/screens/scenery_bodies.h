@@ -21,6 +21,9 @@ namespace starspeed::games::screens {
 struct wide_scenery_bodies {
     struct item {
         int mesh = 0, list_radius = 100;
+        /// The model as the star system names it, whichever stands in for it now (empty: the
+        /// mesh's own name): what is said of its lamps goes by it.
+        std::string model;
         std::int32_t radius = 0;
         std::array<std::int32_t, 3> at{};
         std::array<std::int32_t, 9> facing{};

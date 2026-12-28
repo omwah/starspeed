@@ -139,6 +139,7 @@ public:
         std::int64_t held_back = 0; ///< how far along the world's y the bodies are drawn, in units
         /// The blows shown: where each struck (fine units), and how many frames ago.
         std::vector<std::pair<std::array<std::int32_t, 3>, int>> blows;
+        bool blasts = true; ///< whether the view shows blasts (else they light nothing in it)
     };
     /// Lights `view`, of `fight` with the things `seen`: its sun, lamps and shine. Returns whether
     /// it is lit (or its lamps have beads).
@@ -157,6 +158,9 @@ private:
         bool own_light = false;
     };
     const model_look& look_of(std::uint16_t model) const;
+    /// Adds the lamps of the system's second body, seen from `eye`, to `lamps`.
+    void add_scenery(std::vector<render::lamp>& lamps, const placed_bodies& placed,
+                     const combat::wide::wide_world& world, const combat::wide::vec& eye) const;
 
     source from_;
     mutable std::map<std::uint16_t, model_look> looks_;

@@ -159,6 +159,14 @@ private:
     choice level_;
 };
 
+long lamps_like(const painted& p, std::array<float, 3> colour, float reach) {
+    return std::ranges::count_if(p.view.lamps, [&](const render::lamp& l) {
+        return std::abs(l.reach - reach) < 0.5f && std::abs(l.colour[0] * 255 - colour[0]) < 0.5f &&
+               std::abs(l.colour[1] * 255 - colour[1]) < 0.5f &&
+               std::abs(l.colour[2] * 255 - colour[2]) < 0.5f;
+    });
+}
+
 bool has_lamp(const painted& p, std::array<float, 3> colour, float reach) {
     return std::ranges::any_of(p.view.lamps, [&](const render::lamp& l) {
         return l.reach == reach && std::abs(l.colour[0] * 255 - colour[0]) < 0.5f &&
@@ -219,6 +227,62 @@ TEST(long_ebb_flight_lights, a_shot_and_a_blast_give_light_and_take_none) {
     const auto blast = f.draw();
     EXPECT_TRUE(has_lamp(blast, {255, 170, 80}, 600));
     EXPECT_FALSE(has_lamp(blast, {255, 110, 80}, 500));
+}
+
+TEST(long_ebb_flight_lights, what_is_not_drawn_gives_no_light) {
+    // The tug's turret is a body of its own with a model no view draws, whose number read as a
+    // model's would be the first of the ship's: the tug's lamps are there once. And a room's
+    // window shows no blasts, so none lights what is seen in it.
+    SKIP_WITHOUT_LARGE_FILES();
+    lit_fight f("starspeed_flight_lights_undrawn", choice::medium);
+    ASSERT_TRUE(f.open());
+    ASSERT_NE(f.world().bodies[1].state(), 0);
+    ASSERT_TRUE(f.world().bodies[1].model & 0x80);
+    const auto seen = f.draw();
+    EXPECT_EQ(lamps_like(seen, {255, 50, 40}, 460), 1) << "the port lamp";
+    EXPECT_EQ(lamps_like(seen, {255, 236, 200}, 2400), 1) << "the work lamp";
+
+    auto& enemy = f.world().bodies[static_cast<std::size_t>(f.enemy)];
+    enemy.set_state(0x8000);
+    enemy.timer = 8;
+    enemy.radius = 10;
+    EXPECT_TRUE(has_lamp(f.draw(), {255, 170, 80}, 600));
+    f.noted.clear();
+    ASSERT_TRUE(f.cockpit->outside_picture("ship", {.eye = {0, 600, 0}}));
+    ASSERT_EQ(f.noted.size(), 1u);
+    EXPECT_TRUE(has_lamp(f.noted.front(), {255, 236, 200}, 2400)) << "the window is lit";
+    EXPECT_FALSE(has_lamp(f.noted.front(), {255, 170, 80}, 600)) << "but by no blast";
+}
+
+TEST(long_ebb_flight_lights, the_arks_lamps_shine_where_she_is_drawn) {
+    // The Ark is the system's second body: her lamps are lit in flight, whichever of her models
+    // stands in for her, and far off, where she is drawn nearer and smaller, they are too.
+    SKIP_WITHOUT_LARGE_FILES();
+    lit_fight f("starspeed_flight_lights_ark", choice::medium);
+    ASSERT_TRUE(f.open());
+    auto& w = f.world();
+    const auto ark = std::ranges::find_if(
+        w.bodies, [](const auto& b) { return b.category == 8 && b.radius == 17000; });
+    ASSERT_NE(ark, w.bodies.end());
+    const auto away_from_her = [&](int units) {
+        put_body(w, 0, ark->at.x / 256, ark->at.y / 256 - units, ark->at.z / 256);
+        return f.draw();
+    };
+    // (The lamp at her airlock, by its colour.)
+    const auto airlock = [](const painted& p) {
+        const auto lamp = std::ranges::find_if(p.view.lamps, [](const render::lamp& l) {
+            return std::abs(l.colour[2] * 255 - 190) < 0.5f;
+        });
+        return lamp == p.view.lamps.end() ? render::lamp{} : *lamp;
+    };
+    const auto away = [](const render::lamp& l) { return std::hypot(l.at[0], l.at[1], l.at[2]); };
+    const auto near = airlock(away_from_her(30000));
+    EXPECT_EQ(near.reach, 2600);
+    EXPECT_NEAR(away(near), 30000, 3000);
+    // (All of her within 60,000 units: half as far and half as large, about.)
+    const auto far = airlock(away_from_her(103000));
+    EXPECT_NEAR(far.reach, 1300, 20);
+    EXPECT_NEAR(away(far), 51500, 1500);
 }
 
 TEST(long_ebb_flight_lights, the_fight_is_the_same_at_every_choice) {
