@@ -28,14 +28,14 @@ It shows one of each part a pack can give:
 | The courier: its parts | `rules/items.json`, `rules/ship.json`, `content/starting_goods.json` |
 | Cockpit | `content/cockpit.json`, `layouts/cockpit.json`, `pictures/cockpit.png` |
 | Engine room | `layouts/engine_room.json`, `pictures/room_back.png`, `pictures/room_parts.png`, `pictures/room_marks.png` |
-| 3D models and hit boxes | `models/`, `content/hit_boxes.json` |
+| 3D models and hit boxes: the ships are models by Kenney, brought in by a script | `models/`, `content/hit_boxes.json`, `tools/kenney/`, `tools/craft.py` |
 | Fight numbers | `rules/fight.json`, `rules/fight_shape.json` |
 | The raiders' ships and fleets | `rules/fleet_ships.json` |
 | How the raiders fight | `scripts/behaviours/close_and_hold.lua`, `scripts/raiders.lua`, `rules/fight_world.json` |
 | A docking port, and a room behind it | `rules/ports.json`, `content/cockpit.json` (`scenery`), `scripts/depot.lua`, `rooms/berth.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
 | [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights, hulls that shine, the courier's wake and a valve that blows off in the scene at Ashgate, on a graphics card | `content/lighting.json`, `content/model_looks.json`, `content/particles.json` |
-| [Textures](../../../docs/modding/experimental/textures.md): hull plates on the courier and the depot, and a marking on the courier's sides | `textures/`, `content/model_looks.json`, `tools/textures.py` |
+| [Textures](../../../docs/modding/experimental/textures.md): plating and worn paint on the ships, hull plates on the depot, and a marking on the courier and on the raiders | `textures/`, `content/model_looks.json`, `tools/textures.py` |
 | A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |
 
@@ -92,7 +92,7 @@ A port is mostly data. From the ground up:
    (`second`), with the depot's hit boxes (`hull`) and its port's mark (`ports`: an `id`, and `at` in the depot's own
    frame). Bodies are placed only together: `directions`, `world`, `models` and `bodies` are all needed, and
    `rules/fight_world.json` must allow as many (`"scenery_bodies": 2`). The models and their list
-   (`models/bodies.json`) are written by `tools/models.py`; the hull boxes are its `solid` parts.
+   (`models/bodies.json`) are written by `tools/models.py`; the hull boxes are the boxes of its parts.
 2. **The terms.** `rules/ports.json`, by the port's full name `haven.arm`: how near, how straight and how slow
    (`tolerance`, `lined`, `speed`, `hold`), where the readout begins (`guide`), that the port holds the ship
    (`capture`), how it lets go (`release_speed`, `release_frames`), what the console says (`docked`), the room going
@@ -140,8 +140,17 @@ your own:
   sheet of the parts and a sheet of the marks): a band for each bay, the sockets in it, the spare part at the end.
 - `models/`: the 3D models, as glTF binaries (`.glb`) with their lists. `models/ships.json` is the list of the player's
   side, in a fixed order the program knows (see below); `models/fleet.raiders.json` is the raiders' own list. Written by
-  `tools/models.py`, which builds each model from a few boxes and wedges with the Python standard library alone.
-- `content/hit_boxes.json`: the boxes a shot is tested against, for the courier's models and the raiders'.
+  `tools/models.py` with the Python standard library alone. The courier, the raider, the dart, the missile and the buoy
+  are models by [Kenney](https://www.kenney.nl) (CC0), which lie in `tools/kenney/` as they were published:
+  `tools/craft.py` turns and sizes them, gives each face one of the pack's materials (a dark face is the canopy, or the
+  wall of an engine's mouth with a fire in it) and says where their hit boxes are. The depot, the moon, the shots and the
+  explosions are built from boxes and wedges.
+- `textures/`, `content/model_looks.json`: what the models wear. Kenney's craft have plain colours and no pictures, so
+  their plates, seams, rivets and scratches are the pack's own patterns, drawn by `tools/textures.py` and laid on each
+  material by name. The game shows patterns and markings only on a ship whose radius is 40 pixels or more on the screen,
+  so a raider far off is plain. The courier's wake leaves both of its engines, and its deck lamp stands on a mast.
+- `content/hit_boxes.json`: the boxes a shot is tested against, for the courier's models and the raiders': a few close
+  about each hull, from `boxes` in `tools/craft.py`.
 - `rules/fight.json`, `rules/fight_shape.json`: the numbers of the fight (the courier's size and hull; the fight's table of
   objects and its one kind of launched craft, which a pack must give). `rules/fight_world.json` puts the fights in the
   wide world (places of 32 bits, ships that bump), which the raiders' script flies and which 3D scenes need.
@@ -189,7 +198,8 @@ your own:
 - `tools/`: the scripts that made the pictures, models, fonts and `ASSETS.toml`. They use only the Python 3 standard
   library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
 - `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
-  which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`).
+  which are made from DejaVu fonts (`fonts/LICENSE-DejaVu.txt`). The models in `tools/kenney/` are Kenney's, CC0-1.0 too
+  (`tools/kenney/LICENSE.txt`).
 
 ## What a flying pack needs
 
@@ -252,6 +262,7 @@ fonts are made by the scripts in `tools/` and make the same files each time.
 3. Change the raiders: their numbers and starting places in `rules/fleet_ships.json` (by hand, or with
    `starspeed-studio . fleet.set people=raiders kind=raider values='{"hull": 150}'`), how they fly by the values of their
    behaviour (`starspeed-studio . fleet.set_behaviour people=raiders kind=raider values='{"stand_off": 600}'`) or by a behaviour of
-   your own in `scripts/behaviours/`, their model in `tools/models.py` (and its hit
-   boxes, which that script writes).
+   your own in `scripts/behaviours/`, their model in `tools/craft.py` (put a model of
+   yours beside Kenney's, say how it is turned and sized, what its materials become and where its hit boxes are) and then
+   `python3 tools/models.py`.
 4. Replace the pictures. They share one 256-colour palette (`tools/palette.py` says which entries are for what).

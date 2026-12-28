@@ -2,16 +2,18 @@
 
     python3 tools/models.py
 
-It writes, from the lists of parts below:
+It writes, from the models in tools/kenney/ and the lists of parts below:
 
-  models/<name>.glb        a binary glTF 2 file for each model (flat colours, no pictures)
+  models/<name>.glb        a binary glTF 2 file for each model (flat colours, no pictures: the textures that
+                           lie on them are the pack's, content/model_looks.json)
   models/ships.json        the player's side: the list of meshes the cockpit and the fight draw by number
   models/fleet.raiders.json  the Raiders' own list (their species.json entry names it: "fleet_files")
-  content/hit_boxes.json   the boxes shots are tested against, one for each solid part of a model
+  content/hit_boxes.json   the boxes shots are tested against, of the courier and the raider (tools/craft.py, `boxes`)
   models/bodies.json       the bodies of a star system (content/cockpit.json, `scenery`): Haven's moon and depot
 
-A model is a list of parts, each a "frustum": a box whose far end (along the nose) may be a different size from
-its near end, so a nose, a wing and a fin are all the same call. glTF's axes are used as they are: +x to the
+The courier, the raider, the dart, the missile and the buoy are Kenney's models (tools/kenney/), which tools/craft.py
+turns into parts. The rest is built here of parts that are each a "frustum": a box whose far end (along the nose) may be a
+different size from its near end. glTF's axes are used as they are: +x to the
 ship's left, +y up, +z forward (the nose). Sizes are metres; models/*.json says `scale`: 24 game units to the metre.
 The game's own axes are x across, y ahead, z up, so a box is written with y and z exchanged (see `game_box`).
 
@@ -24,6 +26,8 @@ import struct
 import sys
 
 sys.dont_write_bytecode = True
+
+import craft
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -46,12 +50,30 @@ COLOURS = {
 # A colour in this set is a lamp: the painter draws it lit, whatever the light.
 LAMPS = {"glass", "bolt", "foe_bolt", "fire", "ember"}
 
+# The colours of the models made from Kenney's, and which of those are lamps.
+CRAFT_COLOURS = {
+    # The courier's side: pale plates, greyer ones, orange paint, a dark canopy and the fire in the engines.
+    "hull": (0.80, 0.83, 0.88),
+    "steel": (0.56, 0.60, 0.68),
+    "dark": (0.20, 0.23, 0.30),
+    "trim": (0.93, 0.58, 0.18),
+    "glass": (0.10, 0.20, 0.29),
+    "burn": (1.0, 0.74, 0.36),
+    # The raiders': iron, soot, red paint gone dull, a red visor and the heat of guns and engines.
+    "iron": (0.56, 0.53, 0.55),
+    "soot": (0.36, 0.34, 0.38),
+    "rust": (0.66, 0.21, 0.13),
+    "visor": (0.26, 0.05, 0.05),
+    "ember": (0.92, 0.36, 0.20),
+}
+CRAFT_LAMPS = {"burn", "ember"}
 
-def frustum(colour, z0, z1, near, far=None, y=0.0, x=0.0, solid=True):
+
+def frustum(colour, z0, z1, near, far=None, y=0.0, x=0.0):
     """A part from z0 to z1 (along the nose). `near` and `far` are (width, height) at z0 and z1 (`far` defaults to
-    `near`, a plain box); the part's middle is at (x, y). `solid` parts get a hit box."""
+    `near`, a plain box); the part's middle is at (x, y)."""
     far = far or near
-    return {"colour": colour, "z": (z0, z1), "near": near, "far": far, "x": x, "y": y, "solid": solid}
+    return {"colour": colour, "z": (z0, z1), "near": near, "far": far, "x": x, "y": y}
 
 
 def corners(part):
@@ -63,37 +85,25 @@ def corners(part):
     return out
 
 
-# Each model: its name and its parts. The player's courier is 12 m long, the raider 9 m.
+# Each model: its name and its parts. The player's courier is 11.5 m long and as wide, the raider 9.4 m by 6.5.
 MODELS = {
     # Model 0 of the player's side: a craft the ship has launched (this pack launches none, but the table needs it).
-    "dart": [frustum("hull", -0.8, 0.8, (0.6, 0.4), (0.1, 0.1))],
-    # Model 1: the player's courier. Seen only from a craft, or from the outside in the ship viewer.
-    "courier": [
-        frustum("hull", -6.0, 3.0, (3.2, 2.0), (2.4, 1.6)),                   # the body
-        frustum("hull", 3.0, 6.0, (2.4, 1.6), (0.3, 0.3)),                    # the nose
-        frustum("glass", 0.5, 3.2, (1.6, 0.8), (1.0, 0.4), y=1.0, solid=False),  # the canopy
-        frustum("dark", -3.5, 0.5, (9.0, 0.3), (7.0, 0.3), solid=True),        # the wings
-        frustum("trim", -6.4, -6.0, (2.6, 1.4), solid=False),                  # the engine glow
-        frustum("dark", -6.0, -3.5, (0.3, 2.6), (0.3, 1.0), y=1.6, solid=True),  # the fin
-    ],
+    "dart": craft.parts_of("dart"),
+    # Model 1: the player's courier. Seen only from a craft, or from the outside in the ship viewer. (The mast is ours: it
+    # carries the lamp that content/model_looks.json lights over the deck.)
+    "courier": craft.parts_of("courier") + [frustum("dark", -2.62, -2.38, (0.16, 1.2), (0.1, 1.2), y=2.4)],
     # Model 2: the missile.
-    "missile": [frustum("hull", -1.0, 0.6, (0.4, 0.4)), frustum("trim", 0.6, 1.2, (0.4, 0.4), (0.05, 0.05), solid=False)],
+    "missile": craft.parts_of("missile"),
     # Models 3, 4 and 5: the raiders' bolt, the courier's bolt and the spark of a glancing blow. Lamps, so thin.
     "foe_bolt": [frustum("foe_bolt", -1.2, 1.2, (0.35, 0.35), (0.1, 0.1))],
     "bolt": [frustum("bolt", -1.5, 1.5, (0.3, 0.3), (0.08, 0.08))],
     "spark": [frustum("bolt", -0.3, 0.3, (0.4, 0.4))],
     # Models 6 to 12: the seven sizes of an explosion.
-    "burst": [frustum("fire", -1.0, 1.0, (2.0, 2.0), (0.6, 0.6), solid=False)],
+    "burst": [frustum("fire", -1.0, 1.0, (2.0, 2.0), (0.6, 0.6))],
     # Model 13: the buoy a probe leaves.
-    "buoy": [frustum("trim", -0.5, 0.5, (0.8, 0.8))],
-    # The Raiders' ship (their fleet's model 0x100): a dark arrowhead with a hot gun in the nose.
-    "raider": [
-        frustum("iron", -4.5, 2.5, (3.0, 1.6), (2.0, 1.2)),                    # the body
-        frustum("iron", 2.5, 4.5, (2.0, 1.2), (0.3, 0.3)),                     # the nose
-        frustum("ember", -4.8, -4.5, (2.0, 1.0), solid=False),                 # the engine glow
-        frustum("dark", -4.0, 0.0, (8.0, 0.3), (3.0, 0.3), solid=True),        # the swept wings
-        frustum("ember", 3.0, 4.6, (0.4, 0.4), (0.2, 0.2), y=-0.5, solid=False),  # the gun
-    ],
+    "buoy": craft.parts_of("buoy"),
+    # The Raiders' ship (their fleet's model 0x100): a miner's craft with guns in its two booms.
+    "raider": craft.parts_of("raider"),
 }
 # The player's side, in the order the game numbers them: 0 the launched craft, 1 the player's ship, 2 the missile, 3 a
 # raider's bolt, 4 the courier's bolt, 5 a spark, 6 to 12 the explosions (small to large), 13 the buoy.
@@ -130,26 +140,24 @@ BODIES = {
         frustum("hull", -6.0, 12.0, (14.0, 10.0)),                             # the hub
         frustum("dark", -30.0, -6.0, (3.0, 3.0)),                              # the docking arm
         frustum("trim", -32.0, -30.0, (7.0, 7.0)),                             # its collar
-        frustum("glass", -6.2, -6.0, (6.0, 1.6), y=2.5, solid=False),          # a lit window over the arm
+        frustum("glass", -6.2, -6.0, (6.0, 1.6), y=2.5),          # a lit window over the arm
         frustum("iron", -3.0, 9.0, (5.0, 6.0), x=9.5),                         # a fuel tank
         frustum("iron", -3.0, 9.0, (5.0, 6.0), x=-9.5),                        # and another
-        frustum("ember", -32.3, -32.0, (1.0, 1.0), y=4.0, solid=False),        # the arm's lamp
+        frustum("ember", -32.3, -32.0, (1.0, 1.0), y=4.0),        # the arm's lamp
     ],
 }
 
 
-def game_box(part):
-    """The part's box in the game's units and axes: x across, y ahead, z up. `from` is the corner with the smallest
-    numbers and `size` how long the box is each way."""
-    pts = corners(part)
-    lo = [min(p[i] for p in pts) for i in range(3)]
-    hi = [max(p[i] for p in pts) for i in range(3)]
+def game_box(lo, hi):
+    """The box between two corners (metres, glTF's axes) in the game's units and axes: x across, y ahead, z up. `from` is
+    the corner with the smallest numbers and `size` how long the box is each way."""
     g = lambda v: round(v * SCALE)
     return {"from": [g(lo[0]), g(lo[2]), g(lo[1])], "size": [g(hi[0]) - g(lo[0]), g(hi[2]) - g(lo[2]), g(hi[1]) - g(lo[1])]}
 
 
 def faces(part):
-    """The six faces of a frustum, each as its four points (counter-clockwise from outside) and its normal."""
+    """A part's faces, each as its points (counter-clockwise from outside) and its normal: a frustum's six, or those of
+    a part that is a list of faces."""
     if "faces" in part:
         return part["faces"]
     c = corners(part)
@@ -165,19 +173,14 @@ def faces(part):
     return out
 
 
-def centre_of(parts):
-    pts = [p for part in parts for p in corners(part)]
-    return [(min(q[i] for q in pts) + max(q[i] for q in pts)) / 2 for i in range(3)]
-
-
 def pad4(data, fill=b"\0"):
     return data + fill * (-len(data) % 4)
 
 
-def glb(parts):
+def glb(parts, colours, lamps):
     """A binary glTF 2 file of the parts: one mesh, a primitive and a material for each colour."""
     blob, views, accessors, prims, materials = b"", [], [], [], []
-    for colour in COLOURS:
+    for colour in colours:
         used = [pt for pt in parts if pt["colour"] == colour]
         if not used:
             continue
@@ -186,8 +189,9 @@ def glb(parts):
             for quad, n in faces(part):
                 base = len(points)
                 points += quad
-                normals += [n] * 4
-                indices += [base, base + 1, base + 2, base, base + 2, base + 3]
+                normals += [n] * len(quad)
+                for k in range(1, len(quad) - 1):
+                    indices += [base, base + k, base + k + 1]
         flat = [a for p in points for a in p]
         lo = [min(p[i] for p in points) for i in range(3)]
         hi = [max(p[i] for p in points) for i in range(3)]
@@ -201,9 +205,9 @@ def glb(parts):
             accessors.append({"bufferView": len(views) - 1, "componentType": kind, "count": count, **extra})
             blob += pad4(data)
             entry[name] = len(accessors) - 1
-        material = {"name": colour, "pbrMetallicRoughness": {"baseColorFactor": list(COLOURS[colour]) + [1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}}
-        if colour in LAMPS:
-            material["emissiveFactor"] = list(COLOURS[colour])
+        material = {"name": colour, "pbrMetallicRoughness": {"baseColorFactor": list(colours[colour]) + [1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}}
+        if colour in lamps:
+            material["emissiveFactor"] = list(colours[colour])
         materials.append(material)
         prims.append({"attributes": {"POSITION": entry["POSITION"], "NORMAL": entry["NORMAL"]}, "indices": entry["indices"], "material": len(materials) - 1})
     doc = {"asset": {"version": "2.0", "generator": "tools/models.py"}, "scene": 0, "scenes": [{"nodes": [0]}],
@@ -217,7 +221,8 @@ def glb(parts):
 
 def radius_of(parts):
     """The farthest any corner is from the model's origin, in game units (the list's `radius`)."""
-    return max(1, round(max(sum(a * a for a in p) ** 0.5 for part in parts for p in corners(part)) * SCALE))
+    far = max(sum(a * a for a in p) ** 0.5 for part in parts for points, _ in faces(part) for p in points)
+    return max(1, round(far * SCALE))
 
 
 def write_json(path, value):
@@ -232,28 +237,31 @@ def main():
         path = os.path.join(ROOT, "models", name + ".glb")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
-            f.write(glb(parts))
+            f.write(glb(parts, CRAFT_COLOURS, CRAFT_LAMPS) if name in craft.MODELS else glb(parts, COLOURS, LAMPS))
 
     def listing(entries):
         """The list of meshes: a mesh is a model's file, its `scale` (what each point is multiplied by to be in game
-        units) and its `radius`. A mesh used for several sizes (the explosions) is listed once for each."""
+        units) and its `radius`. A mesh used for several sizes (the explosions) is listed once for each. `closed`: the
+        surface is whole, so the faces turned away from the eye need not be drawn."""
         out = []
         for i, (name, times) in enumerate(entries):
             label = "explosion_%d" % (i - 6) if name == "burst" else name
-            out.append({"name": label, "file": name + ".glb", "scale": round(SCALE * times, 2),
-                        "radius": max(1, round(radius_of(MODELS[name]) * times))})
+            mesh = {"name": label, "file": name + ".glb", "scale": round(SCALE * times, 2),
+                    "radius": max(1, round(radius_of(MODELS[name]) * times))}
+            if craft.MODELS.get(name, {}).get("closed"):
+                mesh["closed"] = True
+            out.append(mesh)
         return {"meshes": out}
 
     write_json(os.path.join(ROOT, "models", "ships.json"), listing(SHIPS))
     write_json(os.path.join(ROOT, "models", "fleet.raiders.json"), listing(FLEET))
-    far = lambda parts: max(sum(a * a for a in p) ** 0.5 for part in parts for quad, _ in faces(part) for p in quad)
     write_json(os.path.join(ROOT, "models", "bodies.json"), {"meshes": [
-        {"name": name, "file": name + ".glb", "scale": SCALE, "radius": round(far(parts) * SCALE)}
+        {"name": name, "file": name + ".glb", "scale": SCALE, "radius": radius_of(parts)}
         for name, parts in BODIES.items()]})
     boxes = {
-        "player": [[], [game_box(p) for p in MODELS["courier"] if p["solid"]]],
+        "player": [[], [game_box(*b) for b in craft.boxes_of("courier")]],
         # (By the species' numbers from 0: 0 and 1 are nobody and the player's people; the Raiders are 2.)
-        "species": [[], [], [[game_box(p) for p in MODELS["raider"] if p["solid"]]]],
+        "species": [[], [], [[game_box(*b) for b in craft.boxes_of("raider")]]],
     }
     write_json(os.path.join(ROOT, "content", "hit_boxes.json"), boxes)
     print("wrote %d models" % (len(MODELS) + len(BODIES)))

@@ -1,16 +1,26 @@
 {"lamps": {"courier": {"lights": [
-  {"id": "deck", "at": [0, -60, 84], "colour": [255, 214, 160], "reach": 420, "strength": 70, "cone": 58, "facing": [0, -0.3, -1], "halo": 3}
+  {"id": "deck", "at": [0, -60, 76], "colour": [255, 214, 160], "reach": 420, "strength": 70, "cone": 58, "facing": [0, -0.3, -1], "halo": 3}
 ]}},
  "emitters": {"courier": [
-  {"id": "wake", "effect": "wake", "at": [0, -154, 0], "facing": [0, -1, 0], "drive": true},
-  {"id": "valve", "effect": "vapour", "at": [40, -60, 0], "facing": [1, -0.2, 0.3], "from_damage": 40}
+  {"id": "wake", "effect": "wake", "at": [-46, -138, -13], "facing": [0, -1, 0], "drive": true},
+  {"id": "wake_right", "effect": "wake", "at": [46, -138, -13], "facing": [0, -1, 0], "drive": true},
+  {"id": "valve", "effect": "vapour", "at": [67, -100, -8], "facing": [1, -0.2, 0.3], "from_damage": 40}
 ]},
  "parts": {
-  "courier": {"hull": {"shine": 50, "texture": "plate"}, "dark": {"shine": 25, "texture": "plate"}},
+  "courier": {"hull": {"shine": 45, "texture": "panels", "strength": 60}, "steel": {"shine": 30, "texture": "panels", "strength": 60},
+              "trim": {"texture": "paint", "strength": 75}, "dark": {"texture": "panels", "size": 2}, "glass": {"shine": 80}},
+  "dart": {"hull": {"shine": 45, "texture": "panels", "size": 1, "strength": 50}, "steel": {"texture": "panels", "size": 1, "strength": 50},
+           "trim": {"texture": "paint", "size": 1, "strength": 50}, "glass": {"shine": 80}},
+  "raider": {"iron": {"shine": 30, "texture": "panels", "size": 3, "strength": 65}, "soot": {"texture": "panels", "size": 3, "strength": 65},
+             "rust": {"texture": "paint", "size": 3, "strength": 75}, "visor": {"shine": 80}},
+  "missile": {"hull": {"shine": 50, "texture": "paint", "size": 1, "strength": 50}},
   "depot": {"all": {"texture": "plate", "size": 8}},
   "buoy": {"trim": {"shine": 60}}
 },
  "marks": {"courier": [
-  {"texture": "chevron", "at": [1.6, 3.9, 0], "facing": "right", "size": [1.6, 1.6], "parts": ["hull"]},
-  {"texture": "chevron", "at": [-1.6, 3.9, 0], "facing": "left", "size": [1.6, 1.6], "turn": 180, "parts": ["hull"]}
+  {"texture": "chevron", "at": [3.6, -1.9, -0.6], "facing": "up", "size": [1.5, 1.5], "turn": -90, "parts": ["hull", "trim"]},
+  {"texture": "chevron", "at": [-3.6, -1.9, -0.6], "facing": "up", "size": [1.5, 1.5], "turn": -90, "parts": ["hull", "trim"]}
+ ],
+ "raider": [
+  {"texture": "claws", "at": [0, -2.2, 1.3], "facing": "up", "size": [1.7, 1.7]}
 ]}}

@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "96efd191b42728a73442408b673428ec05796ff03c8d5adc66bb5b5eb5e482ce"
+sha256 = "d6397f08bccbdbe8de5cec805ef974cc19d052c0b5d445209cb185526c1e008f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -51,7 +51,7 @@ licence = "CC0-1.0"
 path = "content/hit_boxes.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "876448a43050190dee7e3e6ba4bcf0bfdc26e90d27f5f22760c5192e38c0d7f2"
+sha256 = "4b072a1ab437c5c034f853d16aa8803e122051f787d3bc86eb71b6cde5709f9e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -63,7 +63,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "7651ff790e786a52b043d4b8d432b0cf5309c34ab29a35d7655758962d74eb00"
+sha256 = "10f2f7a4d58a826f7560b48c235b1bc604920012521f05554080b55126272690"
 licence = "CC0-1.0"
 
 [[file]]
@@ -196,7 +196,8 @@ licence = "CC0-1.0"
 path = "models/buoy.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "f79f578b7774444d739ad0986496b14934973a5b622e0fbf1c77f3c51b836924"
+inputs = ["tools/kenney/buoy.glb"]
+sha256 = "3b0b8f49d300413d83a1147d23706ab45e56db50fd953d178a1fc6b8786f161a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -210,14 +211,16 @@ licence = "CC0-1.0"
 path = "models/courier.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "ccf29275d9a3d84d3e60db7e4b357b0c7b2913e8effdd3f768f7047744a43066"
+inputs = ["tools/kenney/craft_speederA.glb"]
+sha256 = "c395ce507858c7ce75560a80b81279dc26713448ef16aaab1e9dbba993533e89"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/dart.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "cd4894d94df93ca1606ec38107639083d9a412e4f6e59a6d09f4f1095fb482cd"
+inputs = ["tools/kenney/craft_racer.glb"]
+sha256 = "9854c8a22e78c2ca33b8982ab0dd53201f076552be49bd7effc2dda1da67b057"
 licence = "CC0-1.0"
 
 [[file]]
@@ -231,7 +234,7 @@ licence = "CC0-1.0"
 path = "models/fleet.raiders.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "12de8901e44436846f17e491881248b89e0e29bf4623159dc0a3f40c632f9083"
+sha256 = "2db16f558cd62ad103c1dfd96bad898d85a18e2b547b6f91ec374397141ab360"
 licence = "CC0-1.0"
 
 [[file]]
@@ -245,7 +248,8 @@ licence = "CC0-1.0"
 path = "models/missile.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "32d0031c682f2e48a8c0e8b88d3f921cf4c456da0fe7eec9cec39d13b0bf5964"
+inputs = ["tools/kenney/ammo_rocketModern.glb"]
+sha256 = "5f53417fc22bf769c557f691024db8cb4a5ad4b978d4960d7c80cc826b53930d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -259,14 +263,15 @@ licence = "CC0-1.0"
 path = "models/raider.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "66890d70cbfa5a4d02823bad486f0a8ae97df10c89a57faab3d4e278f06861a9"
+inputs = ["tools/kenney/craft_miner.glb"]
+sha256 = "2287b510f11f279cb9f20ec40ab083e76490689802f2b242109bff38a8091ae0"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/ships.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "6e5bad11a032df98d8130aaa7a5e1bc38fa4efaafaa7abd994980f6ac22df1ed"
+sha256 = "3c56b173a417b7101bf953cdc8df4aeb8bca1366fea3caa9cb337b88a9896efd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -466,15 +471,15 @@ sha256 = "2b5a2689a3ddf4bc0e87511ca43eb3dcde1d87b35a8536477f71825295ca66d6"
 licence = "CC0-1.0"
 
 [[file]]
-path = "scripts/depot.lua"
-generator = "hand-written"
-sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
-licence = "CC0-1.0"
-
-[[file]]
 path = "scripts/behaviours/close_and_hold.lua"
 generator = "hand-written"
 sha256 = "347b202ab18170ce3bb35a2e19b6e0328f4d10f36427882d15a78166736b8e21"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/depot.lua"
+generator = "hand-written"
+sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
 licence = "CC0-1.0"
 
 [[file]]
@@ -535,6 +540,27 @@ sha256 = "20085d46d812b510d767dc329fbebb1f6429715fe95850643ee40e5f17bd893b"
 licence = "CC0-1.0"
 
 [[file]]
+path = "textures/claws.png"
+generator = "tools/textures.py"
+command = "python3 tools/textures.py"
+sha256 = "227e73ab26f292435fd7925f31089359dad442e342afe43ad59c0740fd3096c5"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/paint.png"
+generator = "tools/textures.py"
+command = "python3 tools/textures.py"
+sha256 = "fa07ace8f4758235a173433a32da955fcb99961d8f837701cc858b51d460972d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "textures/panels.png"
+generator = "tools/textures.py"
+command = "python3 tools/textures.py"
+sha256 = "2654d6bf001f42b39bc2f3bbf977d4ac57a609da9773aae5e8c456062af68148"
+licence = "CC0-1.0"
+
+[[file]]
 path = "textures/plate.png"
 generator = "tools/textures.py"
 command = "python3 tools/textures.py"
@@ -544,7 +570,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "textures/textures.json"
 generator = "hand-written"
-sha256 = "3cea817810b6544f4826f152d30dad732f509a3c67438fa6bd93d37e9b196e42"
+sha256 = "7427b282a85eb30550865be64aaf75fc4c5d54d87f726cebb9ea499b2dda2a8e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -566,21 +592,63 @@ sha256 = "dccbab65237fc456afca7b803d2dde635155fc79339ab5055a4c08914f830806"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/craft.py"
+generator = "hand-written"
+sha256 = "52cc0b5076999eeaf67f6ab66c0093124cb64e0d4c1d5b4b6eef6a272575d794"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/fonts.py"
 generator = "hand-written"
 sha256 = "38ca4b3d8761623b2ab2e8ab4606a02b8708bd9e40c4f34258de6c5bfd2d2967"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/kenney/LICENSE.txt"
+generator = "hand-written"
+sha256 = "0bb15ad897dc61a6f8829091e6647cd82d1ebe34d1ab356d24664741d74a1d5d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/kenney/ammo_rocketModern.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "159e321d7b9b456afc2956e0501f603903239e3c649fdc78b4a2d06e07d20c49"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/kenney/buoy.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "25cde68fddeaf8a43bb5c7d844817680f0ad9598b0df34a3b4ab79aafa55e14e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/kenney/craft_miner.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "de32320578886d2e73b1cd24b6161c9bd855e3a172bc2abcc8cb7bdd46352348"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/kenney/craft_racer.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "bce8cb3d037a67e151ea6b68bba5876f53f4c77dfd43892c1c72892d5ab1c5aa"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/kenney/craft_speederA.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "dc48652fa5c59088a5e3902abce7598199f32e0dcb8c91bac25e17bb8ce15876"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "8976ab92771063b34b2e925a8d60af6a41859bfbc8deae25d5d7f6665068be14"
+sha256 = "1bb913cb828029af14651ed31248193facd30f75198b67c7358ace4f47e7a287"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/models.py"
 generator = "hand-written"
-sha256 = "90387632610b8ad457a54e71e53b03ed1b4b588e69db4be9e25e10d6db54c527"
+sha256 = "14eda832ee58474db17e687061d3130549d8467d95e0198a8b3a56a84c05826d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -636,7 +704,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/textures.py"
 generator = "hand-written"
-sha256 = "016c7b52428fac8d80bf7eef6e74936d2ef7bb826e0d7becc6afba7792502381"
+sha256 = "7f9078cc3c9b0575a784031cbad3da0de2592191b561949661b2df3715b6382b"
 licence = "CC0-1.0"
 
 [[file]]

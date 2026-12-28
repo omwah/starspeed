@@ -4,7 +4,8 @@
    "name": "raider",
    "file": "raider.glb",
    "scale": 24,
-   "radius": 136
+   "radius": 126,
+   "closed": true
   }
  ]
 }
