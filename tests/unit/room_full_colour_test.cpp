@@ -107,6 +107,66 @@ TEST(room_full_colour, a_game_of_256_colours_shows_the_nearest_ones) {
     }
 }
 
+TEST(room_full_colour, renderers_of_both_kinds_draw_the_room_in_turn) {
+    // (As photo mode does in a game of 256 colours, whichever comes first.)
+    for (const bool full_first : {true, false}) {
+        SCOPED_TRACE(full_first);
+        full_colour_room alone(1), room(1);
+        render::indexed_renderer only(room_space), entries(room_space);
+        alone.draw(only);
+        render::two_plane_renderer full(1, room_space);
+        if (full_first)
+            room.draw(full);
+        for (int turn = 0; turn < 2; ++turn) {
+            room.draw(entries);
+            EXPECT_EQ(entries.screen_image().pixels, only.screen_image().pixels) << turn;
+            room.draw(full);
+            EXPECT_EQ(wrong_pixels(full.screen_image(), 1), 0) << turn;
+        }
+    }
+}
+
+TEST(room_full_colour, photo_mode_shows_the_room_in_a_game_of_256_colours) {
+    full_colour_room room(1);
+    render::indexed_renderer r(room_space);
+    room.keys.set("flight.cinematic_next", {"key:f2"});
+    room.draw(r, 2);
+    const auto before = r.screen_image().pixels;
+    input::input_event f2;
+    f2.code = "key:f2", f2.pressed = true;
+    room.in.handle(f2);
+    room.draw(r, 1);
+    ASSERT_TRUE(room.screen->photo_mode());
+    const auto& after = r.screen_image();
+    // (The banner with the mode's name lies over a part of it.)
+    std::size_t same = 0;
+    for (std::size_t i = 0; i < before.size(); ++i)
+        same += after.pixels[i] == before[i];
+    EXPECT_GT(same, before.size() / 2);
+}
+
+TEST(room_full_colour, the_nearest_entries_found_quickly_are_the_ones_found_one_by_one) {
+    std::mt19937 rng(3);
+    const auto any = [&] { return static_cast<std::uint8_t>(rng() & 0xFF); };
+    for (int round = 0; round < 6; ++round) {
+        content::palette pal{};
+        // (Spread out, gathered in a corner, and with colours given twice.)
+        for (std::size_t i = 0; i < 256; ++i)
+            pal.colors[i] = round % 3 == 0   ? content::rgb{any(), any(), any()}
+                            : round % 3 == 1 ? content::rgb{static_cast<std::uint8_t>(any() / 8),
+                                                            static_cast<std::uint8_t>(any() / 8), 9}
+                                             : pal.colors[i / 2];
+        if (round % 3 == 2)
+            pal.colors[200] = pal.colors[7] = {any(), any(), any()};
+        room::nearest_entries near(pal);
+        for (int n = 0; n < 20000; ++n) {
+            const content::rgb c{any(), any(), any()};
+            ASSERT_EQ(near.of(c.r, c.g, c.b), render::nearest_entry(pal, c))
+                << round << ": " << int{c.r} << " " << int{c.g} << " " << int{c.b};
+        }
+    }
+}
+
 TEST(room_full_colour, half_clear_pixels_are_laid_on_the_rooms_colour_and_clear_ones_stay) {
     content::image p{3, 1, content::pixel_format::rgba8, {}, {}};
     p.pixels = {100, 200, 0, 0, 100, 200, 0, 128, 100, 200, 0, 255};

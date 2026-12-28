@@ -4,6 +4,7 @@
 
 #include "content/content.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/cinematic_layout.h"
 #include "games/common/ui/screen.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_screen.h"
@@ -166,6 +167,11 @@ struct full_colour_room {
         a.lighting = std::make_shared<const games::supply::pack_lighting>(std::move(lighting));
         a.lights = std::make_shared<const settings::lights_choice>(settings::lights_choice::medium);
         a.presentation = &presentation;
+        auto views = std::make_shared<games::screens::cinematic_layout>();
+        views->views.emplace_back();
+        a.views = std::move(views);
+        a.camera_choice = std::make_shared<games::screens::cinematic_choice>();
+        a.camera_choice->free_camera = true;
         screen = std::make_unique<rm::screen>(std::move(a));
     }
 

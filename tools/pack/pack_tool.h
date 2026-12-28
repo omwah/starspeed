@@ -6,6 +6,7 @@
 #include "core/error.h"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <iosfwd>
@@ -232,6 +233,8 @@ struct room_import_options {
     bool paletted = false;
     bool ledger = false; ///< also give the provenance ledger's entry of the file written
     std::string licence; ///< the licence that entry names
+    /// The most bytes of the picture the map's tiles are drawn into (a technical ceiling).
+    std::uintmax_t most_drawn_bytes = 64u << 20;
 };
 
 /// What a Tiled map makes of a room: its set file's text, as `room import` writes it.

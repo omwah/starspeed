@@ -322,10 +322,18 @@ private:
         int x = 0, y = 0;
     };
     std::vector<cut> behinds_;
-    /// A backdrop in full colour, and the walk-behinds cut from it, made ready for `r`, whose
-    /// palette is the room's: once, as the room is first drawn.
-    void make_ready(const render::renderer& r);
-    bool ready_ = false;
+    /// A backdrop in full colour, and the walk-behinds cut from it, as one kind of renderer draws
+    /// them.
+    struct made_ready {
+        content::palette colours; ///< the palette they were made for
+        content::image backdrop;
+        std::vector<content::image> behinds;
+    };
+    /// Those for `r`, whose palette is the room's; null where what the room has is drawn as it is.
+    /// (The game's renderer and photo mode's may be of the two kinds, and each has its own.)
+    const made_ready* ready_for(const render::renderer& r);
+    std::optional<made_ready> ready_full_, ready_entries_;
+    bool half_clear_ = false; ///< a pixel of the full-colour backdrop is neither clear nor opaque
     /// What the windows show, taken as the room is first drawn and kept until it is left (none
     /// yet: not taken).
     std::optional<std::vector<pane>> panes_;

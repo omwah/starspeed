@@ -93,6 +93,9 @@ screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script
     // The walk-behinds: the backdrop's pixels inside each polygon (a pixel by its middle), clear
     // outside it, cut once.
     const auto& back = assets_.backdrop;
+    if (back && back->format == content::pixel_format::rgba8)
+        for (std::size_t i = 3; i < back->pixels.size() && !half_clear_; i += 4)
+            half_clear_ = back->pixels[i] != 0 && back->pixels[i] != 255;
     for (const auto& wb : assets_.room->walk_behinds()) {
         cut made;
         if (back && back->valid() && !wb.points.empty()) {
@@ -823,6 +826,11 @@ void screen::draw_photo(ui::screen_context& ctx) {
     if (new_size || was.x != part.x || was.y != part.y || was.w != part.w || was.h != part.h) {
         photo_->shown = screens::resampled(photo_->whole, part, per_unit, space.width * per_unit,
                                            space.height * per_unit);
+        // (A renderer of 256 colours draws no picture in full colour.)
+        if (!ctx.renderer.draws_full_colour()) {
+            nearest_entries entries(ctx.renderer.palette());
+            photo_->shown = in_entries(photo_->shown, entries);
+        }
         photo_->shown_part = part;
         photo_->shown_per_unit = per_unit;
     }
@@ -1055,26 +1063,33 @@ void screen::look_out() {
     }
 }
 
-void screen::make_ready(const render::renderer& r) {
-    ready_ = true;
-    const auto full = [](const content::image& p) {
-        return p.format == content::pixel_format::rgba8 && p.valid();
-    };
-    if (!assets_.backdrop || !full(*assets_.backdrop))
-        return;
+const screen::made_ready* screen::ready_for(const render::renderer& r) {
+    if (!assets_.backdrop || assets_.backdrop->format != content::pixel_format::rgba8 ||
+        !assets_.backdrop->valid())
+        return nullptr;
+    if (r.draws_full_colour() && !half_clear_)
+        return nullptr;
     const auto& colours = r.palette();
-    const auto& under = colours.colors[static_cast<std::size_t>(assets_.colour & 0xFF)];
-    const auto readied = [&](const content::image& from) {
-        if (!r.draws_full_colour())
-            return in_entries(from, colours);
-        auto out = from;
-        lay_on(out, under);
-        return out;
+    auto& kept = r.draws_full_colour() ? ready_full_ : ready_entries_;
+    if (kept && kept->colours.colors == colours.colors)
+        return &*kept;
+    kept.emplace();
+    kept->colours = colours;
+    const auto make = [&](const auto& readied) {
+        kept->backdrop = readied(*assets_.backdrop);
+        for (const auto& wb : behinds_)
+            kept->behinds.push_back(readied(wb.picture));
     };
-    assets_.backdrop = std::make_shared<const content::image>(readied(*assets_.backdrop));
-    for (auto& wb : behinds_)
-        if (full(wb.picture))
-            wb.picture = readied(wb.picture);
+    if (r.draws_full_colour()) {
+        make([&](content::image picture) {
+            lay_on(picture, colours.colors[static_cast<std::size_t>(assets_.colour & 0xFF)]);
+            return picture;
+        });
+    } else {
+        nearest_entries entries(colours);
+        make([&](const content::image& picture) { return in_entries(picture, entries); });
+    }
+    return &*kept;
 }
 
 std::optional<particle_amount> screen::particles_wanted() const {
@@ -1141,12 +1156,12 @@ void screen::draw(ui::screen_context& ctx) {
             }
     }
     ui::install_ui_palette(r);
-    if (!ready_)
-        make_ready(r);
-    if (assets_.backdrop)
-        r.draw_sprite({}, 0, 0, *assets_.backdrop);
+    // (The windows first: they are cut out of the walk-behinds.)
     if (!panes_)
         look_out();
+    const auto* const ready = ready_for(r);
+    if (assets_.backdrop)
+        r.draw_sprite({}, 0, 0, ready ? ready->backdrop : *assets_.backdrop);
     for (const auto& one : *panes_)
         r.draw_sprite({}, one.x, one.y, one.picture);
     // (The particles at a depth line go before the first thing drawn that is nearer than it; the
@@ -1165,7 +1180,9 @@ void screen::draw(ui::screen_context& ctx) {
             given_off(0, d.walk_behinds()[static_cast<std::size_t>(item.behind)].baseline);
             const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];
             if (wb.picture.width > 0)
-                r.draw_sprite({}, wb.x, wb.y, wb.picture);
+                r.draw_sprite({}, wb.x, wb.y,
+                              ready ? ready->behinds[static_cast<std::size_t>(item.behind)]
+                                    : wb.picture);
             continue;
         }
         const auto& o = d.at(item.object);

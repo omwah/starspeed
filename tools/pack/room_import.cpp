@@ -605,7 +605,8 @@ private:
                 image_ = image->get<std::string>();
                 image_layer_ = where;
                 image_shown_ = shown_in_tiled(layer);
-                image_faded_ = faded(layer);
+                image_faded_ = faded(layer, grid_.full_colour);
+                image_look_ = faded(layer, false);
                 drawn_.push_back({where, {}, path_of_utf8(image_), opacity_of(layer)});
                 continue;
             }
@@ -673,11 +674,11 @@ private:
     }
 
     /// What of the layer's look the backdrop drawn cannot have, in words; empty where nothing is.
-    /// (In full colour a layer may be partly clear.)
-    std::string faded(const json& layer) const {
+    /// (With `partly_clear`, as in full colour, a layer may be so.)
+    static std::string faded(const json& layer, bool partly_clear) {
         if (const auto at = layer.find("opacity"); at != layer.end()) {
             const bool number = at->is_number();
-            if (!number || (!grid_.full_colour && at->get<double>() != 1))
+            if (!number || (!partly_clear && at->get<double>() != 1))
                 return "is drawn partly clear in Tiled (its Opacity is not 1)";
         }
         if (const auto at = layer.find("tintcolor");
@@ -727,7 +728,7 @@ private:
                              " is hidden in Tiled, so its tiles are not drawn into the backdrop");
             return {};
         }
-        if (const auto how = faded(layer); !how.empty())
+        if (const auto how = faded(layer, grid_.full_colour); !how.empty())
             return refuse_faded(where, how);
         const auto cells =
             static_cast<std::size_t>(grid_.across) * static_cast<std::size_t>(grid_.down);
@@ -938,6 +939,14 @@ private:
         } else if (named_backdrop) {
             doc["backdrop"] = named_backdrop->value;
         } else if (!image_.empty()) {
+            // (No picture is drawn: the game shows the image layer's as it is.)
+            if (!image_look_.empty())
+                return fail(image_layer_,
+                            image_look_ +
+                                ", and with no tiles in the map the game shows its picture as the "
+                                "file has it: set the layer's Opacity to 100, its Blend Mode to "
+                                "Normal and its Tint Color to none, and make the change in the "
+                                "picture itself");
             auto backdrop = judge_backdrop(false);
             if (!backdrop)
                 return std::unexpected(backdrop.error());
@@ -1431,9 +1440,10 @@ private:
     bool asks_paletted_ = false, backdrop_in_full_colour_ = false;
     std::string image_, image_layer_, backdrop_from_;
     bool image_shown_ = true, has_tiles_ = false;
-    std::string image_faded_;
-    json tilesets_;                  ///< the map's, as it lists them
-    tile_grid grid_;                 ///< its cells
+    std::string image_faded_; ///< what of the image layer's look cannot be drawn with the tiles
+    std::string image_look_;  ///< what of it is not the picture's own
+    json tilesets_;           ///< the map's, as it lists them
+    tile_grid grid_;          ///< its cells
     std::vector<drawn_layer> drawn_; ///< the layers drawn, where any has tiles
     std::optional<content::image> drawn_picture_;
     std::string drawn_name_;
@@ -1719,14 +1729,18 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
             return std::unexpected(made.error());
         picture = std::move(*made);
         // (The import reads the picture there before it draws over it, and check does too.)
-        if (picture.size() > most_picture_bytes)
+        if (picture.size() > options.most_drawn_bytes) {
+            constexpr std::uintmax_t mib = 1u << 20;
+            // (Rounded up, so that what is too large is never told as the most accepted.)
             return core::fail(core::errc::invalid,
                               context.shown + ": the picture its tiles are drawn into would be " +
-                                  std::to_string(picture.size() >> 20) + " MiB, and at most " +
-                                  std::to_string(most_picture_bytes >> 20) +
+                                  std::to_string((picture.size() + mib - 1) / mib) +
+                                  " MiB, and at most " +
+                                  std::to_string(options.most_drawn_bytes / mib) +
                                   " MiB are accepted (a technical ceiling of the import): make the "
                                   "room smaller, for example 1920 by 1080 pixels; nothing is "
                                   "written");
+        }
     }
 
     // (Written whole or not at all: each into a file of its own beside its place, then put in its

@@ -78,7 +78,8 @@ A backdrop is drawn in full colour: `pictures/shop.png` is written as an RGB pic
   Normal, are refused.
 - An image layer among the tiles may be a PNG of any kind.
 - In a map with an image layer and no tiles, that picture of `pictures/` is the backdrop itself: in full colour, or a
-  palette picture on the game's palette. Nothing is drawn or written over it.
+  palette picture on the game's palette. Nothing is drawn or written over it, and the game shows it as the file has
+  it: a layer with an Opacity under 100, a Tint Color or a Blend Mode is refused there.
 - No palette need be known.
 
 The game shows the picture in its own colours, whether or not its `game.toml` says `truecolour`; see

@@ -1813,6 +1813,69 @@ TEST(room_import_full_colour, the_tool_writes_it_draws_over_it_and_the_check_and
     }
 }
 
+TEST(room_import_full_colour, an_image_layer_alone_is_not_faded_tinted_or_mixed) {
+    // (Nothing is drawn of such a map: the game shows the picture as the file has it.)
+    const auto pack = colour_pack("tiles_full_look");
+    write_rgba_picture(pack / "pictures/wall.png", 32, 24,
+                       [](int x, int y) { return std::array{x * 7, y * 9, 77, 255}; });
+    const json wall = {{"type", "imagelayer"}, {"name", "wall"}, {"image", "../pictures/wall.png"}};
+    for (const auto& [key, value, words] : std::vector<std::tuple<std::string, json, std::string>>{
+             {"opacity", 0.5, "its Opacity is not 1"},
+             {"tintcolor", "#ff0000", "it has a Tint Color"},
+             {"mode", "multiply", "its Blend Mode is not Normal"}}) {
+        auto faded = wall;
+        faded[key] = value;
+        refused_in(pack, small_map(json::array({faded}), json::array()),
+                   {"layer 'wall'", words, "with no tiles in the map", "set the layer's Opacity"},
+                   false);
+    }
+    auto plain = wall;
+    plain["opacity"] = 1;
+    EXPECT_TRUE(import_in(pack, small_map(json::array({plain}), json::array()), false));
+    // (With tiles it is drawn, and its Opacity kept.)
+    auto half = wall;
+    half["opacity"] = 0.5;
+    const auto shade = tiles_of("shade", {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4});
+    const auto both = import_in(pack, small_map(json::array({half, shade})), false);
+    ASSERT_TRUE(both) << both.error().message;
+    EXPECT_EQ(colour_at(*both->drawn, 20, 10), (std::array{140, 90, 77, 128}));
+}
+
+TEST(room_import_full_colour, a_picture_past_the_ceiling_is_refused_and_told_rounded_up) {
+    // (A tile of 600 by 600 pixels of noise, which no file makes smaller: a little over 1 MiB.)
+    const auto pack = colour_pack("tiles_full_large");
+    std::uint32_t seed = 1;
+    write_rgba_picture(pack / "rooms/tiles/a.png", 600, 600, [&](int, int) {
+        const auto any = [&] {
+            return static_cast<int>((seed = seed * 1664525 + 1013904223) >> 24);
+        };
+        const int r = any(), g = any(), b = any();
+        return std::array{r, g, b, 255};
+    });
+    auto sheet = sheet_a;
+    sheet["tilewidth"] = sheet["tileheight"] = sheet["imagewidth"] = sheet["imageheight"] = 600;
+    sheet["columns"] = sheet["tilecount"] = 1;
+    auto m = small_map(json::array({tiles_of("g", {1})}), json::array({sheet}));
+    m["width"] = m["height"] = 1, m["tilewidth"] = m["tileheight"] = 600;
+    m["layers"][0]["width"] = m["layers"][0]["height"] = 1;
+    const auto file = pack / "rooms/large.tmj";
+    write_text(file, m.dump());
+    room_import_options options;
+    options.most_drawn_bytes = 1u << 20;
+    const auto refused = import_room(file, options);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("would be 2 MiB, and at most 1 MiB are accepted"),
+              std::string::npos)
+        << refused.error().message;
+    EXPECT_FALSE(fs::exists(pack / "pictures/large.png"));
+    EXPECT_FALSE(fs::exists(pack / "rooms/large.json"));
+    const auto made = import_room(file, {});
+    ASSERT_TRUE(made) << made.error().message;
+    const auto size = fs::file_size(pack / "pictures/large.png");
+    EXPECT_GT(size, 1u << 20);
+    EXPECT_LT(size, 2u << 20);
+}
+
 TEST(room_import_full_colour, few_colours_or_greys_stay_a_full_colour_picture) {
     const auto pack = tiles_pack("tiles_full_grey");
     write_rgba_picture(pack / "rooms/tiles/a.png", 32, 16, [](int x, int) {
