@@ -74,6 +74,16 @@ json tenths(double value) {
     return whole_or_not(std::round(value * 10) / 10);
 }
 
+/// Whether the pack's fights let the turret fire, and a fighter fly, by itself at all.
+bool gunner_fights(const held_game& game) {
+    const auto& world = game.data().fight_world;
+    return world.world == games::combat::fight_world::kind::wide && world.gunner_reach > 0;
+}
+bool wingman_fights(const held_game& game) {
+    const auto& world = game.data().fight_world;
+    return world.world == games::combat::fight_world::kind::wide && world.wingman_range > 0;
+}
+
 /// What the ship does, in a player's units.
 json gives(const held_game& game, const declared_ship_model& ship) {
     const auto is = ship_comes_to(game, ship);
@@ -106,8 +116,8 @@ json gives(const held_game& game, const declared_ship_model& ship) {
     const auto turret = ship.turret();
     out["turret_barrels"] =
         std::ranges::count(turret.barrels, true, &games::combat::turret_barrels::barrel::present);
-    out["turret_fires_by_itself"] = turret.mind;
-    out["craft_fly_by_themselves"] = ship.flies_craft();
+    out["turret_fires_by_itself"] = turret.mind && gunner_fights(game);
+    out["craft_fly_by_themselves"] = ship.flies_craft() && wingman_fights(game);
     out["emergency_drive_ready"] = ship.navigator() == games::combat::navigator_state::ready;
     return out;
 }
@@ -477,8 +487,10 @@ core::result<json> part_shown(const held_game& game, int item) {
                                 .takes;
         return std::ranges::find(takes, item) != takes.end();
     };
-    job(layout.turret_mind == item, "fires_the_turret");
-    job(layout.fighter_mind == item, "flies_the_craft");
+    job(layout.turret_mind == item,
+        gunner_fights(game) ? "fires_the_turret" : "could_fire_the_turret");
+    job(layout.fighter_mind == item,
+        wingman_fights(game) ? "flies_the_craft" : "could_fly_the_craft");
     job(in_a_barrel(game, item), "is_a_turret_barrel");
     job(std::ranges::find(layout.heavy_parts, item) != layout.heavy_parts.end(),
         "makes_a_barrel_heavy");

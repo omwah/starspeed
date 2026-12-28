@@ -300,6 +300,9 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const char* sum : {"power", "shield_front", "shield_back", "radar_percent",
                             "drive_parts_working", "fuel_for_a_whole_leg"})
         EXPECT_TRUE(studio::has_words(std::string("ships.comes_to.") + sum)) << sum;
+    // (Jobs that no pack here has a part for.)
+    for (const char* job : {"could_fire_the_turret", "could_fly_the_craft"})
+        EXPECT_TRUE(studio::has_words(std::string("parts.job.") + job)) << job;
     for (const char* unit :
          {"units", "speed", "speed_a_frame", "fine", "frames", "four_frames", "ticks", "percent",
           "thousandths", "mass_thousandths", "angle", "angle_a_frame", "turn_rate", "points"})
@@ -2970,6 +2973,24 @@ TEST(StudioSystemsWindow, APriceIsChangedForAPeopleOrAtOneSystemAlone) {
     EXPECT_EQ(charged(on, "Margin", "fore_screen"), std::pair(json(11), json(11)));
 }
 
+namespace {
+
+/// Whether the panel is the tab in front of those it is among.
+bool tab_in_front(const char* name) {
+    const auto* const panel = ImGui::FindWindowByName(studio::panel(name).c_str());
+    return panel && panel->DockNode && panel->DockNode->TabBar &&
+           panel->DockNode->TabBar->SelectedTabId == panel->TabId;
+}
+
+/// Gives the panel the keys, as a click in it does, and sees that it is in front.
+void give_keys(panels_alone& window, const char* name) {
+    ImGui::SetWindowFocus(studio::panel(name).c_str());
+    settle(window);
+    EXPECT_TRUE(tab_in_front(name)) << name;
+}
+
+} // namespace
+
 TEST(StudioSystemsWindow, ASystemIsAddedNamedAnewTakenOutAndBroughtBack) {
     auto on = laid_out("studio_systems_add");
     panels_alone window(on, 1600, 900);
@@ -3011,8 +3032,11 @@ TEST(StudioSystemsWindow, ASystemIsAddedNamedAnewTakenOutAndBroughtBack) {
     const auto script = bytes_of(scenes);
     std::ofstream(scenes, std::ios::binary)
         << script << "\nlocal function there() return ss.system() == " << listed << " end\n";
+    // (What mentions it, and then what changed, comes in front of the tab that has the keys.)
+    give_keys(window, "system_changes");
     shown.ask_removal();
     settle(window);
+    EXPECT_TRUE(tab_in_front("system_mentions"));
     const auto lines = studio::panel("system_mentions");
     const std::string take = studio::tr("systems.take_it_out", {"Sluice"});
     const auto retired = [&] {
@@ -3025,6 +3049,7 @@ TEST(StudioSystemsWindow, ASystemIsAddedNamedAnewTakenOutAndBroughtBack) {
     press_button(window, lines, take.c_str());
     settle(window);
     EXPECT_TRUE(retired()) << window.panels->hint();
+    EXPECT_TRUE(tab_in_front("system_changes"));
     EXPECT_EQ(shown.shown_name(), "Sluice");
     press_button(window, form, studio::tr("systems.restore").c_str(), "1/Ebbgate");
     settle(window);
@@ -3584,6 +3609,18 @@ TEST(StudioShipsWindow, TheShipChosenInAFleetIsLetGoWhereAnUndoMakesItAnotherFle
     EXPECT_EQ(shown.in_fleet(), -1) << "after a reload";
 }
 
+TEST(StudioShipsWindow, WhatChangedComesInFrontOfTheTabThatHasTheKeys) {
+    auto on = laid_out("studio_ships_tabs");
+    panels_alone window(on, 1600, 900);
+    window.panels->open_ships("player");
+    auto& shown = *window.panels->ships();
+    settle(window);
+    give_keys(window, "try_fight");
+    ASSERT_TRUE(shown.set("player_mass", 600));
+    settle(window);
+    EXPECT_TRUE(tab_in_front("ship_changes"));
+}
+
 TEST(StudioShipsWindow, AChangeThatBreaksSavedGamesIsAskedAboutFirst) {
     auto on = laid_out("studio_ships_saves");
     panels_alone window(on, 1600, 900);
@@ -3793,6 +3830,14 @@ TEST(StudioPartsWindow, ABoxSaysWhichSocketTakesThePartAndWhatMoreOfItAdds) {
         window.click(at->x, at->y);
         settle(window);
     };
+    // The box of a socket that takes nothing else cannot be cleared.
+    shown.open("cell_stack");
+    settle(window);
+    press_box("power 1");
+    EXPECT_EQ(part_told(on, "cell_stack")["fits_sockets"], 4);
+    EXPECT_FALSE(shown.asking());
+    shown.open("range_eye");
+    settle(window);
     press_box("eyes 2"); // (the bays that take it are the first)
     EXPECT_EQ(part_told(on, "range_eye")["fits_sockets"], 2);
     EXPECT_TRUE(shown.fit("eyes", 1, "range_eye"));
@@ -3805,6 +3850,26 @@ TEST(StudioPartsWindow, ABoxSaysWhichSocketTakesThePartAndWhatMoreOfItAdds) {
     EXPECT_EQ(part_told(on, "thrust_bell")["extra_parts"]["turn"]["part"], "thrust_bell");
     press_box("extra_turn");
     EXPECT_FALSE(part_told(on, "thrust_bell")["extra_parts"].contains("turn"));
+    // Cleared and ticked again, a box has the count and the percent it had.
+    ASSERT_TRUE(shown.set("extra_drive_percent", 27));
+    ASSERT_TRUE(shown.set("extra_drive_above", 2));
+    settle(window);
+    press_box("extra_drive");
+    EXPECT_FALSE(part_told(on, "thrust_bell")["extra_parts"].contains("drive"));
+    press_box("extra_drive");
+    EXPECT_EQ(part_told(on, "thrust_bell")["extra_parts"]["drive"],
+              (json{{"part", "thrust_bell"}, {"above", 2}, {"percent", 27}}));
+
+    // A panel that stands by itself comes before the others.
+    auto* const loose = ImGui::FindWindowByName(studio::panel("part_changes").c_str());
+    ASSERT_TRUE(loose);
+    ImGui::DockContextProcessUndockWindow(ImGui::GetCurrentContext(), loose);
+    settle(window);
+    ASSERT_FALSE(loose->DockNode);
+    ImGui::BringWindowToDisplayBack(loose);
+    ASSERT_TRUE(shown.set("extra_drive_percent", 28));
+    settle(window);
+    EXPECT_EQ(ImGui::GetCurrentContext()->Windows.back()->RootWindow, loose);
 }
 
 TEST(StudioPartsWindow, APartIsAddedNamedAndRemovedAndSavedGamesAreAskedAbout) {
@@ -3828,11 +3893,6 @@ TEST(StudioPartsWindow, APartIsAddedNamedAndRemovedAndSavedGamesAreAskedAbout) {
     settle(window);
     EXPECT_EQ(shown.mentions()["can_be_removed"], true);
     // The button is in the tab that has the keys, and what changed still comes in front of it.
-    const auto tab_in_front = [](const char* name) {
-        const auto* const panel = ImGui::FindWindowByName(studio::panel(name).c_str());
-        return panel && panel->DockNode && panel->DockNode->TabBar &&
-               panel->DockNode->TabBar->SelectedTabId == panel->TabId;
-    };
     ImGui::SetWindowFocus(studio::panel("part_mentions").c_str());
     settle(window);
     EXPECT_TRUE(tab_in_front("part_mentions"));

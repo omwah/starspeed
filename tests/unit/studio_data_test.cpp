@@ -1597,6 +1597,32 @@ TEST(StudioParts, ThePartsWhoseSocketsItTakesInTheTableAreNamed) {
     EXPECT_TRUE(says(cells, "stops at 16 fitted, and 18 sockets of the ship take the part."));
 }
 
+TEST(StudioParts, APartFiresByItselfOnlyWhereThePacksFightsLetIt) {
+    auto on = opened("starspeed_studio_parts_reach");
+    EXPECT_EQ(gives(on, "wing_mind", 1)["craft_fly_by_themselves"], true);
+    run(on, "ship.set", {{"values", {{"gunner_reach", 0}, {"wingman_range", 0}}}});
+    for (const char* const part : {"gun_mind", "wing_mind"}) {
+        const json shown = run(on, "part.show", {{"part", part}});
+        EXPECT_EQ(shown["with_so_many_fitted"], json::array()) << part;
+        EXPECT_TRUE(shown["jobs"][0].get<std::string>().starts_with("could_")) << shown["jobs"];
+    }
+}
+
+TEST(StudioParts, ANewPartNeverGetsAnIdThatAnItemOnceHad) {
+    auto on = opened("starspeed_studio_parts_formerly", small_flight);
+    const auto file = on.pack.dir() / "rules/items.json";
+    json items = json::parse(slurp(file));
+    items["items"][2]["formerly"] = {"deep_eye"};
+    spill(file, items.dump(2));
+    run(on, "part.add", {{"name", "Deep eye"}, {"breaks_saves", true}});
+    EXPECT_EQ(run(on, "part.show", {{"part", "Deep eye"}})["part"], "deep_eye_2");
+    // (The game counts a name's bytes, and so do the words about it.)
+    std::string name;
+    for (int i = 0; i < 33; ++i)
+        name += "\u0411";
+    EXPECT_TRUE(has(refused(on, "part.add", {{"name", name}}), "at most 64 bytes"));
+}
+
 TEST(StudioParts, ATimeIsToldAsLongAsTheFightsMakeIt) {
     const auto seconds = [](const char* name, double value) {
         const auto known =
@@ -1726,6 +1752,12 @@ TEST(StudioParts, APartIsAddedLikeAnotherAndRemovedWithAllItHas) {
     const json added =
         run(on, "part.add", {{"name", "Deep eye"}, {"like", "cell"}, {"breaks_saves", true}});
     EXPECT_TRUE(says(added, "Deep eye goes in the sockets that take Power cell"));
+    const auto with = *on.pack.read("rules/items.json").value();
+    run(on, "undo");
+    EXPECT_TRUE(has(refused(on, "part.show", {{"part", "deep_eye"}}), "no part called deep_eye"));
+    EXPECT_EQ(*on.pack.read("rules/ship.json").value(), was);
+    run(on, "redo");
+    EXPECT_EQ(*on.pack.read("rules/items.json").value(), with);
     const json deep = run(on, "part.show", {{"part", "deep_eye"}});
     EXPECT_EQ(deep["fits_sockets"], 4);
     EXPECT_EQ(deep["prices"][0]["sells"], 6);

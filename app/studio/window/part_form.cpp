@@ -164,8 +164,16 @@ void part_view::extras() {
         if (!changed)
             continue;
         json args{{"adds_to", name}};
-        if (on)
+        const auto kept = kept_extras_.find(id + "/" + name);
+        if (on) {
             args["part"] = id;
+            // (Ticked again, it is as it was before the box was cleared.)
+            if (!given && kept != kept_extras_.end())
+                for (const char* const key : {"above", "percent"})
+                    args[key] = kept->second[key];
+        } else {
+            kept_extras_[id + "/" + name] = held[name];
+        }
         change("part.bonus", args);
         return;
     }
@@ -211,10 +219,15 @@ void part_view::sockets_panel() {
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
                 bool on = socket["takes_it"].get<bool>();
+                const bool sole = on && socket["takes"].size() == 1;
+                ImGui::BeginDisabled(sole);
                 if (ImGui::Checkbox(tr("parts.socket", {std::to_string(s + 1)}).c_str(), &on)) {
                     taken = s;
                     takes = on;
                 }
+                ImGui::EndDisabled();
+                if (sole && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s", tr("parts.socket_sole").c_str());
                 places_[bay_name + " " + std::to_string(s + 1)] = middle_of_item();
                 ImGui::TableNextColumn();
                 const auto words = [&](const json& part) {
@@ -227,7 +240,11 @@ void part_view::sockets_panel() {
                     for (const auto& one : socket["takes"])
                         all.push_back(one);
                     for (const auto& one : all)
-                        if (ImGui::Selectable(words(one).c_str(), one == socket["new_ship"]) &&
+                        // (Two parts may be called the same.)
+                        if (ImGui::Selectable(
+                                (words(one) + "##" + (one.is_null() ? "" : one.get<std::string>()))
+                                    .c_str(),
+                                one == socket["new_ship"]) &&
                             one != socket["new_ship"]) {
                             fitted = s;
                             now = one;

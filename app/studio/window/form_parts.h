@@ -84,10 +84,17 @@ inline bool choice(const std::string& words, nlohmann::ordered_json& now,
 }
 
 /// Brings the panel `name` to the front of the tabs it is among, with the keys left to the panel
-/// that has them. True once it is in front: ask again each frame until then.
+/// that has them. True once it is in front: ask again each frame until then. A panel that stands by
+/// itself comes before the others.
 inline bool in_front(const std::string& name) {
     auto* const window = ImGui::FindWindowByName(name.c_str());
-    if (!window || !window->DockNode || !window->DockNode->TabBar)
+    if (!window)
+        return false;
+    if (!window->DockNode && window->DockId == 0) {
+        ImGui::BringWindowToDisplayFront(window);
+        return true;
+    }
+    if (!window->DockNode || !window->DockNode->TabBar)
         return false;
     auto& tabs = *window->DockNode->TabBar;
     if (tabs.SelectedTabId == window->TabId)

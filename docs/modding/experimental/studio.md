@@ -380,13 +380,17 @@ starspeed-studio my-pack part.add name="Deep eye" like=range_eye words="Deep eye
 - What a part does is not written in a file: the game's rules work it out. `part.show` measures it. It gives a new game's
   ship none of the part, one, two and so on, with the other parts as they are, and tells what the ship then does in a
   fight: metres a second, degrees a second, seconds between shots, the percent of hits turned aside. A result that the
-  part does not change is left out.
+  part does not change is left out. The part goes in empty sockets first. Where it needs the socket of another part,
+  `in_place_of` names the part it replaces. The table stops at 16, and `part.show` says so where more sockets take the part.
 - The values listed for a part are the numbers of `rules/ship.json` that change its results, what it adds above a count,
   its stores, and the values of a job it has: the turret, the part that fires the turret or flies the craft, the probe,
   the plating. How the rules use them is in code, so a rule that reads no number has none to change.
 - What a new game's ship has fitted, its spares and the loose things reach new games only. The other values, the sockets
   and the names reach games already begun too.
 - A socket must take at least one part. Where a socket no longer takes what a new game's ship had in it, it is left empty.
+  A socket that an encounter fits the part in keeps it: change the player's parts in the encounter first.
+- A new part's id is made from its name. It is never a word that `rules/ship.json` or `rules/items.json` has already, such
+  as a bay's name or an id that an item had formerly: a part called Drive gets the id `drive_2` where a bay is `drive`.
 - A new part does what the game's rules make of it. The program's own rules count the working parts of a bay, whatever they
   are. Rules that count a part by its id do not know a new one.
 - `part.rename` leaves the id, by which files and scripts find the part. It lists the words that still say the old name.

@@ -60,8 +60,9 @@ core::result<about> read_part(studio_session& on, const json& args) {
 std::optional<std::string> name_fault(const held_game& game, const std::string& name, int but) {
     if (name.empty() || name.size() > 64 || name.front() == ' ' || name.back() == ' ' ||
         std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
-        return "The name must be one line of at most 64 letters without spaces at its ends, for "
-               "example name=\"Deep coil\".";
+        return "The name must be one line of at most 64 bytes without spaces at its ends, for "
+               "example name=\"Deep coil\". An English letter takes one byte, and a letter of "
+               "another alphabet takes two or more.";
     const auto wanted = in_small_letters(name);
     const auto& items = game.data().items->items();
     for (std::size_t i = 0; i < items.size(); ++i)

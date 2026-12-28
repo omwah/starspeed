@@ -133,6 +133,8 @@ private:
     bool first_ = true;  ///< not drawn yet
     std::string listed_; ///< the part the list last brought into sight
     std::map<std::string, ImVec2> rows_, places_;
+    /// The count and the percent of a bonus whose box was cleared, by the part and the bonus.
+    std::map<std::string, json> kept_extras_;
     std::string new_name_, new_like_, new_words_, new_picture_;
     bool show_new_ = false;
     trade_page trade_; ///< the pack's trading page
