@@ -1,7 +1,7 @@
 {
   "format": 5,
   "made_by": "tools/bridge_room.py",
-  "made_print": "400a8319f93f0224c94002f583923771d9484102d2a04069fee197835ec6a8e8",
+  "made_print": "1b056628aeebdfff198cfe32c1bc2e6253c2c0294a5916f6edc0390ff65c3372",
   "space": [1920, 1080],
   "backdrop": "bridge_room",
   "outline": false,
@@ -24,7 +24,7 @@
       "id": "sunlight",
       "effect": "bridge_dust",
       "at": [0, 0],
-      "area": {"poly": [[760, 400], [1040, 400], [1420, 1040], [1040, 1040]]}
+      "area": {"poly": [[760, 190], [1150, 190], [1230, 440], [850, 440]]}
     }
   ],
   "objects": [

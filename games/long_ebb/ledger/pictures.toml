@@ -79,7 +79,7 @@ path = "rooms/bridge.json"
 generator = "tools/bridge_room.py"
 command = "python3 tools/bridge_room.py ."
 inputs = ["tools/bridge_room.py"]
-sha256 = "5264cdf647b1590bd0485a3e39b319e9eddb41fa705ba039683ee0bd0580abfd"
+sha256 = "4eec62e766b2ad030e04db47485c3d81a7b058abab2aa97a5be2fc134788482c"
 licence = "CC0-1.0"
 
 [[file]]

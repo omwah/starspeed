@@ -295,10 +295,10 @@ def write_glass(path, cover, box):
 DESK_LINE = at(0, DESK_Y)[1]  # who stands nearer than this is before the desk
 
 
-# Dust in the sun's light (content/particles.json): in the shaft from the middle of the window to the light it
-# throws on the floor, in the picture's units, before everything in the room.
+# Dust in the sun's light (content/particles.json): in the shaft where it comes in at the middle of the
+# window, in the picture's units, before everything in the room.
 DUST = {"id": "sunlight", "effect": "bridge_dust", "at": [0, 0],
-        "area": {"poly": [[760, 400], [1040, 400], [1420, 1040], [1040, 1040]]}}
+        "area": {"poly": [[760, 190], [1150, 190], [1230, 440], [850, 440]]}}
 
 
 def set_file():
