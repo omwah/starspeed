@@ -284,6 +284,41 @@ TEST(StudioSounds, ASwapKeepsWhatIsTheSoundsAndDropsWhatWasTheOldFiles) {
     EXPECT_EQ(cues(on)["cues"]["music.title"]["sources"].size(), 2u);
 }
 
+TEST(StudioSounds, WhatAPacksOwnChecksStillAskForIsSaid) {
+    auto on = opened("own_checks");
+    const auto file = on.pack.dir() / "audio/hum.wav";
+    record(file, 2.0);
+    const json given = set(on, "effect.cockpit.klaxon", {{"recording", "audio/hum.wav"}});
+    const auto bytes = slurp(file);
+    EXPECT_TRUE(says(given, "in ledger/audio.toml, and audio/hum.wav is not listed."));
+    EXPECT_TRUE(
+        says(given, "Its sha256 is " +
+                        starspeed::core::sha256_hex(std::span(
+                            reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()))));
+    EXPECT_TRUE(says(given, "tools/check_ledger_audio.py, tools/check_levels.py"));
+    // (One that is listed, and a sound made softer, leave less to do or nothing.)
+    const json known = set(on, "effect.cockpit.klaxon", {{"recording", "audio/klaxon.wav"}});
+    EXPECT_FALSE(says(known, "is not listed"));
+    EXPECT_TRUE(says(known, "checks of its own"));
+    EXPECT_FALSE(says(set(on, "effect.cockpit.klaxon", {{"volume", 0.1}}), "checks of its own"));
+    EXPECT_TRUE(says(set(on, "effect.cockpit.klaxon", {{"volume", 0.9}}), "too loud together"));
+    // A pack without such lists and checks is told of none.
+    auto small = opened("own_checks_none", small_trade);
+    fs::remove(small.pack.dir() / "ASSETS.toml");
+    record(small.pack.dir() / "audio/hum.wav", 2.0);
+    const json there = set(small, "effect.trade.deal", {{"recording", "audio/hum.wav"}});
+    EXPECT_FALSE(says(there, "is not listed"));
+    EXPECT_FALSE(says(there, "checks of its own"));
+}
+
+TEST(StudioSounds, MusicForTheMt32AloneIsWarnedOf) {
+    auto on = opened("mt32_alone");
+    const json only = set(on, "music.title", {{"recording", nullptr}, {"midi", nullptr}});
+    EXPECT_TRUE(says(only, "Most players do not hear the game on an MT-32, and they hear nothing"));
+    run(on, "undo");
+    EXPECT_FALSE(says(set(on, "music.title", {{"mt32", nullptr}}), "MT-32"));
+}
+
 TEST(StudioSounds, WhatTheGameCannotPlayIsRefusedInASentence) {
     auto on = opened("refusals");
     record(on.pack.dir() / "audio/six.wav", 0.1, 6);

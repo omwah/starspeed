@@ -2,16 +2,20 @@
 // (`sound.list` is with the timelines, which name sounds.) A sound is a cue of `cues.json`.
 
 #include "audio/cue_map.h"
+#include "core/bytes.h"
+#include "core/sha256.h"
 #include "games/common/audio/cue_names.h"
 #include "studio/core/command_table.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/sounds.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <iomanip>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -281,6 +285,7 @@ struct sound_change {
     core::result<void> numbers();
     core::result<void> talk();
     void tell() const;
+    core::result<void> tell_left(const json& was) const;
 };
 
 /// Puts another file in, or takes one away.
@@ -536,8 +541,80 @@ core::result<void> sound_change::talk() {
     return {};
 }
 
+/// Says what a pack's own list of its files and its own checks still ask for, which the studio
+/// cannot do: it knows neither where a file comes from nor how loud several sounds are together.
+/// `was` is the sound before the change.
+core::result<void> sound_change::tell_left(const json& was) const {
+    std::map<std::string, std::string> ledgers;
+    std::vector<std::string> checks;
+    for (const auto& file : on.pack.files()) {
+        const bool check = file.starts_with("tools/check_") && file.ends_with(".py");
+        if (!check && !is_ledger(file))
+            continue;
+        const auto text = on.pack.read(file);
+        if (!text)
+            return std::unexpected(text.error());
+        if (!*text)
+            continue;
+        if (!check)
+            ledgers.emplace(file, **text);
+        else if ((*text)->find(cues_path) != std::string::npos)
+            checks.push_back(file);
+    }
+    const auto listed_in = [&](const std::string& path) {
+        for (const auto& [ledger, text] : ledgers)
+            if (checksum_in(text, path))
+                return ledger;
+        return std::string();
+    };
+    // (The ledger that lists the sound's file so far, where the pack has more than one.)
+    std::string of_sounds = ledgers.empty() ? std::string() : ledgers.begin()->first;
+    const json before = was.value("sources", json::array());
+    for (const auto& source : before)
+        if (const auto key = key_of(source); key != "driver" && source[key].is_string())
+            if (const auto ledger = listed_in(source[key].get<std::string>()); !ledger.empty())
+                of_sounds = ledger;
+    bool other_file = false;
+    for (const char* const key : file_keys) {
+        if (!gives(key))
+            continue;
+        const auto path = values[key].get<std::string>();
+        if (const auto at = source_with(before, key);
+            at >= 0 && before[static_cast<std::size_t>(at)][key] == path)
+            continue;
+        other_file = true;
+        if (ledgers.empty() || !listed_in(path).empty())
+            continue;
+        std::string sum;
+        if (const auto bytes = on.pack.read(path); bytes && *bytes)
+            sum = " Its sha256 is " +
+                  core::sha256_hex(core::byte_view(
+                      reinterpret_cast<const std::uint8_t*>((*bytes)->data()), (*bytes)->size())) +
+                  ".";
+        edit.say("The pack lists its files, with where each comes from, in " + of_sounds +
+                 ", and " + path +
+                 " is not listed. The studio does not know where it comes from, so add it there by "
+                 "hand as the others are." +
+                 sum);
+    }
+    const bool louder = !was.empty() && entry.value("volume", 1.0) > was.value("volume", 1.0);
+    if (!checks.empty() && (other_file || louder))
+        edit.say("The pack has checks of its own for its sounds, which the studio does not run: " +
+                 listed(checks) +
+                 ". They may ask for a certain recording, or refuse sounds that are too loud "
+                 "together. Save, and then run each in the pack's folder, for example python3 " +
+                 checks.front() + ".");
+    return {};
+}
+
 /// Says who hears another file than the one just given.
 void sound_change::tell() const {
+    if (std::ranges::any_of(file_keys, [&](const char* key) { return values.contains(key); }) &&
+        source_with(sources, "mt32") >= 0 && source_with(sources, "recording") < 0 &&
+        source_with(sources, "midi") < 0)
+        edit.say("Only the file for the MT-32 is left for this sound. Most players do not hear the "
+                 "game on an MT-32, and they hear nothing here. Give a recording or a MIDI file "
+                 "too, for example values={\"recording\": \"audio/title.ogg\"}.");
     if (!gives("recording") && !gives("midi"))
         return;
     const auto given = source_with(sources, gives("recording") ? "recording" : "midi");
@@ -666,6 +743,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
         if (const auto ok = (change.*step)(); !ok)
             return std::unexpected(ok.error());
     change.tell();
+    if (const auto ok = change.tell_left(was); !ok)
+        return std::unexpected(ok.error());
     if (!sound.asked())
         edit.say("Nothing asks for " + name +
                  " yet. A scene's timeline plays it where a sound clip names it, and a room's "
