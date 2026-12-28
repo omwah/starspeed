@@ -39,7 +39,7 @@ PILOTS = (BLENDER + "tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames
 PILOT_INPUTS = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py",
                 "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py",
                 "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py",
-                "tools/palette.json"]
+                "tools/palette.json", "tools/floor_shadow.py", "tools/full_colour.py"]
 
 
 def entries():
@@ -58,10 +58,11 @@ def entries():
         out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",
                     BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
                               "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
-                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
+                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py",
+                                                  "floor_shadow.py", "full_colour.py")], None))
     # and seen from near at its desk, for a talk or a call
     figure = [n for n in body if "bridge_warden" not in n and "warden_frames" not in n]
-    call = figure + ["tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
+    call = figure + ["tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
                      "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py",
                      "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", *ROOM_INPUTS, "tools/bridge_room.py", *WINDOW_INPUTS]
     out.append(("sprites/warden.png", "tools/warden_body/call_warden_sheet.py",
@@ -76,7 +77,8 @@ def entries():
                                   "python3 tools/automaton_sheets.py tools/build/automatons . %s" % (kind, kind),
                         ["tools/%s" % t for t in ("automaton.py", "automaton_frames.py", "automaton_kit.py", "automaton_poses.py",
                                                   "automaton_sheets.py", "bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py",
-                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json")], None))
+                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json", "floor_shadow.py",
+                                                  "full_colour.py")], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",
@@ -216,8 +218,8 @@ def entries():
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, "tools/scene_timelines.py", "python3 tools/scene_timelines.py", [], None))
     for n in (1, 2, 3):
-        for kind in ("png", "json"):
-            out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
+        for kind in (".png", "_dyes.png", ".json"):
+            out.append(("sprites/bridge_pilot_%d%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
     return out
 
 

@@ -17,7 +17,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "34d7645409802bf7ce1b20f8a9fcd7e6874ad3d7b3ea0827aa9938088f1b85ca"
+sha256 = "4321917be89c61cd4d12bd93ee51ced0516d04928fdea526bebafc36dd756dc2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -147,7 +147,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "d4774523fee86764804f7def149fcc0d73e3c63f1b7cb20a4ec8ce76a2a651d0"
+sha256 = "0aa3cea7dd22b62a629ecd112e8e4fb643173f413b75b75fc77b31ea255ade7a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -350,7 +350,7 @@ path = "sprites/captain.png"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "62c2bf59e6a70910be012ab32ad8a60fff24a463fff66e0411dc0070b0fd173a"
+sha256 = "7c4a69c0edfa531fabc80ad3ba95f4d3d27dadbad5fa652069bea14c5e920e50"
 licence = "CC0-1.0"
 
 [[file]]
@@ -367,7 +367,7 @@ path = "sprites/fire.png"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "22e86fd15ffc40202a60ed27cba969e6873944b33f67fc2e7152ceb50cabf829"
+sha256 = "3a25602bd73d82f0e8f022951ce9051e50a3741673fd8773824dfa692b7282da"
 licence = "CC0-1.0"
 
 [[file]]
@@ -392,7 +392,7 @@ path = "sprites/key.png"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "0e46589be746a34c7056a1c399b966cd197c07cdbb70a70acd40676e5d7a8a06"
+sha256 = "808ca9cd54f43a34e8428fcd0eb38d6b1a084e3282b0aea035861924e45a9be5"
 licence = "CC0-1.0"
 
 # rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
@@ -401,7 +401,7 @@ path = "sprites/lantern.ase"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "198df916e9044b3fca298352ceefc0c08ad888f4fe3cf89e06a10530a115c14f"
+sha256 = "f3146ebd1c119c26d59d8b7b5744f0e97a524f149ffa0d47493eb52c25bec17c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -418,7 +418,7 @@ path = "sprites/maren.png"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "b74116b1e3b711701c994d49157e5dbb3ab413936bf301474d202174dd50a0e7"
+sha256 = "07858137c41416af27f272cdf58d56d0e47043f7957f99e4bb68a47f853fca96"
 licence = "CC0-1.0"
 
 [[file]]
@@ -435,13 +435,13 @@ path = "sprites/tide_clock.png"
 generator = "tools/sheets.py"
 command = "python3 tools/sheets.py <renders>"
 inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/view.py"]
-sha256 = "3ef0d0b5bf0f82be58988b346de8d765a7f1616311c050e1ee83aace8b379155"
+sha256 = "9eee2ac15f4c80e96bd2ea4bb08643635eaff07503b4e611a5f548234f9ec287"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/aseio.py"
 generator = "hand-written"
-sha256 = "8e3df51d40b0ac6b8a7520e188131b8a1cd6fce1c4d725b940931d832a78dd1d"
+sha256 = "226240b4aad868acce0cad0937bceb4e80dca2ae32e8e5038234ed7406e606a6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -485,7 +485,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/palette.py"
 generator = "hand-written"
-sha256 = "7a28241d7cd47c4a8170fde6ed3ea74a732e6182c2de28d2419e601c3c04775e"
+sha256 = "141a0dd4573b8cfce457b3635d68141249587270c9ba16fd329a4abc2ea8a633"
 licence = "CC0-1.0"
 
 [[file]]
@@ -529,7 +529,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/sheets.py"
 generator = "hand-written"
-sha256 = "581d1534ac1f1db14ba6a1e92630889e84c61ec90d2b72b671af731da97ffead"
+sha256 = "517e09190555ac8cdd23f80b9b974b9fb3cc2039bade9086cbf1b165f241e2d7"
 licence = "CC0-1.0"
 
 [[file]]

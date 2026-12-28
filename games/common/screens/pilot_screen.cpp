@@ -84,11 +84,11 @@ std::optional<render::rect> solid_part(const content::image& picture) {
     int left = picture.width, top = picture.height, right = -1, bottom = -1;
     for (int y = 0; y < picture.height; ++y)
         for (int x = 0; x < picture.width; ++x)
-            if (picture.pixels[(static_cast<std::size_t>(y) *
-                                    static_cast<std::size_t>(picture.width) +
-                                static_cast<std::size_t>(x)) *
-                                   4 +
-                               3] >= 128) {
+            if (picture
+                    .pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                             static_cast<std::size_t>(x)) *
+                                4 +
+                            3] >= 128) {
                 left = std::min(left, x), right = std::max(right, x);
                 top = std::min(top, y), bottom = y;
             }

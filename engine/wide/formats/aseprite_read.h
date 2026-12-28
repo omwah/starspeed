@@ -1,8 +1,9 @@
 #pragma once
-// Reading an Aseprite file (.ase, .aseprite) of indexed colour or in full colour: its frames as indices
-// or as colours, with their durations, its tags, slices and palette. The layout of the file is Aseprite's own
-// (github.com/aseprite/aseprite, docs/ase-file-specs.md); the vendored cute_aseprite.h reads it,
-// behind a walk of the file that refuses what that reader cannot take safely.
+// Reading an Aseprite file (.ase, .aseprite) of indexed colour or in full colour: its frames as
+// indices or as colours, with their durations, its tags, slices and palette. The layout of the file
+// is Aseprite's own (github.com/aseprite/aseprite, docs/ase-file-specs.md); the vendored
+// cute_aseprite.h reads it, behind a walk of the file that refuses what that reader cannot take
+// safely.
 
 #include "content/content.h"
 #include "core/error.h"
@@ -79,10 +80,11 @@ struct aseprite_file {
 };
 
 /// Reads an Aseprite file of indexed colour or in full colour. A file that is neither (no Aseprite
-/// file, a grey one, one in full colour with a drawn layer of another blend mode than normal, cut short, with bytes after its end, a chunk out of its frame, a tilemap), or that is
-/// larger than `limits` allow, is refused with what is wrong. So is a cel linked to a cel that is
-/// linked itself, a palette entry with flags other than a name, an old palette chunk of more than
-/// one run, and a pixel of an entry the palette has not.
+/// file, a grey one, one in full colour with a drawn layer of another blend mode than normal, cut
+/// short, with bytes after its end, a chunk out of its frame, a tilemap), or that is larger than
+/// `limits` allow, is refused with what is wrong. So is a cel linked to a cel that is linked
+/// itself, a palette entry with flags other than a name, an old palette chunk of more than one run,
+/// and a pixel of an entry the palette has not.
 core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
                                             const aseprite_limits& limits = {});
 

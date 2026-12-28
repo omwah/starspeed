@@ -248,7 +248,7 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - a frame without `ticks`, or a cut not wholly inside the sheet
   (`'frames' 7 is not wholly inside the sheet warden.png (640 by 96)`);
 - frames whose cuts come to more than 64 MPx all told, named at the frame that passes it;
-- a sheet that is neither a palette picture nor in full colour (a grey one with no palette);
+- a sheet that cannot be read as a picture;
 - a `dye_mask` beside a palette sheet, one that is not a palette picture, or one that is not of the sheet's size;
 - a tag whose `from` or `to` is not a frame of the sprite, or whose `from` is after its `to`;
 - a `mirror_as` that names a tag there is already, a `next` that names no tag (neither one of

@@ -40,7 +40,7 @@ shutter, and wind the clock. The game may be saved in either room and loaded bac
 | Saving in a room | `rules/saving.json` (`"inside": {"room": "system_view"}`); `layouts/window_pages.json` lays out the save and load dialog (a game with no cockpit needs it, or its keys do nothing); a room loaded runs its function again with `r.loaded()` true |
 | Sounds | `cues.json`, `audio/` (`tools/sounds.py`): the clock's bell, the key's ratchet, the shutter, the doors |
 | The Rooms keys and Talks as menus | the Settings of the title's menu (Keys, Rooms; Display, Talks as menus: Maren's talk is then shown on its own page, her sprite its speaker, `scenes/2d/maren.json`) |
-| Pack format 6 | `game.toml` |
+| Pack format 11 | `game.toml` |
 | Recordings that play every room, and a save and a load | `recordings/` (below) |
 
 ## Try it
@@ -80,7 +80,7 @@ screens and checks what each changed.
 
 ## What the files are
 
-- `game.toml`: the pack's id, name, format 6, its parts (`chart`, `trade` and `talks`; no travel: Hollin is the
+- `game.toml`: the pack's id, name, format 11, its parts (`chart`, `trade` and `talks`; no travel: Hollin is the
   one place) and the script. The menus and pages are laid out in 640 by 360 units, two
   pixels to a unit; both rooms in 1280 by 720, a pixel to a unit.
 - `species.json`, `clusters.json`, `clusters/1.json`, `prices.json`, `rules/items.json`, `rules/numbers.json`,

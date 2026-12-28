@@ -603,9 +603,9 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             for (int sy = part.y0; sy < part.y1; ++sy)
                 for (int sx = part.x0; sx < part.x1; ++sx) {
                     if (out.full_colour) {
-                        const auto from = static_cast<std::size_t>(sy) *
-                                              static_cast<std::size_t>(cel->w) +
-                                          static_cast<std::size_t>(sx);
+                        const auto from =
+                            static_cast<std::size_t>(sy) * static_cast<std::size_t>(cel->w) +
+                            static_cast<std::size_t>(sx);
                         const auto to = static_cast<std::size_t>(cel->y + sy) *
                                             static_cast<std::size_t>(out.width) +
                                         static_cast<std::size_t>(cel->x + sx);

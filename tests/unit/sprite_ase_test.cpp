@@ -321,6 +321,9 @@ TEST(sprite_ase, what_the_import_writes_is_read_as_the_same_sprite_keeping_layer
               std::string::npos)
         << text;
     EXPECT_NE(text.find(R"("hit": "pixels")"), std::string::npos) << text;
+    EXPECT_NE(supply::sprite_json_text(*ase, "speaker.png", R"({"dye_mask": "suit_dyes.png"})")
+                  .find(R"("dye_mask": "suit_dyes.png")"),
+              std::string::npos);
     const auto back =
         supply::read_sprite(text, "sprites/speaker.json",
                             [&](const std::string& file) -> core::result<content::image> {

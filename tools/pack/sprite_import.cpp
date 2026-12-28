@@ -215,7 +215,11 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         [&](const std::string& file) -> core::result<content::image> {
             if (file == name + ".png")
                 return sheet;
-            return core::fail(core::errc::not_found, "sprites/" + file + ": not written");
+            // (The dye mask named by hand, beside the sheet.)
+            const auto picture = read_bytes(folder / file, 64u * 1024 * 1024);
+            if (!picture)
+                return std::unexpected(picture.error());
+            return formats::decode_png(*picture);
         },
         layer);
     if (!check)

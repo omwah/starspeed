@@ -30,11 +30,12 @@ struct sprite_scale {
 /// does, so that frames side by side stay side by side; a frame in full colour is scaled with
 /// smooth edges. `kept` holds the pictures made of frames in full colour from one drawing to the
 /// next (none: they are made each time). Returns what was drawn.
-std::optional<render::rect>
-draw_sprite_frame(render::renderer& r, const render::view& v, int x, int y,
-                  const animation::sprite_sheet& sheet, int frame, bool flipped,
-                  const sprite_dye* dye = nullptr, sprite_scale scale = {},
-                  sprite_pictures* kept = nullptr);
+std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render::view& v, int x,
+                                              int y, const animation::sprite_sheet& sheet,
+                                              int frame, bool flipped,
+                                              const sprite_dye* dye = nullptr,
+                                              sprite_scale scale = {},
+                                              sprite_pictures* kept = nullptr);
 
 /// A sprite as it plays, with its layers (a mouth) following it: the body plays a tag, each layer
 /// the tag the sprite's `tags` names for it there, or one of the same name, or its first frame,

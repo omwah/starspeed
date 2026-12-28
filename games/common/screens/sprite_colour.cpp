@@ -56,7 +56,8 @@ cloths cloths_of(const sprite_dye& dye, const content::palette& colours) {
         // (Each step with half of those beside it: two ramps taken by turns come out as their
         // mixture, and a ramp of its own is all but itself.)
         for (int i = 0; i < count; ++i) {
-            const auto& before = to[static_cast<std::size_t>(i > 0 ? i - 1 : std::min(1, count - 1))];
+            const auto& before =
+                to[static_cast<std::size_t>(i > 0 ? i - 1 : std::min(1, count - 1))];
             const auto& after =
                 to[static_cast<std::size_t>(i + 1 < count ? i + 1 : std::max(0, count - 2))];
             made.to.push_back(
@@ -202,8 +203,8 @@ sized_picture resized(const content::image& picture, int left, int top, int num,
         row_of[slot] = y;
         auto* const to = &kept[slot * wide * 4];
         const auto* const from =
-            &picture.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) *
-                            4];
+            &picture
+                 .pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) * 4];
         for (std::size_t n = 0; n < wide; ++n) {
             const auto& s = across.shares[n];
             std::array<std::uint32_t, 4> total{};

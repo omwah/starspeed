@@ -518,7 +518,7 @@ game's words, which the sprite does not know: they are there for a rhythm like s
 Frames that are there already are kept: empty the directory of `warden.*.png` after a change to the figure. The sheet's
 script takes whatever a frame does not move from the first frame, so that a still body does not crawl with the
 render's grain, lets the lamp and the eyes spill a little light, and mixes the browns of the mask and the
-bare arm of the palette's own (`BROWN` in `bridge_warden_sheet.py`).
+bare arm of the palette's own (`BROWN` in `call_warden_sheet.py`).
 
 The terrain behind it is the bridge that is walked about, by `shell`, `desk` and `outside` of `bridge_room.py`, without
 the middle pot of the sill, which would grow out of the Warden's shoulder. Harbour's sun and world are as far apart
@@ -1036,8 +1036,12 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
       python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
 - **Three pilots.** The room's pilot actor is marked `"pilot": true`, so it wears the costume of the suit chosen at a new
   game (`pilot.json`), one of `sprites/bridge_pilot_1` to `_3`, in the chosen colours. Their walks are timed for a speed
-  of 290, and they turn through three views between (`turn_<from>_<to>`). A sheet keeps the three colours a scheme
-  changes on entries of their own (`tools/pilot_schemes.json`), and is not meant to be drawn without a scheme.
+  of 290, and they turn through three views between (`turn_<from>_<to>`). The picture beside a
+  sheet (`_dyes.png`) tells which pixels are of the three colours a scheme changes, each on entries of its own
+  (`tools/pilot_schemes.json`), and the sheet is not meant to be drawn without a scheme.
+- **The figures are in full colour, over their own soft shadows.** `tools/floor_shadow.py` renders, for each frame, what
+  the figure takes of the room's light from the floor (`<frame>.shadow.png`), and `tools/full_colour.py` lays the figure
+  over it once, in the sheet. The shadow is gone at an ellipse about the feet, so a sheet stays small.
 - **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
   waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.

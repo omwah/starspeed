@@ -19,8 +19,8 @@ std::pair<int, int> corner_of(const animation::sprite_frame& f, bool flipped) {
     return {flipped ? -(f.w - 1 - f.origin_x) : -f.origin_x, -f.origin_y};
 }
 
-/// Draws the frame `f` of `sheet`, in full colour: dyed by its mask, and at another size with smooth
-/// edges. (A renderer of 256 colours is given the nearest of them.)
+/// Draws the frame `f` of `sheet`, in full colour: dyed by its mask, and at another size with
+/// smooth edges. (A renderer of 256 colours is given the nearest of them.)
 std::optional<render::rect> draw_full(render::renderer& r, const render::view& v, int x, int y,
                                       int left, int top, const animation::sprite_sheet& sheet,
                                       const animation::sprite_frame& f, bool flipped,
@@ -130,8 +130,7 @@ void sprite_figure::step() {
 }
 
 void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int y, int origin_x,
-                         int origin_y, sprite_scale scale,
-                         const sprite_dye* dye) const {
+                         int origin_y, sprite_scale scale, const sprite_dye* dye) const {
     const auto& sheet = *sheet_;
     const int frame = body_.frame();
     if (static_cast<std::size_t>(frame) >= sheet.frames.size())

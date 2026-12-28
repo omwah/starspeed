@@ -292,6 +292,8 @@ std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string
     const auto old = nlohmann::ordered_json::parse(kept, nullptr, false);
     const bool keep = !old.is_discarded() && old.is_object();
     std::string out = "{\n  \"format\": 1,\n  \"sheet\": " + json(sheet).dump() + ",\n";
+    if (keep && old.contains("dye_mask") && old.at("dye_mask").is_string())
+        out += "  \"dye_mask\": " + old.at("dye_mask").dump() + ",\n";
     out += "  \"frames\": [\n";
     for (std::size_t k = 0; k < sprite.frames.size(); ++k) {
         const auto& f = sprite.frames[k];

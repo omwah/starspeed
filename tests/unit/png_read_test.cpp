@@ -130,3 +130,48 @@ TEST(png_read, refuses_a_picture_larger_than_the_game_reads_before_making_its_pi
     const auto result = formats::decode_png(file);
     ASSERT_FALSE(result);
 }
+
+TEST(png_read, the_top_of_a_picture_is_the_first_rows_of_the_whole_whatever_filters_it_has) {
+    constexpr unsigned w = 53, h = 40;
+    std::vector<unsigned char> rgba(std::size_t{w} * h * 4);
+    unsigned noise = 7;
+    for (std::size_t i = 0; i < rgba.size(); ++i) {
+        noise = noise * 1103515245u + 12345u;
+        rgba[i] = static_cast<unsigned char>(i / 9 + ((noise >> 16) & 7u));
+    }
+    for (const auto colour : {LCT_RGBA, LCT_RGB, LCT_PALETTE, LCT_GREY}) {
+        for (const auto filter : {LFS_ZERO, LFS_ONE, LFS_TWO, LFS_THREE, LFS_FOUR, LFS_MINSUM}) {
+            lodepng::State state;
+            state.info_raw.colortype = colour;
+            state.info_raw.bitdepth = 8;
+            state.info_png.color.colortype = colour;
+            state.info_png.color.bitdepth = 8;
+            state.encoder.auto_convert = 0;
+            state.encoder.filter_strategy = filter;
+            state.encoder.filter_palette_zero = 0;
+            if (colour == LCT_PALETTE)
+                for (int i = 0; i < 256; ++i)
+                    for (auto* mode : {&state.info_raw, &state.info_png.color})
+                        lodepng_palette_add(mode, static_cast<unsigned char>(i),
+                                            static_cast<unsigned char>(255 - i), 9, 255);
+            std::vector<unsigned char> file;
+            ASSERT_EQ(lodepng::encode(file, rgba, w, h, state), 0u);
+            const auto all = formats::decode_png(file);
+            ASSERT_TRUE(all) << all.error().message;
+            const auto top = formats::decode_png_top(file, 11);
+            ASSERT_TRUE(top) << top.error().message;
+            EXPECT_EQ(top->width, all->width);
+            EXPECT_EQ(top->height, 11);
+            EXPECT_EQ(top->format, all->format);
+            EXPECT_EQ(top->pal.has_value(), all->pal.has_value());
+            const auto size = all->pixels.size() / h * 11;
+            EXPECT_EQ(top->pixels, std::vector<std::uint8_t>(all->pixels.begin(),
+                                                             all->pixels.begin() +
+                                                                 static_cast<std::ptrdiff_t>(size)))
+                << "colour " << colour << ", filter " << filter;
+            // All the rows, or more than there are, or a file cut short.
+            EXPECT_EQ(formats::decode_png_top(file, 400)->pixels, all->pixels);
+            EXPECT_FALSE(formats::decode_png_top(std::span(file).first(60), 11));
+        }
+    }
+}

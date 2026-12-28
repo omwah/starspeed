@@ -279,7 +279,7 @@ const written_kind written[] = {
     {"sprite", "a sprite", "sprite.schema.json", "sprites/*.json", false,
      "format sheet frames tags", "",
      "format:integer sheet:string frames:objects tags:object events:object points:object "
-     "layers:object hit:string"},
+     "layers:object hit:string dye_mask:string"},
     {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
      "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "

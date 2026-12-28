@@ -3,8 +3,8 @@
 // chose, and the game's text variables that hold the choice.
 
 #include "games/common/animation/sprite.h"
-#include "games/common/world/text_variables.h"
 #include "games/common/screens/sprite_colour.h"
+#include "games/common/world/text_variables.h"
 #include "render/renderer.h"
 
 #include <array>

@@ -114,7 +114,8 @@ screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
              "sprite.");
     need(suit.sheet->palette.has_value(),
          where + "The costume '" + suit.costume +
-             "' has no palette for the schemes to change. Make its sprite from a palette picture; or, "
+             "' has no palette for the schemes to change. Make its sprite from a palette picture; "
+             "or, "
              "of a sprite in full colour, give it a 'dye_mask', a palette picture of the sheet's "
              "size that says which entry each pixel of the cloth is, for example \"dye_mask\": "
              "\"pilot_1_dyes.png\".");

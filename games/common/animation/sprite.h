@@ -1,9 +1,10 @@
 #pragma once
-// Sprites: frames cut from a picture (a palette picture, or one in full colour), each shown for its own number of ticks of the game's
-// clock, gathered into named runs ("tags") that play forward, backward or to and fro, with names
-// fired as frames come up, points that move with the frames (where a mouth is), and layers (a
-// mouth drawn over a body at such a point). A `sprite_player` plays one tag a tick at a time in
-// whole numbers only, so that a sprite plays the same on every machine and in every replay.
+// Sprites: frames cut from a picture (a palette picture, or one in full colour), each shown for its
+// own number of ticks of the game's clock, gathered into named runs ("tags") that play forward,
+// backward or to and fro, with names fired as frames come up, points that move with the frames
+// (where a mouth is), and layers (a mouth drawn over a body at such a point). A `sprite_player`
+// plays one tag a tick at a time in whole numbers only, so that a sprite plays the same on every
+// machine and in every replay.
 //
 // What the files say is in docs/modding/experimental/sprites.md; the reader is
 // games/wide/supply/sprite_json.h.

@@ -1,10 +1,11 @@
 """The one palette of Small Rooms, shared by its sprites, its title and the page of Hollin.
 
-The game shows one palette at a time, that of the picture behind its menus (pictures/title.png), and every sprite and
-palette picture must hold the same 256 entries. (The two rooms' backdrops are in full colour and hold none.)
+The game shows one palette at a time, that of the picture behind its menus (pictures/title.png), and every palette
+picture must hold the same 256 entries. (The two rooms' backdrops, and the sprites seen in them, are in full colour and
+hold none.)
 
     0          black; index 0 of a sprite is clear, so nothing drawn uses it
-    1-215      made for this pack's own sprites and pictures by tools/sheets.py, from dark to light, and kept in
+    1-215      made for this pack's own pictures, from dark to light, and kept in
                tools/palette.json (entry 1, the darkest, is the ink of every drawn outline)
     216-239    the drawn parts of the menu and the system page: ink, frames, words
     240-255    left to the toolkit: a room puts its own colours there (rooms.md), so nothing of a room uses them

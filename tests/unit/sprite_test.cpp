@@ -65,10 +65,10 @@ core::result<anim::sprite_sheet> read(const std::string& text, int frames = 4,
     return supply::read_sprite(
         text, "sprites/test.json",
         [frames](const std::string& file) -> core::result<content::image> {
-            if (file == "grey.png") {
-                auto grey = strip(frames);
-                grey.pal.reset();
-                return grey;
+            if (file == "short.png") { // (a picture that has not the pixels it says)
+                auto cut = strip(frames);
+                cut.pixels.resize(3);
+                return cut;
             }
             return strip(frames);
         },
@@ -239,7 +239,7 @@ TEST(sprite_reader, what_is_wrong_is_refused_naming_the_file_and_the_place) {
          "'layers' l 'at_point' must name a point of 'points'"},
         {sprite_text(tags, {1, 1, 1, 1}, R"(, "hit": "round")"),
          "'hit' must be \"box\" or \"pixels\""},
-        {R"({"format": 1, "sheet": "grey.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
+        {R"({"format": 1, "sheet": "short.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
          "'sheet' must be a palette picture"},
     };
     for (const auto& [text, why] : cases) {

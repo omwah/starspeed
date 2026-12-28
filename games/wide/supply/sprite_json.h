@@ -1,6 +1,7 @@
 #pragma once
-// The reader of a pack's sprites (`sprites/<name>.json` with the picture it names beside it) and of a talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite"). The
-// files are told in docs/modding/experimental/sprites.md.
+// The reader of a pack's sprites (`sprites/<name>.json` with the picture it names beside it) and of
+// a talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite"). The files are told
+// in docs/modding/experimental/sprites.md.
 
 #include "core/error.h"
 #include "games/common/animation/sprite.h"
@@ -35,14 +36,26 @@ using sprite_loader =
 /// `sheet` is a picture beside the file, given by `load`: a palette picture (its colour 0 is
 /// clear), or one in full colour with its own transparency, which may have a `dye_mask`, a palette
 /// picture of its size whose entries (0: none) say which palette entry each pixel is dyed as. A
-/// layer's sprite is given by `layers` (none: a sprite with layers is refused). A key not named, a value of
-/// the wrong kind or out of range, a cut not wholly inside the sheet, a tag's frames out of the
-/// sprite, a `mirror_as` or a `next` that names no tag or a tag there is already, an event on a
-/// frame not in its tag, points that overlap, or a layer naming a sprite that cannot be read, has
-/// layers of its own or lacks a tag it is to play, is refused, naming `where` and the place.
+/// layer's sprite is given by `layers` (none: a sprite with layers is refused). A key not named, a
+/// value of the wrong kind or out of range, a cut not wholly inside the sheet, a tag's frames out
+/// of the sprite, a `mirror_as` or a `next` that names no tag or a tag there is already, an event
+/// on a frame not in its tag, points that overlap, or a layer naming a sprite that cannot be read,
+/// has layers of its own or lacks a tag it is to play, is refused, naming `where` and the place.
 core::result<animation::sprite_sheet> read_sprite(std::string_view text, const std::string& where,
                                                   const sheet_loader& load,
                                                   const sprite_loader& layers);
+
+/// Gives the first `rows` rows of the picture `file` beside a sprite (0: all of it), or why not.
+using sheet_top_loader =
+    std::function<core::result<content::image>(const std::string& file, int rows)>;
+
+/// The sprite of `text` with the picture of one frame alone, the first of the tag `tag`, for a page
+/// that shows a figure standing: the other frames have their places and no pictures, and the sheet
+/// is unpacked only as far down as that frame. A sprite without the tag is read whole. What is
+/// wrong with the other frames' cuts is found as the whole sprite is read, not here.
+core::result<animation::sprite_sheet>
+read_sprite_standing(std::string_view text, const std::string& where, std::string_view tag,
+                     const sheet_top_loader& load, const sprite_loader& layers);
 
 /// Reads a talk's speaker that is a sprite from `text` (the file named `where`):
 ///

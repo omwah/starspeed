@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -85,7 +86,7 @@ core::result<anim::sprite_sheet> read(const std::string& more, content::image dy
         {});
 }
 
-/// What the renderer shows after `draw` on a floor of `under`.
+/// What the renderer shows after `draw` on a floor of `under`, of `k` pixels to a unit.
 template <typename Draw> content::image shown(int k, content::rgb under, Draw&& draw) {
     render::two_plane_renderer r(k, core::layout_space{40, 30});
     r.begin_frame({40, 30});
@@ -93,7 +94,7 @@ template <typename Draw> content::image shown(int k, content::rgb under, Draw&& 
     r.set_palette(1, colour);
     r.clear(0, 1);
     draw(r);
-    return r.snapshot();
+    return r.screen_image();
 }
 
 } // namespace
@@ -142,7 +143,9 @@ TEST(sprite_full_colour, a_shadow_lies_on_the_floor_as_it_is_flipped_and_at_anot
         });
         // (About the origin: the frame's column 3 comes at 23, the cloth's, 4, at 22.)
         EXPECT_NEAR(at(flipped, 23 * k, 20 * k)[1], 100, 1);
-        EXPECT_EQ(at(flipped, 22 * k, 16 * k), (rgba{100, 100, 100, 255}));
+        // (A flipped picture is stretched a pixel off, as one of a palette is: its last one is
+        // looked at.)
+        EXPECT_EQ(at(flipped, 22 * k + k - 1, 16 * k), (rgba{100, 100, 100, 255}));
         EXPECT_EQ(at(flipped, 24 * k, 20 * k), (rgba{100, 200, 60, 255}));
         const auto small = shown(k, floor, [&](render::renderer& r) {
             screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false, nullptr, {1, 2});
@@ -190,12 +193,13 @@ TEST(sprite_full_colour, cloth_is_dyed_by_the_mask_and_what_has_none_keeps_its_c
     const auto blue = screens::dyed(f, dye, *s->palette);
     EXPECT_EQ(at(blue, 1, 0), (rgba{0, 0, 150, 255}));
     EXPECT_EQ(at(blue, 2, 0), (rgba{200, 30, 20, 255}));
-    // A shade between two entries comes between the two they become.
+    // A shade between two entries comes between the two they become (150 and, the ramp being
+    // evened out along its length, 175).
     auto between = f;
     for (std::size_t k = 0; k < 3; ++k)
         between.picture.pixels[4 + k] = 125;
     const auto made = at(screens::dyed(between, dye, *s->palette), 1, 0);
-    EXPECT_NEAR(made[2], 172, 5);
+    EXPECT_NEAR(made[2], 163, 3);
     EXPECT_LT(made[0], 4);
     // The pilot page shows the suit so, and finds the figure without its shadow.
     screens::pilot_suit suit;
@@ -209,10 +213,38 @@ TEST(sprite_full_colour, cloth_is_dyed_by_the_mask_and_what_has_none_keeps_its_c
         half_shade.pixels[static_cast<std::size_t>(5 * half_shade.width + x) * 4 + 3] = 90;
     const auto solid = screens::solid_part(half_shade);
     ASSERT_TRUE(solid);
-    EXPECT_EQ(std::array({solid->x, solid->y, solid->w, solid->h}), std::array({1, 0, 4, 5}));
+    EXPECT_EQ((std::array<int, 4>{solid->x, solid->y, solid->w, solid->h}),
+              (std::array<int, 4>{1, 0, 4, 5}));
     // Only the frame it shows is kept of a costume for the page.
     const auto kept = screens::standing_only(*s);
     EXPECT_EQ(kept->frames[0].picture.pixels, f.picture.pixels);
+}
+
+TEST(sprite_full_colour, a_figure_standing_is_read_from_as_much_of_its_sheet_as_it_needs) {
+    // (Two frames, one under the other: the tag's is the upper, and the lower is not looked at.)
+    const std::string text = R"({"format": 1, "sheet": "s.png", "dye_mask": "m.png", "frames": [
+        {"cut": [0, 5, 12, 5], "ticks": 1}, {"cut": [0, 0, 12, 8], "origin": [6, 7], "ticks": 1}],
+        "tags": {"walk_s": {"from": 0, "to": 0}, "stand_s": {"from": 1, "to": 1}}})";
+    std::vector<int> asked;
+    const auto load = [&](const std::string& file, int rows) -> core::result<content::image> {
+        asked.push_back(rows);
+        auto out = file == "s.png" ? sheet() : mask();
+        if (rows > 0) {
+            out.pixels.resize(out.pixels.size() / 10 * static_cast<std::size_t>(rows));
+            out.height = rows;
+        }
+        return out;
+    };
+    const auto one = supply::read_sprite_standing(text, "sprites/test.json", "stand_s", load, {});
+    ASSERT_TRUE(one) << one.error().message;
+    EXPECT_EQ(asked, (std::vector<int>{8, 8}));
+    const auto all = supply::read_sprite_standing(text, "sprites/test.json", "jump", load, {});
+    ASSERT_TRUE(all) << all.error().message;
+    ASSERT_EQ(one->frames.size(), 2u);
+    EXPECT_EQ(one->frames[1].picture.pixels, all->frames[1].picture.pixels);
+    EXPECT_EQ(one->frames[1].dye_mask.pixels, all->frames[1].dye_mask.pixels);
+    EXPECT_TRUE(one->frames[0].picture.pixels.empty());
+    EXPECT_FALSE(all->frames[0].picture.pixels.empty());
 }
 
 TEST(sprite_full_colour, a_renderer_of_256_colours_shows_the_nearest_of_them) {
