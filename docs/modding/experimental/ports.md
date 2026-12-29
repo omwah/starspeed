@@ -14,7 +14,10 @@ has one that holds the ship, with a room behind it and a recording that docks th
 ## The mark: on the body's record
 
 A body is a `scenery.second.places.<system>` entry of `content/cockpit.json` ([the tables a fight is made
-from](ship-content.md)). It gives one port by `dock`, or one to eight by the list `ports`; giving both is refused.
+from](ship-content.md)). Its `place` is measured from the middle of the system's world, not from the ship or from where
+the ship arrives: the ship arrives `bodies.world_distance` away from the world, so a station with a small `place` is as
+far off as the world is. Its third number, `towards`, brings the station nearer the arriving ship: with a
+`world_distance` of 25000 and no `place_distance`, `[0, 0, 21000]` is 4000 units ahead of it (24 units are a metre). It gives one port by `dock`, or one to eight by the list `ports`; giving both is refused.
 
 ```json
 "ports": [

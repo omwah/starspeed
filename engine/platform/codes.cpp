@@ -1,5 +1,6 @@
 #include "platform/codes.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 
@@ -24,6 +25,28 @@ std::string_view pad_button_name(int n) {
         "paddle3",     "paddle4",    "touchpad",    "misc2",       "misc3",         "misc4",
         "misc5",       "misc6"};
     return n >= 0 && static_cast<std::size_t>(n) < names.size() ? names[static_cast<std::size_t>(n)] : std::string_view();
+}
+
+bool is_code(std::string_view code) {
+    const auto colon = code.find(':');
+    if (colon == std::string_view::npos || colon + 1 == code.size())
+        return false;
+    const auto device = code.substr(0, colon), name = code.substr(colon + 1);
+    if (device == "key")
+        return make_code(device, name) == code;
+    static constexpr std::array<std::string_view, 6> pushes = {
+        "right_stick_left", "right_stick_right", "right_stick_up",
+        "right_stick_down", "left_trigger",      "right_trigger"};
+    static constexpr std::array<std::string_view, 6> mouse = {"left",  "right",    "middle",
+                                                              "other", "wheel_up", "wheel_down"};
+    if (device == "mouse")
+        return std::ranges::find(mouse, name) != mouse.end();
+    if (device != "pad")
+        return false;
+    for (int n = 0; !pad_button_name(n).empty(); ++n)
+        if (pad_button_name(n) == name)
+            return true;
+    return std::ranges::find(pushes, name) != pushes.end();
 }
 
 void axis_events(axis_pushes& held, int axis, int value, std::vector<input::input_event>& out) {

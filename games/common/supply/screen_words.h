@@ -124,8 +124,14 @@ struct trade_page_words {
                 leave = core::tr("trade_page.leave"); ///< the buttons
 };
 
+/// How many words the save and load dialog has (`screen_words::file_dialog`).
+inline constexpr std::size_t file_dialog_words = 11;
+
 struct screen_words {
     menu_words menus;
+    /// The save and load dialog's: before the name typed (0), no saved game has the name (2), the
+    /// game cannot be saved now (3), the page's titles as it saves (4) and loads (6), the file is
+    /// no saved game (8), and the game could not be saved (10); the others are not shown.
     std::vector<std::string> file_dialog;
     status_page_words status;
     chart_words chart;

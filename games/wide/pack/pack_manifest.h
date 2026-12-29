@@ -2,6 +2,7 @@
 // A pack: a game made of files, in a directory with a `game.toml` that says what it is.
 
 #include "core/error.h"
+#include "input/input.h"
 
 #include <cstddef>
 #include <optional>
@@ -63,6 +64,9 @@ struct pack_manifest {
     /// How the game is shown, if it says (`[display]`): without it, the window is the original
     /// games': 320 by 200 and a multiple of it.
     std::optional<pack_display> display;
+    /// The keys and buttons the game gives the program's own actions by default (`[bindings]`, in
+    /// the settings file's form); an action given none has no key until the player gives it one.
+    input::bindings bindings;
     /// The id a saved game of this pack says it is for.
     std::string build_id() const { return "pack:" + id; }
 };
@@ -158,6 +162,11 @@ inline constexpr int full_colour_views_format = 11;
 /// has one needs it, as a starspeed from before refuses the looks.
 inline constexpr int glass_format = 11;
 
+/// The pack format that brought a game's own default keys (`[bindings]` in `game.toml`): a pack
+/// that has them needs it, as a starspeed from before takes the table for one of the game's options
+/// and refuses it.
+inline constexpr int bindings_format = 11;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 
@@ -165,14 +174,14 @@ inline constexpr std::size_t most_bundled_mods = 16;
 /// backslash, and not long.
 bool stays_in_pack(std::string_view path);
 
-/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `format` (the
-/// pack format the game needs, a whole number from 1, read first: one above `pack_format` is refused
-/// as needing a newer starspeed), `module`,
-/// `script`, `mods`, `subsystems` and `own_rules` (true or false), the table `display` (`width` and
-/// `height` from 160 to 7680, `truecolour`, `soft_text` and `smooth`), and the tables of the game's
-/// options, named as the tables of a `game.json` are. Anything else, or a missing `id`, `name` or
-/// `api`, is refused. `module` may name the common module or one of `game_modules` (the built-in
-/// modules the program lets a game run on).
+/// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `format`
+/// (the pack format the game needs, a whole number from 1, read first: one above `pack_format` is
+/// refused as needing a newer starspeed), `module`, `script`, `mods`, `subsystems` and `own_rules`
+/// (true or false), the table `display` (`width` and `height` from 160 to 7680, `truecolour`,
+/// `soft_text` and `smooth`), the table `bindings` (as the settings file has it: a list of codes
+/// for each action), and the tables of the game's options, named as the tables of a `game.json`
+/// are. Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common
+/// module or one of `game_modules` (the built-in modules the program lets a game run on).
 core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                std::span<const std::string_view> game_modules = {});
 

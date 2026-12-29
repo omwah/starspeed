@@ -658,6 +658,79 @@ ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port()
     EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
 }
 
+TEST(example_flight_pack, a_script_docks_the_ship_at_once_in_the_cockpit_shown) {
+    // The cockpit is the one a journey ends in, which is made before the drive's own. Asked there
+    // as a page over it closes, with no other cockpit opened after it: the ship is held there and
+    // then, the port that holds it is told, and B goes aboard from that cockpit.
+    const auto pack = copy_of(flight, "docked_at_once");
+    // (With no people of its own Haven has no page, and the journey ends in the cockpit.)
+    auto cluster = nlohmann::json::parse(text_of(pack / "clusters/1.json"));
+    cluster["systems"][0].erase("species");
+    cluster["systems"][0]["kind"] = "empty";
+    write(pack / "clusters/1.json", cluster.dump(1));
+    write(pack / "scripts/depot.lua", R"(local ss = starspeed
+local asked = false
+ss.on("cockpit_opened", function() print("cockpit, held by " .. tostring(ss.docked_port())) end)
+ss.page("tow", function()
+  return { kind = "list", title = "TOW",
+           lines = { { text = "Tow me in", choose = function() asked = true return "close" end } } }
+end)
+ss.register_action("mod.small-flight.tow", { "key:x" }, "fight", "tow")
+ss.on("screen_closed", function(e)
+  if not asked then return end
+  asked = false
+  print("asked: " .. tostring(ss.dock_ship("haven.arm")) .. ", held by " .. tostring(ss.docked_port()))
+end)
+ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port())) end)
+)");
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "docked_at_once.input";
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(10, "key:return") +
+                    tap(40, "key:return") + tap(1000, "key:x") + tap(1050, "key:return") +
+                    tap(1120, "key:b") + "1250 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    const auto opened = said.find("cockpit, held by nil");
+    ASSERT_NE(opened, std::string::npos) << said;
+    EXPECT_NE(said.find("asked: true, held by haven.arm"), std::string::npos) << said;
+    EXPECT_NE(said.find("aboard at haven.arm"), std::string::npos) << said;
+    EXPECT_EQ(said.find("cockpit, held by", opened + 1), std::string::npos) << said;
+    EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
+}
+
+TEST(example_flight_pack, the_packs_own_keys_work_in_the_game_and_the_check_judges_them) {
+    // The key that goes aboard is moved to 1: the recording that goes aboard does so with 1.
+    const auto pack = copy_of(flight, "own_keys");
+    const auto toml = text_of(pack / "game.toml");
+    write(pack / "game.toml", toml + "\n[bindings]\n\"flight.board\" = [\"key:1\"]\n");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    auto recorded = text_of(flight / "recordings/dock.input");
+    const auto undocks = recorded.find("1100 down key:escape");
+    ASSERT_NE(undocks, std::string::npos);
+    recorded = recorded.substr(0, undocks) + "1100 end\n";
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "own_keys.input";
+    const auto ends = [&] {
+        write(file, recorded);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+        return ending_of(said);
+    };
+    EXPECT_NE(ends().find(", screen cockpit,"), std::string::npos);
+    for (std::size_t at = 0; (at = recorded.find("key:b\n", at)) != std::string::npos;)
+        recorded.replace(at, 5, "key:1");
+    EXPECT_NE(ends().find(", screen room.berth,"), std::string::npos);
+    // A key that is another action's too, an action there is none of, and a code no key gives, are
+    // warnings.
+    write(pack / "game.toml", toml + "\n[bindings]\n\"flight.heave_down\" = [\"key:s\"]\n"
+                                     "\"flight.heave_upp\" = [\"key:w\"]\n"
+                                     "\"flight.heave_up\" = [\"key:W\"]\n");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.spindrive")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.heave_upp")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "key:W")) << all_of(found);
+    EXPECT_EQ(found.size(), 3u) << all_of(found);
+}
+
 TEST(example_flight_pack,
      a_system_renamed_with_an_id_and_one_retired_leave_the_others_as_they_were) {
     // Haven is shown as Anchorage and Gaunt is taken out: the depot, its script and the scene at
@@ -817,6 +890,27 @@ TEST(example_rooms_pack, the_pack_has_a_recording_for_each_room_and_each_ends_on
     for (const std::string want : {"room.quay", "room.chandlery", "room.workshop"})
         EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
     EXPECT_TRUE(fs::is_regular_file(rooms / "recordings/save.input"));
+}
+
+TEST(example_rooms_pack, a_pack_that_gives_the_save_dialog_no_words_still_opens_it_and_is_told_so) {
+    const auto pack = copy_of(rooms, "rooms_no_dialog_words");
+    auto words = nlohmann::json::parse(text_of(pack / "content/screen_words.json"));
+    words.erase("file_dialog");
+    write(pack / "content/screen_words.json", words.dump(1));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "content/screen_words.json", "file_dialog", ""))
+        << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    // (The recording, as far as Alt and G.)
+    const auto recorded = text_of(rooms / "recordings/save.input");
+    const std::string asked = "802 up key:g\n";
+    const auto at = recorded.find(asked);
+    ASSERT_NE(at, std::string::npos);
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "no_dialog_words.input";
+    write(file, recorded.substr(0, at + asked.size()) + "803 up key:left_alt\n820 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find(", screen file_dialog,"), std::string::npos) << said;
 }
 
 TEST(example_rooms_pack, a_game_that_says_where_it_may_be_saved_and_cannot_show_the_dialog_is_told_so) {

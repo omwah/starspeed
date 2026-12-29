@@ -75,6 +75,7 @@
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "pack/tiled_tiles.h"
+#include "platform/codes.h"
 #include "render/pattern.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
@@ -94,6 +95,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <ranges>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -202,6 +204,7 @@ public:
             check_talk_cuts();
             check_talk_text();
             check_deposit_words();
+            check_bindings();
             if (!has_errors(found_))
                 check_start();
             if (options_.unused)
@@ -270,6 +273,8 @@ private:
     /// with the files and the mods it was loaded from.
     std::unique_ptr<vfs::vfs> game_files_;
     ext::player_mods game_mods_;
+    input::bindings module_keys_;         ///< the default keys before the pack's own
+    std::vector<std::string> key_faults_; ///< what of the pack's own keys could not be given
     std::unique_ptr<games::host::game_host> game_;
     bool game_tried_ = false;
     bool modules_told_ = false; ///< `check_game_files` has told what loading the modules said
@@ -383,6 +388,33 @@ private:
             return;
         }
         manifest_ = std::move(*manifest);
+    }
+
+    /// The game's own default keys (`[bindings]`): each is for an action of the program's, and no
+    /// two actions used on one screen have a key in common because of them (warnings).
+    void check_bindings() {
+        if (manifest_->bindings.all().empty())
+            return;
+        const std::string file(gp::manifest_file);
+        if (manifest_->format < gp::bindings_format)
+            add(file, "format",
+                core::tr("check.bindings_need_format", {std::to_string(gp::bindings_format)}));
+        // (A game that does not load has told why.)
+        const auto* const game = loaded_game();
+        if (!game)
+            return;
+        for (const auto& fault : key_faults_)
+            add_warning(file, "[bindings]", fault);
+        for (const auto& [action, codes] : manifest_->bindings.all())
+            for (const auto& code : codes)
+                if (!platform::is_code(code))
+                    add_warning(file, "[bindings]",
+                                core::tr("check.bindings_code", {code, action}));
+        const auto& table = game->actions()->table();
+        const auto before = games::ui::binding_conflicts(module_keys_, table);
+        for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table))
+            if (std::ranges::find(before, clash) == before.end())
+                add_warning(file, "[bindings]", core::tr("check.bindings_clash", {clash}));
     }
 
     /// The game's own script and bundled mods.
@@ -2443,9 +2475,26 @@ private:
     /// A game that names where it may be saved (rules/saving.json) opens the save and load dialog
     /// with Alt and G, Alt and L: a window page, which is drawn in the cockpit or as
     /// layouts/window_pages.json lays it out. Without either the keys do nothing at all, and the
-    /// game says nothing of it.
+    /// game says nothing of it. A game that draws the dialog and gives it no words, or too few, has
+    /// the program's for the rest (a warning).
     void check_save_dialog() {
-        if (!whole_ || !has("rules/saving.json") || gp::content_draws_window_pages(content()))
+        if (!whole_)
+            return;
+        if (gp::content_draws_window_pages(content())) {
+            const std::string file = "content/screen_words.json";
+            std::size_t given = 0;
+            if (const auto text = has(file) ? read_text(dir_ / file) : std::nullopt)
+                if (const auto words = json::parse(*text, nullptr, false); words.is_object())
+                    if (const auto list = words.find("file_dialog"); list != words.end())
+                        given = list->size();
+            if (given < games::supply::file_dialog_words)
+                add_warning(file, "file_dialog",
+                            core::tr("check.file_dialog_words_missing",
+                                     {std::to_string(games::supply::file_dialog_words),
+                                      std::to_string(given)}));
+            return;
+        }
+        if (!has("rules/saving.json"))
             return;
         add("rules/saving.json", "(file)", core::tr("check.game_says_where_may_saved"));
     }
@@ -4003,6 +4052,9 @@ private:
                 add_module_error(loaded.error());
             return nullptr;
         }
+        // (The pack's own default keys, as the launcher gives them.)
+        module_keys_ = host->actions()->defaults();
+        key_faults_ = gp::apply_pack_bindings(host->actions_to_set(), *manifest_);
         // (The content as the game reads it whole, else a file at a time.)
         if (auto whole =
                 gp::read_pack_content(*game_files_, host->data().items, host->data().ship_layout))
@@ -5191,15 +5243,21 @@ private:
     void check_room_set(const std::string& file, const games::room::room_set& set) {
         namespace rm = games::room;
         core::layout_space space = set.space;
+        core::layout_space backdrop = space; // (the backdrop's own size, where it can be read)
         if (!set.backdrop.empty()) {
             const std::string picture = "pictures/" + set.backdrop + ".png";
             const auto image = has(picture) ? decode_picture(picture) : std::nullopt;
             if (!image || !image->valid()) {
                 add(file, "backdrop", core::tr("check.names_picture_which_pack_has", {picture}));
-            } else if (!set.space_given) {
-                space.width = image->width;
-                space.height = image->height;
-            } else if (image->width != set.space.width || image->height != set.space.height) {
+            } else {
+                backdrop.width = image->width;
+                backdrop.height = image->height;
+            }
+            const bool known = image && image->valid();
+            if (known && !set.space_given) {
+                space = backdrop;
+            } else if (known &&
+                       (backdrop.width != space.width || backdrop.height != space.height)) {
                 add_warning(
                     file, "backdrop",
                     core::tr("check.rooms_space_drawn_own_size",
@@ -5267,6 +5325,7 @@ private:
         check_room_windows(file, set, space);
         check_room_emitters(file, set, space);
         check_room_walking(file, set);
+        check_walk_behinds(file, set, backdrop);
     }
 
     /// The kinds of particles the pack has; none where the file is of a wrong form (told where the
@@ -5399,7 +5458,7 @@ private:
     /// A room's walking: each actor's costume is a sprite of the pack's with the tags an actor
     /// stands and walks by; an actor stands in a walkable area, and a place an object walks the
     /// player's actor to is in one and can be reached from where that actor stands (warnings);
-    /// walk-behinds need a backdrop, and a player's actor walkable areas (warnings).
+    /// and a player's actor needs walkable areas (a warning).
     void check_room_walking(const std::string& file, const games::room::room_set& set) {
         namespace rm = games::room;
         const rm::walk_map* walks = set.walks.get();
@@ -5424,8 +5483,6 @@ private:
                 add_warning(file, place, core::tr("check.stands_outside_every_walkable_area"));
             }
         }
-        if (!set.walk_behinds.empty() && set.backdrop.empty())
-            add_warning(file, "walk_behinds", core::tr("check.room_has_no_backdrop_whose"));
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];
             if (!o.walk_to)
@@ -5447,6 +5504,34 @@ private:
             if (!walks->find({p.x, p.y}, to).reaches)
                 add_warning(file, place,
                             core::tr("check.cannot_reached_from_where_players", {p.id}));
+        }
+    }
+
+    /// A room's walk-behinds: they need a backdrop, and each shape stays on it (warnings): what is
+    /// past its edges has no pixels to draw.
+    void check_walk_behinds(const std::string& file, const games::room::room_set& set,
+                            const core::layout_space& backdrop) {
+        if (set.walk_behinds.empty())
+            return;
+        if (set.backdrop.empty()) {
+            add_warning(file, "walk_behinds", core::tr("check.room_has_no_backdrop_whose"));
+            return;
+        }
+        for (std::size_t i = 0; i < set.walk_behinds.size(); ++i) {
+            const auto& points = set.walk_behinds[i].points;
+            const auto [left, right] = std::ranges::minmax(points | std::views::keys);
+            const auto [top, bottom] = std::ranges::minmax(points | std::views::values);
+            // (A corner on the far edge, at the width or the height, cuts no pixel past it.)
+            if (left >= 0 && top >= 0 && right <= backdrop.width && bottom <= backdrop.height)
+                continue;
+            const bool wholly =
+                right <= 0 || bottom <= 0 || left >= backdrop.width || top >= backdrop.height;
+            add_warning(
+                file, "walk_behinds[" + std::to_string(i) + "].poly",
+                core::tr(wholly ? "check.walk_behind_wholly_off" : "check.walk_behind_leaves",
+                         {std::to_string(left), std::to_string(top), std::to_string(right),
+                          std::to_string(bottom), std::to_string(backdrop.width),
+                          std::to_string(backdrop.height)}));
         }
     }
 

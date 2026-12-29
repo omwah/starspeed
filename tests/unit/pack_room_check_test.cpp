@@ -264,6 +264,22 @@ TEST(pack_room_check, a_rooms_walking_is_judged_its_costumes_its_actors_and_its_
         << all_of(found);
 }
 
+TEST(pack_room_check, a_walk_behind_past_the_backdrops_edges_is_a_warning) {
+    // (The backdrop is 640 by 360. A corner on its far edge is still on it.)
+    const auto pack = copy_of("behinds");
+    change(pack / "rooms/lamp_wheel.json", R"("format": 3,)", R"("format": 3, "walk_behinds": [
+        {"poly": [[600, 300], [640, 300], [640, 360], [600, 360]], "baseline": 300},
+        {"poly": [[-900, 0], [-800, 0], [200, 300], [-900, 300]], "baseline": 300},
+        {"poly": [[-90, 0], [-80, 0], [-80, 30], [-90, 30]], "baseline": 300}],)");
+    const auto found = check_pack(pack);
+    const std::string file = "rooms/lamp_wheel.json";
+    EXPECT_EQ(told(found, file, "walk_behinds[0]", ""), nullptr) << all_of(found);
+    const auto* past = told(found, file, "walk_behinds[1]", "[-900, 0] to [200, 300]");
+    ASSERT_NE(past, nullptr) << all_of(found);
+    EXPECT_TRUE(past->warning);
+    EXPECT_NE(told(found, file, "walk_behinds[2]", "wholly off"), nullptr) << all_of(found);
+}
+
 TEST(pack_room_check, an_object_is_off_the_space_by_the_frame_its_starting_state_shows) {
     // (A sprite whose first frame lies far to the right of its origin and whose second, the tag
     // `near`, lies on the room: an object starting in `near` is on the room, one in `idle` off it.)

@@ -99,6 +99,9 @@ std::string code_words(const input::input_code& code);
 /// The actions used on the same screens as `action` that have one of its codes.
 std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action,
                                          const std::vector<binding_entry>& table = binding_table());
+/// Whether `code` always works `action`, whatever keys the player or a game chooses: the left click
+/// that chooses (`ui.select`), and the right click and Escape that back out (`ui.back`).
+bool always_bound(std::string_view action, std::string_view code);
 /// `codes` with `code` in place of those of its kind (keyboard, mouse or gamepad). The mouse's buttons on choosing
 /// and backing out, and Escape on backing out, stay whatever is chosen: the menus can always be worked and left.
 std::vector<input::input_code> rebound(const std::string& action, const std::vector<input::input_code>& codes,

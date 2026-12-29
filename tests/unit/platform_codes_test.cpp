@@ -16,6 +16,17 @@ TEST(make_code, lowercases_and_replaces_separators) {
     EXPECT_EQ(platform::make_code("key", "Keypad-5"), "key:keypad_5");
 }
 
+TEST(make_code, a_code_is_told_from_what_no_device_gives) {
+    for (const auto& [action, codes] : games::ui::default_bindings().all())
+        for (const auto& code : codes)
+            EXPECT_TRUE(platform::is_code(code)) << action << ' ' << code;
+    for (const char* code : {"key:keypad_8", "pad:left_trigger", "mouse:wheel_up"})
+        EXPECT_TRUE(platform::is_code(code)) << code;
+    for (const char* code : {"key:W", "key:left shift", "key:page-up", "key:", "key", "", "w",
+                             "pad:a", "mouse:1", "pen:tip"})
+        EXPECT_FALSE(platform::is_code(code)) << code;
+}
+
 TEST(pad_button_name, every_gamepad_button_bound_by_default_is_one_the_platform_produces) {
     std::set<std::string> produced;
     for (int n = 0; n < 32; ++n)

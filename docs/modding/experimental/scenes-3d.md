@@ -146,7 +146,7 @@ ss.scene3d("flyby", { skip = "escape", music = "keep", music_after = "keep",
 |---|---|---|
 | `skip` | `"escape"`: Escape (or a pad's Back) skips the scene; `"any"`: any key, button or click does; `"none"`: nothing does | `"escape"` |
 | `music` | the tune at the scene's start: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
-| `music_after` | the tune as the scene ends, however it ends: `"keep"` or `"stop"` | `"keep"` |
+| `music_after` | the tune as the scene ends, however it ends: `"keep"` or `"stop"`, and nothing else (it takes no cue) | `"keep"` |
 | `on_skip` | `function(s, args)`, run once as the player skips the scene | none |
 | `on_end` | `function(s, args)`, run once as the scene ends by itself (its function returned, or `s.done()`) | none |
 | `seed` | the scene's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |

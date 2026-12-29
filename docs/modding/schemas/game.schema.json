@@ -74,6 +74,20 @@
             "pattern": "^[^\\\\:/][^\\\\:]{0,198}\\.lua$",
             "maxLength": 200
         },
+        "bindings": {
+            "description":
+                "The game's own default keys and buttons (pack format 11), as the settings file's [bindings]: for each action a list of codes, which takes the place of its default ones; an empty list leaves it none. The player's settings go over them.",
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [
+                    { "type": "array", "items": { "type": "string", "pattern": "^(key|pad|mouse):." } },
+                    {
+                        "description": "The actions of a group: `heave_up` in [bindings.flight] is flight.heave_up.",
+                        "type": "object"
+                    }
+                ]
+            }
+        },
         "own_rules": {
             "description":
                 "The game has its own rules (default false). It then gives every number of rules/numbers.json, and a rule of the original games that its modules do not replace stops the program, with an error naming it, when it is reached.",

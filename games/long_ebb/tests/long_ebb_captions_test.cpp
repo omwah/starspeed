@@ -126,7 +126,8 @@ TEST(long_ebb_captions, every_word_of_every_speech_is_shown_once_two_lines_to_a_
             ASSERT_NE(talk, nullptr) << who.name << ' ' << id;
             talk->jump(id);
             ASSERT_TRUE(game.walk->run_ticks(2));
-            if (talk->runner().node() < 0 || talk->caption_lines().empty())
+            // (A talk that has ended has closed its page, and is there no more to be asked.)
+            if (game.talk() != talk || talk->runner().node() < 0 || talk->caption_lines().empty())
                 continue;
             ASSERT_FALSE(talk->transcript().empty());
             EXPECT_EQ(without_spaces(joined(talk->caption_lines())),

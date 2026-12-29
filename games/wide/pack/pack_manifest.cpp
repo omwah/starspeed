@@ -2,6 +2,7 @@
 
 #include "core/words.h"
 #include "games/common/module/builtin_module.h"
+#include "settings/settings.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -210,13 +211,27 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         }
         out.display = display;
     }
+    if (const auto* given = table.get("bindings")) {
+        const auto* t = given->as_table();
+        if (!t)
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_manifest.game_toml_bindings_must_table"));
+        // (Read as a settings file with nothing else in it, so that the two have one form.)
+        std::ostringstream alone;
+        alone << toml::table{{"bindings", *t}};
+        auto read = settings::parse_settings(alone.str());
+        if (!read)
+            return core::fail(core::errc::invalid, core::tr("pack_manifest.game_toml_bindings_form",
+                                                            {read.error().message}));
+        out.bindings = std::move(read->binding_overrides);
+    }
     // The tables left are the game's options, given to the data reader as a game.json.
     toml::table options;
     for (const auto& [key, value] : table) {
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
             name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
-            name == "subsystems" || name == "format")
+            name == "subsystems" || name == "format" || name == "bindings")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

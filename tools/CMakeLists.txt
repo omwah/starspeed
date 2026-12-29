@@ -22,7 +22,7 @@ target_link_libraries(starspeed_pack_tool PUBLIC starspeed::core
                       PRIVATE starspeed::game_modules starspeed::game_campaign starspeed::game_dialog starspeed::game_sequence
                               starspeed::game_benchmark
                               starspeed::ext starspeed::formats starspeed::audio starspeed::render starspeed::vfs
-                              starspeed::lodepng nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
+                              starspeed::lodepng starspeed_platform_codes nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 add_executable(starspeed-pack pack/main.cpp)
 target_link_libraries(starspeed-pack PRIVATE starspeed::pack_tool)

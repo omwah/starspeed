@@ -550,7 +550,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (drive_arrival_)
             a.after_drive = std::exchange(drive_arrival_, {});
         else
-            a.after_drive = [next = std::move(travelling().drive_next())]() mutable {
+            a.after_drive = [this, next = std::move(travelling().drive_next())]() mutable {
+                // (What the drive leads to was made before the drive's own cockpit, which has been
+                // the one shown since: a cockpit there is the one shown from here on. The original
+                // games' pages are drawn as they were without it.)
+                if (const auto* const there = dynamic_cast<screens::combat_screen*>(next->get());
+                    there && data().fight_world.world == combat::fight_world::kind::wide)
+                    cockpits().cockpit_shown() = there->watch();
                 return std::move(*next);
             };
         travelling().drive_frames() = 0;
@@ -1736,7 +1742,7 @@ void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
 std::unique_ptr<ui::screen>
 campaign::make_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
     screens::cockpit_menu_screen::assets menu;
-    if (!menu_assets(menu) || dialog_words_.size() < 11)
+    if (!menu_assets(menu) || dialog_words_.size() < supply::file_dialog_words)
         return nullptr;
     screens::file_dialog_screen::assets a;
     a.cockpit = menu.cockpit;

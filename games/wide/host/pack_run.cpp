@@ -1,11 +1,13 @@
 #include "games/wide/host/pack_run.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/session.h"
 #include "games/wide/pack/pack_game.h"
 
+#include <cstdio>
 #include <string>
 #include <utility>
 
@@ -75,8 +77,11 @@ public:
         // module it runs on; they are read after the items and fields above, before any mod's.)
         return pack::read_pack_game_data(files, host.data_to_set());
     }
-    // (What the game says of how it is drawn: its own presentation, if it names one.)
+    // (What the game says of how it is drawn: its own presentation, if it names one. And its keys,
+    // over those its module gives.)
     void after_modules(game_host& host, const vfs::vfs& files) const override {
+        for (const auto& fault : pack::apply_pack_bindings(host.actions_to_set(), manifest_))
+            std::fputs(core::tr("pack_run.warning_bindings", {fault}).c_str(), stderr);
         pack::apply_display(host.services(), manifest_, &files);
     }
     void load_campaign(game_host& host, const vfs::vfs& files,

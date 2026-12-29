@@ -79,6 +79,9 @@ public:
     const controls::flight_layer_catalog& flight_layers() const { return flight_layers_; }
     /// The actions the player's keys can be bound to, the program's own and those registered.
     std::shared_ptr<const ui::action_registry> actions() const { return actions_; }
+    /// The same, for what sets their default keys after the modules have loaded (a pack's
+    /// `[bindings]`), before anything asks for them.
+    ui::action_registry& actions_to_set() { return *actions_; }
     /// What builds each species' rules, as the modules have registered it.
     const combat::species_makers& species_maker_catalog() const { return *species_makers_; }
     /// The behaviour species' data picks by name, as the modules have registered it.
