@@ -549,6 +549,7 @@ TEST(pack_room_check, a_pack_of_the_flat_world_with_a_hoist_is_told_it_has_no_co
     fs::create_directories(pack.parent_path());
     fs::copy(source / "packs/examples/small-flight", pack, fs::copy_options::recursive);
     fs::remove(pack / "rules/fight_world.json");
+    fs::remove(pack / "rules/fight_effects.json"); // (which is of that world)
     change(pack / "layouts/cockpit.json", "\"glow_first\":",
            "\"hoist\": {\"area\": {\"x\": 12, \"y\": 220, \"w\": 26, \"h\": 40}, "
            "\"room\": \"hold\"},\n  \"glow_first\":");

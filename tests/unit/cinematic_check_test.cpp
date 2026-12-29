@@ -24,6 +24,8 @@ fs::path copy_of_example(const std::string& name) {
     fs::remove_all(to);
     fs::create_directories(to.parent_path());
     fs::copy(example, to, fs::copy_options::recursive);
+    // (Its fights' effects need more of rules/fight_world.json than these tests write.)
+    fs::remove(to / "rules/fight_effects.json");
     return to;
 }
 

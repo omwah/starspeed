@@ -43,7 +43,9 @@ fs::path copy_of_example(const std::string& name, bool wide = true) {
     if (at != std::string::npos)
         text.erase(at, line.size());
     std::ofstream(script, std::ios::binary) << text;
-    // (A pack names no world but the wide one: one not flown there gives no file.)
+    // (A pack names no world but the wide one: one not flown there gives no file. The effects of
+    // its fights need more of that file than is written here.)
+    fs::remove(to / "rules/fight_effects.json");
     if (wide)
         std::ofstream(to / "rules/fight_world.json", std::ios::binary) << R"({"world": "wide"})";
     else
