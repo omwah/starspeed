@@ -44,15 +44,12 @@ bool late_frames::more() const {
     return false;
 }
 
-const sprite_frame& late_frames::get(int frame) const {
-    auto& out = frames_[static_cast<std::size_t>(frame)];
-    ++asked_;
-    if (const auto at = std::ranges::find(shown_, frame, &shown_frame::frame); at != shown_.end()) {
-        at->asked = asked_;
-        return out;
-    }
-    std::erase_if(shown_, [this](const shown_frame& s) {
-        if (asked_ - s.asked <= kept_for)
+void late_frames::let_go() const {
+    // (With more figures of one sprite than `kept_for`, all that are shown are kept: they would
+    // else be unpacked anew at every picture of the game.)
+    const auto keep = std::max(kept_for, in_picture_ * 2);
+    std::erase_if(shown_, [&](const shown_frame& s) {
+        if (asked_ - s.asked <= keep)
             return false;
         auto& gone = frames_[static_cast<std::size_t>(s.frame)];
         std::vector<std::uint8_t>().swap(gone.picture.pixels);
@@ -61,6 +58,16 @@ const sprite_frame& late_frames::get(int frame) const {
         gone.dye_mask.width = gone.dye_mask.height = 0;
         return true;
     });
+}
+
+const sprite_frame& late_frames::get(int frame) const {
+    auto& out = frames_[static_cast<std::size_t>(frame)];
+    ++asked_;
+    if (const auto at = std::ranges::find(shown_, frame, &shown_frame::frame); at != shown_.end()) {
+        at->asked = asked_;
+        return out;
+    }
+    let_go();
     packed_frame packed;
     {
         ++wanted_;
@@ -86,6 +93,11 @@ const sprite_frame& late_frames::get(int frame) const {
 }
 
 void late_frames::begin() const {
+    // (Each figure of the sprite calls this, and then all are drawn.)
+    if (asked_ != picture_from_) {
+        in_picture_ = asked_ - picture_from_, picture_from_ = asked_;
+        let_go();
+    }
     if (begun_.exchange(true))
         return;
     // (A few at once, so that the game is left a processor.)

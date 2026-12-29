@@ -128,10 +128,13 @@ public:
     late_frames& operator=(const late_frames&) = delete;
 
     /// Frame `frame` (one there is), its picture made now if it is not yet. The frame stays where
-    /// it is; its pictures are there until `kept_for` more frames were asked for without it.
+    /// it is; its pictures are there until `kept_for` more frames were asked for without it, or
+    /// twice as many as one picture of the game asked for, where many figures share the sprite.
     const sprite_frame& get(int frame) const;
     static constexpr std::uint64_t kept_for = 64;
-    /// Has them made on a thread of its own, if they are not and that was not asked before.
+    /// Has them made on a thread of its own, if they are not and that was not asked before. Asked
+    /// for by the thread that draws, before each picture of the game: it also tells how many frames
+    /// the picture before asked for.
     void begin() const;
     /// The bytes the pictures take that are held unpacked.
     std::size_t shown_bytes() const;
@@ -146,6 +149,8 @@ private:
         int frame = 0;
         std::uint64_t asked = 0;
     };
+    /// Drops the unpacked pictures of the frames not asked for lately (by the thread that draws).
+    void let_go() const;
     /// Makes some more (`making_` held). False: all are made.
     bool more() const;
 
@@ -153,6 +158,8 @@ private:
     mutable std::vector<sprite_frame> frames_;
     mutable std::vector<shown_frame> shown_;
     mutable std::uint64_t asked_ = 0;
+    mutable std::uint64_t picture_from_ = 0; ///< `asked_` as this picture of the game was begun
+    mutable std::uint64_t in_picture_ = 0;   ///< how many the one before it asked for
 
     mutable std::mutex making_; ///< for what follows
     mutable std::vector<packed_frame> packed_;

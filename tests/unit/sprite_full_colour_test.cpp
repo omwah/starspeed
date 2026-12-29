@@ -385,6 +385,24 @@ TEST(sprite_full_colour, a_long_sheet_is_cut_from_its_rows_and_holds_unpacked_on
             }
         EXPECT_EQ(first, &late->drawn(0)) << "a frame stays where it is";
         EXPECT_LE(late->late->shown_bytes(), one * (anim::late_frames::kept_for + 2));
+        // (More figures of the sprite than that, each at a frame of its own, picture after picture:
+        // none is let go. Once there is one figure again, they are.)
+        constexpr int figures = 120;
+        for (int shown = 0; shown < 3; ++shown) {
+            late->begin_pictures();
+            late->begin_pictures(); // (each figure asks)
+            for (int f = 0; f < figures; ++f)
+                (void)late->drawn(f);
+        }
+        late->begin_pictures();
+        EXPECT_GE(late->late->shown_bytes(), one * figures);
+        for (int shown = 0; shown < 300; ++shown) {
+            late->begin_pictures();
+            (void)late->drawn(shown % 2);
+        }
+        late->begin_pictures();
+        (void)late->drawn(count - 1);
+        EXPECT_LE(late->late->shown_bytes(), one * 3);
     }
 }
 
