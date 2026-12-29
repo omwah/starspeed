@@ -4,6 +4,9 @@
 // finds beside itself are laid over them, so that words are changed with no new build.
 // See docs/modding/words.md.
 
+#include <charconv>
+#include <concepts>
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <span>
@@ -15,22 +18,28 @@ namespace starspeed::core {
 
 /// One text of a file of words, as the build puts it into the program.
 struct built_in_words {
-    std::string_view key, text;
+    const char* key;
+    const char* text;
 };
 
-/// A value put into a text: words, or one character.
+/// A value put into a text: words, one character or a whole number.
 class word_value {
 public:
     word_value(std::string_view words) : words_(words) {}
     word_value(const std::string& words) : words_(words) {}
     word_value(const char* words) : words_(words) {}
-    word_value(char one) : one_(one), single_(true) {}
-    std::string_view text() const { return single_ ? std::string_view(&one_, 1) : words_; }
+    word_value(char one) : own_{one}, size_(1) {}
+    template <std::integral Number>
+        requires(!std::same_as<Number, bool>)
+    word_value(Number number)
+        : size_(static_cast<std::size_t>(std::to_chars(own_, own_ + sizeof own_, number).ptr -
+                                         own_)) {}
+    std::string_view text() const { return size_ > 0 ? std::string_view(own_, size_) : words_; }
 
 private:
     std::string_view words_;
-    char one_ = 0;
-    bool single_ = false;
+    char own_[24] = {};
+    std::size_t size_ = 0; ///< how much of `own_` there is
 };
 
 /// The words of `key` (the key itself, where there are none). What it returns stays valid until

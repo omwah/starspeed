@@ -1,6 +1,7 @@
 #include "games/common/sequence/menus.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <array>
@@ -52,12 +53,11 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
         !in.words(from, "locked_says", out.locked_says, where))
         return false;
     if (from.contains("locked_says") && out.locked_until.empty())
-        return in.fail(where, "'locked_says' needs 'locked_until'");
+        return in.fail(where, core::tr("menus.locked_says_needs_locked_until"));
     const auto known = std::ranges::find(actions, std::string_view(action),
                                          &std::pair<std::string_view, menu_choice::action>::first);
     if (known == actions.end())
-        return in.fail(where, "'action' must be one of new_game, load_game, settings, menu, "
-                              "back, sequence, screen, scene3d, room and quit");
+        return in.fail(where, core::tr("menus.action_must_one_new_game"));
     out.what = known->second;
     // (Each action takes only its own key.)
     const char* takes = out.what == menu_choice::action::new_game   ? "cluster"
@@ -69,13 +69,13 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
                                                                     : "";
     for (const char* key : {"cluster", "page", "sequence", "screen", "scene3d", "room"})
         if (from.contains(key) && std::string_view(key) != takes)
-            return in.fail(where, "the action '" + action + "' takes no '" + key + "'");
+            return in.fail(where, core::tr("menus.action_takes_no", {action, key}));
     if (from.contains("entry") && out.what != menu_choice::action::room)
-        return in.fail(where, "the action '" + action + "' takes no 'entry'");
+        return in.fail(where, core::tr("menus.action_takes_no_entry", {action}));
     if (!in.words(from, "entry", out.entry, where, false, true))
         return false;
     if (from.contains("with") && out.what != menu_choice::action::screen)
-        return in.fail(where, "the action '" + action + "' takes no 'with'");
+        return in.fail(where, core::tr("menus.action_takes_no_2", {action}));
     if (out.what == menu_choice::action::new_game)
         return in.number(from, "cluster", 1, 255, out.cluster, where);
     if (!*takes)
@@ -85,13 +85,13 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
     if (const auto with = from.find("with"); with != from.end()) {
         const auto at = where + ", with";
         if (!with->is_object() || with->empty() || with->size() > most_with)
-            return in.fail(at, "'with' must be an object of 1 to " + std::to_string(most_with) +
-                                   " numbers by name");
+            return in.fail(
+                at, core::tr("menus.must_object_1_numbers_name", {std::to_string(most_with)}));
         for (const auto& [name, value] : with->items()) {
             if (!plain_name(name))
-                return in.fail(at, "'" + name + "' is not a plain name");
+                return in.fail(at, core::tr("menus.not_plain_name", {name}));
             if (!whole_between(value, -32768, 32767))
-                return in.fail(at, "'" + name + "' must be a whole number from -32768 to 32767");
+                return in.fail(at, core::tr("menus.must_whole_number_from_32768", {name}));
             out.with[name] = value.get<int>();
         }
     }
@@ -125,8 +125,8 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
         return false;
     if (const auto words = from.find("words"); words != from.end()) {
         if (!words->is_array() || words->size() > most_words)
-            return in.fail(where, "'words' must be a list of at most " +
-                                      std::to_string(most_words) + " pieces of words");
+            return in.fail(
+                where, core::tr("menus.words_must_list_most_pieces", {std::to_string(most_words)}));
         for (std::size_t i = 0; i < words->size(); ++i) {
             page_words made;
             if (!read_words(in, (*words)[i], where + ", words " + std::to_string(i + 1), made))
@@ -146,11 +146,9 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
             !in.alignment(*lines, "align", out.lines_place, at))
             return false;
         if (out.lines_place == align::right)
-            return in.fail(at, "'align' says where the words of a line stand in its bar, and must "
-                               "be \"left\" or \"centre\", for example \"align\": \"centre\"");
+            return in.fail(at, core::tr("menus.align_says_where_words_line"));
         if (out.bar_height > out.step)
-            return in.fail(at, "'bar_height' must not be more than 'step', or the bars of two "
-                               "lines would be over each other");
+            return in.fail(at, core::tr("menus.bar_height_must_not_more"));
     }
     if (const auto colours = from.find("colours"); colours != from.end())
         if (!read_colours(in, *colours, where + ", colours", out.colours))
@@ -159,9 +157,7 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     if (const auto buttons = from.find("buttons"); buttons != from.end()) {
         const auto at = where + ", buttons";
         if (!out.buttons)
-            return in.fail(at, "'buttons' places the lines as buttons on a panel, and 'lines' and "
-                               "'colours' are for lines of words. A page has one or the other: "
-                               "leave out 'lines' and 'colours', or leave out 'buttons'");
+            return in.fail(at, core::tr("menus.buttons_places_lines_buttons_on"));
         if (!in.keys(*buttons, {"x", "y", "width"}, at))
             return false;
         for (const auto& [key, least, into] :
@@ -177,8 +173,8 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     const auto choices = from.find("choices");
     if (choices == from.end() || !choices->is_array() || choices->empty() ||
         choices->size() > most_choices)
-        return in.fail(where, "'choices' must be a list of 1 to " + std::to_string(most_choices) +
-                                  " lines");
+        return in.fail(where,
+                       core::tr("menus.choices_must_list_1_lines", {std::to_string(most_choices)}));
     for (std::size_t i = 0; i < choices->size(); ++i) {
         menu_choice made;
         if (!read_choice(in, (*choices)[i], where + ", choice " + std::to_string(i + 1), made))
@@ -196,7 +192,7 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     else if (back == "none")
         out.back = menu_page::backing::none;
     else if (from.contains("back"))
-        return in.fail(where, "'back' must be \"quit\", \"back\" or \"none\"");
+        return in.fail(where, core::tr("menus.back_must_quit_back_none"));
     return true;
 }
 
@@ -223,7 +219,8 @@ core::result<menus> read_menus(std::string_view text, const std::string& file) {
     json_reader in(file);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid,
+                          core::tr("menus.not_json", {file, core::json_fault_note(text)}));
     menus made;
     if (!in.keys(parsed, {"first", "pages"}, "") ||
         !in.words(parsed, "first", made.first, "", false, true))
@@ -231,14 +228,13 @@ core::result<menus> read_menus(std::string_view text, const std::string& file) {
     const auto pages = parsed.find("pages");
     if (pages == parsed.end() || !pages->is_object() || pages->empty() ||
         pages->size() > most_pages)
-        return core::fail(core::errc::invalid, file + ": 'pages' must be an object of 1 to " +
-                                                   std::to_string(most_pages) + " pages by name");
+        return core::fail(core::errc::invalid, core::tr("menus.pages_must_object_1_pages",
+                                                        {file, std::to_string(most_pages)}));
     for (const auto& [name, page] : pages->items()) {
         const auto where = "page '" + name + "'";
         if (!plain_name(name))
-            return core::fail(core::errc::invalid, file + ": " + where +
-                                                       ": a page's name must be "
-                                                       "a plain name");
+            return core::fail(core::errc::invalid,
+                              core::tr("menus.pages_name_must_plain_name", {file, where}));
         menu_page made_page;
         made_page.name = name;
         if (!read_page(in, page, where, name == made.first, made_page))
@@ -247,14 +243,14 @@ core::result<menus> read_menus(std::string_view text, const std::string& file) {
     }
     if (!made.page(made.first))
         return core::fail(core::errc::invalid,
-                          file + ": there is no page '" + made.first + "' to start at");
+                          core::tr("menus.there_no_page_start", {file, made.first}));
     for (const auto& [name, page] : made.pages)
         for (std::size_t i = 0; i < page.choices.size(); ++i)
             if (page.choices[i].what == menu_choice::action::menu &&
                 !made.page(page.choices[i].target))
-                return core::fail(core::errc::invalid,
-                                  file + ": page '" + name + "', choice " + std::to_string(i + 1) +
-                                      ": there is no page '" + page.choices[i].target + "'");
+                return core::fail(core::errc::invalid, core::tr("menus.page_choice_there_no_page",
+                                                                {file, name, std::to_string(i + 1),
+                                                                 page.choices[i].target}));
     return made;
 }
 

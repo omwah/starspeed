@@ -1,6 +1,7 @@
 #include "games/wide/pack/pack_game.h"
 
 #include "content/convert.h"
+#include "core/words.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/present/presentation.h"
@@ -60,9 +61,7 @@ bool is_under(const std::filesystem::path& root, const std::filesystem::path& in
 }
 
 /// Why a game made of files cannot fly the narrow world.
-constexpr const char* narrow_world_refused =
-    "a game made of files flies its fights in the wide world only (the narrow one is the original "
-    "games')";
+constexpr const char* narrow_world_refused = "pack_game.narrow_world_refused";
 
 } // namespace
 
@@ -72,19 +71,19 @@ bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& man
     std::error_code error;
     const auto root = fs::canonical(pack_dir, error);
     if (error)
-        return core::fail(core::errc::io, "game.toml: the pack's directory cannot be read");
+        return core::fail(core::errc::io, core::tr("pack_game.game_toml_packs_directory_cannot"));
     std::vector<fs::path> out;
     for (const auto& name : manifest.bundled_mods) {
         const auto dir = pack_dir / fs::path(name);
         const auto real = fs::canonical(dir, error);
         if (error || !fs::is_directory(real, error) || !is_under(root, real))
-            return core::fail(core::errc::not_found, "game.toml: 'mods' names '" + name +
-                                                         "', which is not a directory of the pack");
+            return core::fail(core::errc::not_found,
+                              core::tr("pack_game.game_toml_mods_names_which", {name}));
         // (A mod.toml that is a link out of the pack is no file of the pack.)
         const auto toml = fs::canonical(real / "mod.toml", error);
         if (error || !fs::is_regular_file(toml, error) || !is_under(root, toml))
             return core::fail(core::errc::not_found,
-                              "game.toml: the mod '" + name + "' has no mod.toml");
+                              core::tr("pack_game.game_toml_mod_has_no", {name}));
         out.push_back(real);
     }
     return out;
@@ -114,17 +113,13 @@ core::result<std::vector<std::string>> folder_modules(const std::filesystem::pat
         if (unread || !fs::is_regular_file(real, unread) || !is_under(root, real) ||
             stem.find_first_not_of("abcdefghijklmnopqrstuvwxyz"
                                    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
-            return core::fail(
-                core::errc::invalid,
-                "The game cannot use scripts/" + kind + "/" + file +
-                    ", because it is not a script of the pack. A script there must be a "
-                    "file of the pack's own, with a name made of letters, digits, '_' and "
-                    "'-'.");
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_game.game_cannot_use_scripts_because", {kind, file}));
         out.push_back("scripts." + kind + "." + stem);
     }
     if (error)
         return core::fail(core::errc::io,
-                          "The game cannot read the folder scripts/" + kind + "/ of the pack.");
+                          core::tr("pack_game.game_cannot_read_folder_scripts", {kind}));
     std::ranges::sort(out);
     return out;
 }
@@ -154,9 +149,8 @@ core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem
         const auto root = fs::canonical(pack_dir, root_error);
         if (file_error || root_error || !fs::is_regular_file(file, kind_error) || kind_error ||
             !is_under(root, file))
-            return core::fail(core::errc::not_found, "In game.toml, 'script' names '" +
-                                                         manifest.script +
-                                                         "', but that is not a file of the pack.");
+            return core::fail(core::errc::not_found,
+                              core::tr("pack_game.game_toml_script_names_but", {manifest.script}));
     }
     ext::found_mod mod;
     mod.manifest.id = manifest.id;
@@ -178,8 +172,8 @@ core::result<void> add_own_script(ext::player_mods& mods, std::optional<ext::fou
         return {};
     for (const auto& mod : mods.mods)
         if (mod.manifest.id == script->manifest.id)
-            return core::fail(core::errc::invalid, "game.toml: a mod called '" + mod.manifest.id +
-                                                       "' has the id of the game's own script");
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_game.game_toml_mod_called_has", {mod.manifest.id}));
     mods.mods.insert(mods.mods.begin(), std::move(*script));
     return {};
 }
@@ -199,7 +193,8 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     data.rules.view_label = manifest.runs_on == common_module_id;
     if (!manifest.options.empty() && manifest.options != "{}")
         if (auto added = common::add_game_data(data, "game.json", manifest.options); !added)
-            return core::fail(added.error().code, "game.toml: " + added.error().message);
+            return core::fail(added.error().code,
+                              core::tr("pack_game.game_toml", {added.error().message}));
     return {};
 }
 
@@ -220,16 +215,15 @@ private:
     present::found_texture load(const std::string& name) {
         const std::string path = supply::texture_picture(name);
         const auto refused = [&](const std::string& why) {
-            std::fprintf(stderr,
-                         "warning: the texture %s cannot be used: %s. The models that wear it are "
-                         "drawn without it.\n",
-                         path.c_str(), why.c_str());
+            std::fputs(
+                core::tr("pack_game.warning_texture_cannot_used_models", {path, why}).c_str(),
+                stderr);
             return present::found_texture{};
         };
         const auto& all = list();
         const auto entry = all.find(name);
         if (entry == all.end())
-            return refused("it is not in " + std::string(supply::textures_path));
+            return refused(core::tr("pack_game.not", {std::string(supply::textures_path)}));
         const auto bytes = files_->read(path);
         if (!bytes)
             return refused(bytes.error().message);
@@ -245,7 +239,7 @@ private:
         for (const auto& level : made->levels)
             bytes_ += level.pixels.size();
         if (bytes_ > supply::most_texture_bytes)
-            return refused("the pack's textures take more than 64 MiB together");
+            return refused(core::tr("pack_game.packs_textures_take_more_than"));
         return {std::make_shared<const render::pattern>(std::move(*made)), entry->second.size};
     }
     /// (A bad list is refused as the pack is opened.)
@@ -363,10 +357,10 @@ private:
             auto read = coarse ? supply::read_mesh_file(*coarse, entry.scale)
                                : std::unexpected(coarse.error());
             if (!read) {
-                std::fprintf(stderr,
-                             "warning: %s: the coarser form models/%s cannot be read: %s. The "
-                             "forms before it are drawn in its place.\n",
-                             path.c_str(), level.file.c_str(), read.error().message.c_str());
+                std::fputs(core::tr("pack_game.warning_coarser_form_models_cannot",
+                                    {path, level.file, read.error().message})
+                               .c_str(),
+                           stderr);
                 break;
             }
             made.levels.push_back(
@@ -460,10 +454,9 @@ private:
                    const std::string& list) const {
         const float radius = present::reach_of(made);
         const auto refused = [&](const std::string& why) {
-            std::fprintf(stderr,
-                         "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
-                         "is drawn in its place.\n",
-                         list.c_str(), file.c_str(), why.c_str());
+            std::fputs(core::tr("pack_game.warning_balls_picture_models_cannot", {list, file, why})
+                           .c_str(),
+                       stderr);
         };
         const auto bytes = files_->read("models/" + file);
         if (!bytes)
@@ -610,7 +603,7 @@ core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
     // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs.)
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     audio::cue_map cues;
     if (const auto layers = files.read_layers(cues_file); layers)
@@ -633,7 +626,7 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
     // cannot change a number.)
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     if (const auto layers = files.read_layers(common::numbers_file); layers)
         for (const auto& layer : *layers)
@@ -667,7 +660,8 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                     return added;
                 if (data.fight_world.world != combat::fight_world::kind::wide)
                     return core::fail(core::errc::invalid, std::string(common::fight_world_file) +
-                                                               ": " + narrow_world_refused);
+                                                               ": " +
+                                                               core::tr(narrow_world_refused));
             }
     // (What a blow shows: the pack's own file only, and only where the fight keeps blows.)
     if (const auto layers = files.read_layers(common::fight_effects_file); layers)
@@ -680,9 +674,9 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
             }
     if (data.fight_effects.given && data.fight_world.hit_effects == 0)
         return core::fail(core::errc::invalid,
-                          std::string(common::fight_effects_file) +
-                              ": nothing is shown without \"hit_effects\" in " +
-                              std::string(common::fight_world_file));
+                          core::tr("pack_game.nothing_shown_without_hit_effects",
+                                   {std::string(common::fight_effects_file),
+                                    std::string(common::fight_world_file)}));
     // (The ships of the peoples it fights, which its script reads: the pack's own file only.)
     if (const auto layers = files.read_layers(common::fleet_ships_file); layers)
         for (const auto& layer : *layers)
@@ -695,39 +689,33 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
     if (!data.fleet_ships.behaviours.empty() &&
         data.fight_world.world != combat::fight_world::kind::wide)
         return core::fail(core::errc::invalid,
-                          std::string(common::fleet_ships_file) +
-                              ": \"behaviours\" are flown in the wide world only, and this game's "
-                              "fights are not. Give \"world\": \"wide\" in " +
-                              std::string(common::fight_world_file) +
-                              ", or take \"behaviours\" out");
+                          core::tr("pack_game.behaviours_flown_wide_world_only",
+                                   {std::string(common::fleet_ships_file),
+                                    std::string(common::fight_world_file)}));
     // (The wide world's Lua proxies see 64 objects at most; the shape's own limit is that, and a
     // wide pack holds to it whatever the limit becomes.)
     if (data.fight_world.world == combat::fight_world::kind::wide && data.fight_shape.objects > 64)
-        return core::fail(core::errc::invalid, std::string(common::fight_world_file) +
-                                                   ": a wide fight has at most 64 objects, and " +
-                                                   std::string(common::fight_shape_file) +
-                                                   " gives " +
-                                                   std::to_string(data.fight_shape.objects));
+        return core::fail(
+            core::errc::invalid,
+            core::tr("pack_game.wide_fight_has_most_64",
+                     {std::string(common::fight_world_file), std::string(common::fight_shape_file),
+                      std::to_string(data.fight_shape.objects)}));
     if (data.program.own_rules && data.fight_shape.given != 0 && !data.fight_shape.complete())
-        return core::fail(core::errc::invalid,
-                          std::string(common::fight_shape_file) +
-                              ": a game with its own rules must give the whole shape of a fight "
-                              "(objects and launch_types), or none of it");
+        return core::fail(core::errc::invalid, core::tr("pack_game.game_own_rules_must_give",
+                                                        {std::string(common::fight_shape_file)}));
     // (A game with its own rules that gives a fight file gives all of it: the numbers it leaves out
     // would be the originals', and it is listed as still inheriting them only while it has no
     // file.)
     if (data.program.own_rules && data.fight_numbers.given.any() && !data.fight_numbers.complete())
+        return core::fail(core::errc::invalid, core::tr("pack_game.game_own_rules_must_give_every",
+                                                        {std::string(common::fight_file)}));
+    if (data.program.own_rules && !data.numbers.complete())
         return core::fail(
             core::errc::invalid,
-            std::string(common::fight_file) +
-                ": a game with its own rules must give every number of a fight, or none of them");
-    if (data.program.own_rules && !data.numbers.complete())
-        return core::fail(core::errc::invalid,
-                          std::string(common::numbers_file) +
-                              ": a game with its own rules must give every number (tank, "
-                              "craft_store, component_places, "
-                              "resource_places and starting_pods)" +
-                              (data.numbers.given == 0 ? "; the pack has no such file" : ""));
+            core::tr(
+                "pack_game.game_own_rules_must_give_every_number",
+                {std::string(common::numbers_file),
+                 (data.numbers.given == 0 ? core::tr("pack_game.pack_has_no_such_file") : "")}));
     // (The items come before any prices, which a pack gives only through a mod's file.)
     if (const auto layers = files.read_layers(common::items_file); layers)
         for (const auto& layer : *layers)
@@ -737,9 +725,8 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                     return added;
             }
     if (data.program.own_rules && !data.gave_items)
-        return core::fail(core::errc::invalid,
-                          std::string(common::items_file) +
-                              ": a game with its own rules must give its list of items");
+        return core::fail(core::errc::invalid, core::tr("pack_game.game_own_rules_must_give_list",
+                                                        {std::string(common::items_file)}));
     // (The ship names items, so it is read after the list of them.)
     if (const auto layers = files.read_layers(common::ship_file); layers)
         for (const auto& layer : *layers)
@@ -755,25 +742,23 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                             [](const auto& kind) { return !kind.item.empty(); }) ||
         !data.fight_shape.probe_item.empty();
     if (names_items && !data.gave_items)
-        return core::fail(core::errc::invalid,
-                          std::string(common::fight_shape_file) +
-                              ": a craft or probe that names an item needs the game's own list of "
-                              "items (" +
-                              std::string(common::items_file) + ")");
+        return core::fail(core::errc::invalid, core::tr("pack_game.craft_probe_names_item_needs",
+                                                        {std::string(common::fight_shape_file),
+                                                         std::string(common::items_file)}));
     if (names_items && !data.ship.declared)
-        return core::fail(core::errc::invalid,
-                          std::string(common::fight_shape_file) +
-                              ": a craft or probe that names an item needs the game's own ship (" +
-                              std::string(common::ship_file) + "), whose spares hold it");
+        return core::fail(
+            core::errc::invalid,
+            core::tr("pack_game.craft_probe_names_item_needs_games",
+                     {std::string(common::fight_shape_file), std::string(common::ship_file)}));
     if (data.items) {
         const auto named = [&](const std::string& id) -> core::result<void> {
             if (id.empty())
                 return {};
             const int number = data.items->find(id);
             if (number < 0 || data.items->at(number).kind != trade::item_kind::fitted)
-                return core::fail(core::errc::invalid, std::string(common::fight_shape_file) +
-                                                           ": \"" + id +
-                                                           "\" is not an item the ship fits");
+                return core::fail(core::errc::invalid,
+                                  core::tr("pack_game.not_item_ship_fits",
+                                           {std::string(common::fight_shape_file), id}));
             return {};
         };
         for (const auto& kind : data.fight_shape.launch_types)
@@ -793,11 +778,10 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                 for (const auto& kind : data.fight_shape.launch_types)
                     if (kind.model >= static_cast<int>(list->entries.size()))
                         return core::fail(core::errc::invalid,
-                                          std::string(common::fight_shape_file) +
-                                              ": a craft's model " + std::to_string(kind.model) +
-                                              " is not one of the " +
-                                              std::to_string(list->entries.size()) +
-                                              " meshes of models/ships.json");
+                                          core::tr("pack_game.crafts_model_not_one_meshes",
+                                                   {std::string(common::fight_shape_file),
+                                                    std::to_string(kind.model),
+                                                    std::to_string(list->entries.size())}));
     }
     // (Where the game may be saved and where a new one starts: the pack's own files only.)
     for (const auto file : {common::saving_file, common::new_game_file})
@@ -817,7 +801,7 @@ core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_d
     // (The pack's own file only: a mod cannot change how the species are laid out.)
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     bool given = false;
     if (const auto layers = files.read_layers(common::species_fields_file); layers)
@@ -831,9 +815,8 @@ core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_d
             }
     if (data.program.own_rules && !given)
         return core::fail(core::errc::invalid,
-                          std::string(common::species_fields_file) +
-                              ": a game with its own rules must describe its species and their "
-                              "fields; the pack has no such file");
+                          core::tr("pack_game.game_own_rules_must_describe",
+                                   {std::string(common::species_fields_file)}));
     return {};
 }
 
@@ -841,7 +824,7 @@ core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& da
     // (The pack's own file only: a mod cannot change what a system holds.)
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     bool given = false;
     if (const auto layers = files.read_layers(common::systems_file); layers)
@@ -854,9 +837,8 @@ core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& da
             }
     if (data.program.own_rules && !given)
         return core::fail(core::errc::invalid,
-                          std::string(common::systems_file) +
-                              ": a game with its own rules must describe its systems; the pack "
-                              "has no such file");
+                          core::tr("pack_game.game_own_rules_must_describe_systems",
+                                   {std::string(common::systems_file)}));
     return {};
 }
 
@@ -865,7 +847,7 @@ core::result<void> read_pack_game_data(const vfs::vfs& files, hooks::game_data& 
     // goes over what is read here, as it loads.)
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     // (In the order a module that hands these files over reads them: the species by their fields
     // and numbers, then who is met, then the prices, which name the items, and the rules last.)
@@ -894,7 +876,7 @@ core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::ga
         return {};
     const auto manifests = files.read_layers(manifest_file);
     if (!manifests || manifests->empty())
-        return core::fail(core::errc::not_found, "there is no pack here");
+        return core::fail(core::errc::not_found, core::tr("pack_game.there_no_pack_here"));
     const auto& pack = manifests->front().origin;
     // (What the pack's own copy of a record says; a mod's copy over it is its own business.)
     const auto own_copy = [&](const char* path) -> std::optional<nlohmann::json> {
@@ -915,18 +897,15 @@ core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::ga
         for (const char* key : {"choices", "buttons"})
             if (!talk->contains(key))
                 return core::fail(core::errc::invalid,
-                                  std::string("layouts/talk.json: a game with its own rules must "
-                                              "give '") +
-                                      key + "' (the places of the translator's panel)");
+                                  core::tr("pack_game.layouts_talk_json_game_own", {key}));
     // Its endings are declared by name, not the original's three by number.
     if (const auto ending = own_copy("layouts/ending.json"); ending && ending->is_object())
         if (const auto at = ending->find("outcomes"); at != ending->end() && at->is_array())
             for (std::size_t i = 0; i < at->size(); ++i)
                 if (!(*at)[i].is_object() || !(*at)[i].contains("name"))
                     return core::fail(core::errc::invalid,
-                                      "layouts/ending.json: outcome " + std::to_string(i) +
-                                          ": a game with its own rules must declare each outcome "
-                                          "as an object with a 'name'");
+                                      core::tr("pack_game.layouts_ending_json_outcome_game",
+                                               {std::to_string(i)}));
     return {};
 }
 
@@ -976,7 +955,7 @@ void leave_out_old_scene_mods(ext::player_mods& mods) {
             ++it;
             continue;
         }
-        std::string words = "has 2D scenes directly in scenes/: ";
+        std::string words = core::tr("pack_game.has_2d_scenes_directly_scenes");
         for (std::size_t i = 0; i < lines.size(); ++i)
             words += (i ? "; " : "") + lines[i];
         gone.push_back(it->manifest.id);
@@ -995,7 +974,7 @@ void leave_out_old_scene_mods(ext::player_mods& mods) {
                 continue;
             }
             mods.left_out.push_back(
-                {it->manifest.id, "needs " + needs->id + ", which is left out"});
+                {it->manifest.id, core::tr("pack_game.needs_which_left_out", {needs->id})});
             gone.push_back(it->manifest.id);
             it = mods.mods.erase(it);
             more = true;
@@ -1064,11 +1043,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
             return std::unexpected(fits.error());
     // (A port is a place in the wide world.)
     if ((*content)->ports() && from.data.fight_world.world != combat::fight_world::kind::wide)
-        return core::fail(core::errc::invalid,
-                          std::string(supply::ports_path) +
-                              ": Docking ports work only where the fights are flown in the wide "
-                              "world. Give rules/fight_world.json \"world\": \"wide\", or remove "
-                              "this file.");
+        return core::fail(core::errc::invalid, core::tr("pack_game.docking_ports_work_only_where",
+                                                        {std::string(supply::ports_path)}));
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

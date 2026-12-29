@@ -1,11 +1,12 @@
 #include "audio/mt32_synth.h"
 
-#ifdef STARSPEED_HAVE_MT32EMU
+#include "core/words.h"
 
-#include <mt32emu/c_interface/c_interface.h>
+#ifdef STARSPEED_HAVE_MT32EMU
 
 #include <algorithm>
 #include <cstdarg>
+#include <mt32emu/c_interface/c_interface.h>
 #include <mutex>
 #include <vector>
 
@@ -60,13 +61,14 @@ struct mt32_synth::impl {
 mt32_synth::mt32_synth(std::unique_ptr<impl> i) : i_(std::move(i)) {}
 mt32_synth::~mt32_synth() = default;
 
-std::unique_ptr<mt32_synth> mt32_synth::create(const mt32_rom_set& roms, int output_rate, std::string& error) {
+std::unique_ptr<mt32_synth> mt32_synth::create(const mt32_rom_set& roms, int output_rate,
+                                               std::string& error) {
     auto i = std::make_unique<impl>();
     mt32emu_report_handler_i handler;
     handler.v0 = &quiet_handler();
     i->context = mt32emu_create_context(handler, nullptr);
     if (!i->context) {
-        error = "the MT-32 synthesiser could not be made";
+        error = core::tr("mt32_synth.mt_32_synthesiser_could_not");
         return nullptr;
     }
     for (const auto* rom : {&roms.control, &roms.pcm}) {
@@ -77,8 +79,8 @@ std::unique_ptr<mt32_synth> mt32_synth::create(const mt32_rom_set& roms, int out
             code = mt32emu_merge_and_add_rom_files(i->context, (*rom)[0].string().c_str(),
                                                    (*rom)[1].string().c_str());
         if (code < MT32EMU_RC_OK) {
-            error = "an MT-32 ROM could not be loaded" +
-                    (rom->empty() ? std::string() : " (" + (*rom)[0].string() + ")");
+            error = core::tr("mt32_synth.mt_32_rom_could_not",
+                             {(rom->empty() ? std::string() : " (" + (*rom)[0].string() + ")")});
             return nullptr;
         }
     }
@@ -86,7 +88,7 @@ std::unique_ptr<mt32_synth> mt32_synth::create(const mt32_rom_set& roms, int out
     mt32emu_set_analog_output_mode(i->context, MT32EMU_AOM_ACCURATE);
     mt32emu_set_stereo_output_samplerate(i->context, output_rate);
     if (mt32emu_open_synth(i->context) != MT32EMU_RC_OK) {
-        error = "the MT-32 synthesiser would not start with these ROMs (" + roms.name + ")";
+        error = core::tr("mt32_synth.mt_32_synthesiser_would_not", {roms.name});
         return nullptr;
     }
     i->rate = static_cast<int>(mt32emu_get_actual_stereo_output_samplerate(i->context));
@@ -107,7 +109,8 @@ void mt32_synth::advance(std::chrono::nanoseconds time) {
     d.carry -= frames * ns_per_second;
 
     if (d.read_pos > 0) { // (what has been heard goes)
-        d.buffer.erase(d.buffer.begin(), d.buffer.begin() + static_cast<std::ptrdiff_t>(d.read_pos * 2));
+        d.buffer.erase(d.buffer.begin(),
+                       d.buffer.begin() + static_cast<std::ptrdiff_t>(d.read_pos * 2));
         d.read_pos = 0;
     }
     const auto limit = static_cast<std::size_t>(d.rate * max_buffered.count() / 1000) * 2;
@@ -127,7 +130,8 @@ void mt32_synth::advance(std::chrono::nanoseconds time) {
             d.peak = std::max(d.peak, sounding);
         }
         const auto room = limit - std::min(limit, d.buffer.size());
-        d.buffer.insert(d.buffer.end(), chunk, chunk + std::min(room, static_cast<std::size_t>(n * 2)));
+        d.buffer.insert(d.buffer.end(), chunk,
+                        chunk + std::min(room, static_cast<std::size_t>(n * 2)));
         frames -= n;
     }
 }
@@ -146,7 +150,8 @@ void mt32_synth::flush() {
 
 void mt32_synth::set_immediate_midi(bool on) {
     std::lock_guard lock(i_->mutex);
-    mt32emu_set_midi_delay_mode(i_->context, on ? MT32EMU_MDM_IMMEDIATE : MT32EMU_MDM_DELAY_SHORT_MESSAGES_ONLY);
+    mt32emu_set_midi_delay_mode(i_->context,
+                                on ? MT32EMU_MDM_IMMEDIATE : MT32EMU_MDM_DELAY_SHORT_MESSAGES_ONLY);
 }
 
 void mt32_synth::count_partials(bool on) {
@@ -168,7 +173,8 @@ void mt32_synth::render(std::span<std::int16_t> frames, int sample_rate) {
         std::int16_t value[2] = {0, 0};
         if ((d.read_pos + 1) * 2 < d.buffer.size()) {
             for (std::size_t side = 0; side < 2; ++side) {
-                const double a = d.buffer[d.read_pos * 2 + side], b = d.buffer[d.read_pos * 2 + 2 + side];
+                const double a = d.buffer[d.read_pos * 2 + side],
+                             b = d.buffer[d.read_pos * 2 + 2 + side];
                 value[side] = static_cast<std::int16_t>(a + (b - a) * d.phase);
             }
             d.phase += step;
@@ -189,7 +195,8 @@ void mt32_synth::render(std::span<std::int16_t> frames, int sample_rate) {
 void mt32_synth::read_memory(std::uint32_t address, std::span<std::uint8_t> out) const {
     std::lock_guard lock(i_->mutex);
     // The library counts the address's bytes as seven bits each.
-    const std::uint32_t linear = (address & 0x7F0000) >> 2 | (address & 0x7F00) >> 1 | (address & 0x7F);
+    const std::uint32_t linear =
+        (address & 0x7F0000) >> 2 | (address & 0x7F00) >> 1 | (address & 0x7F);
     mt32emu_read_memory(i_->context, linear, static_cast<mt32emu_bit32u>(out.size()), out.data());
 }
 
@@ -212,7 +219,7 @@ mt32_synth::mt32_synth(std::unique_ptr<impl> i) : i_(std::move(i)) {}
 mt32_synth::~mt32_synth() = default;
 
 std::unique_ptr<mt32_synth> mt32_synth::create(const mt32_rom_set&, int, std::string& error) {
-    error = "this build has no MT-32 synthesiser";
+    error = core::tr("mt32_synth.build_has_no_mt_32");
     return nullptr;
 }
 void mt32_synth::write(std::uint8_t) {}
@@ -225,12 +232,16 @@ void mt32_synth::read_memory(std::uint32_t, std::span<std::uint8_t> out) const {
     for (auto& b : out)
         b = 0;
 }
-std::string mt32_synth::display() const { return {}; }
+std::string mt32_synth::display() const {
+    return {};
+}
 void mt32_synth::set_gain(double) {}
 void mt32_synth::set_immediate_midi(bool) {}
 void mt32_synth::flush() {}
 void mt32_synth::count_partials(bool) {}
-int mt32_synth::peak_partials() const { return 0; }
+int mt32_synth::peak_partials() const {
+    return 0;
+}
 
 } // namespace starspeed::audio
 

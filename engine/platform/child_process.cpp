@@ -1,5 +1,7 @@
 #include "platform/child_process.h"
 
+#include "core/words.h"
+
 #include <SDL3/SDL.h>
 
 #ifdef _WIN32
@@ -117,10 +119,12 @@ core::result<int> run_child(const std::vector<std::string>& args,
                             const child_environment& environment, std::chrono::milliseconds limit,
                             const child_watch& watch) {
     const auto failed = [] {
-        return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
+        return core::fail(core::errc::io,
+                          core::tr("child_process.cannot_start_process", {SDL_GetError()}));
     };
     if (args.empty())
-        return core::fail(core::errc::invalid, "cannot start a process: no program");
+        return core::fail(core::errc::invalid,
+                          core::tr("child_process.cannot_start_process_no_program"));
     const std::unique_ptr<SDL_Environment, decltype(&SDL_DestroyEnvironment)> env(
         SDL_CreateEnvironment(true), &SDL_DestroyEnvironment);
     if (!env)
@@ -180,13 +184,11 @@ core::result<int> run_child(const std::vector<std::string>& args,
     }
     SDL_DestroyProcess(process);
     if (silent)
-        return core::fail(core::errc::io, "its process gave no sign of life for " +
-                                              std::to_string(watch.silence.count() / 1000) +
-                                              " s and was stopped");
+        return core::fail(core::errc::io, core::tr("child_process.process_gave_no_sign_life",
+                                                   {std::to_string(watch.silence.count() / 1000)}));
     if (!ended)
-        return core::fail(core::errc::io, "its process was still running after " +
-                                              std::to_string(limit.count() / 1000) +
-                                              " s and was stopped");
+        return core::fail(core::errc::io, core::tr("child_process.process_still_running_after_s",
+                                                   {std::to_string(limit.count() / 1000)}));
     return status;
 }
 
@@ -207,7 +209,8 @@ fed_child::~fed_child() {
 
 core::result<std::unique_ptr<fed_child>> fed_child::start(const std::vector<std::string>& args) {
     if (args.empty())
-        return core::fail(core::errc::invalid, "cannot start a process: no program");
+        return core::fail(core::errc::invalid,
+                          core::tr("child_process.cannot_start_process_no_program"));
 #ifndef _WIN32
     // (A program that ends early must be told as a write that failed, not end this one.)
     std::signal(SIGPIPE, SIG_IGN);
@@ -226,11 +229,13 @@ core::result<std::unique_ptr<fed_child>> fed_child::start(const std::vector<std:
     held->process = SDL_CreateProcessWithProperties(properties);
     SDL_DestroyProperties(properties);
     if (!held->process)
-        return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
+        return core::fail(core::errc::io,
+                          core::tr("child_process.cannot_start_process", {SDL_GetError()}));
     held->input = SDL_GetProcessInput(held->process);
     std::unique_ptr<fed_child> out(new fed_child(std::move(held)));
     if (!out->state_->input)
-        return core::fail(core::errc::io, std::string("cannot start a process: ") + SDL_GetError());
+        return core::fail(core::errc::io,
+                          core::tr("child_process.cannot_start_process", {SDL_GetError()}));
     return out;
 }
 
@@ -253,12 +258,12 @@ core::result<void> fed_child::write(std::span<const std::uint8_t> bytes,
     }
     if (bytes.empty())
         return {};
-    return core::fail(core::errc::io, "the program stopped taking its input");
+    return core::fail(core::errc::io, core::tr("child_process.program_stopped_taking_input"));
 }
 
 core::result<int> fed_child::finish(const std::function<bool()>& give_up) {
     if (!state_->process)
-        return core::fail(core::errc::invalid, "the process was finished already");
+        return core::fail(core::errc::invalid, core::tr("child_process.process_finished_already"));
     if (state_->input)
         SDL_CloseIO(state_->input);
     state_->input = nullptr;
@@ -275,7 +280,7 @@ core::result<int> fed_child::finish(const std::function<bool()>& give_up) {
     SDL_DestroyProcess(state_->process);
     state_->process = nullptr;
     if (!ended)
-        return core::fail(core::errc::io, "the program could not be waited for");
+        return core::fail(core::errc::io, core::tr("child_process.program_could_not_waited"));
     return status;
 }
 

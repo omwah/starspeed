@@ -1,5 +1,6 @@
 #include "games/hyperspeed/hyperspeed_sound.h"
 
+#include "core/words.h"
 #include "games/dos16/audio/embedded_sound.h"
 #include "games/dos16/audio/sound_data.h"
 
@@ -26,12 +27,13 @@ audio::sound_scripts sound_scripts() {
     return shipped_sound().scripts;
 }
 
-std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, audio::opl_synth& synth,
+std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files,
+                                                       audio::opl_synth& synth,
                                                        std::chrono::nanoseconds tick_period,
                                                        std::string& error) {
     auto file = files.read("asound.lt");
     if (!file) {
-        error = "no sound driver in the game's files (asound.lt)";
+        error = core::tr("hyperspeed_sound.no_sound_driver_games_files");
         return nullptr;
     }
     auto description = sound_data::for_game(files, shipped_sound());
@@ -39,7 +41,8 @@ std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, au
         error = description.error().message;
         return nullptr;
     }
-    return audio::adlib_driver::create(*file, description->layout, description->scripts, synth, tick_period, error);
+    return audio::adlib_driver::create(*file, description->layout, description->scripts, synth,
+                                       tick_period, error);
 }
 
 audio::mt32_layout mt32_sound_layout() {
@@ -50,10 +53,11 @@ audio::sound_scripts mt32_sound_scripts() {
 }
 
 std::unique_ptr<audio::mt32_driver> make_mt32_driver(const vfs::vfs& files, audio::midi_sink& synth,
-                                                     std::chrono::nanoseconds tick_period, std::string& error) {
+                                                     std::chrono::nanoseconds tick_period,
+                                                     std::string& error) {
     auto file = files.read("rsound.lt");
     if (!file) {
-        error = "no MT-32 sound driver in the game's files (rsound.lt)";
+        error = core::tr("hyperspeed_sound.no_mt_32_sound_driver");
         return nullptr;
     }
     auto description = sound_data::mt32_for_game(files, shipped_mt32_sound());
@@ -61,7 +65,8 @@ std::unique_ptr<audio::mt32_driver> make_mt32_driver(const vfs::vfs& files, audi
         error = description.error().message;
         return nullptr;
     }
-    return audio::mt32_driver::create(*file, description->layout, description->scripts, synth, tick_period, error);
+    return audio::mt32_driver::create(*file, description->layout, description->scripts, synth,
+                                      tick_period, error);
 }
 
 } // namespace starspeed::games::hyperspeed

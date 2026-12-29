@@ -1,5 +1,7 @@
 #include "settings/settings_file.h"
 
+#include "core/words.h"
+
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -26,7 +28,8 @@ std::filesystem::path default_data_dir() {
 
 namespace {
 
-/// Where in `text` a position the parser names is (lines and columns count from 1, columns in characters).
+/// Where in `text` a position the parser names is (lines and columns count from 1, columns in
+/// characters).
 std::size_t offset_of(std::string_view text, const toml::source_position& at) {
     std::size_t i = 0;
     if (text.starts_with("\xEF\xBB\xBF"))
@@ -42,8 +45,7 @@ std::size_t offset_of(std::string_view text, const toml::source_position& at) {
     return i;
 }
 
-template <class T>
-std::string written(const T& value) {
+template <class T> std::string written(const T& value) {
     std::ostringstream out;
     out << toml::value<T>{value};
     return out.str();
@@ -56,7 +58,8 @@ std::string written(const std::vector<std::string>& list) {
     return out + "]";
 }
 
-/// The key of an action's binding in the table or tables it may be spread over: its table and its key there.
+/// The key of an action's binding in the table or tables it may be spread over: its table and its
+/// key there.
 struct place {
     const toml::table* in = nullptr;
     const toml::key* key = nullptr;
@@ -79,12 +82,13 @@ core::result<toml::table> parsed(std::string_view text) {
     try {
         return toml::parse(text);
     } catch (const toml::parse_error& e) {
-        return fail(errc::bad_format, std::string("settings: ") + std::string(e.description()));
+        return fail(errc::bad_format,
+                    core::tr("settings_file.settings", {std::string(e.description())}));
     }
 }
 
-/// Adds `line` (a key and its value) to `[section]`: under its heading, or with a new heading at the end; if the
-/// section is there only by other means, as a dotted key ahead of all headings.
+/// Adds `line` (a key and its value) to `[section]`: under its heading, or with a new heading at
+/// the end; if the section is there only by other means, as a dotted key ahead of all headings.
 void add_line(std::string& text, std::string_view section, const std::string& line) {
     const std::string heading = "[" + std::string(section) + "]";
     for (std::size_t at = 0; at < text.size();) {
@@ -119,7 +123,8 @@ core::result<void> set_value(std::string& text, std::string_view section, std::s
         return std::unexpected(table.error());
     if (const auto* in = (*table)[section].as_table())
         if (const auto* node = in->get(key)) {
-            const auto from = offset_of(text, node->source().begin), to = offset_of(text, node->source().end);
+            const auto from = offset_of(text, node->source().begin),
+                       to = offset_of(text, node->source().end);
             text.replace(from, to - from, value);
             return {};
         }
@@ -140,7 +145,8 @@ core::result<void> set_binding(std::string& text, const std::string& action,
             add_line(text, "bindings", written<std::string>(action) + " = " + written(*codes));
         return {};
     }
-    const auto from = offset_of(text, at.value->source().begin), to = offset_of(text, at.value->source().end);
+    const auto from = offset_of(text, at.value->source().begin),
+               to = offset_of(text, at.value->source().end);
     if (codes) {
         text.replace(from, to - from, written(*codes));
         return {};
@@ -152,7 +158,8 @@ core::result<void> set_binding(std::string& text, const std::string& action,
     auto end = std::min(text.find('\n', to), text.size());
     const auto rest = text.find_first_not_of(" \t\r", to);
     if ((start > 0 && text[start - 1] != '\n') || (rest < end && text[rest] != '#'))
-        return fail(errc::invalid, "settings: the binding of " + action + " cannot be taken out");
+        return fail(errc::invalid,
+                    core::tr("settings_file.settings_binding_cannot_taken_out", {action}));
     text.erase(start, std::min(end + 1, text.size()) - start);
     return {};
 }
@@ -172,18 +179,21 @@ fs::path default_settings_file() {
     return folder / "starspeed" / "settings.toml";
 }
 
-core::result<std::string> edit_settings(std::string_view old_text, const settings& before, const settings& after) {
+core::result<std::string> edit_settings(std::string_view old_text, const settings& before,
+                                        const settings& after) {
     if (auto old = parse_settings(old_text); !old)
         return std::unexpected(old.error());
     std::string text(old_text);
     core::result<void> r;
-    // (Each change is checked afterwards, so that nothing is written that does not read back as meant.)
+    // (Each change is checked afterwards, so that nothing is written that does not read back as
+    // meant.)
     struct change {
         std::string_view section, key;
         std::string value;
     };
     std::vector<change> changes;
-    const auto compare = [&](std::string_view section, std::string_view key, const auto& was, const auto& is) {
+    const auto compare = [&](std::string_view section, std::string_view key, const auto& was,
+                             const auto& is) {
         if (was != is)
             changes.push_back({section, key, written(is)});
     };
@@ -223,7 +233,8 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("audio", "sound", before.audio.sound, after.audio.sound);
     compare("audio", "device", before.audio.device, after.audio.device);
     compare("audio", "mt32_roms", before.audio.mt32_roms, after.audio.mt32_roms);
-    compare("simulation", "tick_rate", wide(before.simulation.tick_rate), wide(after.simulation.tick_rate));
+    compare("simulation", "tick_rate", wide(before.simulation.tick_rate),
+            wide(after.simulation.tick_rate));
     compare("controls", "flight", before.controls.flight, after.controls.flight);
     compare("controls", "mouse_speed", before.controls.mouse_speed, after.controls.mouse_speed);
     compare("controls", "airplane", before.controls.airplane, after.controls.airplane);
@@ -245,15 +256,19 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
         return std::unexpected(now.error());
     for (const auto& [action, codes] : is)
         if (was.find(action) == was.end() || was.at(action) != codes)
-            if (!now->binding_overrides.all().contains(action) || now->binding_overrides.codes(action) != codes)
-                return fail(errc::invalid, "settings: the binding of " + action + " could not be written");
+            if (!now->binding_overrides.all().contains(action) ||
+                now->binding_overrides.codes(action) != codes)
+                return fail(errc::invalid,
+                            core::tr("settings_file.settings_binding_could_not_written", {action}));
     for (const auto& [action, codes] : was)
         if (!is.contains(action) && now->binding_overrides.all().contains(action))
-            return fail(errc::invalid, "settings: the binding of " + action + " could not be taken out");
+            return fail(errc::invalid,
+                        core::tr("settings_file.settings_binding_could_not_taken", {action}));
     return text;
 }
 
-core::result<void> save_settings(const fs::path& file, const settings& before, const settings& after) {
+core::result<void> save_settings(const fs::path& file, const settings& before,
+                                 const settings& after) {
     std::error_code ec;
     // (A file that is a link stays one: what it leads to is rewritten.)
     fs::path target = file;
@@ -263,7 +278,8 @@ core::result<void> save_settings(const fs::path& file, const settings& before, c
     if (fs::exists(target, ec)) {
         std::ifstream in(target, std::ios::binary);
         if (!in)
-            return fail(errc::io, "settings: cannot read " + target.string());
+            return fail(errc::io,
+                        core::tr("settings_file.settings_cannot_read", {target.string()}));
         text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     const auto next = edit_settings(text, before, after);
@@ -279,12 +295,13 @@ core::result<void> save_settings(const fs::path& file, const settings& before, c
         out << *next;
         out.flush();
         if (!out)
-            return fail(errc::io, "settings: cannot write " + temporary.string());
+            return fail(errc::io,
+                        core::tr("settings_file.settings_cannot_write", {temporary.string()}));
     }
     fs::rename(temporary, target, ec);
     if (ec) {
         fs::remove(temporary, ec);
-        return fail(errc::io, "settings: cannot replace " + target.string());
+        return fail(errc::io, core::tr("settings_file.settings_cannot_replace", {target.string()}));
     }
     return {};
 }

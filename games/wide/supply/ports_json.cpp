@@ -2,6 +2,7 @@
 #include "games/wide/supply/ports_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 
 #include <algorithm>
@@ -34,10 +35,9 @@ core::result<void> whole(const json& in, const char* key, long long low, long lo
                       (at->is_number_integer() && !at->is_number_unsigned() &&
                        at->get<long long>() >= low && at->get<long long>() <= high);
     if (!fits)
-        return std::unexpected(bad(file, place + " '" + key + "': The value " + at->dump() +
-                                             " is not accepted. Give a whole number from " +
-                                             std::to_string(low) + " to " + std::to_string(high) +
-                                             "."));
+        return std::unexpected(bad(
+            file, core::tr("ports_json.value_not_accepted_give_whole",
+                           {place, key, at->dump(), std::to_string(low), std::to_string(high)})));
     to = at->get<int>();
     return {};
 }
@@ -54,19 +54,15 @@ bool plain_name(std::string_view name) {
 core::result<port_rule> read_rule(const json& in, const std::string& file,
                                   const std::string& place) {
     if (!in.is_object())
-        return std::unexpected(bad(file, place + ": A port must be an object of its terms, for "
-                                                 "example {\"tolerance\": 72, \"speed\": 13}."));
+        return std::unexpected(
+            bad(file, core::tr("ports_json.port_must_object_terms_tolerance", {place})));
     for (const auto& [key, value] : in.items())
         if (key != "tolerance" && key != "approach" && key != "speed" && key != "lined" &&
             key != "hold" && key != "guide" && key != "docked" && key != "camera" &&
             key != "capture" && key != "settle_frames" && key != "release_speed" &&
             key != "release_frames" && key != "board")
             return std::unexpected(
-                bad(file, place + ": The key '" + key +
-                              "' is not known here. A port may give "
-                              "tolerance, approach, speed, lined, hold, guide, docked, "
-                              "camera, capture, settle_frames, release_speed, "
-                              "release_frames and board."));
+                bad(file, core::tr("ports_json.key_not_known_here_port", {place, key})));
     port_rule out;
     struct limit {
         const char* key;
@@ -85,25 +81,21 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
     if (const auto at = in.find("capture"); at != in.end()) {
         if (!at->is_string() ||
             (at->get<std::string>() != "clamp" && at->get<std::string>() != "none"))
-            return std::unexpected(
-                bad(file, place + " 'capture': The value " + at->dump() +
-                              " is not accepted. Give \"clamp\", which holds the ship, or "
-                              "\"none\", which only says that it has docked."));
+            return std::unexpected(bad(
+                file, core::tr("ports_json.capture_value_not_accepted_give", {place, at->dump()})));
         out.clamp = at->get<std::string>() == "clamp";
     }
     if (const auto at = in.find("docked"); at != in.end()) {
         if (!at->is_string() || at->get<std::string>().size() > 80)
             return std::unexpected(
-                bad(file, place + " 'docked': Give the console line as a text of at most 80 "
-                                  "characters, for example \"Docked.\"."));
+                bad(file, core::tr("ports_json.docked_give_console_line_text", {place})));
         out.docked = at->get<std::string>();
     }
     if (const auto at = in.find("camera"); at != in.end()) {
         if (!at->is_string() || at->get<std::string>().empty() ||
             at->get<std::string>().size() > 64)
             return std::unexpected(
-                bad(file, place + " 'camera': Give the id of a view of layouts/cinematic.json, a "
-                                  "text of 1 to 64 characters, for example \"dock\"."));
+                bad(file, core::tr("ports_json.camera_give_id_view_layouts", {place})));
         out.camera = at->get<std::string>();
     }
     if (const auto at = in.find("board"); at != in.end()) {
@@ -117,11 +109,7 @@ core::result<port_rule> read_rule(const json& in, const std::string& file,
                            });
         if (!known || !named("room", true) || !named("entry", false))
             return std::unexpected(
-                bad(file, place + " 'board': Give the room that the board key opens, by its name, "
-                                  "and the entry it is entered by if it is to be another than the "
-                                  "first, for example {\"room\": \"airlock\", \"entry\": "
-                                  "\"hatch\"}. A name is 1 to 24 lower case letters, digits and "
-                                  "'_', starting with a letter."));
+                bad(file, core::tr("ports_json.board_give_room_board_key", {place})));
         out.board_room = at->at("room").get<std::string>();
         out.board_entry = at->value("entry", std::string());
     }
@@ -140,27 +128,29 @@ std::string lower_case(std::string_view text) {
 core::result<port_rules> read_ports_json(std::string_view text, const std::string& file) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(file, "The file is not JSON" + core::json_fault_note(text)));
-    const std::string form = "for example {\"ports\": {\"harbour.dock\": {\"tolerance\": 72}}}";
+        return std::unexpected(
+            bad(file, core::tr("ports_json.file_not_json", {core::json_fault_note(text)})));
+    const std::string form = core::tr("ports_json.ports_harbour_dock_tolerance_72");
     if (!in.is_object())
-        return std::unexpected(bad(file, "The file must hold an object, " + form + "."));
+        return std::unexpected(bad(file, core::tr("ports_json.file_must_hold_object", {form})));
     for (const auto& [key, value] : in.items())
         if (key != "ports" && key != "bump_speed" && key != "bump_percent")
-            return std::unexpected(bad(file, "The key '" + key +
-                                                 "' is not known here. The file may give 'ports', "
-                                                 "'bump_speed' and 'bump_percent', " +
-                                                 form + "."));
+            return std::unexpected(
+                bad(file, core::tr("ports_json.key_not_known_here_file", {key, form})));
     const auto ports = in.find("ports");
     if (ports == in.end())
-        return std::unexpected(bad(file, "The key 'ports' is missing. Give it, " + form + "."));
+        return std::unexpected(bad(file, core::tr("ports_json.key_ports_missing_give", {form})));
     if (!ports->is_object() || ports->size() > 512)
         return std::unexpected(
-            bad(file, "'ports': Give an object of at most 512 ports by name, " + form + "."));
+            bad(file, core::tr("ports_json.ports_give_object_most_512", {form})));
     port_rules out;
     std::optional<int> bump_speed, bump_percent;
-    if (auto ok = whole(in, "bump_speed", 0, 255, bump_speed, file, "the key"); !ok)
+    if (auto ok = whole(in, "bump_speed", 0, 255, bump_speed, file, core::tr("ports_json.key"));
+        !ok)
         return std::unexpected(ok.error());
-    if (auto ok = whole(in, "bump_percent", 0, 1000, bump_percent, file, "the key"); !ok)
+    if (auto ok =
+            whole(in, "bump_percent", 0, 1000, bump_percent, file, core::tr("ports_json.key"));
+        !ok)
         return std::unexpected(ok.error());
     out.bump_speed = bump_speed.value_or(out.bump_speed);
     out.bump_percent = bump_percent.value_or(out.bump_percent);
@@ -225,37 +215,28 @@ core::result<port_rules> fit_ports(const port_rules& rules, const cockpit_conten
                 for (const auto& p : place.ports)
                     names += (names.empty() ? "" : ", ") + at + "." + p.id;
             return std::unexpected(bad(
-                file, "'ports' '" + name +
-                          "': No body has this port. A port is named <system>.<port id>. " +
-                          (names.empty()
-                               ? std::string("No body of this game has a port: give one a 'dock' "
-                                             "or 'ports' in content/cockpit.json.")
-                               : "This game's ports are " + names + ".")));
+                file,
+                core::tr("ports_json.ports_no_body_has_port",
+                         {name, (names.empty() ? core::tr("ports_json.no_body_game_has_port")
+                                               : core::tr("ports_json.games_ports", {names}))})));
         }
         if (!out.ports.emplace(canonical, rule).second)
-            return std::unexpected(bad(file, "'ports' '" + name +
-                                                 "': The file names this port twice, as the case "
-                                                 "of a system's name does not count. Keep one of "
-                                                 "the two."));
+            return std::unexpected(
+                bad(file, core::tr("ports_json.ports_file_names_port_twice", {name})));
         const auto joined = joined_port(*port, system, &out);
         if (!rule.board_room.empty() && !joined.clamp)
             return std::unexpected(
-                bad(file, "'ports' '" + name +
-                              "' 'board': Only a port that holds the ship can be boarded through. "
-                              "Give the port \"capture\": \"clamp\", or leave 'board' out."));
+                bad(file, core::tr("ports_json.ports_board_only_port_holds", {name})));
         if (joined.approach < joined.tolerance)
             return std::unexpected(
-                bad(file, "'ports' '" + name + "': The port's 'approach', " +
-                              std::to_string(joined.approach) + ", is under its 'tolerance', " +
-                              std::to_string(joined.tolerance) +
-                              ". Give an 'approach' of at least the 'tolerance'."));
+                bad(file, core::tr("ports_json.ports_ports_approach_under_tolerance",
+                                   {name, std::to_string(joined.approach),
+                                    std::to_string(joined.tolerance)})));
         if (joined.guide > 0 && joined.guide < joined.tolerance)
-            return std::unexpected(
-                bad(file, "'ports' '" + name + "': The port's 'guide', " +
-                              std::to_string(joined.guide) + ", is under its 'tolerance', " +
-                              std::to_string(joined.tolerance) +
-                              ". Give a 'guide' of at least the 'tolerance', or leave it out to "
-                              "begin the readout at 'approach'."));
+            return std::unexpected(bad(
+                file,
+                core::tr("ports_json.ports_ports_guide_under_tolerance",
+                         {name, std::to_string(joined.guide), std::to_string(joined.tolerance)})));
         if (!rule.camera.empty())
             if (auto why = port_camera_problem(layout, canonical, rule.camera); !why.empty())
                 return std::unexpected(core::error{core::errc::invalid, std::move(why)});

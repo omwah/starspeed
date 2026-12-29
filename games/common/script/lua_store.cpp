@@ -1,5 +1,7 @@
 #include "games/common/script/lua_store.h"
 
+#include "core/words.h"
+
 // (Lua is built here as C++: its headers are included as they are.)
 #include <charconv>
 #include <cmath>
@@ -73,19 +75,19 @@ struct reader {
         const char* const bytes = lua_tolstring(l, index, &size);
         text += size;
         if (!charge(size))
-            return std::unexpected("it is more than may be copied");
+            return std::unexpected(core::tr("lua_store.more_than_may_copied"));
         if (as_store && text > most_text)
-            return std::unexpected("it holds too much text");
+            return std::unexpected(core::tr("lua_store.holds_too_much_text"));
         if (as_store && !is_text({bytes, size}))
-            return std::unexpected("it holds a string that is not UTF-8 text");
+            return std::unexpected(core::tr("lua_store.holds_string_not_utf_8"));
         return std::string(bytes, size);
     }
 
     std::expected<json, std::string> value(int index, int depth) {
         if (++values > most_values && as_store)
-            return std::unexpected("it holds too many values");
+            return std::unexpected(core::tr("lua_store.holds_too_many_values"));
         if (!charge(16))
-            return std::unexpected("it is more than may be copied");
+            return std::unexpected(core::tr("lua_store.more_than_may_copied"));
         switch (lua_type(l, index)) {
         case LUA_TBOOLEAN:
             return json(lua_toboolean(l, index) != 0);
@@ -94,7 +96,7 @@ struct reader {
                 return json(static_cast<std::int64_t>(lua_tointeger(l, index)));
             const double number = lua_tonumber(l, index);
             if (!std::isfinite(number))
-                return std::unexpected("it holds a number that is not finite");
+                return std::unexpected(core::tr("lua_store.holds_number_not_finite"));
             return json(number);
         }
         case LUA_TSTRING: {
@@ -113,16 +115,16 @@ struct reader {
             }
             [[fallthrough]];
         default:
-            return std::unexpected(std::string("it holds a ") + luaL_typename(l, index));
+            return std::unexpected(core::tr("lua_store.holds", {luaL_typename(l, index)}));
         }
     }
 
     std::expected<json, std::string> table(int index, int depth) {
         if (depth >= deepest || !lua_checkstack(l, 8))
-            return std::unexpected("its tables go too deep");
+            return std::unexpected(core::tr("lua_store.tables_go_too_deep"));
         const void* const self = lua_topointer(l, index);
         if (!open.insert(self).second)
-            return std::unexpected("it holds a table inside itself");
+            return std::unexpected(core::tr("lua_store.holds_table_inside_itself"));
         // By key, so that what is written does not follow the order the table is walked in.
         std::map<lua_Integer, json> numbered;
         std::map<std::string, json> named;
@@ -141,7 +143,7 @@ struct reader {
                     key->insert(0, 1, '#');
                 named.emplace(std::move(*key), std::move(*held));
             } else {
-                return std::unexpected("it holds a key that is neither a string nor an integer");
+                return std::unexpected(core::tr("lua_store.holds_key_neither_string_nor"));
             }
             lua_pop(l, 1);
         }

@@ -1,5 +1,6 @@
 #include "ext/mod_loader.h"
 
+#include "core/words.h"
 #include "ext/load_order.h"
 
 #include <algorithm>
@@ -22,8 +23,8 @@ void module_loader::register_kind(std::shared_ptr<code_loader> loader) {
     kinds_[kind] = std::move(loader);
 }
 
-core::result<void> module_loader::load(const std::vector<std::string>& builtins, std::vector<mod_manifest> mods,
-                                       context& ctx) {
+core::result<void> module_loader::load(const std::vector<std::string>& builtins,
+                                       std::vector<mod_manifest> mods, context& ctx) {
     auto ordered = resolve_load_order(std::move(mods));
     if (!ordered)
         return std::unexpected(ordered.error());
@@ -33,15 +34,16 @@ core::result<void> module_loader::load(const std::vector<std::string>& builtins,
     for (const auto& m : *ordered) {
         for (const auto& d : m.depends)
             if (names_builtin(d.id) && !running(d.id))
-                return fail(errc::not_found, "mod '" + m.id + "' needs '" + d.id + "', which is not loaded");
+                return fail(errc::not_found,
+                            core::tr("mod_loader.mod_needs_which_not_loaded", {m.id, d.id}));
         for (const auto& c : m.conflicts)
             if (names_builtin(c) && running(c))
-                return fail(errc::invalid, "mod '" + m.id + "' conflicts with '" + c + "'");
+                return fail(errc::invalid, core::tr("mod_loader.mod_conflicts", {m.id, c}));
     }
     for (const auto& id : builtins) {
         const auto it = builtins_.find(id);
         if (it == builtins_.end())
-            return fail(errc::not_found, "no built-in module named '" + id + "'");
+            return fail(errc::not_found, core::tr("mod_loader.no_built_module_named", {id}));
         ctx.as_mod(id, it->second);
         loaded_.push_back(id);
     }

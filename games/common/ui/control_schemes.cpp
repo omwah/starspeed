@@ -1,5 +1,7 @@
 #include "games/common/ui/control_schemes.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -351,8 +353,7 @@ std::string no_such_scheme(std::string_view name) {
     std::string all;
     for (std::size_t i = 0; i < names.size(); ++i)
         all += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + std::string(names[i].name);
-    return "there is no colour scheme called '" + std::string(name) + "'. The schemes are " + all +
-           ".";
+    return core::tr("control_schemes.there_no_colour_scheme_called", {std::string(name), all});
 }
 
 int contrast(const content::rgb& a, const content::rgb& b) {

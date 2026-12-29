@@ -1,6 +1,7 @@
 #include "games/common/screens/engine_room_layout.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/sequence/front_json.h"
 
@@ -38,16 +39,20 @@ public:
                  std::size_t most = 0) {
         const auto at = in.find(key);
         if (at == in.end())
-            return needed ? r_.fail(where, "'" + std::string(key) + "' is needed") : true;
+            return needed
+                       ? r_.fail(where, core::tr("engine_room_layout.needed", {std::string(key)}))
+                       : true;
         const bool sized = at->is_array() && (count ? at->size() == count : at->size() <= most);
         if (!sized || !std::ranges::all_of(*at, [&](const json& v) {
                 return sequence::whole_between(v, low, high);
             }))
-            return r_.fail(where,
-                           "'" + std::string(key) + "' must be " +
-                               (count ? std::to_string(count) : "at most " + std::to_string(most)) +
-                               " whole numbers from " + std::to_string(low) + " to " +
-                               std::to_string(high));
+            return r_.fail(
+                where,
+                core::tr("engine_room_layout.must_whole_numbers_from",
+                         {std::string(key),
+                          (count ? std::to_string(count)
+                                 : core::tr("engine_room_layout.most", {std::to_string(most)})),
+                          std::to_string(low), std::to_string(high)}));
         out.clear();
         for (const auto& v : *at)
             out.push_back(v.get<int>());
@@ -69,7 +74,8 @@ public:
         if (!numbers(in, key, 4, lowest, highest, v, where))
             return false;
         if (v[2] < v[0] || v[3] < v[1])
-            return r_.fail(where, "'" + std::string(key) + "' must not end before it starts");
+            return r_.fail(where, core::tr("engine_room_layout.must_not_end_before_starts",
+                                           {std::string(key)}));
         out = {v[0], v[1], v[2], v[3]};
         return true;
     }
@@ -79,10 +85,12 @@ public:
               bool needed, F&& item) {
         const auto at = in.find(key);
         if (at == in.end())
-            return needed ? r_.fail(where, "'" + std::string(key) + "' is needed") : true;
+            return needed
+                       ? r_.fail(where, core::tr("engine_room_layout.needed", {std::string(key)}))
+                       : true;
         if (!at->is_array() || at->size() > most)
-            return r_.fail(where, "'" + std::string(key) + "' must be a list of at most " +
-                                      std::to_string(most));
+            return r_.fail(where, core::tr("engine_room_layout.must_list_most",
+                                           {std::string(key), std::to_string(most)}));
         for (std::size_t i = 0; i < at->size(); ++i)
             if (!item((*at)[i], std::string(key) + " " + std::to_string(i)))
                 return false;
@@ -95,8 +103,8 @@ public:
             if (!c.is_array() || c.size() != 4 || !std::ranges::all_of(c, [](const json& v) {
                     return sequence::whole_between(v, 0, highest);
                 }))
-                return r_.fail(at, "a picture is four whole numbers from 0 to " +
-                                       std::to_string(highest) + " (x, y, width, height)");
+                return r_.fail(at, core::tr("engine_room_layout.picture_four_whole_numbers_from",
+                                            {std::to_string(highest)}));
             out.push_back({c[0].get<int>(), c[1].get<int>(), c[2].get<int>(), c[3].get<int>()});
             return true;
         });
@@ -131,7 +139,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                             std::initializer_list<std::string_view> known) -> const json* {
         const auto at = in.find(key);
         if (at == in.end()) {
-            r.fail("", "'" + std::string(key) + "' is needed");
+            r.fail("", core::tr("engine_room_layout.needed", {std::string(key)}));
             return nullptr;
         }
         return r.keys(*at, known, key) ? &*at : nullptr;
@@ -163,12 +171,12 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 !rd.numbers(l, "frames", 0, 0, most_pictures - 1, frames, at, true, most_frames))
                 return false;
             if (frames.empty())
-                return r.fail(at, "'frames' must have at least one picture");
+                return r.fail(at, core::tr("engine_room_layout.frames_must_have_least_one"));
             if (!r.number(l, "start", 0, static_cast<int>(frames.size()) - 1, made.start, at))
                 return false;
             if (!picture_of(made.still, a_count) ||
                 !std::ranges::all_of(frames, [&](int f) { return picture_of(f, a_count); }))
-                return r.fail(at, "a frame must be one of the pictures of 'cuts_a'");
+                return r.fail(at, core::tr("engine_room_layout.frame_must_one_pictures_cuts"));
             made.frames = std::move(frames);
             out.lists.push_back(std::move(made));
             return true;
@@ -203,14 +211,14 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 !r.words(p, "empty_about", made.empty_about, at, false))
                 return false;
             if (made.empty >= 0 && !picture_of(made.empty, b_count))
-                return r.fail(at, "'empty' must be one of the pictures of 'cuts_b'");
+                return r.fail(at, core::tr("engine_room_layout.empty_must_one_pictures_cuts"));
             if (p.contains("ghost") && made.ghost >= 0 && !picture_of(made.ghost, b_count))
-                return r.fail(at, "'ghost' must be one of the pictures of 'cuts_b'");
+                return r.fail(at, core::tr("engine_room_layout.ghost_must_one_pictures_cuts"));
             if (p.contains("picture") && made.fixed >= 0 && !picture_of(made.fixed, a_count))
-                return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
+                return r.fail(at, core::tr("engine_room_layout.picture_must_one_pictures_cuts"));
             for (std::size_t i = 0; i < broken.size(); ++i) {
                 if (broken[i] >= 0 && !picture_of(broken[i], a_count))
-                    return r.fail(at, "'broken' must be of the pictures of 'cuts_a'");
+                    return r.fail(at, core::tr("engine_room_layout.broken_must_pictures_cuts"));
                 made.broken[i] = broken[i];
             }
             if (!p.contains("ghost"))
@@ -224,26 +232,24 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             else if (how == "fixed")
                 made.how = layout::style::fixed;
             else
-                return r.fail(at, "'style' must be \"animated\", \"kinds\" or \"fixed\"");
+                return r.fail(at, core::tr("engine_room_layout.style_must_animated_kinds_fixed"));
             for (std::size_t i = 0; i < lists.size(); ++i) {
                 if (lists[i] >= static_cast<int>(out.lists.size()))
-                    return r.fail(at, "'lists' names a list there is not");
+                    return r.fail(at, core::tr("engine_room_layout.lists_names_list_there_not"));
                 made.lists[i] = lists[i];
             }
             if (const auto parts = p.find("parts"); parts != p.end()) {
                 if (!own_ship || made.how != layout::style::kinds)
-                    return r.fail(at, "'parts' is for a place of the style \"kinds\" in the room "
-                                      "of a ship of the game's own shape");
+                    return r.fail(at, core::tr("engine_room_layout.parts_place_style_kinds_room"));
                 if (!parts->is_array() || parts->empty() || parts->size() != lists.size() ||
                     !std::ranges::all_of(*parts, [](const json& v) { return v.is_string(); }))
-                    return r.fail(at, "'parts' must have the id of one part for each of 'lists', "
-                                      "for example [\"spin_coil\"]");
+                    return r.fail(at, core::tr("engine_room_layout.parts_must_have_id_one"));
                 made.parts = parts->get<std::vector<std::string>>();
             }
             if (made.how == layout::style::animated && made.lists[0] < 0)
-                return r.fail(at, "an animated place needs its list in 'lists'");
+                return r.fail(at, core::tr("engine_room_layout.animated_place_needs_list_lists"));
             if (made.how == layout::style::fixed && made.fixed < 0)
-                return r.fail(at, "a fixed place needs its 'picture'");
+                return r.fail(at, core::tr("engine_room_layout.fixed_place_needs_picture"));
             if (const auto line = p.find("line"); line != p.end()) {
                 layout::line rule;
                 if (!r.keys(*line, {"from", "to", "y", "colour"}, at + " line") ||
@@ -261,8 +267,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                     !rd.point(*outline, "at", made.outline_at, at + " outline"))
                     return false;
                 if (!picture_of(made.outline, b_count))
-                    return r.fail(at + " outline",
-                                  "'picture' must be one of the pictures of 'cuts_b'");
+                    return r.fail(core::tr("engine_room_layout.outline", {at}),
+                                  core::tr("engine_room_layout.picture_must_one_pictures_cuts_b"));
             }
             out.board.push_back(made);
             return true;
@@ -275,7 +281,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         !r.number(*flash, "hit", 0, most_pictures - 1, out.flash_hit, "flash_pictures", true))
         return failed();
     if (!picture_of(out.flash_lit, b_count) || !picture_of(out.flash_hit, b_count))
-        return r.fail("flash_pictures", "each must be one of the pictures of 'cuts_b'"), failed();
+        return r.fail("flash_pictures", core::tr("engine_room_layout.each_must_one_pictures_cuts")),
+               failed();
     const auto* lights = object("lights", {"places", "lit", "off", "on", "cycle"});
     const auto points = [&](const json& from, std::string_view key,
                             std::vector<layout::point>& into, const std::string& where) {
@@ -284,9 +291,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 if (!p.is_array() || p.size() != 2 || !std::ranges::all_of(p, [](const json& v) {
                         return sequence::whole_between(v, lowest, highest);
                     }))
-                    return r.fail(at, "a place is two whole numbers from " +
-                                          std::to_string(lowest) + " to " +
-                                          std::to_string(highest) + " (x, y)");
+                    return r.fail(at, core::tr("engine_room_layout.place_two_whole_numbers_from",
+                                               {std::to_string(lowest), std::to_string(highest)}));
                 into.push_back({p[0].get<int>(), p[1].get<int>()});
                 return true;
             });
@@ -298,7 +304,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         !r.number(*lights, "cycle", 1, 1000, out.lights.cycle, "lights", true))
         return failed();
     if (!picture_of(out.lights.off, a_count) || !picture_of(out.lights.on, a_count))
-        return r.fail("lights", "'off' and 'on' must be pictures of 'cuts_a'"), failed();
+        return r.fail("lights", core::tr("engine_room_layout.off_on_must_pictures_cuts")), failed();
     // The columns of spares (the original games' room has eleven, of three rows).
     out.rows = own_ship ? 1 : layout::spare_rows;
     if (!r.number(in, "rows", own_ship ? 1 : layout::spare_rows, layout::spare_rows, out.rows, ""))
@@ -308,19 +314,21 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     if (const auto rack = in.find("rack"); rack != in.end()) {
         auto& made = out.rack;
         if (out.rows != 1)
-            return r.fail("rack", "a rack is for a record whose 'rows' is 1"), failed();
+            return r.fail("rack", core::tr("engine_room_layout.rack_record_whose_rows_1")),
+                   failed();
         if (!r.keys(*rack, {"cells", "up", "down", "arrow", "dim", "choose"}, "rack"))
             return failed();
         const auto cells = rack->find("cells");
         const auto most = static_cast<std::size_t>(layout::most_rack_cells);
         if (cells == rack->end() || !cells->is_array() || cells->empty() || cells->size() > most)
-            return r.fail("rack", "'cells' must be a list of 1 to " +
-                                      std::to_string(layout::most_rack_cells) + " boxes"),
+            return r.fail("rack", core::tr("engine_room_layout.cells_must_list_1_boxes",
+                                           {std::to_string(layout::most_rack_cells)})),
                    failed();
         for (std::size_t i = 0; i < cells->size(); ++i) {
             const json holder{{"cell", (*cells)[i]}};
             layout::box cell;
-            if (!rd.box(holder, "cell", cell, "rack cells " + std::to_string(i)))
+            if (!rd.box(holder, "cell", cell,
+                        core::tr("engine_room_layout.rack_cells", {std::to_string(i)})))
                 return failed();
             made.cells.push_back(cell);
         }
@@ -334,16 +342,15 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     const auto no_place = [&](const json& from, std::string_view key, const std::string& at) {
         if (!racked || !from.contains(key))
             return true;
-        return r.fail(at, "'" + std::string(key) + "' has no place here: the rack places it");
+        return r.fail(at,
+                      core::tr("engine_room_layout.has_no_place_here_rack", {std::string(key)}));
     };
     // What stands for a part without a picture of its own.
     if (const auto plain = in.find("unpictured"); plain != in.end()) {
         auto& u = out.unpictured;
         u.present = true;
         if (!own_ship)
-            return r.fail("unpictured",
-                          "only the room of a ship of the game's own shape (rules/ship.json) has "
-                          "parts without pictures"),
+            return r.fail("unpictured", core::tr("engine_room_layout.only_room_ship_games_own")),
                    failed();
         const auto pictures_in = [&](const json& from, auto& into, const std::string& at) {
             if (!r.number(from, "fitted", 0, most_pictures - 1, into.fitted, at, true) ||
@@ -352,7 +359,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                 return false;
             return (picture_of(into.fitted, a_count) && picture_of(into.spare, a_count) &&
                     picture_of(into.broken, a_count)) ||
-                   r.fail(at, "each must be one of the pictures of 'cuts_a'");
+                   r.fail(at, core::tr("engine_room_layout.each_must_one_pictures_cuts_2"));
         };
         if (!r.keys(*plain, {"fitted", "spare", "broken", "outlines"}, "unpictured") ||
             !pictures_in(*plain, u, "unpictured"))
@@ -360,11 +367,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         if (const auto outlines = plain->find("outlines"); outlines != plain->end()) {
             if (!outlines->is_object() || outlines->empty() || outlines->size() > 16)
                 return r.fail("unpictured",
-                              "'outlines' must be 1 to 16 outlines by their names, as "
-                              "{\"round\": {\"fitted\": 5, \"spare\": 6, \"broken\": 7}}"),
+                              core::tr("engine_room_layout.outlines_must_1_16_outlines")),
                        failed();
             for (const auto& [name, entry] : outlines->items()) {
-                const std::string at = "unpictured outline '" + name + "'";
+                const std::string at = core::tr("engine_room_layout.unpictured_outline", {name});
                 layout::unpictured_parts::outline made{name};
                 if (!r.keys(entry, {"fitted", "spare", "broken", "bays"}, at) ||
                     !pictures_in(entry, made, at) ||
@@ -380,10 +386,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         static_cast<std::size_t>(own_ship ? layout::most_columns : layout::spare_columns);
     if (columns == in.end() || !columns->is_array() || columns->size() > most_columns ||
         columns->empty() || (!own_ship && columns->size() != most_columns))
-        return r.fail("", own_ship ? "'columns' must be a list of 1 to " +
-                                         std::to_string(layout::most_columns)
-                                   : "'columns' must be a list of " +
-                                         std::to_string(layout::spare_columns)),
+        return r.fail("", own_ship ? core::tr("engine_room_layout.columns_must_list_1",
+                                              {std::to_string(layout::most_columns)})
+                                   : core::tr("engine_room_layout.columns_must_list",
+                                              {std::to_string(layout::spare_columns)})),
                failed();
     out.columns.assign(columns->size(), {});
     for (auto& column : out.columns)
@@ -403,8 +409,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         }
         if (const auto cells = in_column.find("cells"); cells != in_column.end()) {
             if (!cells->is_array() || cells->size() != static_cast<std::size_t>(out.rows))
-                return r.fail(at, "'cells' must be a list of " + std::to_string(out.rows) +
-                                      " (null for a row not shown)"),
+                return r.fail(at, core::tr("engine_room_layout.cells_must_list_null_row",
+                                           {std::to_string(out.rows)})),
                        failed();
             for (std::size_t row = 0; row < cells->size(); ++row) {
                 const auto& cell = (*cells)[row];
@@ -417,7 +423,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                     !r.number(cell, "picture", 0, most_pictures - 1, made.picture, cell_at, true))
                     return failed();
                 if (!picture_of(made.picture, a_count))
-                    return r.fail(cell_at, "'picture' must be one of the pictures of 'cuts_a'"),
+                    return r.fail(cell_at,
+                                  core::tr("engine_room_layout.picture_must_one_pictures_cuts")),
                            failed();
                 column.cells[row] = made;
             }
@@ -441,18 +448,17 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             column.plain = true;
         }
         if (column.follows_row && column.tiers.size() != 1)
-            return r.fail(at, "a column that follows its row has one tier"), failed();
+            return r.fail(at, core::tr("engine_room_layout.column_follows_row_has_one")), failed();
     }
     // Where the fittings are picked, and in which order the groups are tried.
     const auto picks = in.find("picks");
     if (picks == in.end() || !picks->is_array() ||
         (own_ship ? picks->empty() || picks->size() > static_cast<std::size_t>(layout::most_groups)
                   : picks->size() != static_cast<std::size_t>(layout::groups)))
-        return r.fail("", own_ship ? "'picks' must be a list of 1 to " +
-                                         std::to_string(layout::most_groups) +
-                                         " lists, one for each group"
-                                   : "'picks' must be a list of " + std::to_string(layout::groups) +
-                                         " lists, one for each group"),
+        return r.fail("", own_ship ? core::tr("engine_room_layout.picks_must_list_1_lists",
+                                              {std::to_string(layout::most_groups)})
+                                   : core::tr("engine_room_layout.picks_must_list_lists_one",
+                                              {std::to_string(layout::groups)})),
                failed();
     out.picks.assign(picks->size(), {});
     for (std::size_t g = 0; g < picks->size(); ++g) {
@@ -460,7 +466,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         const auto& group = (*picks)[g];
         const std::string at = "picks " + std::to_string(g);
         if (!group.is_array() || group.size() > static_cast<std::size_t>(slots))
-            return r.fail(at, "must be a list of at most " + std::to_string(slots) + " picks"),
+            return r.fail(at, core::tr("engine_room_layout.must_list_most_picks",
+                                       {std::to_string(slots)})),
                    failed();
         for (std::size_t i = 0; i < group.size(); ++i) {
             const std::string pick_at = at + " " + std::to_string(i);
@@ -488,7 +495,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         auto sorted = order;
         std::ranges::sort(sorted);
         if (std::ranges::adjacent_find(sorted) != sorted.end())
-            return r.fail("", "'pick_order' must name each group once"), failed();
+            return r.fail("", core::tr("engine_room_layout.pick_order_must_name_each")), failed();
         out.pick_order = order;
     }
     // The words: the named parts of the board, and the listing of a column.
@@ -536,12 +543,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.words(*tip, "takes", t.takes, "tip"))
             return failed();
         if (!t.takes.empty() && t.takes.find("{}") == std::string::npos)
-            return r.fail("tip", "'takes' must have {} where the parts' names go, as in \"This "
-                                 "socket takes: {}.\""),
+            return r.fail("tip", core::tr("engine_room_layout.takes_must_have_where_parts")),
                    failed();
         if (!t.also_takes.empty() && t.also_takes.find("{}") == std::string::npos)
-            return r.fail("tip", "'also_takes' must have {} where the parts' names go, as in "
-                                 "\"It also takes: {}.\""),
+            return r.fail("tip", core::tr("engine_room_layout.also_takes_must_have_where")),
                    failed();
     }
     // The keepsakes: what the ship holds that is no part, shown while it is held.
@@ -552,41 +557,41 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*kept, "fill", 0, 255, k.fill, "keepsakes", true) ||
             !r.number(*kept, "glyph", 0, 255, k.glyph, "keepsakes", true) ||
             !r.number(*kept, "text", 0, 255, k.text, "keepsakes", true) ||
-            !rd.list(*kept, "slots", most_keepsakes, "keepsakes", true,
-                     [&](const json& s, const std::string& at) {
-                         layout::keepsake made;
-                         if (!r.keys(s,
-                                     {"item", "area", "picture", "glyph", "name", "about", "count"},
-                                     at) ||
-                             !r.flag(s, "count", made.count, at) ||
-                             !r.words(s, "item", made.item, at, true, true) ||
-                             !no_place(s, "area", at) ||
-                             (!racked && !rd.box(s, "area", made.area, at)) ||
-                             !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
-                             !r.words(s, "glyph", made.glyph, at) ||
-                             !r.words(s, "name", made.name, at, true) ||
-                             !r.words(s, "about", made.about, at))
-                             return false;
-                         if (!s.contains("picture"))
-                             made.picture = -1;
-                         if (made.picture >= 0 && !picture_of(made.picture, a_count))
-                             return r.fail(at, "'picture' must be one of the pictures of 'cuts_a'");
-                         if (!made.glyph.empty() && made.glyph != "plain" &&
-                             made.glyph != "chart" && made.glyph != "weld" &&
-                             made.glyph != "line" && made.glyph != "ice")
-                             return r.fail(at, "'glyph' must be \"plain\", \"chart\", \"weld\", "
-                                               "\"line\" or \"ice\"");
-                         if (racked && out.unpictured.present && made.picture < 0 &&
-                             (made.glyph.empty() || made.glyph == "plain")) {
-                             made.picture = out.unpictured.spare;
-                             made.plain = true;
-                         }
-                         for (const auto& other : k.slots)
-                             if (other.item == made.item)
-                                 return r.fail(at, "an item is shown once");
-                         k.slots.push_back(std::move(made));
-                         return true;
-                     }))
+            !rd.list(
+                *kept, "slots", most_keepsakes, "keepsakes", true,
+                [&](const json& s, const std::string& at) {
+                    layout::keepsake made;
+                    if (!r.keys(s, {"item", "area", "picture", "glyph", "name", "about", "count"},
+                                at) ||
+                        !r.flag(s, "count", made.count, at) ||
+                        !r.words(s, "item", made.item, at, true, true) ||
+                        !no_place(s, "area", at) ||
+                        (!racked && !rd.box(s, "area", made.area, at)) ||
+                        !r.number(s, "picture", -1, most_pictures - 1, made.picture, at) ||
+                        !r.words(s, "glyph", made.glyph, at) ||
+                        !r.words(s, "name", made.name, at, true) ||
+                        !r.words(s, "about", made.about, at))
+                        return false;
+                    if (!s.contains("picture"))
+                        made.picture = -1;
+                    if (made.picture >= 0 && !picture_of(made.picture, a_count))
+                        return r.fail(
+                            at, core::tr("engine_room_layout.picture_must_one_pictures_cuts"));
+                    if (!made.glyph.empty() && made.glyph != "plain" && made.glyph != "chart" &&
+                        made.glyph != "weld" && made.glyph != "line" && made.glyph != "ice")
+                        return r.fail(at,
+                                      core::tr("engine_room_layout.glyph_must_plain_chart_weld"));
+                    if (racked && out.unpictured.present && made.picture < 0 &&
+                        (made.glyph.empty() || made.glyph == "plain")) {
+                        made.picture = out.unpictured.spare;
+                        made.plain = true;
+                    }
+                    for (const auto& other : k.slots)
+                        if (other.item == made.item)
+                            return r.fail(at, core::tr("engine_room_layout.item_shown_once"));
+                    k.slots.push_back(std::move(made));
+                    return true;
+                }))
             return failed();
     }
     // The counts on the cells of spares, when the record has them.
@@ -635,40 +640,44 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             return failed();
         const auto number = gauge->find("number");
         if (number == gauge->end())
-            return r.fail("hull", "'number' is needed"), failed();
-        if (!r.keys(*number, {"x", "width", "y"}, "hull number") ||
-            !r.number(*number, "x", lowest, highest, h.number.x, "hull number", true) ||
-            !r.number(*number, "width", 0, highest, h.number.width, "hull number", true) ||
-            !r.number(*number, "y", lowest, highest, h.number.y, "hull number", true))
+            return r.fail("hull", core::tr("engine_room_layout.number_needed")), failed();
+        if (!r.keys(*number, {"x", "width", "y"}, core::tr("engine_room_layout.hull_number")) ||
+            !r.number(*number, "x", lowest, highest, h.number.x,
+                      core::tr("engine_room_layout.hull_number"), true) ||
+            !r.number(*number, "width", 0, highest, h.number.width,
+                      core::tr("engine_room_layout.hull_number"), true) ||
+            !r.number(*number, "y", lowest, highest, h.number.y,
+                      core::tr("engine_room_layout.hull_number"), true))
             return failed();
         if ((h.bar.x1 - h.bar.x0 + 1 - h.gap * (h.segments - 1)) < h.segments)
-            return r.fail("hull", "'bar' is too short for its segments and the gaps between them"),
+            return r.fail("hull", core::tr("engine_room_layout.bar_too_short_segments_gaps")),
                    failed();
     }
     // The fans, when the record has them: their frames are cut from a picture of their own.
     if (in.contains("fans") != pictures->contains("fans"))
-        return r.fail("", "'fans' and the picture 'fans' of 'pictures' go together"), failed();
-    if (!rd.list(
-            in, "fans", layout::most_fans, "", false, [&](const json& f, const std::string& at) {
-                layout::fan made;
-                if (!r.keys(f, {"at", "frames", "hold", "start"}, at) ||
-                    !rd.point(f, "at", made.at, at) || !rd.cuts(f, "frames", made.frames, at))
-                    return false;
-                const auto count = made.frames.size();
-                if (count == 0 || count > static_cast<std::size_t>(layout::most_fan_frames))
-                    return r.fail(at, "'frames' must be 1 to " +
-                                          std::to_string(layout::most_fan_frames) + " pictures");
-                if (!r.number(f, "hold", 1, 1000, made.hold, at) ||
-                    !r.number(f, "start", 0, static_cast<int>(count) - 1, made.start, at))
-                    return false;
-                out.fans.push_back(std::move(made));
-                return true;
-            }))
+        return r.fail("", core::tr("engine_room_layout.fans_picture_fans_pictures_go")), failed();
+    if (!rd.list(in, "fans", layout::most_fans, "", false,
+                 [&](const json& f, const std::string& at) {
+                     layout::fan made;
+                     if (!r.keys(f, {"at", "frames", "hold", "start"}, at) ||
+                         !rd.point(f, "at", made.at, at) || !rd.cuts(f, "frames", made.frames, at))
+                         return false;
+                     const auto count = made.frames.size();
+                     if (count == 0 || count > static_cast<std::size_t>(layout::most_fan_frames))
+                         return r.fail(at, core::tr("engine_room_layout.frames_must_1_pictures",
+                                                    {std::to_string(layout::most_fan_frames)}));
+                     if (!r.number(f, "hold", 1, 1000, made.hold, at) ||
+                         !r.number(f, "start", 0, static_cast<int>(count) - 1, made.start, at))
+                         return false;
+                     out.fans.push_back(std::move(made));
+                     return true;
+                 }))
         return failed();
     // The actions that leave the room as the back key does.
     if (const auto leave = in.find("leave_actions"); leave != in.end()) {
         if (!leave->is_array() || leave->size() > 4)
-            return r.fail("", "'leave_actions' must be a list of at most 4 names"), failed();
+            return r.fail("", core::tr("engine_room_layout.leave_actions_must_list_most")),
+                   failed();
         for (std::size_t i = 0; i < leave->size(); ++i) {
             std::string name;
             const json holder{{"name", (*leave)[i]}};
@@ -686,7 +695,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         return failed();
     if (out.pointer_start.x < 0 || out.pointer_start.y < 0 ||
         out.pointer_start.x >= out.space.width || out.pointer_start.y >= out.space.height)
-        return r.fail("", "'pointer_start' must be inside the space"), failed();
+        return r.fail("", core::tr("engine_room_layout.pointer_start_must_inside_space")), failed();
     return out;
 }
 
@@ -696,7 +705,8 @@ core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
                                                          const std::string& file, bool own_ship) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("engine_room_layout.not_json",
+                                                        {file, core::json_fault_note(text)}));
     return read(in, file, own_ship);
 }
 
@@ -707,9 +717,8 @@ std::string engine_room_layout::take_items(const trade::item_table& items,
         for (const auto& id : place.parts) {
             const auto at = std::ranges::find(ship.parts, items.find(id));
             if (at == ship.parts.end())
-                return "the place of the board for slot " + std::to_string(place.slot) +
-                       " of group " + std::to_string(place.group) + " names \"" + id +
-                       "\" in 'parts', and the ship has no such part";
+                return core::tr("engine_room_layout.place_board_slot_group_names",
+                                {std::to_string(place.slot), std::to_string(place.group), id});
             place.part_columns.push_back(static_cast<int>(at - ship.parts.begin()));
         }
     }
@@ -727,10 +736,8 @@ std::string engine_room_layout::take_items(const trade::item_table& items,
             std::string names;
             for (const auto& one : known)
                 names += (names.empty() ? "" : ", ") + one.name;
-            return "the item \"" + items.at(i).id + "\" has the outline \"" + name +
-                   "\" in rules/items.json, and unpictured.outlines has none of that name. It "
-                   "has: " +
-                   names;
+            return core::tr("engine_room_layout.item_has_outline_rules_items",
+                            {items.at(i).id, name, names});
         }
     unpictured.outline_of.clear();
     for (const int part : ship.parts)
@@ -749,36 +756,32 @@ std::string engine_room_layout::fits(const combat::ship_layout& ship) const {
     for (const auto& outline : unpictured.outlines)
         for (const int bay : outline.bays)
             if (bay >= bays)
-                return "the outline \"" + outline.name +
-                       "\" of unpictured is said to be the "
-                       "shape of bay " +
-                       std::to_string(bay) + ", and the ship has " + std::to_string(bays) +
-                       " bays, counted from 0";
+                return core::tr("engine_room_layout.outline_unpictured_said_shape_bay",
+                                {outline.name, std::to_string(bay), std::to_string(bays)});
     if (rows != 1)
-        return "a ship's parts have one row of spares, not " + std::to_string(rows);
+        return core::tr("engine_room_layout.ships_parts_have_one_row", {std::to_string(rows)});
     if (columns.size() > ship.parts.size())
-        return "there are " + std::to_string(columns.size()) +
-               " columns of spares, and the ship fits only " + std::to_string(ship.parts.size()) +
-               " parts";
+        return core::tr("engine_room_layout.there_columns_spares_ship_fits",
+                        {std::to_string(columns.size()), std::to_string(ship.parts.size())});
     if (static_cast<int>(picks.size()) != bays)
-        return "there are picks for " + std::to_string(picks.size()) +
-               " groups, and the ship has " + std::to_string(bays) + " bays";
+        return core::tr("engine_room_layout.there_picks_groups_ship_has",
+                        {std::to_string(picks.size()), std::to_string(bays)});
     for (std::size_t g = 0; g < picks.size(); ++g)
         for (const auto& p : picks[g]) {
             const auto& sockets = ship.bays[g].sockets;
             if (p.slot >= static_cast<int>(sockets.size()))
-                return "a pick of group " + std::to_string(g) + " is of slot " +
-                       std::to_string(p.slot) + ", and bay \"" + ship.bays[g].name + "\" has " +
-                       std::to_string(sockets.size()) + " sockets";
+                return core::tr("engine_room_layout.pick_group_slot_bay_has",
+                                {std::to_string(g), std::to_string(p.slot), ship.bays[g].name,
+                                 std::to_string(sockets.size())});
         }
     for (const auto& place : board) {
         if (place.group >= bays)
-            return "a place of the board is of group " + std::to_string(place.group) +
-                   ", and the ship has " + std::to_string(bays) + " bays";
+            return core::tr("engine_room_layout.place_board_group_ship_has",
+                            {std::to_string(place.group), std::to_string(bays)});
         if (place.slot >= ship.socket_count(place.group))
-            return "a place of the board is of slot " + std::to_string(place.slot) + " of group " +
-                   std::to_string(place.group) + ", which has " +
-                   std::to_string(ship.socket_count(place.group)) + " sockets";
+            return core::tr("engine_room_layout.place_board_slot_group_which",
+                            {std::to_string(place.slot), std::to_string(place.group),
+                             std::to_string(ship.socket_count(place.group))});
     }
     return {};
 }

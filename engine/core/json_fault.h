@@ -3,6 +3,8 @@
 // the column and the words around it; and a value that is refused, told in a few words. Shared by
 // the readers of a game's and a pack's files.
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <nlohmann/json.hpp>
@@ -49,12 +51,14 @@ template <typename Json> std::string json_told(const Json& value) {
     if (value.empty())
         return value.is_array() ? "[]" : "{}";
     if (value.is_object())
-        return "(an object of " + std::to_string(value.size()) +
-               (value.size() == 1 ? " key)" : " keys)");
+        return core::tr("json_fault.object", {std::to_string(value.size()),
+                                              (value.size() == 1 ? core::tr("json_fault.key")
+                                                                 : core::tr("json_fault.keys"))});
     if (value.size() > 4 || std::any_of(value.begin(), value.end(),
                                         [](const Json& one) { return one.is_structured(); }))
-        return "(a list of " + std::to_string(value.size()) +
-               (value.size() == 1 ? " value)" : " values)");
+        return core::tr("json_fault.list", {std::to_string(value.size()),
+                                            (value.size() == 1 ? core::tr("json_fault.value")
+                                                               : core::tr("json_fault.values"))});
     std::string out;
     for (const auto& one : value)
         out += (out.empty() ? "[" : ",") + plain(one);
@@ -84,8 +88,9 @@ inline std::string json_fault_note(std::string_view text) {
         if (const auto at = what.find("parse error"); at != std::string::npos)
             if (const auto colon = what.find(": ", at); colon != std::string::npos)
                 what = what.substr(colon + 2);
-        std::string out = " (line " + std::to_string(line) + ", column " +
-                          std::to_string(std::max<std::size_t>(column, 1)) + ", " + what;
+        std::string out = core::tr(
+            "json_fault.line_column",
+            {std::to_string(line), std::to_string(std::max<std::size_t>(column, 1)), what});
         if (!text.empty())
             out += ", near `" + json_excerpt(text, read == 0 ? 0 : read - 1) + "`";
         return out + ")";

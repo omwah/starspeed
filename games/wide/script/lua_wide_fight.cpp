@@ -2,10 +2,12 @@
 // functions and values only its `fight` has, and the species' rules there over the mod's functions.
 #include "games/wide/script/lua_wide_fight.h"
 
+#include "core/words.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/wide/combat/wide_species.h"
 #include "games/wide/combat/wide_world.h"
 #include "games/wide/script/lua_wide_fields.h"
+#include "script/lua_fail.h"
 
 #include <cstring>
 #include <functional>
@@ -89,7 +91,7 @@ public:
             // `fight.object(i)`: the proxy of object `i`.
             const int i = index_at(s, *this, 1);
             if (i >= combat::fight_shape::most_objects)
-                return luaL_error(s, "the fight has no object %d", i);
+                return starspeed::script::lua_fail(s, "lua_wide_fight.fight_has_no_object", {i});
             lua_rawgeti(s, LUA_REGISTRYINDEX, objects);
             lua_rawgeti(s, -1, i + 1);
             return 1;
@@ -115,12 +117,12 @@ public:
         }
         case fight_function::flee: {
             const int i = index_at(s, *this, 1, 2);
-            w.flee(i, long_at(s, 2, "the gap"));
+            w.flee(i, long_at(s, 2, core::tr("lua_wide_fight.gap").c_str()));
             return 0;
         }
         case fight_function::retarget_nearest: {
             const int i = index_at(s, *this, 1);
-            w.retarget_nearest(i, long_at(s, 2, "the gap"));
+            w.retarget_nearest(i, long_at(s, 2, core::tr("lua_wide_fight.gap").c_str()));
             return 0;
         }
         case fight_function::bumped: {
@@ -133,10 +135,10 @@ public:
         }
         case fight_function::fire_bolt: {
             const int i = index_at(s, *this, 1);
-            const int side = number_in(s, 2, 0, 3, "the side");
-            const int range = number_in(s, 3, 0, 0x7FFF, "the range");
-            const auto damage = word_at(s, 4, "the damage");
-            const auto life = word_at(s, 5, "the life");
+            const int side = number_in(s, 2, 0, 3, core::tr("lua_wide_fight.side").c_str());
+            const int range = number_in(s, 3, 0, 0x7FFF, core::tr("lua_wide_fight.range").c_str());
+            const auto damage = word_at(s, 4, core::tr("lua_wide_fight.damage").c_str());
+            const auto life = word_at(s, 5, core::tr("lua_wide_fight.life").c_str());
             lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
             return 1;
         }
@@ -184,7 +186,7 @@ const lua_world::own_function wide_only_functions[] = {
          auto& w = wide_of(fight);
          const int i = index_at(s, fight, 1);
          if (w.numbers().turret_damage <= 0)
-             return luaL_error(s, "the pack gives no turret_damage, so no turret thinks");
+             return starspeed::script::lua_fail(s, "lua_wide_fight.pack_gives_no_turret_damage");
          lua_pushboolean(s, w.turret_think(i));
          return 1;
      }},
@@ -237,8 +239,12 @@ public:
             },
             [&](lua_State* l) -> std::function<void()> {
                 const int given_level =
-                    lua_isnoneornil(l, 1) ? level : number_in(l, 1, 0, 3, "the level");
-                const int given_stage = lua_isnoneornil(l, 2) ? stage : word_at(l, 2, "the stage");
+                    lua_isnoneornil(l, 1)
+                        ? level
+                        : number_in(l, 1, 0, 3, core::tr("lua_wide_fight.level").c_str());
+                const int given_stage =
+                    lua_isnoneornil(l, 2) ? stage
+                                          : word_at(l, 2, core::tr("lua_wide_fight.stage").c_str());
                 return [&beneath, given_level, given_stage] { beneath(given_level, given_stage); };
             },
             [&] { beneath(level, stage); });
@@ -344,7 +350,7 @@ class wide_world_of_scripts final : public lua_world {
 public:
     std::span<const own_function> own_functions() const override { return wide_only_functions; }
     const char* only_here() const override {
-        return "this is only in a wide fight, and the call now running is in a flat one";
+        return core::tr("lua_wide_fight.only_wide_fight_call_now").c_str();
     }
     std::shared_ptr<const combat::wide_species>
     wide_rules(std::shared_ptr<lua_species_functions> mine,

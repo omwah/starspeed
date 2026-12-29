@@ -1,5 +1,7 @@
 #include "dos16/formats/packed.h"
 
+#include "core/words.h"
+
 namespace starspeed::formats {
 
 using core::byte_vector;
@@ -59,15 +61,15 @@ core::result<byte_vector> lzexe_decompress(byte_view data, std::size_t max_outpu
                 }
             }
             if (static_cast<std::size_t>(distance) > out.size()) {
-                return fail(errc::bad_format, "packed: match reaches before the start");
+                return fail(errc::bad_format, core::tr("packed.packed_match_reaches_before_start"));
             }
             for (int i = 0; i < length; ++i)
                 out.push_back(out[out.size() - distance]);
         }
         if (out.size() > max_output)
-            return fail(errc::bad_format, "packed: output too large");
+            return fail(errc::bad_format, core::tr("packed.packed_output_too_large"));
     }
-    return fail(errc::bad_format, "packed: stream ends without an end marker");
+    return fail(errc::bad_format, core::tr("packed.packed_stream_ends_without_end"));
 }
 
 core::result<byte_vector> unpack_data_file(byte_view file) {
@@ -76,18 +78,19 @@ core::result<byte_vector> unpack_data_file(byte_view file) {
     const std::size_t packed = r.u16();
     const std::size_t offset = r.u16();
     if (!r.ok())
-        return fail(errc::bad_format, "packed: file shorter than its header");
+        return fail(errc::bad_format, core::tr("packed.packed_file_shorter_than_header"));
     const byte_view payload = r.bytes(packed);
     if (!r.ok())
-        return fail(errc::bad_format, "packed: payload is truncated");
+        return fail(errc::bad_format, core::tr("packed.packed_payload_truncated"));
     if (offset == 0)
         return byte_vector(payload.begin(), payload.end());
     auto out = lzexe_decompress(payload);
     if (!out)
         return out;
     if (out->size() != unpacked) {
-        return fail(errc::bad_format, "packed: unpacked size " + std::to_string(out->size()) +
-                                          " does not match header " + std::to_string(unpacked));
+        return fail(errc::bad_format,
+                    core::tr("packed.packed_unpacked_size_does_not",
+                             {std::to_string(out->size()), std::to_string(unpacked)}));
     }
     return out;
 }

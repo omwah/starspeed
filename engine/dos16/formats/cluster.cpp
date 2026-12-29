@@ -1,5 +1,7 @@
 #include "dos16/formats/cluster.h"
 
+#include "core/words.h"
+
 namespace starspeed::formats {
 
 using core::errc;
@@ -14,12 +16,12 @@ core::result<content::cluster> parse_cluster(core::byte_view file) {
     core::byte_reader r(file);
     const std::size_t count = r.u16();
     if (!r.ok())
-        return fail(errc::bad_format, "cluster: file is shorter than its count");
+        return fail(errc::bad_format, core::tr("cluster.cluster_file_shorter_than_count"));
     const std::size_t expected = 2 + count * (system_size + state_size + occupant_size);
     if (file.size() != expected) {
-        return fail(errc::bad_format, "cluster: size " + std::to_string(file.size()) +
-                                          " does not match " + std::to_string(count) +
-                                          " systems (expected " + std::to_string(expected) + ")");
+        return fail(errc::bad_format, core::tr("cluster.cluster_size_does_not_match",
+                                               {std::to_string(file.size()), std::to_string(count),
+                                                std::to_string(expected)}));
     }
     content::cluster c;
     c.systems.resize(count);

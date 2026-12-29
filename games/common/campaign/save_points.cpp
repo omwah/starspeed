@@ -1,5 +1,7 @@
 #include "games/common/hooks/save_points.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -20,7 +22,7 @@ bool plain(const std::string& name) {
 /// A name that is a string and plain, or the refusal naming the place.
 std::string name_at(const nlohmann::json& value, const std::string& where) {
     if (!value.is_string() || !plain(value.get<std::string>()))
-        throw std::runtime_error(where + " must be a plain name (1 to 32 of a-z, 0-9, _)");
+        throw std::runtime_error(core::tr("save_points.must_plain_name_1_32", {where}));
     return value.get<std::string>();
 }
 
@@ -50,39 +52,38 @@ bool save_points::allows(std::string_view screen) const {
 /// Reads the file.
 void read_save_points(const nlohmann::json& file, save_points& out) {
     if (!file.is_object())
-        throw std::runtime_error("it must be an object");
+        throw std::runtime_error(core::tr("save_points.must_object"));
     for (const auto& [key, value] : file.items())
         if (key != "checkpoints" && key != "inside" && key != "refusal")
-            throw std::runtime_error("there is nothing called \"" + key +
-                                     "\" (it has \"checkpoints\", "
-                                     "\"inside\" and \"refusal\")");
+            throw std::runtime_error(
+                core::tr("save_points.there_nothing_called_has_checkpoints", {key}));
     if (!file.contains("checkpoints") || !file.at("checkpoints").is_array() ||
         file.at("checkpoints").empty() || file.at("checkpoints").size() > save_points::most_names)
-        throw std::runtime_error("\"checkpoints\" must be a list of 1 to " +
-                                 std::to_string(save_points::most_names) + " names of screens");
+        throw std::runtime_error(core::tr("save_points.checkpoints_must_list_1_names",
+                                          {std::to_string(save_points::most_names)}));
     save_points read;
     read.declared = true;
     for (std::size_t i = 0; i < file.at("checkpoints").size(); ++i) {
         auto name =
             name_at(file.at("checkpoints")[i], "\"checkpoints\", entry " + std::to_string(i + 1));
         if (read.is_checkpoint(name))
-            throw std::runtime_error("\"checkpoints\" names \"" + name + "\" twice");
+            throw std::runtime_error(core::tr("save_points.checkpoints_names_twice", {name}));
         read.checkpoints.push_back(std::move(name));
     }
     if (file.contains("inside")) {
         const auto& inside = file.at("inside");
         if (!inside.is_object() || inside.size() > save_points::most_names)
-            throw std::runtime_error("\"inside\" must be an object of at most " +
-                                     std::to_string(save_points::most_names) + " pages");
+            throw std::runtime_error(core::tr("save_points.inside_must_object_most_pages",
+                                              {std::to_string(save_points::most_names)}));
         for (const auto& [page, checkpoint] : inside.items()) {
             if (!plain(page))
-                throw std::runtime_error("\"inside\": \"" + page + "\" is not a plain name");
+                throw std::runtime_error(core::tr("save_points.inside_not_plain_name", {page}));
             if (read.is_checkpoint(page))
-                throw std::runtime_error("\"inside\": \"" + page + "\" is a checkpoint itself");
+                throw std::runtime_error(core::tr("save_points.inside_checkpoint_itself", {page}));
             auto target = name_at(checkpoint, "\"inside\"." + page);
             if (!read.is_checkpoint(target))
-                throw std::runtime_error("\"inside\": \"" + page + "\" is inside \"" + target +
-                                         "\", which is not one of the checkpoints");
+                throw std::runtime_error(
+                    core::tr("save_points.inside_inside_which_not_one", {page, target}));
             read.inside[page] = std::move(target);
         }
     }
@@ -92,9 +93,8 @@ void read_save_points(const nlohmann::json& file, save_points& out) {
             said.get<std::string>().size() > save_points::longest_refusal ||
             !std::ranges::all_of(said.get<std::string>(),
                                  [](char c) { return c >= 0x20 && c < 0x7F; }))
-            throw std::runtime_error("\"refusal\" must be 1 to " +
-                                     std::to_string(save_points::longest_refusal) +
-                                     " printable ASCII letters");
+            throw std::runtime_error(core::tr("save_points.refusal_must_1_printable_ascii",
+                                              {std::to_string(save_points::longest_refusal)}));
         read.refusal = said.get<std::string>();
     }
     out = std::move(read);

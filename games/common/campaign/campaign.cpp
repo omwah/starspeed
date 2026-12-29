@@ -1,4 +1,5 @@
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
@@ -89,15 +90,13 @@ private:
     std::function<const combat::ship_rules&()> service_;
 };
 
-
 /// Writes `picture` as the next PNG file of `dir` (photo-0001.png and on; no file is written
 /// over), and gives its name.
 core::result<std::string> keep_new_picture(const std::filesystem::path& dir,
                                            const content::image& picture) {
     const auto failed = [&] {
         return core::fail(core::errc::io,
-                          "The picture could not be written to the folder " + dir.string() +
-                              ". Check that the folder can be made and written to.");
+                          core::tr("campaign.picture_could_not_written_folder", {dir.string()}));
     };
     const auto png = formats::encode_png(picture);
     if (!png)
@@ -126,9 +125,7 @@ core::result<std::string> keep_new_picture(const std::filesystem::path& dir,
         return std::string(name);
     }
     return core::fail(core::errc::invalid,
-                      "The folder " + dir.string() +
-                          " already holds photo-0001.png to photo-9999.png. Move some of them "
-                          "elsewhere, then save again.");
+                      core::tr("campaign.folder_already_holds_photo_0001", {dir.string()}));
 }
 
 } // namespace
@@ -157,8 +154,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->rng_ = std::move(chance);
     g->files_ = &files;
     g->save_dir_ = save_dir;
-    g->cinematic_choice_->keep_picture = [pictures = save_dir / "pictures"](
-                                             const content::image& picture) {
+    g->cinematic_choice_->keep_picture = [pictures = save_dir /
+                                                     "pictures"](const content::image& picture) {
         return keep_new_picture(pictures, picture);
     };
     g->build_id_ = std::move(from.build_id);
@@ -166,9 +163,9 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     if (from.subsystems) {
         g->subsystems_.keep_only(*from.subsystems);
         if (const auto unmet = g->subsystems_.unmet_needs(); !unmet.empty()) {
-            std::string message = "the game's subsystems:";
+            std::string message = core::tr("campaign.games_subsystems");
             for (const auto& line : unmet)
-                message += " " + line + ", which the game leaves out;";
+                message += core::tr("campaign.which_game_leaves_out", {line});
             message.pop_back();
             return fail(errc::invalid, message);
         }
@@ -180,12 +177,12 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         const auto screens = screen_names();
         const auto check = [&](const std::string& name) -> core::result<void> {
             if (std::ranges::find(screens, name) == screens.end())
-                return fail(errc::invalid, std::string(saving_file) + ": '" + name +
-                                               "' is not a screen of the game");
+                return fail(errc::invalid,
+                            core::tr("campaign.not_screen_game", {std::string(saving_file), name}));
             if (const auto owner = g->screen_left_out_by(name); !owner.empty())
-                return fail(errc::invalid, std::string(saving_file) + ": the screen '" + name +
-                                               "' belongs to the part '" + std::string(owner) +
-                                               "', which the game leaves out");
+                return fail(errc::invalid,
+                            core::tr("campaign.screen_belongs_part_which_game",
+                                     {std::string(saving_file), name, std::string(owner)}));
             return {};
         };
         for (const auto& name : saving.checkpoints) {
@@ -200,12 +197,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
             if (page == "room") {
                 if (checkpoint != "chart" && checkpoint != "system_page" &&
                     checkpoint != "system_view" && checkpoint != "cockpit")
-                    return fail(errc::invalid,
-                                std::string(saving_file) +
-                                    ": 'inside': a room is inside the chart, system_page, "
-                                    "system_view or cockpit (made with the system the ship is "
-                                    "at), not '" +
-                                    checkpoint + "'");
+                    return fail(errc::invalid, core::tr("campaign.inside_room_inside_chart_system",
+                                                        {std::string(saving_file), checkpoint}));
                 continue;
             }
             if (auto ok = check(page); !ok)
@@ -236,7 +229,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
-        return fail(errc::bad_format, "the body font cannot be used");
+        return fail(errc::bad_format, core::tr("campaign.body_font_cannot_used"));
     g->font_ = (*fonts)[1];
     g->message_font_ = (*fonts)[0];
 
@@ -247,53 +240,45 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         // (A file of the game's `dialog/`, else the build's own: with neither there is no list.)
         const std::string where = "dialog/" + conversations + ".json";
         if (!files.exists(where) && dialogs::shipped(conversations).empty())
-            return fail(errc::not_found,
-                        where + ": there is no such file; [program] conversations in game.toml (or "
-                                "game.json) names it: give the list of the game's conversations "
-                                "there, or remove the name");
+            return fail(errc::not_found, core::tr("campaign.there_no_such_file_program", {where}));
         try {
             index = nlohmann::json::parse(dialog_text(files, conversations));
         } catch (const nlohmann::json::exception&) {
             // (A number past any a double holds is refused as out of range, not as a parse error.)
-            return fail(errc::bad_format,
-                        where + ": is not JSON" +
-                            core::json_fault_note(dialog_text(files, conversations)));
+            return fail(
+                errc::bad_format,
+                core::tr("campaign.not_json",
+                         {where, core::json_fault_note(dialog_text(files, conversations))}));
         }
         if (!index.is_array()) {
-            const char* is = index.is_object()    ? "an object"
+            const char* is = index.is_object()    ? core::tr("campaign.object").c_str()
                              : index.is_string()  ? "text"
                              : index.is_number()  ? "a number"
                              : index.is_boolean() ? "true or false"
                                                   : "null";
             return fail(errc::bad_format,
-                        where + ": must be a list of conversations, one object for each "
-                                "({\"cluster\": 1, \"species\": 2, \"graph\": \"<a file of "
-                                "dialog/>\", \"bin\": \"<its words file>\"}); it is " +
-                            is);
+                        core::tr("campaign.must_list_conversations_one_object", {where, is}));
         }
     }
     if (const auto old = old_names::used_in(index); !old.empty())
-        return fail(errc::bad_format, std::string("dialog/") + conversations + ".json: '" + old +
-                                          "' is now '" + old_names::renamed(old) + "'");
+        return fail(errc::bad_format, core::tr("campaign.dialog_json_now",
+                                               {conversations, old, old_names::renamed(old)}));
     // (Each is looked at first: a member of another kind than the ones read below would be thrown
     // at whoever loads the game.)
     for (std::size_t at = 0; at < index.size(); ++at) {
         const auto& entry = index[at];
         const auto wrong = [&](const std::string& what) {
-            return fail(errc::bad_format,
-                        "dialog/" + conversations + ".json: conversation " +
-                            std::to_string(at + 1) + " of the list " + what +
-                            ", for example {\"cluster\": 1, \"species\": 2, \"graph\": \"<a "
-                            "file of dialog/>\", \"bin\": \"<its words file>\"}");
+            return fail(errc::bad_format, core::tr("campaign.dialog_json_conversation_list_cluster",
+                                                   {conversations, std::to_string(at + 1), what}));
         };
         if (!entry.is_object())
-            return wrong("must be an object");
+            return wrong(core::tr("campaign.must_object"));
         for (const char* const key : {"cluster", "species", "terrain_number", "font"})
             if (entry.contains(key) && !entry[key].is_number_integer())
-                return wrong(std::string("must have a whole number as its '") + key + "'");
+                return wrong(core::tr("campaign.must_have_whole_number", {key}));
         for (const char* const key : {"graph", "bin", "pan", "terrain", "ship_terrain"})
             if (entry.contains(key) && !entry[key].is_string())
-                return wrong(std::string("must have text as its '") + key + "'");
+                return wrong(core::tr("campaign.must_have_text", {key}));
     }
     for (const auto& entry : index) {
         const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
@@ -318,12 +303,12 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         const auto graph_text = dialog_text(files, graph);
         auto graph_json = nlohmann::json::parse(graph_text, nullptr, false);
         if (graph_json.is_discarded())
-            return fail(errc::bad_format, graph + " conversation: dialog: is not JSON" +
-                                              core::json_fault_note(graph_text));
+            return fail(errc::bad_format, core::tr("campaign.conversation_dialog_not_json",
+                                                   {graph, core::json_fault_note(graph_text)}));
         auto conversation = dialog::parse_conversation(std::move(graph_json));
         if (!conversation)
             return fail(conversation.error().code,
-                        graph + " conversation: " + conversation.error().message);
+                        core::tr("campaign.conversation", {graph, conversation.error().message}));
         g->talks_part().dialog_files[species] =
             std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         g->talks_part().talk_scenes[species] = entry.value("pan", "");
@@ -333,9 +318,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         if (const std::string ship = entry.value("ship_terrain", "");
             !ship.empty() && entry.value("terrain", "").empty())
             return fail(errc::bad_format,
-                        "dialog/" + conversations + ".json: the conversation of species " +
-                            std::to_string(species % 100) +
-                            " gives a 'ship_terrain' and no 'terrain'");
+                        core::tr("campaign.dialog_json_conversation_species_gives",
+                                 {conversations, std::to_string(species % 100)}));
         // (Why a terrain cannot be read, in its reader's words, as the end of a message.)
         const auto terrain_fault_words = [&](const std::string& name) {
             const auto fault = g->content_->terrain_fault(name);
@@ -343,28 +327,26 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         };
         if (const std::string terrain = entry.value("terrain", ""); !terrain.empty()) {
             if (!g->content_->terrain(terrain))
-                return fail(errc::not_found, "dialog/" + conversations + ".json: the terrain '" +
-                                                 terrain + "' of the conversation of species " +
-                                                 std::to_string(species % 100) + " cannot be read" +
-                                                 terrain_fault_words(terrain));
+                return fail(errc::not_found,
+                            core::tr("campaign.dialog_json_terrain_conversation_species",
+                                     {conversations, terrain, std::to_string(species % 100),
+                                      terrain_fault_words(terrain)}));
             g->talks_part().talk_terrains[species] = terrain;
             g->talks_part().talk_terrain_numbers[species] = entry.value("terrain_number", 1);
             // (And the terrain of the same conversation as a call between ships.)
             if (const std::string ship = entry.value("ship_terrain", ""); !ship.empty()) {
                 if (!g->content_->terrain(ship))
-                    return fail(errc::not_found, "dialog/" + conversations +
-                                                     ".json: the ship terrain '" + ship +
-                                                     "' of the conversation of species " +
-                                                     std::to_string(species % 100) +
-                                                     " cannot be read" + terrain_fault_words(ship));
+                    return fail(errc::not_found,
+                                core::tr("campaign.dialog_json_ship_terrain_conversation",
+                                         {conversations, ship, std::to_string(species % 100),
+                                          terrain_fault_words(ship)}));
                 const auto hall = g->content_->terrain(terrain);
                 const auto aboard = g->content_->terrain(ship);
                 if (hall->width != aboard->width || hall->height != aboard->height)
-                    return fail(errc::bad_format,
-                                "dialog/" + conversations + ".json: the 'ship_terrain' '" + ship +
-                                    "' of the conversation of species " +
-                                    std::to_string(species % 100) +
-                                    " is not the size of its 'terrain' '" + terrain + "'");
+                    return fail(
+                        errc::bad_format,
+                        core::tr("campaign.dialog_json_ship_terrain_conversation_species",
+                                 {conversations, ship, std::to_string(species % 100), terrain}));
                 g->talks_part().talk_ship_terrains[species] = ship;
             }
         }
@@ -431,8 +413,10 @@ void campaign::load_trade_page() {
                                                                    : nullptr;
     if (!a.sheet || !a.backdrop || !coloured) {
         if (std::getenv("STARSPEED_DEBUG"))
-            std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(),
-                         backdrop_name.c_str());
+            std::fputs(
+                core::tr("campaign.trade_page_pictures_not_loaded", {sheet_name, backdrop_name})
+                    .c_str(),
+                stderr);
         return;
     }
     a.palette = ship_part().ship_assets ? ship_part().ship_assets->palette : *coloured->pal;
@@ -451,8 +435,10 @@ void campaign::load_trade_page() {
                button_font = font_of(a.layout.button_font);
     if (!label_font || !button_font) {
         if (std::getenv("STARSPEED_DEBUG"))
-            std::fprintf(stderr, "trade page: fonts '%s' and '%s' not loaded\n",
-                         a.layout.label_font.name.c_str(), a.layout.button_font.name.c_str());
+            std::fputs(core::tr("campaign.trade_page_fonts_not_loaded",
+                                {a.layout.label_font.name, a.layout.button_font.name})
+                           .c_str(),
+                       stderr);
         return;
     }
     a.label_font = *label_font;
@@ -461,8 +447,10 @@ void campaign::load_trade_page() {
         a.layout.value_bar.marker_places.size() < 3 ||
         (a.layout.values_view && a.value_labels.size() < 4)) {
         if (std::getenv("STARSPEED_DEBUG"))
-            std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(),
-                         a.layout.value_bar.marker_places.size());
+            std::fputs(core::tr("campaign.trade_page_labels_places",
+                                {a.labels.size(), a.layout.value_bar.marker_places.size()})
+                           .c_str(),
+                       stderr);
         return;
     }
     trade_part().trade_ui = std::move(a);
@@ -531,9 +519,10 @@ void campaign::load_ship_assets() {
     probe_launched_text_ = fight.probe_launched;
     probe_no_reply_text_ = fight.probe_no_reply;
     hail_no_reply_text_ =
-        fight.hail_no_reply.empty() ? std::string("No reply to the hail.") : fight.hail_no_reply;
+        fight.hail_no_reply.empty() ? core::tr("campaign.no_reply_hail") : fight.hail_no_reply;
     probe_none_text_ = fight.probe_none;
-    fleet_near_text_ = fight.fleet_near.empty() ? std::string("A fleet is near.") : fight.fleet_near;
+    fleet_near_text_ =
+        fight.fleet_near.empty() ? core::tr("campaign.fleet_near") : fight.fleet_near;
     hold_on_text_ = fight.hold_on;
     hold_off_text_ = fight.hold_off;
     assist_on_text_ = fight.assist_on;
@@ -548,18 +537,18 @@ void campaign::load_ship_assets() {
     docked_text_ = fight.docked;
     port_words_ = fight.port_readout;
     undock_hint_text_ = fight.undock_hint.empty() ? std::string("%s undocks.") : fight.undock_hint;
-    board_hint_text_ = fight.board_hint.empty() ? std::string("%s goes aboard.") : fight.board_hint;
-    const auto said = [](const std::string& given, const char* english) {
-        return given.empty() ? std::string(english) : given;
+    board_hint_text_ =
+        fight.board_hint.empty() ? core::tr("campaign.s_goes_aboard") : fight.board_hint;
+    const auto said = [](const std::string& given, const std::string& english) {
+        return given.empty() ? english : given;
     };
-    hoist_words_ = {
-        said(fight.hoist.name, "Hoist"),
-        said(fight.hoist.fleet, "You cannot leave the helm while a fleet is near."),
-        said(fight.hoist.drive, "You cannot leave the helm in the drive."),
-        said(fight.hoist.craft, "You cannot leave the helm while a craft or a probe is out."),
-        said(fight.hoist.call, "You cannot leave the helm during a call.")};
-    undock_first_text_ =
-        fight.undock_first.empty() ? std::string("Undock first. %s undocks.") : fight.undock_first;
+    hoist_words_ = {said(fight.hoist.name, "Hoist"),
+                    said(fight.hoist.fleet, core::tr("campaign.you_cannot_leave_helm_while")),
+                    said(fight.hoist.drive, core::tr("campaign.you_cannot_leave_helm_drive")),
+                    said(fight.hoist.craft, core::tr("campaign.you_cannot_leave_helm_while_craft")),
+                    said(fight.hoist.call, core::tr("campaign.you_cannot_leave_helm_during"))};
+    undock_first_text_ = fight.undock_first.empty() ? core::tr("campaign.undock_first_s_undocks")
+                                                    : fight.undock_first;
     hull_text_ = {fight.hull_hit,        fight.hull_low,       fight.hull_breached,
                   fight.destroyed_title, fight.destroyed_load, fight.destroyed_menu,
                   fight.destroyed_quit};

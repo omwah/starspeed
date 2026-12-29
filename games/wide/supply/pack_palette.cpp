@@ -1,5 +1,6 @@
 #include "games/wide/supply/pack_palette.h"
 
+#include "core/words.h"
 #include "wide/formats/png_read.h"
 
 #include <cstddef>
@@ -21,7 +22,7 @@ std::optional<menu_background> menu_background_in(std::string_view menus_json) {
             !it->at("background").is_string() || it->at("background").get<std::string>().empty())
             return std::nullopt;
         return menu_background{"pictures/" + it->at("background").get<std::string>() + ".png",
-                               "menus.json: page '" + page + "' background"};
+                               core::tr("pack_palette.menus_json_page_background", {page})};
     };
     if (menus.contains("first") && menus.at("first").is_string())
         if (auto first = background_of(menus.at("first").get<std::string>()))
@@ -48,7 +49,7 @@ std::optional<game_palette> game_palette_in(const vfs::vfs& files) {
     const auto picture = formats::decode_png(*bytes);
     if (!picture || !picture->pal)
         return std::nullopt;
-    return game_palette{*picture->pal, "that of " + background->path + ", behind the menus"};
+    return game_palette{*picture->pal, core::tr("pack_palette.behind_menus", {background->path})};
 }
 
 std::vector<std::pair<int, int>> differing_entries(const content::palette& a,

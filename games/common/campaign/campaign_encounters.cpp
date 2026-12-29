@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/encounter_numbers.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/hooks/game_data.h"
@@ -133,16 +134,15 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
         std::string known;
         for (const auto& one : all)
             known += (known.empty() ? "" : ", ") + one.name;
-        why = "This game has no encounter named '" + name + "'. " +
-              (known.empty() ? "It has no encounters: each is a file encounters/<name>.json."
-                             : "Its encounters are: " + known + ".");
+        why = core::tr(
+            "campaign_encounters.game_has_no_encounter_named",
+            {name, (known.empty() ? core::tr("campaign_encounters.has_no_encounters_each_file")
+                                  : core::tr("campaign_encounters.encounters", {known}))});
         return nullptr;
     }
     for (const auto& one : found->species())
         if (!is_alien(species_called(one))) {
-            why = "The encounter '" + name + "' places ships of '" + one +
-                  "', and the game has no other people of that name. Use the name of a species "
-                  "the pack declares.";
+            why = core::tr("campaign_encounters.encounter_places_ships_game_has", {name, one});
             return nullptr;
         }
     // The first cluster with a system the encounter names (a game's clusters are numbered from 1).
@@ -163,9 +163,7 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
             }
     }
     if (!cluster) {
-        why = "The encounter '" + name +
-              "' names no system of the game in 'at', so there is no place to try it. Use a "
-              "system's name exactly as the pack's clusters spell it.";
+        why = core::tr("campaign_encounters.encounter_names_no_system_game", {name});
         return nullptr;
     }
     static_cast<void>(start_new_game(cluster));
@@ -176,7 +174,7 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
             to = e;
     const auto player = ensure_player(world_);
     if (to == entt::null || !world_.try_get<location>(player)) {
-        why = "The system '" + system + "' could not be made, so the encounter cannot be tried.";
+        why = core::tr("campaign_encounters.system_could_not_made_encounter", {system});
         return nullptr;
     }
     world_.get<location>(player).system = to;
@@ -187,9 +185,7 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
     auto met = begin_encounter(to);
     tried_encounter_.clear();
     if (!met) {
-        why = "The encounter '" + name +
-              "' could not begin: this game cannot fly a fight, or lacks what the fight needs. "
-              "The command starspeed-pack check says what is missing.";
+        why = core::tr("campaign_encounters.encounter_could_not_begin_game", {name});
         return nullptr;
     }
     fights_part().greeting.clear();
@@ -283,8 +279,7 @@ void campaign::end_encounter(std::string_view outcome) {
         encounter_ships_stay_ = std::move(on);
 }
 
-const campaign::encounter_on* campaign::encounter_ships_at(entt::entity system,
-                                                           int species) const {
+const campaign::encounter_on* campaign::encounter_ships_at(entt::entity system, int species) const {
     if (system == entt::null)
         return nullptr;
     if (encounter_ && encounter_->system == system)

@@ -1,6 +1,7 @@
 #include "games/wide/script/lua_wide_fields.h"
 
 #include "games/wide/combat/wide_world.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <array>
@@ -114,7 +115,7 @@ const wide_field& wide_field_named(lua_State* l, int at) {
     for (const auto& field : wide_fields)
         if (std::strcmp(field.name, name) == 0)
             return field;
-    luaL_error(l, "an object has no field '%s'", name);
+    starspeed::script::lua_fail(l, "lua_wide_fields.object_has_no_field", {name});
     return wide_fields[0]; // (not reached)
 }
 
@@ -122,7 +123,8 @@ const wide_field& wide_field_named(lua_State* l, int at) {
 i64 number_between(lua_State* l, int at, i64 low, i64 high, const char* what) {
     const lua_Integer n = luaL_checkinteger(l, at);
     if (n < low || n > high)
-        luaL_error(l, "%s is not %d to %d", what, static_cast<int>(low), static_cast<int>(high));
+        starspeed::script::lua_fail(l, "lua_wide_fields.not",
+                                    {what, static_cast<int>(low), static_cast<int>(high)});
     return n;
 }
 

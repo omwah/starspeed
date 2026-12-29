@@ -1,6 +1,7 @@
 #include "games/common/screens/trade_page_record.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/trade/trade.h"
 
@@ -74,15 +75,15 @@ public:
         if (failed())
             return false;
         if (!in.is_object())
-            return refuse(at, "must be an object");
+            return refuse(at, core::tr("trade_page_record.must_object"));
         for (const auto& [key, value] : in.items()) {
             const auto named = [&](const char* k) { return key == k; };
             if (std::ranges::none_of(required, named) && std::ranges::none_of(optional, named))
-                return refuse(at, "there is nothing called '" + key + "'");
+                return refuse(at, core::tr("trade_page_record.there_nothing_called", {key}));
         }
         for (const char* key : required)
             if (!in.contains(key))
-                return refuse(at, std::string("'") + key + "' is missing");
+                return refuse(at, core::tr("trade_page_record.missing", {key}));
         return true;
     }
 
@@ -99,8 +100,8 @@ public:
                                : in.is_number_integer() && in.get<long long>() >= low &&
                                      in.get<long long>() <= high;
         if (!whole) {
-            refuse(at, "must be a whole number from " + std::to_string(low) + " to " +
-                           std::to_string(high));
+            refuse(at, core::tr("trade_page_record.must_whole_number_from",
+                                {std::to_string(low), std::to_string(high)}));
             return 0;
         }
         return in.get<int>();
@@ -126,7 +127,8 @@ public:
         if (failed())
             return {};
         if (!in.is_string() || in.get<std::string>().size() > max_word)
-            return refuse(at, "must be words of at most " + std::to_string(max_word) + " bytes"),
+            return refuse(at, core::tr("trade_page_record.must_words_most_bytes",
+                                       {std::to_string(max_word)})),
                    std::string{};
         auto out = in.get<std::string>();
         const bool plain = !out.empty() && out.size() <= 64 && out.front() != '.' &&
@@ -135,7 +137,7 @@ public:
                                       c == '-' || c == '_';
                            });
         if (name && !plain)
-            return refuse(at, "must be a plain name: letters, digits, '.', '-' and '_'"),
+            return refuse(at, core::tr("trade_page_record.must_plain_name_letters_digits")),
                    std::string{};
         return out;
     }
@@ -151,9 +153,11 @@ public:
             const std::string wanted = low == high
                                            ? std::to_string(low)
                                            : std::to_string(low) + " to " + std::to_string(high);
-            return refuse(at, "must be a list of " + wanted + "; " +
-                                  (in.is_array() ? "it has " + std::to_string(in.size())
-                                                 : std::string("it is not a list"))),
+            return refuse(at, core::tr("trade_page_record.must_list",
+                                       {wanted,
+                                        (in.is_array() ? core::tr("trade_page_record.has",
+                                                                  {std::to_string(in.size())})
+                                                       : core::tr("trade_page_record.not_list"))})),
                    out;
         }
         for (std::size_t i = 0; i < in.size() && !failed(); ++i)
@@ -183,7 +187,7 @@ public:
         if (failed())
             return {};
         if (!in.is_array() || in.size() != 4)
-            return refuse(at, "must be [x, y, width, height]"), render::rect{};
+            return refuse(at, core::tr("trade_page_record.must_x_y_width_height")), render::rect{};
         return {coordinate(in[0], at + "[0]"), coordinate(in[1], at + "[1]"),
                 size(in[2], at + "[2]"), size(in[3], at + "[3]")};
     }
@@ -213,14 +217,13 @@ public:
         return out;
     }
 
-    /// `{label, target}` with `place` (and `size`) where the page places its own: a button a pack adds. The
-    /// target is the name of a page, or `{"action": name}`.
+    /// `{label, target}` with `place` (and `size`) where the page places its own: a button a pack
+    /// adds. The target is the name of a page, or `{"action": name}`.
     trade_extra_button extra_button(const json& in, const std::string& at, bool placed) {
         if (failed())
             return {};
         if (!placed && in.is_object() && (in.contains("place") || in.contains("size")))
-            return refuse(at, "the default page puts these buttons in a row itself: 'place' and 'size' "
-                              "belong to a layout of the page's own (layouts/trade.json)"),
+            return refuse(at, core::tr("trade_page_record.default_page_puts_these_buttons")),
                    trade_extra_button{};
         if (!(placed ? object(in, at, {"label", "place", "target"}, {"size"})
                      : object(in, at, {"label", "target"})))
@@ -228,7 +231,7 @@ public:
         trade_extra_button out;
         out.label = words(in.at("label"), at + ".label");
         if (!failed() && out.label.empty())
-            refuse(at + ".label", "must not be empty: it is the words on the button");
+            refuse(at + ".label", core::tr("trade_page_record.must_not_empty_words_on"));
         const auto& target = in.at("target");
         if (target.is_string()) {
             const auto written = target.get<std::string>();
@@ -237,32 +240,34 @@ public:
                 std::string known;
                 for (const auto& name : trade_extra_page_names())
                     known += (known.empty() ? "" : ", ") + name;
-                refuse(at + ".target", "'" + (written.size() > 40 ? written.substr(0, 40) + "..." : written) +
-                                           "' is not a page a button can open (one of " + known +
-                                           "), or give {\"action\": \"<name>\"}");
+                refuse(at + ".target",
+                       core::tr("trade_page_record.not_page_button_can_open",
+                                {(written.size() > 40 ? written.substr(0, 40) + "..." : written),
+                                 known}));
             }
         } else if (target.is_object()) {
             if (object(target, at + ".target", {"action"}))
                 out.action = words(target.at("action"), at + ".target.action", true);
         } else {
-            refuse(at + ".target", "must be the name of a page, or {\"action\": \"<name>\"}");
+            refuse(at + ".target", core::tr("trade_page_record.must_name_page_action_name"));
         }
         if (placed && !failed()) {
             out.at = place(in.at("place"), at + ".place");
             if (in.contains("size")) {
                 const auto size_in = extent(in.at("size"), at + ".size");
                 if (!failed() && (size_in.x < 1 || size_in.y < 1))
-                    refuse(at + ".size", "must be at least 1 by 1");
+                    refuse(at + ".size", core::tr("trade_page_record.must_least_1_1"));
                 out.size = size_in;
             }
         }
         return out;
     }
-    std::vector<trade_extra_button> extra_buttons(const json& in, const std::string& at, bool placed,
-                                                  std::size_t most) {
-        return list<trade_extra_button>(in, at, 0, most, [this, placed](const json& v, const std::string& w) {
-            return extra_button(v, w, placed);
-        });
+    std::vector<trade_extra_button> extra_buttons(const json& in, const std::string& at,
+                                                  bool placed, std::size_t most) {
+        return list<trade_extra_button>(in, at, 0, most,
+                                        [this, placed](const json& v, const std::string& w) {
+                                            return extra_button(v, w, placed);
+                                        });
     }
 
     std::vector<trade_page_place> places(const json& in, const std::string& at,
@@ -305,7 +310,7 @@ void read_space(record_reader& r, const json& in, trade_page_layout& l) {
         if (shape == "square")
             l.space.shape = core::layout_space::pixel_shape::square;
         else if (shape != "tall")
-            r.refuse("shape", "must be \"tall\" or \"square\"");
+            r.refuse("shape", core::tr("trade_page_record.must_tall_square"));
     }
 }
 
@@ -337,13 +342,14 @@ void read_fonts_and_colours(record_reader& r, const json& in, trade_page_layout&
         {"value_even", &k.value_even},         {"value_short", &k.value_short},
         {"value_over", &k.value_over}};
     const bool good =
-        r.one_page ? r.object(c, "colours",
-                              {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
-                               "mark_alternate", "panel", "value_even", "value_short", "value_over",
-                               "heading"})
-                   : r.object(c, "colours",
-                              {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
-                               "mark_alternate", "panel", "value_even", "value_short", "value_over"});
+        r.one_page
+            ? r.object(c, "colours",
+                       {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
+                        "mark_alternate", "panel", "value_even", "value_short", "value_over",
+                        "heading"})
+            : r.object(c, "colours",
+                       {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
+                        "mark_alternate", "panel", "value_even", "value_short", "value_over"});
     if (good) {
         for (const auto& [key, into] : colours)
             *into = r.colour(c.at(key), std::string("colours.") + key);
@@ -384,8 +390,7 @@ void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
     const auto& outlines = items.at("outlines");
     if (!items.contains("unpictured") || !outlines.is_object() || outlines.empty() ||
         outlines.size() > 16) {
-        r.refuse("items.outlines", "must be the cuts of 1 to 16 outlines of the plain picture by "
-                                   "their names, as {\"round\": 5}, in a record with 'unpictured'");
+        r.refuse("items.outlines", core::tr("trade_page_record.must_cuts_1_16_outlines"));
         return;
     }
     for (const auto& [name, cut] : outlines.items())
@@ -440,7 +445,7 @@ void read_page(record_reader& r, const json& in, trade_page_layout& l) {
             if (face.at("centre").is_boolean())
                 l.face.centre = face.at("centre").get<bool>();
             else
-                r.refuse("page.button_face.centre", "must be true or false");
+                r.refuse("page.button_face.centre", core::tr("trade_page_record.must_true_false"));
         }
         l.face.picture = r.place(face.at("picture"), "page.button_face.picture");
         l.face.words = r.place(face.at("words"), "page.button_face.words");
@@ -462,7 +467,7 @@ void read_value_bar(record_reader& r, const json& in, trade_page_layout& l) {
         [&](const json& v, const std::string& at) { return r.coordinate(v, at); });
     if (!r.failed() && l.value_bar.marker_places.size() % 2 == 0)
         r.refuse("value_bar.marker_places",
-                 "must have an odd number of places, the middle one for what is even");
+                 core::tr("trade_page_record.must_have_odd_number_places"));
     l.value_bar.light = r.rect(b.at("light"), "value_bar.light");
 }
 
@@ -536,10 +541,9 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
             rest.erase(key);
     // (A page of one page has no second page: the words of one are refused, not left unread.)
     const bool good =
-        r.one_page
-            ? r.object(rest, "words", {"title", "buttons", "count", "price", "items"},
-                       {"refusals", "about", "resource_title", "resource_buttons",
-                        "resource_count"})
+        r.one_page ? r.object(rest, "words", {"title", "buttons", "count", "price", "items"},
+                              {"refusals", "about", "resource_title", "resource_buttons",
+                               "resource_count"})
         : r.values_view
             ? r.object(rest, "words",
                        {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
@@ -556,7 +560,7 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
         for (const char* key : {"resource_title", "resource_buttons", "resource_count"})
             if (w.contains(key)) {
                 r.refuse(std::string("words.") + key,
-                         "a page of one page (\"one_page\") has no second page: leave it out");
+                         core::tr("trade_page_record.page_one_page_one_page"));
                 return;
             }
     if (w.contains("unwanted_count"))
@@ -569,8 +573,8 @@ void read_words(record_reader& r, const json& in, trade_page::assets& a) {
     a.labels = r.word_list(w.at("buttons"), "words.buttons", (r.one_page ? 1 : 2) * r.buttons());
     if (!r.one_page) {
         a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
-        a.resource_labels = r.word_list(w.at("resource_buttons"), "words.resource_buttons",
-                                        r.values_view ? 4 : 3);
+        a.resource_labels =
+            r.word_list(w.at("resource_buttons"), "words.resource_buttons", r.values_view ? 4 : 3);
     }
     if (r.values_view) {
         a.value_labels = r.word_list(w.at("value_buttons"), "words.value_buttons", 4);
@@ -614,7 +618,7 @@ trade_page_list_problems trade_page_list_lengths(const json& record, std::size_t
         if (!list)
             return;
         if (!list->is_array())
-            out.counts.push_back(name + " is not a list");
+            out.counts.push_back(core::tr("trade_page_record.not_list_2", {name}));
         else if (list->size() != items)
             out.counts.push_back(name + " has " + std::to_string(list->size()));
     };
@@ -638,11 +642,10 @@ trade_page_list_problems trade_page_list_lengths(const json& record, std::size_t
             const auto& picture = (*pictures)[k];
             if (picture.is_number_integer() && picture.is_number_unsigned() &&
                 picture.get<unsigned long long>() >= cuts->size())
-                out.indexes.push_back("items.pictures[" + std::to_string(k) + "]: is " +
-                                      std::to_string(picture.get<unsigned long long>()) +
-                                      ", and items.cuts has only " + std::to_string(cuts->size()) +
-                                      " cuts (a picture is from 0 to " +
-                                      std::to_string(cuts->size() - 1) + ")");
+                out.indexes.push_back(
+                    core::tr("trade_page_record.items_pictures_items_cuts_has",
+                             {std::to_string(k), std::to_string(picture.get<unsigned long long>()),
+                              std::to_string(cuts->size()), std::to_string(cuts->size() - 1)}));
         }
     return out;
 }
@@ -661,20 +664,20 @@ std::string trade_page_items_problem(const trade_page_layout& layout,
     for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& item = items.at(static_cast<int>(i));
         const auto table = std::ranges::find(layout.tables, item.family);
-        const std::string who = "item '" + item.id + "' (family '" + item.family + "')";
+        const std::string who = core::tr("trade_page_record.item_family", {item.id, item.family});
         if (table == layout.tables.end()) {
-            tell(who + " is on no table of the page: tables names " +
-                 (layout.tables.size() == 1
-                      ? "'" + layout.tables[0] + "'"
-                      : "'" + layout.tables[0] + "' and '" + layout.tables[1] + "'"));
+            tell(core::tr("trade_page_record.on_no_table_page_tables",
+                          {who, (layout.tables.size() == 1
+                                     ? "'" + layout.tables[0] + "'"
+                                     : core::tr("trade_page_record.and",
+                                                {layout.tables[0], layout.tables[1]}))}));
             continue;
         }
         const bool carried = item.kind == trade::item_kind::carried;
         if (table == layout.tables.begin() && carried)
-            tell(who + " is carried goods, which belong on the second table of the page");
+            tell(core::tr("trade_page_record.carried_goods_which_belong_on", {who}));
         else if (table != layout.tables.begin() && !carried)
-            tell(who +
-                 " is a part or the tank's contents, which belong on the first table of the page");
+            tell(core::tr("trade_page_record.part_tanks_contents_which_belong", {who}));
     }
     return told;
 }
@@ -685,13 +688,14 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     record_reader r(file, items);
     trade_page::assets out;
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("trade_page_record.not_json",
+                                                        {file, core::json_fault_note(text)}));
     // (Whether the page is one page, and whether it has the values view, decide which other keys
     // it needs.)
     if (in.is_object() && in.contains("one_page")) {
         const auto& flag = in.at("one_page");
         if (!flag.is_boolean())
-            r.refuse("one_page", "must be true or false");
+            r.refuse("one_page", core::tr("trade_page_record.must_true_false"));
         else
             r.one_page = flag.get<bool>();
     }
@@ -700,11 +704,9 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
     if (in.is_object() && in.contains("values_view")) {
         const auto& flag = in.at("values_view");
         if (!flag.is_boolean())
-            r.refuse("values_view", "must be true or false");
+            r.refuse("values_view", core::tr("trade_page_record.must_true_false"));
         else if (r.one_page && flag.get<bool>())
-            r.refuse("values_view",
-                     "a page of one page (\"one_page\") has no values view, which shows the parts "
-                     "and the goods apart: leave it out, or false");
+            r.refuse("values_view", core::tr("trade_page_record.page_one_page_one_page_has"));
         else if (!r.one_page)
             r.values_view = flag.get<bool>();
     }
@@ -715,18 +717,16 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
                         "value_bar", "words", "one_page"},
                        {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
                         "extra_buttons", "heading_align", "table_tile", "resources", "values"})
-        : r.values_view
-            ? r.object(in, "",
-                       {"space", "pictures", "fonts", "colours", "pieces", "items", "page",
-                        "value_bar", "resources", "values", "words"},
-                       {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
-                        "extra_buttons", "one_page"})
-            : r.object(
-                  in, "",
-                  {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
-                   "resources", "words"},
-                  {"shape", "values_view", "tables", "unwanted", "take_back", "scroll_arrows",
-                   "extra_buttons", "one_page"});
+        : r.values_view ? r.object(in, "",
+                                   {"space", "pictures", "fonts", "colours", "pieces", "items",
+                                    "page", "value_bar", "resources", "values", "words"},
+                                   {"shape", "values_view", "tables", "unwanted", "take_back",
+                                    "scroll_arrows", "extra_buttons", "one_page"})
+                        : r.object(in, "",
+                                   {"space", "pictures", "fonts", "colours", "pieces", "items",
+                                    "page", "value_bar", "resources", "words"},
+                                   {"shape", "values_view", "tables", "unwanted", "take_back",
+                                    "scroll_arrows", "extra_buttons", "one_page"});
     if (!good || r.failed())
         return std::unexpected(r.fault());
     // (The lists that need one entry for each item are judged together, before any is read.)
@@ -742,28 +742,26 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
         if (lists.counts.empty())
             said = file + ": " + join(lists.indexes, "; ");
         else
-            said = file + ": the game has " + std::to_string(items) +
-                   " items (rules/items.json), and these lists need one entry for each, but " +
-                   join(lists.counts, ", ") +
-                   (lists.indexes.empty() ? "" : "; " + join(lists.indexes, "; "));
+            said = core::tr("trade_page_record.game_has_items_rules_items",
+                            {file, std::to_string(items), join(lists.counts, ", "),
+                             (lists.indexes.empty() ? "" : "; " + join(lists.indexes, "; "))});
         return core::fail(core::errc::invalid, said);
     }
     auto& l = out.layout;
     l.values_view = r.values_view;
     if (r.one_page) {
-        // (A page of one page is read without the second page's keys: they are refused, not ignored.)
+        // (A page of one page is read without the second page's keys: they are refused, not
+        // ignored.)
         for (const char* key : {"tables", "resources", "values"})
             if (in.contains(key))
-                r.refuse(key, "a page of one page (\"one_page\") has no second page, so its lists "
-                              "hold every family of the game's list and there is nothing to say "
-                              "here: leave it out");
+                r.refuse(key, core::tr("trade_page_record.page_one_page_one_page_has_no"));
         trade_page_layout::one_page_look look;
         if (in.contains("heading_align")) {
             const auto align = r.words(in.at("heading_align"), "heading_align");
             if (align == "centre")
                 look.centred = true;
             else if (align != "left")
-                r.refuse("heading_align", "must be \"left\" or \"centre\"");
+                r.refuse("heading_align", core::tr("trade_page_record.must_left_centre"));
         }
         if (in.contains("table_tile"))
             look.table_tile = r.number(in.at("table_tile"), "table_tile", 16, 512);
@@ -777,17 +775,18 @@ read_trade_page_record(std::string_view text, const std::string& file, std::size
             for (std::size_t k = 0; k < i; ++k)
                 if (l.tables[k] == l.tables[i])
                     r.refuse("tables[" + std::to_string(i) + "]",
-                             "names the family of the table before it");
+                             core::tr("trade_page_record.names_family_table_before"));
     }
     if (in.contains("take_back")) {
         const auto& flag = in.at("take_back");
         if (!flag.is_boolean())
-            r.refuse("take_back", "must be true or false");
+            r.refuse("take_back", core::tr("trade_page_record.must_true_false"));
         else
             l.table_takes_back = flag.get<bool>();
     }
     if (in.contains("extra_buttons"))
-        l.extra_buttons = r.extra_buttons(in.at("extra_buttons"), "extra_buttons", true, most_extra_buttons);
+        l.extra_buttons =
+            r.extra_buttons(in.at("extra_buttons"), "extra_buttons", true, most_extra_buttons);
     if (in.contains("scroll_arrows")) {
         const auto& s = in.at("scroll_arrows");
         if (r.object(s, "scroll_arrows", {"arrow", "dim"}, {"fill", "outline"})) {
@@ -830,11 +829,13 @@ core::result<std::vector<trade_extra_button>> read_trade_buttons_record(std::str
                                                                         const std::string& file) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("trade_page_record.not_json",
+                                                        {file, core::json_fault_note(text)}));
     record_reader r(file, trade::item_table::original()->size());
     if (!r.object(in, "", {"extra_buttons"}))
         return std::unexpected(r.fault());
-    auto out = r.extra_buttons(in.at("extra_buttons"), "extra_buttons", false, most_default_extra_buttons);
+    auto out =
+        r.extra_buttons(in.at("extra_buttons"), "extra_buttons", false, most_default_extra_buttons);
     if (r.failed())
         return std::unexpected(r.fault());
     return out;
@@ -853,9 +854,8 @@ std::string take_trade_outlines(trade_page_layout& layout, const trade::item_tab
             std::string names;
             for (const auto& [name, cut] : known)
                 names += (names.empty() ? "" : ", ") + name;
-            return "the item \"" + item.id + "\" has the outline \"" + item.outline +
-                   "\" in rules/items.json, and items.outlines has none of that name. It has: " +
-                   names;
+            return core::tr("trade_page_record.item_has_outline_rules_items",
+                            {item.id, item.outline, names});
         }
         if (layout.item_picture[i] == layout.plain_picture)
             layout.item_picture[i] = at->second;

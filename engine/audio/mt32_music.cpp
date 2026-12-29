@@ -1,6 +1,7 @@
 #include "audio/mt32_music.h"
 
 #include "audio/mt32_synth.h"
+#include "core/words.h"
 
 #include <algorithm>
 
@@ -38,18 +39,19 @@ bool assigns_channels(std::span<const std::uint8_t> m) {
 
 /// The message that puts an MT-32 back as it is switched on: the "reset" address, with its
 /// checksum.
-constexpr std::uint8_t reset_message[] = {0xF0, 0x41, 0x10, 0x16, 0x12, 0x7F, 0x00, 0x00, 0x00, 0x01, 0xF7};
+constexpr std::uint8_t reset_message[] = {0xF0, 0x41, 0x10, 0x16, 0x12, 0x7F,
+                                          0x00, 0x00, 0x00, 0x01, 0xF7};
 
 } // namespace
 
 core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
     if (file.division == 0)
-        return core::fail(core::errc::invalid, "the song has no time to it");
+        return core::fail(core::errc::invalid, core::tr("mt32_music.song_has_no_time"));
     std::size_t count = 0;
     for (const auto& t : file.tracks)
         count += t.events.size();
     if (count > most_mt32_events)
-        return core::fail(core::errc::invalid, "the song has more events than the game plays");
+        return core::fail(core::errc::invalid, core::tr("mt32_music.song_has_more_events_than"));
     std::vector<timed> events;
     events.reserve(count);
     std::uint32_t last = 0;
@@ -84,14 +86,16 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
     std::fill(std::begin(first_note), std::end(first_note), never);
     for (const auto& e : events) {
         if (!advance_to(e.time))
-            return core::fail(core::errc::invalid, "the song is longer than ten minutes");
+            return core::fail(core::errc::invalid,
+                              core::tr("mt32_music.song_longer_than_ten_minutes"));
         const auto& data = file.tracks[e.track].events[e.index].data;
         if (data.empty())
             continue;
         const auto at = units * 1000u / division;
         const auto status = data[0];
         if (status == 0xFF) {
-            if (data.size() >= 3 && data[1] == 0x51 && data[2] == 3) // (a tempo of 0 is the default)
+            if (data.size() >= 3 && data[1] == 0x51 &&
+                data[2] == 3) // (a tempo of 0 is the default)
                 tempo = tempo_of(data) ? tempo_of(data) : 500000;
             continue;
         }
@@ -100,7 +104,7 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
         if (system) {
             if (data.size() > longest_mt32_message)
                 return core::fail(core::errc::invalid,
-                                  "a system message is longer than the MT-32 takes");
+                                  core::tr("mt32_music.system_message_longer_than_mt"));
             ++out.facts_.system_messages;
             out.facts_.longest_system = std::max(out.facts_.longest_system, data.size());
             if (status == 0xF0) {
@@ -115,7 +119,8 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
             if ((status & 0xF0) == 0x90 && data.size() >= 3 && data[2] != 0) {
                 if (first_note[status & 0x0F] == never)
                     first_note[status & 0x0F] = out.items_.size();
-                out.note_channels_ = static_cast<std::uint16_t>(out.note_channels_ | (1u << (status & 0x0F)));
+                out.note_channels_ =
+                    static_cast<std::uint16_t>(out.note_channels_ | (1u << (status & 0x0F)));
                 if ((status & 0x0F) == 9)
                     out.facts_.rhythm = true;
                 else
@@ -133,8 +138,9 @@ core::result<mt32_song> mt32_song::make(const formats::midi_file& file) {
         out.bytes_.insert(out.bytes_.end(), sent.begin(), sent.end());
     }
     if (!advance_to(last))
-        return core::fail(core::errc::invalid, "the song is longer than ten minutes");
-    // What a loop's seam sends again: the setup of a channel that comes after the start of the file.
+        return core::fail(core::errc::invalid, core::tr("mt32_music.song_longer_than_ten_minutes"));
+    // What a loop's seam sends again: the setup of a channel that comes after the start of the
+    // file.
     for (std::size_t i = 0; i < out.items_.size(); ++i) {
         const auto& item = out.items_[i];
         if (item.system || item.at == 0 || item.size == 0)

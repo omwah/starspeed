@@ -1,5 +1,7 @@
 #include "dos16/audio/adlib_data.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 
 namespace starspeed::audio {
@@ -12,18 +14,18 @@ std::vector<std::uint8_t> driver_data(std::span<const std::uint8_t> file,
 std::vector<std::uint8_t> driver_image(std::span<const std::uint8_t> file,
                                        std::uint16_t data_paragraph, std::string& error) {
     if (file.size() < 0x20 || file[0] != 'M' || file[1] != 'Z') {
-        error = "the sound driver is not a program file";
+        error = core::tr("adlib_data.sound_driver_not_program_file");
         return {};
     }
     const std::size_t header = static_cast<std::size_t>(file[8] | file[9] << 8) * 16;
     if (file.size() < header + 0x30) {
-        error = "the sound driver is too short";
+        error = core::tr("adlib_data.sound_driver_too_short");
         return {};
     }
     const auto paragraph =
         static_cast<std::uint16_t>(file[header + 0x2A] | file[header + 0x2B] << 8);
     if (paragraph != data_paragraph) {
-        error = "this is not the sound driver the game expects";
+        error = core::tr("adlib_data.not_sound_driver_game_expects");
         return {};
     }
     std::vector<std::uint8_t> image(0x10000);

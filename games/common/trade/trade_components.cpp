@@ -1,5 +1,7 @@
 #include "games/common/trade/trade_components.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <functional>
 #include <memory>
@@ -41,13 +43,15 @@ std::vector<std::int32_t> counts_from_ids(const json& j, const item_table& table
         const int slot = number < 0 ? -1 : table.slot_of(number);
         if (slot < 0 || (table.category_of(number) == category::components) != fitted ||
             table.at(number).kind == item_kind::tank)
-            throw std::runtime_error("the game has no " +
-                                     std::string(fitted ? "fitted" : "carried") + " item '" + id +
-                                     "'");
+            throw std::runtime_error(
+                core::tr("trade_components.game_has_no_item",
+                         {std::string(fitted ? core::tr("trade_components.fitted")
+                                             : core::tr("trade_components.carried")),
+                          id}));
         if (!value.is_number_integer() || value.get<long long>() < 0 ||
             value.get<long long>() > 2147483647)
-            throw std::runtime_error("the count of '" + id +
-                                     "' is not a whole number from 0 to 2147483647");
+            throw std::runtime_error(
+                core::tr("trade_components.count_not_whole_number_from", {id}));
         out[static_cast<std::size_t>(slot)] = value.get<std::int32_t>();
         seen[static_cast<std::size_t>(slot)] = true;
     }
@@ -55,7 +59,8 @@ std::vector<std::int32_t> counts_from_ids(const json& j, const item_table& table
         const auto& item = table.at(fitted ? table.fitted_item(slot) : table.carried_item(slot));
         // (An item added to the list since the game was saved: none of it is held.)
         if (!seen[slot] && !item.added_later)
-            throw std::runtime_error("the saved game has no count of '" + item.id + "'");
+            throw std::runtime_error(
+                core::tr("trade_components.saved_game_has_no_count", {item.id}));
     }
     return out;
 }
@@ -95,7 +100,8 @@ void add_cargo_serializer(save::component_serializers& serializers,
                 const auto res_list = res.get<std::vector<std::int32_t>>();
                 if (comp_list.size() != table->fitted_count() ||
                     res_list.size() != table->carried_count())
-                    throw std::runtime_error("cargo arrays have the wrong length");
+                    throw std::runtime_error(
+                        core::tr("trade_components.cargo_arrays_have_wrong_length"));
                 std::copy(comp_list.begin(), comp_list.end(), c.goods.components.begin());
                 std::copy(res_list.begin(), res_list.end(), c.goods.resources.begin());
             }

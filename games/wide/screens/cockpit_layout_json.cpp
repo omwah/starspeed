@@ -1,6 +1,7 @@
 #include "games/wide/screens/cockpit_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <array>
@@ -60,12 +61,12 @@ public:
             std::string all;
             for (const auto key : known)
                 all += (all.empty() ? "'" : ", '") + std::string(key) + "'";
-            return fail(where, "must be an object, written between { and }, which may have " + all +
-                                   ", for example {}.");
+            return fail(where,
+                        core::tr("cockpit_layout_json.must_object_written_between_which", {all}));
         }
         for (const auto& [key, value] : in.items())
             if (std::ranges::find(known, std::string_view(key)) == known.end())
-                return fail(where, "there is nothing called '" + key + "'");
+                return fail(where, core::tr("cockpit_layout_json.there_nothing_called", {key}));
         return true;
     }
     /// A whole number from `low` to `high` at `key` into `out`, if the key is there.
@@ -75,8 +76,9 @@ public:
         if (at == in.end())
             return true;
         if (!whole(*at, low, high))
-            return fail(where, "'" + std::string(key) + "' must be a whole number from " +
-                                   std::to_string(low) + " to " + std::to_string(high));
+            return fail(where,
+                        core::tr("cockpit_layout_json.must_whole_number_from",
+                                 {std::string(key), std::to_string(low), std::to_string(high)}));
         out = at->get<int>();
         return true;
     }
@@ -96,8 +98,9 @@ public:
             return true;
         if (!at->is_array() || at->size() != 2 || !whole((*at)[0], low, high) ||
             !whole((*at)[1], low, high))
-            return fail(where, "'" + std::string(key) + "' must be two whole numbers, each from " +
-                                   std::to_string(low) + " to " + std::to_string(high));
+            return fail(where,
+                        core::tr("cockpit_layout_json.must_two_whole_numbers_each",
+                                 {std::string(key), std::to_string(low), std::to_string(high)}));
         a = (*at)[0].get<int>(), b = (*at)[1].get<int>();
         return true;
     }
@@ -167,7 +170,7 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
         return false;
     if (const auto bars = at.find("dark_bar"); bars != at.end()) {
         if (!bars->is_array() || bars->size() != m.dark_bar.size())
-            return in.fail(w, "'dark_bar' must be two pairs of palette entries, each [from, to]");
+            return in.fail(w, core::tr("cockpit_layout_json.dark_bar_must_two_pairs"));
         for (std::size_t i = 0; i < m.dark_bar.size(); ++i) {
             const json pair_of = json::object({{"p", (*bars)[i]}});
             int from = 0, to = 0;
@@ -188,7 +191,7 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
         !in.number(at, "speed_full", 0, most_units, m.speed_full, w))
         return false;
     if ((m.radar_w == 0) != (m.radar_h == 0))
-        return in.fail(w, "'radar_size' must give both sides or none (0 and 0: the drawing's own)");
+        return in.fail(w, core::tr("cockpit_layout_json.radar_size_must_give_both"));
     if (const auto shown = at.find("show"); shown != at.end()) {
         const std::string here = w + ".show";
         if (!in.keys(*shown, {"radar", "hull", "speed", "charge", "bars", "name"}, here))
@@ -199,7 +202,7 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
         for (const auto& [key, flag] : flags)
             if (const auto one = shown->find(key); one != shown->end()) {
                 if (!one->is_boolean())
-                    return in.fail(here, std::string("'") + key + "' must be true or false");
+                    return in.fail(here, core::tr("cockpit_layout_json.must_true_false", {key}));
                 *flag = one->get<bool>();
             }
     }
@@ -218,8 +221,8 @@ bool plain_picture_name(const std::string& name) {
 bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
     const std::string w = "crafts";
     if (!at.is_array() || at.size() > cockpit_layout::most_crafts)
-        return in.fail(w, "must be a list of at most " +
-                              std::to_string(cockpit_layout::most_crafts) + " craft");
+        return in.fail(w, core::tr("cockpit_layout_json.must_list_most_craft",
+                                   {std::to_string(cockpit_layout::most_crafts)}));
     for (std::size_t i = 0; i < at.size(); ++i) {
         const std::string here = w + "[" + std::to_string(i) + "]";
         const auto& one = at[i];
@@ -228,10 +231,10 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
         cockpit_layout::craft_place made;
         made.place = l.missile;
         if (!one.contains("craft") || !in.number(one, "craft", 0, 255, made.craft, here))
-            return in.fail(here, "needs 'craft', the number of the kind of craft");
+            return in.fail(here, core::tr("cockpit_layout_json.needs_craft_number_kind_craft"));
         for (const auto& before : l.crafts)
             if (before.craft == made.craft)
-                return in.fail(here, "names a kind of craft an earlier one has");
+                return in.fail(here, core::tr("cockpit_layout_json.names_kind_craft_earlier_one"));
         if (const auto m = one.find("missile"); m != one.end() && !read_missile(in, *m, made.place))
             return false;
         for (const char* key : {"panel", "frame"}) {
@@ -240,7 +243,7 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
                 continue;
             if (!name->is_string() || !plain_picture_name(name->get<std::string>()))
                 return in.fail(here,
-                               std::string("'") + key + "' must be the plain name of a picture");
+                               core::tr("cockpit_layout_json.must_plain_name_picture", {key}));
             (std::string_view(key) == "panel" ? made.panel : made.frame) = name->get<std::string>();
         }
         l.crafts.push_back(std::move(made));
@@ -269,12 +272,12 @@ bool read_lights(reader& in, const json& at, cockpit_layout::light_paint& out) {
         return false;
     if (const auto fill = at.find("fill"); fill != at.end()) {
         if (!fill->is_boolean())
-            return in.fail(w, "'fill' must be true or false");
+            return in.fail(w, core::tr("cockpit_layout_json.fill_must_true_false"));
         out.fill = fill->get<bool>();
     }
     if (const auto colours = at.find("colours"); colours != at.end()) {
         if (!colours->is_array() || colours->size() != 4)
-            return in.fail(w, "'colours' must be four palette entries");
+            return in.fail(w, core::tr("cockpit_layout_json.colours_must_four_palette_entries"));
         std::array<std::uint8_t, 4> entries{};
         for (std::size_t i = 0; i < 4; ++i) {
             int value = 0;
@@ -291,8 +294,8 @@ bool read_lights(reader& in, const json& at, cockpit_layout::light_paint& out) {
 /// Reads `bars`: the bars on the panel that show the ship's readings.
 bool read_bars(reader& in, const json& at, cockpit_layout& l) {
     if (!at.is_array() || at.size() > cockpit_bar::most)
-        return in.fail("", "'bars' must be a list of at most " + std::to_string(cockpit_bar::most) +
-                               " bars");
+        return in.fail("", core::tr("cockpit_layout_json.bars_must_list_most_bars",
+                                    {std::to_string(cockpit_bar::most)}));
     for (std::size_t i = 0; i < at.size(); ++i) {
         const std::string w = "bars[" + std::to_string(i) + "]";
         const auto& one = at[i];
@@ -303,35 +306,34 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
             return false;
         cockpit_bar bar;
         if (!one.contains("area") || !one.contains("source"))
-            return in.fail(w, "'area' and 'source' are needed");
+            return in.fail(w, core::tr("cockpit_layout_json.area_source_needed"));
         if (!in.rect(one, "area", bar.area, w))
             return false;
         const auto& name = one["source"];
         const std::string wanted = name.is_string() ? name.get<std::string>() : std::string();
         const auto found = std::ranges::find(bar_source_names, std::string_view(wanted));
         if (found == bar_source_names.end())
-            return in.fail(w, "'source' must be one of gauge, power, shield_front, shield_back, "
-                              "drive, plating, fuel, item, speed, integrity, ebb_days, "
-                              "thrusters and hull");
+            return in.fail(w, core::tr("cockpit_layout_json.source_must_one_gauge_power"));
         bar.from = static_cast<bar_source>(found - bar_source_names.begin());
         if (const auto grows = one.find("grows"); grows != one.end()) {
             if (*grows == "up")
                 bar.upright = true;
             else if (*grows != "right")
-                return in.fail(w, "'grows' must be \"up\" or \"right\"");
+                return in.fail(w, core::tr("cockpit_layout_json.grows_must_up_right"));
         }
         for (const char* key : {"colour", "back"})
             if (!one.contains(key))
-                return in.fail(w, std::string("'") + key +
-                                      "' is needed: the palette entry of the " +
-                                      (key[0] == 'c' ? "lit part" : "rest of the bar"));
+                return in.fail(
+                    w, core::tr("cockpit_layout_json.needed_palette_entry",
+                                {key, (key[0] == 'c' ? core::tr("cockpit_layout_json.lit_part")
+                                                     : core::tr("cockpit_layout_json.rest_bar"))}));
         bar.full = bar.from == bar_source::fuel ? 500 : 0;
         if (!in.number(one, "index", 0, 63, bar.index, w) ||
             !in.number(one, "full", 1, 32767, bar.full, w) ||
             !in.colour(one, "colour", bar.colour, w) || !in.colour(one, "back", bar.back, w))
             return false;
         if (bar.full < 1)
-            return in.fail(w, "'full' is needed: the reading at which the bar is full");
+            return in.fail(w, core::tr("cockpit_layout_json.full_needed_reading_which_bar"));
         if (const auto frame = one.find("frame"); frame != one.end()) {
             std::uint8_t entry = 0;
             if (!in.colour(one, "frame", entry, w))
@@ -341,22 +343,20 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
         if (bar.from == bar_source::item) {
             const auto item = one.find("item");
             if (item == one.end() || !item->is_string() || !plain_id(item->get<std::string>()))
-                return in.fail(w, "'item' must be the plain id of an item (up to " +
-                                      std::to_string(cockpit_bar::most_item) +
-                                      " letters, digits, '_' and '-')");
+                return in.fail(w, core::tr("cockpit_layout_json.item_must_plain_id_item",
+                                           {std::to_string(cockpit_bar::most_item)}));
             const auto id = item->get<std::string>();
             std::ranges::copy(id, bar.item.begin());
         } else if (one.contains("item")) {
-            return in.fail(w, "'item' is for a bar whose source is item");
+            return in.fail(w, core::tr("cockpit_layout_json.item_bar_whose_source_item"));
         }
         if (const auto over = one.find("over"); over != one.end()) {
             if (bar.from != bar_source::shield_front && bar.from != bar_source::shield_back)
-                return in.fail(w, "'over' is for a bar whose source is shield_front or "
-                                  "shield_back");
+                return in.fail(w, core::tr("cockpit_layout_json.over_bar_whose_source_shield"));
             if (!in.keys(*over, {"full", "colour"}, w + ".over"))
                 return false;
             if (!over->contains("full") || !over->contains("colour"))
-                return in.fail(w + ".over", "'full' and 'colour' are needed");
+                return in.fail(w + ".over", core::tr("cockpit_layout_json.full_colour_needed"));
             if (!in.number(*over, "full", 1, 32767, bar.over_full, w + ".over") ||
                 !in.colour(*over, "colour", bar.over_colour, w + ".over"))
                 return false;
@@ -370,8 +370,8 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
 /// Reads `windows`: the windows of the ship the view may look out of.
 bool read_windows(reader& in, const json& at, cockpit_layout& l) {
     if (!at.is_array() || at.size() > cockpit_window::most)
-        return in.fail("", "'windows' must be a list of at most " +
-                               std::to_string(cockpit_window::most) + " windows");
+        return in.fail("", core::tr("cockpit_layout_json.windows_must_list_most_windows",
+                                    {std::to_string(cockpit_window::most)}));
     for (std::size_t i = 0; i < at.size(); ++i) {
         const std::string w = "windows[" + std::to_string(i) + "]";
         const auto& one = at[i];
@@ -393,8 +393,8 @@ bool read_windows(reader& in, const json& at, cockpit_layout& l) {
 /// Reads `indicators`: the lamps of the picture that show how the ship is.
 bool read_indicators(reader& in, const json& at, cockpit_layout& l) {
     if (!at.is_array() || at.size() > cockpit_indicator::most)
-        return in.fail("", "'indicators' must be a list of at most " +
-                               std::to_string(cockpit_indicator::most) + " lamps");
+        return in.fail("", core::tr("cockpit_layout_json.indicators_must_list_most_lamps",
+                                    {std::to_string(cockpit_indicator::most)}));
     for (std::size_t i = 0; i < at.size(); ++i) {
         const std::string w = "indicators[" + std::to_string(i) + "]";
         const auto& one = at[i];
@@ -402,14 +402,14 @@ bool read_indicators(reader& in, const json& at, cockpit_layout& l) {
             return false;
         for (const char* key : {"area", "off", "on"})
             if (!one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is needed");
+                return in.fail(w, core::tr("cockpit_layout_json.needed", {key}));
         cockpit_indicator lamp;
         if (!in.rect(one, "area", lamp.area, w) || !in.colour(one, "off", lamp.off, w) ||
             !in.colour(one, "on", lamp.on, w) ||
             !in.number(one, "index", 0, static_cast<int>(cockpit_window::most) - 1, lamp.index, w))
             return false;
         if (const auto source = one.find("source"); source != one.end() && *source != "view_window")
-            return in.fail(w, "'source' must be \"view_window\"");
+            return in.fail(w, core::tr("cockpit_layout_json.source_must_view_window"));
         l.indicators[i] = lamp;
     }
     l.indicator_count = static_cast<int>(at.size());
@@ -438,7 +438,7 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
     const auto kind = one.find("kind");
     if (kind == one.end() || !kind->is_string() ||
         (*kind != "compass" && *kind != "gauge" && *kind != "plate"))
-        return in.fail(w, "'kind' must be \"compass\", \"gauge\" or \"plate\"");
+        return in.fail(w, core::tr("cockpit_layout_json.kind_must_compass_gauge_plate"));
     dial.what = *kind == "gauge"   ? cockpit_dial::kind::gauge
                 : *kind == "plate" ? cockpit_dial::kind::plate
                                    : cockpit_dial::kind::compass;
@@ -448,22 +448,21 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
         for (const char* key : {"at", "frame", "needles", "face", "face_dim", "stowed", "pip",
                                 "socket", "elevations"})
             if (one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is not for a plate");
+                return in.fail(w, core::tr("cockpit_layout_json.not_plate", {key}));
         for (const char* key : {"picture", "plate"})
             if (!one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is needed");
+                return in.fail(w, core::tr("cockpit_layout_json.needed", {key}));
     } else {
         for (const char* key : {"at", "picture", "needles", "face"})
             if (!one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is needed");
+                return in.fail(w, core::tr("cockpit_layout_json.needed", {key}));
         if (!in.pair(one, "at", 0, most_units, dial.at.x, dial.at.y, w))
             return false;
     }
     const auto picture = one["picture"];
     if (!picture.is_string() || !plain_id(picture.get<std::string>()))
-        return in.fail(w, "'picture' must be the plain name of a picture of the pack (up to " +
-                              std::to_string(cockpit_dial::most_name) +
-                              " letters, digits, '_' and '-')");
+        return in.fail(w, core::tr("cockpit_layout_json.picture_must_plain_name_picture",
+                                   {std::to_string(cockpit_dial::most_name)}));
     std::ranges::copy(picture.get<std::string>(), dial.sheet.begin());
     if (!words_only) {
         if (!in.pair(one, "frame", 1, most_frame, dial.frame_w, dial.frame_h, w))
@@ -488,20 +487,17 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
     if (gauge) {
         for (const char* key : {"face_dim", "stowed", "elevations"})
             if (one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is for a compass");
+                return in.fail(w, core::tr("cockpit_layout_json.compass", {key}));
         if (!one.contains("source") || !one.contains("full"))
-            return in.fail(w, "'source' and 'full' are needed: what it reads, and the reading at "
-                              "which the needle is at its last frame");
+            return in.fail(w, core::tr("cockpit_layout_json.source_full_needed_what_reads"));
         const auto& name = one["source"];
         const std::string wanted = name.is_string() ? name.get<std::string>() : std::string();
         const auto found = std::ranges::find(bar_source_names, std::string_view(wanted));
         if (found == bar_source_names.end())
-            return in.fail(w, "'source' must be one of gauge, power, shield_front, shield_back, "
-                              "drive, plating, fuel, item, speed, integrity, ebb_days, "
-                              "thrusters and hull");
+            return in.fail(w, core::tr("cockpit_layout_json.source_must_one_gauge_power"));
         dial.source = static_cast<bar_source>(found - bar_source_names.begin());
         if (dial.source == bar_source::item)
-            return in.fail(w, "'source' item is for a bar: a dial reads no one kind of spare");
+            return in.fail(w, core::tr("cockpit_layout_json.source_item_bar_dial_reads"));
         dial.index = 0;
         if (!in.number(one, "index", 0, 63, dial.index, w) ||
             !in.number(one, "full", 1, 32767, dial.full, w))
@@ -509,9 +505,9 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
     } else {
         for (const char* key : {"source", "index", "full"})
             if (one.contains(key))
-                return in.fail(w, std::string("'") + key + "' is for a gauge");
+                return in.fail(w, core::tr("cockpit_layout_json.gauge", {key}));
         if (!dial.face_dim || !dial.stowed || !dial.pip)
-            return in.fail(w, "'face_dim', 'stowed' and 'pip' are needed by a compass");
+            return in.fail(w, core::tr("cockpit_layout_json.face_dim_stowed_pip_needed"));
     }
     if (const auto e = one.find("elevations"); e != one.end()) {
         if (!in.keys(*e, {"count", "cut", "step"}, w + ".elevations") ||
@@ -521,13 +517,13 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
                      w + ".elevations"))
             return false;
         if (dial.elevations % 2 == 0)
-            return in.fail(w + ".elevations", "'count' must be odd: the middle one is level");
+            return in.fail(w + ".elevations",
+                           core::tr("cockpit_layout_json.count_must_odd_middle_one"));
     }
     if (const auto item = one.find("item"); item != one.end()) {
         if (!item->is_string() || !plain_id(item->get<std::string>()))
-            return in.fail(w, "'item' must be the plain id of an item (up to " +
-                                  std::to_string(cockpit_bar::most_item) +
-                                  " letters, digits, '_' and '-')");
+            return in.fail(w, core::tr("cockpit_layout_json.item_must_plain_id_item",
+                                       {std::to_string(cockpit_bar::most_item)}));
         std::ranges::copy(item->get<std::string>(), dial.item.begin());
     }
     if (const auto p = one.find("plate"); p != one.end()) {
@@ -541,15 +537,15 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
             return false;
         for (const char* key : {"at", "size"})
             if (!p->contains(key))
-                return in.fail(pw, std::string("'") + key + "' is needed");
+                return in.fail(pw, core::tr("cockpit_layout_json.needed", {key}));
         // (A plate with neither frame lays nothing: its window is painted in the cockpit's
         // picture.)
         if (p->contains("cut") != p->contains("cut_dim"))
-            return in.fail(pw, "'cut' and 'cut_dim' are given together");
+            return in.fail(pw, core::tr("cockpit_layout_json.cut_cut_dim_given_together"));
         plate.laid = p->contains("cut");
         if (const auto centred = p->find("centred"); centred != p->end()) {
             if (!centred->is_boolean())
-                return in.fail(pw, "'centred' must be true or false");
+                return in.fail(pw, core::tr("cockpit_layout_json.centred_must_true_false"));
             plate.centred = centred->get<bool>();
         }
         if (!in.pair(*p, "at", 0, most_units, plate.at.x, plate.at.y, pw) ||
@@ -562,24 +558,24 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
             return false;
         if (const auto idle = p->find("idle"); idle != p->end()) {
             if (!idle->is_string() || idle->get<std::string>().size() >= plate.idle.size())
-                return in.fail(pw, "'idle' must be words of at most " +
-                                       std::to_string(plate.idle.size() - 1) + " characters");
+                return in.fail(pw, core::tr("cockpit_layout_json.idle_must_words_most_characters",
+                                            {std::to_string(plate.idle.size() - 1)}));
             std::ranges::copy(idle->get<std::string>(), plate.idle.begin());
         }
         if (const auto format = p->find("format"); format != p->end()) {
             if (!gauge)
-                return in.fail(pw, "'format' is for the plate of a gauge");
+                return in.fail(pw, core::tr("cockpit_layout_json.format_plate_gauge"));
             if (!format->is_string() || format->get<std::string>().size() >= plate.format.size())
-                return in.fail(pw, "'format' must be words of at most " +
-                                       std::to_string(plate.format.size() - 1) + " characters");
+                return in.fail(pw, core::tr("cockpit_layout_json.format_must_words_most_characters",
+                                            {std::to_string(plate.format.size() - 1)}));
             std::ranges::copy(format->get<std::string>(), plate.format.begin());
         }
         if (p->contains("warn_at") != p->contains("warn_colour"))
-            return in.fail(pw, "'warn_at' and 'warn_colour' are given together");
+            return in.fail(pw, core::tr("cockpit_layout_json.warn_warn_colour_given_together"));
         if (p->contains("warn_at") &&
             (!gauge || !in.number(*p, "warn_at", 0, 32767, plate.warn_at, pw) ||
              !in.colour(*p, "warn_colour", plate.warn_colour, pw)))
-            return gauge ? false : in.fail(pw, "'warn_at' is for a reading's plate");
+            return gauge ? false : in.fail(pw, core::tr("cockpit_layout_json.warn_readings_plate"));
     }
     return true;
 }
@@ -587,8 +583,8 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
 /// Reads `dials`: the dials on the panel.
 bool read_dials(reader& in, const json& at, cockpit_layout& l) {
     if (!at.is_array() || at.size() > cockpit_dial::most)
-        return in.fail("", "'dials' must be a list of at most " +
-                               std::to_string(cockpit_dial::most) + " dials");
+        return in.fail("", core::tr("cockpit_layout_json.dials_must_list_most_dials",
+                                    {std::to_string(cockpit_dial::most)}));
     for (std::size_t i = 0; i < at.size(); ++i) {
         cockpit_dial dial;
         if (!read_dial(in, at[i], dial, "dials[" + std::to_string(i) + "]"))
@@ -604,28 +600,29 @@ bool read_layer_colours(reader& in, const json& at, layer_colours& out, const st
     if (const auto c = at.find("colours"); c != at.end()) {
         if (!c->is_array() || c->empty() ||
             c->size() > static_cast<std::size_t>(layer_colours::most))
-            return in.fail(where, "'colours' must be from 1 to " +
-                                      std::to_string(layer_colours::most) +
-                                      " palette entries, as an array");
+            return in.fail(where, core::tr("cockpit_layout_json.colours_must_from_1_palette",
+                                           {std::to_string(layer_colours::most)}));
         out.count = 0;
         for (const auto& entry : *c) {
             if (!entry.is_number_integer() || entry.get<long long>() < 0 ||
                 entry.get<long long>() > 255)
-                return in.fail(where, "'colours' must be palette entries from 0 to 255");
+                return in.fail(where,
+                               core::tr("cockpit_layout_json.colours_must_palette_entries_from"));
             out.entries[static_cast<std::size_t>(out.count++)] = entry.get<std::uint8_t>();
         }
     }
     if (const auto c = at.find("rgb"); c != at.end()) {
         if (out.count == 0 || !c->is_array() || c->size() != static_cast<std::size_t>(out.count))
-            return in.fail(where, "'rgb' must be one [red, green, blue] for each of 'colours'");
+            return in.fail(where, core::tr("cockpit_layout_json.rgb_must_one_red_green"));
         for (std::size_t i = 0; i < c->size(); ++i) {
             const auto& one = (*c)[i];
             if (!one.is_array() || one.size() != 3)
-                return in.fail(where, "'rgb' must be one [red, green, blue] for each of 'colours'");
+                return in.fail(where, core::tr("cockpit_layout_json.rgb_must_one_red_green"));
             for (std::size_t k = 0; k < 3; ++k) {
                 if (!one[k].is_number_integer() || one[k].get<long long>() < 0 ||
                     one[k].get<long long>() > 255)
-                    return in.fail(where, "'rgb' values must be whole numbers from 0 to 255");
+                    return in.fail(where,
+                                   core::tr("cockpit_layout_json.rgb_values_must_whole_numbers"));
                 out.rgb[i][k] = one[k].get<std::uint8_t>();
             }
         }
@@ -640,7 +637,7 @@ bool read_flag(reader& in, const json& at, const char* key, bool& out, const std
     if (found == at.end())
         return true;
     if (!found->is_boolean())
-        return in.fail(where, std::string("'") + key + "' must be true or false");
+        return in.fail(where, core::tr("cockpit_layout_json.must_true_false", {key}));
     out = found->get<bool>();
     return true;
 }
@@ -677,10 +674,9 @@ bool read_sky_and_dust(reader& in, const json& at, cockpit_layout& l) {
     // (The star tables' colours are the original games' own entries and mean nothing in a pack's
     // palette: a sky, or dust with no sky to take them from, must say which entries it draws in.)
     if (l.sky.stars > 0 && l.sky.colours.count == 0)
-        return in.fail("sky",
-                       "a sky with stars needs 'colours': the palette entries it is drawn in");
+        return in.fail("sky", core::tr("cockpit_layout_json.sky_stars_needs_colours_palette"));
     if (l.dust.count > 0 && l.dust.colours.count == 0 && l.sky.colours.count == 0)
-        return in.fail("dust", "dust needs 'colours' (or a sky with 'colours' to take them from)");
+        return in.fail("dust", core::tr("cockpit_layout_json.dust_needs_colours_sky_colours"));
     return true;
 }
 
@@ -690,7 +686,7 @@ bool read_flight_path(reader& in, const json& at, cockpit_layout::flight_path_st
                  "flight_path"))
         return false;
     if (!at.contains("colour"))
-        return in.fail("flight_path", "'colour' is needed");
+        return in.fail("flight_path", core::tr("cockpit_layout_json.colour_needed"));
     if (!in.colour(at, "colour", f.colour, "flight_path") ||
         !in.number(at, "radius", 2, 64, f.radius, "flight_path") ||
         !in.number(at, "wing", 0, 64, f.wing, "flight_path") ||
@@ -701,7 +697,8 @@ bool read_flight_path(reader& in, const json& at, cockpit_layout::flight_path_st
         return false;
     if (const auto rgb = at.find("rgb"); rgb != at.end()) {
         const auto bad = [&] {
-            return in.fail("flight_path", "'rgb' must be three whole numbers from 0 to 255");
+            return in.fail("flight_path",
+                           core::tr("cockpit_layout_json.rgb_must_three_whole_numbers"));
         };
         if (!rgb->is_array() || rgb->size() != 3)
             return bad();
@@ -725,13 +722,13 @@ bool read_throttle_tick(reader& in, const json& at,
     if (!in.keys(at, {"colour", "edge", "length", "gap"}, w))
         return false;
     if (!at.contains("colour") || !at.contains("edge"))
-        return in.fail(w, "'colour' and 'edge' are needed");
+        return in.fail(w, core::tr("cockpit_layout_json.colour_edge_needed"));
     if (!in.colour(at, "colour", tick.colour, w) || !in.colour(at, "edge", tick.edge, w) ||
         !in.number(at, "length", 4, 64, tick.length, w) ||
         !in.number(at, "gap", 0, 64, tick.gap, w))
         return false;
     if (tick.length % 2 != 0)
-        return in.fail(w, "'length' must be even");
+        return in.fail(w, core::tr("cockpit_layout_json.length_must_even"));
     tick.shown = true;
     return true;
 }
@@ -789,7 +786,7 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         else if (*shape == "square")
             l.space.shape = core::layout_space::pixel_shape::square;
         else
-            return in.fail("", "'shape' must be \"tall\" or \"square\"");
+            return in.fail("", core::tr("cockpit_layout_json.shape_must_tall_square"));
     }
     if (!in.rect(at, "window", l.window, "") ||
         !in.pair(at, "star_field", 1, most_star_field, l.star_field_w, l.star_field_h, "") ||
@@ -823,12 +820,12 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         return false;
     if (const auto fov = at.find("field_of_view_setting"); fov != at.end()) {
         if (!fov->is_boolean())
-            return in.fail("", "'field_of_view_setting' must be true or false");
+            return in.fail("", core::tr("cockpit_layout_json.field_view_setting_must_true"));
         l.field_of_view_setting = fov->get<bool>();
     }
     if (const auto square = at.find("square_models"); square != at.end()) {
         if (!square->is_boolean())
-            return in.fail("", "'square_models' must be true or false");
+            return in.fail("", core::tr("cockpit_layout_json.square_models_must_true_false"));
         l.square_models = square->get<bool>();
     }
     if (const auto mark = at.find("target_mark"); mark != at.end()) {
@@ -837,11 +834,12 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             return false;
         if (const auto turret = mark->find("turret"); turret != mark->end()) {
             if (!turret->is_boolean())
-                return in.fail("target_mark", "'turret' must be true or false");
+                return in.fail("target_mark",
+                               core::tr("cockpit_layout_json.turret_must_true_false"));
             l.target_mark.turret = turret->get<bool>();
         }
         if (!mark->contains("colour"))
-            return in.fail("target_mark", "'colour' is needed");
+            return in.fail("target_mark", core::tr("cockpit_layout_json.colour_needed"));
         if (!in.colour(*mark, "colour", l.target_mark.colour, "target_mark") ||
             !in.number(*mark, "least", 4, 200, l.target_mark.least, "target_mark") ||
             !in.number(*mark, "arrow", 4, 64, l.target_mark.arrow, "target_mark") ||
@@ -872,14 +870,14 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (const auto r = at.find("radar_ranges"); r != at.end()) {
         std::array<int, 3> ranges{};
         if (!r->is_array() || r->size() != 3)
-            return in.fail("", "'radar_ranges' must be three whole numbers, nearest first");
+            return in.fail("", core::tr("cockpit_layout_json.radar_ranges_must_three_whole"));
         for (std::size_t i = 0; i < 3; ++i) {
             const auto& value = (*r)[i];
             if (!value.is_number_integer() || value.get<long long>() < 1 ||
                 value.get<long long>() > most_radar_range)
-                return in.fail("", "'radar_ranges' must be three whole numbers from 1 to " +
-                                       std::to_string(most_radar_range) +
-                                       ", each further than the last");
+                return in.fail("",
+                               core::tr("cockpit_layout_json.radar_ranges_must_three_whole_numbers",
+                                        {std::to_string(most_radar_range)}));
             ranges[i] = value.get<int>();
         }
         l.radar_ranges = ranges;
@@ -942,10 +940,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
     if (const auto h = at.find("hoist"); h != at.end()) {
         cockpit_layout::hoist_place p;
         if (!h->is_object())
-            return in.fail("hoist", "must be an object with the hoist's place in the cockpit's "
-                                    "picture and the room it goes to, for example {\"area\": "
-                                    "{\"x\": 12, \"y\": 220, \"w\": 26, \"h\": 40}, "
-                                    "\"room\": \"hold\"}.");
+            return in.fail("hoist",
+                           core::tr("cockpit_layout_json.must_object_hoists_place_cockpits"));
         if (!in.keys(*h, {"area", "room", "entry"}, "hoist"))
             return false;
         const auto named = [&](const char* key, bool needed, std::string& out) {
@@ -961,12 +957,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                    });
         };
         if (!h->contains("area") || !named("room", true, p.room) || !named("entry", false, p.entry))
-            return in.fail("hoist", "must give its place in the cockpit's picture and the room it "
-                                    "goes to, and the entry the room is entered by if it is to be "
-                                    "another than the first, for example {\"area\": {\"x\": 12, "
-                                    "\"y\": 220, \"w\": 26, \"h\": 40}, \"room\": \"hold\", "
-                                    "\"entry\": \"down\"}. A name is 1 to 24 lower case letters, "
-                                    "digits and '_', starting with a letter");
+            return in.fail("hoist",
+                           core::tr("cockpit_layout_json.must_give_place_cockpits_picture"));
         if (!in.rect(*h, "area", p.area, "hoist"))
             return false;
         l.hoist = std::move(p);
@@ -991,7 +983,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             if (!in.keys(*t, {"colour", "edge", "overhang"}, "slider.true_speed"))
                 return false;
             if (!t->contains("colour") || !t->contains("edge"))
-                return in.fail("slider.true_speed", "'colour' and 'edge' are needed");
+                return in.fail("slider.true_speed",
+                               core::tr("cockpit_layout_json.colour_edge_needed"));
             if (!in.colour(*t, "colour", mark.colour, "slider.true_speed") ||
                 !in.colour(*t, "edge", mark.edge, "slider.true_speed") ||
                 !in.number(*t, "overhang", 0, 64, mark.overhang, "slider.true_speed"))
@@ -1043,7 +1036,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
             return false;
         if (const auto lines = p->find("lines"); lines != p->end()) {
             if (!lines->is_array() || lines->size() != 3)
-                return in.fail("plain", "'lines' must be three whole numbers");
+                return in.fail("plain",
+                               core::tr("cockpit_layout_json.lines_must_three_whole_numbers"));
             for (std::size_t i = 0; i < 3; ++i) {
                 const json one = json::object({{"n", (*lines)[i]}});
                 if (!in.number(one, "n", 0, most_units, b.lines[i],
@@ -1060,15 +1054,17 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
 std::string cockpit_layout_problem(const cockpit_layout& l) {
     const int w = l.space.width, h = l.space.height;
     const auto outside = [](const std::string& what) {
-        return what + " does not lie inside the space";
+        return core::tr("cockpit_layout_json.does_not_lie_inside_space", {what});
     };
     if (w < 16 || h < 16 || w > most_units || h > most_units)
-        return "the space must be from 16 to " + std::to_string(most_units) + " units each way";
+        return core::tr("cockpit_layout_json.space_must_from_16_units",
+                        {std::to_string(most_units)});
     if (!inside(l.window, w, h))
         return outside("'window'");
     if (l.star_field_w < 1 || l.star_field_h < 1 || l.star_field_w > most_star_field ||
         l.star_field_h > most_star_field)
-        return "'star_field' must be from 1 to " + std::to_string(most_star_field) + " each way";
+        return core::tr("cockpit_layout_json.star_field_must_from_1",
+                        {std::to_string(most_star_field)});
     if (!inside(l.radar, w, h))
         return outside("'radar'");
     if (!inside(l.display, w, h))
@@ -1088,25 +1084,27 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     // (The crosses are drawn four units to a missile, five to a row in the original games, in two
     // rows four high and six apart: their place holds that much.)
     if (l.crosses_shown && (l.crosses.w < 4 * l.missiles_per_row || l.crosses.h < 10))
-        return "'crosses' must be at least " + std::to_string(4 * l.missiles_per_row) +
-               " units wide and 10 high (two rows of " +
-               (l.missiles_per_row == 5 ? "five" : std::to_string(l.missiles_per_row)) +
-               " missiles)";
+        return core::tr("cockpit_layout_json.crosses_must_least_units_wide",
+                        {std::to_string(4 * l.missiles_per_row),
+                         (l.missiles_per_row == 5 ? core::tr("cockpit_layout_json.five")
+                                                  : std::to_string(l.missiles_per_row))});
     if (l.star_spread < 1 || l.star_spread > most_star_spread)
-        return "'star_spread' must be from 1 to " + std::to_string(most_star_spread);
+        return core::tr("cockpit_layout_json.star_spread_must_from_1",
+                        {std::to_string(most_star_spread)});
     if (l.stars < 1 || l.stars > starfield_capacity)
-        return "'stars' must be from 1 to " + std::to_string(starfield_capacity);
+        return core::tr("cockpit_layout_json.stars_must_from_1",
+                        {std::to_string(starfield_capacity)});
     if (l.dust.box < 64 || l.dust.box > 4096 || (l.dust.box & (l.dust.box - 1)) != 0)
-        return "'dust.box' must be a power of two from 64 to 4096";
+        return core::tr("cockpit_layout_json.dust_box_must_power_two");
     if (l.dust.near >= l.dust.box)
-        return "'dust.near' must be less than 'dust.box'";
+        return core::tr("cockpit_layout_json.dust_near_must_less_than");
     if (l.radar_ranges && !((*l.radar_ranges)[0] < (*l.radar_ranges)[1] &&
                             (*l.radar_ranges)[1] < (*l.radar_ranges)[2]))
-        return "'radar_ranges' must each be further than the last";
+        return core::tr("cockpit_layout_json.radar_ranges_must_each_further");
     for (std::size_t i = 0; i < l.blink.size(); ++i)
         for (std::size_t j = i + 1; j < l.blink.size(); ++j)
             if (l.blink[i] == l.blink[j])
-                return "'blink_entries' must be four different palette entries";
+                return core::tr("cockpit_layout_json.blink_entries_must_four_different");
     if (l.crosses_shown && !inside(l.crosses, w, h))
         return outside("'crosses'");
     const auto& s = l.slider;
@@ -1142,7 +1140,7 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         for (const auto* c : {&m.hull, &m.speed, &m.charge})
             if (!inside({c->cut_x, c->cut_y, m.piece_w, m.piece_h}, w, h) ||
                 !inside({c->x, 0, m.piece_w, 1}, w, h))
-                return outside("a piece of '" + label + "'");
+                return outside(core::tr("cockpit_layout_json.piece", {label}));
         return {};
     };
     if (auto bad = place_problem(l.missile, "missile"); !bad.empty())
@@ -1155,36 +1153,38 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     if (l.plain.view_w > w || l.plain.view_h > h)
         return outside("'plain.view'");
     if (l.bar_count < 0 || l.bar_count > static_cast<int>(cockpit_bar::most))
-        return "'bars' must hold at most " + std::to_string(cockpit_bar::most) + " bars";
+        return core::tr("cockpit_layout_json.bars_must_hold_most_bars",
+                        {std::to_string(cockpit_bar::most)});
     for (int i = 0; i < l.bar_count; ++i) {
         const auto& bar = l.bars[static_cast<std::size_t>(i)];
         const std::string here = "'bars' " + std::to_string(i);
         if (!inside(bar.area, w, h))
-            return here + " does not lie inside the space";
+            return core::tr("cockpit_layout_json.does_not_lie_inside_space", {here});
         if (bar.frame && (bar.area.w < 3 || bar.area.h < 3))
-            return here + " has a frame and must be at least 3 units each way";
+            return core::tr("cockpit_layout_json.has_frame_must_least_3", {here});
     }
     for (int i = 0; i < l.indicator_count; ++i) {
         const auto& lamp = l.indicators[static_cast<std::size_t>(i)];
         const std::string here = "'indicators' " + std::to_string(i);
         if (!inside(lamp.area, w, h))
-            return here + " does not lie inside the space";
+            return core::tr("cockpit_layout_json.does_not_lie_inside_space", {here});
         if (lamp.index >= l.window_count)
-            return here + " names a window the layout does not have";
+            return core::tr("cockpit_layout_json.names_window_layout_does_not", {here});
     }
     if (l.dial_count < 0 || l.dial_count > static_cast<int>(cockpit_dial::most))
-        return "'dials' must hold at most " + std::to_string(cockpit_dial::most) + " dials";
+        return core::tr("cockpit_layout_json.dials_must_hold_most_dials",
+                        {std::to_string(cockpit_dial::most)});
     for (int i = 0; i < l.dial_count; ++i) {
         const auto& d = l.dials[static_cast<std::size_t>(i)];
         const std::string here = "'dials' " + std::to_string(i);
         if (!inside({d.at.x, d.at.y, d.frame_w, d.frame_h}, w, h))
-            return here + " does not lie inside the space";
+            return core::tr("cockpit_layout_json.does_not_lie_inside_space", {here});
         if (d.plate.has && !inside({d.plate.at.x, d.plate.at.y, d.plate.w, d.plate.h}, w, h))
-            return here + "'s plate does not lie inside the space";
+            return core::tr("cockpit_layout_json.s_plate_does_not_lie", {here});
         if (d.plate.has && (d.plate.text.x >= d.plate.w || d.plate.text.y >= d.plate.h))
-            return here + "'s plate has its words outside it";
+            return core::tr("cockpit_layout_json.s_plate_has_words_outside", {here});
         if (d.needle_columns > d.needles)
-            return here + " has more columns of needles than needles";
+            return core::tr("cockpit_layout_json.has_more_columns_needles_than", {here});
     }
     return {};
 }
@@ -1193,7 +1193,9 @@ core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::str
     reader in(file);
     const auto parsed = json::parse(text, nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::bad_format, std::string(file) + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::bad_format,
+                          core::tr("cockpit_layout_json.not_json",
+                                   {std::string(file), core::json_fault_note(text)}));
     cockpit_layout layout = original_cockpit_layout();
     if (!read_all(in, parsed, layout))
         return core::fail(core::errc::invalid, in.error());

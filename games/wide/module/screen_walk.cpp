@@ -2,6 +2,7 @@
 // played to their ends.
 #include "games/wide/module/screen_walk.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
@@ -37,7 +38,7 @@ public:
     /// `label` is what the line calls the screen; `name` and `args` ask for it.
     void ask(const std::string& label, const std::string& name, const hooks::screen_args& args) {
         if (!engine_.screen_left_out_by(name).empty()) {
-            line(label, "left out (the subsystems of game.toml do not list it)");
+            line(label, core::tr("screen_walk.left_out_subsystems_game_toml"));
             return;
         }
         if (auto screen = engine_.make_named(name, args)) {
@@ -45,28 +46,23 @@ public:
             return;
         }
         if (!pack::content_makes(engine_.content_of_game(), name)) {
-            not_made(label, "withheld (starspeed-pack check names what it lacks)");
+            not_made(label, core::tr("screen_walk.withheld_starspeed_pack_check_names"));
             return;
         }
         if (name == "cockpit")
-            not_made(label,
-                     "not made: the game gave no cockpit (a game with 'fights' needs the "
-                     "species its empty cockpit is made with, `fights.cockpit` in game.json, "
-                     "the ship's rules and a table of launched craft, and what the error "
-                     "stream says may say which is missing)");
+            not_made(label, core::tr("screen_walk.not_made_game_gave_no"));
         else
-            not_made(label, "not made: the game gave no screen (what it says on the error stream "
-                            "may say why)");
+            not_made(label, core::tr("screen_walk.not_made_game_gave_no_screen"));
     }
 
     /// Asks for the page of flying, which belongs to the subsystem of the cockpit.
     void ask_flight(const std::string& label, entt::entity system) {
         if (!engine_.screen_left_out_by("cockpit").empty()) {
-            line(label, "left out (the subsystems of game.toml do not list it)");
+            line(label, core::tr("screen_walk.left_out_subsystems_game_toml"));
             return;
         }
         if (!engine_.system_page_offers_flying()) {
-            line(label, "left out (the game's system page has no Fly line)");
+            line(label, core::tr("screen_walk.left_out_games_system_page"));
             return;
         }
         hooks::screen_args args;
@@ -74,9 +70,7 @@ public:
         if (auto screen = engine_.make_named("flat_flight", args))
             judge(label, std::move(screen));
         else
-            not_made(label, "not made: the game gave no page of flying (the Fly line of a system "
-                            "page opens the cockpit there, which needs 'fights' and a cockpit "
-                            "species: `fights.cockpit` in game.json)");
+            not_made(label, core::tr("screen_walk.not_made_game_gave_no_page"));
     }
 
     /// A screen that was made: it is as made unless the probe finds its picture wrong.
@@ -85,7 +79,7 @@ public:
         if (wrong.empty())
             made(label);
         else
-            not_made(label, "not made: " + wrong);
+            not_made(label, core::tr("screen_walk.not_made", {wrong}));
     }
 
     void made(const std::string& label, const std::string& detail = {}) {
@@ -138,7 +132,7 @@ scene_playing play_scene(campaign& engine, const scene_runner& runner, const std
     auto* const scene = dynamic_cast<scene3d::screen*>(made.get());
     if (!scene) {
         done();
-        out.wrong = why.empty() ? std::string("the game gave no screen") : why;
+        out.wrong = why.empty() ? core::tr("screen_walk.game_gave_no_screen") : why;
         return out;
     }
     runner.start(std::move(made));
@@ -157,10 +151,8 @@ scene_playing play_scene(campaign& engine, const scene_runner& runner, const std
             if (const int come = d.camera_come(); come >= 0)
                 if (const auto* camera = d.camera(come); camera && !camera->view.avoid_hulls)
                     if (const auto in = d.hull_holding_eye(); !in.empty())
-                        hull = "the camera '" + camera->id + "' is inside the hull of '" + in +
-                               "' at the tick " + std::to_string(d.shown_tick()) +
-                               ", as it comes to be shown (move it out, or give it "
-                               "'avoid_hulls' true)";
+                        hull = core::tr("screen_walk.camera_inside_hull_tick_comes",
+                                        {camera->id, in, std::to_string(d.shown_tick())});
         if (tick + 1 == next_look) {
             next_look *= 2;
             ++looked;
@@ -176,17 +168,15 @@ scene_playing play_scene(campaign& engine, const scene_runner& runner, const std
     runner.stop();
     done();
     if (!failure.empty())
-        out.wrong = "its script failed: " + failure;
+        out.wrong = core::tr("screen_walk.script_failed", {failure});
     else if (!hull.empty())
         out.wrong = hull;
     else if (looked > 0 && !seen)
-        out.wrong = "its picture is all one colour at every tick looked at (1, 2, 4 and so on to " +
-                    std::to_string(last_look) + ")";
+        out.wrong =
+            core::tr("screen_walk.picture_all_one_colour_every", {std::to_string(last_look)});
     // (A playing cut short after another was seen not to end is not judged by its length.)
     else if (!left && !skippable && !met_input && most == runner.most_ticks)
-        out.wrong = "it is still playing after " + std::to_string(most) +
-                    " ticks, waits for nothing the player does, and cannot be skipped ('skip' "
-                    "\"none\")";
+        out.wrong = core::tr("screen_walk.still_playing_after_ticks_waits", {std::to_string(most)});
     out.endless = !left;
     return out;
 }
@@ -221,9 +211,10 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
             options->walk_args.empty() ? std::vector<std::string>{"{}"} : options->walk_args;
         const bool skippable = options->skip != scene3d::scene_options::skip_by::none;
         if (each_system && systems.empty()) {
-            walk.not_made(label, "not played: its set is in a system of the cluster (\"" +
-                                     std::string(trigger ? "trigger" : "here or bound") +
-                                     "\"), and the walk's cluster has none");
+            walk.not_made(label,
+                          core::tr("screen_walk.not_played_set_system_cluster",
+                                   {std::string(trigger ? core::tr("screen_walk.trigger")
+                                                        : core::tr("screen_walk.here_bound"))}));
             continue;
         }
         int playings = 0;
@@ -241,7 +232,7 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
                 if (!wrong.empty() || ceiling)
                     break;
                 auto args = given.is_object() ? given : nlohmann::json::object();
-                std::string where = "with the arguments " + args.dump();
+                std::string where = core::tr("screen_walk.arguments", {args.dump()});
                 // (`here` and `bound` are the system played at; with none, the first.)
                 engine.set_scene3d_stand_in(place             ? static_cast<int>(*place)
                                             : systems.empty() ? 0
@@ -249,8 +240,10 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
                 if (place && trigger)
                     args["system"] = *place;
                 if (place) {
-                    where += " at the system " + std::to_string(*place) + " (" +
-                             engine.system_name_of(static_cast<int>(*place)).value_or("") + ")";
+                    where +=
+                        core::tr("screen_walk.system",
+                                 {std::to_string(*place),
+                                  engine.system_name_of(static_cast<int>(*place)).value_or("")});
                 }
                 // (The default path first, then each other answer shown at each choice it meets,
                 // the defaults after it, and so on down each branch.)
@@ -299,19 +292,18 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
         }
         engine.set_scene3d_stand_in(std::nullopt);
         if (!wrong.empty()) {
-            walk.not_made(label, "not made: " + wrong);
+            walk.not_made(label, core::tr("screen_walk.not_made", {wrong}));
             continue;
         }
         std::string detail = std::to_string(playings) + (playings == 1 ? " playing" : " playings");
         if (ceiling)
-            detail += "; stopped at the walk's technical ceiling of " +
-                      std::to_string(walk_scene_playings) + " playings";
+            detail += core::tr("screen_walk.stopped_walks_technical_ceiling_playings",
+                               {std::to_string(walk_scene_playings)});
         if (endless)
-            detail += "; one is still playing after " + std::to_string(runner.most_ticks) +
-                      " ticks: it plays until the player skips it or answers otherwise (the "
-                      "playings after it were played for " +
-                      std::to_string(std::min(runner.most_ticks, walk_scene_ticks_after_endless)) +
-                      " ticks at the most)";
+            detail += core::tr(
+                "screen_walk.one_still_playing_after_ticks",
+                {std::to_string(runner.most_ticks),
+                 std::to_string(std::min(runner.most_ticks, walk_scene_ticks_after_endless))});
         walk.made(label, detail);
     }
 }
@@ -350,7 +342,7 @@ room_playing play_room(campaign& engine, const room_runner& runner, const std::s
     auto* const room = dynamic_cast<room::screen*>(made.get());
     if (!room) {
         done();
-        out.wrong = why.empty() ? std::string("the game gave no screen") : why;
+        out.wrong = why.empty() ? core::tr("screen_walk.game_gave_no_screen") : why;
         return out;
     }
     runner.start(std::move(made));
@@ -371,7 +363,7 @@ room_playing play_room(campaign& engine, const room_runner& runner, const std::s
         if (!rested) {
             rested = true;
             if (runner.one_colour()) {
-                out.wrong = "its picture is all one colour as it first waits for the player";
+                out.wrong = core::tr("screen_walk.picture_all_one_colour_first");
                 break;
             }
             for (const int index : room->room().key_order())
@@ -397,15 +389,14 @@ room_playing play_room(campaign& engine, const room_runner& runner, const std::s
     if (!out.wrong.empty())
         return out;
     if (!failure.empty())
-        out.wrong = "its script failed: " + failure;
+        out.wrong = core::tr("screen_walk.script_failed", {failure});
     else if (std::ranges::find(short_of, object) != short_of.end() && !object.empty())
-        out.wrong =
-            "the player's actor ends short of the walk_to of '" + object + "' (it cannot reach it)";
+        out.wrong = core::tr("screen_walk.players_actor_ends_short_walk", {object});
     else if (!left && !finished)
-        out.wrong = std::string(rested ? "the handler of '" + object + "'"
-                                       : std::string("the room's function")) +
-                    " has not returned after " + std::to_string(most) +
-                    " ticks, waiting for nothing the player does";
+        out.wrong = core::tr("screen_walk.has_not_returned_after_ticks",
+                             {std::string(rested ? core::tr("screen_walk.handler", {object})
+                                                 : core::tr("screen_walk.rooms_function")),
+                              std::to_string(most)});
     return out;
 }
 
@@ -443,7 +434,7 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
         std::string wrong;
         for (const auto& entry : entries) {
             const std::string from =
-                entry.empty() ? std::string() : "from the entry '" + entry + "'";
+                entry.empty() ? std::string() : core::tr("screen_walk.from_entry", {entry});
             int here = 0;
             bool entry_ceiling = false;
             const auto room_left = [&] {
@@ -464,8 +455,10 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                 std::string said;
                 for (const auto& met : played.choices)
                     said += (said.empty() ? "" : ",") + std::to_string(met.taken);
-                return (from.empty() ? std::string() : from + ", ") + "acting on '" + object + "'" +
-                       (said.empty() ? "" : ", answered " + said) + ": " + played.wrong;
+                return core::tr("screen_walk.acting_on",
+                                {(from.empty() ? std::string() : from + ", "), object,
+                                 (said.empty() ? "" : core::tr("screen_walk.answered", {said})),
+                                 played.wrong});
             };
             // (The other answers of the choices a playing met past those it was given: a branch for
             // each, kept only while it can be played under the ceilings.)
@@ -536,22 +529,22 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                 }
             }
             if (entry_ceiling)
-                cut_short.push_back(entry.empty() ? std::string("as its set file puts its actors")
-                                                  : "from the entry '" + entry + "'");
+                cut_short.push_back(entry.empty() ? core::tr("screen_walk.set_file_puts_actors")
+                                                  : core::tr("screen_walk.from_entry", {entry}));
             if (!wrong.empty() || room_ceiling)
                 break;
         }
         if (!wrong.empty()) {
-            walk.not_made(label, "not made: " + wrong);
+            walk.not_made(label, core::tr("screen_walk.not_made", {wrong}));
             continue;
         }
         std::string detail = std::to_string(clicks) + (clicks == 1 ? " click" : " clicks");
         for (const auto& cut : cut_short)
-            detail += "; " + cut + ", stopped at the walk's technical ceiling of " +
-                      std::to_string(walk_room_playings) + " playings";
+            detail += core::tr("screen_walk.stopped_walks_technical_ceiling_playings_2",
+                               {cut, std::to_string(walk_room_playings)});
         if (room_ceiling)
-            detail += "; stopped at the walk's technical ceiling of " +
-                      std::to_string(walk_room_total_playings) + " playings of a room";
+            detail += core::tr("screen_walk.stopped_walks_technical_ceiling_playings_room",
+                               {std::to_string(walk_room_total_playings)});
         walk.made(label, detail);
     }
 }
@@ -573,14 +566,15 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
     // (Where the pack says a new game starts, each place as the game opens it.)
     const auto& start = engine.data().new_game.places;
     for (std::size_t i = 0; i < start.size(); ++i) {
-        const std::string label = "new game (" + std::string(hooks::key_of(start[i].what)) + " " +
-                                  start[i].name +
-                                  (start[i].entry.empty() ? "" : ", entry " + start[i].entry) + ")";
+        const std::string label = core::tr(
+            "screen_walk.new_game",
+            {std::string(hooks::key_of(start[i].what)), start[i].name,
+             (start[i].entry.empty() ? "" : core::tr("screen_walk.entry", {start[i].entry}))});
         std::string why;
         auto place = engine.make_new_game_place(i, why);
         using kind = hooks::new_game_place::kind;
         if (!place)
-            walk.not_made(label, "not made: " + why);
+            walk.not_made(label, core::tr("screen_walk.not_made", {why}));
         else if (start[i].what == kind::sequence || start[i].what == kind::scene3d)
             walk.made(label); // (its first picture may be dark; a scene is played below)
         else
@@ -595,7 +589,8 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
     for (const auto& [index, system] : systems) {
         hooks::screen_args args;
         args.system = system;
-        walk.ask("system_view (" + engine.world().get<star_system_info>(system).name + ")",
+        walk.ask(core::tr("screen_walk.system_view",
+                          {engine.world().get<star_system_info>(system).name}),
                  "system_view", args);
     }
     // (A species' number is its price row's place plus 2; a conversation's is under 100.)
@@ -627,11 +622,11 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
     walk.ask("engine_room", "engine_room", {});
     if (engine.has_subsystem("ending")) {
         if (const auto why = engine.ending_problem(); !why.empty())
-            walk.not_made("ending", "not made: " + why);
+            walk.not_made("ending", core::tr("screen_walk.not_made", {why}));
         else if (auto ending = engine.make_named("ending", {}))
             walk.judge("ending", std::move(ending));
         else
-            walk.not_made("ending", "not made: the game's pages gave no ending");
+            walk.not_made("ending", core::tr("screen_walk.not_made_games_pages_gave"));
     }
     // (Each page of a mod's that a key or a menu's line opens.)
     for (auto& page : engine.mod_pages()) {

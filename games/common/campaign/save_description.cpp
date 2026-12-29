@@ -1,5 +1,7 @@
 #include "games/common/campaign/save_description.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -49,23 +51,27 @@ void diff(const std::string& path, const json& saved, const json& game,
             const auto here = path.empty() ? key : path + "." + key;
             if (!saved.contains(key)) {
                 if (out.size() < most_difference_lines)
-                    out.push_back(
-                        (path.empty() ? "the game has '" : shown(path) + ": the game has '") +
-                        shown(key) + "', the saved game does not");
+                    out.push_back(core::tr(
+                        "save_description.saved_game_does_not",
+                        {(path.empty() ? core::tr("save_description.game_has")
+                                       : core::tr("save_description.game_has_2", {shown(path)})),
+                         shown(key)}));
             } else {
                 diff(here, saved.at(key), value, out);
             }
         }
         for (const auto& [key, value] : saved.items())
             if (!game.contains(key) && out.size() < most_difference_lines)
-                out.push_back((path.empty() ? "the saved game has '"
-                                            : shown(path) + ": the saved game has '") +
-                              shown(key) + "', the game does not");
+                out.push_back(core::tr(
+                    "save_description.game_does_not",
+                    {(path.empty() ? core::tr("save_description.saved_game_has")
+                                   : core::tr("save_description.saved_game_has_2", {shown(path)})),
+                     shown(key)}));
         return;
     }
     if (saved != game)
-        out.push_back(shown(path) + ": the saved game has " + shown(saved.dump()) +
-                      ", the game has " + shown(game.dump()));
+        out.push_back(core::tr("save_description.saved_game_has_game_has",
+                               {shown(path), shown(saved.dump()), shown(game.dump())}));
 }
 
 } // namespace
@@ -178,12 +184,11 @@ std::vector<std::string> description_differences(const json& saved, const json& 
     if (!saved_has && !game_has)
         return out;
     if (!saved_has) {
-        out.push_back("the saved game has no description of its game, and this game has one");
+        out.push_back(core::tr("save_description.saved_game_has_no_description"));
         return out;
     }
     if (!game_has) {
-        out.push_back(
-            "the saved game is of a game with a description of its own, and this game has none");
+        out.push_back(core::tr("save_description.saved_game_game_description_own"));
         return out;
     }
     diff("", saved, game, out);
@@ -209,18 +214,18 @@ core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const c
                                                       const std::vector<std::uint8_t>* own) {
     if (!saved.contains(side) || !saved.at(side).is_object())
         return core::fail(core::errc::invalid,
-                          std::string("a saved price row has no object of '") + side + "'");
+                          core::tr("save_description.saved_price_row_has_no", {side}));
     std::vector<std::uint8_t> out(items.size(), 0);
     std::vector<bool> seen(items.size(), false);
     for (const auto& [id, value] : saved.at(side).items()) {
         const int number = items.find(id);
         if (number < 0)
             return core::fail(core::errc::invalid,
-                              "the game has no item '" + id + "' (a saved price)");
+                              core::tr("save_description.game_has_no_item_saved", {id}));
         if (!value.is_number_integer() || value.get<long long>() < 0 ||
             value.get<long long>() > 255)
-            return core::fail(core::errc::invalid, "the saved price of '" + id +
-                                                       "' is not a whole number from 0 to 255");
+            return core::fail(core::errc::invalid,
+                              core::tr("save_description.saved_price_not_whole_number", {id}));
         out[static_cast<std::size_t>(number)] = static_cast<std::uint8_t>(value.get<int>());
         seen[static_cast<std::size_t>(number)] = true;
     }
@@ -230,7 +235,7 @@ core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const c
         const auto& item = items.at(static_cast<int>(i));
         if (!item.added_later)
             return core::fail(core::errc::invalid,
-                              "the saved prices have none of '" + item.id + "'");
+                              core::tr("save_description.saved_prices_have_none", {item.id}));
         out[i] = own && i < own->size() ? (*own)[i] : 0;
     }
     return out;
@@ -242,7 +247,8 @@ core::result<std::vector<std::uint8_t>> side_from_ids(const json& saved, const c
 core::result<trade::price_row> price_row_from_ids(const json& saved, const trade::item_table& items,
                                                   const trade::price_row* own) {
     if (!saved.is_object())
-        return core::fail(core::errc::invalid, "a saved price row is not an object");
+        return core::fail(core::errc::invalid,
+                          core::tr("save_description.saved_price_row_not_object"));
     auto sells = side_from_ids(saved, "sells", items, own ? &own->sells : nullptr);
     if (!sells)
         return std::unexpected(sells.error());

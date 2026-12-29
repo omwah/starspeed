@@ -1,5 +1,7 @@
 #include "vfs/vfs.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -42,7 +44,7 @@ void memory_source::add(std::string_view path, std::string_view text) {
 core::result<bytes> memory_source::read(const std::string& path) const {
     auto it = files_.find(path);
     if (it == files_.end())
-        return fail(errc::not_found, "no such file: " + path);
+        return fail(errc::not_found, core::tr("vfs.no_such_file", {path}));
     return it->second;
 }
 
@@ -57,7 +59,7 @@ core::result<std::unique_ptr<directory_source>>
 directory_source::open(const std::filesystem::path& root) {
     std::error_code ec;
     if (!std::filesystem::is_directory(root, ec)) {
-        return fail(errc::not_found, "not a directory: " + root.string());
+        return fail(errc::not_found, core::tr("vfs.not_directory", {root.string()}));
     }
     auto src = std::unique_ptr<directory_source>(new directory_source);
     for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end;
@@ -69,17 +71,17 @@ directory_source::open(const std::filesystem::path& root) {
         src->files_.emplace(normalise_path(rel), it->path());
     }
     if (ec)
-        return fail(errc::io, "cannot scan " + root.string() + ": " + ec.message());
+        return fail(errc::io, core::tr("vfs.cannot_scan", {root.string(), ec.message()}));
     return src;
 }
 
 core::result<bytes> directory_source::read(const std::string& path) const {
     auto it = files_.find(path);
     if (it == files_.end())
-        return fail(errc::not_found, "no such file: " + path);
+        return fail(errc::not_found, core::tr("vfs.no_such_file", {path}));
     std::ifstream f(it->second, std::ios::binary);
     if (!f)
-        return fail(errc::io, "cannot open " + it->second.string());
+        return fail(errc::io, core::tr("vfs.cannot_open", {it->second.string()}));
     // (In large pieces: a pack's sheets and models are of many megabytes.)
     bytes data;
     std::error_code ec;
@@ -97,7 +99,7 @@ core::result<bytes> directory_source::read(const std::string& path) const {
     }
     data.resize(had);
     if (f.bad())
-        return fail(errc::io, "cannot read " + it->second.string());
+        return fail(errc::io, core::tr("vfs.cannot_read", {it->second.string()}));
     return data;
 }
 
@@ -149,7 +151,7 @@ bool vfs::allowed(std::string_view path) const {
 
 core::error vfs::refuse(const std::string& path) const {
     refused_.push_back(path);
-    return {errc::invalid, "not on the list of files this run may read: " + path};
+    return {errc::invalid, core::tr("vfs.not_on_list_files_run", {path})};
 }
 
 core::result<bytes> vfs::read(std::string_view path) const {
@@ -168,7 +170,7 @@ core::result<bytes> vfs::read(std::string_view path) const {
     }
     if (log_)
         log_->push_back({p, {}});
-    return fail(errc::not_found, "no such file: " + p);
+    return fail(errc::not_found, core::tr("vfs.no_such_file", {p}));
 }
 
 core::result<std::vector<file_layer>> vfs::read_layers(std::string_view path) const {

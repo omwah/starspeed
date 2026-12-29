@@ -1,6 +1,7 @@
 #include "games/common/sequence/sequence.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <array>
@@ -38,7 +39,7 @@ constexpr std::array<std::pair<std::string_view, step::kind>, 10> kinds{{
 /// Reads one step; false (with the reader told why) if it is wrong.
 bool read_step(json_reader& in, const json& from, const std::string& where, step& out) {
     if (!from.is_object())
-        return in.fail(where, "a step must be an object");
+        return in.fail(where, core::tr("sequence.step_must_object"));
     int found = 0;
     for (const auto& [key, kind] : kinds)
         if (from.contains(key)) {
@@ -46,8 +47,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
             ++found;
         }
     if (found != 1)
-        return in.fail(where, "a step must have one of 'label', 'clear', 'picture', 'text', "
-                              "'sound', 'wait', 'input', 'jump', 'scene3d' or 'room'");
+        return in.fail(where, core::tr("sequence.step_must_have_one_label"));
     switch (out.what) {
     case step::kind::label:
         return in.keys(from, {"label"}, where) &&
@@ -154,14 +154,15 @@ core::result<sequence> read_sequence(std::string_view text, const std::string& f
     json_reader in(file);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid,
+                          core::tr("sequence.not_json", {file, core::json_fault_note(text)}));
     sequence made;
     if (!in.keys(parsed, {"space", "shape", "steps"}, "") || !in.space(parsed, made.space, ""))
         return std::unexpected(in.error());
     const auto steps = parsed.find("steps");
     if (steps == parsed.end() || !steps->is_array() || steps->size() > most_steps)
-        return core::fail(core::errc::invalid, file + ": 'steps' must be a list of at most " +
-                                                   std::to_string(most_steps) + " steps");
+        return core::fail(core::errc::invalid, core::tr("sequence.steps_must_list_most_steps",
+                                                        {file, std::to_string(most_steps)}));
     std::map<std::string, std::size_t, std::less<>> labels;
     for (std::size_t i = 0; i < steps->size(); ++i) {
         const auto where = "step " + std::to_string(i + 1);
@@ -170,7 +171,7 @@ core::result<sequence> read_sequence(std::string_view text, const std::string& f
             return std::unexpected(in.error());
         if (s.what == step::kind::label && !labels.emplace(s.name, i).second)
             return core::fail(core::errc::invalid,
-                              file + ": " + where + ": there is already a label '" + s.name + "'");
+                              core::tr("sequence.there_already_label", {file, where, s.name}));
         made.steps.push_back(std::move(s));
     }
     for (std::size_t i = 0; i < made.steps.size(); ++i) {
@@ -180,15 +181,13 @@ core::result<sequence> read_sequence(std::string_view text, const std::string& f
             continue;
         const auto at = labels.find(to);
         if (at == labels.end())
-            return core::fail(core::errc::invalid, file + ": step " + std::to_string(i + 1) +
-                                                       ": there is no label '" + to + "'");
+            return core::fail(core::errc::invalid, core::tr("sequence.step_there_no_label",
+                                                            {file, std::to_string(i + 1), to}));
         s.to = at->second;
     }
     if (const auto loop = endless_drawing(made.steps))
-        return core::fail(core::errc::invalid,
-                          file + ": step " + std::to_string(*loop + 1) +
-                              ": it is in a loop that shows more each time round, with no 'clear' "
-                              "and no 'wait' or 'input' in it");
+        return core::fail(core::errc::invalid, core::tr("sequence.step_loop_shows_more_each",
+                                                        {file, std::to_string(*loop + 1)}));
     return made;
 }
 

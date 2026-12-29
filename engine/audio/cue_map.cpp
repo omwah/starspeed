@@ -2,6 +2,7 @@
 
 #include "audio/midi_render.h"
 #include "audio/mixer.h"
+#include "core/words.h"
 #include "formats/modern/audio_read.h"
 #include "formats/modern/midi_read.h"
 
@@ -26,10 +27,10 @@ using nlohmann::json;
 void only(const json& entry, const std::string& what,
           std::initializer_list<std::string_view> fields) {
     if (!entry.is_object())
-        throw std::runtime_error(what + " must be an object");
+        throw std::runtime_error(core::tr("cue_map.must_object", {what}));
     for (const auto& [key, value] : entry.items())
         if (std::find(fields.begin(), fields.end(), key) == fields.end())
-            throw std::runtime_error(what + ": the field \"" + key + "\" is not read");
+            throw std::runtime_error(core::tr("cue_map.field_not_read", {what, key}));
 }
 
 /// `<class>.<area>.<what>`, or `<class>.<what>`: at least two parts of lower-case letters, digits
@@ -50,9 +51,7 @@ cue_class class_of(const std::string& name) {
         return cue_class::control;
     if (first == "ambience")
         return cue_class::ambience;
-    throw std::runtime_error("\"" + name +
-                             "\" is no cue's name: it must be music, effect, control or ambience, "
-                             "a dot, and lower-case words");
+    throw std::runtime_error(core::tr("cue_map.no_cues_name_must_music", {name}));
 }
 
 /// The file's extension, in lower case, with its dot.
@@ -69,12 +68,12 @@ std::string extension_of(const std::string& file) {
 /// A path among the game's files: relative, not climbing out.
 std::string path_of(const json& value, const std::string& what) {
     if (!value.is_string() || value.get<std::string>().empty())
-        throw std::runtime_error(what + " must be a path among the game's files");
+        throw std::runtime_error(core::tr("cue_map.must_path_among_games_files", {what}));
     const auto path = value.get<std::string>();
     if (path.front() == '/' || path.front() == '\\' || path.find(':') != std::string::npos ||
         path == ".." || path.starts_with("../") || path.find("/../") != std::string::npos ||
         path.ends_with("/.."))
-        throw std::runtime_error(what + ": \"" + path + "\" must be a path among the game's files");
+        throw std::runtime_error(core::tr("cue_map.must_path_among_games_files_2", {what, path}));
     return path;
 }
 
@@ -82,14 +81,15 @@ std::string path_of(const json& value, const std::string& what) {
 std::uint32_t whole(const json& value, const std::string& what, std::uint32_t most) {
     if (!value.is_number_integer() || value.get<long long>() < 0 ||
         value.get<long long>() > static_cast<long long>(most))
-        throw std::runtime_error(what + " must be a number from 0 to " + std::to_string(most));
+        throw std::runtime_error(
+            core::tr("cue_map.must_number_from_0", {what, std::to_string(most)}));
     return static_cast<std::uint32_t>(value.get<long long>());
 }
 
 /// true or false.
 bool flag(const json& value, const std::string& what) {
     if (!value.is_boolean())
-        throw std::runtime_error(what + " must be true or false");
+        throw std::runtime_error(core::tr("cue_map.must_true_false", {what}));
     return value.get<bool>();
 }
 
@@ -97,14 +97,13 @@ bool flag(const json& value, const std::string& what) {
 cue_source read_source(const std::string& name, const json& source,
                        std::vector<std::string>* warnings) {
     if (!source.is_object())
-        throw std::runtime_error(name + ": a source must be an object");
+        throw std::runtime_error(core::tr("cue_map.source_must_object", {name}));
     const int kinds = static_cast<int>(source.contains("driver")) +
                       static_cast<int>(source.contains("recording")) +
                       static_cast<int>(source.contains("midi")) +
                       static_cast<int>(source.contains("mt32"));
     if (kinds != 1)
-        throw std::runtime_error(
-            name + ": a source must give one of \"driver\", \"recording\", \"midi\" or \"mt32\"");
+        throw std::runtime_error(core::tr("cue_map.source_must_give_one_driver", {name}));
     const auto ticks = [&](std::optional<std::uint32_t>& into) {
         if (source.contains("length_ticks"))
             into = whole(source.at("length_ticks"), name + ": \"length_ticks\"", 70u * 60u * 60u);
@@ -114,11 +113,10 @@ cue_source read_source(const std::string& name, const json& source,
         driver_source d;
         const auto& device = source.at("driver");
         if (device != "any" && device != "adlib" && device != "mt32")
-            throw std::runtime_error(
-                name + ": the source's \"driver\" must be \"any\", \"adlib\" or \"mt32\"");
+            throw std::runtime_error(core::tr("cue_map.sources_driver_must_any_adlib", {name}));
         d.device = device.get<std::string>();
         if (!source.contains("effect"))
-            throw std::runtime_error(name + ": the source needs an \"effect\"");
+            throw std::runtime_error(core::tr("cue_map.source_needs_effect", {name}));
         d.effect = static_cast<int>(whole(source.at("effect"), name + ": \"effect\"", 255));
         if (source.contains("argument"))
             d.argument =
@@ -132,8 +130,7 @@ cue_source read_source(const std::string& name, const json& source,
         const auto kind = extension_of(r.file);
         if (kind != ".wav" && kind != ".ogg" && kind != ".flac" && kind != ".mp3")
             throw std::runtime_error(
-                name + ": \"" + r.file +
-                "\" is not a recording the game reads (WAV, OGG, FLAC or MP3)");
+                core::tr("cue_map.not_recording_game_reads_wav", {name, r.file}));
         if (source.contains("loop"))
             r.loop = flag(source.at("loop"), name + ": \"loop\"");
         if (source.contains("loop_start_ms"))
@@ -141,9 +138,7 @@ cue_source read_source(const std::string& name, const json& source,
                 whole(source.at("loop_start_ms"), name + ": \"loop_start_ms\"", 10u * 60u * 1000u);
         ticks(r.length_ticks);
         if (r.loop && kind == ".mp3" && warnings)
-            warnings->push_back(
-                name + ": \"" + r.file +
-                "\" loops, and an MP3 cannot loop without a gap; OGG, FLAC or WAV can");
+            warnings->push_back(core::tr("cue_map.loops_mp3_cannot_loop_without", {name, r.file}));
         return r;
     }
     if (source.contains("mt32")) {
@@ -151,7 +146,7 @@ cue_source read_source(const std::string& name, const json& source,
         mt32_source t;
         t.file = path_of(source.at("mt32"), name + ": \"mt32\"");
         if (const auto kind = extension_of(t.file); kind != ".mid" && kind != ".midi")
-            throw std::runtime_error(name + ": \"" + t.file + "\" is not a MIDI file (.mid)");
+            throw std::runtime_error(core::tr("cue_map.not_midi_file_mid", {name, t.file}));
         if (source.contains("loop"))
             t.loop = flag(source.at("loop"), name + ": \"loop\"");
         ticks(t.length_ticks);
@@ -161,7 +156,7 @@ cue_source read_source(const std::string& name, const json& source,
     midi_source m;
     m.file = path_of(source.at("midi"), name + ": \"midi\"");
     if (const auto kind = extension_of(m.file); kind != ".mid" && kind != ".midi")
-        throw std::runtime_error(name + ": \"" + m.file + "\" is not a MIDI file (.mid)");
+        throw std::runtime_error(core::tr("cue_map.not_midi_file_mid", {name, m.file}));
     if (source.contains("loop"))
         m.loop = flag(source.at("loop"), name + ": \"loop\"");
     ticks(m.length_ticks);
@@ -200,11 +195,11 @@ entry_read read_cue(const std::string& name, const json& entry, bool layer,
         else if (given == "ambience")
             c.kind = cue_class::ambience;
         else
-            throw std::runtime_error(name + ": there is no such class");
+            throw std::runtime_error(core::tr("cue_map.there_no_such_class", {name}));
     }
     if (!entry.contains("sources") || !entry.at("sources").is_array() ||
         entry.at("sources").empty())
-        throw std::runtime_error(name + " needs \"sources\", a list of at least one source");
+        throw std::runtime_error(core::tr("cue_map.needs_sources_list_least_one", {name}));
     for (const auto& source : entry.at("sources"))
         c.sources.push_back(read_source(name, source, warnings));
     if (entry.contains("priority"))
@@ -212,7 +207,7 @@ entry_read read_cue(const std::string& name, const json& entry, bool layer,
     if (entry.contains("volume")) {
         const auto& v = entry.at("volume");
         if (!v.is_number() || v.get<double>() < 0 || v.get<double>() > 1)
-            throw std::runtime_error(name + ": \"volume\" must be a number from 0 to 1");
+            throw std::runtime_error(core::tr("cue_map.volume_must_number_from_0", {name}));
         c.volume = v.get<double>();
     }
     if (entry.contains("when_recorded")) {
@@ -224,8 +219,7 @@ entry_read read_cue(const std::string& name, const json& entry, bool layer,
         else if (w == "fade_out")
             c.when_recorded = cue::follow::fade_out;
         else
-            throw std::runtime_error(
-                name + ": \"when_recorded\" must be \"none\", \"stop_music\" or \"fade_out\"");
+            throw std::runtime_error(core::tr("cue_map.when_recorded_must_none_stop", {name}));
     }
     if (entry.contains("closing"))
         c.closing = flag(entry.at("closing"), name + ": \"closing\"");
@@ -242,15 +236,12 @@ void settle(cue& c) {
     if (c.kind == cue_class::effect)
         for (const auto& source : c.sources)
             if (std::holds_alternative<mt32_source>(source))
-                throw std::runtime_error(
-                    c.name + ": a source of \"mt32\" plays a tune, and this cue is an effect");
+                throw std::runtime_error(core::tr("cue_map.source_mt32_plays_tune_cue", {c.name}));
     if (c.kind == cue_class::ambience)
         for (const auto& source : c.sources)
             if (const auto* r = std::get_if<recording_source>(&source); !r || !r->loop)
                 throw std::runtime_error(
-                    c.name + ": this is a background sound, so each of its sources must be a "
-                             "recording that loops, for example {\"recording\": "
-                             "\"audio/hall.flac\", \"loop\": true}.");
+                    core::tr("cue_map.background_sound_each_sources_must", {c.name}));
     for (const auto& source : c.sources)
         if (const auto* d = std::get_if<driver_source>(&source)) {
             c.effect = d->effect, c.argument = d->argument;
@@ -268,8 +259,7 @@ void settle(cue& c) {
                 source);
             if (!counted)
                 throw std::runtime_error(
-                    c.name + ": the game waits for this tune, so each recording and MIDI "
-                             "source needs \"length_ticks\"");
+                    core::tr("cue_map.game_waits_tune_each_recording", {c.name}));
         }
 }
 
@@ -291,21 +281,12 @@ void read_places(const json& parsed, std::map<std::string, std::string, std::les
         return;
     const auto& places = parsed.at("places");
     if (!places.is_object())
-        throw std::runtime_error("\"places\" must be an object that gives screens their "
-                                 "background sounds, for example {\"cockpit\": "
-                                 "\"ambience.cabin\"}.");
+        throw std::runtime_error(core::tr("cue_map.places_must_object_gives_screens"));
     for (const auto& [screen, value] : places.items()) {
         if (!is_screen_name(screen))
-            throw std::runtime_error("\"places\": \"" + screen +
-                                     "\" is not a screen's name. A screen's name is lower-case "
-                                     "words with dots between them, for example \"cockpit\" or "
-                                     "\"room.hall\", and may end in \".*\", for example "
-                                     "\"scene3d.*\".");
-        if (!value.is_null() &&
-            (!value.is_string() || value.get_ref<const std::string&>().empty()))
-            throw std::runtime_error("\"places\": \"" + screen +
-                                     "\" must be the name of an ambience cue, for example "
-                                     "\"ambience.cabin\", or null for a screen that is quiet.");
+            throw std::runtime_error(core::tr("cue_map.places_not_screens_name_screens", {screen}));
+        if (!value.is_null() && (!value.is_string() || value.get_ref<const std::string&>().empty()))
+            throw std::runtime_error(core::tr("cue_map.places_must_name_ambience_cue", {screen}));
         into.insert_or_assign(screen, value.is_null() ? std::string() : value.get<std::string>());
     }
 }
@@ -318,10 +299,8 @@ void check_places(const std::map<std::string, std::string, std::less<>>& places,
             continue;
         const auto at = cues.find(name);
         if (at == cues.end() || at->second.kind != cue_class::ambience)
-            throw std::runtime_error("\"places\": \"" + screen + "\" names \"" + name +
-                                     "\", which is not an ambience cue of \"cues\". Give a cue "
-                                     "whose name begins with \"ambience.\", or null for a screen "
-                                     "that is quiet.");
+            throw std::runtime_error(
+                core::tr("cue_map.places_names_which_not_ambience", {screen, name}));
     }
 }
 
@@ -349,10 +328,10 @@ core::result<cue_map> cue_map::parse(std::string_view json_text,
                                      std::vector<std::string>* warnings) {
     try {
         const json parsed = json::parse(json_text);
-        only(parsed, "the file", {"cues", "numbers", "soundfont", "places"});
+        only(parsed, core::tr("cue_map.file"), {"cues", "numbers", "soundfont", "places"});
         cue_map out;
         if (!parsed.contains("cues") || !parsed.at("cues").is_object())
-            throw std::runtime_error("the file needs \"cues\", an object");
+            throw std::runtime_error(core::tr("cue_map.file_needs_cues_object"));
         for (const auto& [name, entry] : parsed.at("cues").items()) {
             auto read = read_cue(name, entry, false, warnings);
             settle(read.c);
@@ -364,14 +343,14 @@ core::result<cue_map> cue_map::parse(std::string_view json_text,
             out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
         if (parsed.contains("numbers")) {
             if (!parsed.at("numbers").is_object())
-                throw std::runtime_error("\"numbers\" must be an object");
+                throw std::runtime_error(core::tr("cue_map.numbers_must_object"));
             for (const auto& [key, value] : parsed.at("numbers").items()) {
                 int n = -1;
                 const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), n);
                 if (error != std::errc{} || end != key.data() + key.size() || n < 0 || n > 255)
-                    throw std::runtime_error("\"" + key + "\" is no effect number");
+                    throw std::runtime_error(core::tr("cue_map.no_effect_number", {key}));
                 if (!value.is_string() || !out.find(value.get<std::string>()))
-                    throw std::runtime_error("number " + key + " names no cue");
+                    throw std::runtime_error(core::tr("cue_map.number_names_no_cue", {key}));
                 out.numbers_[n] = value.get<std::string>();
             }
         }
@@ -387,9 +366,9 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
         owner.empty() ? std::string("cues.json") : std::string(owner) + ": cues.json";
     try {
         const json parsed = json::parse(json_text);
-        only(parsed, "the file", {"cues", "numbers", "soundfont", "places"});
+        only(parsed, core::tr("cue_map.file"), {"cues", "numbers", "soundfont", "places"});
         if (!parsed.contains("cues") || !parsed.at("cues").is_object())
-            throw std::runtime_error("the file needs \"cues\", an object");
+            throw std::runtime_error(core::tr("cue_map.file_needs_cues_object"));
         cue_map out = *this;
         std::vector<std::string> told;
         for (const auto& [name, entry] : parsed.at("cues").items()) {
@@ -403,10 +382,10 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
                 std::string nearest;
                 for (std::size_t i = 0; i < near.size() && i < 3; ++i)
                     nearest += (i ? ", " : "") + near[i].second;
-                told.push_back(
-                    name + ": the game has no cue of this name, so it never plays" +
-                    (nearest.empty() ? std::string() : " (the nearest: " + nearest + ")") +
-                    "; say \"new\": true to add one");
+                told.push_back(core::tr(
+                    "cue_map.game_has_no_cue_name",
+                    {name,
+                     (nearest.empty() ? std::string() : core::tr("cue_map.nearest", {nearest}))}));
                 continue;
             }
             if (lower != out.cues_.end()) {
@@ -435,14 +414,14 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
             out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
         if (parsed.contains("numbers")) {
             if (!parsed.at("numbers").is_object())
-                throw std::runtime_error("\"numbers\" must be an object");
+                throw std::runtime_error(core::tr("cue_map.numbers_must_object"));
             for (const auto& [key, value] : parsed.at("numbers").items()) {
                 int n = -1;
                 const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), n);
                 if (error != std::errc{} || end != key.data() + key.size() || n < 0 || n > 255)
-                    throw std::runtime_error("\"" + key + "\" is no effect number");
+                    throw std::runtime_error(core::tr("cue_map.no_effect_number", {key}));
                 if (!value.is_string() || !out.find(value.get<std::string>()))
-                    throw std::runtime_error("number " + key + " names no cue");
+                    throw std::runtime_error(core::tr("cue_map.number_names_no_cue", {key}));
                 out.numbers_[n] = value.get<std::string>();
             }
         }
@@ -709,8 +688,7 @@ void cue_player::set_ambience(std::string_view name) {
 
 void cue_player::send(const cue& c, voice_id* voice, double fade_in) {
     if (c.kind == cue_class::ambience) {
-        trouble(c.name + ": this is a background sound, which only \"places\" in cues.json plays, "
-                         "so a request for it by name plays nothing.");
+        trouble(core::tr("cue_map.background_sound_which_only_places", {c.name}));
         return;
     }
     if (c.kind == cue_class::music) {
@@ -769,8 +747,7 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, 
                                                   static_cast<std::uint64_t>(clip->rate) / 1000u);
         if (how.loop && how.loop_start >= clip->frames()) {
             // (Only the decoded file says how long it is, so this is told of when it first plays.)
-            trouble(c.name + ": \"loop_start_ms\" is past the end of " + r->file +
-                    ", so it loops from its start");
+            trouble(core::tr("cue_map.loop_start_ms_past_end", {c.name, r->file}));
             how.loop_start = 0;
         }
         length = r->length_ticks;
@@ -847,10 +824,10 @@ namespace {
 core::result<core::byte_vector> read_bounded(const cue_player::file_reader& read,
                                              const std::string& file, std::size_t most) {
     if (!read)
-        return core::fail(core::errc::not_found, "there are no files to read it from");
+        return core::fail(core::errc::not_found, core::tr("cue_map.there_no_files_read_from"));
     auto bytes = read(file);
     if (bytes && bytes->size() > most)
-        return core::fail(core::errc::invalid, "the file is larger than the game reads");
+        return core::fail(core::errc::invalid, core::tr("cue_map.file_larger_than_game_reads"));
     return bytes;
 }
 
@@ -891,8 +868,8 @@ cue_player::decoding cue_player::read_recording(const std::string& file) {
         if (!clip)
             return {nullptr, clip.error().message};
         if (clip->channels > 2)
-            return {nullptr, "it has " + std::to_string(clip->channels) +
-                                 " channels, and the game plays one or two"};
+            return {nullptr, core::tr("cue_map.has_channels_game_plays_one",
+                                      {std::to_string(clip->channels)})};
         auto out = std::make_shared<sample_clip>();
         out->rate = clip->rate;
         out->channels = clip->channels;
@@ -905,7 +882,7 @@ cue_player::decoding cue_player::read_music(const std::string& file) {
     if (!soundfont_) {
         soundfont_.emplace();
         if (map_.soundfont().empty())
-            trouble("MIDI files cannot play: cues.json names no \"soundfont\"");
+            trouble(core::tr("cue_map.midi_files_cannot_play_cues"));
         else if (auto bank = read_bounded(read_, map_.soundfont(), largest_soundfont); !bank)
             trouble(map_.soundfont() + ": " + bank.error().message);
         else
@@ -939,13 +916,14 @@ bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
     const auto song = mt32_music_of(source.file);
     if (!song)
         return false;
-    if (source.loop && song->length() < static_cast<std::uint64_t>(
-                           std::chrono::duration_cast<std::chrono::nanoseconds>(
-                               shortest_mt32_loop).count())) {
+    if (source.loop &&
+        song->length() <
+            static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(shortest_mt32_loop).count())) {
         // (A loop that short would start again many times in a tick.)
-        trouble(c.name + ": " + source.file + " loops but lasts only " +
-                std::to_string(song->length() / 1'000'000) + " ms, and a loop must last at least " +
-                std::to_string(shortest_mt32_loop.count()) + " ms");
+        trouble(core::tr("cue_map.loops_but_lasts_only_ms",
+                         {c.name, source.file, std::to_string(song->length() / 1'000'000),
+                          std::to_string(shortest_mt32_loop.count())}));
         return false;
     }
     stop_mt32_tune();

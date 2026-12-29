@@ -1,4 +1,5 @@
 // The names a skin's colours go by, and the skin of colours alone that is made of them.
+#include "core/words.h"
 #include "games/common/ui/control_skin.h"
 
 #include <initializer_list>
@@ -111,9 +112,7 @@ std::optional<toggle_style> toggle_style_of(std::string_view name) {
 }
 
 std::string no_such_toggle_style(std::string_view name) {
-    return "there is no style of on and off called '" + std::string(name) +
-           "'. The styles are check (a check box), switch (a small switch with On or Off beside "
-           "it) and pair (Off and On side by side), for example \"switch\".";
+    return core::tr("control_theme.there_no_style_on_off", {std::string(name)});
 }
 
 control_skin themed_skin(const control_theme& theme) {

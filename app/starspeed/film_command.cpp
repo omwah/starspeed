@@ -1,6 +1,7 @@
 // Recordings made into videos and filmed (see the header).
 #include "film_command.h"
 
+#include "core/words.h"
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "games/common/ui/screen.h"
@@ -52,8 +53,7 @@ filmable* film_top(games::session& session) {
 } // namespace
 
 std::string camera_folder_words(const fs::path& file) {
-    return utf8(file) +
-           " is a folder, not a camera file. Name the file itself, for example run.txt.camera.";
+    return core::tr("film_command.folder_not_camera_file_name", {utf8(file)});
 }
 
 core::result<camera_path> read_camera(const fs::path& file) {
@@ -62,10 +62,11 @@ core::result<camera_path> read_camera(const fs::path& file) {
         return fail(errc::invalid, camera_folder_words(file));
     const auto bytes = fs::file_size(file, error);
     if (!error && bytes > camera_path::most_bytes)
-        return fail(errc::invalid, utf8(file) + " is larger than a camera file can be (16 MB).");
+        return fail(errc::invalid,
+                    core::tr("film_command.larger_than_camera_file_can", {utf8(file)}));
     std::ifstream in(file, std::ios::binary);
     if (!in)
-        return fail(errc::io, "The camera file " + utf8(file) + " cannot be read.");
+        return fail(errc::io, core::tr("film_command.camera_file_cannot_read", {utf8(file)}));
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return camera_path::parse(text, utf8(file));
 }
@@ -83,14 +84,12 @@ std::string parted_words(const games::headless_run& run, const input::recording&
         return "tick " + std::to_string(tick) + " (" + std::to_string(seconds / 60) + ":" +
                (s < 10 ? "0" : "") + std::to_string(s) + ")";
     };
-    const std::string how = run.diverged_at()
-                                ? "at " + when(*run.diverged_at()) +
-                                      " the game is not as it was when the recording was made"
-                                : "the game ended at " + when(run.ticks()) +
-                                      ", before the recording's end at " + when(recording.end);
-    return "This recording no longer matches the game: " + how + ", " + then +
-           ". The game, its mods, its settings or its saved games have changed since; record the "
-           "run again with --record.";
+    const std::string how =
+        run.diverged_at()
+            ? core::tr("film_command.game_not_when_recording_made", {when(*run.diverged_at())})
+            : core::tr("film_command.game_ended_before_recordings_end",
+                       {when(run.ticks()), when(recording.end)});
+    return core::tr("film_command.recording_no_longer_matches_game", {how, then});
 }
 
 bool replay_story::tick() {
@@ -100,7 +99,8 @@ bool replay_story::tick() {
         return true;
     // (A game that was quit at the recording's end has been played to its end.)
     if (run_.diverged_at() || run_.ticks() < recording_.end)
-        failure_ = parted_words(run_, recording_, tick_rate_, "so no video was made");
+        failure_ =
+            parted_words(run_, recording_, tick_rate_, core::tr("film_command.no_video_made"));
     return false;
 }
 
@@ -127,7 +127,7 @@ namespace {
 /// Writes the take, keeping the one before beside it.
 int keep_take(const fs::path& file, const games::screens::camera_take& take) {
     if (!take.used()) {
-        std::printf("The free camera was not used, so no camera file was written.\n");
+        std::fputs(core::tr("film_command.free_camera_not_used_no").c_str(), stdout);
         return 0;
     }
     const auto path = take.path();
@@ -138,10 +138,8 @@ int keep_take(const fs::path& file, const games::screens::camera_take& take) {
         out << path.text();
         out.close();
         if (out.fail()) {
-            std::fprintf(stderr,
-                         "The camera file %s could not be written. Check that its folder can be "
-                         "written to and has room.\n",
-                         utf8(file).c_str());
+            std::fputs(core::tr("film_command.camera_file_could_not_written", {utf8(file)}).c_str(),
+                       stderr);
             return 1;
         }
     }
@@ -151,13 +149,15 @@ int keep_take(const fs::path& file, const games::screens::camera_take& take) {
     if (!error)
         fs::rename(part, file, error);
     if (error) {
-        std::fprintf(stderr, "The camera file %s could not be written: %s. The take is in %s.\n",
-                     utf8(file).c_str(), error.message().c_str(), utf8(part).c_str());
+        std::fputs(core::tr("film_command.camera_file_could_not_written_take",
+                            {utf8(file), error.message(), utf8(part)})
+                       .c_str(),
+                   stderr);
         return 1;
     }
     std::printf("wrote %s (%zu keys)\n", utf8(file).c_str(), path.keys.size());
     if (had)
-        std::printf("the take before is now %s\n", utf8(old).c_str());
+        std::fputs(core::tr("film_command.take_before_now", {utf8(old)}).c_str(), stdout);
     return 0;
 }
 
@@ -199,7 +199,7 @@ int film_recording(const film_stage& stage, const platform::platform_config& win
     auto last = clock::now();
     std::chrono::nanoseconds behind{0};
     const double rate = std::max(1, stage.tick_rate);
-    std::printf("filming: F2 the free camera, P pause, . one tick on, Escape done\n");
+    std::fputs(core::tr("film_command.filming_f2_free_camera_p").c_str(), stdout);
     std::fflush(stdout);
     std::vector<input::input_event> events;
     int status = 0;
@@ -243,10 +243,11 @@ int film_recording(const film_stage& stage, const platform::platform_config& win
                     }
                     if (!stage.run.play_to(stage.recording, stage.run.ticks() + 1)) {
                         if (stage.run.diverged_at() || stage.run.ticks() < stage.recording.end) {
-                            std::fprintf(stderr, "%s\n",
-                                         parted_words(stage.run, stage.recording, stage.tick_rate,
-                                                      "so no camera file was written")
-                                             .c_str());
+                            std::fprintf(
+                                stderr, "%s\n",
+                                parted_words(stage.run, stage.recording, stage.tick_rate,
+                                             core::tr("film_command.no_camera_file_written"))
+                                    .c_str());
                             failed = true;
                         }
                         done = true;
@@ -291,14 +292,16 @@ int film_recording(const film_stage& stage, const platform::platform_config& win
                 std::snprintf(text, sizeof text, "%.1f", v);
                 return std::string(text);
             };
-            std::string where = "FILMING " + two(static_cast<double>(stage.run.ticks()) / rate) +
-                                " of " + two(static_cast<double>(stage.recording.end) / rate) +
-                                " s" + (paused ? "  PAUSED" : "");
-            std::string seen = !on    ? "the game's view"
-                               : !top ? "this screen is shown as played"
-                                      : "free camera";
-            plat.set_overlay(
-                {std::move(where), std::move(seen), "F2 camera  P pause  . step", "Esc done"});
+            std::string where = core::tr("film_command.filming_s",
+                                         {two(static_cast<double>(stage.run.ticks()) / rate),
+                                          two(static_cast<double>(stage.recording.end) / rate),
+                                          (paused ? core::tr("film_command.paused") : "")});
+            std::string seen = !on    ? core::tr("film_command.games_view")
+                               : !top ? core::tr("film_command.screen_shown_played")
+                                      : core::tr("film_command.free_camera");
+            plat.set_overlay({std::move(where), std::move(seen),
+                              core::tr("film_command.f2_camera_p_pause_step"),
+                              core::tr("film_command.esc_done")});
             const auto shown = executor ? plat.present_frame(stage.session.draw_frame(part))
                                         : plat.present(stage.session.draw(part));
             if (top)

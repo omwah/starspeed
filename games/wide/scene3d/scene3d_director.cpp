@@ -1,6 +1,7 @@
 // What a 3D scene is at each tick (see the header).
 #include "games/wide/scene3d/scene3d_director.h"
 
+#include "core/words.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/scene3d/scene3d_camera.h"
 
@@ -40,22 +41,24 @@ core::result<void> director::take_set(const set_record& set) {
     // (The set's boxes over the pack's, each font they name one the game has.)
     for (const auto& [name, box] : set.boxes.boxes)
         if (const auto problem = font_problem(box); !problem.empty())
-            return core::fail(core::errc::not_found, "'boxes': \"" + name + "\": " + problem);
+            return core::fail(core::errc::not_found,
+                              core::tr("scene3d_director.boxes", {name, problem}));
     boxes_ = ui::lay_over(std::move(boxes_), set.boxes);
     if (set.system)
         if (auto placed = set_system(*set.system); !placed)
-            return core::fail(placed.error().code, "'system': " + placed.error().message);
+            return core::fail(placed.error().code,
+                              core::tr("scene3d_director.system", {placed.error().message}));
     for (const auto& b : set.bodies) {
         auto made = world_.add(b, setup_.models, tick_);
         if (!made)
             return core::fail(core::errc::invalid,
-                              "the body \"" + b.id + "\": " + made.error().message);
+                              core::tr("scene3d_director.body", {b.id, made.error().message}));
         // (A place found from another body, or from the star system's, as it is now.)
         if (b.place) {
             const auto found = where(*b.place);
             if (!found)
-                return core::fail(core::errc::invalid,
-                                  "the body \"" + b.id + "\": 'at': " + found.error().message);
+                return core::fail(core::errc::invalid, core::tr("scene3d_director.body_2",
+                                                                {b.id, found.error().message}));
             if (*found) {
                 std::optional<std::array<angle, 3>> turn = (*found)->turn;
                 if (!turn && b.turn != std::array<int, 3>{})
@@ -77,9 +80,11 @@ core::result<void> director::take_set(const set_record& set) {
 
 core::result<void> director::set_system(const system_record& system) {
     if (system_)
-        return core::fail(core::errc::invalid, "the scene is set in a star system already");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.scene_set_star_system_already"));
     if (!setup_.system)
-        return core::fail(core::errc::not_found, "the game shows no star systems in 3D scenes");
+        return core::fail(core::errc::not_found,
+                          core::tr("scene3d_director.game_shows_no_star_systems"));
     auto look = setup_.system(system);
     if (!look)
         return std::unexpected(look.error());
@@ -100,16 +105,12 @@ core::result<void> director::set_system(const system_record& system) {
         const auto scenery = look_->bodies.items.size(), sky = look_->sky.items.size();
         if (scenery > static_cast<std::size_t>(std::max(0, setup_.scenery_bodies)) ||
             sky > static_cast<std::size_t>(std::max(0, setup_.sky_bodies)))
-            unplaced_ = "the star system has " + std::to_string(scenery) +
-                        " bodies of its scenery and " + std::to_string(sky) +
-                        " of its sky, and the game's fights take " +
-                        std::to_string(setup_.scenery_bodies) + " and " +
-                        std::to_string(setup_.sky_bodies) +
-                        " ('scenery_bodies' and 'sky_bodies' of rules/fight_world.json): none of "
-                        "them is shown";
+            unplaced_ = core::tr("scene3d_director.star_system_has_bodies_scenery",
+                                 {std::to_string(scenery), std::to_string(sky),
+                                  std::to_string(setup_.scenery_bodies),
+                                  std::to_string(setup_.sky_bodies)});
         else
-            unplaced_ = "a body of the star system could not be put in the scene's world (a "
-                        "value out of the world's range): none of them is shown";
+            unplaced_ = core::tr("scene3d_director.body_star_system_could_not");
         note(unplaced_);
         if (setup_.warn)
             setup_.warn(unplaced_);
@@ -121,20 +122,14 @@ std::string director::body_problem(std::string_view id) const {
     if (world_.slot_of(id) >= 0)
         return {};
     if (!system_body_name(id))
-        return "\"" + std::string(id) + "\" is no body of the scene";
+        return core::tr("scene3d_director.no_body_scene", {std::string(id)});
     if (!system_)
-        return "\"" + std::string(id) +
-               "\" is a star system's body, and the scene is in no star "
-               "system";
+        return core::tr("scene3d_director.star_systems_body_scene_no", {std::string(id)});
     if (!unplaced_.empty())
-        return "\"" + std::string(id) + "\" is not in the scene: " + unplaced_;
+        return core::tr("scene3d_director.not_scene", {std::string(id), unplaced_});
     if (world_.sky_of(id) >= 0)
-        return "\"" + std::string(id) +
-               "\" is a body of its star system's sky, too far off for a "
-               "place or a camera to be measured from it";
-    return "the star system has no body \"" + std::string(id) +
-           "\" (where it may not, say "
-           "'optional')";
+        return core::tr("scene3d_director.body_star_systems_sky_too", {std::string(id)});
+    return core::tr("scene3d_director.star_system_has_no_body", {std::string(id)});
 }
 
 core::result<std::optional<spot>> director::where(const place_ref& place) const {
@@ -150,8 +145,8 @@ core::result<std::optional<spot>> director::where(const place_ref& place) const 
         return out;
     case place_ref::kind::arrival:
         if (!system_)
-            return core::fail(core::errc::invalid, "\"sys.arrival\" is a star system's place, and "
-                                                   "the scene is in no star system");
+            return core::fail(core::errc::invalid,
+                              core::tr("scene3d_director.sys_arrival_star_systems_place"));
         return out;
     case place_ref::kind::of: {
         const int slot = world_.slot_of(place.body);
@@ -166,7 +161,7 @@ core::result<std::optional<spot>> director::where(const place_ref& place) const 
             return missing(body_problem(place.body));
         const auto dock = world_.dock_of(slot);
         if (!dock)
-            return missing("\"" + place.body + "\" has no docking place");
+            return missing(core::tr("scene3d_director.has_no_docking_place", {place.body}));
         out.at = in_axes_of(dock->at, dock->facing, fine_place(place.at));
         if (place.turn) {
             std::array<angle, 3> turn{};
@@ -187,8 +182,9 @@ core::result<std::optional<spot>> director::where(const place_ref& place) const 
             return missing(body_problem(place.body));
         }
         if (to == vec64{})
-            return core::fail(core::errc::invalid,
-                              "\"" + place.body + "\" is at the origin: there is no way toward it");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("scene3d_director.origin_there_no_way_toward", {place.body}));
         const auto way = combat::wide::unit30(to);
         const std::int64_t far = place.distance * 256;
         out.at = {combat::wide::mul30(way.x, far), combat::wide::mul30(way.y, far),
@@ -215,23 +211,24 @@ int director::camera_of(std::string_view id) const {
 
 core::result<int> director::add_camera(camera_record camera) {
     if (camera_of(camera.id) >= 0)
-        return core::fail(core::errc::invalid, "there is a camera \"" + camera.id + "\" already");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.there_camera_already", {camera.id}));
     if (cameras_.size() >= ceilings::cameras)
-        return core::fail(core::errc::invalid, "the scene has " +
-                                                   std::to_string(ceilings::cameras) +
-                                                   " cameras already (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.scene_has_cameras_already_technical",
+                                   {std::to_string(ceilings::cameras)}));
     if (!camera.cinematic.empty()) {
         const auto* view = setup_.cinematic ? setup_.cinematic(camera.cinematic) : nullptr;
         if (!view)
             return core::fail(core::errc::not_found,
-                              "the camera \"" + camera.id + "\": 'cinematic' names \"" +
-                                  camera.cinematic +
-                                  "\", which is no view of the game's layouts/cinematic.json");
+                              core::tr("scene3d_director.camera_cinematic_names_which_no",
+                                       {camera.id, camera.cinematic}));
         camera.view = *view;
         camera.view.id = camera.id;
     }
     if (const auto problem = camera_problem(camera); !problem.empty())
-        return core::fail(core::errc::invalid, "the camera \"" + camera.id + "\": " + problem);
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.camera", {camera.id, problem}));
     // (A star system's body it names must be in the scene, unless the camera is optional.)
     bool absent = false;
     for (const auto& [key, id] : {std::pair{"of", &camera.of}, std::pair{"target", &camera.target},
@@ -239,8 +236,8 @@ core::result<int> director::add_camera(camera_record camera) {
         if (system_body_name(*id))
             if (const auto problem = body_problem(*id); !problem.empty()) {
                 if (!camera.optional)
-                    return core::fail(core::errc::not_found, "the camera \"" + camera.id + "\": '" +
-                                                                 key + "': " + problem);
+                    return core::fail(core::errc::not_found, core::tr("scene3d_director.camera_2",
+                                                                      {camera.id, key, problem}));
                 absent = true;
             }
     cameras_.push_back(std::move(camera));
@@ -267,16 +264,18 @@ int director::cockpit_of(std::string_view id) const {
 }
 
 core::result<int> director::add_cockpit(cockpit_record cockpit) {
-    const std::string named = "the cockpit \"" + cockpit.id + "\": ";
+    const std::string named = core::tr("scene3d_director.cockpit", {cockpit.id});
     if (cockpit_of(cockpit.id) >= 0)
-        return core::fail(core::errc::invalid, "there is a cockpit \"" + cockpit.id + "\" already");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.there_cockpit_already", {cockpit.id}));
     if (cockpits_.size() >= ceilings::cockpits)
-        return core::fail(core::errc::invalid, "the scene has " +
-                                                   std::to_string(ceilings::cockpits) +
-                                                   " cockpits already (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.scene_has_cockpits_already_technical",
+                                   {std::to_string(ceilings::cockpits)}));
     if (world_.slot_of(cockpit.of) < 0)
-        return core::fail(core::errc::invalid, named + "'of' names \"" + cockpit.of +
-                                                   "\", which is no body of the scene");
+        return core::fail(
+            core::errc::invalid,
+            core::tr("scene3d_director.names_which_no_body_scene", {named, cockpit.of}));
     cockpit_entry e;
     if (setup_.look_of_cockpit) {
         auto look = setup_.look_of_cockpit(cockpit);
@@ -284,7 +283,8 @@ core::result<int> director::add_cockpit(cockpit_record cockpit) {
             return core::fail(look.error().code, named + look.error().message);
         e.look = std::move(*look);
     } else if (cockpit.layout != cockpit_record::layout_kind::none) {
-        return core::fail(core::errc::not_found, named + "the game shows no cockpit layouts");
+        return core::fail(core::errc::not_found,
+                          core::tr("scene3d_director.game_shows_no_cockpit_layouts", {named}));
     }
     e.record = std::move(cockpit);
     cockpits_.push_back(std::move(e));
@@ -432,16 +432,16 @@ core::result<int> director::blast(const blast_order& order) {
     const auto* effects = setup_.effects.get();
     const bool burst = effects && effects->given && effects->burst_for(radius) != nullptr;
     std::uint16_t set_place = 0;
-    if (const auto found = setup_.models ? setup_.models("ships", "6")
-                                         : core::result<found_model>(
-                                               core::fail(core::errc::not_found, "no models"));
+    if (const auto found =
+            setup_.models ? setup_.models("ships", "6")
+                          : core::result<found_model>(core::fail(
+                                core::errc::not_found, core::tr("scene3d_director.no_models")));
         found)
         set_place = static_cast<std::uint16_t>(found->model >> 8);
     else if (!burst)
-        return core::fail(core::errc::not_found,
-                          "the game has neither the models of a blast (ships:6 to ships:12) nor a "
-                          "burst for a body of radius " +
-                              std::to_string(radius) + " (rules/fight_effects.json)");
+        return core::fail(
+            core::errc::not_found,
+            core::tr("scene3d_director.game_has_neither_models_blast", {std::to_string(radius)}));
     vec64 at = order.at, per_tick;
     if (body >= 0) {
         at = world_.at(body);
@@ -467,8 +467,9 @@ core::result<int> director::blast(const blast_order& order) {
         glows_.erase(body);
         note("blast " + id + (burst ? " (a burst)" : ""));
     } else {
-        note("blast at " + std::to_string(at.x >> 8) + " " + std::to_string(at.y >> 8) + " " +
-             std::to_string(at.z >> 8) + (burst ? " (a burst)" : ""));
+        note(std::string("blast at ") + std::to_string(at.x >> 8) + " " +
+             std::to_string(at.y >> 8) + " " + std::to_string(at.z >> 8) +
+             (burst ? " (a burst)" : ""));
     }
     effect_sound(order.sound ? *order.sound : setup_.blast_cue, "blast");
     return made;
@@ -481,11 +482,11 @@ void director::hit(const hit_order& order) {
     effect_sound(order.sound, "hit");
     // (A hidden body shows nothing of a blow.)
     if (!world_.shown(body)) {
-        note("hit " + world_.id_of(body) + ": not shown (the body is hidden)");
+        note(std::string("hit ") + world_.id_of(body) + ": not shown (the body is hidden)");
         return;
     }
     if (blows_.size() >= ceilings::blows) {
-        note("hit " + world_.id_of(body) + ": not shown (a technical ceiling)");
+        note(std::string("hit ") + world_.id_of(body) + ": not shown (a technical ceiling)");
         return;
     }
     const auto& facing = world_.facing(body);
@@ -565,12 +566,12 @@ void director::flash(int slot, std::int64_t ticks, bool shield) {
 core::result<void> director::beam(int from, int to, std::int64_t ticks) {
     std::erase_if(beams_, [this](const beam_up& b) { return b.until <= tick_; });
     if (beams_.size() >= ceilings::beams)
-        return core::fail(core::errc::invalid, "the scene shows " +
-                                                   std::to_string(ceilings::beams) +
-                                                   " beams already (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_director.scene_shows_beams_already_technical",
+                                   {std::to_string(ceilings::beams)}));
     beams_.push_back(
         {from, to, world_.id_of(from), world_.id_of(to), tick_ + std::max<std::int64_t>(1, ticks)});
-    note("beam " + world_.id_of(from) + " to " + world_.id_of(to));
+    note(std::string("beam ") + world_.id_of(from) + " to " + world_.id_of(to));
     return {};
 }
 
@@ -602,7 +603,7 @@ core::result<std::int64_t> director::shoot(shot_order order) {
     shot.ticks = ticks;
     shot.order = std::move(order);
     shots_.push_back(std::move(shot));
-    note("shoot in " + std::to_string(ticks) + " ticks");
+    note(std::string("shoot in ") + std::to_string(ticks) + " ticks");
     return ticks;
 }
 
@@ -646,7 +647,7 @@ void director::fly_shots() {
             if (target < 0 && !order.radius)
                 order.radius = shot.order.model.radius;
             if (const auto made = blast(order); !made)
-                note("the shot's blast: " + made.error().message);
+                note(std::string("the shot's blast: ") + made.error().message);
             break;
         }
         }
@@ -734,9 +735,8 @@ core::result<int> director::add_overlay(overlay o) {
     drop_expired();
     if (overlays_.size() >= ceilings::overlays)
         return core::fail(core::errc::invalid,
-                          "the scene has " + std::to_string(ceilings::overlays) +
-                              " captions, pictures and rectangles up already (a technical "
-                              "ceiling)");
+                          core::tr("scene3d_director.scene_has_captions_pictures_rectangles",
+                                   {std::to_string(ceilings::overlays)}));
     o.id = ++overlays_made_;
     overlays_.push_back(std::move(o));
     return overlays_.back().id;
@@ -769,8 +769,8 @@ core::result<int> director::start_sound(std::string cue, std::int64_t fade_in_ti
     const bool loops = !cue.empty() && setup_.cue_loops && setup_.cue_loops(cue);
     if (loops && playing_.size() >= ceilings::sounds)
         return core::fail(core::errc::invalid,
-                          "the scene has " + std::to_string(ceilings::sounds) +
-                              " sounds that loop playing already (a technical ceiling)");
+                          core::tr("scene3d_director.scene_has_sounds_loop_playing",
+                                   {std::to_string(ceilings::sounds)}));
     const int handle = ++sounds_made_;
     if (loops)
         playing_.push_back(handle);
@@ -800,7 +800,7 @@ std::vector<sound_order> director::take_sounds() {
 std::string director::font_problem(const ui::box_record& box) const {
     if (box.font.empty() || (setup_.has_font && setup_.has_font(box.font)))
         return {};
-    return "the game has no font \"" + box.font + "\" (fonts/" + box.font + ".json)";
+    return core::tr("scene3d_director.game_has_no_font_fonts", {box.font});
 }
 
 void director::say(saying words) {

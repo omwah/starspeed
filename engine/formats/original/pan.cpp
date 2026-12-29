@@ -1,5 +1,7 @@
 #include "formats/original/pan.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 
 namespace starspeed::formats {
@@ -31,7 +33,7 @@ struct block_walker {
             return false;
         }
         if (len > r.remaining())
-            return fail(errc::bad_format, "pan: block extends past the end");
+            return fail(errc::bad_format, core::tr("pan.pan_block_extends_past_end"));
         const byte_view body = r.bytes(len);
         r.align2();
         if (t0 == 'M' && t1 == '0') {
@@ -60,12 +62,12 @@ struct block_walker {
 
     static core::result<palette_range> parse_pic_block_palette(byte_view body) {
         if (body.size() < 2)
-            return fail(errc::bad_format, "pan: palette block too short");
+            return fail(errc::bad_format, core::tr("pan.pan_palette_block_too_short"));
         palette_range pal;
         pal.first = body[0];
         pal.last = body[1];
         if (pal.last < pal.first || body.size() < 2 + 3u * (pal.last - pal.first + 1)) {
-            return fail(errc::bad_format, "pan: palette block shorter than its range");
+            return fail(errc::bad_format, core::tr("pan.pan_palette_block_shorter_than"));
         }
         for (int i = pal.first; i <= pal.last; ++i) {
             const auto* c = body.data() + 2 + 3 * (i - pal.first);
@@ -80,7 +82,7 @@ struct block_walker {
 core::result<pan_file> parse_pan(byte_view file) {
     byte_reader r(file);
     if (r.text(4) != "PANI")
-        return fail(errc::bad_format, "pan: missing PANI magic");
+        return fail(errc::bad_format, core::tr("pan.pan_missing_pani_magic"));
     pan_file pan;
     for (auto& v : pan.version)
         v = r.u8();
@@ -102,7 +104,7 @@ core::result<pan_file> parse_pan(byte_view file) {
     r.u16();
     pan.background_type = r.u8();
     if (!r.ok())
-        return fail(errc::bad_format, "pan: info block is truncated");
+        return fail(errc::bad_format, core::tr("pan.pan_info_block_truncated"));
     if (pan.background_type == 1) {
         // Blocks (remap tables) may precede the background image block; the
         // cel table follows the image.
@@ -113,7 +115,7 @@ core::result<pan_file> parse_pan(byte_view file) {
             if (!more)
                 return std::unexpected(more.error());
             if (!*more)
-                return fail(errc::bad_format, "pan: background image block is missing");
+                return fail(errc::bad_format, core::tr("pan.pan_background_image_block_missing"));
         }
     } else if (pan.background_type == 2) {
         pan.background_fill = r.u16();
@@ -122,7 +124,7 @@ core::result<pan_file> parse_pan(byte_view file) {
     for (auto& c : pan.cel_table)
         c = r.u16();
     if (!r.ok())
-        return fail(errc::bad_format, "pan: cel table is truncated");
+        return fail(errc::bad_format, core::tr("pan.pan_cel_table_truncated"));
     r.align2(); // blocks are word aligned; the table can end on an odd offset
 
     for (;;) {
@@ -137,7 +139,7 @@ core::result<pan_file> parse_pan(byte_view file) {
     const std::size_t paragraphs = r.u16();
     const byte_view control = r.bytes(paragraphs * 16);
     if (!r.ok())
-        return fail(errc::bad_format, "pan: control data is truncated");
+        return fail(errc::bad_format, core::tr("pan.pan_control_data_truncated"));
     pan.control.assign(control.begin(), control.end());
     return pan;
 }

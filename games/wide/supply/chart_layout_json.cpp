@@ -1,6 +1,7 @@
 #include "games/wide/supply/chart_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -108,8 +109,8 @@ public:
         if (!v.is_array() || v.size() != 3 || !std::ranges::all_of(v, [](const json& c) {
                 return sequence::whole_between(c, 0, 255);
             }))
-            return r_.fail(where,
-                           "'" + std::string(key) + "' must be three whole numbers from 0 to 255");
+            return r_.fail(where, core::tr("chart_layout_json.must_three_whole_numbers_from",
+                                           {std::string(key)}));
         for (std::size_t c = 0; c < 3; ++c)
             out[c] = static_cast<std::uint8_t>(v[c].get<int>());
         return true;
@@ -120,7 +121,7 @@ public:
             return false;
         for (const char* needed : {"from", "to"})
             if (!in.contains(needed))
-                return r_.fail(where, "'" + std::string(needed) + "' is needed");
+                return r_.fail(where, core::tr("chart_layout_json.needed", {std::string(needed)}));
         out = {};
         if (!rgb(in, "from", out.from, where) || !rgb(in, "to", out.to, where))
             return false;
@@ -153,14 +154,14 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
     auto point_in = [&](const chart_layout::point& p, int across, int down, std::string_view name) {
         if (p.x >= 0 && p.x < across && p.y >= 0 && p.y < down)
             return true;
-        return r.fail(name,
-                      "lies outside " + std::to_string(across) + " by " + std::to_string(down));
+        return r.fail(name, core::tr("chart_layout_json.lies_outside",
+                                     {std::to_string(across), std::to_string(down)}));
     };
     auto area_in = [&](const chart_layout::area& a, std::string_view name) {
         if (a.x >= 0 && a.y >= 0 && a.width > 0 && a.height > 0 && a.x + a.width <= w &&
             a.y + a.height <= h)
             return true;
-        return r.fail(name, "does not lie within the chart's space");
+        return r.fail(name, core::tr("chart_layout_json.does_not_lie_within_charts"));
     };
     const auto& i = l.information;
     const auto& p = l.plain;
@@ -187,10 +188,9 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
     for (const auto& [place, name] : places)
         if (!point_in(*place, w, h, name))
             return false;
-    for (const auto& [place, name] :
-         {std::pair{&p.fuel_required, "plain.fuel_required"},
-          std::pair{&p.fuel_onboard, "plain.fuel_onboard"},
-          std::pair{&p.distance, "plain.distance"}})
+    for (const auto& [place, name] : {std::pair{&p.fuel_required, "plain.fuel_required"},
+                                      std::pair{&p.fuel_onboard, "plain.fuel_onboard"},
+                                      std::pair{&p.distance, "plain.distance"}})
         if (*place && !point_in(**place, w, h, name))
             return false;
     if (l.map && !point_in(l.map->at, w, h, "map"))
@@ -200,12 +200,12 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
     if (!point_in(l.centre, l.view.width, l.view.height, "centre"))
         return false;
     if (!point_in({l.below.middle, l.below.row_y}, l.below.at.width, l.below.at.height,
-                  "below.middle and row_y"))
+                  core::tr("chart_layout_json.below_middle_row_y")))
         return false;
     if (l.bar.x + l.bar_width > w)
-        return r.fail("bar", "is wider than the chart's space");
+        return r.fail("bar", core::tr("chart_layout_json.wider_than_charts_space"));
     if (p.list_bottom > h)
-        return r.fail("plain.list", "'bottom' lies below the chart's space");
+        return r.fail("plain.list", core::tr("chart_layout_json.bottom_lies_below_charts_space"));
     return true;
 }
 
@@ -223,7 +223,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         return failed();
     };
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("chart_layout_json.not_json",
+                                                        {file, core::json_fault_note(text)}));
     if (!r.keys(in,
                 {"space", "shape", "cockpit", "view", "centre", "bar", "fuel_required",
                  "fuel_onboard", "clear_colour", "marks", "below", "stars", "information", "plain",
@@ -275,7 +276,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             below->contains("height")) {
             for (const char* side : {"x", "y", "width", "height"})
                 if (!below->contains(side))
-                    return refuse(w, "'" + std::string(side) + "' is needed with the others");
+                    return refuse(w,
+                                  core::tr("chart_layout_json.needed_others", {std::string(side)}));
             if (!c.sides(*below, b.at, w))
                 return failed();
         }
@@ -294,7 +296,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             return failed();
         if (const auto planets = below->find("planets"); planets != below->end()) {
             if (!planets->is_array() || planets->empty() || planets->size() > 256)
-                return refuse(w, "'planets' must be a list of 1 to 256 looks");
+                return refuse(w, core::tr("chart_layout_json.planets_must_list_1_256"));
             b.planets.assign(planets->size(), {});
             for (std::size_t k = 0; k < planets->size(); ++k)
                 if (!c.planet((*planets)[k], b.planets[k], w + ".planets." + std::to_string(k)))
@@ -306,7 +308,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
     }
     if (const auto stars = in.find("stars"); stars != in.end()) {
         if (!stars->is_array() || stars->empty() || stars->size() > 256)
-            return refuse("", "'stars' must be a list of 1 to 256 looks");
+            return refuse("", core::tr("chart_layout_json.stars_must_list_1_256"));
         l.stars.assign(stars->size(), {});
         for (std::size_t k = 0; k < stars->size(); ++k)
             if (!c.star((*stars)[k], l.stars[k], "stars." + std::to_string(k)))
@@ -340,10 +342,11 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             !r.words(*plain, "chosen_mark", p.chosen_mark, w) ||
             !r.words(*plain, "other_mark", p.other_mark, w))
             return failed();
-        // The journey's lines: each is told only where the layout places it, `x` and `y` both given.
-        for (const auto& [key, into] : {std::pair{"fuel_required", &p.fuel_required},
-                                        std::pair{"fuel_onboard", &p.fuel_onboard},
-                                        std::pair{"distance", &p.distance}}) {
+        // The journey's lines: each is told only where the layout places it, `x` and `y` both
+        // given.
+        for (const auto& [key, into] :
+             {std::pair{"fuel_required", &p.fuel_required},
+              std::pair{"fuel_onboard", &p.fuel_onboard}, std::pair{"distance", &p.distance}}) {
             const auto it = plain->find(key);
             if (it == plain->end())
                 continue;
@@ -410,7 +413,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             if (!at->is_array() || at->size() != 3 || !std::ranges::all_of(*at, [](const json& v) {
                     return sequence::whole_between(v, -16384, 16383);
                 }))
-                return refuse(w, "'at' must be three whole numbers from -16384 to 16383");
+                return refuse(w, core::tr("chart_layout_json.must_three_whole_numbers_from_16384"));
             for (std::size_t k = 0; k < 3; ++k)
                 l.eye.at[k] = (*at)[k].get<int>();
         }
@@ -510,9 +513,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             if (frame == dial->end() || !frame->is_array() || frame->size() != 2 ||
                 !std::ranges::all_of(
                     *frame, [](const json& v) { return sequence::whole_between(v, 1, 1024); }))
-                return refuse(here,
-                              "'frame' must be two whole numbers from 1 to 1024: the width and "
-                              "the height of a needle frame");
+                return refuse(here, core::tr("chart_layout_json.frame_must_two_whole_numbers"));
             d.frame_w = (*frame)[0].get<int>(), d.frame_h = (*frame)[1].get<int>();
             d.columns = d.frames;
             if (dial->contains("columns") &&
@@ -521,11 +522,10 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             const auto source = dial->find("source");
             if (source == dial->end() || !source->is_string() ||
                 source->get<std::string>() != "ebb_days")
-                return refuse(here, "'source' must be \"ebb_days\" (the day of the run), the only "
-                                    "reading a chart's dial has");
+                return refuse(here, core::tr("chart_layout_json.source_must_ebb_days_day"));
             d.source = chart_layout::map_look::dial_look::source_kind::ebb_days;
             if (d.at.x + d.frame_w > l.space.width || d.at.y + d.frame_h > l.space.height)
-                return refuse(here, "does not lie within the chart's space");
+                return refuse(here, core::tr("chart_layout_json.does_not_lie_within_charts"));
         }
     }
     if (const auto mode = in.find("mode"); mode != in.end()) {
@@ -539,13 +539,11 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         else if (name == "cockpit")
             l.mode = chart_layout::mode_kind::cockpit;
         else
-            return refuse("mode", "must be \"plain\", \"map\", \"space\" or \"cockpit\"");
+            return refuse("mode", core::tr("chart_layout_json.must_plain_map_space_cockpit"));
         if (*l.mode == chart_layout::mode_kind::map && !l.map)
-            return refuse("mode", "is \"map\" and the layout has no 'map' to draw");
+            return refuse("mode", core::tr("chart_layout_json.map_layout_has_no_map"));
         if (*l.mode == chart_layout::mode_kind::space && !l.map)
-            return refuse("mode", "is \"space\" and the layout has no 'map'. The star map in three "
-                                  "dimensions is drawn over the picture 'map' names, for example "
-                                  "\"map\": {\"picture\": \"chart_table\"}");
+            return refuse("mode", core::tr("chart_layout_json.space_layout_has_no_map"));
     }
     if (!check_places(l, r))
         return failed();

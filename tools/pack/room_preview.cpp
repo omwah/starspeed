@@ -3,6 +3,7 @@
 // walk-behinds, emitters, baselines and the scale line), each in a colour of its own with a small
 // label. It is a developer's picture, not the game's: full colour, in a tiny font of its own, and
 // the same bytes every time for the same files.
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/screens/sprite_colour.h"
@@ -325,13 +326,16 @@ core::result<std::string> read_text(const fs::path& path, std::uintmax_t most) {
     std::error_code error;
     const auto size = fs::file_size(path, error);
     if (error)
-        return core::fail(core::errc::not_found, utf8_of_path(path) + ": cannot be read");
+        return core::fail(core::errc::not_found,
+                          core::tr("room_preview.cannot_read", {utf8_of_path(path)}));
     if (size > most)
-        return core::fail(core::errc::invalid, utf8_of_path(path) + ": is larger than " +
-                                                   std::to_string(most >> 20) + " MiB");
+        return core::fail(core::errc::invalid,
+                          core::tr("room_preview.larger_than_mib",
+                                   {utf8_of_path(path), std::to_string(most >> 20)}));
     std::ifstream in(path, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::not_found, utf8_of_path(path) + ": cannot be read");
+        return core::fail(core::errc::not_found,
+                          core::tr("room_preview.cannot_read", {utf8_of_path(path)}));
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
@@ -417,7 +421,7 @@ std::vector<std::pair<int, int>> area_corners(const rm::object_record& o) {
 core::result<std::string> preview_room(const fs::path& room, const room_preview_options& options) {
     try {
         if (options.scale < 1 || options.scale > 4)
-            return core::fail(core::errc::invalid, "--scale is 1 to 4 pixels to a unit");
+            return core::fail(core::errc::invalid, core::tr("room_preview.scale_1_4_pixels_unit"));
         const auto pack = pack_of(room);
         const auto text = read_text(room, rm::ceilings::file_bytes);
         if (!text)
@@ -431,16 +435,18 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         }
         std::string set_text = *text;
         const std::string name = utf8_of_path(room.stem());
-        bool tiled_backdrop = false; // (a map whose tiles are its backdrop, drawn here and not read)
-        std::optional<tiled_context> map_context; // (a map's, to judge its backdrop once its size is held)
+        bool tiled_backdrop =
+            false; // (a map whose tiles are its backdrop, drawn here and not read)
+        std::optional<tiled_context>
+            map_context; // (a map's, to judge its backdrop once its size is held)
         if (room.extension() == ".tmj" || is_tiled_map(*text)) {
             tiled_context context;
             context.file = room;
             context.pack = pack;
             context.shown = utf8_of_path(room);
-            // (The backdrop is not decoded to be judged: below, its size is read from its header and held to
-            // the preview's ceiling first, as a set file's is.)
-            // (Nor are the map's tiles drawn yet, which reads their pictures.)
+            // (The backdrop is not decoded to be judged: below, its size is read from its header
+            // and held to the preview's ceiling first, as a set file's is.) (Nor are the map's
+            // tiles drawn yet, which reads their pictures.)
             context.judge_backdrop = false;
             context.draw_tiles = false;
             context.paletted = options.paletted;
@@ -456,8 +462,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 auto old = read_text(beside, rm::ceilings::file_bytes);
                 if (!old)
                     return core::fail(core::errc::invalid,
-                                      context.shown + ": the set file beside it cannot be read (" +
-                                          old.error().message + ")");
+                                      core::tr("room_preview.set_file_beside_cannot_read",
+                                               {context.shown, old.error().message}));
                 context.kept_from = std::move(*old);
             }
             auto made = room_from_tiled(*text, context);
@@ -484,24 +490,22 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         const long long s2 = static_cast<long long>(options.scale) * options.scale;
         if (wide <= 0 || high <= 0 || wide > preview_pixels || high > preview_pixels ||
             wide * high > preview_pixels / s2)
-            return core::fail(core::errc::invalid,
-                              utf8_of_path(room) + ": its preview would be " +
-                                  std::to_string(wide * options.scale) + " by " +
-                                  std::to_string(high * options.scale) + " pixels, more than " +
-                                  std::to_string(preview_pixels) +
-                                  " (a technical ceiling of the preview): give a lower --scale, "
-                                  "or preview a smaller room");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("room_preview.preview_would_pixels_more_than",
+                         {utf8_of_path(room), std::to_string(wide * options.scale),
+                          std::to_string(high * options.scale), std::to_string(preview_pixels)}));
         if (backdrop_size && (backdrop_size->first > preview_pixels ||
                               backdrop_size->first * backdrop_size->second > preview_pixels))
-            return core::fail(core::errc::invalid,
-                              utf8_of_path(room) + ": its backdrop, " +
-                                  utf8_of_path(backdrop_path) + ", is " +
-                                  std::to_string(backdrop_size->first) + " by " +
-                                  std::to_string(backdrop_size->second) +
-                                  " pixels, more than the preview reads (" +
-                                  std::to_string(preview_pixels) + ", a technical ceiling)");
-        // (A map's backdrop, its size held to the ceiling, is judged as the import judges it: a picture the import
-        // would refuse, full colour or on another palette, is refused in the import's words, not drawn.)
+            return core::fail(
+                core::errc::invalid,
+                core::tr("room_preview.backdrop_pixels_more_than_preview",
+                         {utf8_of_path(room), utf8_of_path(backdrop_path),
+                          std::to_string(backdrop_size->first),
+                          std::to_string(backdrop_size->second), std::to_string(preview_pixels)}));
+        // (A map's backdrop, its size held to the ceiling, is judged as the import judges it: a
+        // picture the import would refuse, full colour or on another palette, is refused in the
+        // import's words, not drawn.)
         std::optional<content::image> backdrop;
         if (map_context) {
             map_context->judge_backdrop = true;
@@ -562,7 +566,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                                      -> core::result<std::shared_ptr<const anim::sprite_sheet>> {
                                      if (auto s = sheet_of(layer, false))
                                          return s;
-                                     return core::fail(core::errc::invalid, "no layer");
+                                     return core::fail(core::errc::invalid,
+                                                       core::tr("room_preview.no_layer"));
                                  })
                            : games::supply::sprite_loader());
                 if (read)
@@ -712,15 +717,15 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 const auto top = std::ranges::min_element(area.outline, [](auto a, auto b) {
                     return std::pair{a.second, a.first} < std::pair{b.second, b.first};
                 });
-                c.label(top->first + 2, top->second + 2, "WALK " + std::to_string(k++),
-                        walkable_colour);
+                c.label(top->first + 2, top->second + 2,
+                        core::tr("room_preview.walk", {std::to_string(k++)}), walkable_colour);
                 int n = 0;
                 for (const auto& hole : area.holes) {
                     const auto ht = std::ranges::min_element(hole, [](auto a, auto b) {
                         return std::pair{a.second, a.first} < std::pair{b.second, b.first};
                     });
-                    c.label(ht->first + 2, ht->second + 2, "HOLE " + std::to_string(n++),
-                            hole_colour);
+                    c.label(ht->first + 2, ht->second + 2,
+                            core::tr("room_preview.hole", {std::to_string(n++)}), hole_colour);
                 }
             }
         }
@@ -734,15 +739,16 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 left = std::min(left, x), right = std::max(right, x), top = std::min(top, y);
             c.line(left - 6, wb.baseline, right + 6, wb.baseline, behind_colour, 3 * s);
             c.label(left + 2, top + 2,
-                    "BEHIND " + std::to_string(k) + " BASE " + std::to_string(wb.baseline),
+                    core::tr("room_preview.behind_base",
+                             {std::to_string(k), std::to_string(wb.baseline)}),
                     behind_colour);
         }
         // The windows' panes.
         for (const auto& one : set->windows) {
             const std::vector<std::pair<int, int>> pane(one.corners.begin(), one.corners.end());
             c.polygon(pane, window_colour);
-            c.label(pane.front().first + 2, pane.front().second + 2, "WINDOW " + one.id,
-                    window_colour);
+            c.label(pane.front().first + 2, pane.front().second + 2,
+                    core::tr("room_preview.window", {one.id}), window_colour);
         }
         // What gives off particles: where they leave from, and the way.
         for (const auto& one : set->emitters) {
@@ -757,17 +763,20 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                    one.y + static_cast<int>(std::lround(24 * one.facing[1] / reach)),
                    emitter_colour);
             c.label(one.x + 6, one.y + 4,
-                    "EMITTER " + one.id +
-                        (one.baseline ? " BASE " + std::to_string(*one.baseline) : ""),
+                    core::tr("room_preview.emitter",
+                             {one.id, (one.baseline ? core::tr("room_preview.base",
+                                                               {std::to_string(*one.baseline)})
+                                                    : "")}),
                     emitter_colour);
         }
         // The scale line.
         if (set->scale) {
             c.line(0, set->scale->far_y, w, set->scale->far_y, scale_colour, 2 * s);
             c.line(0, set->scale->near_y, w, set->scale->near_y, scale_colour, 2 * s);
-            c.label(2, set->scale->far_y - 9, "FAR " + std::to_string(set->scale->far) + "%",
-                    scale_colour);
-            c.label(2, set->scale->near_y - 9, "NEAR " + std::to_string(set->scale->near) + "%",
+            c.label(2, set->scale->far_y - 9,
+                    core::tr("room_preview.far", {std::to_string(set->scale->far)}), scale_colour);
+            c.label(2, set->scale->near_y - 9,
+                    core::tr("room_preview.near", {std::to_string(set->scale->near)}),
                     scale_colour);
         }
         // The objects: their areas, exits, baselines and walk_to.
@@ -795,7 +804,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 c.cross(o.x, o.y, 3, colour);
             if (o.baseline) {
                 c.line(left - 6, *o.baseline, right + 6, *o.baseline, colour, 3 * s);
-                c.label(right + 2, *o.baseline - 9, "BASE " + std::to_string(*o.baseline), colour);
+                c.label(right + 2, *o.baseline - 9,
+                        core::tr("room_preview.base_2", {std::to_string(*o.baseline)}), colour);
             }
             std::string words = o.id;
             if (exit)
@@ -823,7 +833,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 const auto [fx, fy] = step_of(*e.faces);
                 c.line(e.x, e.y, e.x + 10 * fx, e.y + 10 * fy, entry_colour);
             }
-            c.label(e.x + 6, e.y + 4, "ENTRY " + e.id, entry_colour);
+            c.label(e.x + 6, e.y + 4, core::tr("room_preview.entry", {e.id}), entry_colour);
         }
         // The actors: where their feet are, their facing, and their names.
         for (const auto& a : set->actors) {
@@ -850,17 +860,19 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                        static_cast<std::streamsize>(png->size()));
         file.close();
         if (!file)
-            return core::fail(core::errc::io, utf8_of_path(out) + ": cannot be written");
-        return "wrote " + utf8_of_path(out) + ": " + std::to_string(w * s) + " by " +
-               std::to_string(h * s) + " pixels, the room " + name + " at " + std::to_string(s) +
-               " pixels to a unit" + (backdrop ? " over its backdrop" : ", without a backdrop") +
-               "\n";
+            return core::fail(core::errc::io,
+                              core::tr("room_preview.cannot_written", {utf8_of_path(out)}));
+        return core::tr("room_preview.wrote_by_pixels_room_pixels",
+                        {utf8_of_path(out), w * s, h * s, name, s,
+                         (backdrop ? core::tr("room_preview.over_backdrop")
+                                   : core::tr("room_preview.without_backdrop"))});
     } catch (const std::system_error& e) {
-        return core::fail(core::errc::io, utf8_of_path(room) + ": cannot be previewed, as a file or "
-                                                               "folder of it cannot be reached (" +
-                                              e.what() + ")");
+        return core::fail(core::errc::io,
+                          core::tr("room_preview.cannot_previewed_file_folder_cannot",
+                                   {utf8_of_path(room), e.what()}));
     } catch (const std::bad_alloc&) {
-        return core::fail(core::errc::invalid, "starspeed-pack room preview: ran out of memory");
+        return core::fail(core::errc::invalid,
+                          core::tr("room_preview.starspeed_pack_room_preview_ran"));
     }
 }
 

@@ -1,6 +1,8 @@
 // The windows of a room (see the header).
 #include "games/wide/room/window_glass.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -96,9 +98,7 @@ pane_box box_of(const corner_list& corners) {
 std::string corners_fault(const corner_list& corners) {
     for (std::size_t i = 0; i < 4; ++i)
         if (turn_at(corners[i], corners[(i + 1) % 4], corners[(i + 2) % 4]) <= 0)
-            return "'corners' must go round the pane from its top left corner: top left, top "
-                   "right, bottom right, bottom left, with no dent and no two in one line with a "
-                   "third, for example [[450, 283], [1469, 283], [1469, 415], [450, 415]]";
+            return core::tr("window_glass.corners_must_go_round_pane");
     return {};
 }
 
@@ -117,12 +117,11 @@ std::pair<int, int> view_size(const window_record& window) {
 std::string mask_fault(const window_record& window, const content::image& mask) {
     const auto box = box_of(window.corners);
     if (mask.format != content::pixel_format::indexed8 || mask.pal)
-        return "the mask of a window's glass must be a grey picture with no palette and no clear "
-               "pixels: white where the glass is, black where something is before it";
+        return core::tr("window_glass.mask_windows_glass_must_grey");
     if (mask.width != box.w || mask.height != box.h)
-        return "the mask is " + std::to_string(mask.width) + " by " + std::to_string(mask.height) +
-               " pixels, and it must be the size of the box about the window's corners, " +
-               std::to_string(box.w) + " by " + std::to_string(box.h);
+        return core::tr("window_glass.mask_pixels_must_size_box",
+                        {std::to_string(mask.width), std::to_string(mask.height),
+                         std::to_string(box.w), std::to_string(box.h)});
     return {};
 }
 

@@ -1,5 +1,6 @@
 #include "games/common/preferences.h"
 
+#include "core/words.h"
 #include "settings/settings_file.h"
 
 #include <cstdio>
@@ -25,7 +26,10 @@ void preferences::save() {
     if (file_.empty())
         return;
     if (const auto written = settings::save_settings(file_, saved_, values_); !written) {
-        std::fprintf(stderr, "warning: the settings were not saved: %s\n", written.error().message.c_str());
+        std::fputs(
+            core::tr("preferences.warning_settings_were_not_saved", {written.error().message})
+                .c_str(),
+            stderr);
         return;
     }
     saved_ = values_;

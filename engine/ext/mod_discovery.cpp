@@ -1,5 +1,6 @@
 #include "ext/mod_discovery.h"
 
+#include "core/words.h"
 #include "ext/load_order.h"
 
 #include <algorithm>
@@ -20,7 +21,9 @@ find_player_mods(const std::filesystem::path& mods_dir,
     std::vector<fs::path> dirs;
     if (!fs::is_directory(mods_dir, ec)) {
         if (enabled && !enabled->empty() && bundled.empty())
-            return core::fail(core::errc::not_found, "no mod '" + enabled->front() + "' in " + mods_dir.string());
+            return core::fail(
+                core::errc::not_found,
+                core::tr("mod_discovery.no_mod", {enabled->front(), mods_dir.string()}));
     } else {
         for (const auto& entry : fs::directory_iterator(mods_dir, ec))
             if (entry.is_directory() && fs::exists(entry.path() / "mod.toml"))
@@ -33,12 +36,13 @@ find_player_mods(const std::filesystem::path& mods_dir,
         std::ifstream in(dir / "mod.toml");
         if (!in)
             return core::fail(core::errc::not_found,
-                              (dir / "mod.toml").string() + ": cannot be read");
+                              core::tr("mod_discovery.cannot_read", {(dir / "mod.toml").string()}));
         std::stringstream text;
         text << in.rdbuf();
         auto manifest = parse_manifest(text.str());
         if (!manifest)
-            return core::fail(manifest.error().code, (dir / "mod.toml").string() + ": " + manifest.error().message);
+            return core::fail(manifest.error().code,
+                              (dir / "mod.toml").string() + ": " + manifest.error().message);
         found.push_back({std::move(*manifest), dir, by_game});
         return {};
     };
@@ -50,8 +54,10 @@ find_player_mods(const std::filesystem::path& mods_dir,
             return std::unexpected(read.error());
     if (enabled)
         for (const auto& id : *enabled)
-            if (std::none_of(found.begin(), found.end(), [&](const found_mod& m) { return m.manifest.id == id; }))
-                return core::fail(core::errc::not_found, "no mod '" + id + "' in " + mods_dir.string());
+            if (std::none_of(found.begin(), found.end(),
+                             [&](const found_mod& m) { return m.manifest.id == id; }))
+                return core::fail(core::errc::not_found,
+                                  core::tr("mod_discovery.no_mod", {id, mods_dir.string()}));
     // (By id, so that the order depends on the manifests alone; the game's own first.)
     std::stable_sort(found.begin(), found.end(), [](const found_mod& a, const found_mod& b) {
         if (a.by_game != b.by_game)
@@ -69,7 +75,8 @@ find_player_mods(const std::filesystem::path& mods_dir,
         }
         wanted.push_back(mod.manifest);
     }
-    // Those not for this game: first by the built-in modules they name, then whatever depends on one of those.
+    // Those not for this game: first by the built-in modules they name, then whatever depends on
+    // one of those.
     const auto in = [](const std::vector<std::string>& list, const std::string& name) {
         return std::find(list.begin(), list.end(), name) != list.end();
     };
@@ -84,8 +91,9 @@ find_player_mods(const std::filesystem::path& mods_dir,
             if (!names_builtin(d.id))
                 continue;
             if (!in(builtins.known, d.id))
-                return core::fail(core::errc::not_found, "mod '" + m.id + "' needs '" + d.id +
-                                                             "', which is no module of this program");
+                return core::fail(
+                    core::errc::not_found,
+                    core::tr("mod_discovery.mod_needs_which_no_module", {m.id, d.id}));
             if (!in(builtins.running, d.id) && reason.empty())
                 reason = "needs " + d.id;
         }
@@ -93,10 +101,10 @@ find_player_mods(const std::filesystem::path& mods_dir,
             if (!names_builtin(c))
                 continue;
             if (!in(builtins.known, c))
-                return core::fail(core::errc::not_found, "mod '" + m.id + "' names '" + c +
-                                                             "', which is no module of this program");
+                return core::fail(core::errc::not_found,
+                                  core::tr("mod_discovery.mod_names_which_no_module", {m.id, c}));
             if (in(builtins.running, c) && reason.empty())
-                reason = "conflicts with " + c;
+                reason = core::tr("mod_discovery.conflicts", {c});
         }
         if (!reason.empty())
             leave_out(m, std::move(reason));
@@ -106,8 +114,9 @@ find_player_mods(const std::filesystem::path& mods_dir,
         for (const auto& m : wanted) {
             if (in(gone, m.id))
                 continue;
-            const auto needs = std::find_if(m.depends.begin(), m.depends.end(),
-                                            [&](const mod_dependency& d) { return in(gone, d.id); });
+            const auto needs =
+                std::find_if(m.depends.begin(), m.depends.end(),
+                             [&](const mod_dependency& d) { return in(gone, d.id); });
             if (needs != m.depends.end()) {
                 leave_out(m, "needs " + needs->id);
                 more = true;
@@ -119,18 +128,19 @@ find_player_mods(const std::filesystem::path& mods_dir,
     if (!ordered)
         return std::unexpected(ordered.error());
     for (auto& manifest : *ordered) {
-        const auto at = std::find_if(found.begin(), found.end(),
-                                     [&](const found_mod& m) { return m.manifest.id == manifest.id; });
+        const auto at = std::find_if(found.begin(), found.end(), [&](const found_mod& m) {
+            return m.manifest.id == manifest.id;
+        });
         // (Asked of the mods to be loaded: one not enabled, or for another game, stops nothing.)
         if (manifest.api != api_version) {
-            const std::string says = manifest.api == 0 ? "names no mod interface it is written for"
-                                                       : "is written for mod interface " +
-                                                             std::to_string(manifest.api) +
-                                                             ", which this program does not have";
+            const std::string says =
+                manifest.api == 0 ? core::tr("mod_discovery.names_no_mod_interface_written")
+                                  : core::tr("mod_discovery.written_mod_interface_which_program",
+                                             {std::to_string(manifest.api)});
             return core::fail(core::errc::bad_format,
-                              "mod '" + manifest.id + "' " + says + ": its mod.toml (" +
-                                  (at->dir / "mod.toml").string() +
-                                  ") needs 'api = " + std::to_string(api_version) + "'");
+                              core::tr("mod_discovery.mod_mod_toml_needs_api",
+                                       {manifest.id, says, (at->dir / "mod.toml").string(),
+                                        std::to_string(api_version)}));
         }
         if (!renamed.empty()) {
             auto source = vfs::directory_source::open(at->dir);
@@ -138,8 +148,9 @@ find_player_mods(const std::filesystem::path& mods_dir,
                 return std::unexpected(source.error());
             for (const auto& [old, now] : renamed)
                 if ((*source)->exists(std::string(old)))
-                    return core::fail(core::errc::bad_format, "mod '" + manifest.id + "': " + std::string(old) +
-                                                                  " has been renamed to " + std::string(now));
+                    return core::fail(core::errc::bad_format,
+                                      core::tr("mod_discovery.mod_has_been_renamed",
+                                               {manifest.id, std::string(old), std::string(now)}));
         }
         out.mods.push_back({std::move(manifest), at->dir, at->by_game});
     }

@@ -24,7 +24,8 @@ struct default_page_frame {
     int width = core::layout_space::default_width;
     int height = core::layout_space::default_height;
     bool square = false; ///< square pixels (a true colour game), not the original games' tall ones
-    friend constexpr bool operator==(const default_page_frame&, const default_page_frame&) = default;
+    friend constexpr bool operator==(const default_page_frame&,
+                                     const default_page_frame&) = default;
 };
 
 /// The measures a default page is laid out with, in the units of its space.
@@ -41,11 +42,12 @@ struct default_metrics {
 
 /// The space and measures for `frame` and a game's body font: the space is the frame divided by
 /// whole pixels to a unit, as many as set about thirty lines of the font to the frame's height (at
-/// least what the font itself is drawn at). The original games' frame, 320 by 200, is its own space.
+/// least what the font itself is drawn at). The original games' frame, 320 by 200, is its own
+/// space.
 default_metrics default_metrics_for(const default_page_frame& frame, const content::font& body);
 
 /// The words under a page that say its keys.
-inline constexpr const char* chart_hint = "UP DOWN CHOOSE   RETURN TRAVEL   ESC BACK";
+inline constexpr const char* chart_hint = "default_pages.chart_hint";
 
 /// What the default system page (`system_screen::set_default_page`) keeps of a layout's record: its
 /// space, and that the menu leaves out what cannot apply. Its places are made from the words it has
@@ -67,7 +69,7 @@ struct default_talk_geometry {
     int words_h = 0;     ///< the height of the scene and of the words
     int choice_rows = 1; ///< buttons the page holds at once
     int choices_y = 0, choices_h = 0;
-    bool wide = false;   ///< the scene is drawn
+    bool wide = false; ///< the scene is drawn
     render::rect scene{}, words{};
     int button_h = 0, step = 0; ///< a button's height, and from one button to the next
     /// The words' box in `colours`: the panel, and the speaker's name over the words where the

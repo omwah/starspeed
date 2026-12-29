@@ -2,6 +2,7 @@
 // a planet, for a system with none), what is known of it, and the menu as buttons under them. What
 // a line of the menu does is the page's own (screens.cpp), whichever way it is drawn.
 
+#include "core/words.h"
 #include "games/common/art/builtin_art.h"
 #include "games/common/screens/page_draw.h"
 #include "games/common/screens/screens.h"
@@ -62,7 +63,8 @@ std::vector<std::pair<std::string, std::string>> system_screen::facts_told() con
     if (s.species == no_species && !words_.unheld.empty())
         out.emplace_back(std::string(), words_.unheld);
     else if (s.species != player_species || !words_.player.empty())
-        out.emplace_back(given(words_.owner, "Held by: "), owner_name(s.species));
+        out.emplace_back(given(words_.owner, core::tr("default_system_page.held").c_str()),
+                         owner_name(s.species));
     const std::size_t kind = s.kind == 2 ? 0 : s.kind == 1 ? 1 : 2;
     static constexpr const char* kinds[] = {"Home", "Colony", "Uninhabited"};
     out.emplace_back(given(words_.status, "Place: "), word(words_.kinds, kind, kinds[kind]));

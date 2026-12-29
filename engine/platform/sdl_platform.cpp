@@ -2,6 +2,7 @@
 
 #include "content/convert.h"
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "platform/codes.h"
 #include "platform/letterbox.h"
 #include "platform/present_mode.h"
@@ -29,8 +30,8 @@ using core::errc;
 using core::fail;
 
 // (`pad_button_name` counts the buttons as SDL does.)
-static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 && SDL_GAMEPAD_BUTTON_DPAD_UP == 11 &&
-              SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
+static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 &&
+              SDL_GAMEPAD_BUTTON_DPAD_UP == 11 && SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
 // (And `axis_events` its axes.)
 static_assert(SDL_GAMEPAD_AXIS_RIGHTX == 2 && SDL_GAMEPAD_AXIS_RIGHTY == 3 &&
               SDL_GAMEPAD_AXIS_LEFT_TRIGGER == 4 && SDL_GAMEPAD_AXIS_RIGHT_TRIGGER == 5);
@@ -54,7 +55,7 @@ struct sdl_platform::impl {
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
     picture_scaling scaling = picture_scaling::nearest; ///< how the picture is scaled
     bool four_by_three = false;                         ///< a 320 x 200 picture is shown 4:3
-    float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
+    float wheel_rest = 0; ///< a part of a notch the mouse's wheel has turned
 
     /// The shape the picture is shown in (`shown_shape`).
     picture_size shape() const {
@@ -108,20 +109,21 @@ struct sdl_platform::impl {
     std::shared_ptr<sdl_gpu_surface> gpu;
     /// The GPU executor, while the window is the GPU's own (then there is no renderer).
     std::unique_ptr<gpu_frame_executor> executor;
-    bool window_claimed = false; ///< the window is the GPU device's
+    bool window_claimed = false;  ///< the window is the GPU device's
     content::image overlay_shown; ///< the overlay's lines as a picture, for the executor
     bool overlay_stale = true;    ///< the lines changed since it was made
 #endif
-    std::string executor_trouble;     ///< why the executor was asked for and is not in use
-    content::image fallback;          ///< a frame's picture made in software, where the executor is not
-    std::string gpu_trouble;          ///< why asked for and not had (the device itself)
-    bool device_lost = false;         ///< the GPU in use failed while the window was open
+    std::string executor_trouble; ///< why the executor was asked for and is not in use
+    content::image fallback;      ///< a frame's picture made in software, where the executor is not
+    std::string gpu_trouble;      ///< why asked for and not had (the device itself)
+    bool device_lost = false;     ///< the GPU in use failed while the window was open
     std::vector<std::string> overlay; ///< lines drawn over the window (not the picture)
     bool vsync_wanted = true;         ///< presents asked to wait for the refresh
     bool vsync_working = false;       ///< and they do
     std::string present_mode_told;    ///< the executor's swapchain's mode, as it was set
-    bool window_changed = true;       ///< the picture is to be presented again (see `take_window_changed`)
-    std::uint64_t present_faults = 0; ///< see `present_faults`
+    bool window_changed =
+        true; ///< the picture is to be presented again (see `take_window_changed`)
+    std::uint64_t present_faults = 0;   ///< see `present_faults`
     bool vulkan_renderer_first = false; ///< see `platform_config::executor_switchable`
     /// The window has had an OpenGL renderer. SDL keeps its EGL surface until the window is
     /// destroyed, and on Wayland that surface holds the window's one explicit-sync object, so a
@@ -149,8 +151,10 @@ struct sdl_platform::impl {
             // (Only FIFO waits for the refresh: any other mode is paced by the loop's clock.)
             vsync_working = done && choice.waits;
             if (!done)
-                std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
-                             vsync_wanted ? "on" : "off", SDL_GetError());
+                std::fprintf(
+                    stderr,
+                    "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
+                    vsync_wanted ? "on" : "off", SDL_GetError());
             else if (choice.waits != vsync_wanted)
                 std::fprintf(stderr,
                              "graphics: %s asked for, the window has no such present mode; "
@@ -171,8 +175,9 @@ struct sdl_platform::impl {
             done = SDL_SetRenderVSync(renderer, SDL_RENDERER_VSYNC_ADAPTIVE);
         vsync_working = vsync_wanted && done;
         if (!done)
-            std::fprintf(stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
-                         vsync_wanted ? "on" : "off", SDL_GetError());
+            std::fprintf(
+                stderr, "graphics: vsync %s not possible (%s); the frames are paced by the clock\n",
+                vsync_wanted ? "on" : "off", SDL_GetError());
     }
 
     /// Makes the window's renderer, which shows the pictures made on the processor.
@@ -181,8 +186,8 @@ struct sdl_platform::impl {
         // once the GPU's device has been lost.)
         const char* named = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
         const bool choose = vulkan_renderer_first && !(named && *named) && !device_lost;
-        renderer = SDL_CreateRenderer(window,
-                                      choose ? "gpu,vulkan,opengl,opengles2,software" : nullptr);
+        renderer =
+            SDL_CreateRenderer(window, choose ? "gpu,vulkan,opengl,opengles2,software" : nullptr);
         if (renderer && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL))
             opengl_used = true;
         return renderer != nullptr;
@@ -394,7 +399,7 @@ sdl_platform::~sdl_platform() {
 
 core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_config& c) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-        return fail(errc::io, std::string("SDL_Init: ") + SDL_GetError());
+        return fail(errc::io, core::tr("sdl_platform.sdl_init", {SDL_GetError()}));
     }
     std::unique_ptr<sdl_platform> p(new sdl_platform);
     auto& i = *p->impl_;
@@ -439,7 +444,7 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     }
     i.window = SDL_CreateWindow(c.title.c_str(), wanted.width, wanted.height, flags);
     if (!i.window)
-        return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
+        return fail(errc::io, core::tr("sdl_platform.sdl_createwindow", {SDL_GetError()}));
 #ifdef STARSPEED_HAVE_GPU
     // (The window is the GPU's, with no renderer, where the GPU is asked for and its executor can
     // be had. Where it cannot, the device is let go: nothing is drawn on it without the executor.)
@@ -453,7 +458,7 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
 #endif
     if (!on_gpu) {
         if (!i.make_renderer())
-            return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
+            return fail(errc::io, core::tr("sdl_platform.sdl_createrenderer", {SDL_GetError()}));
         i.apply_shape();
     }
     i.vsync_wanted = c.vsync;
@@ -462,26 +467,26 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     if (c.sound) {
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, c.sample_rate};
         if (SDL_InitSubSystem(SDL_INIT_AUDIO))
-            i.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_callback,
-                                                p->impl_.get());
+            i.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
+                                                audio_callback, p->impl_.get());
         if (i.audio)
             SDL_ResumeAudioStreamDevice(i.audio);
         else
-            std::fprintf(stderr, "warning: no sound (%s)\n", SDL_GetError());
+            std::fputs(core::tr("sdl_platform.warning_no_sound", {SDL_GetError()}).c_str(), stderr);
     }
     return p;
 }
 
 core::result<void> write_frame(SDL_Texture* texture, const content::image& frame) {
     if (!texture)
-        return fail(errc::invalid, "no texture to write the picture into");
+        return fail(errc::invalid, core::tr("sdl_platform.no_texture_write_picture_into"));
     void* pixels = nullptr;
     int pitch = 0;
     if (frame.valid() && frame.format == content::pixel_format::rgba8) {
         // (Handed to SDL as it is. Written row by row into the locked texture it was measured
         // slower on SDL's GPU renderer than this, whose own copy is the only one.)
         if (!SDL_UpdateTexture(texture, nullptr, frame.pixels.data(), frame.width * 4))
-            return fail(errc::io, std::string("SDL_UpdateTexture: ") + SDL_GetError());
+            return fail(errc::io, core::tr("sdl_platform.sdl_updatetexture", {SDL_GetError()}));
     } else if (frame.valid() && frame.pal && SDL_LockTexture(texture, nullptr, &pixels, &pitch)) {
         // (Locked, the texture's memory is written whole: every row of the picture.)
         auto written = content::write_rgba(frame, static_cast<std::uint8_t*>(pixels),
@@ -496,7 +501,7 @@ core::result<void> write_frame(SDL_Texture* texture, const content::image& frame
         if (!rgba)
             return std::unexpected(rgba.error());
         if (!SDL_UpdateTexture(texture, nullptr, rgba->pixels.data(), rgba->width * 4))
-            return fail(errc::io, std::string("SDL_UpdateTexture: ") + SDL_GetError());
+            return fail(errc::io, core::tr("sdl_platform.sdl_updatetexture", {SDL_GetError()}));
     }
     core::count_uploaded(static_cast<std::uint64_t>(std::max(0, frame.width)) *
                          static_cast<std::uint64_t>(std::max(0, frame.height)) * 4);
@@ -514,9 +519,9 @@ void resize_picture(sdl_platform::impl& i, int width, int height);
 core::result<void> sdl_platform::present(const content::image& frame) {
     // (The picture goes into the texture as it is: no RGBA copy of it is made first.)
     if (!frame.valid())
-        return fail(errc::invalid, "image: pixel data does not match size");
+        return fail(errc::invalid, core::tr("sdl_platform.image_pixel_data_does_not"));
     if (frame.format != content::pixel_format::rgba8 && !frame.pal)
-        return fail(errc::invalid, "image: indexed image has no palette");
+        return fail(errc::invalid, core::tr("sdl_platform.image_indexed_image_has_no"));
     auto& i = *impl_;
 #ifdef STARSPEED_HAVE_GPU
     if (i.executor) {
@@ -532,14 +537,14 @@ core::result<void> sdl_platform::present(const content::image& frame) {
 #endif
     const core::stage_scope timed(core::stage::present);
     if (!i.renderer)
-        return fail(errc::io, "no renderer for the window");
+        return fail(errc::io, core::tr("sdl_platform.no_renderer_window"));
     if (!i.texture || i.texture_w != frame.width || i.texture_h != frame.height) {
         if (i.texture)
             SDL_DestroyTexture(i.texture);
         i.texture = SDL_CreateTexture(i.renderer, SDL_PIXELFORMAT_RGBA32,
                                       SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
         if (!i.texture)
-            return fail(errc::io, std::string("SDL_CreateTexture: ") + SDL_GetError());
+            return fail(errc::io, core::tr("sdl_platform.sdl_createtexture", {SDL_GetError()}));
         i.apply_scale_mode();
         i.texture_w = frame.width;
         i.texture_h = frame.height;
@@ -547,8 +552,8 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     if (frame.width != i.picture_w || frame.height != i.picture_h) {
         resize_picture(i, frame.width, frame.height);
         if (!i.apply_shape())
-            return fail(errc::io,
-                        std::string("SDL_SetRenderLogicalPresentation: ") + SDL_GetError());
+            return fail(errc::io, core::tr("sdl_platform.sdl_setrenderlogicalpresentation",
+                                           {SDL_GetError()}));
     }
     {
         const core::stage_scope uploading(core::stage::upload);
@@ -941,8 +946,10 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
             if (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
-                // The left stick as a signed byte each way (what the original's joystick routine gives).
-                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? i.stick_x : i.stick_y) = e.gaxis.value / 256;
+                // The left stick as a signed byte each way (what the original's joystick routine
+                // gives).
+                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? i.stick_x : i.stick_y) =
+                    e.gaxis.value / 256;
                 out.push_back({input_event::kind::stick, {}, false, i.stick_x, i.stick_y});
             } else {
                 // The right stick and the triggers count as buttons.

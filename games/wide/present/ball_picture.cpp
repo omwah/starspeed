@@ -1,5 +1,7 @@
 #include "games/wide/present/ball_picture.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -32,15 +34,12 @@ core::result<std::vector<content::image>> ball_levels(const content::image& pict
         return core::fail(core::errc::invalid, why);
     };
     if (picture.format != content::pixel_format::indexed8 || !picture.pal || !picture.valid())
-        return refused("a ball's picture must be a PNG with a palette, each ground's eight tones "
-                       "one after another in it");
+        return refused(core::tr("ball_picture.balls_picture_must_png_palette"));
     const int side = picture.width;
     if (side < ball_side_least || side > ball_side_most || (side & (side - 1)) != 0 ||
         picture.height != 6 * side)
-        return refused("a ball's picture must be the six sides of a cube one under another, its "
-                       "width a power of two from 16 to 2048 and its height six times that, for "
-                       "example 1024 x 6144; this one is " +
-                       std::to_string(picture.width) + " x " + std::to_string(picture.height));
+        return refused(core::tr("ball_picture.balls_picture_must_six_sides",
+                                {std::to_string(picture.width), std::to_string(picture.height)}));
     std::vector<content::image> levels;
     std::vector<std::uint8_t> grounds(picture.pixels.size());
     std::transform(picture.pixels.begin(), picture.pixels.end(), grounds.begin(),

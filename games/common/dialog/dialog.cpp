@@ -1,5 +1,6 @@
 #include "games/common/dialog/dialog.h"
 
+#include "core/words.h"
 #include "games/common/old_names.h"
 
 #include <algorithm>
@@ -27,27 +28,26 @@ core::result<condition::op> parse_op(const std::string& s) {
         return condition::op::gt;
     if (s == ">=")
         return condition::op::ge;
-    return fail(errc::bad_format, "dialog: unknown comparison '" + s + "'");
+    return fail(errc::bad_format, core::tr("dialog.dialog_unknown_comparison", {s}));
 }
 
 core::result<std::vector<effect>> parse_effects(const json& j, const std::string& where) {
     std::vector<effect> out;
     if (!j.is_array())
-        return fail(errc::bad_format, "dialog: " + where + ": 'effects' must be an array");
+        return fail(errc::bad_format, core::tr("dialog.dialog_effects_must_array", {where}));
     for (const auto& e : j) {
         effect fx;
         if (!e.is_object() || !e.contains("var") || !e["var"].is_string())
-            return fail(errc::bad_format, "dialog: " + where + ": an effect needs a 'var'");
+            return fail(errc::bad_format, core::tr("dialog.dialog_effect_needs_var", {where}));
         fx.variable = e["var"].get<std::string>();
         if (e.contains("set") && e["set"].is_string()) {
             fx.what = effect::kind::set_text, fx.text = e["set"].get<std::string>();
             if (program_number(fx.variable))
-                return fail(errc::bad_format, "dialog: " + where + ": '" + fx.variable +
-                                                  "' is a variable the program keeps as a whole "
-                                                  "number: it cannot be set to a text");
+                return fail(errc::bad_format, core::tr("dialog.dialog_variable_program_keeps_whole",
+                                                       {where, fx.variable}));
             if (const auto why = text_fault(fx.text); !why.empty())
                 return fail(errc::bad_format,
-                            "dialog: " + where + ": the text set to '" + fx.variable + "': " + why);
+                            core::tr("dialog.dialog_text_set", {where, fx.variable, why}));
         } else if (e.contains("set") && e["set"].is_number_integer())
             fx.what = effect::kind::set, fx.value = e["set"].get<std::int64_t>();
         else if (e.contains("add") && e["add"].is_number_integer())
@@ -58,11 +58,8 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
             fx.what = effect::kind::clamp, fx.value = e["clamp"][0].get<std::int64_t>(),
             fx.high = e["clamp"][1].get<std::int64_t>();
         else
-            return fail(
-                errc::bad_format,
-                "dialog: " + where +
-                    ": an effect needs an integer 'set' or 'add', a text 'set', or a 'copy' "
-                    "variable");
+            return fail(errc::bad_format,
+                        core::tr("dialog.dialog_effect_needs_integer_set", {where}));
         out.push_back(std::move(fx));
     }
     return out;
@@ -73,16 +70,16 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
 core::result<graph> parse_graph(const json& doc) {
     graph g;
     if (!doc.is_object() || !doc.contains("nodes") || !doc["nodes"].is_object())
-        return fail(errc::bad_format, "dialog: a graph needs a 'nodes' object");
+        return fail(errc::bad_format, core::tr("dialog.dialog_graph_needs_nodes_object"));
     if (!doc.contains("start") || !doc["start"].is_string())
-        return fail(errc::bad_format, "dialog: a graph needs a 'start' node");
+        return fail(errc::bad_format, core::tr("dialog.dialog_graph_needs_start_node"));
     g.start = doc["start"].get<std::string>();
 
     for (const auto& [id, nj] : doc["nodes"].items()) {
         node n;
         n.id = id;
         if (!nj.is_object() || !nj.contains("text") || !nj["text"].is_string())
-            return fail(errc::bad_format, "dialog: node '" + id + "' needs a 'text' string id");
+            return fail(errc::bad_format, core::tr("dialog.dialog_node_needs_text_string", {id}));
         n.text = nj["text"].get<std::string>();
         n.next = nj.value("next", "");
         if (nj.contains("on_enter")) {
@@ -94,24 +91,24 @@ core::result<graph> parse_graph(const json& doc) {
         if (nj.contains("choices")) {
             if (!nj["choices"].is_array())
                 return fail(errc::bad_format,
-                            "dialog: node '" + id + "': 'choices' must be an array");
+                            core::tr("dialog.dialog_node_choices_must_array", {id}));
             for (const auto& cj : nj["choices"]) {
                 choice c;
                 if (!cj.is_object() || !cj.contains("text") || !cj["text"].is_string())
                     return fail(errc::bad_format,
-                                "dialog: a choice in '" + id + "' needs a 'text' string id");
+                                core::tr("dialog.dialog_choice_needs_text_string", {id}));
                 c.text = cj["text"].get<std::string>();
                 c.target = cj.value("target", "");
                 if (cj.contains("when")) {
                     if (!cj["when"].is_array())
                         return fail(errc::bad_format,
-                                    "dialog: 'when' in '" + id + "' must be an array");
+                                    core::tr("dialog.dialog_when_must_array", {id}));
                     for (const auto& wj : cj["when"]) {
                         condition cond;
                         if (!wj.is_object() || !wj.contains("var") || !wj.contains("op") ||
                             !wj.contains("value")) {
-                            return fail(errc::bad_format, "dialog: a condition in '" + id +
-                                                              "' needs var, op and value");
+                            return fail(errc::bad_format,
+                                        core::tr("dialog.dialog_condition_needs_var_op", {id}));
                         }
                         cond.variable = wj["var"].get<std::string>();
                         auto op = parse_op(wj["op"].get<std::string>());
@@ -123,7 +120,7 @@ core::result<graph> parse_graph(const json& doc) {
                     }
                 }
                 if (cj.contains("effects")) {
-                    auto fx = parse_effects(cj["effects"], "a choice in '" + id + "'");
+                    auto fx = parse_effects(cj["effects"], core::tr("dialog.choice", {id}));
                     if (!fx)
                         return std::unexpected(fx.error());
                     c.effects = std::move(*fx);
@@ -136,16 +133,15 @@ core::result<graph> parse_graph(const json& doc) {
 
     // Every reference must lead somewhere.
     if (!g.find(g.start))
-        return fail(errc::bad_format, "dialog: start node '" + g.start + "' does not exist");
+        return fail(errc::bad_format, core::tr("dialog.dialog_start_node_does_not", {g.start}));
     for (const auto& [id, n] : g.nodes) {
         if (!n.next.empty() && !g.find(n.next))
             return fail(errc::bad_format,
-                        "dialog: node '" + id + "' continues to missing node '" + n.next + "'");
+                        core::tr("dialog.dialog_node_continues_missing_node", {id, n.next}));
         for (const auto& c : n.choices) {
             if (!c.target.empty() && !g.find(c.target))
-                return fail(errc::bad_format, "dialog: node '" + id +
-                                                  "' has a choice leading to missing node '" +
-                                                  c.target + "'");
+                return fail(errc::bad_format,
+                            core::tr("dialog.dialog_node_has_choice_leading", {id, c.target}));
         }
     }
     return g;
@@ -190,8 +186,8 @@ void apply(const effect& e, std::map<std::string, std::int64_t>& vars, text_map*
         if (!texts)
             return;
         if (const auto why = set_text(vars, *texts, e.variable, text); !why.empty())
-            std::fprintf(stderr, "warning: a talk does not set '%s' to its text: %s\n",
-                         e.variable.c_str(), why.c_str());
+            std::fputs(core::tr("dialog.warning_talk_does_not_set", {e.variable, why}).c_str(),
+                       stderr);
     };
     if (e.what == effect::kind::set_text) {
         set_words(e.text);
@@ -279,13 +275,13 @@ namespace {
 core::result<std::vector<condition>> parse_conditions(const json& j, const std::string& where) {
     std::vector<condition> out;
     if (!j.is_array())
-        return fail(errc::bad_format, "dialog: " + where + ": 'when' must be an array");
+        return fail(errc::bad_format, core::tr("dialog.dialog_when_must_array_2", {where}));
     for (const auto& wj : j) {
         condition c;
         if (!wj.is_object() || !wj.contains("var") || !wj.contains("op") ||
             !(wj.contains("value") || wj.contains("other")))
             return fail(errc::bad_format,
-                        "dialog: " + where + ": a condition needs var, op and value (or other)");
+                        core::tr("dialog.dialog_condition_needs_var_op_value", {where}));
         c.variable = wj["var"].get<std::string>();
         auto op = parse_op(wj["op"].get<std::string>());
         if (!op)
@@ -295,27 +291,22 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
             c.mask = wj["mask"].get<std::int64_t>();
         if (wj.contains("other")) {
             if (wj.contains("value") && wj["value"].is_string())
-                return fail(errc::bad_format,
-                            "dialog: " + where + ": '" + c.variable +
-                                "' is compared with 'other' and with a text 'value': 'other' "
-                                "compares numbers, and the text would be passed over");
+                return fail(errc::bad_format, core::tr("dialog.dialog_compared_other_text_value",
+                                                       {where, c.variable}));
             c.other = wj["other"].get<std::string>();
         } else if (wj["value"].is_string()) {
             // A test of text: equal or not, of the whole text (no mask, no order).
             c.of_text = true;
             c.text = wj["value"].get<std::string>();
             if (c.comparison != condition::op::eq && c.comparison != condition::op::ne)
-                return fail(errc::bad_format,
-                            "dialog: " + where + ": '" + c.variable +
-                                "' is compared with a text, and a text is compared only with == "
-                                "or !=");
+                return fail(errc::bad_format, core::tr("dialog.dialog_compared_text_text_compared",
+                                                       {where, c.variable}));
             if (wj.contains("mask"))
-                return fail(errc::bad_format, "dialog: " + where + ": '" + c.variable +
-                                                  "' is compared with a text: a mask is for a "
-                                                  "number");
+                return fail(errc::bad_format, core::tr("dialog.dialog_compared_text_mask_number",
+                                                       {where, c.variable}));
             if (const auto why = text_fault(c.text); !why.empty())
-                return fail(errc::bad_format, "dialog: " + where + ": the text '" + c.variable +
-                                                  "' is compared with: " + why);
+                return fail(errc::bad_format,
+                            core::tr("dialog.dialog_text_compared", {where, c.variable, why}));
         } else {
             c.value = wj["value"].get<std::int64_t>();
         }
@@ -327,10 +318,10 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
 core::result<std::vector<std::string>> parse_strings(const json& j, const std::string& where) {
     std::vector<std::string> out;
     if (!j.is_array())
-        return fail(errc::bad_format, "dialog: " + where + " must be an array of strings");
+        return fail(errc::bad_format, core::tr("dialog.dialog_must_array_strings", {where}));
     for (const auto& s : j) {
         if (!s.is_string())
-            return fail(errc::bad_format, "dialog: " + where + " must be an array of strings");
+            return fail(errc::bad_format, core::tr("dialog.dialog_must_array_strings", {where}));
         out.push_back(s.get<std::string>());
     }
     return out;
@@ -345,29 +336,31 @@ bool valid_target(const conversation& c, const std::string& t) {
 core::result<conversation> parse_conversation(const json& doc) {
     conversation c;
     if (!doc.is_object() || !doc.contains("states") || !doc["states"].is_object())
-        return fail(errc::bad_format, "dialog: a conversation needs a 'states' object");
+        return fail(errc::bad_format, core::tr("dialog.dialog_conversation_needs_states_object"));
     if (const auto old = old_names::used_in(doc); !old.empty())
-        return fail(errc::bad_format, "dialog: '" + old + "' is now '" + old_names::renamed(old) + "'");
+        return fail(errc::bad_format,
+                    core::tr("dialog.dialog_now", {old, old_names::renamed(old)}));
     if (!doc.contains("bin") || !doc["bin"].is_string())
-        return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
+        return fail(errc::bad_format, core::tr("dialog.dialog_conversation_needs_bin_file"));
     c.bin = doc["bin"].get<std::string>();
     if (doc.contains("on_end")) {
         if (!doc["on_end"].is_array())
-            return fail(errc::bad_format, "dialog: 'on_end' must be an array");
+            return fail(errc::bad_format, core::tr("dialog.dialog_on_end_must_array"));
         for (const auto& ej : doc["on_end"]) {
             end_rule r;
             if (ej.contains("when")) {
-                auto w = parse_conditions(ej["when"], "an on_end rule");
+                auto w = parse_conditions(ej["when"], core::tr("dialog.on_end_rule"));
                 if (!w)
                     return std::unexpected(w.error());
                 r.when = std::move(*w);
             }
-            auto fx = parse_effects(ej.value("effects", json::array()), "an on_end rule");
+            auto fx =
+                parse_effects(ej.value("effects", json::array()), core::tr("dialog.on_end_rule"));
             if (!fx)
                 return std::unexpected(fx.error());
             r.effects = std::move(*fx);
             if (ej.contains("actions")) {
-                auto a = parse_strings(ej["actions"], "an on_end rule");
+                auto a = parse_strings(ej["actions"], core::tr("dialog.on_end_rule"));
                 if (!a)
                     return std::unexpected(a.error());
                 r.actions = std::move(*a);
@@ -377,21 +370,22 @@ core::result<conversation> parse_conversation(const json& doc) {
     }
     if (doc.contains("init")) {
         if (!doc["init"].is_array())
-            return fail(errc::bad_format, "dialog: 'init' must be an array");
+            return fail(errc::bad_format, core::tr("dialog.dialog_init_must_array"));
         for (const auto& ij : doc["init"]) {
             init_rule r;
             if (ij.contains("when")) {
-                auto w = parse_conditions(ij["when"], "an init rule");
+                auto w = parse_conditions(ij["when"], core::tr("dialog.init_rule"));
                 if (!w)
                     return std::unexpected(w.error());
                 r.when = std::move(*w);
             }
-            auto fx = parse_effects(ij.value("effects", json::array()), "an init rule");
+            auto fx =
+                parse_effects(ij.value("effects", json::array()), core::tr("dialog.init_rule"));
             if (!fx)
                 return std::unexpected(fx.error());
             r.effects = std::move(*fx);
             if (ij.contains("actions")) {
-                auto a = parse_strings(ij["actions"], "an init rule's 'actions'");
+                auto a = parse_strings(ij["actions"], core::tr("dialog.init_rules_actions"));
                 if (!a)
                     return std::unexpected(a.error());
                 r.actions = std::move(*a);
@@ -401,10 +395,11 @@ core::result<conversation> parse_conversation(const json& doc) {
     }
     if (doc.contains("insert_species")) {
         if (!doc["insert_species"].is_object())
-            return fail(errc::bad_format, "dialog: 'insert_species' must be an object of node numbers to variables");
+            return fail(errc::bad_format, core::tr("dialog.dialog_insert_species_must_object"));
         for (const auto& [node, var] : doc["insert_species"].items()) {
             if (!var.is_string())
-                return fail(errc::bad_format, "dialog: 'insert_species' variables must be strings");
+                return fail(errc::bad_format,
+                            core::tr("dialog.dialog_insert_species_variables_must"));
             c.insert_species[std::atoi(node.c_str())] = var.get<std::string>();
         }
     }
@@ -416,10 +411,10 @@ core::result<conversation> parse_conversation(const json& doc) {
     }
     if (doc.contains("derived")) {
         if (!doc["derived"].is_object())
-            return fail(errc::bad_format, "dialog: 'derived' must be an object");
+            return fail(errc::bad_format, core::tr("dialog.dialog_derived_must_object"));
         for (const auto& [name, dj] : doc["derived"].items()) {
             if (!dj.is_object() || !dj.contains("of"))
-                return fail(errc::bad_format, "dialog: derived '" + name + "' needs 'of'");
+                return fail(errc::bad_format, core::tr("dialog.dialog_derived_needs", {name}));
             derived_var d;
             d.of = dj["of"].get<std::string>();
             d.add = dj.value("add", std::int64_t{0});
@@ -439,14 +434,14 @@ core::result<conversation> parse_conversation(const json& doc) {
         c.on_start_actions = std::move(*a);
     }
     if (!doc.contains("start") || !doc["start"].is_array() || doc["start"].empty())
-        return fail(errc::bad_format, "dialog: a conversation needs a non-empty 'start' list");
+        return fail(errc::bad_format, core::tr("dialog.dialog_conversation_needs_non_empty"));
     for (const auto& rj : doc["start"]) {
         start_rule r;
         if (!rj.is_object() || !rj.contains("state") || !rj["state"].is_string())
-            return fail(errc::bad_format, "dialog: a start rule needs a 'state'");
+            return fail(errc::bad_format, core::tr("dialog.dialog_start_rule_needs_state"));
         r.state = rj["state"].get<std::string>();
         if (rj.contains("when")) {
-            auto w = parse_conditions(rj["when"], "a start rule");
+            auto w = parse_conditions(rj["when"], core::tr("dialog.start_rule"));
             if (!w)
                 return std::unexpected(w.error());
             r.when = std::move(*w);
@@ -458,11 +453,11 @@ core::result<conversation> parse_conversation(const json& doc) {
         conv_state st;
         st.id = id;
         if (!sj.is_object())
-            return fail(errc::bad_format, "dialog: state '" + id + "' must be an object");
+            return fail(errc::bad_format, core::tr("dialog.dialog_state_must_object", {id}));
         st.ends = sj.value("end", false);
         if (sj.contains("switch")) {
             if (!sj["switch"].is_array())
-                return fail(errc::bad_format, "dialog: 'switch' in '" + id + "' must be an array");
+                return fail(errc::bad_format, core::tr("dialog.dialog_switch_must_array", {id}));
             for (const auto& bj : sj["switch"]) {
                 conv_state::branch b;
                 b.target = bj.value("target", "");
@@ -489,7 +484,7 @@ core::result<conversation> parse_conversation(const json& doc) {
             st.on_enter = std::move(*fx);
         }
         if (sj.contains("actions")) {
-            auto a = parse_strings(sj["actions"], "'actions' in '" + id + "'");
+            auto a = parse_strings(sj["actions"], core::tr("dialog.actions", {id}));
             if (!a)
                 return std::unexpected(a.error());
             st.enter_actions = std::move(*a);
@@ -498,13 +493,13 @@ core::result<conversation> parse_conversation(const json& doc) {
             conv_choice ch;
             ch.target = cj.value("target", "");
             if (cj.contains("effects")) {
-                auto fx = parse_effects(cj["effects"], "a choice in '" + id + "'");
+                auto fx = parse_effects(cj["effects"], core::tr("dialog.choice", {id}));
                 if (!fx)
                     return std::unexpected(fx.error());
                 ch.effects = std::move(*fx);
             }
             if (cj.contains("actions")) {
-                auto a = parse_strings(cj["actions"], "'actions' of a choice in '" + id + "'");
+                auto a = parse_strings(cj["actions"], core::tr("dialog.actions_choice", {id}));
                 if (!a)
                     return std::unexpected(a.error());
                 ch.actions = std::move(*a);
@@ -513,7 +508,7 @@ core::result<conversation> parse_conversation(const json& doc) {
         };
         if (sj.contains("choices")) {
             if (!sj["choices"].is_array())
-                return fail(errc::bad_format, "dialog: 'choices' in '" + id + "' must be an array");
+                return fail(errc::bad_format, core::tr("dialog.dialog_choices_must_array", {id}));
             for (const auto& cj : sj["choices"]) {
                 auto ch = parse_choice(cj);
                 if (!ch)
@@ -523,11 +518,12 @@ core::result<conversation> parse_conversation(const json& doc) {
         }
         if (sj.contains("list")) {
             if (!sj["list"].is_array())
-                return fail(errc::bad_format, "dialog: 'list' in '" + id + "' must be an array");
+                return fail(errc::bad_format, core::tr("dialog.dialog_list_must_array", {id}));
             for (const auto& lj : sj["list"]) {
                 conv_state::line line;
                 if (!lj.is_object() || !lj.contains("text") || !lj["text"].is_number_integer())
-                    return fail(errc::bad_format, "dialog: a line of '" + id + "' needs a 'text' number");
+                    return fail(errc::bad_format,
+                                core::tr("dialog.dialog_line_needs_text_number", {id}));
                 line.text = lj["text"].get<int>();
                 if (lj.contains("when")) {
                     auto w = parse_conditions(lj["when"], "state '" + id + "'");
@@ -543,7 +539,7 @@ core::result<conversation> parse_conversation(const json& doc) {
             }
         }
         if (sj.contains("figures")) {
-            auto f = parse_strings(sj["figures"], "'figures' in '" + id + "'");
+            auto f = parse_strings(sj["figures"], core::tr("dialog.figures", {id}));
             if (!f)
                 return std::unexpected(f.error());
             st.figures = std::move(*f);
@@ -551,37 +547,35 @@ core::result<conversation> parse_conversation(const json& doc) {
         st.entry_var = sj.value("entry_var", "");
         const bool has_node = st.node >= 0;
         if (!st.ends && st.branches.empty() && !has_node)
-            return fail(errc::bad_format, "dialog: state '" + id + "' has no node, switch or end");
+            return fail(errc::bad_format, core::tr("dialog.dialog_state_has_no_node", {id}));
         if (!st.branches.empty() && (has_node || !st.choices.empty()))
-            return fail(errc::bad_format, "dialog: state '" + id + "' mixes a switch with a node");
+            return fail(errc::bad_format, core::tr("dialog.dialog_state_mixes_switch_node", {id}));
         c.states[id] = std::move(st);
     }
 
     for (const auto& r : c.start) {
         if (!c.find(r.state))
             return fail(errc::bad_format,
-                        "dialog: a start rule names missing state '" + r.state + "'");
+                        core::tr("dialog.dialog_start_rule_names_missing", {r.state}));
     }
     for (const auto& [id, st] : c.states) {
         for (const auto& b : st.branches) {
             if (b.target.empty() || !valid_target(c, b.target))
-                return fail(errc::bad_format, "dialog: state '" + id +
-                                                  "' switches to missing state '" + b.target + "'");
+                return fail(errc::bad_format,
+                            core::tr("dialog.dialog_state_switches_missing_state", {id, b.target}));
         }
         for (const auto& line : st.list)
             if (!valid_target(c, line.choice.target))
-                return fail(errc::bad_format, "dialog: state '" + id + "' has a line leading to missing state '" +
-                                                  line.choice.target + "'");
+                return fail(errc::bad_format, core::tr("dialog.dialog_state_has_line_leading",
+                                                       {id, line.choice.target}));
         for (const auto& ch : st.choices) {
             if (!valid_target(c, ch.target))
-                return fail(errc::bad_format, "dialog: state '" + id +
-                                                  "' has a choice leading to missing state '" +
-                                                  ch.target + "'");
+                return fail(errc::bad_format,
+                            core::tr("dialog.dialog_state_has_choice_leading", {id, ch.target}));
         }
         if (!st.continue_to.empty() && !valid_target(c, st.continue_to))
-            return fail(errc::bad_format, "dialog: state '" + id +
-                                              "' continues to missing state '" + st.continue_to +
-                                              "'");
+            return fail(errc::bad_format, core::tr("dialog.dialog_state_continues_missing_state",
+                                                   {id, st.continue_to}));
     }
     return c;
 }
@@ -796,7 +790,8 @@ bool conversation_runner::choose(std::size_t n) {
     settle_texts(*variables_, *texts_);
     if (!still_holds(n))
         return false;
-    const conv_choice& ch = n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
+    const conv_choice& ch =
+        n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
     for (const auto& e : ch.effects)
         apply(e, *variables_, texts_);
     run_actions(ch.actions);
@@ -866,59 +861,60 @@ std::vector<variable_use> variable_uses(const conversation& c) {
     const auto conditions = [&](const std::vector<condition>& when, const std::string& where) {
         for (const auto& w : when) {
             if (w.of_text) {
-                use(w.variable, as::text, where, "a condition compares it with a text");
+                use(w.variable, as::text, where, core::tr("dialog.condition_compares_text"));
                 continue;
             }
             if (!w.other.empty()) {
-                use(w.variable, as::number, where, "a condition compares it with another variable");
+                use(w.variable, as::number, where,
+                    core::tr("dialog.condition_compares_another_variable"));
                 use(w.other, as::number, where,
-                    "a condition compares another variable with it ('other')");
+                    core::tr("dialog.condition_compares_another_variable_other"));
                 continue;
             }
-            use(w.variable, as::number, where, "a condition compares it with a number");
+            use(w.variable, as::number, where, core::tr("dialog.condition_compares_number"));
         }
     };
     const auto effects = [&](const std::vector<effect>& fx, const std::string& where) {
         for (const auto& e : fx)
             switch (e.what) {
             case effect::kind::set_text:
-                use(e.variable, as::text, where, "an effect sets it to a text");
+                use(e.variable, as::text, where, core::tr("dialog.effect_sets_text"));
                 break;
             case effect::kind::set:
-                use(e.variable, as::number, where, "an effect sets it to a number");
+                use(e.variable, as::number, where, core::tr("dialog.effect_sets_number"));
                 break;
             case effect::kind::add:
-                use(e.variable, as::number, where, "an effect adds to it");
+                use(e.variable, as::number, where, core::tr("dialog.effect_adds"));
                 break;
             case effect::kind::clamp:
-                use(e.variable, as::number, where, "an effect clamps it");
+                use(e.variable, as::number, where, core::tr("dialog.effect_clamps"));
                 break;
             case effect::kind::copy:
-                use(e.variable, as::same_as, where, "an effect copies '" + e.source + "' to it",
+                use(e.variable, as::same_as, where, core::tr("dialog.effect_copies", {e.source}),
                     e.source);
                 break;
             }
     };
     for (const auto& r : c.start)
-        conditions(r.when, "a start rule");
+        conditions(r.when, core::tr("dialog.start_rule"));
     for (const auto& r : c.init) {
-        conditions(r.when, "an init rule");
-        effects(r.effects, "an init rule");
+        conditions(r.when, core::tr("dialog.init_rule"));
+        effects(r.effects, core::tr("dialog.init_rule"));
     }
     for (const auto& r : c.on_end) {
-        conditions(r.when, "an on_end rule");
-        effects(r.effects, "an on_end rule");
+        conditions(r.when, core::tr("dialog.on_end_rule"));
+        effects(r.effects, core::tr("dialog.on_end_rule"));
     }
     for (const auto& name : c.world_inputs)
-        use(name, as::number, "world_inputs", "the game fills it in as a number");
+        use(name, as::number, "world_inputs", core::tr("dialog.game_fills_number"));
     for (const auto& [node, name] : c.insert_species)
-        use(name, as::number, "insert_species", "it holds the place of a species");
+        use(name, as::number, "insert_species", core::tr("dialog.holds_place_species"));
     for (const auto& [name, d] : c.derived) {
         const std::string where = "derived '" + name + "'";
-        use(name, as::number, where, "it is computed as a number");
-        use(d.of, as::number, where, "it is added up ('of')");
+        use(name, as::number, where, core::tr("dialog.computed_number"));
+        use(d.of, as::number, where, core::tr("dialog.added_up"));
         for (const auto& more : d.plus)
-            use(more, as::number, where, "it is added up ('plus')");
+            use(more, as::number, where, core::tr("dialog.added_up_plus"));
     }
     for (const auto& [id, st] : c.states) {
         const std::string where = "state '" + id + "'";
@@ -931,11 +927,11 @@ std::vector<variable_use> variable_uses(const conversation& c) {
             conditions(line.when, where);
             effects(line.choice.effects, where);
         }
-        use(st.node_var, as::number, where, "'node_var' adds it to the node");
-        use(st.music_var, as::number, where, "'music_var' adds it to the tune");
-        use(st.entry_var, as::number, where, "'entry_var' names the option highlighted first");
+        use(st.node_var, as::number, where, core::tr("dialog.node_var_adds_node"));
+        use(st.music_var, as::number, where, core::tr("dialog.music_var_adds_tune"));
+        use(st.entry_var, as::number, where, core::tr("dialog.entry_var_names_option_highlighted"));
         for (const auto& name : st.figures)
-            use(name, as::number, where, "'figures' sets it into the words as a digit");
+            use(name, as::number, where, core::tr("dialog.figures_sets_into_words_digit"));
     }
     return out;
 }

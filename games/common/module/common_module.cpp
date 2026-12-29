@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/hooks/sound_setup.h"
@@ -22,14 +23,14 @@ public:
 class no_front_end final : public port_front_end {
 public:
     bool ready(hooks::host_view&, std::string& why) override {
-        why = "this game has no front end";
+        why = core::tr("common_module.game_has_no_front_end");
         return false;
     }
     const content::font& font(hooks::host_view&) override { return none_; }
     const content::font& cockpit_font(hooks::host_view&) override { return none_; }
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view&, const hooks::launch_request&) override {
-        return core::fail(core::errc::invalid, "this game has no front end");
+        return core::fail(core::errc::invalid, core::tr("common_module.game_has_no_front_end"));
     }
 
 private:
@@ -40,14 +41,14 @@ public:
     std::unique_ptr<audio::sound_driver> adlib(hooks::host_view&, audio::opl_synth&,
                                                std::chrono::nanoseconds,
                                                std::string& error) override {
-        error = "this game has no sound driver";
+        error = core::tr("common_module.game_has_no_sound_driver");
         return nullptr;
     }
     bool has_mt32_driver(hooks::host_view&) override { return false; }
     std::unique_ptr<audio::sound_driver> mt32(hooks::host_view&, audio::midi_sink&,
                                               std::chrono::nanoseconds,
                                               std::string& error) override {
-        error = "this game has no sound driver";
+        error = core::tr("common_module.game_has_no_sound_driver");
         return nullptr;
     }
     std::optional<std::string_view> startup_cue(hooks::host_view&) override { return std::nullopt; }
@@ -63,7 +64,8 @@ void load_module(hooks::mod_host& host, std::unique_ptr<present::presentation> d
                           host.species_handler_catalog(), host.own_rules(), std::move(drawing),
                           std::move(makers));
     for (const auto& layer : controls::flight_layers())
-        host.register_flight_layer({std::string(layer.name), std::string(layer.summary), layer.make});
+        host.register_flight_layer(
+            {std::string(layer.name), std::string(layer.summary), layer.make});
 }
 
 } // namespace starspeed::games::common

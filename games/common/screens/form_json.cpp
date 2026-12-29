@@ -1,6 +1,7 @@
 #include "games/common/screens/form_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/control_skin.h"
@@ -52,11 +53,11 @@ bool worked(form_part part) {
 std::string a_part(form_part part) {
     switch (part) {
     case form_part::words:
-        return "an item of words";
+        return core::tr("form_json.item_words");
     case form_part::text_field:
-        return "a text field";
+        return core::tr("form_json.text_field");
     case form_part::tabs:
-        return "a strip of tabs";
+        return core::tr("form_json.strip_tabs");
     default:
         return "a " + std::string(std::ranges::find(parts, part, &part_entry::part)->name);
     }
@@ -69,8 +70,8 @@ std::string in_marks(std::string_view name) {
 /// What keeps a script's table that holds entries in order from being a list, as a sentence, or
 /// nothing. Such a table comes by its numbers: it has a hole (`{"Fuel", nil, "Tea"}`), which
 /// `hole` says what to do about, or an entry with a name among them.
-std::string list_fault(const json& in, const char* hole = "Give every entry a value, for example "
-                                                          "\"\" for an empty cell.") {
+std::string list_fault(const json& in,
+                       const std::string& hole = core::tr("form_json.give_every_entry")) {
     if (!in.is_object())
         return {};
     bool numbered = false;
@@ -83,10 +84,8 @@ std::string list_fault(const json& in, const char* hole = "Give every entry a va
     if (!numbered)
         return {};
     if (name.empty())
-        return std::string("the list has a hole: one of its entries is nil. ") + hole;
-    return "the list has an entry called '" + form_letters(name) +
-           "' among its entries. A list takes only values in order, without names, for example "
-           "{\"Quay\", \"Ember\"}: take the name away, or move it out of the list.";
+        return core::tr("form_json.list_has_hole_one_entries", {hole});
+    return core::tr("form_json.list_has_entry_called_among", {form_letters(name)});
 }
 
 /// A list, or the empty table of a script, which may be either.
@@ -107,18 +106,15 @@ public:
         const auto list = at.find(key);
         if (list != at.end())
             if (const auto fault =
-                    list_fault(*list, "For an item that is only there at times, write "
-                                      "false, for example docked and {button = "
-                                      "\"Undock\"} or false.");
+                    list_fault(*list, core::tr("form_json.item_only_there_times_write").c_str());
                 !fault.empty())
                 return in_.fail(where, in_marks(key) + ": " + fault);
         if (list == at.end() || !is_list(*list))
-            return in_.fail(where, in_marks(key) + " must be a list of items, for example " +
-                                       std::string(key) + " = {{button = \"Done\"}}.");
+            return in_.fail(where, core::tr("form_json.must_list_items_button_done",
+                                            {in_marks(key), std::string(key)}));
         if (depth > ceilings::depth)
-            return in_.fail(where, "items are inside one another more than " +
-                                       std::to_string(ceilings::depth) +
-                                       " deep, which is the most a page can have.");
+            return in_.fail(where, core::tr("form_json.items_inside_one_another_more",
+                                            {std::to_string(ceilings::depth)}));
         int number = 0;
         for (const auto& given : *list) {
             ++number;
@@ -126,7 +122,8 @@ public:
                 continue; // (one that is not there now)
             out.emplace_back();
             if (!item(given, out.back(),
-                      (where.empty() ? "item " : where + ", its item ") + std::to_string(number),
+                      (where.empty() ? "item " : core::tr("form_json.item", {where})) +
+                          std::to_string(number),
                       inside, depth))
                 return false;
         }
@@ -139,10 +136,8 @@ public:
                bool needed = false, bool lines = false) {
         const auto found = at.find(key);
         if (found == at.end())
-            return needed ? in_.fail(where, in_marks(key) +
-                                                " is needed: the words it shows, for "
-                                                "example " +
-                                                std::string(key) + " = \"Fuel\".")
+            return needed ? in_.fail(where, core::tr("form_json.needed_words_shows_fuel",
+                                                     {in_marks(key), std::string(key)}))
                           : true;
         return one_text(*found, out, where, in_marks(key), lines);
     }
@@ -154,8 +149,8 @@ public:
             return true;
         }
         if (!in.is_string() || in.get_ref<const std::string&>().size() > ceilings::text_bytes)
-            return in_.fail(where, what + " must be words, or a whole number, of at most " +
-                                       std::to_string(ceilings::text_bytes) + " bytes.");
+            return in_.fail(where, core::tr("form_json.must_words_whole_number_most",
+                                            {what, std::to_string(ceilings::text_bytes)}));
         const auto& text = in.get_ref<const std::string&>();
         out = lines ? form_letters(text) : one_line(text);
         return true;
@@ -166,8 +161,8 @@ public:
         if (const auto fault = list_fault(in); !fault.empty())
             return in_.fail(where, what + ": " + fault);
         if (!in.is_array() || in.empty() || in.size() > static_cast<std::size_t>(most))
-            return in_.fail(where, what + " must be a list of 1 to " + std::to_string(most) +
-                                       " names, for example {\"Quay\", \"Ember\"}.");
+            return in_.fail(
+                where, core::tr("form_json.must_list_1_names_quay", {what, std::to_string(most)}));
         for (std::size_t i = 0; i < in.size(); ++i) {
             out.emplace_back();
             if (!one_text(in[i], out.back(), where, what + " entry " + std::to_string(i + 1)))
@@ -179,11 +174,10 @@ public:
     bool rows(const json& in, std::size_t columns, std::vector<form_row>& out,
               const std::string& where) {
         if (const auto fault = list_fault(in); !fault.empty())
-            return in_.fail(where, "the rows: " + fault);
+            return in_.fail(where, core::tr("form_json.rows", {fault}));
         if (!is_list(in) || in.size() > static_cast<std::size_t>(ceilings::rows))
-            return in_.fail(where, "the rows must be a list of at most " +
-                                       std::to_string(ceilings::rows) +
-                                       " rows, for example {\"Fuel\", \"Lamp oil\"}.");
+            return in_.fail(where, core::tr("form_json.rows_must_list_most_rows",
+                                            {std::to_string(ceilings::rows)}));
         for (std::size_t i = 0; i < in.size(); ++i) {
             out.emplace_back();
             if (!row(in[i], columns, out.back(),
@@ -201,10 +195,7 @@ private:
             for (auto at = in.begin(); at != in.end(); ++at)
                 (entry_number(at.key()).empty() ? named : numbered) = true;
             if (numbered && named)
-                return in_.fail(where,
-                                "a row is either a list of words or a table with 'cells', not "
-                                "both at once, and no word of it may be nil: write, for "
-                                "example, {cells = {\"Fuel\", 4}, enabled = false}.");
+                return in_.fail(where, core::tr("form_json.row_either_list_words_table"));
             if (numbered)
                 return in_.fail(where, list_fault(in));
             if (!known_keys(in_, in, {"cells", "enabled", "why", "tip"}, where) ||
@@ -214,18 +205,16 @@ private:
                 return false;
             const auto found = in.find("cells");
             if (found == in.end())
-                return in_.fail(where, "'cells' is needed: the words of the row, for example "
-                                       "{cells = {\"Fuel\", 4}, enabled = false}.");
+                return in_.fail(where, core::tr("form_json.cells_needed_words_row_cells"));
             cells = &*found;
             if (const auto fault = list_fault(*cells); !fault.empty())
-                return in_.fail(where, "'cells': " + fault);
+                return in_.fail(where, core::tr("form_json.cells", {fault}));
         }
         if (!cells->is_array()) {
             out.cells.emplace_back();
             if (cells->is_object())
-                return in_.fail(where, "a row must be words, a whole number, or a list of them, "
-                                       "for example {\"Fuel\", 4}.");
-            if (!one_text(*cells, out.cells.back(), where, "the row"))
+                return in_.fail(where, core::tr("form_json.row_must_words_whole_number"));
+            if (!one_text(*cells, out.cells.back(), where, core::tr("form_json.row")))
                 return false;
         } else {
             for (std::size_t c = 0; c < cells->size() && c <= columns; ++c) {
@@ -236,8 +225,8 @@ private:
             }
         }
         if (out.cells.size() > columns)
-            return in_.fail(where, "the row has more cells than the list has columns, which is " +
-                                       std::to_string(columns) + ".");
+            return in_.fail(
+                where, core::tr("form_json.row_has_more_cells_than", {std::to_string(columns)}));
         out.cells.resize(columns);
         return true;
     }
@@ -250,21 +239,18 @@ private:
         auto& o = out.options;
         const std::string kind = a_part(out.part);
         if (!worked(out.part) && at.contains("tip"))
-            return in_.fail(where,
-                            "only an item the player works has a 'tip': " + kind + " shows none.");
+            return in_.fail(where, core::tr("form_json.only_item_player_works_has", {kind}));
         if (!worked(out.part) && !holds_others(out.part))
             for (const char* const key : {"enabled", "why"})
                 if (at.contains(key))
-                    return in_.fail(where,
-                                    kind + " cannot be greyed, and has no " + in_marks(key) +
-                                        ". What the player works can be, and a panel, a row, a "
-                                        "column or a grid with all in it.");
+                    return in_.fail(where, core::tr("form_json.cannot_greyed_has_no_what",
+                                                    {kind, in_marks(key)}));
         if (!in_.flag(at, "enabled", o.enabled, where) ||
             !words(at, "why", o.why, where, false, true) ||
             !words(at, "tip", o.tip, where, false, true) || !in_.words(at, "look", o.look, where))
             return false;
         if (!o.look.empty() && (o.look != danger || out.part != form_part::button))
-            return in_.fail(where, "'look' can only be \"danger\", and only a button can have it.");
+            return in_.fail(where, core::tr("form_json.look_can_only_danger_only"));
         return named(at, out, where) && placed(at, out, where, inside);
     }
 
@@ -274,8 +260,7 @@ private:
         auto& id = out.options.id;
         if (const auto given = at.find("id"); given != at.end()) {
             if (!given->is_string() || !form_id(given->get_ref<const std::string&>()))
-                return in_.fail(where, "'id' must be 1 to 24 lower case letters, digits and '_', "
-                                       "starting with a letter, for example id = \"fuel_wanted\".");
+                return in_.fail(where, core::tr("form_json.id_must_1_24_lower"));
             id = given->get<std::string>();
         } else if (out.part == form_part::panel) {
             id = "panel:" + std::to_string(++panels_); // (its title may change)
@@ -294,19 +279,16 @@ private:
         if (added)
             return true;
         if (at.contains("id"))
-            return in_.fail(where, "it has the same id as " + first->second + ": " + in_marks(id) +
-                                       ". Give each an id of its own.");
-        if (out.part == form_part::list || out.part == form_part::tabs)
             return in_.fail(
-                where, "it is the second " +
-                           std::string(out.part == form_part::list ? "list" : "strip of tabs") +
-                           " with no 'id', as " + first->second +
-                           " is, and the page could not tell them apart. Give one of "
-                           "them an id, for example id = \"second\".");
-        return in_.fail(where,
-                        "it is the same as " + first->second + ", " + a_part(out.part) +
-                            " with the same words, and the page could not tell them apart. Give "
-                            "one of them an id, for example id = \"second\".");
+                where, core::tr("form_json.has_same_id_give_each", {first->second, in_marks(id)}));
+        if (out.part == form_part::list || out.part == form_part::tabs)
+            return in_.fail(where, core::tr("form_json.second_no_id_page_could",
+                                            {std::string(out.part == form_part::list
+                                                             ? core::tr("form_json.list")
+                                                             : core::tr("form_json.strip_tabs_2")),
+                                             first->second}));
+        return in_.fail(where, core::tr("form_json.same_same_words_page_could",
+                                        {first->second, a_part(out.part)}));
     }
 
     bool placed(const json& at, form_item& out, const std::string& where, form_part inside) {
@@ -314,26 +296,17 @@ private:
         const std::string kind = a_part(out.part);
         if (const auto width = at.find("width"); width != at.end()) {
             if (inside != form_part::row)
-                return in_.fail(where,
-                                "'width' is only for an item directly in a row, which it "
-                                "shares with the others there. Put the item in one, for "
-                                "example {row = {{button = \"Go\", width = 100}}}, or give it a "
-                                "place with 'at'.");
+                return in_.fail(where, core::tr("form_json.width_only_item_directly_row"));
             if (width->is_string() && width->get_ref<const std::string&>() == "fit") {
                 if (out.part != form_part::words && out.part != form_part::button &&
                     out.part != form_part::picture)
                     return in_.fail(where,
-                                    "width = \"fit\" is only for words, a button and a "
-                                    "picture, which have a width of their own: " +
-                                        kind +
-                                        " needs a whole number from 1 to 4096, for example "
-                                        "width = 200, or no 'width', for a share of the row.");
+                                    core::tr("form_json.width_fit_only_words_button", {kind}));
                 o.width = ui::fit_width;
             } else if (sequence::whole_between(*width, 1, 4096)) {
                 o.width = width->get<int>();
             } else {
-                return in_.fail(where, "'width' must be a whole number from 1 to 4096, or \"fit\" "
-                                       "for as wide as its words.");
+                return in_.fail(where, core::tr("form_json.width_must_whole_number_from"));
             }
         }
         if (const auto place = at.find("at"); place != at.end()) {
@@ -341,17 +314,13 @@ private:
                 !std::ranges::all_of(
                     *place, [](const json& v) { return sequence::whole_between(v, 0, 4096); }) ||
                 (*place)[2].get<int>() < 1 || (*place)[3].get<int>() < 1)
-                return in_.fail(where, "'at' must be the x, y, width and height of a place on the "
-                                       "page, for example at = {20, 300, 120, 20}.");
+                return in_.fail(where, core::tr("form_json.must_x_y_width_height"));
             o.at = render::rect{(*place)[0].get<int>(), (*place)[1].get<int>(),
                                 (*place)[2].get<int>(), (*place)[3].get<int>()};
             if (o.at->x + o.at->w > space_.width || o.at->y + o.at->h > space_.height)
-                return in_.fail(where,
-                                "'at' reaches outside the page, which is " +
-                                    std::to_string(space_.width) + " wide and " +
-                                    std::to_string(space_.height) +
-                                    " high: x and width together, and y and height together, "
-                                    "can be no more than that.");
+                return in_.fail(
+                    where, core::tr("form_json.reaches_outside_page_which_wide",
+                                    {std::to_string(space_.width), std::to_string(space_.height)}));
         }
         return true;
     }
@@ -369,11 +338,13 @@ private:
                 all += std::string(k) + ", ";
             const auto number = entry_number(key);
             return in_.fail(
-                where, a_part(part) +
-                           (number.empty() ? " has nothing called " + in_marks(form_letters(key))
-                                           : " takes no value without a name, as its entry " +
-                                                 std::string(number) + " is") +
-                           ". It takes " + all + "id, enabled, why, tip, width, at and look.");
+                where, core::tr("form_json.takes_id_enabled_why_tip",
+                                {a_part(part),
+                                 (number.empty() ? core::tr("form_json.has_nothing_called",
+                                                            {in_marks(form_letters(key))})
+                                                 : core::tr("form_json.takes_no_value_without_name",
+                                                            {std::string(number)})),
+                                 all}));
         }
         return true;
     }
@@ -384,8 +355,8 @@ private:
         if (given == at.end())
             return true;
         if (!given->is_object() || !given->contains(form_function))
-            return in_.fail(where, in_marks(key) + " must be a function, for example " + key +
-                                       " = function() return \"close\" end.");
+            return in_.fail(where, core::tr("form_json.must_function_function_return_close",
+                                            {in_marks(key), key}));
         out.function = given->at(form_function).get<int>();
         return true;
     }
@@ -399,18 +370,15 @@ private:
             if (!at.is_object() || !at.contains(p.name))
                 continue;
             if (found)
-                return in_.fail(number, "it is both " + a_part(found->part) + " and " +
-                                            a_part(p.part) +
-                                            ". An item is one thing: make two of it.");
+                return in_.fail(number, core::tr("form_json.both_item_one_thing_make",
+                                                 {a_part(found->part), a_part(p.part)}));
             found = &p;
         }
         if (!found)
-            return in_.fail(number, "an item is a table with one of these keys, which says what it "
-                                    "is: " +
-                                        all + ". For example {button = \"Done\"}.");
+            return in_.fail(number, core::tr("form_json.item_table_one_these_keys", {all}));
         if (++count_ > ceilings::items)
-            return in_.fail(number, "the page has more than " + std::to_string(ceilings::items) +
-                                        " items, which is the most it can have.");
+            return in_.fail(number, core::tr("form_json.page_has_more_than_items",
+                                             {std::to_string(ceilings::items)}));
         out.part = found->part;
         const std::string kind = a_part(out.part);
         // (What an item says is wrong names it by its words, where it has any.)
@@ -425,8 +393,7 @@ private:
         }
         if (inside == form_part::grid &&
             (holds_others(out.part) || out.part == form_part::tabs || out.part == form_part::list))
-            return in_.fail(where, "a grid holds items of one line each: " + kind +
-                                       " cannot be in it. Put it in a row or a column.");
+            return in_.fail(where, core::tr("form_json.grid_holds_items_one_line", {kind}));
         return options(at, out, where, inside) && own_keys(at, out, where, depth);
     }
 
@@ -450,7 +417,8 @@ private:
                     return false;
                 out.options.style = ui::toggle_style_of(name);
                 if (!out.options.style)
-                    return in_.fail(where, "'style': " + ui::no_such_toggle_style(name));
+                    return in_.fail(where,
+                                    core::tr("form_json.style", {ui::no_such_toggle_style(name)}));
             }
             return function(at, "change", out, where);
         }
@@ -459,15 +427,13 @@ private:
                 return false;
             for (const char* const key : {"min", "max"})
                 if (!at.contains(key))
-                    return in_.fail(where, "a slider needs its range, 'min' and 'max', for example "
-                                           "min = 0, max = 20.");
+                    return in_.fail(where, core::tr("form_json.slider_needs_range_min_max"));
             if (!in_.number(at, "min", -1'000'000, 1'000'000, out.low, where) ||
                 !in_.number(at, "max", -1'000'000, 1'000'000, out.high, where) ||
                 !in_.number(at, "step", 1, 1'000'000, out.step, where))
                 return false;
             if (out.high <= out.low)
-                return in_.fail(where, "'max' must be more than 'min', for example min = 0, "
-                                       "max = 20.");
+                return in_.fail(where, core::tr("form_json.max_must_more_than_min"));
             out.value = out.low;
             return in_.number(at, "value", out.low, out.high, out.value, where) &&
                    function(at, "change", out, where);
@@ -483,38 +449,35 @@ private:
                 !words(at, "value", out.typed, where))
                 return false;
             if (out.typed.size() > static_cast<std::size_t>(out.count))
-                return in_.fail(where, "'value' is longer than the " + std::to_string(out.count) +
-                                           " letters the text field takes ('letters').");
+                return in_.fail(where, core::tr("form_json.value_longer_than_letters_text",
+                                                {std::to_string(out.count)}));
             return function(at, "change", out, where);
         case form_part::picture: {
             if (!only(at, part, {"cut"}, where) ||
                 !read_control_picture(in_, pictures_, at, "picture", out.image, where))
                 return false;
             if (!out.image)
-                return in_.fail(where, "'picture' must be the name of a picture of pictures/, for "
-                                       "example picture = \"frame\".");
+                return in_.fail(where, core::tr("form_json.picture_must_name_picture_pictures"));
             if (!at.contains("cut"))
                 return true;
             render::rect cut{};
             if (!read_control_cut(in_, at, cut, where))
                 return false;
             out.image = cut_out(*out.image, cut);
-            return out.image ||
-                   in_.fail(where, "the 'cut' does not fit: it must lie inside the picture, and be "
-                                   "at least 1 wide and high.");
+            return out.image || in_.fail(where, core::tr("form_json.cut_does_not_fit_must"));
         }
         case form_part::tabs: {
             const auto& list = at.at("tabs");
             if (!only(at, part, {"value", "change"}, where))
                 return false;
             if (const auto fault = list_fault(list); !fault.empty())
-                return in_.fail(where, "'tabs': " + fault);
+                return in_.fail(where, core::tr("form_json.tabs", {fault}));
             if (!list.is_array() || list.empty() || list.size() > ceilings::tabs)
-                return in_.fail(where, "'tabs' must be a list of 1 to " +
-                                           std::to_string(ceilings::tabs) +
-                                           " tabs, for example {{text = \"Cargo\", items = {}}}.");
+                return in_.fail(where, core::tr("form_json.tabs_must_list_1_tabs",
+                                                {std::to_string(ceilings::tabs)}));
             for (std::size_t i = 0; i < list.size(); ++i) {
-                const std::string tab_where = where + ", its tab " + std::to_string(i + 1);
+                const std::string tab_where =
+                    core::tr("form_json.tab", {where, std::to_string(i + 1)});
                 out.names.emplace_back();
                 out.children.emplace_back().part = form_part::column;
                 if (!known_keys(in_, list[i], {"text", "items"}, tab_where) ||
@@ -559,14 +522,13 @@ private:
             return false;
         if (const auto columns = at.find("columns"); columns != at.end()) {
             if (const auto fault = list_fault(*columns); !fault.empty())
-                return in_.fail(where, "'columns': " + fault);
+                return in_.fail(where, core::tr("form_json.columns", {fault}));
             if (!columns->is_array() || columns->empty() || columns->size() > ceilings::columns)
-                return in_.fail(where, "'columns' must be a list of 1 to " +
-                                           std::to_string(ceilings::columns) +
-                                           " columns, for example {{text = \"Item\", share = 3}, "
-                                           "{text = \"Price\"}}.");
+                return in_.fail(where, core::tr("form_json.columns_must_list_1_columns",
+                                                {std::to_string(ceilings::columns)}));
             for (std::size_t i = 0; i < columns->size(); ++i) {
-                const std::string column_where = where + ", its column " + std::to_string(i + 1);
+                const std::string column_where =
+                    core::tr("form_json.column", {where, std::to_string(i + 1)});
                 out.titles.emplace_back();
                 out.shares.push_back(1);
                 if (!known_keys(in_, (*columns)[i], {"text", "share"}, column_where) ||
@@ -596,13 +558,12 @@ bool read_colours(sequence::json_reader& in, const json& keys, const form_source
     if (!out.palette)
         out.palette = from.palette;
     if (!out.palette || !out.palette->pal)
-        return in.fail("", "'palette' is needed: the name of a picture of pictures/ whose palette "
-                           "the page is drawn in, for example \"frame\".");
+        return in.fail("", core::tr("form_json.palette_needed_name_picture_pictures"));
     std::string scheme;
     if (!in.words(keys, "scheme", scheme, ""))
         return false;
     if (!scheme.empty() && ui::scheme_index(scheme) < 0)
-        return in.fail("", "'scheme': " + ui::no_such_scheme(scheme));
+        return in.fail("", core::tr("form_json.scheme", {ui::no_such_scheme(scheme)}));
     look_colours colours;
     colours.palette = &*out.palette->pal;
     colours.scheme = scheme;
@@ -621,8 +582,7 @@ bool read_colours(sequence::json_reader& in, const json& keys, const form_source
         } else if (given->is_object()) {
             skin = *given;
         } else {
-            return in.fail("skin", "it must be the name of a file of layouts/control_skins/, for "
-                                   "example \"pictures\", or the skin itself.");
+            return in.fail("skin", core::tr("form_json.must_name_file_layouts_control"));
         }
     }
     return read_controls_look(in, once_each(from.pictures), skin, colours, out.look, where, false);
@@ -633,18 +593,15 @@ core::result<json> read_look_file(const control_files& files, const std::string&
     const auto bytes = files ? files(path) : std::nullopt;
     if (!bytes)
         return core::fail(core::errc::not_found,
-                          "'layout' names the file " + path +
-                              ", and there is none. Write it, or leave 'layout' out and give the "
-                              "look in the page's own table (palette, skin, scheme and so on).");
+                          core::tr("form_json.layout_names_file_there_none", {path}));
     const std::string text(bytes->begin(), bytes->end());
     auto page = json::parse(text, nullptr, false);
     if (page.is_discarded())
         return core::fail(core::errc::bad_format,
-                          path + ": the file is not JSON" + core::json_fault_note(text));
+                          core::tr("form_json.file_not_json", {path, core::json_fault_note(text)}));
     if (!page.is_object())
         return core::fail(core::errc::bad_format,
-                          path + ": the file must hold one object, for example {\"palette\": "
-                                 "\"frame\"}.");
+                          core::tr("form_json.file_must_hold_one_object", {path}));
     return page;
 }
 
@@ -690,9 +647,7 @@ core::result<form_look_asked> form_look_of(const json& form, const form_sources&
     if (const auto layout = form.find("layout"); layout != form.end()) {
         if (!layout->is_string() || !form_id(layout->get_ref<const std::string&>()))
             return core::fail(core::errc::invalid,
-                              "'layout' must be the name of a file of layouts/controls/: 1 to 24 "
-                              "lower case letters, digits and '_', for example layout = "
-                              "\"order_book\" for layouts/controls/order_book.json.");
+                              core::tr("form_json.layout_must_name_file_layouts"));
         const std::string path = form_look_path(layout->get<std::string>());
         auto file = read_look_file(from.files, path);
         if (!file)
@@ -707,7 +662,7 @@ core::result<form_look_asked> form_look_of(const json& form, const form_sources&
             out.keys[key] = *given;
         }
     if (over && form.contains("layout"))
-        out.what += " with what the page's function gives over it";
+        out.what += core::tr("form_json.what_pages_function_gives_over");
     return out;
 }
 
@@ -730,9 +685,7 @@ core::result<form_look> read_form_look(const form_look_asked& asked, const form_
             if (!read_control_cut(quiet, as_cut, out.area, "") || out.area.w < 16 ||
                 out.area.h < 16 || out.area.x + out.area.w > out.space.width ||
                 out.area.y + out.area.h > out.space.height)
-                return in.fail("", "'area' must be the x, y, width and height of the part of the "
-                                   "page the controls are laid out in, inside its 'space', for "
-                                   "example [20, 20, 600, 320].");
+                return in.fail("", core::tr("form_json.area_must_x_y_width"));
         }
         return read_colours(in, asked.keys, from, out);
     };
@@ -748,18 +701,18 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
     out.part = form_part::column;
     const auto read = [&] {
         if (!form.is_object())
-            return in.fail("", "a page is a table.");
+            return in.fail("", core::tr("form_json.page_table"));
         for (auto at = form.begin(); at != form.end(); ++at)
             if (at.key() != "kind" && at.key() != "title" && at.key() != "layout" &&
                 at.key() != "items" &&
                 std::ranges::find(look_keys, at.key()) == std::end(look_keys))
-                return in.fail(
-                    "", (entry_number(at.key()).empty()
-                             ? "a form has nothing called " + in_marks(form_letters(at.key()))
-                             : "a form takes no value without a name, as its entry " +
-                                   std::string(entry_number(at.key())) + " is") +
-                            ". It takes title, items, layout, palette, skin, scheme, "
-                            "theme, toggles, space, shape and area.");
+                return in.fail("",
+                               core::tr("form_json.takes_title_items_layout_palette",
+                                        {(entry_number(at.key()).empty()
+                                              ? core::tr("form_json.form_has_nothing_called",
+                                                         {in_marks(form_letters(at.key()))})
+                                              : core::tr("form_json.form_takes_no_value_without",
+                                                         {std::string(entry_number(at.key()))}))}));
         item_reader reader(in, pictures, space);
         std::string title;
         if (!reader.words(form, "title", title, ""))

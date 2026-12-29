@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "pack/pack_tool.h"
 #include "wide/formats/png_read.h"
 
@@ -25,23 +26,7 @@ namespace {
 
 /// Tells how the tool is used; the status for a bad command line.
 int usage(std::ostream& err) {
-    err << "usage: starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]\n"
-           "       starspeed-pack new <dir>\n"
-           "       starspeed-pack picture <in.png> <out.png> --palette <picture.png | "
-           "palette.json>\n"
-           "                              [--size WxH] [--fit contain|stretch] [--entries 1-239]\n"
-           "                              [--pad clear|black] [--dither]\n"
-           "       starspeed-pack palette <dir> [--reference <picture.png>]\n"
-           "       starspeed-pack cuts <dir> <out dir>\n"
-           "       starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...\n"
-           "       starspeed-pack sprite import <file.ase> [--out <dir>] [--palette "
-           "<picture.png>]\n"
-           "                                    [--ledger --licence <id>]\n"
-           "       starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>]\n"
-           "                                  [--paletted] [--ledger --licence <id>]\n"
-           "       starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] "
-           "[--scale 1-4]\n"
-           "                                  [--paletted]\n";
+    err << core::tr("run.usage_starspeed_pack_check_dir");
     return 2;
 }
 
@@ -69,35 +54,33 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
             const int w = cross == std::string::npos ? 0 : size_part(text.substr(0, cross));
             const int h = cross == std::string::npos ? 0 : size_part(text.substr(cross + 1));
             if (w == 0 || h == 0) {
-                err << "--size is the width and height in pixels, 1 to 16384 each and at most 67108864 pixels in all, as 640x360\n";
+                err << core::tr("run.size_width_height_pixels_1");
                 return 2;
             }
-            if (static_cast<std::uint64_t>(w) * static_cast<std::uint64_t>(h) > formats::most_png_pixels) {
-                err << "--size " << w << "x" << h << " is more than the game reads of a picture ("
-                    << formats::most_png_pixels << " pixels in all, as 8192x8192): ask for a smaller size\n";
+            if (static_cast<std::uint64_t>(w) * static_cast<std::uint64_t>(h) >
+                formats::most_png_pixels) {
+                err << core::tr("run.size_x_more_than_game", {w, h, formats::most_png_pixels});
                 return 2;
             }
             options.width = w, options.height = h;
         } else if (a == "--fit" && more) {
             const std::string& how = args[++i];
             if (how != "contain" && how != "stretch") {
-                err << "--fit is contain (the whole picture, its proportions kept, padded) or "
-                       "stretch (the whole picture, made the size asked for)\n";
+                err << core::tr("run.fit_contain_whole_picture_its");
                 return 2;
             }
             options.fit = how == "contain" ? picture_fit::contain : picture_fit::stretch;
         } else if (a == "--pad" && more) {
             const std::string& how = args[++i];
             if (how != "clear" && how != "black") {
-                err << "--pad is clear (entry 0, which is not drawn) or black\n";
+                err << core::tr("run.pad_clear_entry_0_which");
                 return 2;
             }
             options.pad = how == "clear" ? picture_pad::clear : picture_pad::black;
         } else if (a == "--entries" && more) {
             const auto runs = parse_entry_runs(args[++i]);
             if (!runs) {
-                err << "--entries is the entries a pixel may take, 1 to 255 (entry 0 is clear), as "
-                       "1-239 or 1-63,96-215\n";
+                err << core::tr("run.entries_entries_pixel_may_take");
                 return 2;
             }
             options.entries = *runs;
@@ -111,8 +94,7 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
     }
     if (files.size() != 2 || options.palette.empty()) {
         if (files.size() == 2)
-            err << "starspeed-pack picture needs --palette: the picture of the pack whose palette "
-                   "the new picture is to have\n";
+            err << core::tr("run.starspeed_pack_picture_needs_palette");
         else
             usage(err);
         return 2;
@@ -154,8 +136,7 @@ int run_sprite(const std::vector<std::string>& args, std::ostream& out, std::ost
     if (file.empty())
         return usage(err);
     if (options.ledger && options.licence.empty()) {
-        err << "starspeed-pack sprite import: --ledger needs --licence, the licence of the "
-               "Aseprite file (CC0-1.0, say), which the ledger's entries name\n";
+        err << core::tr("run.starspeed_pack_sprite_import_ledger");
         return 2;
     }
     const auto done = import_sprite(file, options);
@@ -194,7 +175,7 @@ int run_room(const std::vector<std::string>& args, std::ostream& out, std::ostre
         } else if (!import && args[i] == "--scale" && i + 1 < args.size() && !scale_given) {
             const std::string& n = args[++i];
             if (n.size() != 1 || n[0] < '1' || n[0] > '4') {
-                err << "--scale is the pixels of the picture to a unit of the room, 1 to 4\n";
+                err << core::tr("run.scale_pixels_picture_unit_room");
                 return 2;
             }
             preview.scale = n[0] - '0';
@@ -208,8 +189,7 @@ int run_room(const std::vector<std::string>& args, std::ostream& out, std::ostre
     if (file.empty())
         return usage(err);
     if (options.ledger && options.licence.empty()) {
-        err << "starspeed-pack room import: --ledger needs --licence, the licence of the Tiled "
-               "map (CC0-1.0, say), which the ledger's entry names\n";
+        err << core::tr("run.starspeed_pack_room_import_ledger");
         return 2;
     }
     const auto done = import ? import_room(file, options) : preview_room(file, preview);
@@ -258,7 +238,7 @@ int run_cuts(const std::vector<std::string>& args, std::ostream& out, std::ostre
         }
         out << *lines;
     } catch (const std::bad_alloc&) {
-        err << "starspeed-pack cuts: ran out of memory; the pictures are too large\n";
+        err << core::tr("run.starspeed_pack_cuts_ran_out");
         return 1;
     }
     return 0;
@@ -297,7 +277,7 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
             err << made.error().message << "\n";
             return 1;
         }
-        out << "wrote a pack in " << args[1] << " (its README says what to fill in)\n";
+        out << core::tr("run.wrote_pack_its_readme_says", {args[1]});
         return 0;
     }
     if (args[0] == "picture")

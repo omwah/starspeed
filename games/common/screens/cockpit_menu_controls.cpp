@@ -1,5 +1,6 @@
 // A menu's lines as controls on a panel in the view (cockpit_menu.h, `use_controls`).
 
+#include "core/words.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/ui/control_schemes.h"
@@ -128,8 +129,8 @@ void cockpit_menu_screen::lay_out(const render::renderer& r) {
     page.column({.at = at.lines});
     if (capture_) {
         // (While a key or button is waited for, the page says so.)
-        page.words("Press a key or button");
-        page.words("Escape cancels");
+        page.words(core::tr("cockpit_menu_controls.press_key_button"));
+        page.words(core::tr("cockpit_menu_controls.escape_cancels"));
         page.end();
         page.end();
         waiting_.set(std::move(page), r, assets_.font, skin_, view);

@@ -1,11 +1,8 @@
 // The screen of a 3D scene (see the header).
-#include "render/surface.h"
 #include "games/wide/scene3d/scene3d_screen.h"
-#include "games/wide/combat/wide_math.h"
-#include "games/wide/screens/free_input.h"
-#include "games/wide/screens/photo.h"
 
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
@@ -14,19 +11,23 @@
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/dust_between.h"
 #include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/screens/free_input.h"
+#include "games/wide/screens/photo.h"
 #include "games/wide/screens/real_turns.h"
 #include "games/wide/screens/wide_marks.h"
 #include "render/renderer.h"
+#include "render/surface.h"
 
 #include <algorithm>
 #include <charconv>
-#include <span>
 #include <numbers>
+#include <span>
 #include <utility>
 
 namespace starspeed::games::scene3d {
 
-// ---- the model sets -------------------------------------------------------------------------------
+// ---- the model sets
+// -------------------------------------------------------------------------------
 
 core::result<found_model> model_table::find(std::string_view set, std::string_view entry) {
     const std::string named(set);
@@ -35,11 +36,11 @@ core::result<found_model> model_table::find(std::string_view set, std::string_vi
     if (at == places_.end()) {
         catalog = from_.catalog ? from_.catalog(set) : nullptr;
         if (!catalog)
-            return core::fail(core::errc::not_found, "the game has no model set \"" + named + "\"");
+            return core::fail(core::errc::not_found,
+                              core::tr("scene3d_screen.game_has_no_model_set", {named}));
         if (catalogs_.size() >= 256)
             return core::fail(core::errc::invalid,
-                              "a scene's bodies are of 256 model sets at most (a technical "
-                              "ceiling)");
+                              core::tr("scene3d_screen.scenes_bodies_256_model_sets"));
     } else {
         catalog = catalogs_[static_cast<std::size_t>(at->second)];
     }
@@ -60,11 +61,10 @@ core::result<found_model> model_table::find(std::string_view set, std::string_vi
         if (object >= 0 && static_cast<std::size_t>(object) < names.size())
             radius = std::max(1, names[static_cast<std::size_t>(object)].second);
     }
-    if (object < 0 || static_cast<std::size_t>(object) >= catalog->objects.size() ||
-        object > 127 || catalog->objects[static_cast<std::size_t>(object)].detail.empty())
-        return core::fail(core::errc::not_found,
-                          "the model set \"" + named + "\" has no mesh \"" + std::string(entry) +
-                              "\"");
+    if (object < 0 || static_cast<std::size_t>(object) >= catalog->objects.size() || object > 127 ||
+        catalog->objects[static_cast<std::size_t>(object)].detail.empty())
+        return core::fail(core::errc::not_found, core::tr("scene3d_screen.model_set_has_no_mesh",
+                                                          {named, std::string(entry)}));
     if (at == places_.end()) {
         at = places_.emplace(named, static_cast<int>(catalogs_.size())).first;
         catalogs_.push_back(std::move(catalog));
@@ -98,7 +98,8 @@ screens::cockpit_layout::plain_place cockpit_plain_place(const screens::cockpit_
     return p;
 }
 
-// ---- the screen -----------------------------------------------------------------------------------
+// ---- the screen
+// -----------------------------------------------------------------------------------
 
 namespace {
 
@@ -166,10 +167,10 @@ screen::screen(assets a)
         resolve(l.dust.colours, dust_entries_, dust_entry_count_);
     else
         dust_entries_ = sky_entries_, dust_entry_count_ = sky_entry_count_;
-    sky_.scatter({std::max(l.sky.stars, 1), l.sky.seed, l.sky.bright, l.sky.band,
-                  sky_entry_count_});
-    dust_.scatter({std::max(l.dust.count, 1), l.sky.seed + 1, l.dust.box, l.dust.near,
-                   l.dust.trail, dust_entry_count_});
+    sky_.scatter(
+        {std::max(l.sky.stars, 1), l.sky.seed, l.sky.bright, l.sky.band, sky_entry_count_});
+    dust_.scatter({std::max(l.dust.count, 1), l.sky.seed + 1, l.dust.box, l.dust.near, l.dust.trail,
+                   dust_entry_count_});
     // The blows and the blasts, with the pack's effects and their sprites.
     const auto& effects = assets_.scene->setup().effects;
     blows_.set_effects(effects);
@@ -318,8 +319,8 @@ ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
     if (assets_.script->options().music_stops_after)
         ctx.play(cues::silence);
     if (found_palette_)
-        ctx.renderer.set_palette(
-            0, std::span<const content::rgb>(found_palette_->colors.data(), 256));
+        ctx.renderer.set_palette(0,
+                                 std::span<const content::rgb>(found_palette_->colors.data(), 256));
     flush_log();
     if (assets_.ended)
         assets_.ended(skipped);
@@ -328,18 +329,21 @@ ui::screen_action screen::finish(ui::screen_context& ctx, bool skipped) {
     return ui::screen_action::pop();
 }
 
-// ---- words and choices -----------------------------------------------------------------------------
+// ---- words and choices
+// -----------------------------------------------------------------------------
 
 int screen::across(int x) const {
     const int space = assets_.space.width, picture = assets_.layout.space.width;
-    return space > 0 && space != picture ? static_cast<int>(static_cast<long long>(x) * picture / space)
-                                         : x;
+    return space > 0 && space != picture
+               ? static_cast<int>(static_cast<long long>(x) * picture / space)
+               : x;
 }
 
 int screen::down(int y) const {
     const int space = assets_.space.height, picture = assets_.layout.space.height;
-    return space > 0 && space != picture ? static_cast<int>(static_cast<long long>(y) * picture / space)
-                                         : y;
+    return space > 0 && space != picture
+               ? static_cast<int>(static_cast<long long>(y) * picture / space)
+               : y;
 }
 
 const content::font& screen::font_of(const ui::screen_context& ctx, const std::string& name) {
@@ -460,8 +464,8 @@ screen::menu_window screen::menu_window_of(const choice_up& choice, int selected
     // (As many lines as there is room for, over the words or under the box's top; the others
     // scrolled to, the chosen one always shown.)
     const int count = static_cast<int>(choice.answers.size());
-    const int room = choice.look.y ? assets_.layout.space.height - b.margin - look.y
-                                   : words.y - 2 * b.margin;
+    const int room =
+        choice.look.y ? assets_.layout.space.height - b.margin - look.y : words.y - 2 * b.margin;
     w.rows = std::clamp(room / look.step, 1, std::max(1, count));
     if (!choice.look.y)
         look.y = words.y - b.margin - w.rows * look.step;
@@ -619,9 +623,9 @@ void screen::answer_choice(ui::screen_context& ctx) {
         const int count = static_cast<int>(menu_list_.items().size());
         const auto w = menu_window_of(up, menu_list_.selected(), font, ctx.colors);
         ui::menu_list shown;
-        shown.set_items(std::vector<ui::menu::item>(
-            menu_list_.items().begin() + w.first,
-            menu_list_.items().begin() + std::min(count, w.first + w.rows)));
+        shown.set_items(std::vector<ui::menu::item>(menu_list_.items().begin() + w.first,
+                                                    menu_list_.items().begin() +
+                                                        std::min(count, w.first + w.rows)));
         shown.select(menu_list_.selected() - w.first);
         menu_first_ = w.first;
         // (A click on the scroll bar moves the choice as a notch of the wheel does, or a page.)
@@ -704,9 +708,9 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         const int count = static_cast<int>(menu_list_.items().size());
         const auto w = menu_window_of(*up, menu_list_.selected(), font, ctx.colors);
         ui::menu_list shown;
-        shown.set_items(std::vector<ui::menu::item>(
-            menu_list_.items().begin() + w.first,
-            menu_list_.items().begin() + std::min(count, w.first + w.rows)));
+        shown.set_items(std::vector<ui::menu::item>(menu_list_.items().begin() + w.first,
+                                                    menu_list_.items().begin() +
+                                                        std::min(count, w.first + w.rows)));
         shown.select(menu_list_.selected() - w.first);
         shown.draw(ctx.renderer, font, w.look);
         menu_bar(w, count).draw(ctx.renderer, {w.look.colours.highlight, w.look.colours.dim});
@@ -778,7 +782,7 @@ void screen::enter_photo() {
     p->camera.step({}, p->anchor, hulls, scene.bodies().ticks_per_second());
     photo_ = std::move(p);
     screens::show_name(photo_banner_, assets_.views->banner, assets_.camera_choice.get(),
-                       screens::photo_mode_name);
+                       core::tr(screens::photo_mode_name));
 }
 
 void screen::leave_photo() {
@@ -818,9 +822,8 @@ ui::screen_action screen::photo_update(ui::screen_context& ctx) {
                                                   chosen.airplane),
                         photo_->anchor, photo_hulls(), bodies.ticks_per_second());
     if (in.pressed("camera.save")) {
-        const int shown = assets_.presentation
-                              ? assets_.presentation->pixels_per_unit(assets_.layout.space)
-                              : 1;
+        const int shown =
+            assets_.presentation ? assets_.presentation->pixels_per_unit(assets_.layout.space) : 1;
         picture_per_unit_ = screens::save_pixels_per_unit(shown, assets_.layout.space);
         const auto picture =
             screens::picture_at(ctx, assets_.layout.space, picture_per_unit_,
@@ -883,7 +886,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             // (An error ends the scene, and runs nothing of the script's: the mod stays on.)
             failure_ = script.error();
             if (failure_.empty())
-                failure_ = "its script failed";
+                failure_ = core::tr("scene3d_screen.script_failed");
             return finish(ctx, false);
         }
         if (ran == scene_script::state::finished || scene.finished()) {
@@ -1049,15 +1052,15 @@ screen::on_picture(const std::array<std::int64_t, 3>& at) const {
                                             at[2] * 256 - from.z};
     std::array<std::int32_t, 3> d{};
     for (std::size_t k = 0; k < 3; ++k)
-        d[k] = static_cast<std::int32_t>(
-            std::clamp<std::int64_t>(place[k] >> 8, -(1 << 30), 1 << 30));
+        d[k] =
+            static_cast<std::int32_t>(std::clamp<std::int64_t>(place[k] >> 8, -(1 << 30), 1 << 30));
     // (Projected sixteen times as large, so that a share of a pixel is kept.)
     constexpr int fine = 16;
     const int across = assets_.layout.space.width, down = assets_.layout.space.height;
     const int focal = screens::cinematic_focal(assets_.scene->fov(), across);
-    const auto p = flight::project_point_wide(fight.view_projection(0), d[0], d[1], d[2],
-                                              across * fine / 2, down * fine / 2, focal * fine,
-                                              assets_.layout.square_models);
+    const auto p =
+        flight::project_point_wide(fight.view_projection(0), d[0], d[1], d[2], across * fine / 2,
+                                   down * fine / 2, focal * fine, assets_.layout.square_models);
     if (!p.in_front)
         return std::nullopt;
     return std::array<double, 2>{static_cast<double>(p.x) / (across * fine),
@@ -1309,9 +1312,10 @@ void screen::draw_cockpit_hud(ui::screen_context& ctx, const cockpit_record& coc
         // The plain view's sight in its middle, and its lines under it.
         screens::draw_sight(r, {}, w / 2, h / 2, false, frames_, layout.sight_colour);
         const auto p = cockpit_plain_place(layout);
-        r.draw_text({}, ctx.font, lettering, p.text_x, p.view_h + p.lines[0],
-                    "SPEED " + std::to_string(readings.speed) + "  HULL " +
-                        std::to_string(readings.hull.value_or(100)) + "%");
+        r.draw_text(
+            {}, ctx.font, lettering, p.text_x, p.view_h + p.lines[0],
+            core::tr("scene3d_screen.speed_hull", {std::to_string(readings.speed),
+                                                   std::to_string(readings.hull.value_or(100))}));
         if (!readings.message.empty())
             r.draw_text({}, ctx.font, lettering, p.text_x, p.view_h + p.lines[1], readings.message);
         return;
@@ -1585,9 +1589,8 @@ void screen::draw(ui::screen_context& ctx) {
     const int eye = record ? scene.cockpit_body() : 0;
     // The pixels to a unit meshes are drawn at.
     const auto mesh_per_unit = [this, &l] {
-        return picture_per_unit_ > 0
-                   ? picture_per_unit_
-                   : std::max(1, assets_.presentation->pixels_per_unit(l.space));
+        return picture_per_unit_ > 0 ? picture_per_unit_
+                                     : std::max(1, assets_.presentation->pixels_per_unit(l.space));
     };
     // (A cockpit with a layout has it whatever is over its view: its focal length, its plain
     // view and its colours of the sight and the lines are its own.)
@@ -1719,7 +1722,8 @@ void screen::draw(ui::screen_context& ctx) {
             for (std::size_t k = 0; k < 3; ++k)
                 layers.dust_beyond[k] = from[k] - (from[k] >> 8) * 256;
         }
-        layers.sky_colours = std::span(sky_entries_).first(static_cast<std::size_t>(sky_entry_count_));
+        layers.sky_colours =
+            std::span(sky_entries_).first(static_cast<std::size_t>(sky_entry_count_));
         layers.dust_colours =
             std::span(dust_entries_).first(static_cast<std::size_t>(dust_entry_count_));
         // The drive's rush: the stars drawn out as the cockpit draws them in the drive at that
@@ -1775,9 +1779,9 @@ void screen::draw(ui::screen_context& ctx) {
             // and over the meshes, the stars, words and pictures, is not of the layer.)
             core::note_smoothable();
             mesh_layer_.start(across * per_unit, down * per_unit,
-                              picture_per_unit_ > 0   ? 4
-                              : assets_.antialias ? *assets_.antialias
-                                                  : 1);
+                              picture_per_unit_ > 0 ? 4
+                              : assets_.antialias   ? *assets_.antialias
+                                                    : 1);
             target.rgba = mesh_layer_.pixels();
             target.width = across * per_unit;
             target.height = down * per_unit;
@@ -1906,8 +1910,9 @@ void screen::draw(ui::screen_context& ctx) {
                 r.draw_sprite({}, sx(o->x), sy(o->y), *picture);
             break;
         case overlay::kind::rect:
-            r.fill_rect({}, {static_cast<render::color_index>(o->colour & 0xFF)},
-                        {sx(o->x), sy(o->y), sx(o->x + o->w) - sx(o->x), sy(o->y + o->h) - sy(o->y)});
+            r.fill_rect(
+                {}, {static_cast<render::color_index>(o->colour & 0xFF)},
+                {sx(o->x), sy(o->y), sx(o->x + o->w) - sx(o->x), sy(o->y + o->h) - sy(o->y)});
             break;
         }
     }

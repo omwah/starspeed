@@ -1,12 +1,14 @@
 // A Lua mod's rooms (see the header).
 #include "games/wide/script/lua_room.h"
 
+#include "core/words.h"
 #include "games/common/script/lua_store.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/script/lua_args.h"
 #include "games/wide/supply/boxes_layout_json.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -53,16 +55,16 @@ std::string text_at(lua_State* l, int index, const char* call, const std::string
     const char* const text =
         lua_type(l, index) == LUA_TSTRING ? lua_tolstring(l, index, &size) : nullptr;
     if (!text)
-        luaL_error(l, "%s: %s must be words", call, what.c_str());
+        starspeed::script::lua_fail(l, "lua_room.must_words", {call, what.c_str()});
     if ((size == 0 && !empty) || size > static_cast<std::size_t>(room::ceilings::text_bytes) ||
         !room::letters_within(std::string_view(text, size), room::ceilings::letters))
-        luaL_error(l, "%s: %s must be %s to %s (a technical ceiling)", call, what.c_str(),
-                   empty ? "0" : "1", room::text_ceiling().c_str());
+        starspeed::script::lua_fail(
+            l, "lua_room.must_technical_ceiling",
+            {call, what.c_str(), empty ? "0" : "1", room::text_ceiling().c_str()});
     return std::string(text, size);
 }
 
-constexpr const char* no_game_random =
-    "no random number of the game's is drawn in a room: r.random gives the room's own";
+constexpr const char* no_game_random = "lua_room.no_game_random";
 
 class lua_playing;
 
@@ -103,7 +105,7 @@ struct lua_rooms {
     /// The room being run by `mod`: raises an error in `l` naming `call` where none is.
     running& room_of(lua_State* l, lua_mod& mod, const char* call) {
         if (!now.room || now.mod != &mod)
-            luaL_error(l, "%s: is for a room that is being played", call);
+            starspeed::script::lua_fail(l, "lua_room.room_being_played", {call});
         return now;
     }
 };
@@ -115,7 +117,7 @@ class running_scope {
 public:
     running_scope(lua_rooms& state, lua_rooms::running now)
         : state_(state), before_(std::exchange(state.now, now)),
-          refusal_(state.runtime, no_game_random) {}
+          refusal_(state.runtime, core::tr(no_game_random).c_str()) {}
     ~running_scope() { state_.now = before_; }
     running_scope(const running_scope&) = delete;
     running_scope& operator=(const running_scope&) = delete;
@@ -148,13 +150,13 @@ public:
             trade,
             looks
         } waits = wait::none;
-        std::int64_t until = 0; ///< ticks: the tick it goes on at
-        int object = -1;        ///< tag: the object whose tag it waits to end
-        std::uint64_t ends = 0; ///< and how often the tag had ended when it began to wait
-        std::int64_t line = 0;  ///< line: the words it waits to go
-        int choice = 0;         ///< choice: the serial of the choice it waits on
-        std::uint64_t talk = 0; ///< talk: the serial of the talk it waits to end
-        std::int64_t walk = 0;  ///< walk: the walk it waits to end
+        std::int64_t until = 0;  ///< ticks: the tick it goes on at
+        int object = -1;         ///< tag: the object whose tag it waits to end
+        std::uint64_t ends = 0;  ///< and how often the tag had ended when it began to wait
+        std::int64_t line = 0;   ///< line: the words it waits to go
+        int choice = 0;          ///< choice: the serial of the choice it waits on
+        std::uint64_t talk = 0;  ///< talk: the serial of the talk it waits to end
+        std::int64_t walk = 0;   ///< walk: the walk it waits to end
         std::uint64_t trade = 0; ///< trade: the serial of the trade page it waits to close
         std::uint64_t looks = 0; ///< looks: the serial of the page of looks it waits to close
     };
@@ -182,16 +184,15 @@ public:
         if (!usable())
             return state::failed;
         if (!make_tables())
-            return fail("its tables could not be made");
+            return fail(core::tr("lua_room.tables_could_not_made"));
         lua_State* const l = room_.mod->state();
         // (What was added to the room runs first, so that the room's own function has the last
         // word on an object's handlers.)
         if (const auto more = state_->added.find(name_); more != state_->added.end())
             for (const auto& [mod, function] : more->second) {
                 if (mod != room_.mod) {
-                    state_->runtime.log(mod->id(), "ss.room_add: the room '" + name_ +
-                                                       "' is another mod's, so nothing is added "
-                                                       "to it");
+                    state_->runtime.log(mod->id(),
+                                        core::tr("lua_room.ss_room_add_room_another", {name_}));
                     continue;
                 }
                 thread first;
@@ -432,11 +433,11 @@ private:
     }
     bool usable() {
         if (!live()) {
-            error_ = "the scripts are gone";
+            error_ = core::tr("lua_room.scripts_gone");
             return false;
         }
         if (!room_.mod->active()) {
-            error_ = "its mod (" + room_.mod->id() + ") is switched off";
+            error_ = core::tr("lua_room.mod_switched_off", {room_.mod->id()});
             return false;
         }
         return true;
@@ -635,17 +636,17 @@ public:
     std::shared_ptr<room::room_script> play(std::string_view name, const std::string& arguments,
                                             std::string& why) override {
         if (state_->there.expired()) {
-            why = "the scripts are gone";
+            why = core::tr("lua_room.scripts_gone");
             return nullptr;
         }
         const auto at = state_->rooms.find(name);
         if (at == state_->rooms.end()) {
-            why = "no script registered a room called '" + std::string(name) + "'";
+            why = core::tr("lua_room.no_script_registered_room_called", {std::string(name)});
             return nullptr;
         }
         if (!at->second.mod->active()) {
-            why = "the script of the room '" + std::string(name) + "' (mod " +
-                  at->second.mod->id() + ") is switched off";
+            why = core::tr("lua_room.script_room_mod_switched_off",
+                           {std::string(name), at->second.mod->id()});
             return nullptr;
         }
         nlohmann::json given = nlohmann::json::object();
@@ -653,7 +654,7 @@ public:
             try {
                 given = nlohmann::json::parse(arguments);
             } catch (const nlohmann::json::exception&) {
-                why = "its arguments are not JSON";
+                why = core::tr("lua_room.arguments_not_json");
                 return nullptr;
             }
         }
@@ -690,23 +691,20 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             lua_pop(l, 2);
         }
         if (!ours)
-            luaL_error(l,
-                       "%s: an object's handle is wanted (as r.object gives one; call it as "
-                       "o:%s)",
-                       call, std::string_view(call).substr(2).data());
+            starspeed::script::lua_fail(l, "lua_room.objects_handle_wanted_r_object",
+                                        {call, std::string_view(call).substr(2).data()});
         const auto serial = whole_field(l, index, "room", 0, INT64_MAX, call);
         if (!serial || static_cast<std::uint64_t>(*serial) != now.serial)
-            luaL_error(l, "%s: the object is of another room, or of this room entered before",
-                       call);
+            starspeed::script::lua_fail(l, "lua_room.object_another_room_room_entered", {call});
         const auto id = string_field(l, index, "id", call).value_or("");
         const int slot = now.room->find(id);
         if (slot < 0)
-            luaL_error(l, "%s: the room has no object \"%s\"", call, id.c_str());
+            starspeed::script::lua_fail(l, "lua_room.room_has_no_object", {call, id.c_str()});
         return {now.room, slot};
     };
     const auto may_wait = [](lua_rooms::running& now, lua_State* l, const char* call) {
         if (now.plain || now.thread == 0)
-            luaL_error(l, "%s: an on_frame, an on_leave or a skip cannot wait", call);
+            starspeed::script::lua_fail(l, "lua_room.on_frame_on_leave_skip", {call});
     };
 
     // The metatable of an object's handle: its calls (`o:set_state("spin")`).
@@ -749,7 +747,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto& now = room_now(l, call);
         may_wait(now, l, call);
         if (!d->at(slot).figure)
-            return luaL_error(l, "%s: the object has no sprite to play", call);
+            return starspeed::script::lua_fail(l, "lua_room.object_has_no_sprite_play", {call});
         now.playing->wait_tag(now.thread, slot, d->at(slot).ends);
         return lua_mod::yield(l, 0);
     });
@@ -775,8 +773,9 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const lua_Integer y = luaL_checkinteger(l, 3);
         if (x < -room::ceilings::place || x > room::ceilings::place || y < -room::ceilings::place ||
             y > room::ceilings::place)
-            return luaL_error(l, "%s: a place is two whole numbers from %d to %d", call,
-                              -room::ceilings::place, room::ceilings::place);
+            return starspeed::script::lua_fail(
+                l, "lua_room.place_two_whole_numbers_from",
+                {call, -room::ceilings::place, room::ceilings::place});
         d->place(slot, static_cast<int>(x), static_cast<int>(y));
         return 0;
     });
@@ -793,10 +792,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             d->rename(slot, std::nullopt);
             return 0;
         }
-        auto name = text_at(l, 2, call, "a name (nil: none, not pointed at)");
+        auto name = text_at(l, 2, call, core::tr("lua_room.name_nil_none_not_pointed"));
         // (A name is kept in a saved game, which holds UTF-8 text alone.)
         if (!room::utf8_text(name))
-            return luaL_error(l, "%s: a name must be UTF-8 text", call);
+            return starspeed::script::lua_fail(l, "lua_room.name_must_utf_8_text", {call});
         d->rename(slot, std::move(name));
         return 0;
     });
@@ -812,7 +811,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     const auto actor_at = [object_at](lua_State* l, int index, const char* call) {
         const auto [d, slot] = object_at(l, index, call);
         if (!d->is_actor(slot))
-            luaL_error(l, "%s: the object \"%s\" is no actor", call, d->at(slot).record.id.c_str());
+            starspeed::script::lua_fail(l, "lua_room.object_no_actor",
+                                        {call, d->at(slot).record.id.c_str()});
         return std::pair{d, slot};
     };
     // A place a call is given at `index`: two whole numbers (taking two places), or an object's
@@ -824,23 +824,24 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         if (lua_isinteger(l, index)) {
             const lua_Integer x = lua_tointeger(l, index);
             if (!lua_isinteger(l, index + 1))
-                luaL_error(l, "%s: a place is two whole numbers (x, y)", call);
+                starspeed::script::lua_fail(l, "lua_room.place_two_whole_numbers_x", {call});
             const lua_Integer y = lua_tointeger(l, index + 1);
             if (x < -room::ceilings::place || x > room::ceilings::place ||
                 y < -room::ceilings::place || y > room::ceilings::place)
-                luaL_error(l, "%s: a place is two whole numbers from %d to %d", call,
-                           -room::ceilings::place, room::ceilings::place);
+                starspeed::script::lua_fail(l, "lua_room.place_two_whole_numbers_from",
+                                            {call, -room::ceilings::place, room::ceilings::place});
             return std::tuple{static_cast<int>(x), static_cast<int>(y), 2};
         }
         int slot = -1;
         if (lua_type(l, index) == LUA_TSTRING) {
             slot = now.room->find(lua_tostring(l, index));
             if (slot < 0)
-                luaL_error(l, "%s: the room has no object \"%s\"", call, lua_tostring(l, index));
+                starspeed::script::lua_fail(l, "lua_room.room_has_no_object",
+                                            {call, lua_tostring(l, index)});
         } else if (lua_istable(l, index)) {
             slot = object_at(l, index, call).second;
         } else {
-            luaL_error(l, "%s: give a place (x, y), or an object's handle or id", call);
+            starspeed::script::lua_fail(l, "lua_room.give_place_x_y_objects", {call});
         }
         const auto& r = now.room->at(slot).record;
         if (walking && r.walk_to)
@@ -894,10 +895,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             }
             // (Else the id of an object to face.)
             if (d->find(lua_tostring(l, 2)) < 0)
-                return luaL_error(l,
-                                  "%s: \"%s\" is neither a way (s, sw, w, nw, n, ne, e, se) nor "
-                                  "an object of the room",
-                                  call, lua_tostring(l, 2));
+                return starspeed::script::lua_fail(l, "lua_room.neither_way_s_sw_w",
+                                                   {call, lua_tostring(l, 2)});
         }
         const auto [x, y, took] = place_at(l, 2, call, false);
         static_cast<void>(took);
@@ -907,12 +906,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     method("dress", [actor_at](lua_State* l) {
         constexpr const char* call = "a:dress";
         const auto [d, slot] = actor_at(l, 1, call);
-        const auto costume = text_at(l, 2, call, "a costume (a sprite of sprites/)");
+        const auto costume = text_at(l, 2, call, core::tr("lua_room.costume_sprite_sprites"));
         if (!sequence::plain_name(costume))
-            return luaL_error(l,
-                              "%s: a costume is the name of a sprite of sprites/, made of letters, "
-                              "digits, _ and - only, for example me:dress('porter').",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.costume_name_sprite_sprites_made",
+                                               {call});
         if (auto done = d->dress(slot, costume); !done)
             return luaL_error(l, "%s: %s", call, done.error().message.c_str());
         return 0;
@@ -924,11 +921,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         for (int k = 0; k < 2; ++k) {
             if (!lua_isinteger(l, 2 + k) || lua_tointeger(l, 2 + k) < 0 ||
                 lua_tointeger(l, 2 + k) > 4096)
-                return luaL_error(l,
-                                  "%s: how far across and how far down must both be whole numbers "
-                                  "from 0 to 4096, for example me:keep_ground(95, 32). 0, 0 keeps "
-                                  "no ground.",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_room.how_far_across_how_far", {call});
             half[k] = static_cast<int>(lua_tointeger(l, 2 + k));
         }
         d->keep_ground(slot, half[0], half[1]);
@@ -938,10 +931,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         constexpr const char* call = "a:raise";
         const auto [d, slot] = actor_at(l, 1, call);
         if (!lua_isinteger(l, 2) || lua_tointeger(l, 2) < -4096 || lua_tointeger(l, 2) > 4096)
-            return luaL_error(l,
-                              "%s: how far up it is drawn must be a whole number from -4096 to "
-                              "4096, for example me:raise(120). 0 puts it back on the floor.",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.how_far_up_drawn_must", {call});
         d->raise(slot, static_cast<int>(lua_tointeger(l, 2)));
         return 0;
     });
@@ -968,17 +958,14 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             const char* const id = lua_tostring(l, 1);
             const int slot = d.find(id);
             if (slot < 0)
-                return luaL_error(l, "%s: the room has no object \"%s\"", call, id);
+                return starspeed::script::lua_fail(l, "lua_room.room_has_no_object", {call, id});
             now.playing->push_handle(l, slot, d);
             return 1;
         }
         if (lua_type(l, 1) != LUA_TTABLE)
-            return luaL_error(l,
-                              "%s: give an object's id, or a table of an object's keys to make "
-                              "one (and not r:object: r.object)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.give_objects_id_table_objects", {call});
         const auto given = json_at(l, 1, call);
-        const auto record = room::read_object(given, call, "the object");
+        const auto record = room::read_object(given, call, core::tr("lua_room.object"));
         if (!record)
             return luaL_error(l, "%s", record.error().message.c_str());
         const auto made = d.add(*record);
@@ -995,17 +982,14 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             const char* const id = lua_tostring(l, 1);
             const int slot = d.find(id);
             if (slot < 0 || !d.is_actor(slot))
-                return luaL_error(l, "%s: the room has no actor \"%s\"", call, id);
+                return starspeed::script::lua_fail(l, "lua_room.room_has_no_actor", {call, id});
             now.playing->push_handle(l, slot, d);
             return 1;
         }
         if (lua_type(l, 1) != LUA_TTABLE)
-            return luaL_error(l,
-                              "%s: give an actor's id, or a table of an actor's keys to make one "
-                              "(and not r:actor: r.actor)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.give_actors_id_table_actors", {call});
         const auto given = json_at(l, 1, call);
-        const auto record = room::read_actor(given, call, "the actor");
+        const auto record = room::read_actor(given, call, core::tr("lua_room.actor"));
         if (!record)
             return luaL_error(l, "%s", record.error().message.c_str());
         const auto made = d.add(*record);
@@ -1027,13 +1011,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         constexpr const char* call = "r.wait";
         auto& now = room_now(l, call);
         if (!lua_isinteger(l, 1))
-            return luaL_error(l,
-                              "%s: give a whole number of ticks, from 1 (and not r:wait: "
-                              "r.wait)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.give_whole_number_ticks_from", {call});
         const lua_Integer ticks = lua_tointeger(l, 1);
         luaL_argcheck(l, ticks >= 1 && ticks <= room::ceilings::ticks, 1,
-                      "a number of ticks from 1 to 2147483647");
+                      core::tr("lua_room.number_ticks_from_1_2147483647").c_str());
         may_wait(now, l, call);
         now.playing->wait_ticks(now.thread, now.room->tick() + ticks);
         return lua_mod::yield(l, 0);
@@ -1051,7 +1032,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
     fn("random", [room_now](lua_State* l) {
         auto& now = room_now(l, "r.random");
         const lua_Integer below = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, below > 0 && below <= 32767, 1, "a number from 1 to 32767");
+        luaL_argcheck(l, below > 0 && below <= 32767, 1,
+                      core::tr("lua_room.number_from_1_32767").c_str());
         lua_pushinteger(l, now.room->random(static_cast<int>(below)));
         return 1;
     });
@@ -1060,10 +1042,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto& now = room_now(l, call);
         luaL_checktype(l, 1, LUA_TFUNCTION);
         if (now.playing->thread_count() >= most_threads)
-            return luaL_error(l,
-                              "%s: a room runs %d threads at once at the most (a technical "
-                              "ceiling)",
-                              call, static_cast<int>(most_threads));
+            return starspeed::script::lua_fail(l, "lua_room.room_runs_threads_once_most",
+                                               {call, static_cast<int>(most_threads)});
         now.playing->start_background(l, 1);
         return 0;
     });
@@ -1082,17 +1062,17 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string name(text, size);
         if (!st->rooms.contains(name))
-            return luaL_error(l, "%s: there is no room '%s'", call, name.c_str());
+            return starspeed::script::lua_fail(l, "lua_room.there_no_room", {call, name.c_str()});
         if (now.room->leaving())
-            return luaL_error(l, "%s: the room is being left already", call);
+            return starspeed::script::lua_fail(l, "lua_room.room_being_left_already", {call});
         room::going_on next{name, {}, {}};
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
             only_keys(l, 2, {"entry", "args"}, call);
             if (const auto entry = string_field(l, 2, "entry", call)) {
                 if (!room::room_name(*entry))
-                    return luaL_error(l, "%s: 'entry' must be the name of an entry of the room",
-                                      call);
+                    return starspeed::script::lua_fail(l, "lua_room.entry_must_name_entry_room",
+                                                       {call});
                 next.entry = *entry;
             }
             if (field(l, 2, "args") != LUA_TNIL) {
@@ -1115,13 +1095,9 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         } else if (lua_isboolean(l, 1) && !lua_toboolean(l, 1)) {
             now.room->let_go();
         } else if (lua_type(l, 1) == LUA_TSTRING) {
-            now.room->hold(text_at(l, 1, call, "the skip hint"));
+            now.room->hold(text_at(l, 1, call, core::tr("lua_room.skip_hint")));
         } else {
-            return luaL_error(l,
-                              "%s: takes the words of the skip hint (for example \"%%s to "
-                              "skip.\"), nothing to hold with nothing to skip, or false to let "
-                              "the player go",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.takes_words_skip_hint_s", {call});
         }
         return 0;
     });
@@ -1149,13 +1125,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string name(text, size);
         if (!room::room_name(name))
-            luaL_error(l,
-                       "%s: a room's variable is named by 1 to 24 lower case letters, digits "
-                       "and '_', starting with a letter",
-                       call);
+            starspeed::script::lua_fail(l, "lua_room.rooms_variable_named_1_24", {call});
         auto* const values = st->variables ? st->variables() : nullptr;
         if (!values)
-            luaL_error(l, "%s: no game is being played", call);
+            starspeed::script::lua_fail(l, "lua_room.no_game_being_played", {call});
         return {values, room::room_variable(now.playing->name(), name)};
     };
     fn("var", [room_now, room_variable](lua_State* l) {
@@ -1170,16 +1143,14 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto& now = room_now(l, call);
         const auto [values, name] = room_variable(l, now, call);
         if (room::reserved_room_variable(lua_tostring(l, 1)))
-            return luaL_error(l,
-                              "%s: '%s' is a variable the program keeps for the room (how many "
-                              "times it has been entered): r.var reads it, nothing sets it",
-                              call, lua_tostring(l, 1));
+            return starspeed::script::lua_fail(l, "lua_room.variable_program_keeps_room_how",
+                                               {call, lua_tostring(l, 1)});
         int whole = 0;
         const lua_Integer value = lua_tointegerx(l, 2, &whole);
         if (!whole || value < -room::room_variable_most || value > room::room_variable_most)
-            return luaL_error(l, "%s: the value must be a whole number from %I to %I", call,
-                              static_cast<lua_Integer>(-room::room_variable_most),
-                              static_cast<lua_Integer>(room::room_variable_most));
+            return starspeed::script::lua_fail(
+                l, "lua_room.value_must_whole_number_from",
+                {call, -room::room_variable_most, room::room_variable_most});
         (*values)[name] = value;
         return 0;
     });
@@ -1190,7 +1161,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         only_keys(l, 1, {"text", "x", "y", "colour", "align", "ticks"}, call);
         room::caption c;
         if (field(l, 1, "text") == LUA_TNIL)
-            return luaL_error(l, "%s: 'text' is needed", call);
+            return starspeed::script::lua_fail(l, "lua_room.text_needed", {call});
         c.text = text_at(l, -1, call, "'text'", true);
         lua_pop(l, 1);
         c.x = static_cast<int>(whole_field(l, 1, "x", -65536, 65536, call).value_or(0));
@@ -1198,7 +1169,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         c.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(255));
         const auto align = string_field(l, 1, "align", call).value_or("left");
         if (align != "left" && align != "centre" && align != "right")
-            return luaL_error(l, "%s: 'align' must be \"left\", \"centre\" or \"right\"", call);
+            return starspeed::script::lua_fail(l, "lua_room.align_must_left_centre_right", {call});
         c.align = align == "centre"  ? sequence::align::centre
                   : align == "right" ? sequence::align::right
                                      : sequence::align::left;
@@ -1226,7 +1197,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         if (!st->data || st->data->cues.find(name) != nullptr)
             return true;
         if (told->emplace(name).second)
-            st->runtime.log(m->id(), "the game has no sound called '" + std::string(name) + "'");
+            st->runtime.log(m->id(),
+                            core::tr("lua_room.game_has_no_sound_called", {std::string(name)}));
         return false;
     };
     fn("sound", [room_now, cue_known](lua_State* l) {
@@ -1243,9 +1215,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const lua_Integer handle = luaL_checkinteger(l, 1);
         const lua_Integer ticks = luaL_optinteger(l, 2, 0);
         luaL_argcheck(l, ticks >= 0 && ticks <= room::ceilings::ticks, 2,
-                      "a number of ticks to fade over");
+                      core::tr("lua_room.number_ticks_fade_over").c_str());
         if (auto stopped = now.room->stop_sound(static_cast<std::int64_t>(handle), ticks); !stopped)
-            return luaL_error(l, "r.stop_sound: %s", stopped.error().message.c_str());
+            return starspeed::script::lua_fail(l, "lua_room.r_stop_sound",
+                                               {stopped.error().message.c_str()});
         return 0;
     });
     fn("music", [room_now, cue_known](lua_State* l) {
@@ -1265,11 +1238,11 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             const char* const id = lua_tostring(l, index);
             const int slot = now.room->find(id);
             if (slot < 0)
-                luaL_error(l, "%s: 'by': the room has no object \"%s\"", call, id);
+                starspeed::script::lua_fail(l, "lua_room.room_has_no_object_2", {call, id});
             return slot;
         }
         if (!lua_istable(l, index))
-            luaL_error(l, "%s: 'by' must be an object's handle or its id", call);
+            starspeed::script::lua_fail(l, "lua_room.must_objects_handle_id", {call});
         return object_at(l, index, call).second;
     };
     // A box's keys (`box`): the name of a box of the pack's of `kind`, or a table of its keys,
@@ -1288,10 +1261,9 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             const char* const name = lua_tostring(l, index);
             const auto* named = d.setup().boxes.find(name);
             if (!named)
-                luaL_error(l, "%s: 'box': the game has no box \"%s\" (layouts/boxes.json)", call,
-                           name);
+                starspeed::script::lua_fail(l, "lua_room.box_game_has_no_box", {call, name});
             if (named->kind != kind)
-                luaL_error(l, "%s: 'box': the box \"%s\" is not a %s box", call, name, kind_word);
+                starspeed::script::lua_fail(l, "lua_room.box_box_not_box", {call, name, kind_word});
             record = *named;
         } else if (lua_istable(l, index)) {
             auto given = json_at(l, index, call);
@@ -1300,11 +1272,12 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                 luaL_error(l, "%s", read.error().message.c_str());
             record = ui::lay_over(record, *read);
         } else {
-            luaL_error(l, "%s: 'box' must be the name of a box, or a table of a box's keys", call);
+            starspeed::script::lua_fail(l, "lua_room.box_must_name_box_table", {call});
         }
         record.kind = kind;
         if (!record.font.empty() && (!d.setup().has_font || !d.setup().has_font(record.font)))
-            luaL_error(l, "%s: 'box': the game has no font \"%s\"", call, record.font.c_str());
+            starspeed::script::lua_fail(l, "lua_room.box_game_has_no_font",
+                                        {call, record.font.c_str()});
         return record;
     };
     // The words of a call's `text` (needed) or `words` key: 1 to the ceiling of letters.
@@ -1313,7 +1286,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         if (field(l, index, key) == LUA_TNIL) {
             lua_pop(l, 1);
             if (needed)
-                luaL_error(l, "%s: '%s' is needed", call, key);
+                starspeed::script::lua_fail(l, "lua_room.needed", {call, key});
             return std::nullopt;
         }
         auto text = text_at(l, -1, call, std::string("'") + key + "'");
@@ -1333,14 +1306,15 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         lua_pop(l, 1);
         if (field(l, index, "at") != LUA_TNIL) {
             if (!lua_istable(l, -1) || lua_rawlen(l, -1) != 2)
-                luaL_error(l, "%s: 'at' must be a place {x, y} of the room", call);
+                starspeed::script::lua_fail(l, "lua_room.must_place_x_y_room", {call});
             int place[2] = {0, 0};
             for (int k = 0; k < 2; ++k) {
                 lua_rawgeti(l, -1, k + 1);
                 if (!lua_isinteger(l, -1) || lua_tointeger(l, -1) < -room::ceilings::place ||
                     lua_tointeger(l, -1) > room::ceilings::place)
-                    luaL_error(l, "%s: 'at' must be two whole numbers from %d to %d", call,
-                               -room::ceilings::place, room::ceilings::place);
+                    starspeed::script::lua_fail(
+                        l, "lua_room.must_two_whole_numbers_from",
+                        {call, -room::ceilings::place, room::ceilings::place});
                 place[k] = static_cast<int>(lua_tointeger(l, -1));
                 lua_pop(l, 1);
             }
@@ -1348,7 +1322,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         }
         lua_pop(l, 1);
         if (said.object < 0 && !said.at)
-            luaL_error(l, "%s: 'by' (an object) or 'at' (a place) is needed", call);
+            starspeed::script::lua_fail(l, "lua_room.object_place_needed", {call});
         if (const auto speaker = words_of(l, index, "speaker", call, false))
             said.speaker = *speaker;
         field(l, index, "box");
@@ -1367,8 +1341,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             said.tag = lua_tostring(l, -1);
             if (said.object < 0 || !d.at(said.object).figure ||
                 d.at(said.object).figure->sheet().tag_index(said.tag) < 0)
-                luaL_error(l, "%s: 'tag': the object has no sprite with a tag \"%s\"", call,
-                           said.tag.c_str());
+                starspeed::script::lua_fail(l, "lua_room.tag_object_has_no_sprite",
+                                            {call, said.tag.c_str()});
         } else if (tag == LUA_TNIL) {
             // (An actor talks the way it faces: its costume's talk_<way>.)
             if (said.object >= 0 && d.is_actor(said.object))
@@ -1377,8 +1351,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                      d.at(said.object).figure->sheet().tag_index("talk") >= 0)
                 said.tag = "talk";
         } else if (tag != LUA_TBOOLEAN || lua_toboolean(l, -1)) {
-            luaL_error(l, "%s: 'tag' must be a tag of the object's sprite, or false for none",
-                       call);
+            starspeed::script::lua_fail(l, "lua_room.tag_must_tag_objects_sprite", {call});
         }
         lua_pop(l, 1);
         said.talk_until =
@@ -1431,26 +1404,21 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                   call);
         may_wait(now, l, call);
         if (!now.playing->blocks(now.thread))
-            return luaL_error(l,
-                              "%s: is for the room's function or an on_click (a thread that "
-                              "blocks), not for one r.thread started",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
+                                               {call});
         room::choice_up up;
         if (const auto name = string_field(l, 1, "name", call)) {
             if (!room::room_name(*name))
-                return luaL_error(l,
-                                  "%s: 'name' must be 1 to 24 lower case letters, digits and "
-                                  "'_', starting with a letter",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_room.name_must_1_24_lower", {call});
             up.name = *name;
         }
         if (field(l, 1, "answers") != LUA_TTABLE || lua_rawlen(l, -1) < 1)
-            return luaL_error(l, "%s: 'answers' must be a list of one or more answers", call);
+            return starspeed::script::lua_fail(l, "lua_room.answers_must_list_one_more", {call});
         const auto count = lua_rawlen(l, -1);
         std::size_t answer_bytes = 0;
         if (count > static_cast<lua_Unsigned>(room::ceilings::answers))
-            return luaL_error(l, "%s: more than %d answers (a technical ceiling)", call,
-                              room::ceilings::answers);
+            return starspeed::script::lua_fail(l, "lua_room.more_than_answers_technical_ceiling",
+                                               {call, room::ceilings::answers});
         for (lua_Unsigned i = 1; i <= count; ++i) {
             lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
             std::string text;
@@ -1462,18 +1430,17 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                 text = *words_of(l, -1, "text", call, true);
                 shown = flag_field(l, -1, "shown", call).value_or(true);
             } else {
-                return luaL_error(l, "%s: answer %d must be words, or a table {text, shown}", call,
-                                  static_cast<int>(i));
+                return starspeed::script::lua_fail(l, "lua_room.answer_must_words_table_text",
+                                                   {call, static_cast<int>(i)});
             }
             lua_pop(l, 1);
             // (All the answers together are held to a ceiling of their own, counted as they are
             // read: a choice of many long answers is refused before it is all copied.)
             answer_bytes += text.size();
             if (answer_bytes > room::ceilings::answer_bytes)
-                return luaL_error(l,
-                                  "%s: the answers come to more than %d bytes all told (a "
-                                  "technical ceiling)",
-                                  call, static_cast<int>(room::ceilings::answer_bytes));
+                return starspeed::script::lua_fail(
+                    l, "lua_room.answers_come_more_than_bytes",
+                    {call, static_cast<int>(room::ceilings::answer_bytes)});
             if (shown) {
                 up.answers.push_back(std::move(text));
                 up.numbers.push_back(static_cast<int>(i));
@@ -1483,13 +1450,12 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const auto fallback =
             whole_field(l, 1, "default", 1, static_cast<std::int64_t>(count), call);
         if (!fallback)
-            return luaL_error(l,
-                              "%s: 'default' is needed: the answer the timeout takes (and the "
-                              "leave key, in a room it does not leave)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.default_needed_answer_timeout_takes",
+                                               {call});
         up.fallback = static_cast<int>(*fallback);
         if (up.shown_as(up.fallback) < 0)
-            return luaL_error(l, "%s: the default answer (%d) must be shown", call, up.fallback);
+            return starspeed::script::lua_fail(l, "lua_room.default_answer_must_shown",
+                                               {call, up.fallback});
         if (const auto t = whole_field(l, 1, "timeout", 0, room::ceilings::ticks, call);
             t && *t > 0)
             up.until = d.tick() + *t;
@@ -1516,23 +1482,18 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const char* const name = luaL_checkstring(l, 1);
         may_wait(now, l, call);
         if (!now.playing->blocks(now.thread))
-            return luaL_error(l,
-                              "%s: is for the room's function or an on_click (a thread that "
-                              "blocks), not for one r.thread started",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
+                                               {call});
         const auto& talks = now.playing->options().talks;
         const auto at = talks.find(std::string_view(name));
         if (at == talks.end())
-            return luaL_error(l,
-                              "%s: the room has no talk \"%s\" (give it in the room's options: "
-                              "talks = {%s = {by = ..., species = ...}})",
-                              call, name, name);
+            return starspeed::script::lua_fail(l, "lua_room.room_has_no_talk_give", {call, name});
         const int slot = d.find(at->second.by);
         if (slot < 0)
-            return luaL_error(l, "%s: the talk \"%s\" is said by \"%s\", which the room has not",
-                              call, name, at->second.by.c_str());
+            return starspeed::script::lua_fail(l, "lua_room.talk_said_which_room_has",
+                                               {call, name, at->second.by.c_str()});
         if (d.choice())
-            return luaL_error(l, "%s: a choice is up", call);
+            return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
         now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, slot));
         return lua_mod::yield(l, 0);
     });
@@ -1542,12 +1503,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         auto& d = *now.room;
         may_wait(now, l, call);
         if (!now.playing->blocks(now.thread))
-            return luaL_error(l,
-                              "%s: is for the room's function or an on_click (a thread that "
-                              "blocks), not for one r.thread started",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
+                                               {call});
         if (d.choice())
-            return luaL_error(l, "%s: a choice is up", call);
+            return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
         now.playing->wait_looks(now.thread, d.ask_looks());
         return lua_mod::yield(l, 0);
     });
@@ -1559,20 +1518,18 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         only_keys(l, 1, {"species", "by"}, call);
         const auto species = whole_field(l, 1, "species", 2, 255, call);
         if (!species)
-            return luaL_error(l, "%s: 'species' is needed: the species traded with (2 to 255)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.species_needed_species_traded_2",
+                                               {call});
         int trader = -1;
         if (field(l, 1, "by") != LUA_TNIL)
             trader = speaker_at(l, -1, call);
         lua_pop(l, 1);
         may_wait(now, l, call);
         if (!now.playing->blocks(now.thread))
-            return luaL_error(l,
-                              "%s: is for the room's function or an on_click (a thread that "
-                              "blocks), not for one r.thread started",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
+                                               {call});
         if (d.choice())
-            return luaL_error(l, "%s: a choice is up", call);
+            return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
         now.playing->wait_trade(now.thread, d.ask_trade(static_cast<int>(*species), trader));
         return lua_mod::yield(l, 0);
     });
@@ -1581,12 +1538,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
 
 } // namespace
 
-std::shared_ptr<lua_rooms> make_room_state(lua_runtime& runtime,
-                                           std::shared_ptr<hooks::script_requests> requests,
-                                           const hooks::game_data* data,
-                                           std::function<hooks::variable_map*()> variables,
-                                           std::function<std::optional<int>()> ship_system,
-                                           std::weak_ptr<const void> there) {
+std::shared_ptr<lua_rooms>
+make_room_state(lua_runtime& runtime, std::shared_ptr<hooks::script_requests> requests,
+                const hooks::game_data* data, std::function<hooks::variable_map*()> variables,
+                std::function<std::optional<int>()> ship_system, std::weak_ptr<const void> there) {
     auto made = std::make_shared<lua_rooms>(runtime, std::move(requests), data, std::move(there));
     made->variables = std::move(variables);
     made->ship_system = std::move(ship_system);
@@ -1625,12 +1580,9 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         const char* const name = luaL_checkstring(l, 1);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading())
-            return luaL_error(l, "ss.room_add is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_room.ss_room_add_mods_main");
         if (!room::room_name(name))
-            return luaL_error(l,
-                              "ss.room_add: '%s' is no name of a room (1 to 24 lower case "
-                              "letters, digits and '_', starting with a letter)",
-                              name);
+            return starspeed::script::lua_fail(l, "lua_room.ss_room_add_no_name", {name});
         lua_pushvalue(l, 2);
         st->added[name].emplace_back(&mod, luaL_ref(l, LUA_REGISTRYINDEX));
         return 0;
@@ -1645,15 +1597,12 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         const int function = with_options ? 3 : 2;
         luaL_checktype(l, function, LUA_TFUNCTION);
         if (!mod.loading())
-            return luaL_error(l, "ss.room is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_room.ss_room_mods_main_chunk");
         if (!room::room_name(name))
-            return luaL_error(l,
-                              "%s: '%s' is no name of a room (1 to 24 lower case letters, "
-                              "digits and '_', starting with a letter)",
-                              call, text);
+            return starspeed::script::lua_fail(l, "lua_room.no_name_room_1_24", {call, text});
         if (const auto at = st->rooms.find(name); at != st->rooms.end())
-            return luaL_error(l, "%s: the room '%s' is registered already (by mod %s)", call, text,
-                              at->second.mod->id().c_str());
+            return starspeed::script::lua_fail(l, "lua_room.room_registered_already_mod",
+                                               {call, text, at->second.mod->id().c_str()});
         registered room;
         room.mod = &mod;
         room.options.set = name;
@@ -1664,19 +1613,21 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                       call);
             room.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (room.options.music.empty())
-                return luaL_error(l, "%s: 'music' must be \"keep\", \"silence\" or a cue", call);
+                return starspeed::script::lua_fail(l, "lua_room.music_must_keep_silence_cue",
+                                                   {call});
             if (st->data && room.options.music != "keep" && room.options.music != "silence" &&
                 !st->data->cues.find(room.options.music))
-                st->runtime.log(mod.id(), "ss.room: the game has no sound called '" +
-                                              room.options.music + "'");
+                st->runtime.log(mod.id(),
+                                core::tr("lua_room.ss_room_game_has_no", {room.options.music}));
             const auto after = string_field(l, 2, "music_after", call).value_or("keep");
             if (after != "keep" && after != "stop")
-                return luaL_error(l, "%s: 'music_after' must be \"keep\" or \"stop\"", call);
+                return starspeed::script::lua_fail(l, "lua_room.music_after_must_keep_stop",
+                                                   {call});
             room.options.music_stops_after = after == "stop";
             room.options.seed = whole_field(l, 2, "seed", 0, 2147483647, call).value_or(1);
             const auto leave = string_field(l, 2, "leave", call).value_or("key");
             if (leave != "key" && leave != "script")
-                return luaL_error(l, "%s: 'leave' must be \"key\" or \"script\"", call);
+                return starspeed::script::lua_fail(l, "lua_room.leave_must_key_script", {call});
             room.options.leave_by_key = leave == "key";
             const int set = field(l, 2, "set");
             if (set == LUA_TBOOLEAN && !lua_toboolean(l, -1))
@@ -1684,10 +1635,7 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             else if (set == LUA_TSTRING && room::room_name(lua_tostring(l, -1)))
                 room.options.set = lua_tostring(l, -1);
             else if (set != LUA_TNIL)
-                return luaL_error(l,
-                                  "%s: 'set' must be the name of a set file of rooms/, or "
-                                  "false for none",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_room.set_must_name_set_file", {call});
             lua_pop(l, 1);
             // (The talks it shows: each by its name, said by an object, of a species.)
             const int talks = field(l, 2, "talks");
@@ -1695,34 +1643,30 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 lua_pushnil(l);
                 while (lua_next(l, -2) != 0) {
                     if (lua_type(l, -2) != LUA_TSTRING || !room::room_name(lua_tostring(l, -2)))
-                        return luaL_error(l,
-                                          "%s: 'talks' names its talks with 1 to 24 lower case "
-                                          "letters, digits and '_', starting with a letter",
-                                          call);
+                        return starspeed::script::lua_fail(l, "lua_room.talks_names_talks_1_24",
+                                                           {call});
                     const std::string talk_name = lua_tostring(l, -2);
                     if (!lua_istable(l, -1))
-                        return luaL_error(l, "%s: the talk '%s' must be a table {by, species}",
-                                          call, talk_name.c_str());
+                        return starspeed::script::lua_fail(l, "lua_room.talk_must_table_species",
+                                                           {call, talk_name.c_str()});
                     only_keys(l, -1, {"by", "species"}, call);
                     room::room_talk talk;
                     talk.by = string_field(l, -1, "by", call).value_or("");
                     if (!room::room_name(talk.by))
-                        return luaL_error(l,
-                                          "%s: the talk '%s' needs 'by', the id of the object of "
-                                          "the room that says its words",
-                                          call, talk_name.c_str());
+                        return starspeed::script::lua_fail(l, "lua_room.talk_needs_id_object_room",
+                                                           {call, talk_name.c_str()});
                     const auto species = whole_field(l, -1, "species", 0, 255, call);
                     if (!species)
-                        return luaL_error(l,
-                                          "%s: the talk '%s' needs 'species', the number of the "
-                                          "species whose conversation it is (0 to 255)",
-                                          call, talk_name.c_str());
+                        return starspeed::script::lua_fail(
+                            l, "lua_room.talk_needs_species_number_species",
+                            {call, talk_name.c_str()});
                     talk.species = static_cast<int>(*species);
                     room.options.talks.emplace(talk_name, std::move(talk));
                     lua_pop(l, 1);
                 }
             } else if (talks != LUA_TNIL) {
-                return luaL_error(l, "%s: 'talks' must be a table of talks by name", call);
+                return starspeed::script::lua_fail(l, "lua_room.talks_must_table_talks_name",
+                                                   {call});
             }
             lua_pop(l, 1);
             const int leaving = field(l, 2, "on_leave");
@@ -1731,7 +1675,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             } else {
                 lua_pop(l, 1);
                 if (leaving != LUA_TNIL)
-                    return luaL_error(l, "%s: 'on_leave' must be a function", call);
+                    return starspeed::script::lua_fail(l, "lua_room.on_leave_must_function",
+                                                       {call});
             }
             room.options.leave_hint = string_field(l, 2, "leave_hint", call).value_or("");
             const int skipping = field(l, 2, "skip");
@@ -1742,10 +1687,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             } else {
                 lua_pop(l, 1);
                 if (skipping != LUA_TNIL)
-                    return luaL_error(l,
-                                      "%s: 'skip' must be a function, for example "
-                                      "function(r, args) r.leave() end",
-                                      call);
+                    return starspeed::script::lua_fail(l, "lua_room.skip_must_function_function_r",
+                                                       {call});
             }
         }
         lua_pushvalue(l, function);
@@ -1761,9 +1704,9 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string name(text, size);
         if (mod.loading())
-            return luaL_error(l, "a request is not for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_room.request_not_mods_main_chunk");
         if (!st->rooms.contains(name))
-            return luaL_error(l, "%s: there is no room '%s'", call, text);
+            return starspeed::script::lua_fail(l, "lua_room.there_no_room", {call, text});
         hooks::script_request request;
         request.what = hooks::script_request::kind::room;
         request.name = name;
@@ -1778,10 +1721,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             only_keys(l, 3, {"entry", "here"}, call);
             lua_getfield(l, 3, "here");
             if (!lua_isnil(l, -1) && !lua_isboolean(l, -1))
-                return luaL_error(l,
-                                  "%s: 'here' must be true or false, for example "
-                                  "{entry = \"hatch\", here = true}.",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_room.here_must_true_false_entry",
+                                                   {call});
             if (lua_toboolean(l, -1) != 0) {
                 const auto where = [at = st->ship_system] {
                     return at ? at() : std::optional<int>();
@@ -1791,8 +1732,8 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
             lua_pop(l, 1);
             if (const auto entry = string_field(l, 3, "entry", call)) {
                 if (!room::room_name(*entry))
-                    return luaL_error(l, "%s: 'entry' must be the name of an entry of the room",
-                                      call);
+                    return starspeed::script::lua_fail(l, "lua_room.entry_must_name_entry_room",
+                                                       {call});
                 request.texts["entry"] = *entry;
             }
         }

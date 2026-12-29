@@ -1,6 +1,7 @@
 #include "games/wide/pack/window_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/control_skin.h"
@@ -46,13 +47,13 @@ bool numbers(sequence::json_reader& read, const nlohmann::json& value, std::size
              std::array<int, 2> range, std::string_view key, std::string_view where,
              std::vector<int>& out) {
     if (!value.is_array() || value.size() != count)
-        return read.fail(where, "'" + std::string(key) + "' must be a list of " +
-                                    std::to_string(count) + " whole numbers");
+        return read.fail(where, core::tr("window_layout_json.must_list_whole_numbers",
+                                         {std::string(key), std::to_string(count)}));
     for (const auto& n : value) {
         if (!sequence::whole_between(n, range[0], range[1]))
-            return read.fail(where, "'" + std::string(key) + "' must hold whole numbers from " +
-                                        std::to_string(range[0]) + " to " +
-                                        std::to_string(range[1]));
+            return read.fail(where, core::tr("window_layout_json.must_hold_whole_numbers_from",
+                                             {std::string(key), std::to_string(range[0]),
+                                              std::to_string(range[1])}));
         out.push_back(n.get<int>());
     }
     return true;
@@ -64,8 +65,8 @@ bool read_value(sequence::json_reader& read, const nlohmann::json& value, const 
     std::vector<int> got;
     const auto list_of = [&](std::size_t count, std::size_t each, std::string_view what) {
         if (!value.is_array() || value.size() != count)
-            return read.fail(where, "'" + key + "' must be a list of " + std::to_string(count) +
-                                        " " + std::string(what));
+            return read.fail(where, core::tr("window_layout_json.must_list",
+                                             {key, std::to_string(count), std::string(what)}));
         for (const auto& item : value)
             if (!numbers(read, item, each, f.range, key, where, got))
                 return false;
@@ -73,9 +74,9 @@ bool read_value(sequence::json_reader& read, const nlohmann::json& value, const 
     };
     if (auto* const* n = std::get_if<int*>(&f.to)) {
         if (!sequence::whole_between(value, f.range[0], f.range[1]))
-            return read.fail(where, "'" + key + "' must be a whole number from " +
-                                        std::to_string(f.range[0]) + " to " +
-                                        std::to_string(f.range[1]));
+            return read.fail(
+                where, core::tr("window_layout_json.must_whole_number_from",
+                                {key, std::to_string(f.range[0]), std::to_string(f.range[1])}));
         **n = value.get<int>();
     } else if (auto* const* p = std::get_if<layout_point*>(&f.to)) {
         if (!numbers(read, value, 2, f.range, key, where, got))
@@ -119,14 +120,14 @@ bool read_part(sequence::json_reader& read, const nlohmann::json& in, std::strin
         return true;
     const std::string where(name);
     if (!at->is_object())
-        return read.fail(where, "must be an object");
+        return read.fail(where, core::tr("window_layout_json.must_object"));
     for (const auto& [key, value] : at->items()) {
         const field* known = nullptr;
         for (const auto& f : fields)
             if (f.key == key)
                 known = &f;
         if (!known)
-            return read.fail(where, "there is nothing called '" + key + "'");
+            return read.fail(where, core::tr("window_layout_json.there_nothing_called", {key}));
         if (!read_value(read, value, *known, key, where))
             return false;
     }
@@ -258,36 +259,36 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
             return false;
         const auto style = ui::toggle_style_of(name);
         if (!style)
-            return read.fail(where, "'toggles': " + ui::no_such_toggle_style(name));
+            return read.fail(
+                where, core::tr("window_layout_json.toggles", {ui::no_such_toggle_style(name)}));
         out.toggles = *style;
     }
     if (const auto own = at->find("colours"); own != at->end()) {
         const auto inside = where + ".colours";
         if (at->contains("scheme"))
-            return read.fail(where, "'scheme' and 'colours' cannot both be given: name a "
-                                    "ready-made scheme, or write one's colours");
+            return read.fail(where,
+                             core::tr("window_layout_json.scheme_colours_cannot_both_given"));
         std::string all;
         for (const auto& c : ui::scheme_colour_names)
             all += (all.empty() ? "" : ", ") + std::string(c.name);
         if (!own->is_object())
-            return read.fail(inside, "must be an object of the colours " + all +
-                                         ", each [red, green, blue] from 0 to 255");
+            return read.fail(inside,
+                             core::tr("window_layout_json.must_object_colours_each_red", {all}));
         auto& colours = out.colours.emplace();
         for (const auto& c : ui::scheme_colour_names) {
             std::vector<int> got;
             if (!own->contains(c.name))
-                return read.fail(inside, "'" + std::string(c.name) +
-                                             "' is missing: a scheme has all the colours " + all +
-                                             ", each [red, green, blue] from 0 to 255");
+                return read.fail(inside,
+                                 core::tr("window_layout_json.missing_scheme_has_all_colours",
+                                          {std::string(c.name), all}));
             const auto& given = own->at(std::string(c.name));
             if (!given.is_array() || given.size() != 3 ||
                 !std::ranges::all_of(given, [](const nlohmann::json& n) {
                     return sequence::whole_between(n, colour[0], colour[1]);
                 }))
-                return read.fail(inside, "'" + std::string(c.name) +
-                                             "' must be a colour written as [red, green, blue], "
-                                             "three whole numbers from 0 to 255, for example "
-                                             "[220, 180, 90].");
+                return read.fail(inside,
+                                 core::tr("window_layout_json.must_colour_written_red_green",
+                                          {std::string(c.name)}));
             if (!numbers(read, given, 3, colour, c.name, inside, got))
                 return false;
             colours.*c.colour = {static_cast<std::uint8_t>(got[0]),
@@ -297,21 +298,20 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
         for (const auto& [key, value] : own->items())
             if (std::ranges::find(ui::scheme_colour_names, key, &ui::scheme_colour_name::name) ==
                 std::end(ui::scheme_colour_names))
-                return read.fail(inside, "there is no colour called '" + key +
-                                             "': a scheme's colours are " + all);
+                return read.fail(
+                    inside,
+                    core::tr("window_layout_json.there_no_colour_called_schemes", {key, all}));
     }
     const auto theme = at->find("theme");
     if (theme == at->end())
         return true;
     const auto inside = where + ".theme";
     if (!theme->is_object())
-        return read.fail(inside, "must be an object of colours by their names, for example "
-                                 "{\"panel_edge\": -1}");
+        return read.fail(inside, core::tr("window_layout_json.must_object_colours_their_names"));
     for (const auto& [name, value] : theme->items()) {
         if (!ui::default_theme().contains(name))
-            return read.fail(inside, "there is no colour called '" + name +
-                                         "': a name is one such as \"button\", \"panel_edge\" or "
-                                         "\"text\"");
+            return read.fail(inside,
+                             core::tr("window_layout_json.there_no_colour_called_name", {name}));
         const int least = ui::always_drawn(name) ? 0 : -1;
         if (!read.number(*theme, name, least, 255, out.theme[name], inside))
             return false;
@@ -343,8 +343,8 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     sequence::json_reader read(file);
     const auto in = nlohmann::json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid,
-                          file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("window_layout_json.not_json",
+                                                        {file, core::json_fault_note(text)}));
     screens::window_pages_layout out;
     if (!read.keys(in,
                    {"space", "shape", "window", "backdrop", "full_colour", "clear", "menu",
@@ -361,15 +361,16 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     }
     if (out.window.w < 1 || out.window.h < 1 || out.window.x + out.window.w > out.space.width ||
         out.window.y + out.window.h > out.space.height) {
-        read.fail("", "'window' must be inside the space (" + std::to_string(out.space.width) +
-                          " by " + std::to_string(out.space.height) + "), with room in it");
+        read.fail("",
+                  core::tr("window_layout_json.window_must_inside_space_room",
+                           {std::to_string(out.space.width), std::to_string(out.space.height)}));
         return std::unexpected(read.error());
     }
     if (!read.words(in, "backdrop", out.backdrop, ""))
         return std::unexpected(read.error());
     if (in.contains("backdrop") && !out.over_cockpit() && !out.backdrop.empty() &&
         !sequence::plain_name(out.backdrop)) {
-        read.fail("", "'backdrop' must be \"cockpit\", or the plain name of a picture");
+        read.fail("", core::tr("window_layout_json.backdrop_must_cockpit_plain_name"));
         return std::unexpected(read.error());
     }
     if (!read.words(in, "full_colour", out.full_colour, ""))
@@ -377,15 +378,12 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     if (!out.full_colour.empty() &&
         (out.over_cockpit() || !sequence::plain_name(out.full_colour))) {
         read.fail("", out.over_cockpit()
-                          ? "'full_colour' is drawn over a backdrop that is a picture, and this "
-                            "layout is over the cockpit: name a picture as the backdrop too, for "
-                            "example \"backdrop\": \"title\""
-                          : "'full_colour' must be the plain name of a picture, for example "
-                            "\"title_full\" for pictures/title_full.png");
+                          ? core::tr("window_layout_json.full_colour_drawn_over_backdrop")
+                          : core::tr("window_layout_json.full_colour_must_plain_name"));
         return std::unexpected(read.error());
     }
     if (out.over_cockpit() && (out.space.width != 320 || out.space.height != 200)) {
-        read.fail("", "the cockpit is 320 by 200: a layout over it has that space");
+        read.fail("", core::tr("window_layout_json.cockpit_320_200_layout_over"));
         return std::unexpected(read.error());
     }
     if (!read.number(in, "clear", colour[0], colour[1], out.clear, ""))

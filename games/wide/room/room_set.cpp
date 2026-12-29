@@ -3,6 +3,7 @@
 
 #include "core/json_fault.h"
 #include "core/utf8.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/window_glass.h"
 
@@ -64,8 +65,8 @@ public:
     bool corners(const json& value, std::vector<std::pair<int, int>>& out, const std::string& where,
                  int most) {
         if (!value.is_array() || value.size() < 3 || value.size() > static_cast<std::size_t>(most))
-            return in_.fail(where, "must be a list of 3 to " + std::to_string(most) +
-                                       " corners, each [x, y] (a technical ceiling)");
+            return in_.fail(where,
+                            core::tr("room_set.must_list_3_corners_each", {std::to_string(most)}));
         for (std::size_t i = 0; i < value.size(); ++i) {
             int x = 0, y = 0;
             if (!pair(value[i], x, y, where + "[" + std::to_string(i) + "]", "a corner"))
@@ -78,9 +79,7 @@ public:
     bool face(const json& value, facing& out, const std::string& where) {
         const auto f = value.is_string() ? facing_of(value.get<std::string>()) : std::nullopt;
         if (!f)
-            return in_.fail(where, "'facing' must be one of \"s\", \"sw\", \"w\", \"nw\", "
-                                   "\"n\", \"ne\", \"e\" and \"se\" (south is down the "
-                                   "picture)");
+            return in_.fail(where, core::tr("room_set.facing_must_one_s_sw"));
         out = *f;
         return true;
     }
@@ -89,15 +88,13 @@ public:
     bool walking(const json& one, object_record& out, const std::string& inside) {
         for (const auto key : walking_keys)
             if (one.contains(key) && format_ < 2)
-                return in_.fail(inside, "'" + std::string(key) +
-                                            "' came with the set file's format 2: say "
-                                            "\"format\": 2");
+                return in_.fail(inside,
+                                core::tr("room_set.came_set_files_format_2", {std::string(key)}));
         if (const auto b = one.find("baseline"); b != one.end()) {
             if (!sequence::whole_between(*b, -ceilings::place, ceilings::place))
-                return in_.fail(inside, "'baseline' must be a whole number from " +
-                                            std::to_string(-ceilings::place) + " to " +
-                                            std::to_string(ceilings::place) +
-                                            " (the y it is drawn in the order of)");
+                return in_.fail(inside, core::tr("room_set.baseline_must_whole_number_from",
+                                                 {std::to_string(-ceilings::place),
+                                                  std::to_string(ceilings::place)}));
             out.baseline = b->get<int>();
         }
         if (const auto w = one.find("walk_to"); w != one.end()) {
@@ -117,7 +114,7 @@ public:
 
     bool actor(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
-            return in_.fail(where, "an actor is an object, with 'id' and 'costume'");
+            return in_.fail(where, core::tr("room_set.actor_object_id_costume"));
         if (!in_.keys(one,
                       {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
                        "shown", "scaled", "scale_speed"},
@@ -125,24 +122,21 @@ public:
             return false;
         const auto id = one.find("id");
         if (id == one.end())
-            return in_.fail(where, "'id' is needed");
+            return in_.fail(where, core::tr("room_set.id_needed"));
         if (!name(*id, out.id, where, "'id'"))
             return false;
         const std::string inside = where + " (" + out.id + ")";
         if (const auto named = one.find("name"); named != one.end()) {
             if (!named->is_string() || named->get<std::string>().empty() ||
                 !letters_within(named->get<std::string>(), ceilings::letters))
-                return in_.fail(inside, "'name' must be words, 1 to " + text_ceiling() +
-                                            " (what a pointer over it shows; a technical "
-                                            "ceiling)");
+                return in_.fail(inside,
+                                core::tr("room_set.name_must_words_1_what", {text_ceiling()}));
             out.name = named->get<std::string>();
         }
         const auto costume = one.find("costume");
         if (costume == one.end() || !costume->is_string() ||
             !sequence::plain_name(costume->get<std::string>()))
-            return in_.fail(inside, "'costume' is needed: a sprite of sprites/ (letters, digits, "
-                                    "'.', '-' and '_') with the tags stand_s, stand_n, stand_e, "
-                                    "stand_w, walk_s, walk_n, walk_e and walk_w");
+            return in_.fail(inside, core::tr("room_set.costume_needed_sprite_sprites_letters"));
         out.sprite = costume->get<std::string>();
         if (const auto at = one.find("at");
             at != one.end() && !pair(*at, out.x, out.y, inside, "'at'"))
@@ -164,9 +158,7 @@ public:
 
     /// An object's `exit`: "leave", or {"room": name, "entry": name}.
     bool exit(const json& value, object_record& out, const std::string& inside) {
-        const std::string forms = "'exit' must be \"leave\" (back to what the room was entered "
-                                  "from) or {\"room\": name, \"entry\": name} (another room, "
-                                  "at one of its entries; 'entry' may be left out)";
+        const std::string forms = core::tr("room_set.exit_must_leave_back_what");
         exit_record e;
         if (value.is_string()) {
             if (value.get<std::string>() != "leave")
@@ -193,19 +185,18 @@ public:
     /// An entry of the set file's `entries`.
     bool entry(const json& one, entry_record& out, const std::string& where) {
         if (!one.is_object())
-            return in_.fail(where, "an entry is an object: {\"id\": name, \"at\": [x, y], "
-                                   "\"facing\": way}");
+            return in_.fail(where, core::tr("room_set.entry_object_id_name_x"));
         if (!in_.keys(one, {"id", "at", "facing"}, where))
             return false;
         const auto id = one.find("id");
         if (id == one.end())
-            return in_.fail(where, "'id' is needed");
+            return in_.fail(where, core::tr("room_set.id_needed"));
         if (!name(*id, out.id, where, "'id'"))
             return false;
         const std::string inside = where + " (" + out.id + ")";
         const auto at = one.find("at");
         if (at == one.end())
-            return in_.fail(inside, "'at' is needed: where the player's actor is put, [x, y]");
+            return in_.fail(inside, core::tr("room_set.needed_where_players_actor_put"));
         if (!pair(*at, out.x, out.y, inside, "'at'"))
             return false;
         if (const auto f = one.find("facing"); f != one.end()) {
@@ -220,47 +211,38 @@ public:
     /// An emitter of the set file's `emitters`.
     bool emitter(const json& one, emitter_record& out, const std::string& where) {
         if (!one.is_object())
-            return in_.fail(where, "an emitter is an object, for example {\"id\": \"valve\", "
-                                   "\"effect\": \"steam\", \"at\": [440, 570]}");
+            return in_.fail(where, core::tr("room_set.emitter_object_id_valve_effect"));
         if (!in_.keys(one, {"id", "effect", "at", "area", "facing", "baseline"}, where))
             return false;
         const auto id = one.find("id");
         if (id == one.end())
-            return in_.fail(where, "'id' is needed: the emitter's name, for example \"valve\"");
+            return in_.fail(where, core::tr("room_set.id_needed_emitters_name_valve"));
         if (!name(*id, out.id, where, "'id'"))
             return false;
         const std::string inside = where + " (" + out.id + ")";
         const auto effect = one.find("effect");
         if (effect == one.end() || !effect->is_string() || effect->get<std::string>().empty())
-            return in_.fail(inside, "'effect' is needed: the name of a kind of particles of "
-                                    "content/particles.json, for example \"steam\"");
+            return in_.fail(inside, core::tr("room_set.effect_needed_name_kind_particles"));
         out.effect = effect->get<std::string>();
         const auto at = one.find("at");
         if (at == one.end())
-            return in_.fail(inside, "'at' is needed: where the particles leave, [x, y] in the "
-                                    "room's units, for example [440, 570]");
+            return in_.fail(inside, core::tr("room_set.needed_where_particles_leave_x"));
         if (!pair(*at, out.x, out.y, inside, "'at'"))
             return false;
         if (const auto from = one.find("area"); from != one.end())
-            if (!area(*from, out.area.emplace(), inside, "the emitter's"))
+            if (!area(*from, out.area.emplace(), inside, core::tr("room_set.emitters").c_str()))
                 return false;
         if (const auto way = one.find("facing"); way != one.end()) {
             if (!pair(*way, out.facing[0], out.facing[1], inside, "'facing'"))
                 return false;
             if (out.facing[0] == 0 && out.facing[1] == 0)
-                return in_.fail(inside,
-                                "'facing' is [0, 0], which is no way to leave. Give the way "
-                                "across and down, for example [0, -1] for up or [1, 0] "
-                                "for to the right");
+                return in_.fail(inside, core::tr("room_set.facing_0_0_which_no"));
         }
         if (const auto b = one.find("baseline"); b != one.end()) {
             if (!sequence::whole_between(*b, -ceilings::place, ceilings::place))
-                return in_.fail(inside, "'baseline' must be a whole number from " +
-                                            std::to_string(-ceilings::place) + " to " +
-                                            std::to_string(ceilings::place) +
-                                            ", the y its particles are drawn in the order of among "
-                                            "the objects. Leave it out to have them in front of "
-                                            "everything");
+                return in_.fail(inside, core::tr("room_set.baseline_must_whole_number_from_y",
+                                                 {std::to_string(-ceilings::place),
+                                                  std::to_string(ceilings::place)}));
             out.baseline = b->get<int>();
         }
         return true;
@@ -269,9 +251,7 @@ public:
     bool name(const json& value, std::string& out, const std::string& where,
               std::string_view what) {
         if (!value.is_string() || !room_name(value.get<std::string>()))
-            return in_.fail(where, std::string(what) +
-                                       " must be a name of 1 to 24 lower case letters, digits "
-                                       "and '_', starting with a letter");
+            return in_.fail(where, core::tr("room_set.must_name_1_24_lower", {std::string(what)}));
         out = value.get<std::string>();
         return true;
     }
@@ -280,9 +260,8 @@ public:
                   std::string_view what) {
         if (!value.is_string() || value.get<std::string>().empty() ||
             value.get<std::string>().size() > 32 || !sequence::plain_name(value.get<std::string>()))
-            return in_.fail(where, std::string(what) +
-                                       " must name a tag of the sprite (letters, digits, '.', "
-                                       "'-' and '_', at most 32)");
+            return in_.fail(where,
+                            core::tr("room_set.must_name_tag_sprite_letters", {std::string(what)}));
         out = value.get<std::string>();
         return true;
     }
@@ -293,20 +272,17 @@ public:
             return sequence::whole_between(v, -ceilings::place, ceilings::place);
         };
         if (!value.is_array() || value.size() != 2 || !fits(value[0]) || !fits(value[1]))
-            return in_.fail(where, std::string(what) + " must be two whole numbers from " +
-                                       std::to_string(-ceilings::place) + " to " +
-                                       std::to_string(ceilings::place) + " (across, down)");
+            return in_.fail(where, core::tr("room_set.must_two_whole_numbers_from",
+                                            {std::string(what), std::to_string(-ceilings::place),
+                                             std::to_string(ceilings::place)}));
         x = value[0].get<int>();
         y = value[1].get<int>();
         return true;
     }
 
     bool area(const json& value, area_record& out, const std::string& where,
-              const char* whose = "the object's") {
-        const std::string forms =
-            std::string("'area' must be {\"box\": [x, y, width, height]} or {\"poly\": [[x, y], "
-                        "...]} (from ") +
-            whose + " 'at')";
+              const std::string& whose = core::tr("json.the_objects")) {
+        const std::string forms = core::tr("room_set.area_must_box_x_y", {whose});
         if (!value.is_object() || value.size() != 1)
             return in_.fail(where, forms);
         const std::string inside = where + ".area";
@@ -316,10 +292,9 @@ public:
             };
             if (!box->is_array() || box->size() != 4 || !fits((*box)[0], -ceilings::place) ||
                 !fits((*box)[1], -ceilings::place) || !fits((*box)[2], 1) || !fits((*box)[3], 1))
-                return in_.fail(inside, "'box' must be four whole numbers: x and y (from " +
-                                            std::to_string(-ceilings::place) + " to " +
-                                            std::to_string(ceilings::place) +
-                                            "), a width and a height (from 1)");
+                return in_.fail(inside, core::tr("room_set.box_must_four_whole_numbers",
+                                                 {std::to_string(-ceilings::place),
+                                                  std::to_string(ceilings::place)}));
             out.what = area_record::kind::box;
             out.x = (*box)[0].get<int>();
             out.y = (*box)[1].get<int>();
@@ -330,9 +305,8 @@ public:
         if (const auto poly = value.find("poly"); poly != value.end()) {
             if (!poly->is_array() || poly->size() < 3 ||
                 poly->size() > static_cast<std::size_t>(ceilings::points))
-                return in_.fail(inside, "'poly' must be a list of 3 to " +
-                                            std::to_string(ceilings::points) +
-                                            " corners, each [x, y] (a technical ceiling)");
+                return in_.fail(inside, core::tr("room_set.poly_must_list_3_corners",
+                                                 {std::to_string(ceilings::points)}));
             out.what = area_record::kind::poly;
             for (std::size_t i = 0; i < poly->size(); ++i) {
                 int x = 0, y = 0;
@@ -348,7 +322,7 @@ public:
 
     bool object(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
-            return in_.fail(where, "an object is an object, with 'id'");
+            return in_.fail(where, core::tr("room_set.object_object_id"));
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
                        "area", "baseline", "walk_to", "facing", "exit"},
@@ -356,22 +330,20 @@ public:
             return false;
         const auto id = one.find("id");
         if (id == one.end())
-            return in_.fail(where, "'id' is needed");
+            return in_.fail(where, core::tr("room_set.id_needed"));
         if (!name(*id, out.id, where, "'id'"))
             return false;
         const std::string inside = where + " (" + out.id + ")";
         if (const auto named = one.find("name"); named != one.end()) {
             if (!named->is_string() || named->get<std::string>().empty() ||
                 !letters_within(named->get<std::string>(), ceilings::letters))
-                return in_.fail(inside, "'name' must be words, 1 to " + text_ceiling() +
-                                            " (what a pointer over it shows; a technical "
-                                            "ceiling)");
+                return in_.fail(inside,
+                                core::tr("room_set.name_must_words_1_what", {text_ceiling()}));
             out.name = named->get<std::string>();
         }
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
             if (!sprite->is_string() || !sequence::plain_name(sprite->get<std::string>()))
-                return in_.fail(inside, "'sprite' must name a sprite of sprites/ (letters, "
-                                        "digits, '.', '-' and '_')");
+                return in_.fail(inside, core::tr("room_set.sprite_must_name_sprite_sprites"));
             out.sprite = sprite->get<std::string>();
         }
         if (const auto at = one.find("at");
@@ -382,8 +354,7 @@ public:
             return false;
         if (const auto e = one.find("exit"); e != one.end()) {
             if (format_ < 3)
-                return in_.fail(inside, "'exit' came with the set file's format 3: say "
-                                        "\"format\": 3");
+                return in_.fail(inside, core::tr("room_set.exit_came_set_files_format"));
             if (!exit(*e, out, inside))
                 return false;
         }
@@ -391,38 +362,33 @@ public:
             if (!area(*area_at, out.area, inside))
                 return false;
         } else if (out.sprite.empty()) {
-            return in_.fail(inside, "an object without a 'sprite' (a hotspot) needs an 'area' "
-                                    "a pointer finds it by");
+            return in_.fail(inside, core::tr("room_set.object_without_sprite_hotspot_needs"));
         }
         if (out.sprite.empty() && !out.name)
-            return in_.fail(inside, "an object without a 'sprite' is a hotspot, which is only "
-                                    "found by its 'name': give it one");
+            return in_.fail(inside, core::tr("room_set.object_without_sprite_hotspot_which"));
         const auto states = one.find("states");
         const auto tag = one.find("tag");
         if (states != one.end() && tag != one.end())
-            return in_.fail(inside, "give 'states' or 'tag', not both ('tag' is the tag of an "
-                                    "object with one state)");
+            return in_.fail(inside, core::tr("room_set.give_states_tag_not_both"));
         if ((states != one.end() || tag != one.end() || one.contains("state")) &&
             out.sprite.empty())
-            return in_.fail(inside, "'states', 'state' and 'tag' are of an object with a 'sprite'");
+            return in_.fail(inside, core::tr("room_set.states_state_tag_object_sprite"));
         if (states != one.end()) {
             if (!states->is_object() || states->empty() ||
                 states->size() > static_cast<std::size_t>(ceilings::states))
-                return in_.fail(inside, "'states' must be an object of 1 to " +
-                                            std::to_string(ceilings::states) +
-                                            " states by name (a technical ceiling)");
+                return in_.fail(inside, core::tr("room_set.states_must_object_1_states",
+                                                 {std::to_string(ceilings::states)}));
             for (const auto& [key, value] : states->items()) {
                 const std::string place = inside + ".states." + key;
                 if (!room_name(key))
-                    return in_.fail(inside, "'states': " + in_quotes(key) +
-                                                " is no name of a state (1 to 24 lower case "
-                                                "letters, digits and '_', starting with a letter)");
+                    return in_.fail(inside,
+                                    core::tr("room_set.states_no_name_state_1", {in_quotes(key)}));
                 state_record s;
                 if (!in_.keys(value, {"tag", "next"}, place))
                     return false;
                 const auto t = value.find("tag");
                 if (t == value.end())
-                    return in_.fail(place, "'tag' is needed: the tag its sprite plays");
+                    return in_.fail(place, core::tr("room_set.tag_needed_tag_sprite_plays"));
                 if (!tag_name(*t, s.tag, place, "'tag'"))
                     return false;
                 if (const auto n = value.find("next"); n != value.end())
@@ -432,20 +398,19 @@ public:
             }
             for (const auto& [key, s] : out.states)
                 if (!s.next.empty() && !out.states.contains(s.next))
-                    return in_.fail(inside + ".states." + key, "'next' names the state " +
-                                                                   in_quotes(s.next) +
-                                                                   ", which the object has not");
+                    return in_.fail(
+                        inside + ".states." + key,
+                        core::tr("room_set.next_names_state_which_object", {in_quotes(s.next)}));
             out.state = "idle";
             if (const auto first = one.find("state"); first != one.end())
                 if (!name(*first, out.state, inside, "'state'"))
                     return false;
             if (!out.states.contains(out.state))
-                return in_.fail(inside, "'state' names the state " + in_quotes(out.state) +
-                                            ", which the object has not (give 'state': the one "
-                                            "it starts in)");
+                return in_.fail(inside, core::tr("room_set.state_names_state_which_object",
+                                                 {in_quotes(out.state)}));
         } else if (!out.sprite.empty()) {
             if (one.contains("state"))
-                return in_.fail(inside, "'state' is of an object with 'states'");
+                return in_.fail(inside, core::tr("room_set.state_object_states"));
             state_record s{"idle", {}};
             if (tag != one.end() && !tag_name(*tag, s.tag, inside, "'tag'"))
                 return false;
@@ -498,8 +463,8 @@ bool utf8_text(std::string_view text) {
 }
 
 std::string text_ceiling() {
-    return std::to_string(ceilings::letters) + " letters (and " +
-           std::to_string(ceilings::text_bytes) + " bytes)";
+    return core::tr("room_set.letters_bytes",
+                    {std::to_string(ceilings::letters), std::to_string(ceilings::text_bytes)});
 }
 
 bool room_name(std::string_view name) {
@@ -554,8 +519,7 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
     object_reader r(in, out.format);
     if (const auto walkable = doc.find("walkable"); walkable != doc.end()) {
         if (!walkable->is_array() || walkable->empty())
-            return in.fail("", "'walkable' must be a list of one or more areas, each "
-                               "{\"outline\": [[x, y], ...], \"holes\": [[[x, y], ...], ...]}");
+            return in.fail("", core::tr("room_set.walkable_must_list_one_more"));
         std::vector<walk_area> areas;
         for (std::size_t k = 0; k < walkable->size(); ++k) {
             const auto& one = (*walkable)[k];
@@ -565,16 +529,14 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
             walk_area area;
             const auto outline = one.find("outline");
             if (outline == one.end())
-                return in.fail(where, "'outline' is needed: the area's corners, in order");
+                return in.fail(where, core::tr("room_set.outline_needed_areas_corners_order"));
             if (!r.corners(*outline, area.outline, where + ".outline", walk_ceilings::corners))
                 return false;
             if (const auto holes = one.find("holes"); holes != one.end()) {
                 if (!holes->is_array() ||
                     holes->size() > static_cast<std::size_t>(walk_ceilings::holes))
-                    return in.fail(where, "'holes' must be a list of at most " +
-                                              std::to_string(walk_ceilings::holes) +
-                                              " holes, each a list of corners (a technical "
-                                              "ceiling)");
+                    return in.fail(where, core::tr("room_set.holes_must_list_most_holes",
+                                                   {std::to_string(walk_ceilings::holes)}));
                 for (std::size_t h = 0; h < holes->size(); ++h) {
                     area.holes.emplace_back();
                     if (!r.corners((*holes)[h], area.holes.back(),
@@ -593,10 +555,8 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
     if (const auto behinds = doc.find("walk_behinds"); behinds != doc.end()) {
         if (!behinds->is_array() ||
             behinds->size() > static_cast<std::size_t>(ceilings::walk_behinds))
-            return in.fail("", "'walk_behinds' must be a list of at most " +
-                                   std::to_string(ceilings::walk_behinds) +
-                                   " walk-behinds, each {\"poly\": [[x, y], ...], "
-                                   "\"baseline\": y} (a technical ceiling)");
+            return in.fail("", core::tr("room_set.walk_behinds_must_list_most",
+                                        {std::to_string(ceilings::walk_behinds)}));
         long long area = 0;
         for (std::size_t k = 0; k < behinds->size(); ++k) {
             const auto& one = (*behinds)[k];
@@ -606,7 +566,7 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
             walk_behind_record wb;
             const auto poly = one.find("poly");
             if (poly == one.end())
-                return in.fail(where, "'poly' is needed: the part of the backdrop it is");
+                return in.fail(where, core::tr("room_set.poly_needed_part_backdrop"));
             if (!r.corners(*poly, wb.points, where + ".poly", ceilings::points))
                 return false;
             if (auto why = polygon_fault(wb.points); !why.empty())
@@ -619,9 +579,8 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
             area += static_cast<long long>(right - left + 1) * (bottom - top + 1);
             if (area > ceilings::walk_behind_area)
                 return in.fail(where + ".poly",
-                               "the boxes about the walk-behinds come to more than " +
-                                   std::to_string(ceilings::walk_behind_area) +
-                                   " units all told (a technical ceiling)");
+                               core::tr("room_set.boxes_about_walk_behinds_come",
+                                        {std::to_string(ceilings::walk_behind_area)}));
             if (!in.number(one, "baseline", -ceilings::place, ceilings::place, wb.baseline, where,
                            true))
                 return false;
@@ -629,9 +588,8 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
         }
     }
     if (const auto scale = doc.find("scale"); scale != doc.end()) {
-        const std::string forms = "'scale' must be {\"far\": [y, percent], \"near\": [y, "
-                                  "percent]}: the far y above the near, each percent from 1 to " +
-                                  std::to_string(ceilings::percent);
+        const std::string forms =
+            core::tr("room_set.scale_must_far_y_percent", {std::to_string(ceilings::percent)});
         if (!in.keys(*scale, {"far", "near"}, "scale") || !scale->contains("far") ||
             !scale->contains("near"))
             return in.fail("", forms);
@@ -653,9 +611,8 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
     if (const auto actors = doc.find("actors"); actors != doc.end()) {
         if (!actors->is_array() ||
             actors->size() + out.objects.size() > static_cast<std::size_t>(ceilings::objects))
-            return in.fail("", "'actors' must be a list of actors (" +
-                                   std::to_string(ceilings::objects) +
-                                   " objects and actors at the most: a technical ceiling)");
+            return in.fail("", core::tr("room_set.actors_must_list_actors_objects",
+                                        {std::to_string(ceilings::objects)}));
         std::set<std::string, std::less<>> ids;
         for (const auto& o : out.objects)
             ids.insert(o.id);
@@ -666,11 +623,10 @@ bool read_walking(const json& doc, sequence::json_reader& in, room_set& out) {
             if (!r.actor((*actors)[i], one, where))
                 return false;
             if (!ids.insert(one.id).second)
-                return in.fail(where, "there is an object or an actor with the id '" + one.id +
-                                          "' already");
+                return in.fail(where, core::tr("room_set.there_object_actor_id_already", {one.id}));
             if (one.actor->player && std::exchange(player, true))
                 return in.fail(where + " (" + one.id + ")",
-                               "a room has one player's actor at the most");
+                               core::tr("room_set.room_has_one_players_actor"));
             out.actors.push_back(std::move(one));
         }
     }
@@ -688,12 +644,10 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
     if (windows == doc.end())
         return true;
     if (out.format < 4)
-        return in.fail("", "'windows' came with the set file's format 4: say \"format\": 4");
+        return in.fail("", core::tr("room_set.windows_came_set_files_format"));
     if (!windows->is_array() || windows->size() > static_cast<std::size_t>(ceilings::windows))
-        return in.fail("", "'windows' must be a list of at most " +
-                               std::to_string(ceilings::windows) +
-                               " windows, each {\"id\": \"ahead\", \"corners\": [[x, y], ...], "
-                               "\"wide\": 60, ...} (a technical ceiling)");
+        return in.fail("", core::tr("room_set.windows_must_list_most_windows",
+                                    {std::to_string(ceilings::windows)}));
     // Two or three whole numbers of a list, each within `most` either way.
     const auto numbers = [&in](const json& one, const char* key, int count, int most, int* to,
                                const std::string& where, const std::string& what) {
@@ -720,13 +674,12 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
         window_record w;
         const auto id = one.find("id");
         if (id == one.end() || !id->is_string() || !room_name(id->get<std::string>()))
-            return in.fail(where, "'id' is needed: the window's name, 1 to 24 lower case letters, "
-                                  "digits and '_', starting with a letter, for example \"ahead\"");
+            return in.fail(where, core::tr("room_set.id_needed_windows_name_1"));
         w.id = id->get<std::string>();
         for (const auto& other : out.windows)
             if (other.id == w.id)
                 return in.fail(where,
-                               "there is a window with the id " + in_quotes(w.id) + " already");
+                               core::tr("room_set.there_window_id_already", {in_quotes(w.id)}));
         const auto corners = one.find("corners");
         bool four = corners != one.end() && corners->is_array() && corners->size() == 4;
         for (std::size_t i = 0; four && i < 4; ++i) {
@@ -738,21 +691,14 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
                 w.corners[i] = {c[0].get<int>(), c[1].get<int>()};
         }
         if (!four)
-            return in.fail(where, "'corners' is needed: the pane's four corners in the room's "
-                                  "picture, each [x, y], for example [[450, 283], [1469, 283], "
-                                  "[1469, 415], [450, 415]]");
+            return in.fail(where, core::tr("room_set.corners_needed_panes_four_corners"));
         if (auto why = corners_fault(w.corners); !why.empty())
             return in.fail(where, why);
         const auto box = box_of(w.corners);
         const auto too_large = [&in, &where] {
-            return in.fail(where, "the box about the corners, or the view drawn for the window, is "
-                                  "more than " +
-                                      std::to_string(ceilings::window_side) +
-                                      " units either way, or those of the windows come to more "
-                                      "than " +
-                                      std::to_string(ceilings::window_area) +
-                                      " units all told (a technical ceiling); a smaller pane or a "
-                                      "smaller 'high' is accepted");
+            return in.fail(where, core::tr("room_set.box_about_corners_view_drawn",
+                                           {std::to_string(ceilings::window_side),
+                                            std::to_string(ceilings::window_area)}));
         };
         if (box.w > ceilings::window_side || box.h > ceilings::window_side)
             return too_large();
@@ -760,24 +706,17 @@ bool read_windows(const json& doc, sequence::json_reader& in, room_set& out) {
             !in.words(one, "on", w.on, where) || !in.words(one, "system", w.system, where))
             return false;
         if (!window_host(w.on))
-            return in.fail(where, "'on' must be \"ship\" (the player's ship) or a body of the "
-                                  "system as scripts name it, for example \"sys.second\" (the "
-                                  "station or the ship that lies there)");
+            return in.fail(where, core::tr("room_set.on_must_ship_players_ship"));
         std::array<int, 2> faces{};
         if (!numbers(one, "eye", 3, ceilings::window_eye, w.eye.data(), where,
-                     "'eye' must be three whole numbers, [right, ahead, up], from -" +
-                         std::to_string(ceilings::window_eye) + " to " +
-                         std::to_string(ceilings::window_eye) +
-                         ": how many units from the middle of what the room is on the one who "
-                         "looks out stands, for example [0, 458, 151]") ||
+                     core::tr("room_set.eye_must_three_whole_numbers",
+                              {std::to_string(ceilings::window_eye)})) ||
             !numbers(one, "faces", 2, 180, faces.data(), where,
-                     "'faces' must be two whole numbers of degrees, [right, up]: the way the "
-                     "window looks from the nose, right from -180 to 180 and up from -90 to 90, "
-                     "for example [-90, 0] for a window in the left side"))
+                     core::tr("room_set.faces_must_two_whole_numbers")))
             return false;
         if (faces[1] < -90 || faces[1] > 90)
-            return in.fail(where, "'faces' looks up by " + std::to_string(faces[1]) +
-                                      " degrees; the second number is from -90 to 90");
+            return in.fail(where, core::tr("room_set.faces_looks_up_degrees_second",
+                                           {std::to_string(faces[1])}));
         w.right = faces[0], w.up = faces[1];
         int high = 0;
         if (!in.number(one, "wide", 1, 160, w.wide, where, true) ||
@@ -803,12 +742,10 @@ bool read_emitters(const json& doc, sequence::json_reader& in, room_set& out) {
     if (emitters == doc.end())
         return true;
     if (out.format < 5)
-        return in.fail("", "'emitters' came with the set file's format 5: say \"format\": 5");
+        return in.fail("", core::tr("room_set.emitters_came_set_files_format"));
     if (!emitters->is_array() || emitters->size() > static_cast<std::size_t>(ceilings::emitters))
-        return in.fail("", "'emitters' must be a list of at most " +
-                               std::to_string(ceilings::emitters) +
-                               " emitters, each {\"id\": \"valve\", \"effect\": \"steam\", "
-                               "\"at\": [440, 570], ...} (a technical ceiling)");
+        return in.fail("", core::tr("room_set.emitters_must_list_most_emitters",
+                                    {std::to_string(ceilings::emitters)}));
     object_reader r(in, out.format);
     for (std::size_t i = 0; i < emitters->size(); ++i) {
         emitter_record one;
@@ -817,22 +754,16 @@ bool read_emitters(const json& doc, sequence::json_reader& in, room_set& out) {
             return false;
         if (std::ranges::find(out.emitters, one.id, &emitter_record::id) != out.emitters.end())
             return in.fail(where,
-                           "there is an emitter with the id " + in_quotes(one.id) + " already");
+                           core::tr("room_set.there_emitter_id_already", {in_quotes(one.id)}));
         out.emitters.push_back(std::move(one));
         std::set<int> lines;
         for (const auto& e : out.emitters)
             if (e.baseline)
                 lines.insert(*e.baseline);
         if (lines.size() > static_cast<std::size_t>(ceilings::emitter_lines))
-            return in.fail(where, "this 'baseline' is one depth line too many: the emitters of a "
-                                  "room may have " +
-                                      std::to_string(ceilings::emitter_lines) +
-                                      " different ones, because each is a picture of its own to "
-                                      "draw. Give it the 'baseline' of another emitter, for "
-                                      "example " +
-                                      std::to_string(*lines.begin()) +
-                                      ", or leave it out to have its particles in front of "
-                                      "everything");
+            return in.fail(where, core::tr("room_set.baseline_one_depth_line_too",
+                                           {std::to_string(ceilings::emitter_lines),
+                                            std::to_string(*lines.begin())}));
     }
     return true;
 }
@@ -852,20 +783,17 @@ core::result<object_record> read_actor(const json& in, const std::string& file,
 core::result<room_set> read_set(std::string_view text, const std::string& file) {
     if (text.size() > ceilings::file_bytes)
         return core::fail(core::errc::invalid,
-                          file + ": the file is larger than " +
-                              std::to_string(ceilings::file_bytes >> 20) +
-                              " MiB (a technical ceiling of a room's set file)");
+                          core::tr("room_set.file_larger_than_mib_technical",
+                                   {file, std::to_string(ceilings::file_bytes >> 20)}));
     if (depth_of(text, ceilings::nesting) > ceilings::nesting)
-        return core::fail(core::errc::invalid,
-                          file + ": its objects and lists go more than " +
-                              std::to_string(ceilings::nesting) +
-                              " deep inside each other (a technical ceiling of a room's set file)");
+        return core::fail(core::errc::invalid, core::tr("room_set.objects_lists_go_more_than",
+                                                        {file, std::to_string(ceilings::nesting)}));
     json doc;
     try {
         doc = json::parse(text.begin(), text.end());
     } catch (const json::exception&) {
         return core::fail(core::errc::invalid,
-                          file + ": is not JSON" + core::json_fault_note(text));
+                          core::tr("room_set.not_json", {file, core::json_fault_note(text)}));
     }
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
@@ -877,28 +805,24 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         return bad();
     room_set out;
     if (!doc.contains("format")) {
-        in.fail("", "'format' is needed (1)");
+        in.fail("", core::tr("room_set.format_needed_1"));
         return bad();
     }
     if (!sequence::whole_between(doc["format"], 1, latest_format)) {
-        in.fail("", "'format' must be 1, 2 for a room with walking, 3 for one with entries or "
-                    "exits, 4 for one with windows, or 5 for one with emitters (a later format is "
-                    "read by a later version)");
+        in.fail("", core::tr("room_set.format_must_1_2_room"));
         return bad();
     }
     out.format = doc["format"].get<int>();
     for (const char* key : {"walkable", "walk_behinds", "scale", "actors"})
         if (doc.contains(key) && out.format < 2) {
-            in.fail("", std::string("'") + key +
-                            "' came with the set file's format 2: say \"format\": 2");
+            in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
     // (What made the file and what a person has made of it since, for the studio's and the
     // generator's sake: the game does nothing with these.)
     for (const char* key : {"made_by", "made_print", "improved_from", "base_print"})
         if (const auto made = doc.find(key); made != doc.end() && !made->is_string()) {
-            in.fail("", std::string("'") + key +
-                            "' must be text, for example \"made_by\": \"tools/bridge_room.py\"");
+            in.fail("", core::tr("room_set.must_text_made_tools_bridge", {key}));
             return bad();
         }
     out.space_given = doc.contains("space");
@@ -910,19 +834,19 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         return bad();
     if (const auto seed = doc.find("seed"); seed != doc.end()) {
         if (!sequence::whole_between(*seed, 0, 2147483647)) {
-            in.fail("", "'seed' must be a whole number from 0 to 2147483647");
+            in.fail("", core::tr("room_set.seed_must_whole_number_from"));
             return bad();
         }
         out.seed = seed->get<std::int64_t>();
     }
     if (const auto objects = doc.find("objects"); objects != doc.end()) {
         if (!objects->is_array()) {
-            in.fail("", "'objects' must be a list of objects");
+            in.fail("", core::tr("room_set.objects_must_list_objects"));
             return bad();
         }
         if (objects->size() > static_cast<std::size_t>(ceilings::objects)) {
-            in.fail("", "'objects': more than " + std::to_string(ceilings::objects) +
-                            " objects (a technical ceiling)");
+            in.fail("", core::tr("room_set.objects_more_than_objects_technical",
+                                 {std::to_string(ceilings::objects)}));
             return bad();
         }
         object_reader r(in, out.format);
@@ -933,7 +857,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             if (!r.object((*objects)[i], one, where))
                 return bad();
             if (!ids.insert(one.id).second) {
-                in.fail(where, "there is an object with the id " + in_quotes(one.id) + " already");
+                in.fail(where, core::tr("room_set.there_object_id_already", {in_quotes(one.id)}));
                 return bad();
             }
             out.objects.push_back(std::move(one));
@@ -943,13 +867,13 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         return bad();
     if (const auto entries = doc.find("entries"); entries != doc.end()) {
         if (out.format < 3) {
-            in.fail("", "'entries' came with the set file's format 3: say \"format\": 3");
+            in.fail("", core::tr("room_set.entries_came_set_files_format"));
             return bad();
         }
         if (!entries->is_array() || entries->empty() ||
             entries->size() > static_cast<std::size_t>(ceilings::entries)) {
-            in.fail("", "'entries' must be a list of 1 to " + std::to_string(ceilings::entries) +
-                            " entries (a technical ceiling)");
+            in.fail("", core::tr("room_set.entries_must_list_1_entries",
+                                 {std::to_string(ceilings::entries)}));
             return bad();
         }
         object_reader r(in, out.format);
@@ -959,7 +883,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             if (!r.entry((*entries)[i], one, where))
                 return bad();
             if (out.entry(one.id)) {
-                in.fail(where, "there is an entry with the id " + in_quotes(one.id) + " already");
+                in.fail(where, core::tr("room_set.there_entry_id_already", {in_quotes(one.id)}));
                 return bad();
             }
             out.entries.push_back(std::move(one));

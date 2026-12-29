@@ -1,5 +1,7 @@
 #include "dos16/formats/cat.h"
 
+#include "core/words.h"
+
 namespace starspeed::formats {
 
 using core::errc;
@@ -9,7 +11,7 @@ core::result<std::vector<cat_entry>> parse_cat(core::byte_view file) {
     core::byte_reader r(file);
     const std::size_t count = r.u16();
     if (!r.ok())
-        return fail(errc::bad_format, "cat: file is shorter than its count word");
+        return fail(errc::bad_format, core::tr("cat.cat_file_shorter_than_count"));
     std::vector<cat_entry> entries;
     for (std::size_t i = 0; i < count; ++i) {
         cat_entry e;
@@ -18,9 +20,9 @@ core::result<std::vector<cat_entry>> parse_cat(core::byte_view file) {
         e.size = r.u32();
         e.offset = r.u32();
         if (!r.ok())
-            return fail(errc::bad_format, "cat: directory is truncated");
+            return fail(errc::bad_format, core::tr("cat.cat_directory_truncated"));
         if (static_cast<std::uint64_t>(e.offset) + e.size > file.size()) {
-            return fail(errc::bad_format, "cat: member '" + e.name + "' lies outside the file");
+            return fail(errc::bad_format, core::tr("cat.cat_member_lies_outside_file", {e.name}));
         }
         entries.push_back(std::move(e));
     }

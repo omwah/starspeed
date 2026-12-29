@@ -7,6 +7,7 @@
 #ifdef STARSPEED_HAVE_SDL
 #include "audio/cue_map.h"
 #include "audio/mixer.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
@@ -78,25 +79,21 @@ video_size video_drawing_size(const video_request& request, video_size own) {
 std::string video_refusal(const video_request& request) {
     const auto ending = ending_of(request.out);
     if (ending != ".mp4" && ending != ".mkv" && ending != ".mov" && ending != ".png")
-        return "The file of --video must end in .mp4, .mkv or .mov for a video, or in .png for "
-               "one picture, for example --video launch.mp4.";
+        return core::tr("video_command.file_video_must_end_mp4");
     if (!video_size_named(request.size))
-        return "'" + request.size +
-               "' is not a size of video. The sizes are 720p, 1080p, 1440p and 4k, for example "
-               "--video-size 1440p.";
+        return core::tr("video_command.not_size_video_sizes_720p", {request.size});
     if (request.fps != 30 && request.fps != 60)
-        return "A video has 30 or 60 frames a second, for example --video-fps 30.";
+        return core::tr("video_command.video_has_30_60_frames");
     if (request.most_ticks && *request.most_ticks > longest_video_seconds * 70)
-        return "A video is at most 6 hours long, so --ticks can be at most " +
-               std::to_string(longest_video_seconds * 70) + ".";
+        return core::tr("video_command.video_most_6_hours_long",
+                        {std::to_string(longest_video_seconds * 70)});
     return {};
 }
 
 #ifndef STARSPEED_HAVE_SDL
 
 int make_video(const video_stage&, const video_request&) {
-    std::fputs("This copy of the program was built without SDL3, so it cannot make videos.\n",
-               stderr);
+    std::fputs(core::tr("video_command.copy_program_built_without_sdl3").c_str(), stderr);
     return 1;
 }
 
@@ -132,8 +129,7 @@ void listen_for_stop() {
 #endif
 }
 
-constexpr const char* given_up =
-    "The video was stopped before it was done, and no file was written.";
+constexpr const char* given_up = "video_command.given_up";
 
 /// The FFmpeg program: STARSPEED_FFMPEG's, else the one beside this program, else the system's.
 /// Empty where none runs.
@@ -165,10 +161,7 @@ std::string find_ffmpeg() {
     return {};
 }
 
-constexpr const char* no_ffmpeg =
-    "Videos are written with the FFmpeg program, which was not found. Install FFmpeg (on Linux, "
-    "the package ffmpeg; on Windows, 'winget install ffmpeg', or put ffmpeg.exe in the folder of "
-    "starspeed.exe), or set STARSPEED_FFMPEG to the program's full path.";
+constexpr const char* no_ffmpeg = "video_command.no_ffmpeg";
 
 /// The arguments of the filter that brings the drawn picture to the video's size.
 std::string fitted(const video_size& to) {
@@ -185,28 +178,29 @@ class artist {
 public:
     artist(const video_stage& stage, const video_request& request) : stage_(stage) {
         if (request.software) {
-            by_ = "the processor, as asked";
+            by_ = core::tr("video_command.processor_asked");
             return;
         }
 #ifdef STARSPEED_HAVE_GPU
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen"); // (no window is made)
         auto opened = platform::open_gpu();
         if (!opened) {
-            by_ = "the processor (no graphics card could be used: " + opened.error().message + ")";
+            by_ = core::tr("video_command.processor_no_graphics_card_could",
+                           {opened.error().message});
             return;
         }
         const auto name = lower((*opened)->name());
         if (!request.card_asked && (name.find("llvmpipe") != std::string::npos ||
                                     name.find("swiftshader") != std::string::npos)) {
-            by_ = "the processor (this machine has no graphics card that Vulkan can use)";
+            by_ = core::tr("video_command.processor_machine_has_no_graphics");
             return;
         }
         stage_.drawing.use_gpu(*opened);
         auto made = platform::make_offscreen_executor(*opened);
         if (!made) {
             stage_.drawing.use_gpu(nullptr);
-            by_ = "the processor (the graphics card cannot be drawn on: " + made.error().message +
-                  ")";
+            by_ = core::tr("video_command.processor_graphics_card_cannot_drawn",
+                           {made.error().message});
             return;
         }
         gpu_ = *opened;
@@ -214,7 +208,7 @@ public:
         stage_.session.describe_frames(true);
         by_ = "the graphics card (" + gpu_->name() + ")";
 #else
-        by_ = "the processor (this build has no graphics card path)";
+        by_ = core::tr("video_command.processor_build_has_no_graphics");
 #endif
     }
     ~artist() { give_up(); }
@@ -437,8 +431,7 @@ std::string went_wrong(const video_stage& stage) {
     if (stage.replay)
         return stage.replay->failure();
     if (stage.failure && !stage.failure->empty())
-        return "The scene's script failed, so nothing was written. The script says: " +
-               *stage.failure;
+        return core::tr("video_command.scenes_script_failed_nothing_written", {*stage.failure});
     return {};
 }
 
@@ -448,8 +441,7 @@ int refuse(const std::string& words) {
 }
 
 std::string cannot_write(const fs::path& out) {
-    return "The file " + utf8(out) +
-           " could not be written. Check that its folder exists, can be written to and has room.";
+    return core::tr("video_command.file_could_not_written_check", {utf8(out)});
 }
 
 int make_still(const video_stage& stage, const video_request& request) {
@@ -460,11 +452,11 @@ int make_still(const video_stage& stage, const video_request& request) {
         if (!scene.tick() || (stage.replay && !stage.replay->failure().empty())) {
             if (const auto why = went_wrong(stage); !why.empty())
                 return refuse(why);
-            return refuse(std::string(stage.replay ? "The recording" : "The scene") +
-                          " ended before tick " + std::to_string(request.still_tick) + ", after " +
-                          std::to_string(scene.ran()) +
-                          " ticks, so there is no "
-                          "picture of it. Give a smaller tick.");
+            return refuse(
+                core::tr("video_command.ended_before_tick_after_ticks",
+                         {std::string(stage.replay ? core::tr("video_command.recording")
+                                                   : core::tr("video_command.scene")),
+                          std::to_string(request.still_tick), std::to_string(scene.ran())}));
         }
     if (const auto why = went_wrong(stage); !why.empty())
         return refuse(why);
@@ -489,7 +481,7 @@ int make_still(const video_stage& stage, const video_request& request) {
     if (!fits) {
         const auto ffmpeg = find_ffmpeg();
         if (ffmpeg.empty())
-            return refuse(no_ffmpeg);
+            return refuse(core::tr(no_ffmpeg));
         const auto ran = platform::run_child(
             {ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", utf8(files.pictures), "-vf",
              fitted(size) + ",format=rgb24", "-frames:v", "1", "-update", "1", utf8(request.out)},
@@ -506,15 +498,14 @@ int make_still(const video_stage& stage, const video_request& request) {
 
 int make_video(const video_stage& stage, const video_request& request) {
     if (!stage.replay && !scene_of(stage.session))
-        return refuse("--video makes videos of 3D scenes and of recordings: give --scene3d NAME "
-                      "or --replay FILE, for example --replay run.txt --video run.mp4.");
+        return refuse(core::tr("video_command.video_makes_videos_3d_scenes"));
     if (ending_of(request.out) == ".png")
         return make_still(stage, request);
 
     // (Looked for before anything is drawn.)
     const auto ffmpeg = find_ffmpeg();
     if (ffmpeg.empty())
-        return refuse(no_ffmpeg);
+        return refuse(core::tr(no_ffmpeg));
     const auto size = *video_size_named(request.size);
     const auto began = std::chrono::steady_clock::now();
     listen_for_stop();
@@ -545,7 +536,7 @@ int make_video(const video_stage& stage, const video_request& request) {
     bool ended = false;
     for (;; ++frames) {
         if (abandoned())
-            return refuse(given_up);
+            return refuse(core::tr(given_up));
         // Frame `frames` shows the scene at tick `frames` * rate / fps, between the tick before
         // and the tick at or after it.
         const long long at = frames * rate;
@@ -602,29 +593,30 @@ int make_video(const video_stage& stage, const video_request& request) {
                                      "-colorspace", "bt709", utf8(files.pictures)});
             auto started = platform::fed_child::start(args);
             if (!started)
-                return refuse("FFmpeg could not be started: " + started.error().message + ".");
+                return refuse(
+                    core::tr("video_command.ffmpeg_could_not_started", {started.error().message}));
             encoder = std::move(*started);
         }
         if (picture.width != width || picture.height != height ||
             !encoder->write(picture.pixels, abandoned))
-            return refuse(
-                abandoned() ? std::string(given_up)
-                            : "FFmpeg stopped before the video was done (what it said is above). " +
-                                  cannot_write(request.out));
+            return refuse(abandoned() ? std::string(core::tr(given_up))
+                                      : core::tr("video_command.ffmpeg_stopped_before_video_done",
+                                                 {cannot_write(request.out)}));
         if (frames % fps == 0) {
             std::printf("video: %lld s made\n", frames / fps);
             std::fflush(stdout);
         }
     }
     if (!encoder)
-        return refuse(std::string(stage.replay ? "The recording" : "The scene") +
-                      " ended before its first picture, so there is no video.");
+        return refuse(core::tr("video_command.ended_before_first_picture_there",
+                               {std::string(stage.replay ? core::tr("video_command.recording")
+                                                         : core::tr("video_command.scene"))}));
     const auto encoded = encoder->finish(abandoned);
     if (abandoned())
-        return refuse(given_up);
+        return refuse(core::tr(given_up));
     if (!encoded || *encoded != 0)
-        return refuse("FFmpeg could not write the pictures (what it said is above). " +
-                      cannot_write(request.out));
+        return refuse(
+            core::tr("video_command.ffmpeg_could_not_write_pictures", {cannot_write(request.out)}));
 
     std::error_code error;
     fs::path made = files.pictures;
@@ -641,14 +633,14 @@ int make_video(const video_stage& stage, const video_request& request) {
         args.push_back(utf8(files.whole));
         auto joiner = platform::fed_child::start(args);
         if (!joiner)
-            return refuse("FFmpeg could not be started: " + joiner.error().message + ".");
+            return refuse(
+                core::tr("video_command.ffmpeg_could_not_started", {joiner.error().message}));
         const auto joined = (*joiner)->finish(abandoned);
         if (abandoned())
-            return refuse(given_up);
+            return refuse(core::tr(given_up));
         if (!joined || *joined != 0)
-            return refuse("FFmpeg could not join the sound to the pictures (what it said is "
-                          "above). " +
-                          cannot_write(request.out));
+            return refuse(
+                core::tr("video_command.ffmpeg_could_not_join_sound", {cannot_write(request.out)}));
         made = files.whole;
     }
     fs::rename(made, request.out, error);

@@ -1,5 +1,6 @@
 #include "games/common/host/game_host.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
@@ -36,7 +37,9 @@ public:
     std::string_view id() const override { return context_.current_mod(); }
     hooks::game_kind kind() const override { return kind_; }
     ext::context& context() override { return context_; }
-    void register_flight_layer(controls::flight_layer_spec layer) override { flight_layers_.add(std::move(layer)); }
+    void register_flight_layer(controls::flight_layer_spec layer) override {
+        flight_layers_.add(std::move(layer));
+    }
     core::result<void> register_action(ui::binding_entry action) override {
         return actions_.add(id(), std::move(action));
     }
@@ -61,7 +64,9 @@ public:
         species_makers_->set_stats(std::move(*book));
         return {};
     }
-    std::shared_ptr<const combat::species_makers> species_maker_catalog() const override { return species_makers_; }
+    std::shared_ptr<const combat::species_makers> species_maker_catalog() const override {
+        return species_makers_;
+    }
     void register_aftermath(std::string name, hooks::species_handlers::aftermath handler) override {
         handlers_->add_aftermath(std::move(name), std::move(handler));
     }
@@ -96,8 +101,7 @@ public:
                                                std::string_view json_text) override {
         if (data_.pack_files.contains(file))
             return {};
-        notices_.push_back("the pack has no " + std::string(file) +
-                           ", so the program's own copy of that file is used");
+        notices_.push_back(core::tr("game_host.pack_has_no_programs_own", {std::string(file)}));
         data_.program_files.emplace(file);
         return add_data(file, json_text);
     }
@@ -122,7 +126,8 @@ std::unique_ptr<game_host> game_host::open_pack(const vfs::vfs& files, std::stri
 }
 
 core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
-    std::vector<std::string_view> files(common::shipped_game_data_files.begin(), common::shipped_game_data_files.end());
+    std::vector<std::string_view> files(common::shipped_game_data_files.begin(),
+                                        common::shipped_game_data_files.end());
     files.push_back(common::prices_file);
     files.push_back(common::talk_prices_file);
     for (const std::string_view file : files) {
@@ -132,19 +137,20 @@ core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
             continue;
         std::ifstream in(path, std::ios::binary);
         if (!in || !std::filesystem::is_regular_file(path, error))
-            return core::fail(core::errc::invalid,
-                              "mod " + mod.manifest.id + ": " + std::string(file) + " cannot be read");
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            return core::fail(core::errc::invalid, core::tr("game_host.mod_cannot_read",
+                                                            {mod.manifest.id, std::string(file)}));
+        const std::string text((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
         std::vector<std::string> warnings;
         if (auto added = common::add_mod_data(data_, file, text, &warnings); !added)
-            return core::fail(added.error().code, "mod " + mod.manifest.id + ": " + added.error().message);
+            return core::fail(added.error().code,
+                              "mod " + mod.manifest.id + ": " + added.error().message);
         for (const auto& line : warnings)
             notices_.push_back("mod " + mod.manifest.id + ": " + line);
         if (!mod.manifest.experimental)
             for (const auto& part : common::experimental_parts(file, text))
-                notices_.push_back(
-                    "mod " + mod.manifest.id + ": it gives " + part +
-                    ", which is experimental: its mod.toml should say 'experimental = true'");
+                notices_.push_back(core::tr("game_host.mod_gives_which_experimental_mod",
+                                            {mod.manifest.id, part}));
     }
     return {};
 }
@@ -167,9 +173,8 @@ core::result<void> game_host::check_talk_tables() const {
             const auto name = text.substr(at + opens.size(), end - at - opens.size());
             if (!data_.talk_prices.contains(name))
                 return core::fail(core::errc::invalid,
-                                  path + ": a conversation opens the trade table '" + name +
-                                      "', which " + std::string(common::talk_prices_file) +
-                                      " does not give");
+                                  core::tr("game_host.conversation_opens_trade_table_which",
+                                           {path, name, std::string(common::talk_prices_file)}));
         }
     }
     return {};
@@ -181,9 +186,7 @@ core::result<void> game_host::check_price_systems() const {
     const std::string file(common::prices_file);
     if (kind_ != hooks::game_kind::pack)
         return core::fail(core::errc::invalid,
-                          file + ": \"systems\" (the prices of a single system) is only for a game "
-                                 "made of files, and this is one of the original games. Take it "
-                                 "out of the file.");
+                          core::tr("game_host.systems_prices_single_system_only", {file}));
     const auto systems = systems_in_files();
     if (!systems)
         return {}; // (what is wrong with the cluster is told as it is read)
@@ -194,11 +197,9 @@ core::result<void> game_host::check_price_systems() const {
             named += (named.empty() ? "" : ", ") + system.called;
     for (const auto& [system, prices] : data_.system_prices)
         if (!known.contains(system))
-            return core::fail(core::errc::invalid,
-                              file + ": \"systems\" gives prices for '" + system +
-                                  "', and no cluster has a system of that name. The game's systems "
-                                  "are: " +
-                                  named + ".");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("game_host.systems_gives_prices_no_cluster", {file, system, named}));
     return {};
 }
 
@@ -252,26 +253,28 @@ core::result<std::optional<int>> game_host::system_called(std::string_view name)
             return number;
     if (elsewhere)
         return std::nullopt;
-    return core::fail(core::errc::not_found,
-                      "The game has no system called '" + std::string(name) + "'. " +
-                          (named.empty() ? "It has no clusters/<n>.json with systems in it."
-                                         : "Give the name of a system as clusters/<n>.json has "
-                                           "it, or its id where it has one. The systems are: " +
-                                               named + "."));
+    return core::fail(
+        core::errc::not_found,
+        core::tr("game_host.game_has_no_system_called",
+                 {std::string(name),
+                  (named.empty() ? core::tr("game_host.has_no_clusters_n_json")
+                                 : core::tr("game_host.give_name_system_clusters_n", {named}))}));
 }
 
-core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
+core::result<void> game_host::load_modules(std::span<const builtin_module> table,
+                                           const ext::player_mods& mods) {
     for (const auto& module : table)
-        loader_.register_builtin(std::string(module.id), [this, load = module.load](
-                                                             ext::context& context) {
-            module_host host(kind_, context, flight_layers_, species_makers_, handlers_, *actions_,
-                             data_, data_read_, notices_);
-            try {
-                load(host);
-            } catch (const ext::registry_error& e) { // (named while the loader still knows which module it is)
-                throw ext::registry_error(std::string(context.current_mod()) + ": " + e.what());
-            }
-        });
+        loader_.register_builtin(
+            std::string(module.id), [this, load = module.load](ext::context& context) {
+                module_host host(kind_, context, flight_layers_, species_makers_, handlers_,
+                                 *actions_, data_, data_read_, notices_);
+                try {
+                    load(host);
+                } catch (const ext::registry_error&
+                             e) { // (named while the loader still knows which module it is)
+                    throw ext::registry_error(std::string(context.current_mod()) + ": " + e.what());
+                }
+            });
 #ifdef STARSPEED_HAVE_LUA
     script::lua_sources sources;
     sources.stream = random_;
@@ -309,7 +312,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.offer_call = [this](int species, bool story, int system, int ring_ticks,
                                 int again_ticks, std::string& why) {
         if (!campaign_) {
-            why = "No call can be offered, as no game is being played.";
+            why = core::tr("game_host.no_call_can_offered_no");
             return false;
         }
         return campaign_->offer_call(species, {story, system, ring_ticks, again_ticks}, why);
@@ -359,7 +362,8 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     } catch (const ext::registry_error& e) {
         return core::fail(core::errc::invalid, e.what());
     }
-    // Every module has loaded. The data files of the player's mods go over the modules', in load order.
+    // Every module has loaded. The data files of the player's mods go over the modules', in load
+    // order.
     if (!data_read_)
         return data_read_;
     for (const auto& id : loader_.player_loaded())

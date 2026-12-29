@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
@@ -18,7 +19,8 @@ namespace starspeed::games::common {
 
 namespace {
 
-/// An outcome of a pack's ending record that has no words but gives its own picture (`scene` or `cut`).
+/// An outcome of a pack's ending record that has no words but gives its own picture (`scene` or
+/// `cut`).
 bool gives_picture_only(const ending_outcome_record& outcome) {
     return outcome.paragraphs.empty() && (!outcome.scene.empty() || outcome.cut);
 }
@@ -26,9 +28,9 @@ bool gives_picture_only(const ending_outcome_record& outcome) {
 } // namespace
 
 namespace {
-constexpr int trap_harm = 10;           // what a tampered drive does to the ship
-constexpr std::size_t trap_words = 9;   // and which of a journey's lines says so
-constexpr std::size_t entering_words = 5, entering_unknown_words = 6; // the lines of an arrival
+constexpr int trap_harm = 10;         // what a tampered drive does to the ship
+constexpr std::size_t trap_words = 9; // and which of a journey's lines says so
+constexpr std::size_t entering_words = 5, entering_unknown_words = 6;   // the lines of an arrival
 constexpr std::size_t attacking_words = 3, unknown_attacking_words = 4; // and of an attack
 } // namespace
 
@@ -48,7 +50,8 @@ expedition_record campaign::expedition_of_world() const {
     std::vector<int> systems_left(count);
     for (const auto e : world_.view<star_system_info>()) {
         const auto& info = world_.get<star_system_info>(e);
-        if (data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
+        if (data().traits(info.species) &&
+            static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
             info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
@@ -110,10 +113,10 @@ std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_nam
         if (!ending_part().layout ||
             ending_part().layout->outcome_index(outcome.name, outcome.variant) < 0) {
             if (refused_screens_.insert("ending:" + outcome.name).second)
-                std::fprintf(stderr,
-                             "the ending is asked for an outcome the layout does not "
-                             "declare: %s\n",
-                             outcome.name.c_str());
+                std::fputs(
+                    core::tr("campaign_chart.ending_asked_outcome_layout_does", {outcome.name})
+                        .c_str(),
+                    stderr);
             return nullptr;
         }
         return ending_screen_of(expedition_of_world(), outcome);
@@ -123,27 +126,26 @@ std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_nam
 
 std::string campaign::ending_problem() {
     if (!has_subsystem("ending"))
-        return "the game leaves out the ending (the subsystems of game.toml)";
+        return core::tr("campaign_chart.game_leaves_out_ending_subsystems");
     if (!ending_part().layout)
-        return "there is no layout for the ending (layouts/ending.json)";
+        return core::tr("campaign_chart.there_no_layout_ending_layouts");
     if (ending_part().ending_picture_name.empty())
-        return "there is no picture for the ending (pictures/ending.png)";
+        return core::tr("campaign_chart.there_no_picture_ending_pictures");
     if (const auto parts = ending_parts_of(*content_); !parts)
         return parts.error().message;
     if (!fights_part().flight_math)
-        return "the ending is drawn with the flight rules of the 'fights' subsystem, which the "
-               "game does not have";
+        return core::tr("campaign_chart.ending_drawn_flight_rules_fights");
     const auto& layout = *ending_part().layout;
     auto seen = view();
     const auto outcome = ending_service().outcome(seen);
     const auto at = layout.outcome_index(outcome.name, outcome.variant);
     // (The outcome as the layout calls it, else by its number.)
     const auto declared_name = at >= 0 ? layout.outcomes[static_cast<std::size_t>(at)].name : "";
-    const auto shown = !outcome.name.empty()   ? "'" + outcome.name + "'"
+    const auto shown = !outcome.name.empty()    ? "'" + outcome.name + "'"
                        : !declared_name.empty() ? "'" + declared_name + "'"
                                                 : "number " + std::to_string(outcome.variant);
     if (!outcome.name.empty() && at < 0)
-        return "the outcome " + shown + " is not declared by layouts/ending.json";
+        return core::tr("campaign_chart.outcome_not_declared_layouts_ending", {shown});
     // (A page of the outcome's own words, from the rules or the layout, needs no others.)
     if (!outcome.paragraphs.empty() ||
         (at >= 0 && !layout.outcomes[static_cast<std::size_t>(at)].paragraphs.empty()))
@@ -153,9 +155,7 @@ std::string campaign::ending_problem() {
         // (An outcome that gives its picture and no words is shown as its picture alone.)
         if (at >= 0 && gives_picture_only(layout.outcomes[static_cast<std::size_t>(at)]))
             return {};
-        return "the outcome " + shown +
-               " of layouts/ending.json has no 'paragraphs' and no picture, and the game has no "
-               "other words for its ending: give it 'paragraphs', or its picture ('scene' or 'cut')";
+        return core::tr("campaign_chart.outcome_layouts_ending_json_has", {shown});
     }
     return {};
 }
@@ -244,7 +244,9 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     if (!parts) {
         // (The ending is left out of the game's screens with no word, so it is said here, once.)
         if (missing_pictures_.insert("ending:" + parts.error().message).second)
-            std::fprintf(stderr, "the ending cannot be made: %s\n", parts.error().message.c_str());
+            std::fputs(
+                core::tr("campaign_chart.ending_cannot_made", {parts.error().message}).c_str(),
+                stderr);
         return nullptr;
     }
     auto pan = parts->scene;
@@ -444,8 +446,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
 }
 
 std::unique_ptr<ui::screen> campaign::chart_with_file_keys(std::unique_ptr<ui::screen> chart) {
-    // (The save and load keys, as every other chart of a game that says where it may be saved has them; a game
-    // that says nothing (the originals) gets none from page_file_keys.)
+    // (The save and load keys, as every other chart of a game that says where it may be saved has
+    // them; a game that says nothing (the originals) gets none from page_file_keys.)
     if (auto* const map = dynamic_cast<screens::starmap_screen*>(chart.get()))
         map->set_file_dialog(page_file_keys(), page_refusal());
     return chart;
@@ -497,7 +499,8 @@ std::unique_ptr<ui::screen> campaign::new_game_from_menu(int cluster_index) {
         });
 }
 
-std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index) {
+std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu,
+                                                          int cluster_index) {
     fights_part().carried_stars = menu.stars();
     auto game = begin_new_game(cluster_index);
     fights_part().carried_stars.reset();
@@ -512,7 +515,8 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     if (here != entt::null && world_.valid(here)) {
         const int seen = species_in_sight(here);
         if (seen >= 2)
-            if (auto near = make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
+            if (auto near =
+                    make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
                 return stays_after_win(std::move(near));
     }
     if (auto cockpit = make_cockpit(here))
@@ -644,7 +648,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         chart_left_ = nullptr;
         return journey;
     });
-    chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
+    chart->set_mine(
+        [this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_journey_note([this](entt::entity to) { return rules_journey_note(to); });
     chart->set_journey_words(chart_journey_words());
     chart->set_fuel_cost([this](entt::entity to) {
@@ -665,7 +670,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 };
         }
         s.instruments = instruments();
-        // (The chart prints the fuel in the same units as the fuel a leg needs, not as the gauge's scale.)
+        // (The chart prints the fuel in the same units as the fuel a leg needs, not as the gauge's
+        // scale.)
         for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
             s.instruments.fuel = cargo.fuel;
         return s;
@@ -674,8 +680,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         auto seen = view();
         return world_event_service().chart_marks(seen);
     });
-    // Which chart draws is the layout's `mode`; with none, the first that the game's parts allow: the map,
-    // the cockpit's chart, the list.
+    // Which chart draws is the layout's `mode`; with none, the first that the game's parts allow:
+    // the map, the cockpit's chart, the list.
     using chart_mode = screens::chart_layout::mode_kind;
     const auto mode = content_->chart_layout().mode;
     // A chart whose layout has a map is shown on the map's picture, not in the cockpit.
@@ -694,20 +700,26 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             if (look->tide && !look->tide->picture.empty()) {
                 map.tide_picture = content_->picture(look->tide->picture);
                 if (!map.tide_picture && missing_pictures_.insert(look->tide->picture).second)
-                    std::fprintf(stderr, "the chart has no tide picture pictures/%s.png\n",
-                                 look->tide->picture.c_str());
+                    std::fputs(
+                        core::tr("campaign_chart.chart_has_no_tide_picture", {look->tide->picture})
+                            .c_str(),
+                        stderr);
             }
             if (look->dim) {
                 map.dim_picture = content_->picture(look->dim->picture);
                 if (!map.dim_picture && missing_pictures_.insert(look->dim->picture).second)
-                    std::fprintf(stderr, "the chart has no dim picture pictures/%s.png\n",
-                                 look->dim->picture.c_str());
+                    std::fputs(
+                        core::tr("campaign_chart.chart_has_no_dim_picture", {look->dim->picture})
+                            .c_str(),
+                        stderr);
             }
             if (look->dial) {
                 map.dial_sheet = content_->picture(look->dial->sheet);
                 if (!map.dial_sheet && missing_pictures_.insert(look->dial->sheet).second)
-                    std::fprintf(stderr, "the chart has no dial picture pictures/%s.png\n",
-                                 look->dial->sheet.c_str());
+                    std::fputs(
+                        core::tr("campaign_chart.chart_has_no_dial_picture", {look->dial->sheet})
+                            .c_str(),
+                        stderr);
             }
             if (auto file = content_->star_map(); file && mode == chart_mode::space) {
                 map.space.look = std::move(file);
@@ -719,8 +731,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 map.space.picture_of = [this](const std::string& name) {
                     auto picture = content_->picture(name);
                     if (!picture && missing_pictures_.insert(name).second)
-                        std::fprintf(stderr, "the star map has no picture pictures/%s.png\n",
-                                     name.c_str());
+                        std::fputs(
+                            core::tr("campaign_chart.star_map_has_no_picture", {name}).c_str(),
+                            stderr);
                     return picture;
                 };
                 map.space.file_key = [this](int number) -> std::string {
@@ -742,20 +755,19 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             // the chart does not say, so it is said here, once for each picture.)
             if (map.picture->format != content::pixel_format::indexed8 &&
                 missing_pictures_.insert("palette:" + look->picture).second)
-                std::fprintf(stderr,
-                             "the chart's map pictures/%s.png is %s: the map is drawn only on a "
-                             "palette picture, so the list is drawn (starspeed-pack picture makes "
-                             "a palette picture)\n",
-                             look->picture.c_str(),
-                             supply::not_palette_words(*map.picture).c_str());
+                std::fputs(core::tr("campaign_chart.charts_map_pictures_png_map",
+                                    {look->picture, supply::not_palette_words(*map.picture)})
+                               .c_str(),
+                           stderr);
             chart->follow_turning(
                 [this] { return !preferences_ || preferences_->values().video.star_map_turns; });
             chart->set_map(std::move(map));
             if (chart->is_map())
                 return chart;
         } else if (missing_pictures_.insert(look->picture).second) {
-            std::fprintf(stderr, "the chart has no picture pictures/%s.png\n",
-                         look->picture.c_str());
+            std::fputs(
+                core::tr("campaign_chart.chart_has_no_picture_pictures", {look->picture}).c_str(),
+                stderr);
         }
     }
     // (A mode that is not the cockpit's draws the list, whatever else the game has.)
@@ -789,9 +801,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         }
     }
     if (mode && !in_cockpit && missing_pictures_.insert("chart.mode.cockpit").second)
-        std::fprintf(stderr,
-                     "the chart's layout asks for \"mode\": \"cockpit\", but the game has no cockpit "
-                     "picture or fewer than four chart.labels: the list is drawn\n");
+        std::fputs(core::tr("campaign_chart.charts_layout_asks_mode_cockpit").c_str(), stderr);
     return chart;
 }
 
@@ -813,7 +823,8 @@ screens::starmap_screen::assets::information campaign::load_chart_information() 
                   height = frame[3] - frame[1] - 1;
         content::image piece;
         piece.width = width, piece.height = height;
-        if (left + width > picture->width || top + height > picture->height || width <= 0 || height <= 0) {
+        if (left + width > picture->width || top + height > picture->height || width <= 0 ||
+            height <= 0) {
             info.pictures.push_back(std::move(piece));
             continue;
         }
@@ -871,8 +882,9 @@ std::string campaign::journey_line(entt::entity to) const {
     int fuel = 0;
     for (const auto e : world_.view<trade::ship_cargo>())
         fuel = world_.get<trade::ship_cargo>(e).fuel;
-    return "FUEL " + std::to_string(fuel) + "  COST " +
-           std::to_string(fuel_for_leg(*ships().player_model(), journey_distance(to)));
+    return core::tr("campaign_chart.fuel_cost",
+                    {std::to_string(fuel),
+                     std::to_string(fuel_for_leg(*ships().player_model(), journey_distance(to)))});
 }
 
 std::vector<std::string> campaign::status_words() const {
@@ -1025,8 +1037,10 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     survey::mining_site site;
     site.is_current = world_.get<location>(player).system == system;
     site.minable = info.trailer[2] != 0;
-    site.deposit = deposits ? static_cast<std::uint8_t>(screens::starmap_screen::deposit_of(deposits->slots, body))
-                            : survey::no_deposit;
+    site.deposit =
+        deposits
+            ? static_cast<std::uint8_t>(screens::starmap_screen::deposit_of(deposits->slots, body))
+            : survey::no_deposit;
     give_site_its_yield(site);
     auto* cargo = world_.try_get<trade::ship_cargo>(player);
     const auto result = mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr);
@@ -1034,15 +1048,22 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     tell_mining_failed(system, result);
     switch (result) {
     case survey::mine_result::mined:
-        deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
+        deposits->slots[static_cast<std::size_t>(body - 1)] =
+            site.deposit; // (mined: so the body has a slot)
         tell_mined(system, survey::deposit_type(site.deposit));
         return {};
-    case survey::mine_result::not_in_view: return word(0);
-    case survey::mine_result::not_here: return word(1);
-    case survey::mine_result::no_pods: return word(2);
-    case survey::mine_result::not_minable: return word(3);
-    case survey::mine_result::no_deposit: return word(4);
-    case survey::mine_result::already_mined: return word(5);
+    case survey::mine_result::not_in_view:
+        return word(0);
+    case survey::mine_result::not_here:
+        return word(1);
+    case survey::mine_result::no_pods:
+        return word(2);
+    case survey::mine_result::not_minable:
+        return word(3);
+    case survey::mine_result::no_deposit:
+        return word(4);
+    case survey::mine_result::already_mined:
+        return word(5);
     }
     return {};
 }
@@ -1167,7 +1188,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
                 : nullptr,
         [this](int species, entt::entity at) {
             const auto& info = world_.get<star_system_info>(at);
-            // A home world's base brings the fleet of the first kind of fight, a colony's the second.
+            // A home world's base brings the fleet of the first kind of fight, a colony's the
+            // second.
             return make_combat(species, fleet_level(info), false, at);
         });
     // (A game's flow may take flying from the page to a screen of its own, the `fly` event; the
@@ -1220,7 +1242,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // (Where the game gives no words for it, the default page has its own.)
             const auto& told = chart_part().chart_text;
             const bool given = told.size() > 1 && !told[1].empty();
-            page->set_fuel_aboard(plain && !given ? std::string("Fuel aboard: ")
+            page->set_fuel_aboard(plain && !given ? core::tr("campaign_chart.fuel_aboard")
                                                   : chart_journey_words().fuel_onboard,
                                   [this] {
                                       int fuel = 0;
@@ -1242,16 +1264,15 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // say, so it is said here, once for each picture.)
             if (picture && picture->format != content::pixel_format::indexed8 &&
                 missing_pictures_.insert("palette:" + name).second)
-                std::fprintf(stderr,
-                             "the system page's picture pictures/%s.png is %s: the page draws only "
-                             "palette pictures, so it shows none (starspeed-pack picture makes a "
-                             "palette picture)\n",
-                             name.c_str(), supply::not_palette_words(*picture).c_str());
+                std::fputs(core::tr("campaign_chart.system_pages_picture_pictures_png",
+                                    {name, supply::not_palette_words(*picture)})
+                               .c_str(),
+                           stderr);
             if (picture)
                 page->set_picture(std::move(picture));
             else if (missing_pictures_.insert(name).second)
-                std::fprintf(stderr, "the system page has no picture pictures/%s.png\n",
-                             name.c_str());
+                std::fputs(core::tr("campaign_chart.system_page_has_no_picture", {name}).c_str(),
+                           stderr);
         }
     }
     // (Lines of the game's own, such as going aboard a ship the tug lies by: only on the page of
@@ -1260,9 +1281,9 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     if (has_subsystem(subsystem_names::travel))
         journeying = travelling().journey().active;
     const auto cockpit = cockpits().cockpit_shown().lock();
-    const bool fighting = cockpit && *cockpit &&
-                          ((*cockpit)->may_fight() || (*cockpit)->driving() ||
-                           (*cockpit)->coming_in());
+    const bool fighting =
+        cockpit && *cockpit &&
+        ((*cockpit)->may_fight() || (*cockpit)->driving() || (*cockpit)->coming_in());
     if (system == ship_system() && !encounter_ && !journeying && !fighting) {
         auto seen = view();
         for (auto& line : menu_lines_service().below(seen, page->name()))
@@ -1636,8 +1657,10 @@ int campaign::drive_frames_for(std::size_t from, std::size_t to) const {
     const int whole = 100 + 8 * std::max(0, legs - 2);
     if (!data().rules.journey_meetings || legs <= 0)
         return whole;
-    // (The legs flown from `from` to `to` have their share: the shares of a journey's stretches make its whole rush.)
-    const int a = std::clamp(static_cast<int>(from), 0, legs), b = std::clamp(static_cast<int>(to), 0, legs);
+    // (The legs flown from `from` to `to` have their share: the shares of a journey's stretches
+    // make its whole rush.)
+    const int a = std::clamp(static_cast<int>(from), 0, legs),
+              b = std::clamp(static_cast<int>(to), 0, legs);
     return std::max(1, whole * b / legs - whole * a / legs);
 }
 
@@ -1657,9 +1680,9 @@ std::unique_ptr<ui::screen> out_of_drive(std::unique_ptr<ui::screen> next) {
 // A fleet met on a journey is hailed: its conversation opens with no system to be at, and its end
 // decides. The talk's `hostile` variable is 2 when the fleet attacks (the fight is made by
 // `fight`); otherwise the fleet lets the ship go and the journey goes on.
-std::unique_ptr<ui::screen>
-campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::screen>()> fight,
-                     bool goes_on_without_talk) {
+std::unique_ptr<ui::screen> campaign::hail_fleet(int species, int level,
+                                                 std::function<std::unique_ptr<ui::screen>()> fight,
+                                                 bool goes_on_without_talk) {
     (void)level;
     const auto player = ensure_player(world_);
     auto& vars = world_.get<variables>(player).values;
@@ -1669,7 +1692,8 @@ campaign::hail_fleet(int species, int level, std::function<std::unique_ptr<ui::s
     auto contact = make_conversation(species, 1, false, true);
     if (!contact) {
         vars[hooks::journey_meeting_variable] = 0;
-        // (In the flow a fleet that did not decide to attack does not turn into a fight for want of a talk.)
+        // (In the flow a fleet that did not decide to attack does not turn into a fight for want of
+        // a talk.)
         return goes_on_without_talk ? go_on(false) : fight();
     }
     return std::make_unique<then_screen>(
@@ -1702,7 +1726,8 @@ bool campaign::leg_meets_a_fleet() {
     if (!table)
         return false;
     const int drawn = static_cast<int>(rng_.next15());
-    return table->meet_percent > 0 ? drawn % 100 < table->meet_percent : drawn % table->meet_one_in == 0;
+    return table->meet_percent > 0 ? drawn % 100 < table->meet_percent
+                                   : drawn % table->meet_one_in == 0;
 }
 
 bool campaign::attack_rolled(int species) {
@@ -1918,16 +1943,18 @@ int campaign::meeting_frames(int species) const {
     return std::max(1, seconds) * 15;
 }
 
-std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int engage_at,
-                                                   int run, int length, bool hailed) {
+std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int engage_at, int run,
+                                                   int length, bool hailed) {
     const auto* const traits = data().traits(species);
     if (!traits)
         return nullptr;
     const bool by_the_flow = data().rules.journey_meetings;
     const bool attacks = engage_at >= 0;
-    // (The meeting's time is asked of the rules once, and kept: a save keeps it, and a load does not ask again.)
-    const int frames = by_the_flow ? (length > 0 ? length : meeting_frames(species))
-                                   : std::max({1, data().fight_numbers.meeting_warn_frames, engage_at + 1});
+    // (The meeting's time is asked of the rules once, and kept: a save keeps it, and a load does
+    // not ask again.)
+    const int frames = by_the_flow
+                           ? (length > 0 ? length : meeting_frames(species))
+                           : std::max({1, data().fight_numbers.meeting_warn_frames, engage_at + 1});
     if (by_the_flow && attacks)
         engage_at = frames; // (the ambush comes as the time ends)
     const auto words = content_->fight().hails.find(traits->name);
@@ -1939,7 +1966,8 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
     auto* const cockpit = dynamic_cast<screens::combat_screen*>(met.get());
     if (!cockpit)
         return nullptr;
-    // (Whatever the fight with the fleet is made of, a fleet that cannot be fought lets the ship go on.)
+    // (Whatever the fight with the fleet is made of, a fleet that cannot be fought lets the ship go
+    // on.)
     const auto announce = [this, species, level, by_the_flow]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, false))
             return fight;
@@ -1952,8 +1980,9 @@ std::unique_ptr<ui::screen> campaign::open_meeting(int species, int level, int e
             return hail_fleet(species, level, announce, by_the_flow && !attacks);
         };
     if (by_the_flow) {
-        // (A fleet with no talk to open gets no answer either: the meeting goes on.) In the flow the hail is by radio,
-        // with a key of its own, and costs nothing: the buoys are the probe's.
+        // (A fleet with no talk to open gets no answer either: the meeting goes on.) In the flow
+        // the hail is by radio, with a key of its own, and costs nothing: the buoys are the
+        // probe's.
         plan.hail_ignored = [this, species, attacks] {
             return !has_talk_with(species) ||
                    !travel_service().answers_hail(current_cluster_, species, attacks);
@@ -1987,13 +2016,14 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
     const auto words = content_->fight().hails.find(traits->name);
     const auto none = supply::hail_lines{};
     const auto& lines = words == content_->fight().hails.end() ? none : words->second;
-    // The cockpit has the fleet in its table (the target's display shows one of its ships); where no fight can be made
-    // the cockpit is the empty one of the rush, and shows none.
+    // The cockpit has the fleet in its table (the target's display shows one of its ships); where
+    // no fight can be made the cockpit is the empty one of the rush, and shows none.
     const auto in_the_drive = [this, frames, species, level](bool with_fleet) {
         travelling().drive_frames() = frames;
         travelling().drive_next() = std::make_shared<std::unique_ptr<ui::screen>>();
         journey_cockpit_ = true;
-        // (As a fleet that has not turned on the ship: nothing hostile is begun, and nothing is told of a fight.)
+        // (As a fleet that has not turned on the ship: nothing hostile is begun, and nothing is
+        // told of a fight.)
         auto held = with_fleet ? make_combat(species, level, true) : make_cockpit(entt::null);
         journey_cockpit_ = false;
         travelling().drive_frames() = 0;
@@ -2007,8 +2037,8 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
     auto* const cockpit = dynamic_cast<screens::combat_screen*>(held.get());
     if (!cockpit || !cockpit->driving())
         return nullptr;
-    // What follows a talk that ends in a fight: the ship is out of the drive by then, and falls no more. A fleet that
-    // cannot be fought lets the ship go on.
+    // What follows a talk that ends in a fight: the ship is out of the drive by then, and falls no
+    // more. A fleet that cannot be fought lets the ship go on.
     const auto after_talk = [this, species, level]() -> std::unique_ptr<ui::screen> {
         if (auto fight = attack_screen(species, level, false))
             return fight;
@@ -2020,9 +2050,10 @@ std::unique_ptr<ui::screen> campaign::warp_meeting(int species, int level, bool 
         plan.on_probe = [this, species, level, after_talk, attacks] {
             return out_of_the_drive(hail_fleet(species, level, after_talk, !attacks));
         };
-    // The hail is by radio: it costs nothing. A fleet with no talk to open, one the rules say does not answer (a fleet
-    // that decided to attack, unless the game says otherwise), or one that cannot be hailed gives no answer: the
-    // console says so and the ship stays in the drive, the meeting going on to its end.
+    // The hail is by radio: it costs nothing. A fleet with no talk to open, one the rules say does
+    // not answer (a fleet that decided to attack, unless the game says otherwise), or one that
+    // cannot be hailed gives no answer: the console says so and the ship stays in the drive, the
+    // meeting going on to its end.
     plan.hail_ignored = [this, species, attacks] {
         return !has_talk_with(species) ||
                !travel_service().answers_hail(current_cluster_, species, attacks);
@@ -2053,8 +2084,8 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
     const int species = args.number("species", no_meeting), level = args.number("level", 3);
     if (!is_alien(species) || !resume_journey(args))
         return nullptr;
-    // (A meeting held in the drive is resumed in it; a save of an open one, or one made before the flow held the ship in
-    // the drive, in the open cockpit.)
+    // (A meeting held in the drive is resumed in it; a save of an open one, or one made before the
+    // flow held the ship in the drive, in the open cockpit.)
     if (args.numbers.contains("warp") && data().rules.journey_meetings) {
         const int attacking = args.number("engage_at", -1);
         auto held = warp_meeting(species, level, attacking >= 0, args.number("run", 0),
@@ -2063,12 +2094,11 @@ std::unique_ptr<ui::screen> campaign::resume_warning(const hooks::screen_args& a
             travelling().journey().active = false;
         return held;
     }
-    auto warned = data().rules.meetings_never_block || data().rules.journey_meetings
-                      ? open_meeting(species, level, args.number("engage_at", -1),
-                                     args.number("run", 0), args.number("length", 0),
-                                     args.number("hailed", 0) != 0)
-                      : warning_in_drive(species, level, args.number("engage_at", -1),
-                                         args.number("run", 0));
+    auto warned =
+        data().rules.meetings_never_block || data().rules.journey_meetings
+            ? open_meeting(species, level, args.number("engage_at", -1), args.number("run", 0),
+                           args.number("length", 0), args.number("hailed", 0) != 0)
+            : warning_in_drive(species, level, args.number("engage_at", -1), args.number("run", 0));
     if (!warned)
         travelling().journey().active = false;
     return warned;
@@ -2199,7 +2229,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 auto seen = view();
                 world_event_service().arrived(seen, travelling().journey().to);
             }
-            // The world is marked as its species' again (Hyperspeed leaves a taken one its new mark).
+            // The world is marked as its species' again (Hyperspeed leaves a taken one its new
+            // mark).
             if (auto& there = world_.get<star_system_info>(travelling().journey().to);
                 remarked_on_arrival(there.trailer[3] != 0,
                                     data().rules.taken_worlds_keep_their_mark) &&
@@ -2214,8 +2245,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             if (target.species != player_species)
                 world_.get<star_system_info>(travelling().journey().to).trailer[1] = 1; // (visited)
             if (arrival_waits_) {
-                *std::exchange(arrival_waits_, nullptr) =
-                    [this, to = travelling().journey().to] { return arrival_screen(to); };
+                *std::exchange(arrival_waits_, nullptr) = [this, to = travelling().journey().to] {
+                    return arrival_screen(to);
+                };
                 return nullptr;
             }
             return arrival_screen(travelling().journey().to);
@@ -2225,14 +2257,15 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         world_.get<location>(player).system = entt::null;
         end_the_visit();
 
-        // (In the flow of a journey a game that cannot fly a fight meets no one: there is nothing to ambush it with,
-        // and no cockpit to meet it in.)
+        // (In the flow of a journey a game that cannot fly a fight meets no one: there is nothing
+        // to ambush it with, and no cockpit to meet it in.)
         if (data().rules.journey_meetings && !can_fly_fights())
             continue;
         encounter_world w;
         w.cluster = current_cluster_;
         w.table = data().encounters_of(current_cluster_);
-        // (The leg's chance is the program's, drawn before the rules are asked; they may meet someone whatever it says.)
+        // (The leg's chance is the program's, drawn before the rules are asked; they may meet
+        // someone whatever it says.)
         if (data().rules.journey_meetings)
             w.met = leg_meets_a_fleet();
         w.never_met = [this](int species) {
@@ -2290,15 +2323,17 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         // In a game whose meetings never block the ship is not held: its own cockpit has the
         // fleet's line up and the ship is flown as ever (see `open_meeting`).
         if (data().rules.journey_meetings) {
-            // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now, once.
+            // The flow of a journey (see `open_meeting`): whether the fleet attacks is decided now,
+            // once.
             const bool ambush = roll_attack();
-            // The ship stays in the drive: it drops out only for a hail or an ambush (see `warp_meeting`).
+            // The ship stays in the drive: it drops out only for a hail or an ambush (see
+            // `warp_meeting`).
             if (auto warped = warp_meeting(species, level, ambush))
                 return meet_in(std::move(warped), ambush);
             if (auto open = open_meeting(species, level, ambush ? 0 : -1))
                 return meet_in(std::move(open), ambush);
-            // (No cockpit to meet in: a fleet that attacks ambushes the ship if a fight can be made, and any other
-            // lets it go; the journey goes on from the leg.)
+            // (No cockpit to meet in: a fleet that attacks ambushes the ship if a fight can be
+            // made, and any other lets it go; the journey goes on from the leg.)
             if (ambush)
                 if (auto fight = attack_screen(species, level, false))
                     return meet_in(std::move(fight), true);

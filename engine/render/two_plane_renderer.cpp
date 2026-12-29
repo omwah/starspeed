@@ -1,6 +1,7 @@
 #include "render/two_plane_renderer.h"
 
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "render/raster.h"
 
 #include <algorithm>
@@ -64,7 +65,7 @@ void two_plane_renderer::take_size(const core::layout_space& space) {
     const auto bytes = static_cast<unsigned long long>(w) * static_cast<unsigned long long>(k_) *
                        static_cast<unsigned long long>(h) * static_cast<unsigned long long>(k_) * 6;
     if (bytes > max_page_bytes)
-        throw std::length_error("render: a page of that size and pixels to a unit is too large");
+        throw std::length_error(core::tr("two_plane_renderer.render_page_size_pixels_unit"));
     width_ = w;
     height_ = h;
 }
@@ -896,9 +897,8 @@ void two_plane_renderer::stretch(page_data& pg, const view& v, int x, int y, int
     }
 }
 
-int two_plane_renderer::draw_text(const view& given, const content::font& coarse,
-                                  text_style& style, int x, int y, std::string_view text,
-                                  unsigned clipping) {
+int two_plane_renderer::draw_text(const view& given, const content::font& coarse, text_style& style,
+                                  int x, int y, std::string_view text, unsigned clipping) {
     // (A font that has a finer finish of itself for this many pixels to a unit is drawn in it:
     // the same measures, so the same places, but each of its pixels is one of the picture's.)
     const content::font& font = coarse.fine && coarse.fine->detail == k_ ? *coarse.fine : coarse;

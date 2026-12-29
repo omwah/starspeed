@@ -2,10 +2,12 @@
 // flat fight, and the species' rules there over the mod's functions.
 #include "games/dos16/script/lua_flat_fight.h"
 
+#include "core/words.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/dos16/combat/combat.h"
 #include "games/dos16/combat/species_kit.h"
 #include "games/dos16/combat/world.h"
+#include "script/lua_fail.h"
 
 #include <array>
 #include <cstddef>
@@ -125,7 +127,7 @@ const named_field& field_named(lua_State* l, int at) {
     for (const auto& field : object_fields)
         if (std::strcmp(field.name, name) == 0)
             return field;
-    luaL_error(l, "an object has no field '%s'", name);
+    starspeed::script::lua_fail(l, "lua_flat_fight.object_has_no_field", {name});
     return object_fields[0]; // (not reached)
 }
 
@@ -201,12 +203,12 @@ public:
         // (The player's two objects are not taken from the fight by a species.)
         case fight_function::flee: {
             const int i = index_at(s, *this, 1, 2);
-            w.flee(i, word_at(s, 2, "the gap"));
+            w.flee(i, word_at(s, 2, core::tr("lua_flat_fight.gap").c_str()));
             return 0;
         }
         case fight_function::retarget_nearest: {
             const int i = index_at(s, *this, 1);
-            w.retarget_nearest(i, word_at(s, 2, "the gap"));
+            w.retarget_nearest(i, word_at(s, 2, core::tr("lua_flat_fight.gap").c_str()));
             return 0;
         }
         case fight_function::bumped: {
@@ -216,12 +218,12 @@ public:
         }
         case fight_function::fire_bolt: {
             if (!w.env().math)
-                return luaL_error(s, "nothing can be fired here");
+                return starspeed::script::lua_fail(s, "lua_flat_fight.nothing_can_fired_here");
             const int i = index_at(s, *this, 1);
-            const int side = number_in(s, 2, 0, 3, "the side");
-            const int range = number_in(s, 3, 0, 0x7FFF, "the range");
-            const auto damage = word_at(s, 4, "the damage");
-            const auto life = word_at(s, 5, "the life");
+            const int side = number_in(s, 2, 0, 3, core::tr("lua_flat_fight.side").c_str());
+            const int range = number_in(s, 3, 0, 0x7FFF, core::tr("lua_flat_fight.range").c_str());
+            const auto damage = word_at(s, 4, core::tr("lua_flat_fight.damage").c_str());
+            const auto life = word_at(s, 5, core::tr("lua_flat_fight.life").c_str());
             lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
             return 1;
         }
@@ -269,8 +271,12 @@ public:
             // `base()` or `base(level, stage)`.
             [&](lua_State* l) -> std::function<void()> {
                 const int given_level =
-                    lua_isnoneornil(l, 1) ? level : number_in(l, 1, 0, 3, "the level");
-                const int given_stage = lua_isnoneornil(l, 2) ? stage : word_at(l, 2, "the stage");
+                    lua_isnoneornil(l, 1)
+                        ? level
+                        : number_in(l, 1, 0, 3, core::tr("lua_flat_fight.level").c_str());
+                const int given_stage =
+                    lua_isnoneornil(l, 2) ? stage
+                                          : word_at(l, 2, core::tr("lua_flat_fight.stage").c_str());
                 return [&beneath, given_level, given_stage] { beneath(given_level, given_stage); };
             },
             [&] { beneath(level, stage); });
@@ -328,7 +334,7 @@ class flat_world final : public lua_world {
 public:
     std::span<const own_function> own_functions() const override { return {}; }
     const char* only_here() const override {
-        return "this is only in a flat fight, and the call now running is in another";
+        return core::tr("lua_flat_fight.only_flat_fight_call_now").c_str();
     }
     std::shared_ptr<const combat::dos_species>
     flat_rules(std::shared_ptr<lua_species_functions> mine,

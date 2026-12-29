@@ -1,6 +1,7 @@
 // The campaign's side of the calls a script offers: one is kept in the saved game's variables until
 // it is answered or rings out, ticked by the cockpit that could be rung. Also the lines scripts
 // leave for the cockpit's console.
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/talks_subsystem.h"
 #include "games/common/screens/live_call.h"
@@ -44,25 +45,21 @@ std::int64_t read(const hooks::variable_map& vars, const char* name) {
 bool campaign::offer_call(int species, const call_offer& how, std::string& why) {
     auto* const vars = mod_variables();
     if (!vars) {
-        why = "No call can be offered, as no game is being played. Offer it from an event of a "
-              "game, for example \"arrived\".";
+        why = core::tr("campaign_calls.no_call_can_offered_no");
         return false;
     }
     if (!holds_live_calls()) {
-        why = "This game holds no calls over the cockpit. Give layouts/talk.json a \"live_call\" "
-              "object, for example \"live_call\": {}.";
+        why = core::tr("campaign_calls.game_holds_no_calls_over");
         return false;
     }
     if (!has_talk_with(species) ||
         talks_part().talk_scenes.count(current_cluster_ * 100 + species) == 0) {
-        why = "Species " + std::to_string(species) +
-              " has no conversation with a scene in this cluster. A call needs both, as the list "
-              "of conversations gives them (\"pan\" and \"terrain\").";
+        why =
+            core::tr("campaign_calls.species_has_no_conversation_scene", {std::to_string(species)});
         return false;
     }
     if (read(*vars, offered) != 0) {
-        why = "A call is offered already, and one rings at a time. Ask starspeed.offered_call() "
-              "first, or end it with starspeed.cancel_call().";
+        why = core::tr("campaign_calls.call_offered_already_one_rings");
         return false;
     }
     (*vars)[offered] = species;
@@ -136,9 +133,8 @@ std::optional<screens::combat_screen::assets::ringing> campaign::ring_call(entt:
             words.replace(at, 2, name);
         return words;
     };
-    return screens::combat_screen::assets::ringing{name, named(look.ringing_words),
-                                                   named(look.ringing_light),
-                                                   look.ring_every_ticks};
+    return screens::combat_screen::assets::ringing{
+        name, named(look.ringing_words), named(look.ringing_light), look.ring_every_ticks};
 }
 
 bool campaign::leave_notice(std::string_view line) {

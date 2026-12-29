@@ -1,5 +1,7 @@
 #include "formats/original/dialog_bin.h"
 
+#include "core/words.h"
+
 namespace starspeed::formats {
 
 using core::errc;
@@ -50,12 +52,11 @@ core::result<void> check_dialog_limits(const dialog_bin& bin, dialog_limits limi
     for (std::size_t i = 0; i < bin.nodes.size(); ++i) {
         const auto& n = bin.nodes[i];
         if (n.left_count > limits.left || n.right_count > limits.right)
-            return fail(errc::bad_format, "dialogue: node " + std::to_string(i) + " has " +
-                                              std::to_string(n.left_count) + " choices and " +
-                                              std::to_string(n.right_count) +
-                                              " buttons, and the screen has places for " +
-                                              std::to_string(limits.left) + " and " +
-                                              std::to_string(limits.right));
+            return fail(errc::bad_format,
+                        core::tr("dialog_bin.dialogue_node_has_choices_buttons",
+                                 {std::to_string(i), std::to_string(n.left_count),
+                                  std::to_string(n.right_count), std::to_string(limits.left),
+                                  std::to_string(limits.right)}));
     }
     return {};
 }
@@ -64,7 +65,7 @@ core::result<dialog_bin> parse_dialog_bin(core::byte_view file, dialog_limits li
     core::byte_reader r(file);
     const std::size_t count = r.u16();
     if (!r.ok())
-        return fail(errc::bad_format, "dialogue: file is too short");
+        return fail(errc::bad_format, core::tr("dialog_bin.dialogue_file_too_short"));
     dialog_bin bin;
     bin.nodes.resize(count);
     for (auto& n : bin.nodes) {
@@ -80,36 +81,38 @@ core::result<dialog_bin> parse_dialog_bin(core::byte_view file, dialog_limits li
     const std::size_t pool_size = r.u16();
     const auto pool = r.bytes(pool_size);
     if (!r.ok())
-        return fail(errc::bad_format, "dialogue: node table or text pool is truncated");
+        return fail(errc::bad_format, core::tr("dialog_bin.dialogue_node_table_text_pool"));
     // The last text's terminator follows the pool; nothing else may.
     if (r.remaining() > 1 || (r.remaining() == 1 && r.u8() != 0))
-        return fail(errc::bad_format, "dialogue: data after the text pool");
+        return fail(errc::bad_format, core::tr("dialog_bin.dialogue_data_after_text_pool"));
     bin.pool.assign(pool.begin(), pool.end());
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto& n = bin.nodes[i];
-        const std::string where = "dialogue: node " + std::to_string(i);
+        const std::string where = core::tr("dialog_bin.dialogue_node", {std::to_string(i)});
         if (n.left_count > n.left.size() || n.right_count > n.right.size())
-            return fail(errc::bad_format, where + " has too many options");
+            return fail(errc::bad_format, core::tr("dialog_bin.has_too_many_options", {where}));
         auto check = [&](std::uint16_t off, const char* what) -> core::result<void> {
             if (off != no_text && off >= pool_size)
                 return fail(errc::bad_format,
-                            where + ": " + what + " points outside the text pool");
+                            core::tr("dialog_bin.points_outside_text_pool", {where, what}));
             return {};
         };
         for (std::size_t k = 0; k < n.left_count; ++k) {
             if (n.left[k] == no_text)
-                return fail(errc::bad_format, where + ": a counted option has no text");
-            if (auto c = check(n.left[k], "an option"); !c)
+                return fail(errc::bad_format,
+                            core::tr("dialog_bin.counted_option_has_no_text", {where}));
+            if (auto c = check(n.left[k], core::tr("dialog_bin.option").c_str()); !c)
                 return std::unexpected(c.error());
         }
         for (std::size_t k = 0; k < n.right_count; ++k) {
             if (n.right[k] == no_text)
-                return fail(errc::bad_format, where + ": a counted button has no text");
+                return fail(errc::bad_format,
+                            core::tr("dialog_bin.counted_button_has_no_text", {where}));
             if (auto c = check(n.right[k], "a button"); !c)
                 return std::unexpected(c.error());
         }
-        if (auto c = check(n.prose, "the prose"); !c)
+        if (auto c = check(n.prose, core::tr("dialog_bin.prose").c_str()); !c)
             return std::unexpected(c.error());
     }
     if (auto c = check_dialog_limits(bin, limits); !c)

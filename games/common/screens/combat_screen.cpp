@@ -1,4 +1,5 @@
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/combat/ship_engines.h"
@@ -74,8 +75,8 @@ constexpr int ticks_per_frame = combat_ticks_per_frame;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
-constexpr int trap_ticks = 0xB4; // how long the screen shakes when a tampered drive goes off
-constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
+constexpr int trap_ticks = 0xB4;     // how long the screen shakes when a tampered drive goes off
+constexpr int banner_seconds = 4;    // how long a line of the approach stays up (a stand-in)
 constexpr int reminder_seconds = 20; // how often a reminder is said again
 /// An order of the pilot that flies or fights (what a look-only view does not hear, and a view that
 /// came by itself ends at): a shot, a launch, a recall, the match of speeds, the jettison, the next
@@ -111,7 +112,9 @@ void combat_screen::fade_enemy_colours() {
         for (int i = 0; i < fade.fade_stretch; ++i) {
             // (From the first stretch's own colours, in the display's six bits a channel.)
             const auto& from = assets_.enemy_palette.colors[static_cast<std::size_t>(192 + i)];
-            auto scaled = [level](std::uint8_t v) { return static_cast<std::uint8_t>(((v >> 2) * level) >> 8); };
+            auto scaled = [level](std::uint8_t v) {
+                return static_cast<std::uint8_t>(((v >> 2) * level) >> 8);
+            };
             palette_colours_.colors[static_cast<std::size_t>(first + i)] =
                 content::palette::from_vga6(scaled(from.r), scaled(from.g), scaled(from.b));
         }
@@ -120,17 +123,17 @@ void combat_screen::fade_enemy_colours() {
 
 combat::environment combat_screen::fight_environment(const assets& a, core::rng* rng) {
     combat::environment made{a.math.get(),
-                               a.player.trig.get(),
-                               a.boxes.get(),
-                               rng,
-                               a.empty ? 0 : a.species->number(),
-                               timing.rate,
-                               timing.ticks,
-                               a.weapons.get(),
-                               a.traits.revised_ai,
-                               a.options,
-                               a.shape,
-                               a.numbers};
+                             a.player.trig.get(),
+                             a.boxes.get(),
+                             rng,
+                             a.empty ? 0 : a.species->number(),
+                             timing.rate,
+                             timing.ticks,
+                             a.weapons.get(),
+                             a.traits.revised_ai,
+                             a.options,
+                             a.shape,
+                             a.numbers};
     for (const auto& one : a.allies)
         made.allies.push_back(one.species);
     return made;
@@ -262,8 +265,9 @@ void combat_screen::start() {
     }
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
-        // The spindrive: the speed goes from 10 up to 190 by about 7 a frame and is held to the end (the way
-        // into the system, or whatever else follows, slows the ship from there). The stars stream past as lines.
+        // The spindrive: the speed goes from 10 up to 190 by about 7 a frame and is held to the end
+        // (the way into the system, or whatever else follows, slows the ship from there). The stars
+        // stream past as lines.
         drive_left_ = assets_.drive_frames;
         sim_->set_speed(0, 10);
         throttle_.target = 10;
@@ -271,7 +275,8 @@ void combat_screen::start() {
     }
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
-    controls_ = assets_.make_controls ? assets_.make_controls() : controls::make_original_flight_controls();
+    controls_ =
+        assets_.make_controls ? assets_.make_controls() : controls::make_original_flight_controls();
     if (assets_.controls_now)
         controls_serial_ = assets_.controls_now().first;
     if (!assets_.detail)
@@ -288,7 +293,8 @@ void combat_screen::start() {
         cues_.push_back(cues::bay_doors);
 }
 
-void combat_screen::show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after) {
+void combat_screen::show_drive_hits(std::vector<drive_hit> hits,
+                                    std::function<std::unique_ptr<screen>()> after) {
     drive_hits_ = std::move(hits);
     after_hits_ = std::move(after);
     drive_hit_ = 0, drive_hit_left_ = 0;
@@ -403,7 +409,7 @@ void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates&
 void combat_screen::step_detail() {
     *assets_.detail = *assets_.detail <= 1 ? 3 : *assets_.detail - 1;
     still_target_.reset();
-    banner_ = assets_.detail_text + std::string(detail_name(*assets_.detail));
+    banner_ = assets_.detail_text + detail_name(*assets_.detail);
     banner_clock_ = 3 * 15;
 }
 
@@ -628,8 +634,8 @@ screen_action combat_screen::death_step(screen_context& ctx) {
     return screen_action::pop();
 }
 
-// The probe's time is up: a system in reach opens, one with a species answers unless fighting has begun, and
-// otherwise what it found is said.
+// The probe's time is up: a system in reach opens, one with a species answers unless fighting has
+// begun, and otherwise what it found is said.
 void combat_screen::probe_arrives() {
     probe_flying_ = false;
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
@@ -681,7 +687,8 @@ void combat_screen::apply_engines() {
             std::min<std::int16_t>(throttle_.target, static_cast<std::int16_t>(engines_top));
         return;
     }
-    // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
+    // A ship going faster than that is slowed at once, and the throttle with it while the ship is
+    // flown.
     if (static_cast<std::uint16_t>(sim_->at(0).speed) > static_cast<std::uint16_t>(engines_top)) {
         const auto top = sim_->at(0).top_speed;
         sim_->set_speed(0, top);
@@ -690,9 +697,9 @@ void combat_screen::apply_engines() {
     }
 }
 
-// The blasters of a craft charge up a little each frame, and each barrel of the turret takes back a shot on
-// every eighth beat of the game's clock (the beat of the frame before: the original steps this before the beat
-// moves on).
+// The blasters of a craft charge up a little each frame, and each barrel of the turret takes back a
+// shot on every eighth beat of the game's clock (the beat of the frame before: the original steps
+// this before the beat moves on).
 void combat_screen::recharge_weapons(int ticks) {
     blaster_charge_ = std::min(assets_.numbers.blaster_full,
                                blaster_charge_ + ticks * assets_.numbers.blaster_rise);
@@ -946,8 +953,8 @@ void combat_screen::meet_in_warp(std::string line, warning_plan plan) {
         return; // (held in the drive only)
     warn(std::move(line), std::move(plan));
     warp_meeting_ = warning_;
-    // (The fleet's ship that the target's display shows, turning, is the one the cockpit chose as its target: none
-    // where its table has no fleet.)
+    // (The fleet's ship that the target's display shows, turning, is the one the cockpit chose as
+    // its target: none where its table has no fleet.)
     still_target_.reset();
 }
 
@@ -961,13 +968,18 @@ void combat_screen::continue_drive() {
 
 std::optional<combat_screen::warning_state> combat_screen::warning_now() const {
     if (open_meeting_)
-        return warning_state{frames_ - open_start_, warning_plan_.engage_at, warning_plan_.species,
-                             warning_plan_.level,   open_frames_,           open_hailed_};
+        return warning_state{frames_ - open_start_, warning_plan_.engage_at,
+                             warning_plan_.species, warning_plan_.level,
+                             open_frames_,          open_hailed_};
     if (!warning_)
         return std::nullopt;
-    return warning_state{warning_frames_,        warning_plan_.engage_at, warning_plan_.species,
-                         warning_plan_.level,    warp_meeting_ ? assets_.drive_frames : 0,
-                         warp_meeting_ && open_hailed_, warp_meeting_};
+    return warning_state{warning_frames_,
+                         warning_plan_.engage_at,
+                         warning_plan_.species,
+                         warning_plan_.level,
+                         warp_meeting_ ? assets_.drive_frames : 0,
+                         warp_meeting_ && open_hailed_,
+                         warp_meeting_};
 }
 
 void combat_screen::restore_warning(const warning_state& state) {
@@ -1012,9 +1024,10 @@ std::optional<screen_action> combat_screen::open_meeting_step(screen_context& ct
         stop_klaxon(ctx);
         klaxon_voice_ = ctx.start_voice(cues::klaxon);
     }
-    // (In the flow of a journey the hail has its own key, the probe key being the probe's still; elsewhere the probe
-    // key is the hail.)
-    bool hail = warning_plan_.hail_key ? std::exchange(asked.hail, false) : std::exchange(asked.probe, false);
+    // (In the flow of a journey the hail has its own key, the probe key being the probe's still;
+    // elsewhere the probe key is the hail.)
+    bool hail = warning_plan_.hail_key ? std::exchange(asked.hail, false)
+                                       : std::exchange(asked.probe, false);
     // (A fleet that cannot be hailed, or has ignored a hail, takes no more.)
     if (hail && (!warning_plan_.on_probe || open_hailed_)) {
         hail = false;
@@ -1135,7 +1148,8 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
     const int before = frames_;
     if (warp_meeting_) {
         // (Once a second, as in an open meeting: the beat is the second the meeting is in.)
-        if (const int beat = warning_frames_ / klaxon_frames; beat != open_beat_ && ctx.has_cue(cues::klaxon)) {
+        if (const int beat = warning_frames_ / klaxon_frames;
+            beat != open_beat_ && ctx.has_cue(cues::klaxon)) {
             open_beat_ = beat;
             stop_klaxon(ctx);
             klaxon_voice_ = ctx.start_voice(cues::klaxon);
@@ -1160,11 +1174,12 @@ screen_action combat_screen::warning_step(screen_context& ctx) {
     next_fn* next = nullptr;
     bool probe = asked.probe;
     if (warp_meeting_) {
-        // (The hail has its own key and is by radio: it costs nothing, and is made once. The probe key does nothing
-        // in the drive: a probe is sent from the cockpit.)
+        // (The hail has its own key and is by radio: it costs nothing, and is made once. The probe
+        // key does nothing in the drive: a probe is sent from the cockpit.)
         probe = asked.hail;
-        // (The hail is by radio: it costs nothing, and is made once. A fleet that answers takes the ship out of the drive
-        // to its talk; any other is heard to say nothing, and the meeting goes on in the drive to its end.)
+        // (The hail is by radio: it costs nothing, and is made once. A fleet that answers takes the
+        // ship out of the drive to its talk; any other is heard to say nothing, and the meeting
+        // goes on in the drive to its end.)
         if (probe && !std::exchange(open_hailed_, true)) {
             const bool ignored = !warning_plan_.on_probe ||
                                  (warning_plan_.hail_ignored && warning_plan_.hail_ignored());
@@ -1238,8 +1253,8 @@ void combat_screen::passing_frame() {
         --passing_;
 }
 
-// A frame of a meeting held in the drive: the fight is not run (the fleet is a display and nothing more), the stars
-// rush by at the drive's speed and the target's display turns.
+// A frame of a meeting held in the drive: the fight is not run (the fleet is a display and nothing
+// more), the stars rush by at the drive's speed and the target's display turns.
 void combat_screen::warp_frame() {
     ++frames_;
     view_stale_ = true;
@@ -1268,7 +1283,7 @@ std::string undock_first_line(std::string line, const std::string& control) {
     line.erase(from, after == std::string::npos ? std::string::npos : after + 1 - from);
     const auto first = line.find_first_not_of(' ');
     if (first == std::string::npos)
-        return "Undock first."; // (the whole line was that sentence)
+        return core::tr("combat_screen.undock_first"); // (the whole line was that sentence)
     return line.substr(first, line.find_last_not_of(' ') + 1 - first);
 }
 
@@ -1298,8 +1313,8 @@ void combat_screen::frame() {
         return;
     }
     if (coming_in_ > 0) {
-        // Nothing but the view and the stars move. The ship slows as it comes, the stars' rush with it, and
-        // the last frame leaves it standing.
+        // Nothing but the view and the stars move. The ship slows as it comes, the stars' rush with
+        // it, and the last frame leaves it standing.
         ++frames_;
         view_stale_ = true;
         move_stars(true);
@@ -1347,307 +1362,317 @@ void combat_screen::frame() {
                 choose_next_target();
         }
 
-    if (system_name_clock_ > 0)
-        --system_name_clock_;
-    // What a blow of the wide world gave is on its way out, a frame at a time.
-    shake_ages();
-    scrape_ages();
-    // The wide world's blows shake the picture on both axes (`take_impact`). A ram's cost is told
-    // as a hit on the ship, followed at once by `rammed`: that hit is not shaken for a second time
-    // as a hit by a beam is, and a beam's hit in the same frame as a ram shakes by the larger of
-    // the two, once.
-    const bool blows_shake = world_blows_shake();
-    const bool ram_this_frame =
-        blows_shake && sim_->viewpoint() == 0 &&
-        std::any_of(sim_->events().begin(), sim_->events().end(),
-                    [](const auto& e) { return e.what == combat::event::kind::rammed; });
-    // (With `hit_shake` the blows that struck shake the picture by their damage, in
-    // `show_strikes`; the hit event then adds no shake of its own.)
-    const bool strikes_shake = blows_shake && assets_.world_numbers.hit_shake > 0 &&
-                               assets_.world_numbers.hit_effects != 0;
-    std::size_t blows_seen = 0;
-    // The blow on the ship being dealt, for the scripts that hear of them (none is kept where none
-    // does): a blow is its `player_struck` with the `player_hit` that follows it (and a ram's
-    // `rammed` after that), a beam's `systems_hit` alone, or a `rammed` alone. It is told as the next event that is
-    // no part of it comes, or after the last.
-    struct blow_dealt {
-        ship_blow told;
-        std::vector<std::vector<bool>> working; ///< the ship's sockets before it
-        bool reached = false;                   ///< it came to the ship's systems
-        bool harmless = false; ///< there they found nothing left to break, and wore no hull
-        bool drained = false;  ///< begun at the systems (no blow before it): told by their points
-    };
-    std::optional<blow_dealt> blow;
-    const auto begin_blow = [&](combat::event::blow how, int amount, bool shielded) {
-        blow.emplace();
-        blow->told.how = how, blow->told.amount = amount;
-        blow->told.what = shielded ? ship_blow::result::shield : ship_blow::result::hull;
-        blow->working = working_sockets(*ship_);
-    };
-    const auto tell_blow = [&] {
-        if (!blow)
-            return;
-        auto dealt = std::move(*blow);
-        blow.reset();
-        dealt.told.broken = broken_bays(*ship_, dealt.working, assets_.system_names);
-        if (dealt.reached && dealt.harmless && dealt.told.broken.empty())
-            dealt.told.what = ship_blow::result::turned;
-        assets_.on_ship_hit(dealt.told);
-    };
-    const auto events = sim_->events();
-    for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
-        const auto& e = events[at];
-        // (What the strip over a call says of the fight.)
-        if (e.what == combat::event::kind::rammed)
-            ram_ticks_ = 140;
-        else if (e.what == combat::event::kind::player_hit ||
-                 e.what == combat::event::kind::systems_hit)
-            hit_ticks_ = 70;
-        if (blow && !(e.what == combat::event::kind::player_hit && !blow->reached) &&
-            !(e.what == combat::event::kind::rammed && blow->reached &&
-              blow->told.how == combat::event::blow::ram))
-            tell_blow();
-        switch (e.what) {
-        case combat::event::kind::player_struck:
-            if (assets_.on_ship_hit)
-                begin_blow(static_cast<combat::event::blow>(e.other & 0xFF), e.value,
-                           (e.other & combat::event::shielded) != 0);
-            break;
-        case combat::event::kind::ship_destroyed:
-            // (An enemy's ship or part of one; a craft of the player's or a missile is no enemy.)
-            if (assets_.on_enemy_destroyed && e.species > 1)
-                assets_.on_enemy_destroyed(e.species, e.other, e.value);
-            break;
-        case combat::event::kind::impact: {
-            const auto blows = sim_->impacts();
-            take_impact(e.value, blows_seen < blows.size() ? &blows[blows_seen] : nullptr);
-            // (A blow on the body the view is of lights it, seen from outside.)
-            if (blows_seen < blows.size())
-                flash_cinematic_viewer(blows[blows_seen].object, false);
-            ++blows_seen;
-            break;
+        if (system_name_clock_ > 0)
+            --system_name_clock_;
+        // What a blow of the wide world gave is on its way out, a frame at a time.
+        shake_ages();
+        scrape_ages();
+        // The wide world's blows shake the picture on both axes (`take_impact`). A ram's cost is
+        // told as a hit on the ship, followed at once by `rammed`: that hit is not shaken for a
+        // second time as a hit by a beam is, and a beam's hit in the same frame as a ram shakes by
+        // the larger of the two, once.
+        const bool blows_shake = world_blows_shake();
+        const bool ram_this_frame =
+            blows_shake && sim_->viewpoint() == 0 &&
+            std::any_of(sim_->events().begin(), sim_->events().end(),
+                        [](const auto& e) { return e.what == combat::event::kind::rammed; });
+        // (With `hit_shake` the blows that struck shake the picture by their damage, in
+        // `show_strikes`; the hit event then adds no shake of its own.)
+        const bool strikes_shake = blows_shake && assets_.world_numbers.hit_shake > 0 &&
+                                   assets_.world_numbers.hit_effects != 0;
+        std::size_t blows_seen = 0;
+        // The blow on the ship being dealt, for the scripts that hear of them (none is kept where
+        // none does): a blow is its `player_struck` with the `player_hit` that follows it (and a
+        // ram's `rammed` after that), a beam's `systems_hit` alone, or a `rammed` alone. It is told
+        // as the next event that is no part of it comes, or after the last.
+        struct blow_dealt {
+            ship_blow told;
+            std::vector<std::vector<bool>> working; ///< the ship's sockets before it
+            bool reached = false;                   ///< it came to the ship's systems
+            bool harmless = false; ///< there they found nothing left to break, and wore no hull
+            bool drained =
+                false; ///< begun at the systems (no blow before it): told by their points
+        };
+        std::optional<blow_dealt> blow;
+        const auto begin_blow = [&](combat::event::blow how, int amount, bool shielded) {
+            blow.emplace();
+            blow->told.how = how, blow->told.amount = amount;
+            blow->told.what = shielded ? ship_blow::result::shield : ship_blow::result::hull;
+            blow->working = working_sockets(*ship_);
+        };
+        const auto tell_blow = [&] {
+            if (!blow)
+                return;
+            auto dealt = std::move(*blow);
+            blow.reset();
+            dealt.told.broken = broken_bays(*ship_, dealt.working, assets_.system_names);
+            if (dealt.reached && dealt.harmless && dealt.told.broken.empty())
+                dealt.told.what = ship_blow::result::turned;
+            assets_.on_ship_hit(dealt.told);
+        };
+        const auto events = sim_->events();
+        for (std::size_t at = 0; at < events.size() && !(hull_gone() && !pod_away()); ++at) {
+            const auto& e = events[at];
+            // (What the strip over a call says of the fight.)
+            if (e.what == combat::event::kind::rammed)
+                ram_ticks_ = 140;
+            else if (e.what == combat::event::kind::player_hit ||
+                     e.what == combat::event::kind::systems_hit)
+                hit_ticks_ = 70;
+            if (blow && !(e.what == combat::event::kind::player_hit && !blow->reached) &&
+                !(e.what == combat::event::kind::rammed && blow->reached &&
+                  blow->told.how == combat::event::blow::ram))
+                tell_blow();
+            switch (e.what) {
+            case combat::event::kind::player_struck:
+                if (assets_.on_ship_hit)
+                    begin_blow(static_cast<combat::event::blow>(e.other & 0xFF), e.value,
+                               (e.other & combat::event::shielded) != 0);
+                break;
+            case combat::event::kind::ship_destroyed:
+                // (An enemy's ship or part of one; a craft of the player's or a missile is no
+                // enemy.)
+                if (assets_.on_enemy_destroyed && e.species > 1)
+                    assets_.on_enemy_destroyed(e.species, e.other, e.value);
+                break;
+            case combat::event::kind::impact: {
+                const auto blows = sim_->impacts();
+                take_impact(e.value, blows_seen < blows.size() ? &blows[blows_seen] : nullptr);
+                // (A blow on the body the view is of lights it, seen from outside.)
+                if (blows_seen < blows.size())
+                    flash_cinematic_viewer(blows[blows_seen].object, false);
+                ++blows_seen;
+                break;
+            }
+            case combat::event::kind::sound:
+                cues_.push_back(e.value);
+                break;
+            case combat::event::kind::pod_ready:
+                // The pod's time is up: a rush with the sounds of the leaving.
+                pod_phase_ = 0, pod_frames_ = 0;
+                cues_.push_back(cues::pod_rush);
+                sim_->set_speed(sim_->viewpoint(), assets_.numbers.pod_rush_speed);
+                missile_throttle_.target =
+                    static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
+                break;
+            case combat::event::kind::probe_ready:
+                probe_arrives();
+                break;
+            case combat::event::kind::view_lost:
+                leave_missile();
+                break;
+            case combat::event::kind::craft_docked:
+                // A craft recalled is in its bay: back in the store.
+                take_aboard(e.value, 1);
+                note_cinematic_event(cinematic_event::recall_home);
+                if (assets_.on_craft)
+                    assets_.on_craft(false, e.value, e.other);
+                break;
+            case combat::event::kind::dock_approach:
+                tell_docking(0, e.value, e.port);
+                break;
+            case combat::event::kind::undocked:
+                tell_docking(2, e.value, e.port);
+                break;
+            case combat::event::kind::docked: {
+                note_cinematic_event(cinematic_event::docked, e.value);
+                if (e.other == 0) // (one the ship began at is no docking of this cockpit's)
+                    tell_docking(1, e.value, e.port);
+                // The ship is at a docking place of the system's scenery: said where the pack words
+                // it (the port's own words, if it has them, before the pack's).
+                const std::string said = docked_words(e.value, e.port);
+                if (!said.empty()) {
+                    banner_ = said;
+                    banner_clock_ = 3 * 15;
+                }
+                break;
+            }
+            case combat::event::kind::recall_timeout:
+                // The recall ran out of time: the craft is the pilot's again, at the speed it has.
+                banner_ = !assets_.recall_failed.empty()
+                              ? assets_.recall_failed
+                              : core::tr("combat_screen.recall_failed_craft_yours_again");
+                banner_clock_ = 3 * 15;
+                if (sim_->viewpoint() == e.value)
+                    missile_throttle_.target = static_cast<std::int16_t>(sim_->at(e.value).speed);
+                break;
+            case combat::event::kind::leash:
+                // The craft flown has strayed out of range and is being turned back to the ship.
+                banner_ = !assets_.leash.empty()
+                              ? assets_.leash
+                              : core::tr("combat_screen.craft_out_range_recalling_tug");
+                banner_clock_ = 3 * 15;
+                break;
+            case combat::event::kind::missile_struck:
+                // The missile hit something: a white-out over the view, a shake, and back to the
+                // ship.
+                flash_object_ = sim_->status().last_struck;
+                cues_.push_back(cues::hit);
+                leave_missile(
+                    false); // (the ship's own sounds come back when the white-out is over)
+                flash_clock_ = flash_ticks;
+                blink_.shake(flash_ticks);
+                break;
+            case combat::event::kind::rammed:
+                // (A ram with no blow before it, as some fleets' rams are: the panel it breaks is
+                // its blow.)
+                if (assets_.on_ship_hit && !blow) {
+                    begin_blow(combat::event::blow::ram, 0, false);
+                    blow->reached = true;
+                }
+                ship_->break_panel(rng_);
+                // (With the ship flown, the wide world's ram is shaken by its impact; with a craft
+                // flown the blow is not felt by the view, so the ram shakes as it always has.)
+                if (!blows_shake || sim_->viewpoint() != 0)
+                    blink_.shake(shake_ticks);
+                break;
+            case combat::event::kind::systems_hit:
+            case combat::event::kind::player_hit:
+                // (A beam on the systems is a blow of its own; so is a hit with no blow before it.
+                // Either is told by the points of the systems it cost.)
+                if (assets_.on_ship_hit && !blow) {
+                    begin_blow(combat::event::blow::beam, 0, false);
+                    blow->drained = true;
+                }
+                // Heard and felt from the ship and its turret.
+                if (sim_->viewpoint() < 2) {
+                    const bool of_ram = at + 1 < events.size() &&
+                                        events[at + 1].what == combat::event::kind::rammed;
+                    if (!ram_this_frame) {
+                        if (!strikes_shake)
+                            blink_.shake(shake_ticks);
+                    } else if (!of_ram && !strikes_shake)
+                        start_shake(assets_.world_numbers.shake_least, 1, 1);
+                    cues_.push_back(cues::hit);
+                }
+                // The hit breaks things on the ship; what finds nothing left to break does nothing
+                // (the original's ship is never lost by damage).
+                {
+                    // (Where several species fight, the blow is weighed and acts as its own
+                    // species'.)
+                    const auto* const ally = assets_.ally_of(e.species);
+                    const int by = assets_.empty ? 0
+                                   : ally        ? ally->species
+                                                 : assets_.species->number();
+                    const int amount =
+                        assets_.hit_amount ? assets_.hit_amount(by, e.value) : e.value;
+                    hits_ += amount;
+                    const auto effect = assets_.empty ? combat::hit_effect::breaks
+                                        : ally        ? ally->traits.hits
+                                                      : assets_.traits.hits;
+                    const auto* const hulled = hulled_ship();
+                    const int hull_before = hulled ? hulled->hull : 0;
+                    const int left = assets_.systems_hit
+                                         ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
+                                         : ship_->hit(effect, amount, rng_);
+                    sim_->absorb(amount - left);
+                    const bool worn = hulled && hulled_ship()->hull < hull_before;
+                    if (worn)
+                        tell_of_the_hull();
+                    if (blow) {
+                        if (blow->drained)
+                            blow->told.amount = amount;
+                        blow->reached = true;
+                        blow->harmless = effect == combat::hit_effect::breaks && amount > 0 &&
+                                         left >= amount && !worn;
+                    }
+                }
+                system_name_clock_ = 3 * timing.rate;
+                break;
+            case combat::event::kind::demand:
+                banner_ = assets_.messages[5] + std::to_string(e.value) + assets_.messages[6];
+                banner_clock_ = banner_seconds * 15;
+                break;
+            case combat::event::kind::surrendered:
+                ship_->jettison(e.value, rng_);
+                banner_ = std::to_string(e.value) + assets_.messages[7];
+                banner_clock_ = banner_seconds * 15;
+                won_ = true;
+                paid_ = true;
+                ends_with_banner_ = true;
+                break;
+            case combat::event::kind::loot:
+                ship_->add_spare(e.value, 1);
+                break;
+            case combat::event::kind::cleared:
+                won_ = true;
+                break;
+            case combat::event::kind::halted:
+                (sim_->viewpoint() == 0 ? throttle_ : missile_throttle_).target = 0;
+                break;
+            case combat::event::kind::bumped:
+                if (!blows_shake)
+                    blink_.shake(bump_ticks);
+                break;
+            case combat::event::kind::message:
+                banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
+                banner_clock_ = banner_seconds * 15;
+                // (The lines of the fight's end, 8 to 10: when they have been up their time it is
+                // over.)
+                if (e.value >= 8 && e.value <= 10) {
+                    ends_with_banner_ = true;
+                    if (sim_->viewpoint() != 0 && pod_phase_ < 0)
+                        leave_missile(); // (the view goes back to the ship)
+                }
+                break;
+            default:
+                break;
+            }
         }
-        case combat::event::kind::sound:
-            cues_.push_back(e.value);
-            break;
-        case combat::event::kind::pod_ready:
-            // The pod's time is up: a rush with the sounds of the leaving.
-            pod_phase_ = 0, pod_frames_ = 0;
-            cues_.push_back(cues::pod_rush);
-            sim_->set_speed(sim_->viewpoint(), assets_.numbers.pod_rush_speed);
-            missile_throttle_.target = static_cast<std::int16_t>(assets_.numbers.pod_rush_speed);
-            break;
-        case combat::event::kind::probe_ready:
-            probe_arrives();
-            break;
-        case combat::event::kind::view_lost:
-            leave_missile();
-            break;
-        case combat::event::kind::craft_docked:
-            // A craft recalled is in its bay: back in the store.
-            take_aboard(e.value, 1);
-            note_cinematic_event(cinematic_event::recall_home);
-            if (assets_.on_craft)
-                assets_.on_craft(false, e.value, e.other);
-            break;
-        case combat::event::kind::dock_approach:
-            tell_docking(0, e.value, e.port);
-            break;
-        case combat::event::kind::undocked:
-            tell_docking(2, e.value, e.port);
-            break;
-        case combat::event::kind::docked: {
-            note_cinematic_event(cinematic_event::docked, e.value);
-            if (e.other == 0) // (one the ship began at is no docking of this cockpit's)
-                tell_docking(1, e.value, e.port);
-            // The ship is at a docking place of the system's scenery: said where the pack words it
-            // (the port's own words, if it has them, before the pack's).
-            const std::string said = docked_words(e.value, e.port);
-            if (!said.empty()) {
-                banner_ = said;
+        tell_blow();
+        show_strikes();
+        sim_->clear_events();
+        sim_->clear_impacts();
+        sim_->clear_strikes();
+        // (The end of the ship comes before the end of the fight: a ship destroyed wins nothing.)
+        if (hull_gone() && !pod_away()) {
+            begin_explosion();
+            return;
+        }
+        settle_win();
+        // When the fight is over the unguided missiles still flying are taken back into the store.
+        if (won_ && !missiles_returned_) {
+            missiles_returned_ = true;
+            std::array<int, combat::weapon_stats::types> back{};
+            sim_->take_back_unguided(&back);
+            for (int type = 0; type < combat::weapon_stats::types; ++type)
+                take_aboard(type, back[static_cast<std::size_t>(type)]);
+        }
+        if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
+            over_ = true;
+        if (view_clock_ > 0)
+            --view_clock_;
+        const auto quiet = [this] {
+            return banner_clock_ <= 0 && !driving() && coming_in_ == 0 && passing_ == 0 &&
+                   !meeting_ && !warning_ && !open_meeting_ && !over_ && !ends_with_banner_ &&
+                   dying_ < 0 && sim_->status().phase != 2;
+        };
+        // A ship that began held by a docking port: where it is and how it is left, said once.
+        if (began_held_ && quiet()) {
+            if (auto line = held_now() ? docked_words(began_held_->first, began_held_->second)
+                                       : std::string();
+                !line.empty()) {
+                banner_ = std::move(line);
                 banner_clock_ = 3 * 15;
             }
-            break;
+            began_held_.reset();
         }
-        case combat::event::kind::recall_timeout:
-            // The recall ran out of time: the craft is the pilot's again, at the speed it has.
-            banner_ = !assets_.recall_failed.empty() ? assets_.recall_failed
-                                                     : "Recall failed: the craft is yours again.";
-            banner_clock_ = 3 * 15;
-            if (sim_->viewpoint() == e.value)
-                missile_throttle_.target = static_cast<std::int16_t>(sim_->at(e.value).speed);
-            break;
-        case combat::event::kind::leash:
-            // The craft flown has strayed out of range and is being turned back to the ship.
-            banner_ = !assets_.leash.empty() ? assets_.leash
-                                             : "Craft out of range: recalling to the tug.";
-            banner_clock_ = 3 * 15;
-            break;
-        case combat::event::kind::missile_struck:
-            // The missile hit something: a white-out over the view, a shake, and back to the ship.
-            flash_object_ = sim_->status().last_struck;
-            cues_.push_back(cues::hit);
-            leave_missile(false); // (the ship's own sounds come back when the white-out is over)
-            flash_clock_ = flash_ticks;
-            blink_.shake(flash_ticks);
-            break;
-        case combat::event::kind::rammed:
-            // (A ram with no blow before it, as some fleets' rams are: the panel it breaks is its
-            // blow.)
-            if (assets_.on_ship_hit && !blow) {
-                begin_blow(combat::event::blow::ram, 0, false);
-                blow->reached = true;
-            }
-            ship_->break_panel(rng_);
-            // (With the ship flown, the wide world's ram is shaken by its impact; with a craft
-            // flown the blow is not felt by the view, so the ram shakes as it always has.)
-            if (!blows_shake || sim_->viewpoint() != 0)
-                blink_.shake(shake_ticks);
-            break;
-        case combat::event::kind::systems_hit:
-        case combat::event::kind::player_hit:
-            // (A beam on the systems is a blow of its own; so is a hit with no blow before it.
-            // Either is told by the points of the systems it cost.)
-            if (assets_.on_ship_hit && !blow) {
-                begin_blow(combat::event::blow::beam, 0, false);
-                blow->drained = true;
-            }
-            // Heard and felt from the ship and its turret.
-            if (sim_->viewpoint() < 2) {
-                const bool of_ram =
-                    at + 1 < events.size() && events[at + 1].what == combat::event::kind::rammed;
-                if (!ram_this_frame) {
-                    if (!strikes_shake)
-                        blink_.shake(shake_ticks);
-                } else if (!of_ram && !strikes_shake)
-                    start_shake(assets_.world_numbers.shake_least, 1, 1);
-                cues_.push_back(cues::hit);
-            }
-            // The hit breaks things on the ship; what finds nothing left to break does nothing (the
-            // original's ship is never lost by damage).
-            {
-                // (Where several species fight, the blow is weighed and acts as its own species'.)
-                const auto* const ally = assets_.ally_of(e.species);
-                const int by = assets_.empty ? 0
-                               : ally        ? ally->species
-                                             : assets_.species->number();
-                const int amount = assets_.hit_amount ? assets_.hit_amount(by, e.value) : e.value;
-                hits_ += amount;
-                const auto effect =
-                    assets_.empty ? combat::hit_effect::breaks
-                    : ally        ? ally->traits.hits
-                                  : assets_.traits.hits;
-                const auto* const hulled = hulled_ship();
-                const int hull_before = hulled ? hulled->hull : 0;
-                const int left = assets_.systems_hit
-                                     ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
-                                     : ship_->hit(effect, amount, rng_);
-                sim_->absorb(amount - left);
-                const bool worn = hulled && hulled_ship()->hull < hull_before;
-                if (worn)
-                    tell_of_the_hull();
-                if (blow) {
-                    if (blow->drained)
-                        blow->told.amount = amount;
-                    blow->reached = true;
-                    blow->harmless = effect == combat::hit_effect::breaks && amount > 0 &&
-                                     left >= amount && !worn;
-                }
-            }
-            system_name_clock_ = 3 * timing.rate;
-            break;
-        case combat::event::kind::demand:
-            banner_ = assets_.messages[5] + std::to_string(e.value) + assets_.messages[6];
-            banner_clock_ = banner_seconds * 15;
-            break;
-        case combat::event::kind::surrendered:
-            ship_->jettison(e.value, rng_);
-            banner_ = std::to_string(e.value) + assets_.messages[7];
-            banner_clock_ = banner_seconds * 15;
-            won_ = true;
-            paid_ = true;
-            ends_with_banner_ = true;
-            break;
-        case combat::event::kind::loot:
-            ship_->add_spare(e.value, 1);
-            break;
-        case combat::event::kind::cleared:
-            won_ = true;
-            break;
-        case combat::event::kind::halted:
-            (sim_->viewpoint() == 0 ? throttle_ : missile_throttle_).target = 0;
-            break;
-        case combat::event::kind::bumped:
-            if (!blows_shake)
-                blink_.shake(bump_ticks);
-            break;
-        case combat::event::kind::message:
-            banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
-            banner_clock_ = banner_seconds * 15;
-            // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
-            if (e.value >= 8 && e.value <= 10) {
-                ends_with_banner_ = true;
-                if (sim_->viewpoint() != 0 && pod_phase_ < 0)
-                    leave_missile(); // (the view goes back to the ship)
-            }
-            break;
-        default:
-            break;
+        // The next of the lines the game has to say once, with the ship at rest and the console
+        // quiet.
+        if (assets_.next_notice && quiet()) {
+            if (auto line = assets_.next_notice(); line.empty())
+                assets_.next_notice = nullptr;
+            else
+                say(std::move(line));
         }
-    }
-    tell_blow();
-    show_strikes();
-    sim_->clear_events();
-    sim_->clear_impacts();
-    sim_->clear_strikes();
-    // (The end of the ship comes before the end of the fight: a ship destroyed wins nothing.)
-    if (hull_gone() && !pod_away()) {
-        begin_explosion();
-        return;
-    }
-    settle_win();
-    // When the fight is over the unguided missiles still flying are taken back into the store.
-    if (won_ && !missiles_returned_) {
-        missiles_returned_ = true;
-        std::array<int, combat::weapon_stats::types> back{};
-        sim_->take_back_unguided(&back);
-        for (int type = 0; type < combat::weapon_stats::types; ++type)
-            take_aboard(type, back[static_cast<std::size_t>(type)]);
-    }
-    if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
-        over_ = true;
-    if (view_clock_ > 0)
-        --view_clock_;
-    const auto quiet = [this] {
-        return banner_clock_ <= 0 && !driving() && coming_in_ == 0 && passing_ == 0 && !meeting_ &&
-               !warning_ && !open_meeting_ && !over_ && !ends_with_banner_ && dying_ < 0 &&
-               sim_->status().phase != 2;
-    };
-    // A ship that began held by a docking port: where it is and how it is left, said once.
-    if (began_held_ && quiet()) {
-        if (auto line =
-                held_now() ? docked_words(began_held_->first, began_held_->second) : std::string();
-            !line.empty()) {
-            banner_ = std::move(line);
-            banner_clock_ = 3 * 15;
+        // A line the game wants said again and again while the ship stays: it comes up when the
+        // console is quiet and its time has come.
+        if (!assets_.reminder.empty() && ++reminder_clock_ >= reminder_seconds * 15 &&
+            banner_clock_ == 0) {
+            banner_ = assets_.reminder;
+            banner_clock_ = banner_seconds * 15;
+            reminder_clock_ = 0;
         }
-        began_held_.reset();
-    }
-    // The next of the lines the game has to say once, with the ship at rest and the console quiet.
-    if (assets_.next_notice && quiet()) {
-        if (auto line = assets_.next_notice(); line.empty())
-            assets_.next_notice = nullptr;
-        else
-            say(std::move(line));
-    }
-    // A line the game wants said again and again while the ship stays: it comes up when the
-    // console is quiet and its time has come.
-    if (!assets_.reminder.empty() && ++reminder_clock_ >= reminder_seconds * 15 &&
-        banner_clock_ == 0) {
-        banner_ = assets_.reminder;
-        banner_clock_ = banner_seconds * 15;
-        reminder_clock_ = 0;
-    }
     }
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).
@@ -1748,14 +1773,15 @@ const formats::model_catalog* combat_screen::model_file(std::uint16_t model) con
 }
 
 bool combat_screen::is_enemy_ship(const combat::sim_object& o) const {
-    // Ships, fighters and carriers of the enemy species (kinds 3 to 6), not the parts riding on them.
+    // Ships, fighters and carriers of the enemy species (kinds 3 to 6), not the parts riding on
+    // them.
     return o.category >= 3 && o.category <= 6 &&
            ((o.owner & 0x7F) == assets_.species->number() || assets_.ally_of(o.owner & 0x7F));
 }
 
 std::string combat_screen::target_text() const {
     if (target_ < 0)
-        return "NOTHING TARGETED";
+        return core::tr("combat_screen.nothing_targeted");
     // (From the ship's eye: the cue is for the view it is read in.)
     const auto a = sim_->aim_from_eye(0, target_);
     // Which way to turn to face it (turning right is a positive yaw), and how far away it is.
@@ -1771,7 +1797,7 @@ std::string combat_screen::target_text() const {
               (std::abs(pitch) < 0x0600 ? ""
                : pitch > 0              ? "UP"
                                         : "DOWN");
-    return "TARGET RANGE " + std::to_string(a.gap) + " " + cue;
+    return core::tr("combat_screen.target_range", {std::to_string(a.gap), cue});
 }
 
 void combat_screen::choose_next_target() {
@@ -1782,9 +1808,12 @@ void combat_screen::choose_next_target() {
     target_ = sim_->next_target(target_, traits, species);
     if (target_ >= 0 && sim_->at(target_).state() == 0)
         target_ = -1;
-    // A new target is first seen from behind; below the most detail, from one side or the other in turn.
+    // A new target is first seen from behind; below the most detail, from one side or the other in
+    // turn.
     if (!held && target_ >= 0)
-        target_spin_ = detail() == 3 ? 0x8000 : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000 : 0xA000;
+        target_spin_ = detail() == 3                                 ? 0x8000
+                       : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000
+                                                                     : 0xA000;
 }
 
 int* combat_screen::spares_of(int item) {
@@ -1843,10 +1872,12 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
     // shown has gone by, and the views draw the fight as it stands until the next frame begins.)
     if (last != 0 && ctx.tick > last + 1)
         time_was_covered();
-    // (The ticks between two updates were run by what was over this cockpit; none were with no count of them.)
+    // (The ticks between two updates were run by what was over this cockpit; none were with no
+    // count of them.)
     if (last == 0 || from_pause || ctx.tick <= last + 1 || !(warp_meeting_ || open_meeting_))
         return;
-    // The frames the clock would have run in those ticks: the clock that `run_clock` keeps, carried on.
+    // The frames the clock would have run in those ticks: the clock that `run_clock` keeps, carried
+    // on.
     int frames = 0;
     for (std::uint64_t t = last + 1; t < ctx.tick; ++t) {
         if (++clock_skip_ >= clock_skip_ticks)
@@ -2191,8 +2222,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         // The spindrive takes no orders: the stars rush by, and then on to where it leads.
         const int before = frames_;
         throttle_.target = static_cast<std::int16_t>(
-            drive_goes_on_ ? coming_in_speed
-                           : std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
+            drive_goes_on_
+                ? coming_in_speed
+                : std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
         // (The drive is not the engines: in a fight with thrust its top speed goes with it, or the
         // engines would hold the ship to theirs and the stars' streaks would shorten past it.)
         if (thrust_fight())
@@ -2211,7 +2243,8 @@ screen_action combat_screen::step(screen_context& ctx) {
                         there->stars_ = stars_;
                         drive_hands_on_ = true; // (the way in plays the fall)
                     } else if (there && there->meeting_open()) {
-                        there->stars_ = stars_; // (an open meeting has no fall: the ship is at once its own)
+                        there->stars_ =
+                            stars_; // (an open meeting has no fall: the ship is at once its own)
                     }
                     return screen_action::replace(std::move(next));
                 }
@@ -2236,7 +2269,8 @@ screen_action combat_screen::step(screen_context& ctx) {
                 view_sound(); // (the flight begins)
             }
             if (arrival_updates_ >= open_at && arrival_updates_ < settled_at) {
-                const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
+                const int ticks =
+                    static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
                 sim_->set_speed(0, static_cast<std::int16_t>(speed));
@@ -2264,12 +2298,12 @@ screen_action combat_screen::step(screen_context& ctx) {
             const auto& bound = ctx.input.bound();
             const auto& lens = bound.codes("camera.zoom_in");
             if (!std::ranges::any_of(bound.codes("flight.hail"), [&](const auto& code) {
-                    return ctx.input.code_pressed(code) && std::ranges::find(lens, code) == lens.end();
+                    return ctx.input.code_pressed(code) &&
+                           std::ranges::find(lens, code) == lens.end();
                 }))
                 asked.hail = false;
         }
-    }
-    else if (flying_order(asked))
+    } else if (flying_order(asked))
         note_flying();
     using choice = assets::pause_request::choice;
     const auto chosen = std::exchange(chosen_, choice::none);
@@ -2278,7 +2312,8 @@ screen_action combat_screen::step(screen_context& ctx) {
     if (open_meeting_)
         if (auto led_on = open_meeting_step(ctx, asked))
             return std::move(*led_on);
-    // (The original's pod key leaves a practice fight: here it pauses, and the pause offers to leave.)
+    // (The original's pod key leaves a practice fight: here it pauses, and the pause offers to
+    // leave.)
     if (chosen == choice::leave || (practice_ && asked.leave_practice && !assets_.on_pause)) {
         palette_.restore(ctx.renderer);
         return screen_action::pop();
@@ -2345,7 +2380,8 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     if (assets_.on_file_dialog && (asked.save_game || asked.load_game) && pod_phase_ < 0) {
         if (save_refused()) {
-            // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
+            // (Not while there is a battle: a cockpit near ships that have not turned on the player
+            // may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
         } else if (asked.save_game && assets_.save_at_rest_only &&
@@ -2420,8 +2456,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         }
     } else if (asked.hail && assets_.hail_by_radio && !practice_ && pod_phase_ < 0 &&
                sim_->viewpoint() == 0 && !probe_next_ && !probe_chart_) {
-        // (Hailing is by radio and costs nothing: the talk of the system the ship is at, as a probe that finds one
-        // would open it, and where no one answers the line says so. A fight that has begun is not talked to.)
+        // (Hailing is by radio and costs nothing: the talk of the system the ship is at, as a probe
+        // that finds one would open it, and where no one answers the line says so. A fight that has
+        // begun is not talked to.)
         if (assets_.make_call && sim_->status().phase == 0)
             hold_call(assets_.make_call(*this));
         if (call_) {
@@ -2437,9 +2474,10 @@ screen_action combat_screen::step(screen_context& ctx) {
                 banner_clock_ = banner_seconds * 15;
             }
     }
-    if ((asked.spindrive && assets_.on_spindrive) || (asked.emergency_spindrive && assets_.on_emergency)) {
-        // The plain spindrive and the emergency one (the refusals are the same; the plain one is also refused while
-        // the enemy is fighting).
+    if ((asked.spindrive && assets_.on_spindrive) ||
+        (asked.emergency_spindrive && assets_.on_emergency)) {
+        // The plain spindrive and the emergency one (the refusals are the same; the plain one is
+        // also refused while the enemy is fighting).
         const bool emergency = asked.emergency_spindrive;
         if (held) {
             refuse_while_held();
@@ -2594,9 +2632,11 @@ screen_action combat_screen::step(screen_context& ctx) {
                 // (A fight with a recall flies the craft into its bay instead, which takes it
                 // aboard there; the key again gives it back.)
                 const bool on = recalled == 1;
-                banner_ = on ? (!assets_.recall_on.empty() ? assets_.recall_on : "Craft recalled")
-                          : !assets_.recall_off.empty() ? assets_.recall_off
-                                                        : "Recall cancelled";
+                banner_ =
+                    on ? (!assets_.recall_on.empty() ? assets_.recall_on
+                                                     : core::tr("combat_screen.craft_recalled"))
+                    : !assets_.recall_off.empty() ? assets_.recall_off
+                                                  : core::tr("combat_screen.recall_cancelled");
                 banner_clock_ = 3 * 15;
                 if (!on)
                     missile_throttle_.target = static_cast<std::int16_t>(sim_->at(flown).speed);
@@ -2652,7 +2692,8 @@ screen_action combat_screen::step(screen_context& ctx) {
             sim_->fire_main_gun(ship_->main_gun_damage());
         fire_clock_ = fire_delay_ = ship_->main_gun_delay();
     }
-    // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
+    // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked
+    // first.)
     if (firing && flown != 0 && sim_->weapon_chosen(3) && blaster_clock_ == 0) {
         blaster_clock_ = assets_.numbers.blaster_delay;
         if (flown == 1) {
@@ -2790,8 +2831,7 @@ void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     const std::size_t object = shown.model & 0x7F;
     if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
         return;
-    const auto orientation =
-        space3d::object_orientation(*assets_.player.trig, shown.heading, 0, 0);
+    const auto orientation = space3d::object_orientation(*assets_.player.trig, shown.heading, 0, 0);
     auto model = present::object_of(catalog, object);
     model.y = shown.y, model.z = shown.z;
     model.orientation = orientation;
@@ -2827,8 +2867,8 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0, boo
 
 space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
     std::uint16_t heading = look.heading, pitch = look.pitch, roll = look.roll;
-    // A craft that has pitched over backwards is looked out of the right way up: turned about, and rolled
-    // the other way round. (The same direction, in the numbers the original draws with.)
+    // A craft that has pitched over backwards is looked out of the right way up: turned about, and
+    // rolled the other way round. (The same direction, in the numbers the original draws with.)
     if (const int tilt = static_cast<std::int16_t>(pitch); tilt > 0x4000 || tilt < -0x4000) {
         heading = static_cast<std::uint16_t>(heading + 0x8000);
         pitch = static_cast<std::uint16_t>(0x8000 - pitch);
@@ -2869,7 +2909,8 @@ void combat_screen::settle_view() {
     }
     if (shows_missile_scene() || !assets_.cockpit || target_ < 0)
         return;
-    // (The fleet's ship that a meeting held in the drive shows turns at every detail: it is the one thing there.)
+    // (The fleet's ship that a meeting held in the drive shows turns at every detail: it is the one
+    // thing there.)
     if (detail() == 3 || warp_meeting_ || !still_target_) {
         still_target_ = target_now(true);
         if (detail() < 3 && !warp_meeting_) {
@@ -2905,7 +2946,8 @@ void combat_screen::use_mesh_layer(present::paint_target& target, bool fresh) {
     mesh_layer_ready_ = true;
 }
 
-void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
+void combat_screen::draw_objects(int eye, const flight::attitude& look,
+                                 const space3d::view_window& window) {
     draw_objects_into(compositor_.picture().data(), compositor_.width(), eye, look, window);
 }
 
@@ -2973,7 +3015,8 @@ void combat_screen::fly_missile(int index) {
     if (index == 1 && controls_->keeps_aim()) {
         controls_->take_turn(situation()); // (what was asked of the ship stays unmade)
         if (turret_aim_) {
-            m.heading = turret_aim_->heading, m.pitch = turret_aim_->pitch, m.roll = turret_aim_->roll;
+            m.heading = turret_aim_->heading, m.pitch = turret_aim_->pitch,
+            m.roll = turret_aim_->roll;
             sim_->face(index, m.heading, m.pitch, m.roll);
         }
     }
@@ -3019,7 +3062,8 @@ void combat_screen::leave_turret() {
         return;
     turret_aim_ = missile_attitude_;
     if (controls_->keeps_aim())
-        controls_->take_turn(situation()); // (what was asked of the turret does not go to the next view)
+        controls_->take_turn(
+            situation()); // (what was asked of the turret does not go to the next view)
 }
 
 void combat_screen::next_view() {
@@ -3184,10 +3228,9 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     // games, unless the place says at what speed it is whole: then it stops there.)
     // (Both are speeds of the game's files, so a fight with a pace reads them at it, and at the
     // ships' speed percent, which the craft are made at.)
-    const int whole = combat::at_pace(
-        combat::at_pace(place.speed_full > 0 ? place.speed_full : 200,
-                        assets_.world_numbers.ship_speed_percent),
-        assets_.world_numbers.pace_percent);
+    const int whole = combat::at_pace(combat::at_pace(place.speed_full > 0 ? place.speed_full : 200,
+                                                      assets_.world_numbers.ship_speed_percent),
+                                      assets_.world_numbers.pace_percent);
     craft.speed_rise =
         (place.speed_full > 0 ? std::clamp<int>(m.speed, 0, whole) : m.speed) * rise / whole;
     // The blasters' charge, for a craft that has blasters.
@@ -3290,9 +3333,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         if (place.show_radar)
             draw_radar(r, sim_->viewpoint(), place.radar_x, place.radar_y, false, place.radar_w,
                        place.radar_h);
-        // The word that names the view, as far from the corner as the cockpit's is from the window's.
+        // The word that names the view, as far from the corner as the cockpit's is from the
+        // window's.
         if (!leaving)
-            draw_view_label(r, ctx.font, view_label_x(l) - l.window.x, view_label_y(l) - l.window.y);
+            draw_view_label(r, ctx.font, view_label_x(l) - l.window.x,
+                            view_label_y(l) - l.window.y);
         // What the ship says is put up in the turret's view where the layout says so.
         if (turret && !leaving && l.message.in_turret && banner_clock_ > 0 && !banner_.empty()) {
             const auto& font =
@@ -3676,26 +3721,29 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
     }
     draw_text(
         ctx, p.text_x, p.view_h + p.lines[0],
-        "SPEED " + std::to_string(me.speed) + "  SHIELD " + std::to_string(status.shield_front) +
-            (status.shield_front_extra > 0 ? "+" + std::to_string(status.shield_front_extra) + "%"
-                                           : std::string()) +
-            "/" + std::to_string(status.shield_back) +
-            (status.shield_back_extra > 0 ? "+" + std::to_string(status.shield_back_extra) + "%"
-                                          : std::string()) +
-            "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name + " " +
-            std::to_string(enemies) + "  SCORE " + std::to_string(status.score),
+        core::tr(
+            "combat_screen.speed_shield_systems_score",
+            {std::to_string(me.speed), std::to_string(status.shield_front),
+             (status.shield_front_extra > 0 ? "+" + std::to_string(status.shield_front_extra) + "%"
+                                            : std::string()),
+             std::to_string(status.shield_back),
+             (status.shield_back_extra > 0 ? "+" + std::to_string(status.shield_back_extra) + "%"
+                                           : std::string()),
+             std::to_string(ship_->fitted_count()), assets_.enemy_name, std::to_string(enemies),
+             std::to_string(status.score)}),
         palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],
-              "MISSILES " + std::to_string(carried_craft()) + "  " + target_text(), palette_.text);
+              core::tr("combat_screen.missiles", {std::to_string(carried_craft()), target_text()}),
+              palette_.text);
     if (won_)
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
-                  status.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
-                  : status.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
-                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
+                  status.phase == 3   ? core::tr("combat_screen.enemy_has_retreated_s_spindrive")
+                  : status.phase == 4 ? core::tr("combat_screen.aliens_have_departed_s_spindrive")
+                                      : core::tr("combat_screen.all_enemy_ships_destroyed_s"),
                   palette_.text);
     else
-        draw_text(ctx, p.text_x, p.view_h + p.lines[2],
-                  "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  N NAVIGATE", palette_.dim);
+        draw_text(ctx, p.text_x, p.view_h + p.lines[2], core::tr("combat_screen.space_gun_k_g_d"),
+                  palette_.dim);
 }
 
 } // namespace starspeed::games::screens

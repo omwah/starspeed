@@ -1,5 +1,6 @@
 #include "dos16/import/exporter.h"
 
+#include "core/words.h"
 #include "dos16/formats/exe.h"
 #include "dos16/formats/fnt.h"
 #include "dos16/import/exporter_internal.h"
@@ -22,11 +23,12 @@ core::result<void> directory_writer::write(const std::string& path, core::byte_v
     std::error_code ec;
     std::filesystem::create_directories(full.parent_path(), ec);
     if (ec)
-        return fail(errc::io, "cannot create " + full.parent_path().string() + ": " + ec.message());
+        return fail(errc::io, core::tr("exporter.cannot_create",
+                                       {full.parent_path().string(), ec.message()}));
     std::ofstream f(full, std::ios::binary);
     f.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
     if (!f)
-        return fail(errc::io, "cannot write " + full.string());
+        return fail(errc::io, core::tr("exporter.cannot_write", {full.string()}));
     return {};
 }
 
@@ -103,18 +105,17 @@ std::string extension(const std::string& path) {
 /// Why a sound driver other than the AdLib one is left alone.
 std::string unread_driver(const std::string& file) {
     if (file == "nsound.lt")
-        return "the driver for playing without sound: it holds no music";
+        return core::tr("exporter.driver_playing_without_sound_holds");
     if (file == "rsound.lt")
-        return "the sound driver for the Roland MT-32: its sounds and tunes are not converted (the engine plays it)";
+        return core::tr("exporter.sound_driver_roland_mt_32");
     std::string device;
     if (file == "isound.lt")
-        device = "the PC speaker";
+        device = core::tr("exporter.pc_speaker");
     else if (file == "tsound.lt")
-        device = "Tandy sound";
+        device = core::tr("exporter.tandy_sound");
     else
-        return "a sound driver the importer does not know";
-    return "the sound driver for " + device +
-           ": a program whose music data is not decoded (the engine does not play it)";
+        return core::tr("exporter.sound_driver_importer_does_not");
+    return core::tr("exporter.sound_driver_program_whose_music", {device});
 }
 
 struct file_exporter : detail::exporter {
@@ -276,7 +277,7 @@ core::result<export_report> export_pack(const vfs::vfs& game, const detection& b
             continue;
         }
         if (data->empty()) {
-            ex.skip(path, "the file is empty");
+            ex.skip(path, core::tr("exporter.file_empty"));
             continue;
         }
         if (ext == ".pic")

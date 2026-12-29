@@ -1,6 +1,7 @@
 #include "games/common/screens/controls_test.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/ui.h"
@@ -25,26 +26,26 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
     const auto bytes = files(file_name);
     if (!bytes)
         return core::fail(core::errc::not_found,
-                          std::string("this game has no controls test page (") + file_name + ")");
+                          core::tr("controls_test.game_has_no_controls_test", {file_name}));
     const std::string text(bytes->begin(), bytes->end());
     const auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
         return core::fail(core::errc::bad_format,
-                          std::string(file_name) + ": is not JSON" + core::json_fault_note(text));
+                          core::tr("controls_test.not_json",
+                                   {std::string(file_name), core::json_fault_note(text)}));
     sequence::json_reader in(file_name);
     controls_test_setup out;
     render::rect area{};
     const auto read = [&] {
         if (!in.keys(doc, {"space", "shape", "area", "palette", "icon", "theme", "scheme", "skins"},
-                     "the file") ||
-            !in.space(doc, out.space, "the file"))
+                     core::tr("controls_test.file")) ||
+            !in.space(doc, out.space, core::tr("controls_test.file")))
             return false;
         if (!doc.contains("area") || !doc.at("area").is_object())
-            return in.fail("area",
-                           "'area' is needed: the part of the page the controls are laid out in, "
-                           "for example {\"cut\": [20, 20, 600, 320]}.");
+            return in.fail("area", core::tr("controls_test.area_needed_part_page_controls"));
         if (!read_control_cut(in, doc.at("area"), area, "area") ||
-            !read_control_picture(in, from, doc, "palette", out.palette, "the file"))
+            !read_control_picture(in, from, doc, "palette", out.palette,
+                                  core::tr("controls_test.file")))
             return false;
         out.area = area;
         if (const auto icon = doc.find("icon"); icon != doc.end()) {
@@ -55,24 +56,19 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
                 return false;
             out.icon = sheet ? cut_out(*sheet, cut) : nullptr;
             if (!out.icon)
-                return in.fail(
-                    "icon",
-                    "the 'cut' does not fit: give x, y, width and height of a part that lies "
-                    "inside the picture, at least 1 wide and high.");
+                return in.fail("icon", core::tr("controls_test.cut_does_not_fit_give"));
         }
         const auto skins = doc.find("skins");
         if (skins == doc.end() || !skins->is_array() || skins->empty() || skins->size() > 8)
-            return in.fail("skins",
-                           "'skins' must be a list of 1 to 8 skins, each written here or the "
-                           "name of a file of layouts/control_skins/, for example "
-                           "[\"pictures\"].");
+            return in.fail("skins", core::tr("controls_test.skins_must_list_1_8"));
         look_colours colours;
         colours.palette = out.palette ? &*out.palette->pal : nullptr;
         colours.over = &doc;
-        if (!in.words(doc, "scheme", colours.scheme, "the file"))
+        if (!in.words(doc, "scheme", colours.scheme, core::tr("controls_test.file")))
             return false;
         if (!colours.scheme.empty() && ui::scheme_index(colours.scheme) < 0)
-            return in.fail("the file", "'scheme': " + ui::no_such_scheme(colours.scheme));
+            return in.fail(core::tr("controls_test.file"),
+                           core::tr("controls_test.scheme", {ui::no_such_scheme(colours.scheme)}));
         // (A skin is written here, or named: a file of layouts/control_skins/.)
         std::vector<json> written;
         for (std::size_t i = 0; i < skins->size(); ++i) {
@@ -119,32 +115,33 @@ ui::control_page controls_test_screen::describe() const {
     for (const auto& s : setup_.skins)
         skins.push_back(s.name);
     page.row();
-    page.words("Controls test");
+    page.words(core::tr("controls_test.controls_test"));
     page.choice("Skin", std::move(skins), values_.skin, {.width = 200});
     page.end();
     page.tabs("Page", {"Basics", "Lists", "Text"}, values_.tab);
     if (values_.tab == 0) {
         page.panel("Buttons");
         page.row();
-        page.button("Press", {.tip = "A button does one thing."});
-        page.button("Cut loose", {.look = "danger"});
-        page.button("Dock", {.enabled = false, .why = "Greyed: there is nothing to dock with."});
+        page.button("Press", {.tip = core::tr("controls_test.button_does_one_thing")});
+        page.button(core::tr("controls_test.cut_loose"), {.look = "danger"});
+        page.button("Dock",
+                    {.enabled = false, .why = core::tr("controls_test.greyed_there_nothing_dock")});
         page.end();
         page.end();
-        page.toggle("Lamps", values_.lamps, {.tip = "A box is ticked or empty."});
+        page.toggle("Lamps", values_.lamps, {.tip = core::tr("controls_test.box_ticked_empty")});
         page.slider("Sail", values_.sail, 0, 100, 5);
         page.choice("Course", {"Quay", "Ember", "Wick"}, values_.course);
         page.grid(3);
         for (const char* const n : {"One", "Two", "Three", "Four", "Five", "Six"})
             page.button(n);
         page.end();
-        page.words("Last: " + values_.last);
+        page.words(core::tr("controls_test.last", {values_.last}));
     } else if (values_.tab == 1) {
         page.row();
         page.panel("Cargo");
         page.scroll("Crates", 6);
         for (int i = 1; i <= 12; ++i) {
-            const auto name = "Crate " + std::to_string(i);
+            const auto name = core::tr("controls_test.crate", {std::to_string(i)});
             page.line(name, {name}, {1}, {.chosen = name == values_.crate});
         }
         page.end();
@@ -155,27 +152,29 @@ ui::control_page controls_test_screen::describe() const {
         page.scroll("Goods", 5);
         const struct {
             const char *item, *price, *held;
-        } goods[] = {{"Fuel", "4", "20"},      {"Lamp oil", "12", "3"},
-                     {"Glassware", "30", "0"}, {"Copper wire", "18", "5"},
-                     {"Moss tea", "9", "1"},   {"Spun cloth", "22", "2"}};
+        } goods[] = {{"Fuel", "4", "20"},
+                     {core::tr("controls_test.lamp_oil").c_str(), "12", "3"},
+                     {"Glassware", "30", "0"},
+                     {core::tr("controls_test.copper_wire").c_str(), "18", "5"},
+                     {core::tr("controls_test.moss_tea").c_str(), "9", "1"},
+                     {core::tr("controls_test.spun_cloth").c_str(), "22", "2"}};
         for (const auto& g : goods)
             page.line(g.item, {g.item, g.price, g.held}, shares,
                       {.chosen = g.item == values_.good});
         page.end();
         page.end();
         page.end();
-        page.words("Last: " + values_.last);
+        page.words(core::tr("controls_test.last", {values_.last}));
     } else {
         page.text_field("Ship name", values_.ship, 16,
-                        {.tip = "Choose it to type, and press Return to end."});
+                        {.tip = core::tr("controls_test.choose_type_press_return_end")});
         page.row();
         page.button("Reset name", {.width = ui::fit_width});
         if (setup_.icon)
             page.picture(setup_.icon, setup_.icon->width, setup_.icon->height,
                          {.width = setup_.icon->width});
         page.end();
-        page.words("This page shows the controls. Escape leaves it. The pointer, the keys and a "
-                   "pad all work them.");
+        page.words(core::tr("controls_test.page_shows_controls_escape_leaves"));
     }
     // (At the foot of the page, so that nothing above it moves.)
     if (!setup_.schemes.empty()) {

@@ -1,5 +1,7 @@
 #include "games/common/trade/trade.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <string>
 
@@ -12,7 +14,8 @@ core::result<price_row> price_row::from_bytes(std::span<const std::uint8_t> row,
                                               const item_table& items) {
     const auto n = static_cast<std::ptrdiff_t>(items.size());
     if (static_cast<std::ptrdiff_t>(row.size()) != 2 * n)
-        return fail(errc::bad_format, "trade: a price row is " + std::to_string(2 * n) + " bytes");
+        return fail(errc::bad_format,
+                    core::tr("trade.trade_price_row_bytes", {std::to_string(2 * n)}));
     price_row r(items.size());
     std::copy_n(row.begin(), n, r.sells.begin());
     std::copy_n(row.begin() + n, n, r.buys.begin());
@@ -47,19 +50,22 @@ std::string system_key(std::string_view name) {
 }
 
 bool allows_another_reshuffle(int row, std::span<const int> received) {
-    return row == reshuffled_row &&
-           std::any_of(received.begin(), received.end(), [](int item) { return item >= 0 && item < component_count; });
+    return row == reshuffled_row && std::any_of(received.begin(), received.end(), [](int item) {
+               return item >= 0 && item < component_count;
+           });
 }
 
-void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
-                      core::rng& rng) {
+void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items,
+                      std::span<const std::uint8_t> prices, core::rng& rng) {
     // (It is the original games' talks that draw them, of their 23 items.)
     if (items.size() < 10 || prices.size() < 8 || row.sells.size() != item_count ||
         row.buys.size() != item_count)
         return;
     for (std::size_t i = 0; i < 19; ++i)
         row.sells[i] = 0;
-    const auto item = [&](std::size_t k) { return static_cast<std::size_t>(items[k] % item_count); };
+    const auto item = [&](std::size_t k) {
+        return static_cast<std::size_t>(items[k] % item_count);
+    };
     for (std::size_t k = 0; k < 10; ++k)
         row.buys[item(k)] = 1;
     const auto dear = item(static_cast<std::size_t>(rng.next15() % 10));
@@ -279,7 +285,9 @@ int session::requested_value(category c) const {
     return total;
 }
 
-bool deal_is_fair(int offered, int requested) { return offered != 0 && requested != 0 && offered >= requested; }
+bool deal_is_fair(int offered, int requested) {
+    return offered != 0 && requested != 0 && offered >= requested;
+}
 
 bool session::acceptable(category c) const {
     if (refusal_on_table())

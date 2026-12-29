@@ -1,5 +1,7 @@
 #include "games/common/survey/survey.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
@@ -70,18 +72,19 @@ void add_mining_serializer(save::component_serializers& serializers,
                 for (const auto& [name, count] : j.at("stock").items()) {
                     const auto at = std::find(names.begin(), names.end(), name);
                     if (at == names.end())
-                        throw std::runtime_error("the game has no kind of deposit '" + name + "'");
+                        throw std::runtime_error(
+                            core::tr("survey.game_has_no_kind_deposit", {name}));
                     if (!count.is_number_integer() || count.get<long long>() < 0 ||
                         count.get<long long>() > 2147483647)
-                        throw std::runtime_error("the stock of '" + name +
-                                                 "' is not a whole number from 0 to 2147483647");
+                        throw std::runtime_error(
+                            core::tr("survey.stock_not_whole_number_from", {name}));
                     by_name[static_cast<std::size_t>(at - names.begin())] = count.get<int>();
                     seen[static_cast<std::size_t>(at - names.begin())] = true;
                 }
                 for (std::size_t i = 0; i < names.size(); ++i)
                     if (!seen[i])
-                        throw std::runtime_error("the saved game has no stock of '" + names[i] +
-                                                 "'");
+                        throw std::runtime_error(
+                            core::tr("survey.saved_game_has_no_stock", {names[i]}));
                 h.stock = std::move(by_name);
                 return h;
             }
@@ -89,7 +92,7 @@ void add_mining_serializer(save::component_serializers& serializers,
             constexpr std::size_t most = 16; // (the most kinds of deposit a game may declare)
             // (A stock has a count for each kind the game has.)
             if (stock.size() > most || (kinds && stock.size() != kinds()))
-                throw std::runtime_error("mining stock has the wrong length");
+                throw std::runtime_error(core::tr("survey.mining_stock_has_wrong_length"));
             h.stock = stock;
             return h;
         });

@@ -1,6 +1,7 @@
 #include "games/wide/supply/place_encounter_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/supply/encounter_numbers_json.h"
 
@@ -22,9 +23,7 @@ constexpr int most_priority = 1000;
 bool read_places(sequence::json_reader& in, const json& doc, std::vector<std::string>& out) {
     const auto found = doc.find("at");
     if (found == doc.end())
-        return in.fail(
-            "", "the encounter does not say where it happens. Give 'at' a system's name, or a "
-                "list of names, for example \"at\": \"Margin\".");
+        return in.fail("", core::tr("place_encounter_json.encounter_does_not_say_where"));
     const auto one = [&](const json& value) {
         if (!value.is_string() || value.get_ref<const std::string&>().empty())
             return false;
@@ -35,9 +34,7 @@ bool read_places(sequence::json_reader& in, const json& doc, std::vector<std::st
                            : found->is_array() && !found->empty() && found->size() <= most_places &&
                                  std::ranges::all_of(*found, one))
         return true;
-    return in.fail("'at'",
-                   "this is not a list of places. Give one system's name, or a list of 1 to 64 "
-                   "names, for example [\"Margin\", \"Lectern\"].");
+    return in.fail("'at'", core::tr("place_encounter_json.not_list_places_give_one"));
 }
 
 bool read_repeat(sequence::json_reader& in, const json& doc, int& out) {
@@ -51,8 +48,7 @@ bool read_repeat(sequence::json_reader& in, const json& doc, int& out) {
     else if (sequence::whole_between(*found, 1, most_repeats))
         out = found->get<int>();
     else
-        return in.fail("'repeat'", "this does not say how often the encounter happens. Use "
-                                   "\"once\", \"always\", or a whole number of times such as 3.");
+        return in.fail("'repeat'", core::tr("place_encounter_json.does_not_say_how_often"));
     return true;
 }
 
@@ -67,9 +63,7 @@ bool read_stand(sequence::json_reader& in, const json& doc, const std::string& w
         !std::ranges::all_of(*found, [](const json& v) {
             return sequence::whole_between(v, -farthest_place, farthest_place);
         }))
-        return in.fail(where, "'place' must say where it is: three whole numbers of -1000000 to "
-                              "1000000, across, ahead and up from the middle of the space, for "
-                              "example \"place\": [0, 18000, 0].");
+        return in.fail(where, core::tr("place_encounter_json.place_must_say_where_three"));
     for (std::size_t i = 0; i < 3; ++i)
         at[i] = (*found)[i].get<int>();
     int turn = 0, tilt = 0;
@@ -86,16 +80,14 @@ bool read_ships(sequence::json_reader& in, const json& doc, std::vector<encounte
     if (found == doc.end())
         return true;
     if (!found->is_array() || found->size() > combat::most_placed_ships)
-        return in.fail("'ships'", "this must be a list of at most 16 ships, for example "
-                                  "[{\"species\": \"vellid\", \"kind\": \"kite\", "
-                                  "\"place\": [0, 6000, 0], \"heading\": 32768}].");
+        return in.fail("'ships'", core::tr("place_encounter_json.must_list_most_16_ships"));
     for (std::size_t i = 0; i < found->size(); ++i) {
         const auto& entry = (*found)[i];
-        const std::string where = "'ships', entry " + std::to_string(i + 1);
+        const std::string where =
+            core::tr("place_encounter_json.ships_entry", {std::to_string(i + 1)});
         if (!entry.is_object())
-            return in.fail(where, "a ship is written between { and }, for example "
-                                  "{\"species\": \"vellid\", \"kind\": \"kite\", "
-                                  "\"place\": [0, 6000, 0]}.");
+            return in.fail(where,
+                           core::tr("place_encounter_json.ship_written_between_species_vellid"));
         encounter_ship ship;
         if (!in.keys(entry, {"species", "kind", "place", "heading", "pitch"}, where) ||
             !in.words(entry, "species", ship.species, where, true, true) ||
@@ -107,14 +99,12 @@ bool read_ships(sequence::json_reader& in, const json& doc, std::vector<encounte
     return true;
 }
 
-bool read_player(sequence::json_reader& in, const json& doc,
-                 std::optional<encounter_start>& out) {
+bool read_player(sequence::json_reader& in, const json& doc, std::optional<encounter_start>& out) {
     const auto found = doc.find("player");
     if (found == doc.end())
         return true;
     if (!found->is_object())
-        return in.fail("'player'", "this says where your ship is, for example "
-                                   "{\"place\": [0, -20000, 0], \"heading\": 0}.");
+        return in.fail("'player'", core::tr("place_encounter_json.says_where_your_ship_place"));
     // (What else `player` may give is read with the changed numbers, which refuses other keys.)
     if (!found->contains("place") && !found->contains("heading") && !found->contains("pitch"))
         return true;
@@ -130,15 +120,15 @@ bool read_speaks(sequence::json_reader& in, const json& doc, place_encounter& ou
         return false;
     const auto there = out.species();
     if (there.size() > combat::most_placed_species)
-        return in.fail("'ships'", "at most 4 species may be in one encounter.");
+        return in.fail("'ships'", core::tr("place_encounter_json.most_4_species_may_one"));
     if (out.speaks.empty()) {
         if (!there.empty())
             out.speaks = there.front();
     } else if (std::ranges::find(there, out.speaks) == there.end())
-        return in.fail("'speaks'", "this names the species that answers a hail, so it must be "
-                                   "the species of one of the ships, for example \"" +
-                                       (there.empty() ? std::string("vellid") : there.front()) +
-                                       "\".");
+        return in.fail(
+            "'speaks'",
+            core::tr("place_encounter_json.names_species_answers_hail_must",
+                     {(there.empty() ? core::tr("place_encounter_json.vellid") : there.front())}));
     return true;
 }
 
@@ -147,8 +137,7 @@ bool read_keeps(sequence::json_reader& in, const json& doc, encounter_keeps& out
     if (found == doc.end())
         return true;
     if (!found->is_object())
-        return in.fail("'keeps'", "this must list what stays after the encounter, for example "
-                                  "{\"damage\": false, \"cargo\": true, \"losses\": false}.");
+        return in.fail("'keeps'", core::tr("place_encounter_json.must_list_what_stays_after"));
     return in.keys(*found, {"damage", "cargo", "losses"}, "'keeps'") &&
            in.flag(*found, "damage", out.damage, "'keeps'") &&
            in.flag(*found, "cargo", out.cargo, "'keeps'") &&
@@ -164,24 +153,19 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
         doc = json::parse(text.begin(), text.end());
     } catch (const json::exception&) {
         return core::fail(core::errc::invalid,
-                          path +
-                              ": the file could not be read as JSON. Check for a missing "
-                              "comma, quote or bracket" +
-                              core::json_fault_note(text));
+                          core::tr("place_encounter_json.file_could_not_read_json",
+                                   {path, core::json_fault_note(text)}));
     }
     sequence::json_reader in(path);
     place_encounter out;
     out.name = std::move(name);
     const auto bad = [&]() -> core::result<place_encounter> { return std::unexpected(in.error()); };
     if (!sequence::plain_name(out.name)) {
-        in.fail("", "the file's name is the encounter's name, so it may only hold letters, "
-                    "digits, '.', '-' and '_', for example last_copies.json.");
+        in.fail("", core::tr("place_encounter_json.files_name_encounters_name_may"));
         return bad();
     }
     if (!doc.is_object()) {
-        in.fail("", "the file must hold one encounter, written between { and }, for example "
-                    "{\"at\": \"Margin\", \"ships\": [{\"species\": \"vellid\", "
-                    "\"kind\": \"kite\", \"place\": [0, 6000, 0]}]}.");
+        in.fail("", core::tr("place_encounter_json.file_must_hold_one_encounter"));
         return bad();
     }
     // (A key that begins with `_` and holds text is a comment.)
@@ -203,14 +187,13 @@ core::result<place_encounter> read_place_encounter(std::string_view text, std::s
         !read_encounter_numbers(in, doc, out.numbers))
         return bad();
     if (begins != "waiting" && begins != "fight") {
-        in.fail("'begins'", "this does not say how the encounter starts. Use \"waiting\" (the "
-                            "ships wait to be hailed) or \"fight\" (they attack at once).");
+        in.fail("'begins'", core::tr("place_encounter_json.does_not_say_how_encounter"));
         return bad();
     }
     out.fight = begins == "fight";
     if (!out.improves.empty() && !sequence::plain_name(out.improves)) {
-        in.fail("'improves'", "this names the encounter the file is an improved version of, by "
-                              "its file's name without .json, for example \"last_copies\".");
+        in.fail("'improves'",
+                core::tr("place_encounter_json.names_encounter_file_improved_version"));
         return bad();
     }
     if (doc.contains("when")) {

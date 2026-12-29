@@ -1,5 +1,6 @@
 #include "dos16/formats/exe.h"
 
+#include "core/words.h"
 #include "dos16/formats/packed.h"
 
 #include <algorithm>
@@ -28,7 +29,7 @@ core::result<exe_image> unpack_lzexe(byte_view file) {
     const std::size_t header = std::size_t{peek_u16(file, 8)} * 16;
     const std::size_t stub = header + std::size_t{peek_u16(file, 0x16)} * 16;
     if (stub + 8 > file.size())
-        return fail(errc::bad_format, "exe: LZEXE header is truncated");
+        return fail(errc::bad_format, core::tr("exe.exe_lzexe_header_truncated"));
     img.ip = peek_u16(file, stub);
     img.cs = peek_u16(file, stub + 2);
     img.sp = peek_u16(file, stub + 4);
@@ -44,11 +45,11 @@ core::result<exe_image> unpack_lzexe(byte_view file) {
     std::uint32_t seg = 0, off = 0;
     for (;;) {
         if (q >= file.size())
-            return fail(errc::bad_format, "exe: LZEXE relocations are truncated");
+            return fail(errc::bad_format, core::tr("exe.exe_lzexe_relocations_truncated"));
         std::uint32_t step = file[q++];
         if (step == 0) {
             if (q + 2 > file.size())
-                return fail(errc::bad_format, "exe: LZEXE relocations are truncated");
+                return fail(errc::bad_format, core::tr("exe.exe_lzexe_relocations_truncated"));
             step = peek_u16(file, q);
             q += 2;
             if (step == 0) {
@@ -75,7 +76,7 @@ core::result<exe_image> unpack_lzexe(byte_view file) {
 
 core::result<exe_image> parse_exe(byte_view file) {
     if (file.size() < 0x20 || file[0] != 'M' || file[1] != 'Z') {
-        return fail(errc::bad_format, "exe: not a DOS program");
+        return fail(errc::bad_format, core::tr("exe.exe_not_dos_program"));
     }
     if (is_lzexe(file))
         return unpack_lzexe(file);
@@ -85,14 +86,14 @@ core::result<exe_image> parse_exe(byte_view file) {
     const std::size_t last = peek_u16(file, 2), pages = peek_u16(file, 4);
     const std::size_t end = pages * 512 - (last ? 512 - last : 0);
     if (end > file.size() || header > end)
-        return fail(errc::bad_format, "exe: bad header");
+        return fail(errc::bad_format, core::tr("exe.exe_bad_header"));
     img.header_bytes = header;
     img.module.assign(file.begin() + static_cast<std::ptrdiff_t>(header),
                       file.begin() + static_cast<std::ptrdiff_t>(end));
     const std::size_t table = peek_u16(file, 0x18);
     const std::size_t count = peek_u16(file, 6);
     if (table + 4 * count > file.size())
-        return fail(errc::bad_format, "exe: relocation table is truncated");
+        return fail(errc::bad_format, core::tr("exe.exe_relocation_table_truncated"));
     for (std::size_t i = 0; i < count; ++i) {
         img.relocations.emplace_back(peek_u16(file, table + 4 * i + 2),
                                      peek_u16(file, table + 4 * i));
@@ -108,10 +109,10 @@ core::result<exe_image> parse_exe(byte_view file) {
 core::result<std::vector<overlay_record>> read_overlay_table(const exe_image& exe) {
     const std::size_t base = std::size_t{exe.cs} * 16;
     if (base + 0xC2C > exe.module.size())
-        return fail(errc::not_found, "exe: no overlay manager");
+        return fail(errc::not_found, core::tr("exe.exe_no_overlay_manager"));
     const std::size_t count = peek_u16(exe.module, base + 0xC24);
     if (count > 1024 || base + 0xC2C + 16 * count > exe.module.size()) {
-        return fail(errc::bad_format, "exe: overlay table is implausible");
+        return fail(errc::bad_format, core::tr("exe.exe_overlay_table_implausible"));
     }
     std::vector<overlay_record> out;
     for (std::size_t i = 0; i < count; ++i) {
@@ -126,7 +127,7 @@ core::result<std::vector<overlay_record>> read_overlay_table(const exe_image& ex
 core::result<byte_view> overlay_code(byte_view ovl_file, const overlay_record& r) {
     const std::size_t at = r.code_offset();
     if (at > ovl_file.size())
-        return fail(errc::bad_format, "ovl: overlay record is outside the file");
+        return fail(errc::bad_format, core::tr("exe.ovl_overlay_record_outside_file"));
     // The last record's padding may run past the end of the file.
     return ovl_file.subspan(at, std::min<std::size_t>(r.paragraphs * 16u, ovl_file.size() - at));
 }
@@ -173,14 +174,14 @@ core::result<program_image> build_program_image(byte_view file) {
     const std::size_t module_end = exe->header_bytes + exe->module.size();
     if (appended) {
         if (exe->lzexe)
-            return fail(errc::unsupported, "exe: appended block in a packed program");
+            return fail(errc::unsupported, core::tr("exe.exe_appended_block_packed_program"));
         if (module_end > file.size())
-            return fail(errc::bad_format, "exe: appended block is missing");
+            return fail(errc::bad_format, core::tr("exe.exe_appended_block_missing"));
         const std::int64_t start = static_cast<std::int64_t>(module_end) +
                                    std::int64_t{appended->segment} * 16 -
                                    static_cast<std::int64_t>(appended->code_offset());
         if (start < 0)
-            return fail(errc::bad_format, "exe: appended block placement is invalid");
+            return fail(errc::bad_format, core::tr("exe.exe_appended_block_placement_invalid"));
         const std::size_t size = file.size() - module_end;
         if (prog.bytes.size() < static_cast<std::size_t>(start) + size) {
             prog.bytes.resize(static_cast<std::size_t>(start) + size);
@@ -194,7 +195,7 @@ core::result<program_image> build_program_image(byte_view file) {
     const std::string_view all(reinterpret_cast<const char*>(prog.bytes.data()), prog.bytes.size());
     const auto at = all.find(banner);
     if (at == std::string_view::npos || at < 8)
-        return fail(errc::not_found, "exe: no C runtime data segment");
+        return fail(errc::not_found, core::tr("exe.exe_no_c_runtime_data"));
     prog.dgroup = static_cast<std::uint16_t>((at - 8) / 16);
     return prog;
 }

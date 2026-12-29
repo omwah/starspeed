@@ -2,6 +2,7 @@
 // stepped as a fight.
 #include "games/wide/scene3d/scene3d_world.h"
 
+#include "core/words.h"
 #include "games/wide/screens/system_look.h"
 
 #include <algorithm>
@@ -81,24 +82,25 @@ const std::string& world::model_of(int slot) const {
 
 core::result<int> world::add(const body_record& b, const model_finder& find, std::int64_t now) {
     if (ids_.contains(b.id))
-        return core::fail(core::errc::invalid, "there is a body \"" + b.id + "\" already");
-    const auto model = find ? find(b.set, b.entry)
-                            : core::result<found_model>(core::fail(
-                                  core::errc::not_found, "the game has no models"));
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_world.there_body_already", {b.id}));
+    const auto model =
+        find ? find(b.set, b.entry)
+             : core::result<found_model>(
+                   core::fail(core::errc::not_found, core::tr("scene3d_world.game_has_no_models")));
     if (!model)
         return std::unexpected(model.error());
     const bool player_ship = b.owner == "player" && b.kind == body_kind::ship;
     int slot = -1;
     if (own_ >= ceilings::bodies)
         return core::fail(core::errc::invalid,
-                          "the scene has " + std::to_string(ceilings::bodies) +
-                              " bodies of its own already (a technical ceiling); the bodies of its "
-                              "star system are not counted");
+                          core::tr("scene3d_world.scene_has_bodies_own_already",
+                                   {std::to_string(ceilings::bodies)}));
     slot = player_ship && !slots_[0] ? 0 : free_slot();
     if (slot < 0)
         return core::fail(core::errc::invalid,
-                          "the scene has " + std::to_string(ceilings::bodies) +
-                              " bodies already (a technical ceiling)");
+                          core::tr("scene3d_world.scene_has_bodies_already_technical",
+                                   {std::to_string(ceilings::bodies)}));
     entry e;
     e.id = b.id;
     e.model = b.set + ":" + b.entry;
@@ -213,8 +215,7 @@ vec64 world::at(int slot) const {
 
 const mat& world::facing(int slot) const {
     static const mat none = combat::wide::identity();
-    return at_slot(slot) ? fight_->world_ref().bodies[static_cast<std::size_t>(slot)].facing
-                         : none;
+    return at_slot(slot) ? fight_->world_ref().bodies[static_cast<std::size_t>(slot)].facing : none;
 }
 
 std::array<angle, 3> world::angles_now(int slot) const {
@@ -344,8 +345,7 @@ void world::turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, e
     e->turn = t;
 }
 
-void world::spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second,
-                 std::int64_t now) {
+void world::spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now) {
     auto* e = at_slot(slot);
     if (!e || e->system)
         return;
@@ -357,8 +357,7 @@ void world::spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second,
     e->turn = t;
 }
 
-void world::face(int slot, int target, const vec64& toward, std::int64_t ticks,
-                 std::int64_t now) {
+void world::face(int slot, int target, const vec64& toward, std::int64_t ticks, std::int64_t now) {
     auto* e = at_slot(slot);
     if (!e || e->system)
         return;
@@ -411,12 +410,13 @@ core::result<int> world::add_blast(const vec64& at, std::int32_t radius, const v
                                    const std::array<angle, 3>& turn, std::uint16_t set_place,
                                    int life, std::int64_t now) {
     if (blasts_ >= ceilings::blasts)
-        return core::fail(core::errc::invalid, "the scene shows " +
-                                                   std::to_string(ceilings::blasts) +
-                                                   " blasts already (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_world.scene_shows_blasts_already_technical",
+                                   {std::to_string(ceilings::blasts)}));
     const int slot = free_slot();
     if (slot < 0)
-        return core::fail(core::errc::invalid, "the scene's world is full (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_world.scenes_world_full_technical_ceiling"));
     entry e;
     e.blast = true;
     e.made = now;
@@ -448,12 +448,13 @@ core::result<int> world::add_blast(const vec64& at, std::int32_t radius, const v
 core::result<int> world::add_shot(const found_model& model, bool ours, const vec64& at,
                                   std::int64_t now) {
     if (shots_ >= ceilings::shots)
-        return core::fail(core::errc::invalid, "the scene has " + std::to_string(ceilings::shots) +
-                                                   " shots in flight already (a technical "
-                                                   "ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_world.scene_has_shots_flight_already",
+                                   {std::to_string(ceilings::shots)}));
     const int slot = free_slot();
     if (slot < 0)
-        return core::fail(core::errc::invalid, "the scene's world is full (a technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("scene3d_world.scenes_world_full_technical_ceiling"));
     entry e;
     e.shot = true;
     e.kind = body_kind::shot;
@@ -569,8 +570,7 @@ void world::step(std::int64_t now) {
             const std::int64_t share = eased(t.how, share_of_time(t.begun, t.ticks, now));
             e.at = held_place(along(t.points, t.smooth, share));
             if (t.nose && now < t.begun + t.ticks) {
-                const std::int64_t next =
-                    eased(t.how, share_of_time(t.begun, t.ticks, now + 1));
+                const std::int64_t next = eased(t.how, share_of_time(t.begun, t.ticks, now + 1));
                 if (const auto way = facing_toward(e.at, along(t.points, t.smooth, next)))
                     e.angles = {(*way)[0], (*way)[1], 0};
             }

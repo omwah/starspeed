@@ -1,5 +1,6 @@
 #include "games/common/screens/chart_screen.h"
 
+#include "core/words.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
@@ -80,8 +81,8 @@ chart_layout make_original_layout() {
     auto& p = l.plain;
     p.title = {8, 6}, p.list = {8, 20}, p.help = {8, 188};
     p.list_bottom = 180, p.list_step = 0;
-    p.title_words = "STAR CHART";
-    p.help_words = "COMMA PERIOD CHOOSE   S TRAVEL   ESC BACK";
+    p.title_words = core::tr("chart_screen.star_chart");
+    p.help_words = core::tr("chart_screen.comma_period_choose_s_travel");
     p.chosen_mark = "> ", p.other_mark = "  ";
     // The keys turn the view by 2000 and zoom it by 50; a unit of the pointer's movement turns it
     // by 15, and steps through the bodies past 40.
@@ -456,8 +457,7 @@ screen_action starmap_screen::update(screen_context& ctx) {
     const bool go = a_list ? (in.pressed("ui.select") && !clicked_off_list) ||
                                  (!by_menu && in.pressed("chart.drive"))
                            : in.pressed("chart.drive") || clicked_go;
-    if (go &&
-        !systems_.empty() && open_)
+    if (go && !systems_.empty() && open_)
         if (auto action = drive(in.down("chart.alt") && emergency_))
             return std::move(*action);
     // The turning keys are asked for each time round the loop (and one tapped between two is kept).
@@ -651,14 +651,15 @@ void starmap_screen::draw_plain(screen_context& ctx) {
     st.fg = ctx.colors.highlight;
     r.draw_text({}, ctx.font, st, plain.title.x, plain.title.y, plain.title_words);
     int y = plain.list.y;
-    // (The default list, which a game gives no layout for, scrolls to keep the chosen system in view
-    // when it is longer than the page, and the heading says where in the list it is; a layout a game
-    // gives clips its list at `list_bottom` as it always did.)
+    // (The default list, which a game gives no layout for, scrolls to keep the chosen system in
+    // view when it is longer than the page, and the heading says where in the list it is; a layout
+    // a game gives clips its list at `list_bottom` as it always did.)
     const auto [step, rows, first] = plain_rows_for(ctx.line_height);
     if (layout_.menu_keys && order_.size() > rows) {
         const auto where = std::to_string(position_ + 1) + "/" + std::to_string(order_.size());
-        r.draw_text({}, ctx.font, st, plain.title.x + r.text_width(ctx.font, plain.title_words) +
-                                          2 * r.text_width(ctx.font, " "),
+        r.draw_text({}, ctx.font, st,
+                    plain.title.x + r.text_width(ctx.font, plain.title_words) +
+                        2 * r.text_width(ctx.font, " "),
                     plain.title.y, where);
     }
     for (std::size_t p = first; p < order_.size() && y < plain.list_bottom; ++p, y += step) {
@@ -698,13 +699,15 @@ void starmap_screen::draw_journey_lines(screen_context& ctx) {
     // What the journey needs is what the travel asks of the ship (the same sum the chart's map and
     // the drive use); a ship with less is told so in the warning colour.
     const int needed = cost_of_selected(), aboard = st.instruments.fuel;
-    const auto warning = plain.warning_colour ? static_cast<render::color_index>(*plain.warning_colour)
-                                              : ctx.colors.warning;
+    const auto warning = plain.warning_colour
+                             ? static_cast<render::color_index>(*plain.warning_colour)
+                             : ctx.colors.warning;
     if (fuel_cost_)
         tell(plain.fuel_required, journey_words_.fuel_required, needed,
              aboard < needed ? warning : ctx.colors.text);
     tell(plain.fuel_onboard, journey_words_.fuel_onboard, aboard, ctx.colors.text);
-    tell(plain.distance, journey_words_.distance, distance_between(there, st.ship), ctx.colors.text);
+    tell(plain.distance, journey_words_.distance, distance_between(there, st.ship),
+         ctx.colors.text);
 }
 
 chart::point starmap_screen::place_in_view(const flight::flight_math& math, int x, int y,

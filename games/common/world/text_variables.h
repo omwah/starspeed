@@ -3,6 +3,7 @@
 // name holds a number or a text, never both.
 
 #include "core/utf8.h"
+#include "core/words.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -28,11 +29,11 @@ constexpr std::size_t all_bytes = 1u << 20; ///< bytes of all their texts togeth
 /// bytes (an empty text is a text).
 inline std::string text_fault(std::string_view text) {
     if (!core::letters_within(text, text_ceilings::letters))
-        return "a variable's text is at most " + std::to_string(text_ceilings::letters) +
-               " letters and " + std::to_string(text_ceilings::bytes) +
-               " bytes (a technical ceiling)";
+        return core::tr(
+            "text_variables.variables_text_most_letters_bytes",
+            {std::to_string(text_ceilings::letters), std::to_string(text_ceilings::bytes)});
     if (!core::utf8_text(text))
-        return "a variable's text must be UTF-8";
+        return core::tr("text_variables.variables_text_must_utf_8");
     return {};
 }
 
@@ -75,12 +76,11 @@ inline std::string texts_fault(const std::map<std::string, std::int64_t>& number
         if (held != name && !numbers.contains(held))
             ++count, bytes += text_bytes(held, value);
     if (count + 1 > text_ceilings::count)
-        return "the game holds " + std::to_string(text_ceilings::count) +
-               " variables of text at the most (a technical ceiling)";
+        return core::tr("text_variables.game_holds_variables_text_most",
+                        {std::to_string(text_ceilings::count)});
     if (bytes > text_ceilings::all_bytes)
-        return "the game's variables of text come to " +
-               std::to_string(text_ceilings::all_bytes >> 20) +
-               " MiB at the most, their names and texts all together (a technical ceiling)";
+        return core::tr("text_variables.games_variables_text_come_mib",
+                        {std::to_string(text_ceilings::all_bytes >> 20)});
     return {};
 }
 
@@ -89,8 +89,7 @@ inline std::string texts_fault(const std::map<std::string, std::int64_t>& number
 inline std::string set_text(std::map<std::string, std::int64_t>& numbers, text_map& texts,
                             const std::string& name, std::string text) {
     if (program_number(name))
-        return "'" + name.substr(0, 64) +
-               "' is a variable the program keeps as a whole number: it cannot hold text";
+        return core::tr("text_variables.variable_program_keeps_whole_number", {name.substr(0, 64)});
     if (auto why = text_fault(text); !why.empty())
         return why;
     if (auto why = texts_fault(numbers, texts, name, text); !why.empty())

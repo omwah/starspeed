@@ -1,6 +1,7 @@
 // The parts of photo mode (see the header).
 #include "games/wide/screens/photo.h"
 
+#include "core/words.h"
 #include "core/work_pool.h"
 #include "render/two_plane_renderer.h"
 
@@ -56,7 +57,8 @@ content::image resampled(const content::image& of, const render::rect& part, int
     // Where each pixel of the new picture falls in the old, in 256ths of a pixel, at its middle.
     const auto along = [per_unit](int at, int from, int length, int made, int most) {
         const std::int64_t place = std::int64_t{from} * per_unit * 256 +
-                                   (std::int64_t{at} * 2 + 1) * length * per_unit * 128 / made - 128;
+                                   (std::int64_t{at} * 2 + 1) * length * per_unit * 128 / made -
+                                   128;
         return std::clamp<std::int64_t>(place, 0, std::int64_t{most - 1} * 256);
     };
     // (Bands of rows, shared over the threads: each writes its own rows.)
@@ -72,11 +74,14 @@ content::image resampled(const content::image& of, const render::rect& part, int
             const auto at = [&](int ax, int ay, int c) {
                 return static_cast<int>(
                     of.pixels[(static_cast<std::size_t>(ay) * static_cast<std::size_t>(of.width) +
-                               static_cast<std::size_t>(ax)) * 4 + static_cast<std::size_t>(c)]);
+                               static_cast<std::size_t>(ax)) *
+                                  4 +
+                              static_cast<std::size_t>(c)]);
             };
-            auto* const to = &out.pixels[(static_cast<std::size_t>(y) *
-                                              static_cast<std::size_t>(width) +
-                                          static_cast<std::size_t>(x)) * 4];
+            auto* const to =
+                &out.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
+                             static_cast<std::size_t>(x)) *
+                            4];
             for (int c = 0; c < 4; ++c) {
                 const int top = at(x0, y0, c) * (256 - fx) + at(x1, y0, c) * fx;
                 const int bottom = at(x0, y1, c) * (256 - fx) + at(x1, y1, c) * fx;
@@ -91,14 +96,14 @@ content::image resampled(const content::image& of, const render::rect& part, int
     return out;
 }
 
-void keep_photo(const cinematic_choice& chosen, const content::image& picture,
-                view_banner& banner, const cinematic_banner& look) {
+void keep_photo(const cinematic_choice& chosen, const content::image& picture, view_banner& banner,
+                const cinematic_banner& look) {
     if (!chosen.keep_picture)
         return;
     const auto kept = chosen.keep_picture(picture);
     if (!kept)
-        std::fprintf(stderr, "photo mode: %s\n", kept.error().message.c_str());
-    show_name(banner, look, &chosen, kept ? picture_saved_words : picture_failed_words);
+        std::fputs(core::tr("photo.photo_mode", {kept.error().message}).c_str(), stderr);
+    show_name(banner, look, &chosen, core::tr(kept ? picture_saved_words : picture_failed_words));
 }
 
 } // namespace starspeed::games::screens

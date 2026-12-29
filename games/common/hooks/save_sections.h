@@ -2,6 +2,8 @@
 // A part of the saved game that a module keeps. A C++ module registers a named section with the
 // `save_sections` service; the campaign writes each section under its name in the saved game (with
 // the section's version) and gives it back what it wrote when the game is loaded. Not settled yet.
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <memory>
@@ -71,19 +73,19 @@ class save_section_list final : public save_sections {
 public:
     [[nodiscard]] std::string add(std::shared_ptr<save_section> section) override {
         if (!section)
-            return "there is no section";
+            return core::tr("save_sections.there_no_section");
         const auto name = std::string(section->name());
         if (name.empty() || name.size() > save_section::longest_name ||
             !std::ranges::all_of(name, [](char c) {
                 return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
             }))
-            return "the section's name '" + name + "' is not 1 to 48 of a-z, 0-9, _ and .";
+            return core::tr("save_sections.sections_name_not_1_48", {name});
         if (section->version() < 1 || section->version() > save_section::highest_version)
-            return "the section '" + name + "' has a version outside 1 to 1000";
+            return core::tr("save_sections.section_has_version_outside_1", {name});
         if (std::ranges::any_of(sections_, [&](const auto& s) { return s.name == name; }))
-            return "the section '" + name + "' is registered already";
+            return core::tr("save_sections.section_registered_already", {name});
         if (sections_.size() >= most)
-            return "there are already " + std::to_string(most) + " sections";
+            return core::tr("save_sections.there_already_sections", {std::to_string(most)});
         const auto version = section->version();
         const auto missing = section->when_missing();
         sections_.push_back({name, version, missing, std::move(section)});

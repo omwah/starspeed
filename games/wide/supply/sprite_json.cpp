@@ -1,6 +1,7 @@
 #include "games/wide/supply/sprite_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/supply/picture_words.h"
 
 #include <algorithm>
@@ -52,7 +53,7 @@ bool name_like(const json& v) {
     return v.is_string() && plain(v.get<std::string>(), limits::name);
 }
 
-const std::string name_words = "a name of letters, digits, '.', '-' and '_' (at most 32)";
+constexpr const char* name_words = "sprite_json.name_words";
 
 /// The keys of `in` not among `keys`: the first, or empty.
 std::string stray_key(const json& in, std::initializer_list<const char*> keys) {
@@ -105,7 +106,7 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
                                                           const std::string& picture, int only) {
     if (!frames.is_array() || frames.empty() ||
         frames.size() > static_cast<std::size_t>(limits::frames))
-        return std::unexpected(bad(where, "'frames' must be a list of 1 to 4096 frames"));
+        return std::unexpected(bad(where, core::tr("sprite_json.frames_must_list_1_4096")));
     std::vector<anim::sprite_frame> out;
     out.reserve(frames.size());
     long long pixels = 0; // (all the frames' cuts, told)
@@ -113,22 +114,19 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
         const std::string here = "'frames' " + std::to_string(i);
         const auto& f = frames[i];
         if (!f.is_object())
-            return std::unexpected(bad(where, here + " must be an object: {\"cut\": [x, y, width, "
-                                                     "height], \"origin\": [x, y], \"ticks\": n}"));
+            return std::unexpected(bad(where, core::tr("sprite_json.must_object_cut_x_y", {here})));
         if (const auto key = stray_key(f, {"cut", "origin", "ticks"}); !key.empty())
             return std::unexpected(
-                bad(where, here + ": '" + key + "' is not a key of a frame (cut, origin, ticks)"));
+                bad(where, core::tr("sprite_json.not_key_frame_cut_origin", {here, key})));
         if (!f.contains("cut") || !numbers(f.at("cut"), 4, 0, limits::side) || f.at("cut")[2] < 1 ||
             f.at("cut")[3] < 1)
-            return std::unexpected(
-                bad(where, here + " 'cut' must be [x, y, width, height]: whole numbers from 0 to "
-                                  "4096, the size above 0"));
+            return std::unexpected(bad(where, core::tr("sprite_json.cut_must_x_y_width", {here})));
         if (!f.contains("ticks"))
-            return std::unexpected(bad(where, here + " has no 'ticks': say how many ticks of the "
-                                                     "game's clock (70 a second) it is shown for"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.has_no_ticks_say_how", {here})));
         if (!whole(f.at("ticks"), 1, limits::ticks))
             return std::unexpected(
-                bad(where, here + " 'ticks' must be a whole number from 1 to 7000"));
+                bad(where, core::tr("sprite_json.ticks_must_whole_number_from", {here})));
         anim::sprite_frame frame;
         frame.x = f.at("cut")[0], frame.y = f.at("cut")[1];
         frame.w = f.at("cut")[2], frame.h = f.at("cut")[3];
@@ -136,7 +134,7 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
         if (f.contains("origin")) {
             if (!numbers(f.at("origin"), 2, -limits::place, limits::place))
                 return std::unexpected(
-                    bad(where, here + " 'origin' must be two whole numbers from -4096 to 4096"));
+                    bad(where, core::tr("sprite_json.origin_must_two_whole_numbers", {here})));
             frame.origin_x = f.at("origin")[0], frame.origin_y = f.at("origin")[1];
         }
         if (only >= 0 && static_cast<int>(i) != only) {
@@ -144,14 +142,13 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
             continue;
         }
         if (frame.x + frame.w > sheet.width || frame.y + frame.h > sheet.height)
-            return std::unexpected(bad(where, here + " is not wholly inside the sheet " + picture +
-                                                  " (" + std::to_string(sheet.width) + " by " +
-                                                  std::to_string(sheet.height) + ")"));
+            return std::unexpected(bad(where, core::tr("sprite_json.not_wholly_inside_sheet",
+                                                       {here, picture, std::to_string(sheet.width),
+                                                        std::to_string(sheet.height)})));
         pixels += static_cast<long long>(frame.w) * frame.h;
         if (pixels > limits::pixels)
-            return std::unexpected(bad(
-                where, here + ": the frames' cuts come to more than 67108864 pixels (64 MPx) all "
-                              "told, from 'frames' 0 to this one: cut smaller frames, or fewer"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.frames_cuts_come_more_than", {here})));
         out.push_back(std::move(frame));
     }
     return out;
@@ -162,9 +159,7 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
                                                       const std::string& where) {
     const auto& tags = in.at("tags");
     if (!tags.is_object() || tags.empty())
-        return std::unexpected(
-            bad(where, "'tags' must be an object of at least one tag: {\"idle\": {\"from\": 0, "
-                       "\"to\": 3}}"));
+        return std::unexpected(bad(where, core::tr("sprite_json.tags_must_object_least_one")));
     const std::string last = std::to_string(frame_count - 1);
     std::vector<anim::sprite_tag> out;
     std::set<std::string> names;
@@ -173,85 +168,83 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
     for (const auto& [name, t] : tags.items()) {
         const std::string here = "'tags' " + name;
         if (!plain(name, limits::name))
-            return std::unexpected(bad(where, here + ": a tag's name must be " + name_words));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.tags_name_must", {here, core::tr(name_words)})));
         if (!t.is_object())
             return std::unexpected(
-                bad(where, here + " must be an object: {\"from\": 0, \"to\": 3}"));
+                bad(where, core::tr("sprite_json.must_object_from_0_3", {here})));
         if (const auto key =
                 stray_key(t, {"from", "to", "direction", "repeat", "next", "mirror_as"});
             !key.empty())
-            return std::unexpected(bad(where, here + ": '" + key +
-                                                  "' is not a key of a tag (from, to, direction, "
-                                                  "repeat, next, mirror_as)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.not_key_tag_from_direction", {here, key})));
         for (const char* key : {"from", "to"})
             if (!t.contains(key) || !whole(t.at(key), 0, frame_count - 1))
-                return std::unexpected(bad(
-                    where, here + " '" + key + "' must be a frame of the sprite, 0 to " + last));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.must_frame_sprite_0", {here, key, last})));
         anim::sprite_tag tag;
         tag.name = name;
         tag.from = t.at("from"), tag.to = t.at("to");
         if (tag.from > tag.to)
-            return std::unexpected(bad(where, here + " 'from' must not be after 'to' (a tag "
-                                                     "played backward says \"direction\": "
-                                                     "\"reverse\")"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.from_must_not_after_tag", {here})));
         if (t.contains("direction")) {
             const auto d = direction_of(t.at("direction"));
             if (!d)
                 return std::unexpected(
-                    bad(where, here + " 'direction' must be \"forward\", \"reverse\", "
-                                      "\"pingpong\" or \"pingpong_reverse\""));
+                    bad(where,
+                        core::tr("sprite_json.direction_must_forward_reverse_pingpong", {here})));
             tag.direction = *d;
         }
         if (t.contains("repeat")) {
             if (!whole(t.at("repeat"), 0, limits::repeat))
-                return std::unexpected(bad(
-                    where, here + " 'repeat' must be a whole number from 0 (for ever) to 65535"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.repeat_must_whole_number_from", {here})));
             tag.repeat = t.at("repeat");
         }
         if (t.contains("next")) {
             if (!name_like(t.at("next")))
-                return std::unexpected(bad(where, here + " 'next' must be " + name_words));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.next_must", {here, core::tr(name_words)})));
             tag.next = t.at("next"); // (checked once every tag, mirrors with them, is known)
         }
         out.push_back(tag);
         if (t.contains("mirror_as")) {
             if (!name_like(t.at("mirror_as")))
-                return std::unexpected(bad(where, here + " 'mirror_as' must be " + name_words));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.mirror_must", {here, core::tr(name_words)})));
             auto mirror = tag;
             mirror.name = t.at("mirror_as");
             mirror.mirrored = true;
             if (!names.insert(mirror.name).second)
-                return std::unexpected(bad(where, here + " 'mirror_as' names '" + mirror.name +
-                                                      "', which is a tag already"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.mirror_names_which_tag_already",
+                                        {here, mirror.name})));
             out.push_back(std::move(mirror));
         }
     }
     if (out.size() > static_cast<std::size_t>(limits::tags))
-        return std::unexpected(
-            bad(where, "'tags' are more than 256 (the tags 'mirror_as' makes counted)"));
+        return std::unexpected(bad(where, core::tr("sprite_json.tags_more_than_256_tags")));
     // (A tag's `next` may name a tag of 'tags' or one a 'mirror_as' makes.)
     for (const auto& tag : out)
         if (!tag.mirrored && !tag.next.empty() && !names.contains(tag.next))
-            return std::unexpected(bad(where, "'tags' " + tag.name +
-                                                  " 'next' must name a tag of 'tags' or one a "
-                                                  "'mirror_as' makes"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.tags_next_must_name_tag", {tag.name})));
     std::ranges::sort(out, {}, &anim::sprite_tag::name);
 
     if (in.contains("events")) {
         const auto& events = in.at("events");
         if (!events.is_object())
             return std::unexpected(
-                bad(where, "'events' must be an object of tags, each of frames and the names fired "
-                           "as they come up: {\"talk\": {\"5\": \"blink\"}}"));
+                bad(where, core::tr("sprite_json.events_must_object_tags_each")));
         for (const auto& [name, frames] : events.items()) {
             const std::string here = "'events' " + name;
             if (!tags.contains(name))
-                return std::unexpected(bad(where, here + ": there is no tag '" + name +
-                                                      "' in 'tags' (a tag 'mirror_as' makes "
-                                                      "takes its tag's events)"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.there_no_tag_tags_tag", {here, name})));
             if (!frames.is_object() || frames.size() > static_cast<std::size_t>(limits::events))
-                return std::unexpected(bad(where, here + " must be an object of at most 256 "
-                                                         "frames and names: {\"5\": \"blink\"}"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.must_object_most_256_frames", {here})));
             const auto& t = tags.at(name);
             const int from = t.at("from"), to = t.at("to");
             std::vector<anim::sprite_event> fired;
@@ -262,12 +255,13 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
                     }))
                     at = std::stoi(frame);
                 if (at < from || at > to)
-                    return std::unexpected(
-                        bad(where, here + " '" + frame + "' is not a frame of the tag (" +
-                                       std::to_string(from) + " to " + std::to_string(to) + ")"));
-                if (!name_like(event))
                     return std::unexpected(bad(
-                        where, here + " '" + frame + "': an event's name must be " + name_words));
+                        where, core::tr("sprite_json.not_frame_tag",
+                                        {here, frame, std::to_string(from), std::to_string(to)})));
+                if (!name_like(event))
+                    return std::unexpected(
+                        bad(where, core::tr("sprite_json.events_name_must",
+                                            {here, frame, core::tr(name_words)})));
                 fired.push_back({at, event.get<std::string>()});
             }
             std::ranges::sort(fired, {}, &anim::sprite_event::frame);
@@ -284,51 +278,52 @@ core::result<std::vector<anim::sprite_tag>> read_tags(const json& in, int frame_
 core::result<std::vector<anim::sprite_point>> read_points(const json& points, int frame_count,
                                                           const std::string& where) {
     if (!points.is_object() || points.size() > static_cast<std::size_t>(limits::points))
-        return std::unexpected(bad(where, "'points' must be an object of at most 32 points: "
-                                          "{\"mouth\": {\"at\": [30, 40]}}"));
+        return std::unexpected(bad(where, core::tr("sprite_json.points_must_object_most_32")));
     std::vector<anim::sprite_point> out;
     for (const auto& [name, given] : points.items()) {
         const std::string here = "'points' " + name;
         if (!plain(name, limits::name))
-            return std::unexpected(bad(where, here + ": a point's name must be " + name_words));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.points_name_must", {here, core::tr(name_words)})));
         const json runs = given.is_array() ? given : json::array({given});
         if (runs.empty())
-            return std::unexpected(bad(where, here + " must say where the point is"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.must_say_where_point", {here})));
         anim::sprite_point point;
         point.name = name;
         for (std::size_t i = 0; i < runs.size(); ++i) {
             const std::string at = given.is_array() ? here + " " + std::to_string(i) : here;
             const auto& r = runs[i];
             if (!r.is_object())
-                return std::unexpected(bad(
-                    where, at + " must be an object: {\"at\": [x, y], \"from\": 0, \"to\": 3}"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.must_object_x_y_from", {at})));
             if (const auto key = stray_key(r, {"at", "from", "to"}); !key.empty())
                 return std::unexpected(
-                    bad(where, at + ": '" + key + "' is not a key of a point (at, from, to)"));
+                    bad(where, core::tr("sprite_json.not_key_point_from", {at, key})));
             if (!r.contains("at") || !numbers(r.at("at"), 2, -limits::place, limits::place))
-                return std::unexpected(bad(where, at + " 'at' must be two whole numbers from "
-                                                       "-4096 to 4096 (from the frame's top "
-                                                       "left corner)"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.must_two_whole_numbers_from", {at})));
             anim::sprite_point_run run{0, frame_count - 1, r.at("at")[0], r.at("at")[1]};
             for (const char* key : {"from", "to"})
                 if (r.contains(key) && !whole(r.at(key), 0, frame_count - 1))
-                    return std::unexpected(bad(where, at + " '" + key +
-                                                          "' must be a frame of the sprite, 0 to " +
-                                                          std::to_string(frame_count - 1)));
+                    return std::unexpected(
+                        bad(where, core::tr("sprite_json.must_frame_sprite_0",
+                                            {at, key, std::to_string(frame_count - 1)})));
             if (r.contains("from"))
                 run.from = r.at("from");
             if (r.contains("to"))
                 run.to = r.at("to");
             if (run.from > run.to)
-                return std::unexpected(bad(where, at + " 'from' must not be after 'to'"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.from_must_not_after", {at})));
             point.runs.push_back(run);
         }
         std::ranges::sort(point.runs, {}, &anim::sprite_point_run::from);
         for (std::size_t i = 1; i < point.runs.size(); ++i)
             if (point.runs[i].from <= point.runs[i - 1].to)
-                return std::unexpected(bad(where, here + ": frame " +
-                                                      std::to_string(point.runs[i].from) +
-                                                      " is given twice"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.frame_given_twice",
+                                        {here, std::to_string(point.runs[i].from)})));
         out.push_back(std::move(point));
     }
     return out;
@@ -340,60 +335,58 @@ core::result<std::vector<anim::sprite_layer>> read_layers(const json& layers,
                                                           const std::string& where,
                                                           const sprite_loader& load) {
     if (!layers.is_object() || layers.size() > static_cast<std::size_t>(limits::layers))
-        return std::unexpected(bad(where, "'layers' must be an object of at most 8 layers: "
-                                          "{\"mouth\": {\"sprite\": \"<name>\", \"at_point\": "
-                                          "\"mouth\"}}"));
+        return std::unexpected(bad(where, core::tr("sprite_json.layers_must_object_most_8")));
     std::vector<anim::sprite_layer> out;
     for (const auto& [name, l] : layers.items()) {
         const std::string here = "'layers' " + name;
         if (!plain(name, limits::name))
-            return std::unexpected(bad(where, here + ": a layer's name must be " + name_words));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.layers_name_must", {here, core::tr(name_words)})));
         if (!l.is_object())
-            return std::unexpected(bad(where, here + " must be an object"));
+            return std::unexpected(bad(where, core::tr("sprite_json.must_object", {here})));
         if (const auto key = stray_key(l, {"sprite", "at_point", "tags"}); !key.empty())
-            return std::unexpected(bad(
-                where, here + ": '" + key + "' is not a key of a layer (sprite, at_point, tags)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.not_key_layer_sprite_point", {here, key})));
         if (!l.contains("sprite") || !l.at("sprite").is_string() ||
             !plain(l.at("sprite").get<std::string>(), 64))
-            return std::unexpected(bad(where, here + " 'sprite' must name a sprite of sprites/ "
-                                                     "(its file's name without .json)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.sprite_must_name_sprite_sprites", {here})));
         if (!l.contains("at_point") || !l.at("at_point").is_string() ||
             !std::ranges::any_of(sprite.points, [&](const anim::sprite_point& p) {
                 return p.name == l.at("at_point").get<std::string>();
             }))
-            return std::unexpected(bad(where, here + " 'at_point' must name a point of 'points'"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.point_must_name_point_points", {here})));
         anim::sprite_layer layer;
         layer.name = name;
         layer.sprite = l.at("sprite");
         layer.at_point = l.at("at_point");
         if (!load)
             return std::unexpected(
-                bad(where, here + ": a layer's sprite may not have layers of its own"));
+                bad(where, core::tr("sprite_json.layers_sprite_may_not_have", {here})));
         auto sheet = load(layer.sprite);
         if (!sheet)
-            return std::unexpected(bad(where, here + " 'sprite': " + sheet.error().message));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.sprite", {here, sheet.error().message})));
         if (!*sheet)
-            return std::unexpected(bad(where, here + " 'sprite' cannot be read"));
+            return std::unexpected(bad(where, core::tr("sprite_json.sprite_cannot_read", {here})));
         if (!(*sheet)->layers.empty())
-            return std::unexpected(bad(where, here + " 'sprite' names " + layer.sprite +
-                                                  ", which has layers of its own: a layer's "
-                                                  "sprite may not"));
+            return std::unexpected(bad(where, core::tr("sprite_json.sprite_names_which_has_layers",
+                                                       {here, layer.sprite})));
         layer.sheet = *sheet;
         if (l.contains("tags")) {
             const auto& tags = l.at("tags");
             if (!tags.is_object())
-                return std::unexpected(bad(where, here + " 'tags' must be an object of this "
-                                                         "sprite's tags and the layer's tag each "
-                                                         "plays: {\"talk\": \"move\"}"));
+                return std::unexpected(
+                    bad(where, core::tr("sprite_json.tags_must_object_sprites_tags", {here})));
             for (const auto& [own, theirs] : tags.items()) {
                 if (sprite.tag_index(own) < 0)
-                    return std::unexpected(bad(where, here + " 'tags' " + own +
-                                                          ": there is no tag '" + own +
-                                                          "' in this sprite"));
+                    return std::unexpected(
+                        bad(where, core::tr("sprite_json.tags_there_no_tag_sprite", {here, own})));
                 if (!theirs.is_string() || layer.sheet->tag_index(theirs.get<std::string>()) < 0)
-                    return std::unexpected(bad(where, here + " 'tags' " + own +
-                                                          " must name a tag of the sprite " +
-                                                          layer.sprite));
+                    return std::unexpected(
+                        bad(where, core::tr("sprite_json.tags_must_name_tag_sprite",
+                                            {here, own, layer.sprite})));
                 layer.tags[own] = theirs.get<std::string>();
             }
         }
@@ -426,24 +419,22 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
                                                 const sprite_loader& layers) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
+        return std::unexpected(
+            bad(where, core::tr("sprite_json.not_json", {core::json_fault_note(text)})));
     if (!in.is_object())
-        return std::unexpected(bad(where, "must be an object"));
+        return std::unexpected(bad(where, core::tr("sprite_json.must_object_2")));
     if (const auto key = stray_key(in, {"format", "sheet", "dye_mask", "frames", "tags", "events",
                                         "points", "layers", "hit"});
         !key.empty())
-        return std::unexpected(bad(where, "'" + key +
-                                              "' is not a key of a sprite (format, sheet, "
-                                              "dye_mask, frames, tags, events, points, layers, "
-                                              "hit)"));
+        return std::unexpected(
+            bad(where, core::tr("sprite_json.not_key_sprite_format_sheet", {key})));
     for (const char* key : {"format", "sheet", "frames", "tags"})
         if (!in.contains(key))
-            return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
+            return std::unexpected(bad(where, core::tr("sprite_json.needed", {key})));
     if (in.at("format") != 1)
-        return std::unexpected(bad(where, "'format' must be 1"));
+        return std::unexpected(bad(where, core::tr("sprite_json.format_must_1")));
     if (!in.at("sheet").is_string() || !plain(in.at("sheet").get<std::string>(), 64))
-        return std::unexpected(bad(where, "'sheet' must be the plain name of a picture beside the "
-                                          "sprite (in sprites/), for example \"ila.png\""));
+        return std::unexpected(bad(where, core::tr("sprite_json.sheet_must_plain_name_picture")));
     anim::sprite_sheet out;
     if (in.contains("hit")) {
         if (in.at("hit") == "box")
@@ -451,7 +442,7 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
         else if (in.at("hit") == "pixels")
             out.hit = anim::sprite_hit::pixels;
         else
-            return std::unexpected(bad(where, "'hit' must be \"box\" or \"pixels\""));
+            return std::unexpected(bad(where, core::tr("sprite_json.hit_must_box_pixels")));
     }
     const auto picture = in.at("sheet").get<std::string>();
     const auto [only, rows] = tag.empty() ? std::pair{-1, 0} : frame_of(in, tag);
@@ -464,20 +455,19 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
             opened = std::unexpected(made.error());
     }
     if (!opened)
-        return std::unexpected(bad(where, "'sheet': " + opened.error().message));
+        return std::unexpected(bad(where, core::tr("sprite_json.sheet", {opened.error().message})));
     auto* const sheet = &opened->about;
     const auto unpack = opened->unpack;
     // (A palette picture, whose entries they are even where it brings no colours of its own, or one
     // in full colour.)
     const bool full = sheet->format == content::pixel_format::rgba8;
     if ((!unpack && !sheet->valid()) || (!full && sheet->format != content::pixel_format::indexed8))
-        return std::unexpected(bad(where, "'sheet' must be a palette picture (" +
-                                              std::string(make_palette_words) +
-                                              ") or one in full colour (a PNG of red, green, blue "
-                                              "and alpha), and '" +
-                                              picture + "' is " + not_palette_words(*sheet)));
+        return std::unexpected(bad(
+            where, core::tr("sprite_json.sheet_must_palette_picture_one",
+                            {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
     if (sheet->width > limits::side || sheet->height > limits::side)
-        return std::unexpected(bad(where, "'sheet' " + picture + " is larger than 4096 by 4096"));
+        return std::unexpected(
+            bad(where, core::tr("sprite_json.sheet_larger_than_4096_4096", {picture})));
     out.palette = sheet->pal;
     out.pal_first = sheet->pal_first, out.pal_last = sheet->pal_last;
 
@@ -486,32 +476,28 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
     if (in.contains("dye_mask")) {
         const auto& named = in.at("dye_mask");
         if (!named.is_string() || !plain(named.get<std::string>(), 64))
-            return std::unexpected(bad(where, "'dye_mask' must be the plain name of a palette "
-                                              "picture beside the sprite (in sprites/), for "
-                                              "example \"ila_dyes.png\""));
+            return std::unexpected(bad(where, core::tr("sprite_json.dye_mask_must_plain_name")));
         if (!full)
-            return std::unexpected(bad(where, "'dye_mask' goes with a sheet in full colour, and '" +
-                                                  picture +
-                                                  "' is a palette picture, which is dyed by its "
-                                                  "own entries: leave 'dye_mask' out"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.dye_mask_goes_sheet_full", {picture})));
         const auto name = named.get<std::string>();
         auto found = open(name, rows);
         if (!found)
-            return std::unexpected(bad(where, "'dye_mask': " + found.error().message));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.dye_mask", {found.error().message})));
         auto* const read = &found->about;
         unpack_mask = found->unpack;
         if (read->format != content::pixel_format::indexed8 || (!unpack_mask && !read->valid()) ||
             !read->pal)
-            return std::unexpected(bad(where, "'dye_mask' must be a palette picture (" +
-                                                  std::string(make_palette_words) + "), and '" +
-                                                  name + "' is " + not_palette_words(*read)));
+            return std::unexpected(bad(
+                where, core::tr("sprite_json.dye_mask_must_palette_picture",
+                                {core::tr(make_palette_words), name, not_palette_words(*read)})));
         if (read->width != sheet->width || read->height != sheet->height)
             return std::unexpected(bad(
-                where, "'dye_mask' must be of the sheet's size, as each of its pixels tells of "
-                       "the sheet's pixel in the same place: '" +
-                           name + "' is " + std::to_string(read->width) + " by " +
-                           std::to_string(read->height) + ", and '" + picture + "' is " +
-                           std::to_string(sheet->width) + " by " + std::to_string(sheet->height)));
+                where,
+                core::tr("sprite_json.dye_mask_must_sheets_size",
+                         {name, std::to_string(read->width), std::to_string(read->height), picture,
+                          std::to_string(sheet->width), std::to_string(sheet->height)})));
         mask = std::move(*read);
         out.palette = mask->pal;
         out.pal_first = mask->pal_first, out.pal_last = mask->pal_last;
@@ -531,11 +517,11 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
                 if (pixels && dyes)
                     cut_frames(made, *pixels, unpack_mask ? &*dyes : nullptr, only);
                 else
-                    std::fprintf(stderr,
-                                 "warning: %s: the picture of its sheet %s cannot be used: %s. "
-                                 "The sprite is not drawn.\n",
-                                 where.c_str(), picture.c_str(),
-                                 (pixels ? dyes.error() : pixels.error()).message.c_str());
+                    std::fputs(core::tr("sprite_json.warning_picture_sheet_cannot_used",
+                                        {where, picture,
+                                         (pixels ? dyes.error() : pixels.error()).message.c_str()})
+                                   .c_str(),
+                               stderr);
                 return made;
             });
     } else {
@@ -602,13 +588,14 @@ core::result<anim::sprite_speaker>
 read_sprite_speaker(std::string_view text, const std::string& where, const sprite_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
+        return std::unexpected(
+            bad(where, core::tr("sprite_json.not_json", {core::json_fault_note(text)})));
     if (!in.is_object())
-        return std::unexpected(bad(where, "must be an object"));
+        return std::unexpected(bad(where, core::tr("sprite_json.must_object_2")));
     anim::sprite_speaker out;
     for (const auto& [key, value] : in.items()) {
         const auto must = [&](const std::string& what) {
-            return std::unexpected(bad(where, "'" + key + "' must be " + what));
+            return std::unexpected(bad(where, core::tr("sprite_json.must", {key, what})));
         };
         if (key == "kind") {
             if (value != "sprite")
@@ -618,62 +605,60 @@ read_sprite_speaker(std::string_view text, const std::string& where, const sprit
                 return must("a text");
         } else if (key == "species") {
             if (!whole(value, 0, 1000))
-                return must("a whole number from 0 to 1000");
+                return must(core::tr("sprite_json.whole_number_from_0_1000"));
         } else if (key == "space") {
             if (!numbers(value, 2, 1, 16384))
-                return must("two whole numbers from 1 to 16384");
+                return must(core::tr("sprite_json.two_whole_numbers_from_1"));
             out.space_w = value[0], out.space_h = value[1];
         } else if (key == "sprite") {
             if (!value.is_string() || !plain(value.get<std::string>(), 64))
-                return must("the name of a sprite of sprites/ (its file's name without .json)");
+                return must(core::tr("sprite_json.name_sprite_sprites_files_name"));
             out.sprite = value;
         } else if (key == "at") {
             if (!numbers(value, 2, -4096, 4096))
-                return must("two whole numbers from -4096 to 4096");
+                return must(core::tr("sprite_json.two_whole_numbers_from_4096"));
             out.at_x = value[0], out.at_y = value[1];
         } else if (key == "idle" || key == "talk") {
             if (!name_like(value))
-                return must("the name of a tag of the sprite");
+                return must(core::tr("sprite_json.name_tag_sprite"));
             (key == "idle" ? out.idle : out.talk) = value;
         } else if (key == "talk_ticks") {
             if (!value.is_object())
-                return must("an object: {\"least\": 70, \"per_letter\": 4, \"most\": 1400}");
+                return must(core::tr("sprite_json.object_least_70_per_letter"));
             for (const auto& [part, n] : value.items()) {
                 if (part != "least" && part != "per_letter" && part != "most")
-                    return must("an object of 'least', 'per_letter' and 'most' ('" + part +
-                                "' is not one)");
+                    return must(core::tr("sprite_json.object_least_per_letter_most", {part}));
                 if (!whole(n, 0, 70000))
-                    return must("an object whose 'least', 'per_letter' and 'most' are whole "
-                                "numbers of ticks from 0 to 70000");
+                    return must(core::tr("sprite_json.object_whose_least_per_letter"));
                 (part == "least"        ? out.least
                  : part == "per_letter" ? out.per_letter
                                         : out.most) = n;
             }
             if (out.most < out.least)
                 return must(value.contains("most")
-                                ? "an object whose 'most' is not below its 'least'"
-                                : "an object whose 'least' is not above 'most', which is 1400 "
-                                  "where it is not given");
+                                ? core::tr("sprite_json.object_whose_most_not_below")
+                                : core::tr("sprite_json.object_whose_least_not_above"));
         } else {
-            return std::unexpected(bad(where, "'" + key +
-                                                  "' is not a key of a sprite speaker (kind, "
-                                                  "sprite, at, idle, talk, talk_ticks, speaker, "
-                                                  "species, terrain, space)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.not_key_sprite_speaker_kind", {key})));
         }
     }
     for (const char* key : {"kind", "sprite", "at"})
         if (!in.contains(key))
-            return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
+            return std::unexpected(bad(where, core::tr("sprite_json.needed", {key})));
     auto sheet = load(out.sprite);
     if (!sheet)
-        return std::unexpected(bad(where, "'sprite': " + sheet.error().message));
+        return std::unexpected(
+            bad(where, core::tr("sprite_json.sprite_2", {sheet.error().message})));
     if (!*sheet)
-        return std::unexpected(bad(where, "'sprite' cannot be read"));
+        return std::unexpected(bad(where, core::tr("sprite_json.sprite_cannot_read_2")));
     for (const auto* tag : {&out.idle, &out.talk})
         if ((*sheet)->tag_index(*tag) < 0)
             return std::unexpected(
-                bad(where, std::string("'") + (tag == &out.idle ? "idle" : "talk") +
-                               "': the sprite " + out.sprite + " has no tag '" + *tag + "'"));
+                bad(where, core::tr("sprite_json.sprite_has_no_tag",
+                                    {(tag == &out.idle ? core::tr("sprite_json.idle")
+                                                       : core::tr("sprite_json.talk")),
+                                     out.sprite, *tag})));
     out.sheet = *sheet;
     return out;
 }

@@ -1,6 +1,7 @@
 #include "games/wide/room/room_base.h"
 
 #include "core/sha256.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -44,7 +45,8 @@ std::map<std::string, json> things_of(const json& doc) {
         if (const auto found = doc.find(list); found != doc.end() && found->is_array())
             for (const auto& one : *found)
                 if (one.is_object())
-                    out[(std::string(list) == "entries" ? "the entry " : "") + text_of(one, "id")] = one;
+                    out[(std::string(list) == "entries" ? "the entry " : "") + text_of(one, "id")] =
+                        one;
     return out;
 }
 
@@ -83,9 +85,9 @@ std::string differences(const json& was, const json& is) {
     if (!added.empty())
         out += " Added: " + listed(added) + ".";
     if (!gone.empty())
-        out += " Taken away: " + listed(gone) + ".";
+        out += core::tr("room_base.taken_away", {listed(gone)});
     if (!own.empty())
-        out += " The room's own values that changed: " + listed(own) + ".";
+        out += core::tr("room_base.rooms_own_values_changed", {listed(own)});
     return out;
 }
 
@@ -121,17 +123,13 @@ std::optional<std::string> generated_moved_on(const std::string& path, std::stri
     }
     if (from.empty() || origin.empty() || version_of(now) == origin)
         return std::nullopt;
-    std::string what = " The version you started from was not kept, so which objects changed "
-                       "cannot be told.";
+    std::string what = core::tr("room_base.version_you_started_from_not");
     if (base && version_of(*base) == origin) {
         what = differences(parsed(*base), parsed(now));
         if (what.empty())
             return std::nullopt;
     }
-    return path + " is your own version of what " + from +
-           " wrote, and what that makes has changed since." + what +
-           " Nothing is merged by itself: the studio's command room.merge takes what you did not "
-           "change, or copy what you want by hand and then run room.seen_new.";
+    return core::tr("room_base.your_own_version_what_wrote", {path, from, what});
 }
 
 } // namespace starspeed::games::room

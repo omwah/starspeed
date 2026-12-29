@@ -1,5 +1,6 @@
 #include "games/hyperspeed/hyperspeed_front_end.h"
 
+#include "core/words.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
 #include "games/hyperspeed/front_screens.h"
@@ -42,7 +43,7 @@ public:
         // (Without a campaign the opening and the title are still shown.)
         if (!game->engine() || game->engine()->has_cockpit())
             return true;
-        why = "this copy of the game lacks the files the cockpit is drawn from";
+        why = core::tr("hyperspeed_front_end.copy_game_lacks_files_cockpit");
         return false;
     }
     const content::font& font(hooks::host_view& view) override {
@@ -56,7 +57,8 @@ public:
     start(hooks::host_view& view, const hooks::launch_request& request) override {
         auto* const game = screens_->of(view);
         if (!game)
-            return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
+            return core::fail(core::errc::invalid,
+                              core::tr("hyperspeed_front_end.copy_game_lacks_what_needs"));
         const bool play = request.plays();
         std::vector<std::unique_ptr<ui::screen>> screens;
         screens.push_back(game->make_title_screen());

@@ -1,5 +1,6 @@
 #include "games/common/script/lua_mod_loader.h"
 
+#include "core/words.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
@@ -11,6 +12,7 @@
 #include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
 #include "games/common/ui/control_schemes.h"
+#include "script/lua_fail.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
 #include <algorithm>
@@ -41,9 +43,7 @@ constexpr int most_ship_rules = 64; ///< a mod's
 constexpr int most_handlers = 16;   ///< a mod's, for one event or one rule
 constexpr int most_pages = 32;      ///< a mod's
 constexpr int most_lines = 8;       ///< a mod's, in the menus
-constexpr const char* species_wanted =
-    "A species is given by its number in the game, a whole number from 0 to 2147483647, for "
-    "example 5.";
+constexpr const char* species_wanted = "lua_mod_loader.species_wanted";
 
 /// Whether `path` names a file inside a directory it is joined to.
 bool stays_inside(std::string_view path) {
@@ -122,8 +122,7 @@ template <class Event> void fill(lua_State* l, const Event& e) {
         Event::description().fields);
 }
 
-constexpr const char* no_random_in_fight =
-    "no random number is drawn in a handler of what is told while a fight is on";
+constexpr const char* no_random_in_fight = "lua_mod_loader.no_random_in_fight";
 
 } // namespace
 
@@ -176,13 +175,13 @@ struct lua_named_events {
             return; // (no one hears it)
         const auto dropped = [&](bool& told, const std::string& why) {
             if (!std::exchange(told, true))
-                runtime.log(from.id(), why + ": 'named:" + name +
-                                           "' and those after it in this tick are dropped");
+                runtime.log(from.id(),
+                            core::tr("lua_mod_loader.named_those_after_tick_dropped", {why, name}));
         };
         if (queued_this_tick >= lua_mod_loader::most_queued_a_tick)
-            return dropped(dropped_told, "more than " +
-                                             std::to_string(lua_mod_loader::most_queued_a_tick) +
-                                             " events were queued in one tick");
+            return dropped(dropped_told,
+                           core::tr("lua_mod_loader.more_than_events_were_queued",
+                                    {std::to_string(lua_mod_loader::most_queued_a_tick)}));
         nlohmann::json told = nlohmann::json::object();
         if (!lua_isnoneornil(l, index)) {
             // (Each handler is given a copy: the copies of the tick are counted together.)
@@ -192,13 +191,14 @@ struct lua_named_events {
             auto copied = store_to_json(l, index, false, &budget);
             if (!copied && budget.spent) {
                 copied_this_tick = lua_mod_loader::most_copied_a_tick;
-                return dropped(too_much_told,
-                               "more than " +
-                                   std::to_string(lua_mod_loader::most_copied_a_tick >> 20) +
-                                   " MiB of what is emitted was copied in one tick");
+                return dropped(
+                    too_much_told,
+                    core::tr("lua_mod_loader.more_than_mib_what_emitted",
+                             {std::to_string(lua_mod_loader::most_copied_a_tick >> 20)}));
             }
             if (!copied)
-                luaL_error(l, "what an event tells cannot be copied: %s", copied.error().c_str());
+                starspeed::script::lua_fail(l, "lua_mod_loader.what_event_tells_cannot_copied",
+                                            {copied.error().c_str()});
             copied_this_tick += (had - budget.left) * copies;
             told = std::move(*copied);
         }
@@ -229,7 +229,7 @@ struct lua_named_events {
     /// Delivers what is queued, and what that queues in turn, in order.
     void deliver() {
         if (std::exchange(delivering, true))
-            return; // (the delivery under way takes what is queued now as well)
+            return; // (the delivery under way core::tr(takes) what is queued now as well)
         while (!queue.empty()) {
             auto next = std::move(queue.front());
             queue.pop_front();
@@ -240,7 +240,7 @@ struct lua_named_events {
             const bool fight = next.in_fight || fight_on();
             std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
             if (fight) {
-                refusal.emplace(runtime, no_random_in_fight);
+                refusal.emplace(runtime, core::tr(no_random_in_fight).c_str());
                 ++in_fight;
             }
             for (const auto& [mod, function] : list) {
@@ -255,8 +255,8 @@ struct lua_named_events {
                 if (!ran && copying) {
                     // (A copy the mod has no room for is not told to it; the mod goes on.)
                     copying = false;
-                    runtime.log(mod->id(), "it has no room for what 'named:" + next.name +
-                                               "' tells: it is not told of it");
+                    runtime.log(mod->id(),
+                                core::tr("lua_mod_loader.has_no_room_what_named", {next.name}));
                 } else if (!ran) {
                     mod->switch_off(ran.error());
                 }
@@ -297,7 +297,7 @@ void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, 
             fight = fight || e.told_in_fight(); // (a moment at which an attack is decided)
         std::optional<starspeed::script::lua_runtime::random_refusal> refusal;
         if (fight) {
-            refusal.emplace(named->runtime, no_random_in_fight);
+            refusal.emplace(named->runtime, core::tr(no_random_in_fight).c_str());
             ++named->in_fight;
         }
         // (In a moment's handler a 3D scene asked for may be placed at it.)
@@ -368,8 +368,8 @@ std::string own_variable(lua_State* l, const std::string& mod, std::string_view 
     if (name.starts_with(own))
         return std::string(name);
     if (name.starts_with("mod."))
-        luaL_error(l, "'%s' is another mod's variable: this mod writes '%s...'",
-                   std::string(name).c_str(), own.c_str());
+        starspeed::script::lua_fail(l, "lua_mod_loader.another_mods_variable_mod_writes",
+                                    {std::string(name).c_str(), own.c_str()});
     return own + std::string(name);
 }
 
@@ -438,36 +438,35 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
 core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string_view path) const {
     const auto at = directories_.find(mod);
     if (at == directories_.end() || at->second.empty() || !stays_inside(path))
-        return core::fail(core::errc::not_found, "no such file of the mod's");
+        return core::fail(core::errc::not_found, core::tr("lua_mod_loader.no_such_file_mods"));
     const auto file = at->second / std::filesystem::path(path);
     std::error_code error;
     if (!std::filesystem::is_regular_file(file, error))
-        return core::fail(core::errc::not_found, "no such file of the mod's");
+        return core::fail(core::errc::not_found, core::tr("lua_mod_loader.no_such_file_mods"));
     // (A link in the mod's directory may not lead out of it.)
     const auto root = std::filesystem::canonical(at->second, error);
     if (error)
-        return core::fail(core::errc::io, "the mod's directory cannot be read");
+        return core::fail(core::errc::io, core::tr("lua_mod_loader.mods_directory_cannot_read"));
     const auto real = std::filesystem::canonical(file, error);
     if (error ||
         std::mismatch(root.begin(), root.end(), real.begin(), real.end()).first != root.end())
-        return core::fail(core::errc::not_found, "no such file of the mod's");
+        return core::fail(core::errc::not_found, core::tr("lua_mod_loader.no_such_file_mods"));
     std::ifstream in(real, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::io, "the file cannot be read");
+        return core::fail(core::errc::io, core::tr("lua_mod_loader.file_cannot_read"));
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
                                     bool says_experimental) {
     // A mod that uses a part that is not settled, and does not say so, is told of it, once a part.
-    const auto unsettled = [this, id = mod.id(), says_experimental,
-                            told = std::make_shared<std::set<std::string, std::less<>>>()](
-                               std::string_view part) {
-        if (!says_experimental && told->emplace(part).second && sources_.log)
-            sources_.log(
-                id, "it uses " + std::string(part) +
-                        ", which is experimental: its mod.toml should say 'experimental = true'");
-    };
+    const auto unsettled =
+        [this, id = mod.id(), says_experimental,
+         told = std::make_shared<std::set<std::string, std::less<>>>()](std::string_view part) {
+            if (!says_experimental && told->emplace(part).second && sources_.log)
+                sources_.log(id, core::tr("lua_mod_loader.uses_which_experimental_mod_toml",
+                                          {std::string(part)}));
+        };
     // How many handlers (by event) and actions the mod has registered: each handler has a call's
     // whole count to itself, so their number is bounded too.
     const auto registered = std::make_shared<std::map<std::string, int, std::less<>>>();
@@ -475,9 +474,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     const auto variables = [this](lua_State* l) -> hooks::variable_map& {
         auto* const values = sources_.variables ? sources_.variables() : nullptr;
         if (!values)
-            luaL_error(l, "The game's variables cannot be used, because no game is being played. "
-                          "Use them from a handler of an event of a game, for example "
-                          "ss.on(\"arrived\", ...), and not from the script's main chunk.");
+            starspeed::script::lua_fail(l, "lua_mod_loader.games_variables_cannot_used_because");
         return *values;
     };
     const auto name_of = [](lua_State* l) {
@@ -485,7 +482,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string_view name(text, size);
         if (const auto now = old_names::variable_now(name))
-            luaL_error(l, "'%s' is now '%s'", text, now->c_str());
+            starspeed::script::lua_fail(l, "lua_mod_loader.now", {text, now->c_str()});
         return name;
     };
     // The variables that hold text, beside the numbers (null where the program gives none: then
@@ -522,7 +519,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                                                 const char* call) -> std::int64_t& {
         auto& values = variables(l);
         if (text_in(values, name))
-            luaL_error(l, "ss.%s: '%s' holds text, and text is not added to", call, name.c_str());
+            starspeed::script::lua_fail(l, "lua_mod_loader.ss_holds_text_text_not",
+                                        {call, name.c_str()});
         return values[name];
     };
     // Read-only views of the declared ship and the hold. A socket is named by its bay and its place
@@ -554,17 +552,16 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         std::size_t size = 0;
         // (A number would pass for a text: `ss.system(4)` is a mistake.)
         if (lua_type(l, 1) != LUA_TSTRING)
-            return luaL_error(l, "ss.system takes a system's name, for example "
-                                 "ss.system(\"harbour\"), and answers its number.");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_system_takes_systems_name");
         const char* const name = lua_tolstring(l, 1, &size);
-        const auto found =
-            sources_.system_called
-                ? sources_.system_called({name, size})
-                : core::result<std::optional<int>>(core::fail(
-                      core::errc::invalid, "The number of a system cannot be asked for here, "
-                                           "because no game's systems are at hand."));
+        const auto found = sources_.system_called
+                               ? sources_.system_called({name, size})
+                               : core::result<std::optional<int>>(core::fail(
+                                     core::errc::invalid,
+                                     core::tr("lua_mod_loader.number_system_cannot_asked_here")));
         if (!found)
-            return luaL_error(l, "ss.system: %s", found.error().message.c_str());
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_system",
+                                               {found.error().message.c_str()});
         if (*found)
             lua_pushinteger(l, **found);
         else
@@ -607,9 +604,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("dock_ship", [this, unsettled](lua_State* l) {
         unsettled("dock_ship");
         const char* const port = luaL_checkstring(l, 1);
-        std::string why = "The ship was not docked, because no game is being played. Call "
-                          "ss.dock_ship with a port's name while a game runs, for example "
-                          "ss.dock_ship(\"harbour.dock\") in a handler of \"arrived\".";
+        std::string why = core::tr("lua_mod_loader.ship_not_docked_because_no");
         const bool docked = sources_.dock_ship && sources_.dock_ship(port, why);
         lua_pushboolean(l, docked);
         if (docked)
@@ -620,27 +615,26 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("offer_call", [this, unsettled](lua_State* l) {
         unsettled("offer_call");
         const lua_Integer species = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, species >= 0 && species <= 2147483647, 1, species_wanted);
+        luaL_argcheck(l, species >= 0 && species <= 2147483647, 1,
+                      core::tr(species_wanted).c_str());
         bool story = false;
         int system = -1, ring = 2100, again = 4200;
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
-            static constexpr const char* takes =
-                "A call takes story (true or false), system (a system's place from 0), ring and "
-                "again (ticks), for example {story = true, ring = 2100}.";
+            static constexpr const char* takes = "lua_mod_loader.takes";
             // (Read raw: no code of the mod's runs here.)
             lua_pushnil(l);
             while (lua_next(l, 2) != 0) {
                 if (lua_type(l, -2) != LUA_TSTRING)
-                    return luaL_error(l, "%s", takes);
+                    return luaL_error(l, "%s", core::tr(takes).c_str());
                 const char* const key = lua_tostring(l, -2);
                 const std::string_view name = key;
                 const auto whole = [&](lua_Integer low, lua_Integer high) {
                     int is_whole = 0;
                     const lua_Integer value = lua_tointegerx(l, -1, &is_whole);
                     if (!lua_isinteger(l, -1) || !is_whole || value < low || value > high)
-                        luaL_error(l, "'%s' is a whole number from %I to %I. %s", key, low, high,
-                                   takes);
+                        starspeed::script::lua_fail(l, "lua_mod_loader.whole_number_from",
+                                                    {key, low, high, core::tr(takes)});
                     return static_cast<int>(value);
                 };
                 if (name == "story" && lua_isboolean(l, -1))
@@ -652,11 +646,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 else if (name == "again")
                     again = whole(0, 1000000);
                 else
-                    return luaL_error(l, "%s", takes);
+                    return luaL_error(l, "%s", core::tr(takes).c_str());
                 lua_pop(l, 1);
             }
         }
-        std::string why = "No call can be offered here.";
+        std::string why = core::tr("lua_mod_loader.no_call_can_offered_here");
         const bool offered =
             sources_.offer_call &&
             sources_.offer_call(static_cast<int>(species), story, system, ring, again, why);
@@ -685,9 +679,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_argcheck(l, size > 0 && size <= 200, 1,
-                      "The notice was not left, because its text is empty or too long. A notice "
-                      "is one line of 1 to 200 bytes, for example \"The line dropped.\". Give a "
-                      "line of that length.");
+                      core::tr("lua_mod_loader.notice_not_left_because_text").c_str());
         lua_pushboolean(l, sources_.notice && sources_.notice({text, size}));
         return 1;
     });
@@ -716,11 +708,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const char* const item = luaL_checkstring(l, 1);
         const auto count = sources_.hold_count ? sources_.hold_count(item) : std::nullopt;
         if (!count)
-            luaL_error(l,
-                       "The hold cannot be counted for '%s', because no game is being played or "
-                       "the game has no item of that name. Give the name of an item of the game "
-                       "while a game runs, for example ss.hold.count(\"tide_chart\").",
-                       item);
+            starspeed::script::lua_fail(l, "lua_mod_loader.hold_cannot_counted_because_no", {item});
         lua_pushinteger(l, *count);
         return 1;
     });
@@ -746,13 +734,10 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     const auto any_name = [writes_any, name_of, unsettled](lua_State* l, const char* call) {
         unsettled(call);
         if (!writes_any)
-            luaL_error(l,
-                       "ss.%s is for the game's own script: a mod writes its own variables "
-                       "with ss.vars.set and ss.vars.add",
-                       call);
+            starspeed::script::lua_fail(l, "lua_mod_loader.ss_games_own_script_mod", {call});
         const std::string_view name = name_of(l);
         if (name.empty() || name.size() > 200)
-            luaL_error(l, "ss.%s: a variable's name has 1 to 200 letters", call);
+            starspeed::script::lua_fail(l, "lua_mod_loader.ss_variables_name_has_1", {call});
         return std::string(name);
     };
     // What set_any and add_any take as a whole number: a Lua number with no fraction (a string is
@@ -763,7 +748,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         int whole = 0;
         const lua_Integer value = lua_tointegerx(l, arg, &whole);
         if (!whole)
-            luaL_argerror(l, arg, "number has no integer representation");
+            luaL_argerror(l, arg,
+                          core::tr("lua_mod_loader.number_has_no_integer_representation").c_str());
         return value;
     };
     mod.define("vars.set_any", [variables, texts, number_to, any_name, whole_number](lua_State* l) {
@@ -772,15 +758,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             auto& values = variables(l);
             auto* const held = texts();
             if (!held)
-                luaL_error(l, "ss.vars.set_any: this game keeps no text in its variables");
+                starspeed::script::lua_fail(l, "lua_mod_loader.ss_vars_set_any_game");
             std::size_t size = 0;
             const char* const text = lua_tolstring(l, 2, &size);
             if (const auto why = set_text(values, *held, name, std::string(text, size));
                 !why.empty())
-                luaL_error(l, "ss.vars.set_any: '%s': %s", name.c_str(), why.c_str());
+                starspeed::script::lua_fail(l, "lua_mod_loader.ss_vars_set_any",
+                                            {name.c_str(), why.c_str()});
             return 0;
         }
-        const lua_Integer value = whole_number(l, 2, "number or string");
+        const lua_Integer value =
+            whole_number(l, 2, core::tr("lua_mod_loader.number_string").c_str());
         number_to(variables(l), name, value);
         return 0;
     });
@@ -800,10 +788,10 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         action.action.assign(text, size);
         luaL_checktype(l, 2, LUA_TTABLE);
         const lua_Unsigned codes = lua_rawlen(l, 2);
-        luaL_argcheck(l, codes <= 8, 2, "at most eight codes");
+        luaL_argcheck(l, codes <= 8, 2, core::tr("lua_mod_loader.most_eight_codes").c_str());
         for (lua_Unsigned i = 1; i <= codes; ++i) {
             luaL_argcheck(l, lua_rawgeti(l, 2, static_cast<lua_Integer>(i)) == LUA_TSTRING, 2,
-                          "a code is a string such as \"key:z\"");
+                          core::tr("lua_mod_loader.code_string_such_key_z").c_str());
             action.codes.emplace_back(lua_tostring(l, -1));
             lua_pop(l, 1);
         }
@@ -816,14 +804,16 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             action.where = 1 | 4;
         }
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.register_action is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_register_action_mods_main");
         const std::string own = "mod." + mod.id() + ".";
         if (!action.action.starts_with(own) || action.action.size() == own.size())
-            return luaL_error(l, "'%s': a mod's action is named '%s...'", text, own.c_str());
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mods_action_named",
+                                               {text, own.c_str()});
         action.what = mod.id() + ": " + action.action.substr(own.size());
         int& actions = (*registered)["action"];
         if (actions >= most_actions)
-            return luaL_error(l, "a mod has at most %d actions", most_actions);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mod_has_most_actions",
+                                               {most_actions});
         const std::string name = action.action;
         if (const auto added = registering_->register_action(std::move(action)); !added)
             return luaL_error(l, "%s", added.error().message.c_str());
@@ -839,11 +829,13 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const std::string name = own_page(l, mod.id(), 1);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.page is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_page_mods_main_chunk");
         if (pages->functions.contains(name))
-            return luaL_error(l, "the page '%s' is registered already", name.c_str());
+            return starspeed::script::lua_fail(l, "lua_mod_loader.page_registered_already",
+                                               {name.c_str()});
         if (pages->functions.size() >= most_pages)
-            return luaL_error(l, "a mod has at most %d pages", most_pages);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mod_has_most_pages",
+                                               {most_pages});
         lua_pushvalue(l, 2);
         pages->functions[name] = luaL_ref(l, LUA_REGISTRYINDEX);
         return 0;
@@ -869,9 +861,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const std::string menu = menus[luaL_checkoption(l, 1, nullptr, menus)];
         luaL_checktype(l, 2, LUA_TTABLE);
         lua_pushliteral(l, "label");
-        luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2, "'label' is the line's words");
+        luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2,
+                      core::tr("lua_mod_loader.label_lines_words").c_str());
         const std::string label = lua_tostring(l, -1);
-        luaL_argcheck(l, !label.empty() && label.size() <= 32, 2, "a label has 1 to 32 letters");
+        luaL_argcheck(l, !label.empty() && label.size() <= 32, 2,
+                      core::tr("lua_mod_loader.label_has_1_32_letters").c_str());
         // (A system's page has lines that enter a room, in place of those that open a page.)
         const bool of_room = menu == "system_view";
         std::string room, entry;
@@ -887,30 +881,28 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             room = named("room");
             entry = named("entry");
             if (room.empty() || room.size() > 24 || entry.size() > 24)
-                return luaL_error(l, "ss.menu_line: a line of 'system_view' needs 'room', the "
-                                     "name of a room of 1 to 24 letters, and may give 'entry', "
-                                     "an entry of it, for example "
-                                     "{label = \"Go aboard\", room = \"bridge\", "
-                                     "entry = \"hatch\", system = 0}");
+                return starspeed::script::lua_fail(l, "lua_mod_loader.ss_menu_line_line_system");
             lua_pushliteral(l, "system");
             if (lua_rawget(l, 2) != LUA_TNIL) {
                 if (!lua_isinteger(l, -1) || lua_tointeger(l, -1) < 0 ||
                     lua_tointeger(l, -1) > 100000)
-                    return luaL_error(l, "ss.menu_line: 'system' must be the number of a system, "
-                                         "0 or more, for example system = 0");
+                    return starspeed::script::lua_fail(l,
+                                                       "lua_mod_loader.ss_menu_line_system_must");
                 system = static_cast<int>(lua_tointeger(l, -1));
             }
             lua_pop(l, 1);
         }
         lua_pushliteral(l, "opens");
         const bool opens_given = lua_rawget(l, 2) == LUA_TSTRING;
-        luaL_argcheck(l, of_room || opens_given, 2, "'opens' names a page of the mod's");
+        luaL_argcheck(l, of_room || opens_given, 2,
+                      core::tr("lua_mod_loader.opens_names_page_mods").c_str());
         const std::string opens = of_room ? std::string() : own_page(l, mod.id(), lua_gettop(l));
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.menu_line is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_menu_line_mods_main");
         int& lines = (*registered)["menu line"];
         if (lines >= most_lines)
-            return luaL_error(l, "a mod has at most %d menu lines", most_lines);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mod_has_most_menu_lines",
+                                               {most_lines});
         if (of_room) {
             lay_room_line(*registering_, pages, label, room, entry, system);
         } else {
@@ -923,10 +915,12 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     // `species(number, functions)` and `species_maker(name, functions)`.
     const auto lay_ships = [this, &mod, registered](lua_State* l, lua_species_key key) {
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "species are registered in the mod's main chunk");
+            return starspeed::script::lua_fail(l,
+                                               "lua_mod_loader.species_registered_mods_main_chunk");
         int& flown = (*registered)["species"];
         if (flown >= most_ship_rules)
-            return luaL_error(l, "a mod registers at most %d species", most_ship_rules);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mod_registers_most_species",
+                                               {most_ship_rules});
         if (!key.maker.empty()) {
             // (A name of the mod's own is one a species' data may name from now on.)
             if (!registering_->species_maker_catalog()->has(key.maker) &&
@@ -940,7 +934,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             if (const auto* cue = sources_.data ? sources_.data->cues.find(name) : nullptr)
                 return cue->effect;
             if (told->insert(std::string(name)).second)
-                runtime_.log(id, "the game has no sound called '" + std::string(name) + "'");
+                runtime_.log(
+                    id, core::tr("lua_mod_loader.game_has_no_sound_called", {std::string(name)}));
             return std::nullopt;
         };
         lay_species(*registering_, mod, there_, std::move(key), 2, sounds, sources_.worlds);
@@ -949,13 +944,15 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     };
     mod.define("species", [lay_ships](lua_State* l) {
         const lua_Integer number = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, number >= 2 && number <= 255, 1, "an alien species' number");
+        luaL_argcheck(l, number >= 2 && number <= 255, 1,
+                      core::tr("lua_mod_loader.alien_species_number").c_str());
         return lay_ships(l, {static_cast<int>(number), {}});
     });
     mod.define("species_maker", [lay_ships](lua_State* l) {
         std::size_t size = 0;
         const char* const name = luaL_checklstring(l, 1, &size);
-        luaL_argcheck(l, size > 0 && size <= 64, 1, "a name of at most 64 letters");
+        luaL_argcheck(l, size > 0 && size <= 64, 1,
+                      core::tr("lua_mod_loader.name_most_64_letters").c_str());
         return lay_ships(l, {0, std::string(name, size)});
     });
     mod.define("species_traits", [data = sources_.data, unsettled](lua_State* l) {
@@ -976,8 +973,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     mod.define("fleet_ships", [data = sources_.data, unsettled](lua_State* l) {
         unsettled("fleet_ships");
         if (lua_type(l, 1) != LUA_TSTRING)
-            return luaL_error(l, "ss.fleet_ships takes the name of a people, as species.json gives "
-                                 "it, for example ss.fleet_ships(\"raiders\").");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_fleet_ships_takes_name");
         bool found = false;
         {
             const std::string name = lua_tostring(l, 1);
@@ -985,18 +981,13 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             const auto& peoples = (data ? data->fleet_ships : none).peoples;
             const auto people = peoples.find(name);
             if (peoples.empty()) {
-                lua_pushfstring(l,
-                                "ss.fleet_ships(\"%s\"): the game has no rules/fleet_ships.json, "
-                                "which gives the ships of its peoples.",
-                                name.c_str());
+                lua_pushstring(l, core::tr("lua_mod_loader.ss_fleet_ships_s_game", {name}).c_str());
             } else if (people == peoples.end()) {
                 std::string known;
                 for (const auto& [one, its] : peoples)
                     known += (known.empty() ? "" : ", ") + one;
-                lua_pushfstring(l,
-                                "ss.fleet_ships(\"%s\"): rules/fleet_ships.json gives no ships to "
-                                "a people of that name. It has: %s.",
-                                name.c_str(), known.c_str());
+                lua_pushstring(
+                    l, core::tr("lua_mod_loader.ss_fleet_ships_s_rules", {name, known}).c_str());
             } else {
                 found = true;
                 const auto ships = fleet_ships_told(people->second);
@@ -1027,15 +1018,16 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const std::string_view given(text, size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.action is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_action_mods_main_chunk");
         const std::string own = "mod." + mod.id() + ".";
         if (!given.starts_with(own) || given.size() == own.size() ||
             given.find(':') != std::string_view::npos)
-            return luaL_error(l, "'%s': a mod's action in a conversation is named '%s...'", text,
-                              own.c_str());
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mods_action_conversation_named",
+                                               {text, own.c_str()});
         int& actions = (*registered)["talk action"];
         if (actions >= most_actions)
-            return luaL_error(l, "a mod handles at most %d actions of conversations", most_actions);
+            return starspeed::script::lua_fail(
+                l, "lua_mod_loader.mod_handles_most_actions_conversations", {most_actions});
         lay_action(*registering_, mod, there_, std::string(given), 2);
         ++actions;
         return 0;
@@ -1045,20 +1037,21 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.override is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_override_mods_main_chunk");
         const std::string_view hook(text, size);
         int& layers = (*registered)["override " + std::string(hook)];
         if (layers >= most_handlers)
-            return luaL_error(l, "a mod overrides a rule at most %d times", most_handlers);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mod_overrides_rule_most_times",
+                                               {most_handlers});
         if (!lay_override(*registering_, mod, there_, sources_.data, hook, 2))
-            return luaL_error(l, "there is no rule '%s' to override", text);
+            return starspeed::script::lua_fail(l, "lua_mod_loader.there_no_rule_override", {text});
         ++layers;
         return 0;
     });
     mod.define("on", [this, &mod, registered, unsettled](lua_State* l) {
         if (lua_type(l, 1) == LUA_TSTRING) {
             if (const std::string_view event = lua_tostring(l, 1); event.starts_with(named_prefix))
-                unsettled("named events");
+                unsettled(core::tr("lua_mod_loader.named_events"));
             else if (std::ranges::any_of(events, [&](const auto& e) { return e.name == event; }) &&
                      !hooks::settled_event(event))
                 unsettled(event);
@@ -1068,17 +1061,19 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const std::string_view wanted(text, size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
-            return luaL_error(l, "ss.on is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_on_mods_main_chunk");
         const auto count = [&](std::string_view name) {
             int& handlers = (*registered)["on " + std::string(name)];
             if (handlers >= most_handlers)
-                luaL_error(l, "a mod hears an event with at most %d functions", most_handlers);
+                starspeed::script::lua_fail(l, "lua_mod_loader.mod_hears_event_most_functions",
+                                            {most_handlers});
             ++handlers;
         };
         if (wanted.starts_with(named_prefix)) {
             const std::string_view name = wanted.substr(named_prefix.size());
             if (name.empty())
-                return luaL_error(l, "'%s': a script's own event is named 'named:<name>'", text);
+                return starspeed::script::lua_fail(
+                    l, "lua_mod_loader.scripts_own_event_named_named", {text});
             count(wanted);
             lua_pushvalue(l, 2);
             named_->handlers[std::string(name)].push_back({&mod, luaL_ref(l, LUA_REGISTRYINDEX)});
@@ -1093,17 +1088,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                     event.deliver_after(*registering_, there_, named_);
                 return 0;
             }
-        return luaL_error(l, "there is no event '%s'", text);
+        return starspeed::script::lua_fail(l, "lua_mod_loader.there_no_event", {text});
     });
     mod.define("emit", [this, &mod, unsettled](lua_State* l) {
         unsettled("emit");
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
-        luaL_argcheck(l, size > 0, 1, "the name of an event of the script's own");
+        luaL_argcheck(l, size > 0, 1, core::tr("lua_mod_loader.name_event_scripts_own").c_str());
         if (!lua_isnoneornil(l, 2))
             luaL_checktype(l, 2, LUA_TTABLE);
         if (mod.loading())
-            return luaL_error(l, "ss.emit is not for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_emit_not_mods_main");
         named_->emit(mod, l, std::string(text, size), 2);
         return 0;
     });
@@ -1122,7 +1117,7 @@ void lua_mod_loader::give_requests(lua_mod& mod,
                   : request.what == hooks::script_request::kind::sound ? "sound"
                                                                        : "music");
         if (mod.loading())
-            return luaL_error(l, "a request is not for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_mod_loader.request_not_mods_main_chunk");
         request.mod = mod.id();
         sources_.requests->ask(std::move(request));
         return 0;
@@ -1136,21 +1131,22 @@ void lua_mod_loader::give_requests(lua_mod& mod,
     mod.define("screen.open", [ask, name_at](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::screen;
-        request.name = name_at(l, 1, "a screen's name");
+        request.name = name_at(l, 1, core::tr("lua_mod_loader.screens_name").c_str());
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
             // (Read raw: no code of the mod's runs here.)
             lua_pushnil(l);
             while (lua_next(l, 2) != 0) {
                 luaL_argcheck(l, lua_type(l, -2) == LUA_TSTRING, 2,
-                              "what a screen is opened with is named");
+                              core::tr("lua_mod_loader.what_screen_opened_named").c_str());
                 const std::string key = lua_tostring(l, -2);
                 if (lua_isinteger(l, -1)) {
                     const lua_Integer value = lua_tointeger(l, -1);
                     luaL_argcheck(l,
                                   value >= std::numeric_limits<int>::min() &&
                                       value <= std::numeric_limits<int>::max(),
-                                  2, "a number of what a screen is opened with is out of range");
+                                  2,
+                                  core::tr("lua_mod_loader.number_what_screen_opened_out").c_str());
                     if (key == "system")
                         request.system = static_cast<int>(value);
                     else
@@ -1158,9 +1154,8 @@ void lua_mod_loader::give_requests(lua_mod& mod,
                 } else if (lua_type(l, -1) == LUA_TSTRING && key != "system") {
                     request.texts[key] = lua_tostring(l, -1);
                 } else {
-                    luaL_argerror(l, 2,
-                                  "what a screen is opened with is whole numbers and words "
-                                  "(system: a number)");
+                    luaL_argerror(
+                        l, 2, core::tr("lua_mod_loader.what_screen_opened_whole_numbers").c_str());
                 }
                 lua_pop(l, 1);
             }
@@ -1172,36 +1167,37 @@ void lua_mod_loader::give_requests(lua_mod& mod,
         request.what = hooks::script_request::kind::talk;
         const lua_Integer species = luaL_checkinteger(l, 1);
         luaL_argcheck(l, species >= 0 && species <= std::numeric_limits<int>::max(), 1,
-                      species_wanted);
+                      core::tr(species_wanted).c_str());
         request.species = static_cast<int>(species);
         return ask(l, std::move(request));
     });
     mod.define("flow.raise", [ask, name_at](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::flow;
-        request.name = name_at(l, 1, "the name of an event of the game's flow");
+        request.name = name_at(l, 1, core::tr("lua_mod_loader.name_event_games_flow").c_str());
         return ask(l, std::move(request));
     });
     // (A name no sound has plays nothing, and is told of once.)
-    const auto cue_known =
-        [this, id = mod.id(),
-         told = std::make_shared<std::set<std::string, std::less<>>>()](std::string_view name) {
-            if (!sources_.data || sources_.data->cues.find(name))
-                return true;
-            if (told->emplace(name).second)
-                runtime_.log(id, "the game has no sound called '" + std::string(name) + "'");
-            return false;
-        };
+    const auto cue_known = [this, id = mod.id(),
+                            told = std::make_shared<std::set<std::string, std::less<>>>()](
+                               std::string_view name) {
+        if (!sources_.data || sources_.data->cues.find(name))
+            return true;
+        if (told->emplace(name).second)
+            runtime_.log(id,
+                         core::tr("lua_mod_loader.game_has_no_sound_called", {std::string(name)}));
+        return false;
+    };
     mod.define("sound", [ask, name_at, cue_known](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::sound;
-        request.name = name_at(l, 1, "a sound's name");
+        request.name = name_at(l, 1, core::tr("lua_mod_loader.sounds_name").c_str());
         return cue_known(request.name) ? ask(l, std::move(request)) : 0;
     });
     mod.define("music", [ask, name_at, cue_known](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::music;
-        request.name = name_at(l, 1, "a tune's name, or \"stop\"");
+        request.name = name_at(l, 1, core::tr("lua_mod_loader.tunes_name_stop").c_str());
         return request.name == "stop" || cue_known(request.name) ? ask(l, std::move(request)) : 0;
     });
 }
@@ -1239,7 +1235,7 @@ std::expected<nlohmann::json, std::string> read_store(lua_mod& mod) {
     push_store(mod);
     auto out = lua_istable(mod.state(), -1)
                    ? store_to_json(mod.state(), -1)
-                   : std::unexpected(std::string("ss.store is not a table"));
+                   : std::unexpected(core::tr("lua_mod_loader.ss_store_not_table"));
     lua_pop(mod.state(), 1);
     return out;
 }
@@ -1290,9 +1286,10 @@ nlohmann::json lua_mod_loader::collect() {
         if (!store) {
             mod->switch_off({loaded.id,
                              starspeed::script::script_error_kind::runtime,
-                             "its store cannot be saved: " + store.error(),
+                             core::tr("lua_mod_loader.store_cannot_saved", {store.error()}),
                              {}});
-            runtime_.log(loaded.id, "its store is left out of this saved game: " + store.error());
+            runtime_.log(loaded.id,
+                         core::tr("lua_mod_loader.store_left_out_saved_game", {store.error()}));
         } else if (!store->empty()) {
             out[loaded.id] = {{"version", loaded.version}, {"store", std::move(*store)}};
         }
@@ -1358,7 +1355,7 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
                                                                : "";
     if (!entry.empty() && !stays_inside(entry))
         return core::fail(core::errc::invalid,
-                          "mod '" + id + "': its entry '" + entry + "' is not a file of its own");
+                          core::tr("lua_mod_loader.mod_entry_not_file_own", {id, entry}));
     const auto host = sources_.make_host ? sources_.make_host(ctx) : nullptr;
     lua_mod& mod = runtime_.open(id);
     const auto pages = std::make_shared<lua_pages>();
@@ -1386,21 +1383,23 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
         mod.switch_off(ran.error());
         for (const auto& part : parts_)
             part->forget(mod);
-        return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
+        return core::fail(core::errc::invalid,
+                          core::tr("lua_mod_loader.mod", {id, ran.error().message}));
     }
     for (const auto& opened : pages->opened)
         if (!pages->functions.contains(opened)) {
-            const std::string why = "it opens the page '" + opened + "', which it never registered";
+            const std::string why =
+                core::tr("lua_mod_loader.opens_page_which_never_registered", {opened});
             mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
             for (const auto& part : parts_)
                 part->forget(mod);
-            return core::fail(core::errc::invalid, "mod '" + id + "': " + why);
+            return core::fail(core::errc::invalid, core::tr("lua_mod_loader.mod", {id, why}));
         }
     auto first = read_store(mod);
     if (!first) {
         mod.switch_off({id,
                         starspeed::script::script_error_kind::runtime,
-                        "its store cannot be saved: " + first.error(),
+                        core::tr("lua_mod_loader.store_cannot_saved", {first.error()}),
                         {}});
     }
     loaded_.push_back({id, ext::to_string(manifest.ver),

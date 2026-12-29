@@ -1,6 +1,7 @@
 #include "games/wide/supply/mesh_content.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <cctype>
@@ -31,14 +32,14 @@ bool plain_file(const std::string& name, std::string_view ending) {
 /// Reads `lamp_glow` (see `read_mesh_list_json`) into `out`.
 core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std::string& where) {
     if (!in.is_object())
-        return std::unexpected(bad(where, "'lamp_glow' must be an object"));
+        return std::unexpected(bad(where, core::tr("mesh_content.lamp_glow_must_object")));
     for (const auto& [key, value] : in.items()) {
         const auto whole = [&](int lo, int hi, int& into) -> core::result<void> {
             if (!value.is_number_integer() || value.get<long long>() < lo ||
                 value.get<long long>() > hi)
                 return std::unexpected(
-                    bad(where, "lamp_glow: '" + key + "' must be a whole number from " +
-                                   std::to_string(lo) + " to " + std::to_string(hi)));
+                    bad(where, core::tr("mesh_content.lamp_glow_must_whole_number",
+                                        {key, std::to_string(lo), std::to_string(hi)})));
             into = static_cast<int>(value.get<long long>());
             return {};
         };
@@ -53,10 +54,10 @@ core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std
             if (!value.is_string() ||
                 (value.get<std::string>() != "triangle" && value.get<std::string>() != "lamp"))
                 return std::unexpected(
-                    bad(where, "lamp_glow: 'each' must be \"triangle\" or \"lamp\""));
+                    bad(where, core::tr("mesh_content.lamp_glow_each_must_triangle")));
             out.each_lamp = value.get<std::string>() == "lamp";
         } else
-            return std::unexpected(bad(where, "lamp_glow: '" + key + "' is not a key of it"));
+            return std::unexpected(bad(where, core::tr("mesh_content.lamp_glow_not_key", {key})));
         if (!ok)
             return ok;
     }
@@ -67,12 +68,8 @@ core::result<void> read_lamp_glow(const json& in, mesh_lamp_glow& out, const std
 core::result<void> read_levels(const json& in, std::vector<mesh_level_entry>& out,
                                const std::string& where, const std::string& here) {
     const auto wrong = [&] {
-        return std::unexpected(bad(
-            where, here + ": 'levels' must be a list of at most 8 coarser forms, each with the "
-                          "plain name of a .glb file and a whole number of pixels from 1 to 100000 "
-                          "less than the one before, for example \"levels\": [{\"file\": "
-                          "\"hull_mid.glb\", \"under\": 120}, {\"file\": \"hull_far.glb\", "
-                          "\"under\": 40}]"));
+        return std::unexpected(
+            bad(where, core::tr("mesh_content.levels_must_list_most_8", {here})));
     };
     if (!in.is_array() || in.size() > mesh_levels_most)
         return wrong();
@@ -95,9 +92,10 @@ core::result<void> read_levels(const json& in, std::vector<mesh_level_entry>& ou
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
+        return std::unexpected(
+            bad(where, core::tr("mesh_content.not_json", {core::json_fault_note(text)})));
     if (!in.is_object() || !in.contains("meshes") || !in.at("meshes").is_array())
-        return std::unexpected(bad(where, "must be {\"meshes\": [...]}"));
+        return std::unexpected(bad(where, core::tr("mesh_content.must_meshes")));
     mesh_list out;
     for (const auto& [key, value] : in.items())
         if (key == "lamp_glow") {
@@ -105,76 +103,73 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                 return std::unexpected(read.error());
         } else if (key != "meshes")
             return std::unexpected(
-                bad(where,
-                    "must be {\"meshes\": [...]} and its \"lamp_glow\": '" + key + "' is neither"));
+                bad(where, core::tr("mesh_content.must_meshes_lamp_glow_neither", {key})));
     const auto& list = in.at("meshes");
     if (list.size() > mesh_list_most)
-        return std::unexpected(bad(where, "'meshes' has more than 128 meshes"));
+        return std::unexpected(bad(where, core::tr("mesh_content.meshes_has_more_than_128")));
     std::set<std::string> names;
     for (std::size_t i = 0; i < list.size(); ++i) {
         const std::string here = "mesh " + std::to_string(i);
         const auto& entry = list[i];
         if (!entry.is_object())
-            return std::unexpected(bad(where, here + " must be an object"));
+            return std::unexpected(bad(where, core::tr("mesh_content.must_object", {here})));
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
                 key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
                 key != "levels")
-                return std::unexpected(bad(where, here + ": '" + key + "' is not a key of a mesh"));
+                return std::unexpected(
+                    bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
         mesh_entry made;
         if (!entry.contains("name") || !entry.at("name").is_string() ||
             entry.at("name").get<std::string>().empty() ||
             entry.at("name").get<std::string>().size() > 64)
-            return std::unexpected(bad(where, here + ": 'name' must be a text of 1 to 64 letters"));
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.name_must_text_1_64", {here})));
         made.name = entry.at("name").get<std::string>();
         if (!names.insert(made.name).second)
             return std::unexpected(
-                bad(where, here + ": the name '" + made.name + "' is used twice"));
+                bad(where, core::tr("mesh_content.name_used_twice", {here, made.name})));
         if (!entry.contains("file") || !entry.at("file").is_string() ||
             !plain_file(entry.at("file").get<std::string>(), ".glb"))
             return std::unexpected(
-                bad(where, here + ": 'file' must be the plain name of a .glb file"));
+                bad(where, core::tr("mesh_content.file_must_plain_name_glb", {here})));
         made.file = entry.at("file").get<std::string>();
         if (entry.contains("scale")) {
             const auto& s = entry.at("scale");
             if (!s.is_number() || !(s.get<double>() > 0.0) || s.get<double>() > 1000.0)
                 return std::unexpected(
-                    bad(where, here + ": 'scale' must be a number above 0 and at most 1000"));
+                    bad(where, core::tr("mesh_content.scale_must_number_above_0", {here})));
             made.scale = static_cast<float>(s.get<double>());
         }
         if (!entry.contains("radius") || !entry.at("radius").is_number_integer() ||
             entry.at("radius").get<long long>() < 1 || entry.at("radius").get<long long>() > 32767)
             return std::unexpected(
-                bad(where, here + ": 'radius' must be a whole number from 1 to 32767"));
+                bad(where, core::tr("mesh_content.radius_must_whole_number_from", {here})));
         made.radius = static_cast<int>(entry.at("radius").get<long long>());
         if (entry.contains("decal_gap")) {
             const auto& g = entry.at("decal_gap");
             if (!g.is_number() || !(g.get<double>() >= 0.0) || g.get<double>() > 1.0)
                 return std::unexpected(
-                    bad(where, here + ": 'decal_gap' must be a number from 0 to 1"));
+                    bad(where, core::tr("mesh_content.decal_gap_must_number_from", {here})));
             made.decal_gap = g.get<double>();
         }
         if (entry.contains("closed")) {
             if (!entry.at("closed").is_boolean())
-                return std::unexpected(bad(
-                    where, here + ": 'closed' must be true or false, for example \"closed\": true "
-                                  "for a mesh whose surface closes on itself everywhere"));
+                return std::unexpected(
+                    bad(where, core::tr("mesh_content.closed_must_true_false_closed", {here})));
             made.closed = entry.at("closed").get<bool>();
         }
         if (entry.contains("smooth")) {
             if (!entry.at("smooth").is_boolean())
                 return std::unexpected(
-                    bad(where, here + ": 'smooth' must be true or false, for example \"smooth\": "
-                                      "true for a world, over which the light moves evenly and "
-                                      "not in steps"));
+                    bad(where, core::tr("mesh_content.smooth_must_true_false_smooth", {here})));
             made.smooth = entry.at("smooth").get<bool>();
         }
         if (entry.contains("ball")) {
             if (!entry.at("ball").is_string() ||
                 !plain_file(entry.at("ball").get<std::string>(), ".png"))
-                return std::unexpected(bad(
-                    where, here + ": 'ball' must be the plain name of a .png file, the picture the "
-                                  "ball is painted from, for example \"ball\": \"world.png\""));
+                return std::unexpected(
+                    bad(where, core::tr("mesh_content.ball_must_plain_name_png", {here})));
             made.ball = entry.at("ball").get<std::string>();
         }
         if (entry.contains("levels"))
@@ -194,11 +189,7 @@ core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> f
             for (const float v : point)
                 if (!(std::abs(static_cast<double>(v) * scale) <= farthest_point))
                     return core::fail(core::errc::bad_format,
-                                      "the mesh '" + mesh.name +
-                                          "' has a point too far from the model's middle: times "
-                                          "the list's 'scale' no coordinate may pass a million "
-                                          "million (1000000000000). Make the model or its 'scale' "
-                                          "smaller, for example \"scale\": 100");
+                                      core::tr("mesh_content.mesh_has_point_too_far", {mesh.name}));
     return model;
 }
 

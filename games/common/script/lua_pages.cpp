@@ -1,11 +1,13 @@
 #include "games/common/script/lua_pages.h"
 
+#include "core/words.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_store.h"
 #include "games/common/world/components.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,7 +80,7 @@ read_result<std::string> string_field(lua_State* l, int table, const char* name,
     }
     lua_pop(l, 1);
     if (type != LUA_TSTRING && type != LUA_TNIL)
-        return std::unexpected("'" + std::string(name) + "' is not a string");
+        return std::unexpected(core::tr("lua_pages.not_string", {std::string(name)}));
     return out;
 }
 
@@ -90,7 +92,7 @@ read_result<int> number_field(lua_State* l, int table, const char* name, int oth
     if (type == LUA_TNIL)
         return otherwise;
     if (type != LUA_TNUMBER || !is_integer || value < 0 || value > 100000)
-        return std::unexpected("'" + std::string(name) + "' is not a small whole number");
+        return std::unexpected(core::tr("lua_pages.not_small_whole_number", {std::string(name)}));
     return static_cast<int>(value);
 }
 
@@ -107,7 +109,7 @@ read_result<page_words> words_at(lua_State* l, int at) {
         return out;
     }
     if (!lua_istable(l, at))
-        return std::unexpected(std::string("words are a string, a whole number or a table"));
+        return std::unexpected(core::tr("lua_pages.words_string_whole_number_table"));
     const auto text = string_field(l, at, "text", "");
     if (!text)
         return std::unexpected(text.error());
@@ -125,7 +127,7 @@ read_result<page_words> words_at(lua_State* l, int at) {
     const auto found = std::find_if(std::begin(colours), std::end(colours),
                                     [&](const auto& c) { return c.first == *colour; });
     if (found == std::end(colours))
-        return std::unexpected("there is no colour '" + lettering(*colour) + "'");
+        return std::unexpected(core::tr("lua_pages.there_no_colour", {lettering(*colour)}));
     out.colour = found->second;
     return out;
 }
@@ -140,13 +142,13 @@ read_result<void> each_of(lua_State* l, int table, const char* name, std::size_t
     }
     if (type != LUA_TTABLE) {
         lua_pop(l, 1);
-        return std::unexpected("'" + std::string(name) + "' is not a list");
+        return std::unexpected(core::tr("lua_pages.not_list", {std::string(name)}));
     }
     const auto count = static_cast<std::size_t>(lua_rawlen(l, -1));
     if (count > most) {
         lua_pop(l, 1);
-        return std::unexpected("'" + std::string(name) + "' has more than " + std::to_string(most) +
-                               " entries");
+        return std::unexpected(
+            core::tr("lua_pages.has_more_than_entries", {std::string(name), std::to_string(most)}));
     }
     for (std::size_t i = 1; i <= count; ++i) {
         lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
@@ -227,7 +229,7 @@ screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string nam
 
 read_result<page_content> open_page::read(lua_State* l) {
     if (!lua_istable(l, -1))
-        return std::unexpected(std::string("its function did not return a table"));
+        return std::unexpected(core::tr("lua_pages.function_did_not_return_table"));
     const int table = lua_gettop(l);
     page_content out;
     const auto title = string_field(l, table, "title", "");
@@ -256,7 +258,7 @@ read_result<page_content> open_page::read(lua_State* l) {
                 } else {
                     lua_pop(l, 1);
                     if (type != LUA_TNIL)
-                        return std::unexpected(std::string("'choose' is not a function"));
+                        return std::unexpected(core::tr("lua_pages.choose_not_function"));
                 }
             }
             choices_.push_back(choice);
@@ -266,7 +268,7 @@ read_result<page_content> open_page::read(lua_State* l) {
         out.what = page_content::kind::table;
         read = each_of(l, table, "columns", most_columns, [&]() -> read_result<void> {
             if (!lua_istable(l, -1))
-                return std::unexpected(std::string("a column is a table"));
+                return std::unexpected(core::tr("lua_pages.column_table"));
             const auto name = string_field(l, -1, "title", "");
             const auto width = number_field(l, -1, "width", 8);
             if (!name)
@@ -279,7 +281,7 @@ read_result<page_content> open_page::read(lua_State* l) {
         if (read)
             read = each_of(l, table, "rows", most_entries, [&]() -> read_result<void> {
                 if (!lua_istable(l, -1))
-                    return std::unexpected(std::string("a row is a list"));
+                    return std::unexpected(core::tr("lua_pages.row_list"));
                 const int row = lua_gettop(l);
                 std::vector<page_words> cells;
                 for (std::size_t c = 0; c < out.columns.size(); ++c) {
@@ -305,7 +307,7 @@ read_result<page_content> open_page::read(lua_State* l) {
             if (!words)
                 return std::unexpected(words.error());
             if (!lua_istable(l, -1))
-                return std::unexpected(std::string("a cell is a table with its row and column"));
+                return std::unexpected(core::tr("lua_pages.cell_table_row_column"));
             const auto row = number_field(l, -1, "row", 1);
             const auto column = number_field(l, -1, "column", 1);
             if (!row)
@@ -313,7 +315,7 @@ read_result<page_content> open_page::read(lua_State* l) {
             if (!column)
                 return std::unexpected(column.error());
             if (*row < 1 || *column < 1 || static_cast<std::size_t>(*row) > most_entries)
-                return std::unexpected(std::string("rows and columns are counted from 1"));
+                return std::unexpected(core::tr("lua_pages.rows_columns_counted_from_1"));
             out.cells.push_back({*row - 1, *column - 1, std::move(*words)});
             return {};
         });
@@ -322,13 +324,11 @@ read_result<page_content> open_page::read(lua_State* l) {
         auto form = store_to_json(l, table, false, nullptr, &choices_);
         if (!form)
             return std::unexpected(
-                "the table its function returned cannot be shown: " + form.error() +
-                ". A form is made of words, numbers, true and false, functions, "
-                "and tables of those.");
+                core::tr("lua_pages.table_function_returned_cannot_shown", {form.error()}));
         whole_numbers(*form);
         out.form = std::make_shared<const nlohmann::json>(std::move(*form));
     } else {
-        return std::unexpected("there is no kind of page '" + lettering(*kind) + "'");
+        return std::unexpected(core::tr("lua_pages.there_no_kind_page", {lettering(*kind)}));
     }
     if (!read)
         return std::unexpected(read.error());
@@ -359,9 +359,7 @@ std::optional<page_content> open_page::show() {
     }
     if (content->what == page_content::kind::form && pages_->runtime &&
         pages_->runtime->random_drawn() != drawn) {
-        refuse("its function drew a random number. The function of a form only says what is on the "
-               "page, and runs again after every change: draw the number in an item's 'change' or "
-               "'choose', and keep it in a variable the page shows.");
+        refuse(core::tr("lua_pages.function_drew_random_number_function"));
         return std::nullopt;
     }
     return std::move(*content);
@@ -418,8 +416,7 @@ page_answer open_page::run(std::size_t index, const screens::form_value& value) 
             const std::string own = "mod." + mod.id() + ".";
             const std::string name = open->starts_with(own) ? *open : own + *open;
             if (!pages_->functions.contains(name))
-                return bad("a choice opens '" + lettering(*open) +
-                           "', which is no page of the mod's");
+                return bad(core::tr("lua_pages.choice_opens_which_no_page", {lettering(*open)}));
             field(l, answer, "arg");
             const int argument = luaL_ref(l, LUA_REGISTRYINDEX);
             auto next = maker_ ? maker_(source_of(pages_, name, argument, maker_)) : nullptr;
@@ -428,7 +425,7 @@ page_answer open_page::run(std::size_t index, const screens::form_value& value) 
             return done({page_answer::what::open, std::move(next)});
         }
     }
-    return bad("a choice returns nothing, \"close\" or {open = <page>}");
+    return bad(core::tr("lua_pages.choice_returns_nothing_close_open"));
 }
 
 /// A mod's line under a menu's own.
@@ -552,7 +549,7 @@ std::string own_page(lua_State* l, const std::string& mod, int argument) {
     if (name.starts_with(own) && name.size() > own.size())
         return std::string(name);
     if (name.empty() || name == own || name.starts_with("mod."))
-        luaL_error(l, "'%s' is no page of this mod's, which are '%s...'", text, own.c_str());
+        starspeed::script::lua_fail(l, "lua_pages.no_page_mods_which", {text, own.c_str()});
     return own + std::string(name);
 }
 

@@ -1,4 +1,5 @@
 // The saved game of the original, read and written: the codec of the `.SAV` file.
+#include "core/words.h"
 #include "dos16/formats/sav.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/dos16/campaign/original_campaign.h"
@@ -122,17 +123,15 @@ core::result<void> original_save_codec::write(campaign& c,
                                               const std::filesystem::path& file) const {
     using F = formats::original_save;
     if (!c.has_original_saves() || !c.ships().player_model().systems())
-        return fail(errc::unsupported, "this game has no saved game of an original");
+        return fail(errc::unsupported, core::tr("original_save.game_has_no_saved_game"));
     if (std::filesystem::exists(file))
-        return fail(errc::invalid, "a saved game of the original is not written over");
+        return fail(errc::invalid, core::tr("original_save.saved_game_original_not_written"));
     if (!c.absent_mod_states_.empty() || (c.mod_states_ && c.mod_states_->holds_state()))
-        std::fprintf(
-            stderr,
-            "warning: a saved game of the original cannot hold what mods keep; it is left out\n");
+        std::fputs(core::tr("original_save.warning_saved_game_original_cannot").c_str(), stderr);
     const bool hs = c.data().program.save_layout == 3;
     auto found = c.content_->cluster(c.current_cluster_);
     if (!found)
-        return fail(errc::not_found, "no cluster to save");
+        return fail(errc::not_found, core::tr("original_save.no_cluster_save"));
     auto& cluster = *found;
     if (!cluster)
         return std::unexpected(cluster.error());
@@ -271,7 +270,7 @@ core::result<void> original_save_codec::write(campaign& c,
     out.write(reinterpret_cast<const char*>(bytes->data()),
               static_cast<std::streamsize>(bytes->size()));
     if (!out)
-        return fail(errc::io, "cannot write " + file.string());
+        return fail(errc::io, core::tr("original_save.cannot_write", {file.string()}));
     return {};
 }
 
@@ -279,10 +278,10 @@ core::result<std::unique_ptr<ui::screen>>
 original_save_codec::read(campaign& c, const std::filesystem::path& file) const {
     const untold_scope quiet(c.untold_); // (as any load: see `load_from`)
     if (!c.has_original_saves() || !c.ships().player_model().systems())
-        return fail(errc::unsupported, "this game has no saved game of an original");
+        return fail(errc::unsupported, core::tr("original_save.game_has_no_saved_game"));
     std::ifstream in(file, std::ios::binary);
     if (!in)
-        return fail(errc::not_found, "cannot read " + file.string());
+        return fail(errc::not_found, core::tr("original_save.cannot_read", {file.string()}));
     const core::byte_vector bytes((std::istreambuf_iterator<char>(in)),
                                   std::istreambuf_iterator<char>());
     auto saved = formats::parse_sav(bytes);
@@ -307,10 +306,10 @@ original_save_codec::read(campaign& c, const std::filesystem::path& file) const 
             most = same, cluster_index = candidate;
     }
     if (cluster_index == 0)
-        return fail(errc::invalid, "this saved game is of a cluster this game does not have");
+        return fail(errc::invalid, core::tr("original_save.saved_game_cluster_game_does"));
     const auto here = saved->byte(F::current_system);
     if (here >= saved->cluster.systems.size())
-        return fail(errc::bad_format, "saved game: the ship is at a system the cluster lacks");
+        return fail(errc::bad_format, core::tr("original_save.saved_game_ship_system_cluster"));
 
     c.forget_game();
     c.world_.clear();

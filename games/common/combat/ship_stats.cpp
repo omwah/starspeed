@@ -1,5 +1,6 @@
 #include "games/common/combat/ship_stats.h"
 
+#include "core/words.h"
 #include "games/common/old_names.h"
 
 #include <algorithm>
@@ -30,8 +31,7 @@ std::optional<long> number(const json& v) {
     return out;
 }
 
-template <class T>
-bool put(T& field, const json& v) {
+template <class T> bool put(T& field, const json& v) {
     const auto n = number(v);
     if (!n || *n < std::numeric_limits<T>::min() || *n > std::numeric_limits<T>::max())
         return false;
@@ -46,38 +46,48 @@ bool change(ship_stats& s, const std::string& name, const json& v) {
         s.starts_at_top_speed = v.get<bool>();
         return true;
     }
-    if (name == "state") return put(s.state, v);
-    if (name == "model") return put(s.model, v);
-    if (name == "hull") return put(s.hull, v);
-    if (name == "top_speed") return put(s.top_speed, v);
-    if (name == "turn_rate") return put(s.turn_rate, v);
-    if (name == "radius") return put(s.radius, v);
-    if (name == "light") return put(s.light, v);
+    if (name == "state")
+        return put(s.state, v);
+    if (name == "model")
+        return put(s.model, v);
+    if (name == "hull")
+        return put(s.hull, v);
+    if (name == "top_speed")
+        return put(s.top_speed, v);
+    if (name == "turn_rate")
+        return put(s.turn_rate, v);
+    if (name == "radius")
+        return put(s.radius, v);
+    if (name == "light")
+        return put(s.light, v);
     return false;
 }
 
 } // namespace
 
 core::result<stats_book> stats_book::with(std::string_view text) const {
-    const auto refuse = [](const std::string& what) { return core::fail(core::errc::bad_format, "ship_stats.json: " + what); };
+    const auto refuse = [](const std::string& what) {
+        return core::fail(core::errc::bad_format, core::tr("ship_stats.ship_stats_json", {what}));
+    };
     const auto doc = json::parse(text, nullptr, false);
     if (!doc.is_object())
-        return refuse("not a JSON object");
+        return refuse(core::tr("ship_stats.not_json_object"));
     stats_book out = *this;
     for (const auto& [species, roles] : doc.items()) {
         const auto r = out.species_list_.find(species);
         if (r == out.species_list_.end() || !roles.is_object())
-            return refuse("no species '" + species + "' with roles" +
-                          (old_names::renamed(species) != species
-                               ? ": it is now '" + old_names::renamed(species) + "'"
-                               : std::string()));
+            return refuse(
+                core::tr("ship_stats.no_species_roles",
+                         {species, (old_names::renamed(species) != species
+                                        ? core::tr("ship_stats.now", {old_names::renamed(species)})
+                                        : std::string())}));
         for (const auto& [role, fields] : roles.items()) {
             const auto s = r->second.find(role);
             if (s == r->second.end() || !fields.is_object())
-                return refuse("no role '" + role + "' of '" + species + "' with fields");
+                return refuse(core::tr("ship_stats.no_role_fields", {role, species}));
             for (const auto& [name, value] : fields.items())
                 if (!change(s->second, name, value))
-                    return refuse("bad field '" + name + "' of " + species + "." + role);
+                    return refuse(core::tr("ship_stats.bad_field", {name, species, role}));
         }
     }
     return out;
@@ -87,12 +97,12 @@ core::result<stats_book> stats_book::from_text(std::string_view text) {
     // The file names every species and role: they are made empty first, then filled as a change is.
     const auto doc = json::parse(text, nullptr, false);
     if (!doc.is_object())
-        return core::fail(core::errc::bad_format, "ship_stats.json: not a JSON object");
+        return core::fail(core::errc::bad_format, core::tr("ship_stats.ship_stats_json_not_json"));
     stats_book empty;
     for (const auto& [species, roles] : doc.items()) {
         if (!roles.is_object())
             return core::fail(core::errc::bad_format,
-                              "ship_stats.json: no species '" + species + "' with roles");
+                              core::tr("ship_stats.ship_stats_json_no_species", {species}));
         for (const auto& [role, fields] : roles.items())
             empty.species_list_[species][role];
     }

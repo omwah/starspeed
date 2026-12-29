@@ -1,6 +1,7 @@
 #include "games/wide/supply/body_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <cstdint>
 #include <iterator>
@@ -23,9 +24,7 @@ bool read_body_place(sequence::json_reader& in, const json& value, const std::st
     }
     if (good && squared > 0 && squared <= std::int64_t{farthest_body} * farthest_body)
         return true;
-    return in.fail(where, "this does not say where the body is. Give three whole numbers, across, "
-                          "ahead and up from the middle of the space, not all 0 and at most "
-                          "4000000 units from it, for example \"place\": [0, 25000, 0].");
+    return in.fail(where, core::tr("body_layout_json.does_not_say_where_body"));
 }
 
 core::result<system_body_layout> read_body_layout(std::string_view text, const std::string& path) {
@@ -33,21 +32,17 @@ core::result<system_body_layout> read_body_layout(std::string_view text, const s
     try {
         doc = json::parse(text.begin(), text.end());
     } catch (const json::exception&) {
-        return core::fail(core::errc::invalid,
-                          path +
-                              ": the file could not be read as JSON. Check for a missing "
-                              "comma, quote or bracket" +
-                              core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("body_layout_json.file_could_not_read_json",
+                                                        {path, core::json_fault_note(text)}));
     }
     sequence::json_reader in(path);
     system_body_layout out;
     const auto bad = [&]() -> core::result<system_body_layout> {
         return std::unexpected(in.error());
     };
-    const std::string example = "for example {\"system\": \"Harbour\", \"bodies\": "
-                                "{\"sys.world\": {\"place\": [0, 25000, 0]}}}.";
+    const std::string example = core::tr("body_layout_json.system_harbour_bodies_sys_world");
     if (!doc.is_object()) {
-        in.fail("", "the file must hold one system's bodies, written between { and }, " + example);
+        in.fail("", core::tr("body_layout_json.file_must_hold_one_systems", {example}));
         return bad();
     }
     // (A key that begins with `_` and holds text is a comment.)
@@ -60,17 +55,14 @@ core::result<system_body_layout> read_body_layout(std::string_view text, const s
     if (system == doc.end() || !system->is_string() ||
         system->get_ref<const std::string&>().empty() || bodies == doc.end() ||
         !bodies->is_object()) {
-        in.fail("",
-                "the file must give 'system' the system's name and list its 'bodies', " + example);
+        in.fail("", core::tr("body_layout_json.file_must_give_system_systems", {example}));
         return bad();
     }
     out.system = system->get<std::string>();
     for (const auto& [id, body] : bodies->items()) {
         const std::string where = "'bodies' '" + id + "'";
         if (!is_body_id(id) || !body.is_object() || !body.contains("place")) {
-            in.fail(where, "a system's bodies are sys.world, sys.second and sys.sun, and each is "
-                           "given its place, for example \"sys.sun\": {\"place\": "
-                           "[-400000, 900000, 0]}.");
+            in.fail(where, core::tr("body_layout_json.systems_bodies_sys_world_sys"));
             return bad();
         }
         if (!in.keys(body, {"place"}, where) ||

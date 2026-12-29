@@ -1,5 +1,6 @@
 #include "games/wide/pack/withheld_screens.h"
 
+#include "core/words.h"
 #include "games/common/campaign/screen_parts.h"
 
 #include <algorithm>
@@ -77,57 +78,58 @@ bool content_draws_window_pages(const supply::content_source& content) {
 std::string content_lacks(const supply::content_source& content, std::string_view name) {
     if (name == "chart" || name == "system_page" || name == "system_view")
         return content.has_cluster(1) ? std::string()
-                                      : "there is no clusters/1.json, the first cluster";
+                                      : core::tr("withheld_screens.there_no_clusters_1_json");
     // (The cockpit is drawn from its picture and the ship models; a fight's is laid out by its
     // record, which the game must give.)
     if (among(cockpit_screens, name)) {
         if (content.cockpit().picture.empty())
-            return "the cockpit has no picture (content/cockpit.json names it)";
+            return core::tr("withheld_screens.cockpit_has_no_picture_content");
         if (!content.has_models("ships"))
-            return "there is no models/ships.json, the ship models";
+            return core::tr("withheld_screens.there_no_models_ships_json");
         if ((name == "cockpit" || name == "practice_fight") && !content.cockpit_layout())
-            return "there is no layouts/cockpit.json, the cockpit's layout";
+            return core::tr("withheld_screens.there_no_layouts_cockpit_json");
         return {};
     }
     if (among(opening_screens, name))
-        return content.has_models("title") ? std::string()
-                                           : "there is no models/title.json, the title's models";
+        return content.has_models("title")
+                   ? std::string()
+                   : core::tr("withheld_screens.there_no_models_title_json");
     if (name == "talk") {
         // (what is not there asks for no file: the layout is looked at first)
         if (!content.translator().layout)
-            return "there is no layouts/talk.json, the talk's layout";
+            return core::tr("withheld_screens.there_no_layouts_talk_json");
         const auto fonts = content.fonts("talk");
         if (!fonts || fonts->empty())
-            return "there is no usable fonts/talk.json, the talk's font";
+            return core::tr("withheld_screens.there_no_usable_fonts_talk");
         const auto& buttons = content.translator().layout->buttons_picture;
         if (!content.picture(buttons))
-            return "there is no picture '" + buttons + "' (pictures/" + buttons +
-                   ".png), the talk's buttons";
+            return core::tr("withheld_screens.there_no_picture_pictures_png", {buttons});
         return {};
     }
     if (name == "trade") { // (its layout, and the species' prices)
         if (!content.trading().page)
-            return "there is no layouts/trade.json, the trading page's layout";
+            return core::tr("withheld_screens.there_no_layouts_trade_json");
         if (content.trading().prices.empty())
-            return "no species has prices (prices.json)";
+            return core::tr("withheld_screens.no_species_has_prices_prices");
         return {};
     }
     if (name == "engine_room") { // (its record, and the pictures and the font it names, as made)
         if (!content.engine_room())
-            return "there is no layouts/engine_room.json, the engine room's layout";
+            return core::tr("withheld_screens.there_no_layouts_engine_room");
         const auto parts = common::engine_room_parts(content);
         return parts ? std::string() : parts.error().message;
     }
-    if (name == "ending") { // (its record and what that names, as made; the words come from the rules)
+    if (name ==
+        "ending") { // (its record and what that names, as made; the words come from the rules)
         const auto& ending = content.ending();
         if (!ending.layout)
-            return "there is no layouts/ending.json, the ending's layout";
+            return core::tr("withheld_screens.there_no_layouts_ending_json");
         if (ending.picture.empty())
-            return "the ending names no picture (pictures/ending.png)";
+            return core::tr("withheld_screens.ending_names_no_picture_pictures");
         if (!content.animation("ending")) {
             // (A scene the reader refuses is told in the reader's words, not as a missing file.)
             const auto fault = content.animation_fault("ending");
-            return fault.empty() ? "there is no scenes/2d/ending.json, the ending's scene" : fault;
+            return fault.empty() ? core::tr("withheld_screens.there_no_scenes_2d_ending") : fault;
         }
         const auto parts = common::ending_parts_of(content);
         return parts ? std::string() : parts.error().message;

@@ -2,6 +2,7 @@
 
 #include "audio/mixer.h"
 #include "content/content.h"
+#include "core/words.h"
 #include "engine/settings/settings.h"
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
@@ -139,7 +140,8 @@ private:
 class system_screen final : public screen {
 public:
     std::string_view name() const override { return "system_view"; }
-    /// Makes the conversation screen for a species, or null if that species has nobody to talk to yet.
+    /// Makes the conversation screen for a species, or null if that species has nobody to talk to
+    /// yet.
     using talk_factory = std::function<std::unique_ptr<screen>(int species)>;
     /// Makes the trading screen for a species, or null if that species does not trade.
     using trade_factory = std::function<std::unique_ptr<screen>(int species)>;
@@ -158,7 +160,8 @@ public:
     /// the layout hides a system not yet visited.
     void add_line(std::string words, std::function<std::unique_ptr<screen>()> open);
     /// What mines a deposit, in place of `survey::mine_into`.
-    using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
+    using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&,
+                                                    trade::holdings*)>;
     void set_miner(miner by) { miner_ = std::move(by); }
     /// Flying takes the page's place with the screen `leave` makes, when it makes one.
     void set_fly_leaves(leave_factory leave) { leave_ = std::move(leave); }
@@ -263,8 +266,8 @@ private:
     ship_factory ships_, flight_;
     leave_factory leave_;
     file_keys file_keys_;
-    std::vector<int>
-        lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5 leave, 6+ added
+    std::vector<int> lines_; ///< what each menu line is: 0 talk, 1 trade, 2 mine, 3 fly, 4 ship, 5
+                             ///< leave, 6+ added
     /// The lines added (`add_line`): their words, and what each puts over the page.
     std::vector<std::pair<std::string, std::function<std::unique_ptr<screen>()>>> added_;
     fight_factory fight_;
@@ -336,7 +339,8 @@ public:
     void draw(screen_context& ctx) override;
 
     const dialog::conversation_runner& runner() const { return runner_; }
-    /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
+    /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice
+    /// does).
     void pick(std::size_t n) { picked_ = static_cast<int>(n); }
     /// The words of the offers the talk shows now: the left-hand list, then the buttons (for
     /// tests).
@@ -370,9 +374,13 @@ public:
         leave_page_ = std::move(page);
     }
     /// What the node's "%s" is set to (asked with the node's number; empty for none).
-    void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
+    void set_insert(std::function<std::string(int node)> insert) {
+        insert_ = std::move(insert);
+        rebuild_menu();
+    }
 
-    /// Keeps the variables and the ship in step: called before a choice is taken and after it (with `true`).
+    /// Keeps the variables and the ship in step: called before a choice is taken and after it (with
+    /// `true`).
     void set_sync(std::function<void(bool after)> sync) { sync_ = std::move(sync); }
     /// The pilot's name, which the talk's words write as "{pilot}" (none: the game has no pilot,
     /// and the words stand as they are). Asked for as the words are shown.
@@ -422,7 +430,8 @@ public:
     void set_observer(observer who) { observer_ = std::move(who); }
 
     /// What the original's translator display is drawn from: the scene (a terrain picture with the
-    /// species' animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
+    /// species' animation over it, which carries the panel too), the sprites of the buttons, and
+    /// the two fonts.
     struct translator {
         std::shared_ptr<const content::image> backdrop, buttons;
         std::shared_ptr<const formats::pan_file> pan;
@@ -433,9 +442,11 @@ public:
         std::string fight_flag;
         /// The number of the terrain whose colours turn (the layout's `terrains`).
         int terrain = 0;
-        /// The words are set in the middle of the window (the original does it for two of the species).
+        /// The words are set in the middle of the window (the original does it for two of the
+        /// species).
         bool centred = false;
-        /// Runs of the picture's own colours shown in other places (one species colours its picture so).
+        /// Runs of the picture's own colours shown in other places (one species colours its picture
+        /// so).
         std::vector<dialog::colour_run> recolour;
         /// The talk is a call between ships, not with a place: the offers to trade are left out
         /// (a game that gives such talks a terrain of their own sets it).
@@ -457,9 +468,9 @@ public:
         return metrics_ ? metrics_->space : core::layout_space{};
     }
     /// Lays the plain conversation (the page shown where the game gives no translator) out by
-    /// `metrics`, a pack's frame and font: the words in a frame, the choices in another that scrolls
-    /// where they are many, and a line of keys. Up, down and the choosing key choose; left and right
-    /// turn the pages of words that do not fit.
+    /// `metrics`, a pack's frame and font: the words in a frame, the choices in another that
+    /// scrolls where they are many, and a line of keys. Up, down and the choosing key choose; left
+    /// and right turn the pages of words that do not fit.
     void set_page_metrics(const default_metrics& metrics) { metrics_ = metrics; }
     /// The colours that page's replies are drawn in (the scheme of the game's other menus).
     void set_menu_scheme(ui::page_scheme scheme) { scheme_ = ui::scheme_finder(std::move(scheme)); }
@@ -575,8 +586,7 @@ public:
     /// What is done round what `set_ended` gave, however the talk comes to its end. It is given
     /// after `set_ended`.
     void around_end(std::function<void()> before, std::function<void()> after) {
-        ended_ = [ended = std::move(ended_), before = std::move(before),
-                  after = std::move(after)] {
+        ended_ = [ended = std::move(ended_), before = std::move(before), after = std::move(after)] {
             before();
             if (ended)
                 ended();
@@ -611,7 +621,8 @@ private:
     bool point_at_choice(const render::renderer& r, const content::font& font,
                          const input::input_state& in, int& chosen);
     std::string inserted(std::string text) const;
-    /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
+    /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of
+    /// its left one.
     formats::dialog_node shown_node(std::size_t n) const;
     /// Node `n` with the state's own list in place of its left one, and every button shown.
     formats::dialog_node listed_node(std::size_t n) const;
@@ -695,7 +706,8 @@ private:
 
     // The translator display.
     void draw_translator(screen_context& ctx);
-    // The translator's pointer: the place it is on (1..10, 99 for none) and what to do on a key or click.
+    // The translator's pointer: the place it is on (1..10, 99 for none) and what to do on a key or
+    // click.
     int place_at(int x, int y) const;
     bool place_usable(int place) const;
     int first_place() const;
@@ -706,7 +718,8 @@ private:
     int lines_of_text() const;
     /// The right-hand buttons a node shows (FIGHT goes when the species' flag is set).
     int right_count_of(const formats::dialog_node& n) const;
-    /// Whether node `node`'s words run on below the window, shown from line `first_line` at `y` down it.
+    /// Whether node `node`'s words run on below the window, shown from line `first_line` at `y`
+    /// down it.
     bool words_below(std::size_t node, int first_line, int y) const;
     /// Whether the words can be moved by the scroll button `button` (1 up, 2 down) now.
     bool can_scroll(int button) const;
@@ -739,20 +752,22 @@ private:
     } sprites_;
     int updates_ = 0, scene_steps_ = 0, terrain_ = 0, turned_ = 0, place_ = 99, scrolled_ = 0;
     bool placed_ = false, keyed_ = true;
-    // The flashing of the lit button: when the node began (in ticks of the 18.2 Hz clock), how many of the
-    // toggles it makes have been seen, which way the next one goes, and when the last red one began.
+    // The flashing of the lit button: when the node began (in ticks of the 18.2 Hz clock), how many
+    // of the toggles it makes have been seen, which way the next one goes, and when the last red
+    // one began.
     /// The tick of the original's clock at which the pointer's place goes dark after a choice.
     int dark_from() const { return (taken_at_ + 2) & ~1; }
     int node_tick_ = 0, toggles_seen_ = 0, flash_phase_ = 0, red_since_ = -100, first_toggle_ = 2;
-    // A choice takes effect two ticks after it is made (the old words stay, without the lit button).
+    // A choice takes effect two ticks after it is made (the old words stay, without the lit
+    // button).
     const std::map<std::string, std::int64_t>* vars_ = nullptr;
     int taken_ = -1, taken_at_ = 0, picked_ = -1;
-    // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), and when
-    // it began.
+    // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its
+    // end), and when it began.
     int scroll_dir_ = 0, scroll_from_ = 0;
     bool click_ = false, lit_ = false;
-    // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks, then
-    // are set back, once in a while (one tick in twenty starts it).
+    // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks,
+    // then are set back, once in a while (one tick in twenty starts it).
     int flicker_seen_ = 0, flicker_left_ = 0, flicker_turns_ = 0;
     core::shared_rng chance_; ///< the game's random numbers (see `draw_from`)
 };
@@ -798,7 +813,8 @@ public:
     struct fleet {
         std::shared_ptr<const formats::model_catalog> models;
         content::palette palette;
-        std::optional<flight::palette_blink> blink{}; ///< the cockpit's changing colours, for ships drawn in them
+        std::optional<flight::palette_blink>
+            blink{}; ///< the cockpit's changing colours, for ships drawn in them
     };
     /// How one species' ships are shown.
     struct ship_look {
@@ -813,13 +829,14 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
         std::vector<std::vector<shot>> species_list; ///< by species, the player's people first
-        std::vector<ship_look> looks;         ///< by the same places (none: every part lit, level)
-        std::vector<std::size_t> only;        ///< the places of `species` to show (empty: as the original chooses)
-        std::uint16_t pitch = 0;              ///< how far the eye looks down on them
+        std::vector<ship_look> looks; ///< by the same places (none: every part lit, level)
+        std::vector<std::size_t>
+            only; ///< the places of `species` to show (empty: as the original chooses)
+        std::uint16_t pitch = 0; ///< how far the eye looks down on them
         /// The space the page is laid out in. The original's (320 by 200) has the picture alone;
         /// another has the picture above the ship's name and line, in that space.
         core::layout_space space{};
-        bool closing_sound = true;            ///< whether a sound ends it
+        bool closing_sound = true; ///< whether a sound ends it
         /// Whether the first ship comes again after the last, so that only Escape leaves (a pack's
         /// viewer asks for it with `loop`); the original's ends by itself.
         bool loop = false;
@@ -940,8 +957,10 @@ private:
 /// enemy ships hunt you by the original's rules (see games/common/combat). Ship colours come from
 /// each side's palette: the player's, with the enemy species' own colours over its top 64 entries.
 /// What the graphics detail (3, the most, down to 1) is called.
-constexpr std::string_view detail_name(int detail) {
-    return detail >= 3 ? "Full" : detail == 2 ? "Still Target" : "Simple Ships";
+inline std::string detail_name(int detail) {
+    return detail >= 3   ? std::string("Full")
+           : detail == 2 ? core::tr("screens.still_target")
+                         : core::tr("screens.simple_ships");
 }
 
 /// How many ticks of the game's clock a frame of a fight takes (never fewer than 4, as the
@@ -980,28 +999,31 @@ public:
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
     /// status page and probe are not there.
     void set_practice(bool practice) { practice_ = practice; }
-    /// A fight of a journey does not end the cockpit: when it is won the ship flies on in it, with nothing
-    /// hostile left (the original's only returns to the quiet cockpit). Otherwise the screen leaves.
+    /// A fight of a journey does not end the cockpit: when it is won the ship flies on in it, with
+    /// nothing hostile left (the original's only returns to the quiet cockpit). Otherwise the
+    /// screen leaves.
     void set_stays_after_win(bool stays) { stays_after_win_ = stays; }
-    /// One hit of the emergency spindrive, as it is shown: the line, whether something broke, and the ship
-    /// after it.
+    /// One hit of the emergency spindrive, as it is shown: the line, whether something broke, and
+    /// the ship after it.
     struct drive_hit {
         std::string line;
         bool broke = false;
         combat::ship_holder ship;
     };
-    /// Shows `hits` one after another over this cockpit, the world standing still, then goes on to the
-    /// screen `after` makes.
-    void show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after);
+    /// Shows `hits` one after another over this cockpit, the world standing still, then goes on to
+    /// the screen `after` makes.
+    void show_drive_hits(std::vector<drive_hit> hits,
+                         std::function<std::unique_ptr<screen>()> after);
 
     struct assets {
-        /// The stars on the screen before, which the cockpit goes on with as they are when it is first shown
-        /// (none: it scatters its own).
+        /// The stars on the screen before, which the cockpit goes on with as they are when it is
+        /// first shown (none: it scatters its own).
         std::shared_ptr<const flight::starfield> stars;
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
         std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy species' models
         content::palette enemy_palette;                      ///< only entries 192..255 are used
-        /// The colours a fleet that fades from sight in one piece wears instead (Hyperspeed's species 29).
+        /// The colours a fleet that fades from sight in one piece wears instead (Hyperspeed's
+        /// species 29).
         std::optional<content::palette> cloak_palette;
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
@@ -1053,7 +1075,8 @@ public:
         std::array<std::string, 12> messages;
         /// The small font the lines in the bar under the view are set in (empty: the body font).
         content::font message_font;
-        /// What the enemy species' wreckage can give (an item of the ship's spares each, 0xFF: none).
+        /// What the enemy species' wreckage can give (an item of the ship's spares each, 0xFF:
+        /// none).
         std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
         /// The player's ship as it goes into the fight.
         combat::ship_holder ship;
@@ -1074,7 +1097,8 @@ public:
         std::optional<combat::approach_rules> approach_rules_given;
         /// How much of a species' hit reaches the ship (empty: all of it).
         std::function<int(int species, int amount)> hit_amount;
-        /// Applies that to the ship's systems and returns what found nothing to break (empty: `ship_systems::hit`).
+        /// Applies that to the ship's systems and returns what found nothing to break (empty:
+        /// `ship_systems::hit`).
         std::function<int(combat::ship_model&, int species, combat::hit_effect effect, int amount,
                           core::rng&)>
             systems_hit;
@@ -1234,23 +1258,25 @@ public:
         /// go (false) once `on_emergency` has drawn the escape's damage: the end of the fight is
         /// told then, so that the damage is the fight's whatever the end's handlers draw.
         std::function<void(bool hold)> hold_end_told;
-        /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
-        /// the store; and what it says when the enemy is still fighting.
+        /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles
+        /// in the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_model&, int missiles)>
             on_spindrive;
         std::string spindrive_in_fight;
-        /// Asked before the drive goes: a tampered one harms the ship and says so instead (empty: it goes).
+        /// Asked before the drive goes: a tampered one harms the ship and says so instead (empty:
+        /// it goes).
         std::function<std::string(combat::ship_model&)> on_drive_trap;
         /// The engine room over the ship as it is in this cockpit (null: none).
         std::function<std::unique_ptr<screen>(combat::ship_model&)> on_engine_room;
         /// Whether a practice fight opens it too (default not, as the original games' practice).
         bool room_in_practice = false;
-        /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
+        /// Whether up and down steer the other way round; shared by the fights of a game (null:
+        /// this one's own).
         std::shared_ptr<bool> airplane_control;
         /// The control layer of the cockpit (empty: the original's).
         controls::flight_controls_factory make_controls;
-        /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept between cockpits;
-        /// and what is said of it, before its name.
+        /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept
+        /// between cockpits; and what is said of it, before its name.
         std::shared_ptr<int> detail;
         /// The field of view the player has chosen, in degrees across the window (0 or null: the
         /// layout's own); read only where the layout lets it be chosen.
@@ -1280,7 +1306,7 @@ public:
         /// What the console says the first time in a fight that the turret fires by itself
         /// (empty: nothing).
         std::string gunner;
-        std::string wingman; ///< the same line for a fighter flying by itself
+        std::string wingman;     ///< the same line for a fighter flying by itself
         std::string wingman_tug; ///< and for its taking the ship while a fighter is flown
         /// Called with the cockpit's ship after `on_end`: what the end of the fight put into the
         /// ship's stores is put into this one too, which a cockpit that stays hands back again.
@@ -1304,8 +1330,11 @@ public:
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// What the pause menu asks of the cockpit as it closes.
         using pause_request = ::starspeed::games::screens::pause_request;
-        /// The pause menu over this cockpit (empty: no pausing, and Escape leaves a practice fight at once).
-        std::function<std::unique_ptr<screen>(std::shared_ptr<pause_request>, bool practice, bool no_save)> on_pause;
+        /// The pause menu over this cockpit (empty: no pausing, and Escape leaves a practice fight
+        /// at once).
+        std::function<std::unique_ptr<screen>(std::shared_ptr<pause_request>, bool practice,
+                                              bool no_save)>
+            on_pause;
         /// The control layer now chosen, and a number that changes with the choice (may be empty).
         std::function<std::pair<int, controls::flight_controls_factory>()> controls_now;
         /// Told when the cockpit's keys have changed airplane control or the detail (may be empty).
@@ -1316,8 +1345,9 @@ public:
         /// (`cues::flight_prefix`, `cues::fight_prefix`); without one, or with an empty word, the
         /// cockpit has no tune of its own.
         std::function<std::string()> music_stage;
-        /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
-        /// frames (the ship picking up speed from 10 toward 190), then `after_drive`'s screen replaces it.
+        /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames`
+        /// game frames (the ship picking up speed from 10 toward 190), then `after_drive`'s screen
+        /// replaces it.
         int drive_frames = 0;
         std::function<std::unique_ptr<screen>()> after_drive;
         /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
@@ -1339,7 +1369,8 @@ public:
             std::shared_ptr<int> departure;
         };
         /// Opens the chart over the cockpit; `fighting` is in a battle, `no_save` where a fleet is
-        /// closing (the chart then offers no save), `held` where a fleet that has the ship in the drive
+        /// closing (the chart then offers no save), `held` where a fleet that has the ship in the
+        /// drive
         /// (`meet_in_warp`) refuses every journey the chart could ask for.
         std::function<navigation(const combat::ship_model&, bool fighting, bool no_save, bool held)>
             on_navigate;
@@ -1429,8 +1460,9 @@ public:
     /// Puts the ship, at rest, in the port, which holds it from now on; its docking is not told.
     /// (False: this world has no such port.)
     virtual bool dock_now(const assets::held_port& /*port*/) { return false; }
-    /// The ship comes out of the spindrive into this cockpit: before anything else happens the view runs in from far
-    /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
+    /// The ship comes out of the spindrive into this cockpit: before anything else happens the view
+    /// runs in from far off, the stars streaming, and the ship then stands still. No orders are
+    /// taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
     /// The ship coming out of the drive is not shown (a 3D scene is in its place): it stands at
@@ -1446,10 +1478,10 @@ public:
     /// How much of each star's push is drawn as a line now, in per cent (see
     /// `cockpit_layout::streak_sublight`).
     int streak_percent() const;
-    /// Makes this cockpit the meeting with a fleet that does not attack, as the drive brings the ship near it:
-    /// `line` is up for a few frames while the ship slows and takes no orders. The view has only the stars (the fleet
-    /// is known by the target's display; there is no sight or radar). A key leads to `on_key`, and the passing of the
-    /// moment to `on_timeout`.
+    /// Makes this cockpit the meeting with a fleet that does not attack, as the drive brings the
+    /// ship near it: `line` is up for a few frames while the ship slows and takes no orders. The
+    /// view has only the stars (the fleet is known by the target's display; there is no sight or
+    /// radar). A key leads to `on_key`, and the passing of the moment to `on_timeout`.
     using next_fn = std::function<std::unique_ptr<screen>()>;
     /// `frames` is how long the moment lasts (`passing_frames` unless a fleet that may be hailed
     /// gives it longer, `hail_frames`).
@@ -1459,10 +1491,10 @@ public:
     bool passing() const { return passing_ > 0; }
     /// What a meeting that may be flown leads to (see `meet`).
     struct meeting_plan {
-        next_fn on_hail;  ///< the hail key (the probe's)
-        /// Asked as the hail key is pressed, before `on_hail`: pays for the probe, and answers false
-        /// where it cannot, when `no_probe_line` is said (if there are words) and the meeting goes
-        /// on. Empty: the hail costs nothing.
+        next_fn on_hail; ///< the hail key (the probe's)
+        /// Asked as the hail key is pressed, before `on_hail`: pays for the probe, and answers
+        /// false where it cannot, when `no_probe_line` is said (if there are words) and the meeting
+        /// goes on. Empty: the hail costs nothing.
         std::function<bool()> spend_probe;
         std::string no_probe_line;
         next_fn on_still; ///< the ship has stood still for the numbers' hold: the fleet's attack is
@@ -1503,9 +1535,9 @@ public:
         /// The hail: the ship drops out of the drive and hails the fleet (the probe key in the
         /// original games, the hail key in a meeting on a journey).
         next_fn on_probe;
-        /// Asked once, as the hail is made: true when the fleet ignores it (the console says `ignored_line`, nothing is
-        /// spent and the meeting goes on as if unasked, no more hails being taken). An empty `on_probe` takes no hail at
-        /// all.
+        /// Asked once, as the hail is made: true when the fleet ignores it (the console says
+        /// `ignored_line`, nothing is spent and the meeting goes on as if unasked, no more hails
+        /// being taken). An empty `on_probe` takes no hail at all.
         std::function<bool()> hail_ignored;
         std::string ignored_line; ///< what the console says then (empty: nothing)
         /// Asked as the probe key is pressed, before `on_probe`: pays for the probe, and answers
@@ -1519,8 +1551,9 @@ public:
         int engage_at = -1;
         /// Who is near (the species and the level of its fleet), kept for a save.
         int species = 0, level = 0;
-        /// An open meeting (`meet_open`): the hail is the hail key's (by radio, as in a meeting held in the drive), and
-        /// the probe key is left to launch a probe; false: the probe key is the hail, as the original games have it.
+        /// An open meeting (`meet_open`): the hail is the hail key's (by radio, as in a meeting
+        /// held in the drive), and the probe key is left to launch a probe; false: the probe key is
+        /// the hail, as the original games have it.
         bool hail_key = false;
     };
     /// Makes this cockpit, which must be in the drive (`assets::drive_frames` above 0), a warning
@@ -1537,12 +1570,13 @@ public:
     struct warning_state {
         int frames = 0; ///< frames of the warning run
         int engage_at = -1, species = 0, level = 0;
-        /// Of a meeting on a journey, open or held in the drive: how long it lasts in all (frames; 0: not known, as in
-        /// a save made before it was kept), and whether a hail has been made in it (a fleet that ignored it takes no
-        /// more).
+        /// Of a meeting on a journey, open or held in the drive: how long it lasts in all (frames;
+        /// 0: not known, as in a save made before it was kept), and whether a hail has been made in
+        /// it (a fleet that ignored it takes no more).
         int length = 0;
         bool hailed = false;
-        /// Of a meeting held in the drive (`meet_in_warp`; its `length` is the frames it lasts in all).
+        /// Of a meeting held in the drive (`meet_in_warp`; its `length` is the frames it lasts in
+        /// all).
         bool warp = false;
     };
     /// The warning's state, or none where no warning is on.
@@ -1564,16 +1598,17 @@ public:
     /// the ship go). Saved at, as a warning is (`warning_now`: the frames run, and whether the hail
     /// was made).
     void meet_in_warp(std::string line, warning_plan plan);
-    /// This cockpit, a rush of the drive, carries on a drive that was running in the cockpit before it (a meeting held
-    /// in the drive that has let the ship go): its hum goes on as the steady note, and the stars are at their rush
-    /// from the first frame.
+    /// This cockpit, a rush of the drive, carries on a drive that was running in the cockpit before
+    /// it (a meeting held in the drive that has let the ship go): its hum goes on as the steady
+    /// note, and the stars are at their rush from the first frame.
     void continue_drive();
     /// The target's display shows nothing (the fleet is not scanned).
     void leave_target_empty() {
         target_ = -1;
         still_target_.reset();
     }
-    /// A meeting with a fleet on a journey is on, held in the drive (`meet_in_warp`) or open (`meet_open`).
+    /// A meeting with a fleet on a journey is on, held in the drive (`meet_in_warp`) or open
+    /// (`meet_open`).
     bool journey_meeting() const { return open_meeting_ || warp_meeting_; }
     /// A meeting is held in the drive (`meet_in_warp`).
     bool warp_meeting() const { return warp_meeting_; }
@@ -1592,14 +1627,18 @@ public:
     /// How long a line of an approach is up before what it leads to follows: two seconds.
     static constexpr int approach_frames = 30;
     static constexpr int hail_frames = 150; ///< ten seconds
-    static constexpr int passing_frames = 60, passing_speed = 180, passing_throttle = 110, passing_top_speed = 200;
+    static constexpr int passing_frames = 60, passing_speed = 180, passing_throttle = 110,
+                         passing_top_speed = 200;
     /// The speed the ship's throttle is set to.
     std::int16_t throttle() const { return throttle_.target; }
     /// The graphics detail: 3 (the most) down to 1.
     int detail() const { return passing_ > 0 ? 3 : assets_.detail ? *assets_.detail : 3; }
-    /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
+    /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`)
+    /// to be drawn.
     static constexpr int coming_in_frames = 40, coming_in_speed = 190, coming_in_low_speed = 10;
-    static constexpr int coming_in_distance(int frames_left) { return (frames_left - 1) * (0x7FFF / coming_in_frames); }
+    static constexpr int coming_in_distance(int frames_left) {
+        return (frames_left - 1) * (0x7FFF / coming_in_frames);
+    }
     /// The missiles left in the ship's store (one for every kind).
     int missiles() const { return missiles_; }
     /// What the blasters of a craft have to fire with (0 to 0x800).
@@ -1793,7 +1832,8 @@ protected:
     bool point_held_ = false;       ///< `flight.point` is held
     bool pointer_was_free_ = false; ///< (for the pointer to be put in the view as it is let go)
     screen_action drive_hit_step(screen_context& ctx);
-    /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
+    /// What a change of view sounds like: silence, then the engines of what is flown if it is
+    /// moving.
     void view_sound();
     /// The engines starting up or falling quiet.
     void engine_sound(int before, int after);
@@ -1833,15 +1873,16 @@ protected:
     /// The frame's view (what the game frame shows from the eye, taken when the frame has run; each
     /// world keeps its own) is to be taken again.
     bool view_stale_ = true;
-    /// The view the objects are seen in as the screen now is: from which craft, how it points and over what part of
-    /// the picture. None while no objects are shown.
+    /// The view the objects are seen in as the screen now is: from which craft, how it points and
+    /// over what part of the picture. None while no objects are shown.
     struct scene_eye {
         int eye = 0;
         const flight::attitude* look = nullptr;
         space3d::view_window window;
     };
     std::optional<scene_eye> eye_now() const;
-    /// Whether the view comes from the craft that has gone from the ship (or from the ship, as its missile hits).
+    /// Whether the view comes from the craft that has gone from the ship (or from the ship, as its
+    /// missile hits).
     bool shows_missile_scene() const;
     /// The eye the frame's view was taken from (-1: none was).
     virtual int frame_view_eye() const = 0;
@@ -1853,7 +1894,8 @@ protected:
     /// The chosen target as the display shows it; `settled` says the fight itself may change doing
     /// so (otherwise a copy of it does).
     virtual shown_target target_now(bool settled) = 0;
-    /// Takes the frame's view and the target's picture once the frame has run, so that drawing changes nothing.
+    /// Takes the frame's view and the target's picture once the frame has run, so that drawing
+    /// changes nothing.
     void settle_view();
     void draw_missile_gauges(const cockpit_layout::missile_place& place, int slot);
     /// The slot in `layout.crafts` (and `assets.craft_art`) of the craft the view comes from, or
@@ -1893,9 +1935,9 @@ protected:
     static int in_power(long long speed, int percent);
     void recharge_weapons(int ticks);
     void probe_arrives();
-    bool save_refused() const; ///< no saving or loading once there is fighting
-    bool underway() const;     ///< in the drive, going into it or coming out of it
-    bool craft_out() const;    ///< a craft is flown or a probe is out
+    bool save_refused() const;  ///< no saving or loading once there is fighting
+    bool underway() const;      ///< in the drive, going into it or coming out of it
+    bool craft_out() const;     ///< a craft is flown or a probe is out
     bool probe_flying_ = false; ///< a probe has left and has not yet arrived
     /// The save key in the drive: answered with the refusal line. @return whether it was asked.
     bool refuse_save_underway(screen_context& ctx);
@@ -1905,7 +1947,7 @@ protected:
     void turn_flown(flight::attitude& look, const flight::turn_rates& rates);
     /// A game frame's turn by what the mouse has moved since the last.
     virtual void steer() = 0;
-    int engines_ = -1; ///< what `apply_engines` last gave
+    int engines_ = -1;                             ///< what `apply_engines` last gave
     int drive_percent_ = 100, turn_percent_ = 100; ///< and the percents it gave them at
     /// The attitude hold's key (Alt-H) and the flight assist's (Alt-B): a world with a hold or a
     /// flight assist switches it and says so.
@@ -1980,7 +2022,7 @@ protected:
     flight::throttle throttle_;
     int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     int fire_delay_ = 0; ///< the delay of the shot the fire clock counts down (the gun's meter)
-    int frames_ = 0; ///< game frames so far (the sight blinks on them)
+    int frames_ = 0;     ///< game frames so far (the sight blinks on them)
     /// The frames run (the fight's and the breaking up's), for the window alone: never saved,
     /// never hashed, read by nothing in the game.
     std::uint64_t frames_made_ = 0;
@@ -1995,7 +2037,8 @@ protected:
     /// Below the most detail the target's display holds one picture until it is drawn afresh.
     std::optional<shown_target> still_target_;
     void step_detail();
-    /// A frame of the other fleet going by: only the ship's speed, the stars and the target's display move.
+    /// A frame of the other fleet going by: only the ship's speed, the stars and the target's
+    /// display move.
     void passing_frame();
     int passing_ = 0; ///< frames of it left
     /// A meeting that is flown: the frames' watch for an approach or standing still, and the screen
@@ -2015,18 +2058,19 @@ protected:
     warning_plan warning_plan_;
     std::string warning_line_;
     int warning_frames_ = 0;
-    /// The warning is a meeting held in the drive (see `meet_in_warp`): the sim is not run, the ships of the fleet are
-    /// not drawn, and the target's display turns.
+    /// The warning is a meeting held in the drive (see `meet_in_warp`): the sim is not run, the
+    /// ships of the fleet are not drawn, and the target's display turns.
     bool warp_meeting_ = false;
-    /// The ships of the table are drawn in the view (not while the ship is passed by a fleet, or held in the drive in
-    /// a meeting, unless the fleet is shown).
+    /// The ships of the table are drawn in the view (not while the ship is passed by a fleet, or
+    /// held in the drive in a meeting, unless the fleet is shown).
     bool ships_in_view() const { return (passing_ == 0 && !warp_meeting_) || fleet_shown_; }
     /// A frame of a meeting held in the drive: the stars, the target's turn and the clock.
     void warp_frame();
-    /// A meeting on a journey (held in the drive, or open) goes on while a page is over the cockpit, the chart or a
-    /// file dialog or the Settings among them, and stands still only while the pause menu is up: on coming back, the
-    /// ticks the page was over it are counted into the meeting's time, as the frames they would have run (the world
-    /// of a meeting is not run; only its clock is). `from_pause` says the page was the pause menu, whose time is not.
+    /// A meeting on a journey (held in the drive, or open) goes on while a page is over the
+    /// cockpit, the chart or a file dialog or the Settings among them, and stands still only while
+    /// the pause menu is up: on coming back, the ticks the page was over it are counted into the
+    /// meeting's time, as the frames they would have run (the world of a meeting is not run; only
+    /// its clock is). `from_pause` says the page was the pause menu, whose time is not.
     void count_time_covered(const screen_context& ctx, bool from_pause);
     /// Time went by with something else over the cockpit (a page, the pause) since the last update.
     virtual void time_was_covered() {}
@@ -2045,8 +2089,9 @@ protected:
     /// `warning_line_`; it began at frame `open_start_` of `frames_`, and lasts `open_frames_`.
     bool open_meeting_ = false;
     int open_start_ = 0, open_frames_ = 0;
-    int open_beat_ = -1; ///< the second of the meeting the klaxon last sounded in
-    bool open_hailed_ = false; ///< a hail has been made in the open meeting (a fleet that ignores it is hailed once)
+    int open_beat_ = -1;       ///< the second of the meeting the klaxon last sounded in
+    bool open_hailed_ = false; ///< a hail has been made in the open meeting (a fleet that ignores
+                               ///< it is hailed once)
     /// What an open meeting asks of this step: the hail, the engaging, the end of its time.
     std::optional<screen_action> open_meeting_step(screen_context& ctx,
                                                    controls::flight_orders& asked);
@@ -2061,16 +2106,17 @@ protected:
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false;
-    bool paid_ = false;             ///< the fight was ended by meeting a demand
-    bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
+    bool paid_ = false; ///< the fight was ended by meeting a demand
+    bool ends_with_banner_ =
+        false; ///< the fight is over and says so: it ends when the line has been up
     bool stays_after_win_ = false;
-    bool settled_ = false; ///< what the win left has been taken stock of
-    void end_fight();      ///< hands the ship's state (and, once, a win) back
+    bool settled_ = false;      ///< what the win left has been taken stock of
+    void end_fight();           ///< hands the ship's state (and, once, a win) back
     void tell_of_hostilities(); ///< calls `on_hostilities` once there has been shooting
     bool armed_ = false;        ///< it was made with ships that may fight (`on_hostilities` given)
     bool hostile_ = false;      ///< there has been shooting (`on_hostilities` was called)
     void hold_end_told(bool hold); ///< `assets::hold_end_told`, where it is given
-    bool fight_done_ = false;   ///< the fight has ended (or the cockpit given up its ship)
+    bool fight_done_ = false;      ///< the fight has ended (or the cockpit given up its ship)
     /// Keeps the cockpit's tune playing, a game's that has one: the flight's, or the fight's while
     /// a fight is on. It is begun, a second after what played before it has been faded, as the
     /// cockpit comes up, as a fight begins or ends, and whenever something has ended it.
@@ -2078,14 +2124,16 @@ protected:
     std::string music_;           ///< the tune the cockpit wants (empty: not chosen yet)
     bool music_of_fight_ = false; ///< it is the fight's
     int music_wait_ = 0;          ///< ticks until it starts (0: none is about to)
-    void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
+    void settle_win(); ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;
     /// Whether the cockpit is taking orders, so that it can be paused.
     bool can_pause() const;
     std::shared_ptr<assets::pause_request> paused_; ///< a pause menu was opened over this cockpit
-    assets::pause_request::choice chosen_ = assets::pause_request::choice::none; ///< what it asked on closing
+    assets::pause_request::choice chosen_ =
+        assets::pause_request::choice::none; ///< what it asked on closing
     int controls_serial_ = 0;
-    bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
+    bool practice_ =
+        false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
     combat::ship_holder ship_;
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
@@ -2094,19 +2142,21 @@ protected:
     std::string view_line_;
     int view_clock_ = 0;
     static constexpr int view_line_frames = 22; ///< a second and a half
-    int reminder_clock_ = 0; ///< frames since the reminder was last said
-    int target_ = -1;      ///< index of the chosen enemy ship, or -1
+    int reminder_clock_ = 0;                    ///< frames since the reminder was last said
+    int target_ = -1;                           ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.
     flight::attitude missile_attitude_; ///< where the missile being flown points
-    std::optional<flight::attitude> turret_aim_; ///< how the turret aimed when it was last looked from
+    std::optional<flight::attitude>
+        turret_aim_; ///< how the turret aimed when it was last looked from
     flight::throttle missile_throttle_;
-    flight::starfield missile_stars_;   ///< the stars across the missile's wide view
+    flight::starfield missile_stars_; ///< the stars across the missile's wide view
     std::vector<std::uint8_t> missile_panel_;
     std::vector<std::vector<std::uint8_t>> craft_panels_; ///< the crafts' own, where they have one
     int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
     int flash_clock_ = 0;
-    int system_name_clock_ = 0; ///< frames the name of the system last hit stays on the missile's panel
+    int system_name_clock_ =
+        0; ///< frames the name of the system last hit stays on the missile's panel
     /// The pod's end: 0 to 2 are the three stretches of it (3, 7 and 3 times the frame ticks of
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;
@@ -2147,7 +2197,7 @@ protected:
     std::optional<std::pair<int, int>> began_held_;
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::unique_ptr<live_call> call_;
-    bool call_covered_ = false; ///< a page is over the cockpit with a call in it
+    bool call_covered_ = false;  ///< a page is over the cockpit with a call in it
     bool left_by_drive_ = false; ///< this step's leaving is the drive's: a call in it is hung up
     std::optional<assets::ringing> ringing_; ///< what rings now
     int ring_ticks_ = 0;
@@ -2160,8 +2210,10 @@ protected:
     /// Opens the pause over the cockpit (none: there is no pause page).
     std::optional<screen_action> open_pause(screen_context& ctx);
     void draw_call(screen_context& ctx);
-    std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
-    std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
+    std::shared_ptr<std::unique_ptr<screen>> loaded_ =
+        std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
+    std::shared_ptr<int>
+        departure_; ///< set by the chart over the fight when the spindrive is asked for
     bool doors_colours_gone_ = false;
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
     /// The spindrive's hum (see `hum_the_drive`): the voice that plays it (0: none), whether it has
@@ -2169,13 +2221,13 @@ protected:
     /// fall is to be played by this cockpit's first update.
     audio::voice_id drive_voice_ = 0;
     bool drive_hum_begun_ = false, drive_hands_on_ = false, drive_falls_ = false;
-    int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
+    int coming_in_ = 0;        ///< game frames of the way in still to run (see `come_out_of_drive`)
     bool fleet_shown_ = false; ///< see `show_the_fleet`
     /// How far off the ships still are with the view running in from the drive (0: where they are).
     int held_back() const {
         return coming_in_ > 0 && !fleet_shown_ ? coming_in_distance(coming_in_) : 0;
     }
-    void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
+    void take_stars(); ///< the stars of the screen before, if they are the ones to go on with
     /// Draws the layout's sky (in place of the stars' field) and dust over the view `left`, `top`,
     /// `w`, `h` as seen from `look` through a picture plane `focal` away; `dust` is the dust of the
     /// eye that looks.
@@ -2202,14 +2254,14 @@ protected:
     /// The renderer of the picture being drawn keeps the world's brushes for a GPU: the sky and
     /// the dust are told to it as strokes too (`cockpit_compositor::begin_world`).
     bool brushes_kept_ = false;
-    int dust_launches_ = 0;        ///< how many times a craft's dust has been scattered
+    int dust_launches_ = 0;              ///< how many times a craft's dust has been scattered
     void move_stars(bool glide = false); ///< the stars' step of one game frame, by what the flown
                                          ///< craft has turned and its speed
-    int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
+    int arrival_updates_ = 0;            ///< updates since the cockpit appeared out of the bay
     void draw_doors();
-    int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
-    int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
-    bool fire_ready_ = false;      ///< the fire key was let go since the view changed or a page closed
+    int blaster_charge_ = 0;  ///< what the blasters of a craft have to fire with (0 to 0x800)
+    int blaster_clock_ = 0;   ///< ticks until a craft's blasters may fire again
+    bool fire_ready_ = false; ///< the fire key was let go since the view changed or a page closed
     /// Puts a page over the cockpit.
     ui::screen_action open_over(std::unique_ptr<ui::screen> page);
     /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
@@ -2310,8 +2362,8 @@ protected:
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
-    std::vector<int> bar_values_;   ///< what the panel's bars read this frame (kept to reuse)
-    std::vector<int> bar_overs_;    ///< and what is laid over them
+    std::vector<int> bar_values_; ///< what the panel's bars read this frame (kept to reuse)
+    std::vector<int> bar_overs_;  ///< and what is laid over them
     /// The window the view looks out of (-1: from the layout's eye; a world with windows).
     virtual int window_shown() const { return -1; }
     /// Called as a frame of the fight is about to run, and after it.

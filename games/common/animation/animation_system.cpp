@@ -1,5 +1,7 @@
 #include "games/common/animation/animation_system.h"
 
+#include "core/words.h"
+
 namespace starspeed::games::animation {
 
 using core::errc;
@@ -26,14 +28,16 @@ core::result<control_status> animation_system::run_control() {
     };
     auto pop = [&]() -> core::result<std::int16_t> {
         if (stack_.empty())
-            return fail(errc::invalid, "animation: control script pops an empty stack");
+            return fail(errc::invalid,
+                        core::tr("animation_system.animation_control_script_pops_empty"));
         const auto v = stack_.back();
         stack_.pop_back();
         return v;
     };
     auto push = [&](std::int16_t v) -> core::result<void> {
         if (stack_.size() >= stack_depth)
-            return fail(errc::invalid, "animation: control script stack overflow");
+            return fail(errc::invalid,
+                        core::tr("animation_system.animation_control_script_stack_overflow"));
         stack_.push_back(v);
         return {};
     };
@@ -54,12 +58,14 @@ core::result<control_status> animation_system::run_control() {
         }
         const int op_byte = byte_at(pc_);
         if (op_byte < 0)
-            return fail(errc::invalid, "animation: control script runs past its end");
+            return fail(errc::invalid,
+                        core::tr("animation_system.animation_control_script_runs_past"));
         int advance = 1;
         switch (static_cast<control_op>(op_byte)) {
         case control_op::spawn: {
             if (stack_.size() < 7)
-                return fail(errc::invalid, "animation: spawn needs seven values");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_spawn_needs_seven_values"));
             const std::size_t d = stack_.size();
             std::int16_t actor_number = stack_[d - 6];
             if (actor_number == -1) { // pick a free actor; the last one if all are busy
@@ -115,18 +121,21 @@ core::result<control_status> animation_system::run_control() {
         case control_op::raise_event: {
             POP(value);
             if (events_.size() >= event_capacity)
-                return fail(errc::invalid, "animation: too many events queued");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_too_many_events_queued"));
             events_.push_back(value);
             break;
         }
         case control_op::push: {
             const int w = word_at(pc_ + 2);
             if (w < 0 || byte_at(pc_ + 1) < 0)
-                return fail(errc::invalid, "animation: control script runs past its end");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_control_script_runs_past"));
             std::int16_t v = static_cast<std::int16_t>(w);
             if (byte_at(pc_ + 1) != 0) {
                 if (w >= variable_count)
-                    return fail(errc::invalid, "animation: variable index out of range");
+                    return fail(errc::invalid,
+                                core::tr("animation_system.animation_variable_index_out_range"));
                 v = variables_[static_cast<std::size_t>(w)];
             }
             if (auto r = push(v); !r)
@@ -137,7 +146,8 @@ core::result<control_status> animation_system::run_control() {
         case control_op::pop_variable: {
             const int w = word_at(pc_ + 1);
             if (w < 0)
-                return fail(errc::invalid, "animation: control script runs past its end");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_control_script_runs_past"));
             POP(v);
             if (static_cast<std::int16_t>(w) >= 0 &&
                 static_cast<std::int16_t>(w) < variable_count) {
@@ -148,7 +158,8 @@ core::result<control_status> animation_system::run_control() {
         }
         case control_op::dup: {
             if (stack_.empty())
-                return fail(errc::invalid, "animation: dup on an empty stack");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_dup_on_empty_stack"));
             if (auto r = push(stack_.back()); !r)
                 return std::unexpected(r.error());
             break;
@@ -196,7 +207,8 @@ core::result<control_status> animation_system::run_control() {
                 break;
             default:
                 if (b == 0 || (b == -1 && a == -0x8000))
-                    return fail(errc::invalid, "animation: divide overflow");
+                    return fail(errc::invalid,
+                                core::tr("animation_system.animation_divide_overflow"));
                 r = static_cast<std::int16_t>(a / b);
                 break;
             }
@@ -206,7 +218,8 @@ core::result<control_status> animation_system::run_control() {
         case control_op::jump_if: {
             const int target = word_at(pc_ + 1);
             if (target < 0)
-                return fail(errc::invalid, "animation: control script runs past its end");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_control_script_runs_past"));
             POP(v);
             pc_ = v != 0 ? static_cast<std::uint16_t>(target) : wrap16(pc_ + 3);
             continue;
@@ -214,7 +227,8 @@ core::result<control_status> animation_system::run_control() {
         case control_op::jump: {
             const int target = word_at(pc_ + 1);
             if (target < 0)
-                return fail(errc::invalid, "animation: control script runs past its end");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_control_script_runs_past"));
             pc_ = static_cast<std::uint16_t>(target);
             continue;
         }
@@ -231,14 +245,16 @@ core::result<control_status> animation_system::run_control() {
         case control_op::call: {
             const int target = word_at(pc_ + 1);
             if (target < 0)
-                return fail(errc::invalid, "animation: control script runs past its end");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_control_script_runs_past"));
             if (auto r = push(static_cast<std::int16_t>(pc_ + 3)); !r)
                 return std::unexpected(r.error());
             pc_ = static_cast<std::uint16_t>(target);
             continue;
         }
         default:
-            return fail(errc::invalid, "animation: bad control opcode " + std::to_string(op_byte));
+            return fail(errc::invalid, core::tr("animation_system.animation_bad_control_opcode",
+                                                {std::to_string(op_byte)}));
         }
         pc_ = wrap16(pc_ + advance);
     }
@@ -263,7 +279,8 @@ core::result<void> animation_system::step_actor(int index) {
     // Bound the work per phase so a corrupt script is an error instead.
     for (int budget = 0; budget < 100000; ++budget) {
         if (a.pc >= program_.size())
-            return fail(errc::invalid, "animation: actor script runs past its end");
+            return fail(errc::invalid,
+                        core::tr("animation_system.animation_actor_script_runs_past"));
         const int op = static_cast<std::int8_t>(program_[a.pc]);
         switch (static_cast<actor_op>(op)) {
         case actor_op::show:
@@ -290,14 +307,16 @@ core::result<void> animation_system::step_actor(int index) {
             break;
         case actor_op::loop_start:
             if (a.loop_depth >= max_loop_depth)
-                return fail(errc::invalid, "animation: loops nested too deeply");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_loops_nested_too_deeply"));
             a.loop_counters[static_cast<std::size_t>(a.loop_depth++)] =
                 static_cast<std::uint16_t>(word(1));
             a.pc = wrap16(a.pc + 3);
             break;
         case actor_op::loop_end: {
             if (a.loop_depth <= 0)
-                return fail(errc::invalid, "animation: loop end without a loop");
+                return fail(errc::invalid,
+                            core::tr("animation_system.animation_loop_end_without_loop"));
             auto& counter = a.loop_counters[static_cast<std::size_t>(a.loop_depth - 1)];
             counter = wrap16(counter - 1);
             if (counter != 0) {
@@ -326,10 +345,11 @@ core::result<void> animation_system::step_actor(int index) {
             a.active = false;
             return {};
         default:
-            return fail(errc::invalid, "animation: bad actor opcode " + std::to_string(op));
+            return fail(errc::invalid, core::tr("animation_system.animation_bad_actor_opcode",
+                                                {std::to_string(op)}));
         }
     }
-    return fail(errc::invalid, "animation: actor script never yields");
+    return fail(errc::invalid, core::tr("animation_system.animation_actor_script_never_yields"));
 }
 
 core::result<void> animation_system::advance_actors() {

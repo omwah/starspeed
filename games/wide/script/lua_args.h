@@ -2,7 +2,9 @@
 /// Reading what a script gives a call of the program's: the keys of its table, and its fields as
 /// whole numbers, words, true or false, or JSON; each raises an error in the script naming the
 /// call where the value is wrong. (Shared by the calls of 3D scenes and of rooms.)
+#include "core/words.h"
 #include "games/common/script/lua_store.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -26,8 +28,9 @@ inline void only_keys(lua_State* l, int index, std::initializer_list<std::string
         if (lua_type(l, -1) != LUA_TSTRING ||
             std::ranges::find(known, std::string_view(lua_tostring(l, -1))) == known.end()) {
             if (lua_type(l, -1) == LUA_TSTRING)
-                luaL_error(l, "%s: there is nothing called '%s'", call, lua_tostring(l, -1));
-            luaL_error(l, "%s: its table's keys are names", call);
+                starspeed::script::lua_fail(l, "lua_args.there_nothing_called",
+                                            {call, lua_tostring(l, -1)});
+            starspeed::script::lua_fail(l, "lua_args.tables_keys_names", {call});
         }
     }
 }
@@ -51,8 +54,7 @@ inline std::optional<std::int64_t> whole_field(lua_State* l, int index, const ch
     const lua_Integer value = lua_tointegerx(l, -1, &whole);
     lua_pop(l, 1);
     if (type != LUA_TNUMBER || !whole || value < low || value > high)
-        luaL_error(l, "%s: '%s' must be a whole number from %I to %I", call, name,
-                   static_cast<lua_Integer>(low), static_cast<lua_Integer>(high));
+        starspeed::script::lua_fail(l, "lua_args.must_whole_number_from", {call, name, low, high});
     return value;
 }
 
@@ -64,7 +66,7 @@ inline std::optional<std::string> string_field(lua_State* l, int index, const ch
         return std::nullopt;
     }
     if (type != LUA_TSTRING && type != LUA_TNUMBER)
-        luaL_error(l, "%s: '%s' must be words", call, name);
+        starspeed::script::lua_fail(l, "lua_args.must_words", {call, name});
     std::size_t size = 0;
     lua_pushvalue(l, -1);
     const char* const text = lua_tolstring(l, -1, &size);
@@ -80,7 +82,7 @@ inline std::optional<bool> flag_field(lua_State* l, int index, const char* name,
     if (type == LUA_TNIL)
         return std::nullopt;
     if (type != LUA_TBOOLEAN)
-        luaL_error(l, "%s: '%s' must be true or false", call, name);
+        starspeed::script::lua_fail(l, "lua_args.must_true_false", {call, name});
     return value;
 }
 

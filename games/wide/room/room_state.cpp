@@ -1,6 +1,7 @@
 // A conversation's action `room_state:` (see the header).
 #include "games/wide/room/room_state.h"
 
+#include "core/words.h"
 #include "games/wide/room/room_director.h"
 
 #include <charconv>
@@ -11,7 +12,7 @@ namespace {
 
 core::result<room_state_action> bad(std::string_view arg, const std::string& why) {
     return core::fail(core::errc::invalid,
-                      "room_state:" + std::string(arg.substr(0, 64)) + ": " + why);
+                      core::tr("room_state.room_state", {std::string(arg.substr(0, 64)), why}));
 }
 
 /// A whole number of all of `text`.
@@ -51,25 +52,19 @@ std::string room_variable(std::string_view room, std::string_view name) {
 
 core::result<room_state_action> read_room_state(std::string_view arg) {
     room_state_action out;
-    const std::string forms =
-        "it must be <variable>=<number>, state:<object>:<state>, show:<object>, hide:<object>, "
-        "place:<object>:<x>,<y>, walk:<actor>:<x>,<y>, walk:<actor>:<object> or "
-        "face:<actor>:<way>";
+    const std::string forms = core::tr("room_state.must_variable_number_state_object");
     if (const auto equals = arg.find('='); equals != std::string_view::npos) {
         out.what = room_state_action::kind::set;
         out.name = std::string(arg.substr(0, equals));
         if (!room_name(out.name))
-            return bad(arg, "a room's variable is named by 1 to 24 lower case letters, digits "
-                            "and '_', starting with a letter");
+            return bad(arg, core::tr("room_state.rooms_variable_named_1_24"));
         if (reserved_room_variable(out.name))
-            return bad(arg, "'" + out.name +
-                                "' is a variable the program keeps for the room (how many times "
-                                "it has been entered): it is read, not set");
+            return bad(arg, core::tr("room_state.variable_program_keeps_room_how", {out.name}));
         const auto n = whole(arg.substr(equals + 1), -room_variable_most, room_variable_most);
         if (!n)
-            return bad(arg, "the value must be a whole number from " +
-                                std::to_string(-room_variable_most) + " to " +
-                                std::to_string(room_variable_most));
+            return bad(arg, core::tr("room_state.value_must_whole_number_from",
+                                     {std::to_string(-room_variable_most),
+                                      std::to_string(room_variable_most)}));
         out.number = *n;
         return out;
     }
@@ -83,7 +78,7 @@ core::result<room_state_action> read_room_state(std::string_view arg) {
     const std::string_view tail =
         second == std::string_view::npos ? std::string_view() : rest.substr(second + 1);
     if (!room_name(out.name))
-        return bad(arg, "'" + out.name.substr(0, 32) + "' is not the id of an object");
+        return bad(arg, core::tr("room_state.not_id_object", {out.name.substr(0, 32)}));
     const bool has_tail = second != std::string_view::npos;
     if (verb == "show" || verb == "hide") {
         out.what = verb == "show" ? room_state_action::kind::show : room_state_action::kind::hide;
@@ -97,15 +92,15 @@ core::result<room_state_action> read_room_state(std::string_view arg) {
         out.what = room_state_action::kind::state;
         out.value = std::string(tail);
         if (!room_name(out.value))
-            return bad(arg, "'" + out.value.substr(0, 32) + "' is not the name of a state");
+            return bad(arg, core::tr("room_state.not_name_state", {out.value.substr(0, 32)}));
         return out;
     }
     if (verb == "place") {
         out.what = room_state_action::kind::place;
         if (!place_of(tail, out.x, out.y))
-            return bad(arg, "the place must be <x>,<y>, whole numbers from " +
-                                std::to_string(-ceilings::place) + " to " +
-                                std::to_string(ceilings::place));
+            return bad(
+                arg, core::tr("room_state.place_must_x_y_whole",
+                              {std::to_string(-ceilings::place), std::to_string(ceilings::place)}));
         return out;
     }
     if (verb == "walk") {
@@ -114,14 +109,14 @@ core::result<room_state_action> read_room_state(std::string_view arg) {
             return out;
         out.value = std::string(tail);
         if (!room_name(out.value))
-            return bad(arg, "it walks to <x>,<y> or to an object, by its id");
+            return bad(arg, core::tr("room_state.walks_x_y_object_id"));
         return out;
     }
     if (verb == "face") {
         out.what = room_state_action::kind::face;
         const auto way = facing_of(tail);
         if (!way)
-            return bad(arg, "the way must be s, sw, w, nw, n, ne, e or se");
+            return bad(arg, core::tr("room_state.way_must_s_sw_w"));
         out.way = *way;
         return out;
     }
@@ -137,15 +132,15 @@ core::result<void> apply_room_state(const room_state_action& action, director& d
     };
     if (action.what == kind::set) {
         if (reserved_room_variable(action.name))
-            return fail("'" + action.name + "' is a variable the program keeps for the room");
+            return fail(core::tr("room_state.variable_program_keeps_room", {action.name}));
         if (!vars)
-            return fail("no game is being played, whose variables it would set");
+            return fail(core::tr("room_state.no_game_being_played_whose"));
         (*vars)[room_variable(room, action.name)] = action.number;
         return {};
     }
     const int index = d.find(action.name);
     if (index < 0)
-        return fail("the room '" + std::string(room) + "' has no object '" + action.name + "'");
+        return fail(core::tr("room_state.room_has_no_object", {std::string(room), action.name}));
     switch (action.what) {
     case kind::set:
         break;
@@ -163,8 +158,8 @@ core::result<void> apply_room_state(const room_state_action& action, director& d
         if (!action.value.empty()) {
             const int to = d.find(action.value);
             if (to < 0)
-                return fail("the room '" + std::string(room) + "' has no object '" + action.value +
-                            "' to walk to");
+                return fail(core::tr("room_state.room_has_no_object_walk",
+                                     {std::string(room), action.value}));
             const auto& record = d.at(to).record;
             x = record.walk_to ? record.walk_to->first : record.x;
             y = record.walk_to ? record.walk_to->second : record.y;
@@ -175,7 +170,7 @@ core::result<void> apply_room_state(const room_state_action& action, director& d
     }
     case kind::face:
         if (!d.is_actor(index))
-            return fail("the object '" + action.name + "' is no actor: it does not turn");
+            return fail(core::tr("room_state.object_no_actor_does_not", {action.name}));
         d.face(index, action.way);
         return {};
     }

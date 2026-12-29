@@ -5,6 +5,7 @@
 // reader of set files before anything is written.
 #include "core/json_fault.h"
 #include "core/sha256.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_set.h"
@@ -137,13 +138,13 @@ std::string_view shape_words(shape s) {
     case shape::polygon:
         return "a polygon";
     case shape::ellipse:
-        return "an ellipse";
+        return core::tr("room_import.ellipse");
     case shape::polyline:
         return "a polyline";
     case shape::text:
         return "a text";
     case shape::tile:
-        return "a tile object";
+        return core::tr("room_import.tile_object");
     }
     return "a shape";
 }
@@ -305,28 +306,21 @@ public:
 
     core::result<tiled_room> run(std::string_view text) {
         if (text.size() > tiled_ceilings::file_bytes)
-            return fail("(file)", "is larger than " +
-                                      std::to_string(tiled_ceilings::file_bytes >> 20) +
-                                      " MiB (a technical ceiling of the import)");
+            return fail("(file)", core::tr("room_import.larger_than_mib_technical_ceiling",
+                                           {std::to_string(tiled_ceilings::file_bytes >> 20)}));
         if (depth_of(text, tiled_ceilings::nesting) > tiled_ceilings::nesting)
-            return fail("(file)", "its objects and lists go more than " +
-                                      std::to_string(tiled_ceilings::nesting) +
-                                      " deep inside each other (a technical ceiling of the "
-                                      "import; a map of Tiled's goes a few deep)");
+            return fail("(file)", core::tr("room_import.objects_lists_go_more_than",
+                                           {std::to_string(tiled_ceilings::nesting)}));
         const json map = json::parse(text.begin(), text.end(), nullptr, false);
         if (map.is_discarded())
             return core::fail(core::errc::invalid,
-                              context_.shown +
-                                  ": is not JSON (export the map from Tiled as JSON, "
-                                  "a .tmj file; bytes that are no UTF-8 are not "
-                                  "JSON either)" +
-                                  core::json_fault_note(text));
+                              core::tr("room_import.not_json_export_map_from",
+                                       {context_.shown, core::json_fault_note(text)}));
         if (!map.is_object())
-            return fail("(file)", "is not a map of Tiled's: a JSON object with 'layers'");
+            return fail("(file)", core::tr("room_import.not_map_tileds_json_object"));
         if (const auto type = map.find("type");
             type != map.end() && (!type->is_string() || type->get<std::string>() != "map"))
-            return fail("(file)", "is not a map of Tiled's (its 'type' is not \"map\": a tileset "
-                                  "or a template is not a room)");
+            return fail("(file)", core::tr("room_import.not_map_tileds_type_not"));
         if (auto read = read_map(map); !read)
             return std::unexpected(read.error());
         return make();
@@ -344,13 +338,15 @@ private:
         if (at == in.end() || at->is_null())
             return otherwise;
         if (!at->is_number())
-            return fail(where, "'" + std::string(key) + "' is not a number");
+            return fail(where, core::tr("room_import.not_number", {std::string(key)}));
         const double v = at->get<double>();
         if (!std::isfinite(v) || std::fabs(v) > tiled_ceilings::place)
-            return fail(where, "'" + std::string(key) + "' is " +
-                                   (std::isfinite(v) ? "further than " : "no number within ") +
-                                   std::to_string(rm::ceilings::place) +
-                                   " units either way (a technical ceiling of rooms)");
+            return fail(where,
+                        core::tr("room_import.units_either_way_technical_ceiling",
+                                 {std::string(key),
+                                  (std::isfinite(v) ? core::tr("room_import.further_than")
+                                                    : core::tr("room_import.no_number_within")),
+                                  std::to_string(rm::ceilings::place)}));
         return v;
     }
 
@@ -362,20 +358,19 @@ private:
         if (at == in.end() || at->is_null())
             return out;
         if (at->is_object())
-            return fail(where, "has its properties in the form of Tiled before 1.2: open the map "
-                               "in a later Tiled and export it again");
+            return fail(where, core::tr("room_import.has_properties_form_tiled_before"));
         if (!at->is_array())
-            return fail(where, "'properties' is not a list");
+            return fail(where, core::tr("room_import.properties_not_list"));
         if (at->size() > tiled_ceilings::properties)
-            return fail(where, "has more than " + std::to_string(tiled_ceilings::properties) +
-                                   " properties (a technical ceiling of the import)");
+            return fail(where, core::tr("room_import.has_more_than_properties_technical",
+                                        {std::to_string(tiled_ceilings::properties)}));
         for (const auto& one : *at) {
             if (!one.is_object() || !one.contains("name") || !one.at("name").is_string() ||
                 !one.contains("value"))
-                return fail(where, "has a property without a name or a value");
+                return fail(where, core::tr("room_import.has_property_without_name_value"));
             const auto name = one.at("name").get<std::string>();
             if (std::ranges::any_of(out, [&](const auto& p) { return p.first == name; }))
-                return fail(where, "has the property '" + printable(name) + "' twice");
+                return fail(where, core::tr("room_import.has_property_twice", {printable(name)}));
             property p;
             p.type = one.contains("type") && one.at("type").is_string()
                          ? one.at("type").get<std::string>()
@@ -391,39 +386,39 @@ private:
         tiled_object o;
         o.layer = layer;
         std::string where =
-            "layer '" + printable(layer) + "', object [" + std::to_string(index) + "]";
+            core::tr("room_import.layer_object", {printable(layer), std::to_string(index)});
         if (!in.is_object())
-            return fail(where, "is not an object");
+            return fail(where, core::tr("room_import.not_object"));
         if (const auto id = in.find("id"); id != in.end()) {
             if (!id->is_number_integer() && !id->is_number_unsigned())
-                return fail(where, "its 'id' is not a whole number");
+                return fail(where, core::tr("room_import.id_not_whole_number"));
             if (id->is_number_unsigned() && id->get<std::uint64_t>() > static_cast<std::uint64_t>(1)
                                                                            << 40)
-                return fail(where, "its 'id' is too large");
+                return fail(where, core::tr("room_import.id_too_large"));
             o.id = id->is_number_unsigned() ? static_cast<long long>(id->get<std::uint64_t>())
                                             : id->get<long long>();
-            where = "layer '" + printable(layer) + "', object " + std::to_string(o.id);
+            where =
+                core::tr("room_import.layer_object_2", {printable(layer), std::to_string(o.id)});
         }
         if (const auto name = in.find("name"); name != in.end() && !name->is_null()) {
             if (!name->is_string())
-                return fail(where, "its 'name' is not words");
+                return fail(where, core::tr("room_import.name_not_words"));
             o.name = name->get<std::string>();
             if (o.name.size() > 256)
-                return fail(where, "its name is longer than 256 bytes");
+                return fail(where, core::tr("room_import.name_longer_than_256_bytes"));
             if (!o.name.empty())
                 where += " '" + printable(o.name) + "'";
         }
         o.told = where;
         if (in.contains("template"))
-            return fail(where, "is made from a template (a .tx file), which the import does not "
-                               "read: detach it from its template in Tiled");
+            return fail(where, core::tr("room_import.made_from_template_tx_file"));
         std::string type, cls;
         if (const auto t = in.find("type"); t != in.end() && t->is_string())
             type = t->get<std::string>();
         if (const auto c = in.find("class"); c != in.end() && c->is_string())
             cls = c->get<std::string>();
         if (!type.empty() && !cls.empty() && type != cls)
-            return fail(where, "has two classes ('type' and 'class' differ)");
+            return fail(where, core::tr("room_import.has_two_classes_type_class"));
         o.kind = type.empty() ? cls : type;
         auto x = number(in, "x", 0, where), y = number(in, "y", 0, where),
              w = number(in, "width", 0, where), h = number(in, "height", 0, where),
@@ -433,9 +428,8 @@ private:
                 return std::unexpected(n->error());
         o.x = *x, o.y = *y, o.w = *w, o.h = *h;
         if (*turn != 0)
-            return fail(where, "is turned (its rotation is " + number_words(*turn) +
-                                   " degrees): the import does not turn shapes; set its rotation "
-                                   "to 0, and draw it turned as a polygon");
+            return fail(where, core::tr("room_import.turned_rotation_degrees_import_does",
+                                        {number_words(*turn)}));
         const auto flag = [&](const char* key) {
             const auto at = in.find(key);
             return at != in.end() && at->is_boolean() && at->get<bool>();
@@ -447,21 +441,19 @@ private:
         shapes += flag("point") ? 1 : 0;
         shapes += flag("ellipse") ? 1 : 0;
         if (shapes > 1)
-            return fail(where, "is drawn as two shapes at once (of gid, point, ellipse, text, "
-                               "polyline and polygon, it gives more than one)");
+            return fail(where, core::tr("room_import.drawn_two_shapes_once_gid"));
         if (o.w < 0 || o.h < 0)
-            return fail(where, "has a size below nothing (" + number_words(o.w) + " by " +
-                                   number_words(o.h) + ")");
+            return fail(where, core::tr("room_import.has_size_below_nothing",
+                                        {number_words(o.w), number_words(o.h)}));
         if (in.contains("gid")) {
             const auto& gid = in.at("gid");
             if (!gid.is_number_unsigned() && !gid.is_number_integer())
-                return fail(where, "its 'gid' is not a whole number");
+                return fail(where, core::tr("room_import.gid_not_whole_number"));
             const auto value = gid.is_number_unsigned() ? gid.get<std::uint64_t>() : 0;
             if (value == 0 || value > 0xFFFFFFFFu)
-                return fail(where, "its 'gid' is no tile");
+                return fail(where, core::tr("room_import.gid_no_tile"));
             if (value & 0xF0000000u)
-                return fail(where, "is a tile object drawn flipped: the import does not flip; "
-                                   "flip the sprite in its own file, or unflip the tile");
+                return fail(where, core::tr("room_import.tile_object_drawn_flipped_import"));
             o.is = shape::tile;
         } else if (flag("point")) {
             o.is = shape::point;
@@ -476,14 +468,13 @@ private:
             const auto& points = in.at("polygon");
             if (!points.is_array() || points.size() < 3 ||
                 points.size() > static_cast<std::size_t>(rm::ceilings::points))
-                return fail(where, "its polygon must have 3 to " +
-                                       std::to_string(rm::ceilings::points) +
-                                       " corners (a technical ceiling of rooms)");
+                return fail(where, core::tr("room_import.polygon_must_have_3_corners",
+                                            {std::to_string(rm::ceilings::points)}));
             for (std::size_t i = 0; i < points.size(); ++i) {
                 const auto& p = points[i];
                 const std::string corner = where + ", corner " + std::to_string(i);
                 if (!p.is_object())
-                    return fail(corner, "is not {\"x\": ..., \"y\": ...}");
+                    return fail(corner, core::tr("room_import.not_x_y"));
                 const auto px = number(p, "x", 0, corner), py = number(p, "y", 0, corner);
                 if (!px)
                     return std::unexpected(px.error());
@@ -491,8 +482,8 @@ private:
                     return std::unexpected(py.error());
                 const double ax = o.x + *px, ay = o.y + *py;
                 if (std::fabs(ax) > tiled_ceilings::place || std::fabs(ay) > tiled_ceilings::place)
-                    return fail(corner, "lies further than " + std::to_string(rm::ceilings::place) +
-                                            " units either way (a technical ceiling of rooms)");
+                    return fail(corner, core::tr("room_import.lies_further_than_units_either",
+                                                 {std::to_string(rm::ceilings::place)}));
                 o.corners.emplace_back(*px, *py);
             }
         }
@@ -506,14 +497,12 @@ private:
     core::result<void> read_map(const json& map) {
         if (const auto inf = map.find("infinite");
             inf != map.end() && inf->is_boolean() && inf->get<bool>())
-            return fail("(map)", "is an infinite map (its layers in chunks), which has no size: "
-                                 "untick Infinite in the map's properties, so that it is the "
-                                 "room's size");
+            return fail("(map)", core::tr("room_import.infinite_map_layers_chunks_which"));
         const auto orientation = map.find("orientation");
         if (orientation == map.end() || !orientation->is_string() ||
             orientation->get<std::string>() != "orthogonal")
-            return fail("(map)", "is not orthogonal (its orientation must be \"orthogonal\": a "
-                                 "room is a flat picture)");
+            return fail("(map)",
+                        core::tr("room_import.not_orthogonal_orientation_must_orthogonal"));
         long long size[4] = {};
         const char* keys[4] = {"width", "height", "tilewidth", "tileheight"};
         for (int i = 0; i < 4; ++i) {
@@ -522,8 +511,8 @@ private:
                 (at->is_number_unsigned()
                      ? at->get<std::uint64_t>() > 65536
                      : (at->get<long long>() < 1 || at->get<long long>() > 65536)))
-                return fail("(map)", "'" + std::string(keys[i]) +
-                                         "' must be a whole number from 1 to 65536");
+                return fail("(map)", core::tr("room_import.must_whole_number_from_1",
+                                              {std::string(keys[i])}));
             size[i] = at->is_number_unsigned() ? static_cast<long long>(at->get<std::uint64_t>())
                                                : at->get<long long>();
         }
@@ -536,9 +525,8 @@ private:
         across_ = size[0] * size[2];
         down_ = size[1] * size[3];
         if (across_ < 16 || across_ > 4096 || down_ < 16 || down_ > 4096)
-            return fail("(map)", "is " + std::to_string(across_) + " by " + std::to_string(down_) +
-                                     " pixels: a room's space is 16 to 4096 units each way "
-                                     "(a pixel of the map is a unit of the room)");
+            return fail("(map)", core::tr("room_import.pixels_rooms_space_16_4096",
+                                          {std::to_string(across_), std::to_string(down_)}));
         auto props = properties(map, "(map)");
         if (!props)
             return std::unexpected(props.error());
@@ -551,40 +539,37 @@ private:
 
         const auto layers = map.find("layers");
         if (layers == map.end() || !layers->is_array())
-            return fail("(map)", "has no 'layers'");
+            return fail("(map)", core::tr("room_import.has_no_layers"));
         if (layers->size() > tiled_ceilings::layers)
-            return fail("(map)", "has more than " + std::to_string(tiled_ceilings::layers) +
-                                     " layers (a technical ceiling of the import)");
+            return fail("(map)", core::tr("room_import.has_more_than_layers_technical",
+                                          {std::to_string(tiled_ceilings::layers)}));
         std::set<std::string> names;
         std::size_t objects = 0;
         for (std::size_t i = 0; i < layers->size(); ++i) {
             const auto& layer = (*layers)[i];
             std::string where = "layer [" + std::to_string(i) + "]";
             if (!layer.is_object() || !layer.contains("type") || !layer.at("type").is_string())
-                return fail(where, "is not a layer of Tiled's (it has no 'type')");
+                return fail(where, core::tr("room_import.not_layer_tileds_has_no"));
             std::string name;
             if (const auto n = layer.find("name"); n != layer.end() && n->is_string())
                 name = n->get<std::string>();
             if (name.size() > 256 || !rm::utf8_text(name))
-                return fail(where, "its name is not words of at most 256 bytes");
+                return fail(where, core::tr("room_import.name_not_words_most_256"));
             where = "layer '" + printable(name) + "'";
             const auto type = layer.at("type").get<std::string>();
             if (type == "group")
-                return fail(where, "is a group of layers, which the import does not open: put "
-                                   "its layers at the top of the map");
+                return fail(where, core::tr("room_import.group_layers_which_import_does"));
             for (const char* key : {"offsetx", "offsety", "x", "y"}) {
                 const auto off = number(layer, key, 0, where);
                 if (!off)
                     return std::unexpected(off.error());
                 if (*off != 0)
-                    return fail(where, "is moved (its '" + std::string(key) +
-                                           "' is not 0), which the import does not do: set "
-                                           "its offset to 0 and move what is on it");
+                    return fail(where, core::tr("room_import.moved_not_0_which_import",
+                                                {std::string(key)}));
             }
             if (const auto p = layer.find("properties");
                 p != layer.end() && !p->is_null() && !(p->is_array() && p->empty()))
-                return fail(where, "has properties, which the import does not read: put them on "
-                                   "its objects, or on the map");
+                return fail(where, core::tr("room_import.has_properties_which_import_does"));
             if (type == "tilelayer") {
                 if (auto ok = tile_layer(layer, where); !ok)
                     return ok;
@@ -592,16 +577,17 @@ private:
             }
             if (type == "imagelayer") {
                 if (!image_.empty())
-                    return fail(where, "is a second image layer: a room has one backdrop");
+                    return fail(where, core::tr("room_import.second_image_layer_room_has"));
                 for (const char* key : {"repeatx", "repeaty"})
                     if (const auto r = layer.find(key);
                         r != layer.end() && r->is_boolean() && r->get<bool>())
-                        return fail(where, "repeats its picture, which a backdrop does not");
+                        return fail(where,
+                                    core::tr("room_import.repeats_picture_which_backdrop_does"));
                 const auto image = layer.find("image");
                 if (image == layer.end() || !image->is_string() ||
                     image->get<std::string>().empty() || image->get<std::string>().size() > 4096 ||
                     !rm::utf8_text(image->get<std::string>()))
-                    return fail(where, "has no picture");
+                    return fail(where, core::tr("room_import.has_no_picture"));
                 image_ = image->get<std::string>();
                 image_layer_ = where;
                 image_shown_ = shown_in_tiled(layer);
@@ -611,34 +597,31 @@ private:
                 continue;
             }
             if (type != "objectgroup")
-                return fail(where, "is a layer of the kind '" + printable(type) +
-                                       "', which the import does not know");
+                return fail(
+                    where, core::tr("room_import.layer_kind_which_import_does", {printable(type)}));
             if (std::ranges::find(known_layers, std::string_view(name)) == std::end(known_layers)) {
                 std::string list;
                 for (const auto known : known_layers)
                     list += (list.empty() ? "" : ", ") + std::string(known);
-                return fail(where, "is no layer the import knows (an object layer is named one "
-                                   "of: " +
-                                       list + ")");
+                return fail(where, core::tr("room_import.no_layer_import_knows_object", {list}));
             }
             if (!names.insert(name).second)
-                return fail(where, "is a second layer of that name: put their objects in one");
+                return fail(where, core::tr("room_import.second_layer_name_put_their"));
             const auto list = layer.find("objects");
             if (list == layer.end() || !list->is_array())
-                return fail(where, "has no 'objects'");
+                return fail(where, core::tr("room_import.has_no_objects"));
             objects += list->size();
             if (objects > tiled_ceilings::objects)
-                return fail(where, "brings the map to more than " +
-                                       std::to_string(tiled_ceilings::objects) +
-                                       " objects (a technical ceiling of the import)");
+                return fail(where, core::tr("room_import.brings_map_more_than_objects",
+                                            {std::to_string(tiled_ceilings::objects)}));
             auto& into = layers_[name];
             for (std::size_t k = 0; k < list->size(); ++k) {
                 auto o = object((*list)[k], name, k);
                 if (!o)
                     return std::unexpected(o.error());
                 if (o->id != 0 && !ids_.emplace(o->id, o->told).second)
-                    return fail(o->told, "has the number of another object (" + ids_.at(o->id) +
-                                             "): give each object its own (Tiled does)");
+                    return fail(o->told, core::tr("room_import.has_number_another_object_give",
+                                                  {ids_.at(o->id)}));
                 if (auto ok = allowed(o->properties, name, o->told); !ok)
                     return ok;
                 into.push_back(std::move(*o));
@@ -648,12 +631,11 @@ private:
         if (const auto marks = layers_.find("marks"); marks != layers_.end())
             for (const auto& o : marks->second) {
                 if (!o.kind.empty())
-                    return fail(o.told, "has the class '" + printable(o.kind) +
-                                            "', which a mark has not (leave it empty)");
+                    return fail(o.told, core::tr("room_import.has_class_which_mark_has",
+                                                 {printable(o.kind)}));
                 if (o.is != shape::point)
-                    return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                            ": the layer marks holds points only (places other "
-                                            "objects' walk_to and at name)");
+                    return fail(o.told, core::tr("room_import.layer_marks_holds_points_only",
+                                                 {std::string(shape_words(o.is))}));
                 marks_.emplace(o.id, std::pair{whole(o.x), whole(o.y)});
             }
         return {};
@@ -679,44 +661,35 @@ private:
         if (const auto at = layer.find("opacity"); at != layer.end()) {
             const bool number = at->is_number();
             if (!number || (!partly_clear && at->get<double>() != 1))
-                return "is drawn partly clear in Tiled (its Opacity is not 1)";
+                return core::tr("room_import.drawn_partly_clear_tiled_opacity");
         }
         if (const auto at = layer.find("tintcolor");
             at != layer.end() && *at != "" && *at != "#ffffff")
-            return "is drawn tinted in Tiled (it has a Tint Color)";
+            return core::tr("room_import.drawn_tinted_tiled_has_tint");
         if (const auto at = layer.find("mode"); at != layer.end() && *at != "normal")
-            return "is blended with the layers below it in Tiled (its Blend Mode is not Normal)";
+            return core::tr("room_import.blended_layers_below_tiled_blend");
         return {};
     }
 
     core::result<void> refuse_faded(const std::string& where, const std::string& how) const {
         if (grid_.full_colour)
-            return fail(where, how + ", which the import does not draw: set the layer's Blend "
-                                     "Mode to Normal and its Tint Color to none (its Opacity may "
-                                     "be any number, for example 50)");
-        return fail(where, how +
-                               ", which a palette picture, as a backdrop is, cannot be: set the "
-                               "layer's Opacity to 100, its Blend Mode to Normal and its Tint "
-                               "Color to none. (A backdrop in full colour can have a layer of "
-                               "any Opacity: for one, " +
-                               std::string(not_paletted) + ")");
+            return fail(where, core::tr("room_import.which_import_does_not_draw", {how}));
+        return fail(where, core::tr("room_import.which_palette_picture_backdrop_cannot",
+                                    {how, core::tr(not_paletted)}));
     }
 
     /// Reads a tile layer. One with no tile on it, as a new map has, is left alone.
     core::result<void> tile_layer(const json& layer, const std::string& where) {
         if (layer.contains("chunks"))
-            return fail(where, "is in chunks (an infinite map's), which the import does not read");
+            return fail(where, core::tr("room_import.chunks_infinite_maps_which_import"));
         const auto data = layer.find("data");
         if (data != layer.end() && data->is_string())
-            return fail(where, "has its tiles packed as base64, which the import does not read: in "
-                               "Tiled, choose Map > Map Properties, set Tile Layer Format to CSV, "
-                               "and save or export the map again");
+            return fail(where, core::tr("room_import.has_tiles_packed_base64_which"));
         if (data == layer.end() || !data->is_array())
-            return fail(where, "has no list of tiles ('data')");
+            return fail(where, core::tr("room_import.has_no_list_tiles_data"));
         if (data->size() > tile_ceilings::cells)
-            return fail(where, "has more than " + std::to_string(tile_ceilings::cells) +
-                                   " cells (a technical ceiling of the import): make the map of "
-                                   "larger tiles");
+            return fail(where, core::tr("room_import.has_more_than_cells_technical",
+                                        {std::to_string(tile_ceilings::cells)}));
         if (std::ranges::all_of(*data, [](const json& t) {
                 // (A cell of no tile is 0, whatever marks of a flip Tiled left on it.)
                 return t == 0 || (t.is_number_unsigned() && t.get<std::uint64_t>() <= 0xFFFFFFFFu &&
@@ -724,8 +697,7 @@ private:
             }))
             return {};
         if (!shown_in_tiled(layer)) {
-            notes_.push_back("note: " + where +
-                             " is hidden in Tiled, so its tiles are not drawn into the backdrop");
+            notes_.push_back(core::tr("room_import.note_hidden_tiled_tiles_not", {where}));
             return {};
         }
         if (const auto how = faded(layer, grid_.full_colour); !how.empty())
@@ -734,18 +706,15 @@ private:
             static_cast<std::size_t>(grid_.across) * static_cast<std::size_t>(grid_.down);
         if (data->size() != cells || layer.value("width", json(grid_.across)) != grid_.across ||
             layer.value("height", json(grid_.down)) != grid_.down)
-            return fail(where, "has " + std::to_string(data->size()) +
-                                   " cells and is not of the map's size, which is " +
-                                   std::to_string(grid_.across) + " by " +
-                                   std::to_string(grid_.down) +
-                                   " cells: open the map in Tiled and save it again");
+            return fail(where, core::tr("room_import.has_cells_not_maps_size",
+                                        {std::to_string(data->size()), std::to_string(grid_.across),
+                                         std::to_string(grid_.down)}));
         drawn_layer out{where, {}, {}, opacity_of(layer)};
         out.cells.reserve(cells);
         for (const auto& t : *data) {
             if (!t.is_number_unsigned() || t.get<std::uint64_t>() > 0xFFFFFFFFu)
-                return fail(where, "its cell " + std::to_string(out.cells.size()) +
-                                       " is not the number of a tile (a whole number from 0, "
-                                       "which is no tile, to 4294967295)");
+                return fail(where, core::tr("room_import.cell_not_number_tile_whole",
+                                            {std::to_string(out.cells.size())}));
             out.cells.push_back(static_cast<std::uint32_t>(t.get<std::uint64_t>()));
         }
         drawn_.push_back(std::move(out));
@@ -762,10 +731,13 @@ private:
                 std::string list;
                 for (const auto& k : known)
                     list += (list.empty() ? "" : ", ") + k;
-                return fail(where, "has the property '" + printable(name) + "', which " +
-                                       (layer == "(map)" ? std::string("a map")
-                                                         : "an object of the layer " + layer) +
-                                       " has not (" + (list.empty() ? "it has none" : list) + ")");
+                return fail(
+                    where,
+                    core::tr("room_import.has_property_which_has_not",
+                             {printable(name),
+                              (layer == "(map)" ? core::tr("room_import.map")
+                                                : core::tr("room_import.object_layer", {layer})),
+                              (list.empty() ? core::tr("room_import.has_none") : list)}));
             }
             const auto kind = kind_of_property(name);
             const auto is_whole = [](const json& v) { return whole_of(v).has_value(); };
@@ -780,18 +752,20 @@ private:
                 fits = (p.type == "string" && p.value.is_string()) ||
                        (p.type == "object" && is_whole(p.value));
             if (!fits)
-                return fail(where, "its property '" + name + "' must be of the type " +
-                                       (kind == "string" ? "string"
-                                        : kind == "int"  ? "int (a whole number)"
-                                        : kind == "bool" ? "bool"
-                                                         : "string (\"x, y\") or object (a point "
-                                                           "of the layer marks)") +
-                                       ", and it is of the type " + printable(p.type));
+                return fail(
+                    where,
+                    core::tr("room_import.property_must_type_type",
+                             {name,
+                              (kind == "string" ? core::tr("room_import.string")
+                               : kind == "int"  ? core::tr("room_import.int_whole_number")
+                               : kind == "bool" ? core::tr("room_import.bool")
+                                                : core::tr("room_import.string_x_y_object_point")),
+                              printable(p.type)}));
             if (p.value.is_string() && (p.value.get<std::string>().size() >
                                             static_cast<std::size_t>(rm::ceilings::text_bytes) ||
                                         !rm::utf8_text(p.value.get<std::string>())))
-                return fail(where, "its property '" + name + "' is not words of at most " +
-                                       rm::text_ceiling() + " (UTF-8)");
+                return fail(where, core::tr("room_import.property_not_words_most_utf",
+                                            {name, rm::text_ceiling()}));
         }
         return {};
     }
@@ -847,16 +821,14 @@ private:
                 return std::nullopt; // (Tiled's reference to nothing)
             const auto at = marks_.find(id);
             if (at == marks_.end())
-                return fail(o.told, "its property '" + std::string(key) + "' names object " +
-                                        std::to_string(id) +
-                                        ", which is no point of the layer marks");
+                return fail(o.told, core::tr("room_import.property_names_object_which_no",
+                                             {std::string(key), std::to_string(id)}));
             return std::optional{at->second};
         }
         const auto two = two_numbers(p->value.get<std::string>());
         if (!two)
-            return fail(o.told, "its property '" + std::string(key) +
-                                    "' must be two whole numbers \"x, y\" (or an object: a point "
-                                    "of the layer marks)");
+            return fail(o.told, core::tr("room_import.property_must_two_whole_numbers",
+                                         {std::string(key)}));
         return std::optional{*two};
     }
 
@@ -867,9 +839,8 @@ private:
             const int x0 = whole(o.x), y0 = whole(o.y), x1 = whole(o.x + o.w),
                       y1 = whole(o.y + o.h);
             if (x1 <= x0 || y1 <= y0)
-                return fail(o.told, "is a rectangle of no size once its corners are whole units "
-                                    "(it is " +
-                                        number_words(o.w) + " by " + number_words(o.h) + ")");
+                return fail(o.told, core::tr("room_import.rectangle_no_size_once_corners",
+                                             {number_words(o.w), number_words(o.h)}));
             out = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
             return out;
         }
@@ -914,7 +885,7 @@ private:
 
     core::result<void> require_name(const tiled_object& o) const {
         if (o.name.empty())
-            return fail(o.told, "has no name: an object's name in Tiled is its id in the room");
+            return fail(o.told, core::tr("room_import.has_no_name_objects_name"));
         return {};
     }
 
@@ -932,8 +903,8 @@ private:
                 return std::unexpected(name.error());
             doc["backdrop"] = *name;
         } else if (named_backdrop && !image_.empty())
-            return fail("(map)", "has a property 'backdrop' and an image layer (" + image_layer_ +
-                                     "): a room has one backdrop");
+            return fail("(map)",
+                        core::tr("room_import.has_property_backdrop_image_layer", {image_layer_}));
         if (has_tiles_) {
             // (drawn above)
         } else if (named_backdrop) {
@@ -942,11 +913,7 @@ private:
             // (No picture is drawn: the game shows the image layer's as it is.)
             if (!image_look_.empty())
                 return fail(image_layer_,
-                            image_look_ +
-                                ", and with no tiles in the map the game shows its picture as the "
-                                "file has it: set the layer's Opacity to 100, its Blend Mode to "
-                                "Normal and its Tint Color to none, and make the change in the "
-                                "picture itself");
+                            core::tr("room_import.no_tiles_map_game_shows", {image_look_}));
             auto backdrop = judge_backdrop(false);
             if (!backdrop)
                 return std::unexpected(backdrop.error());
@@ -963,8 +930,8 @@ private:
             if (auto ok = require_name(o); !ok)
                 return ok;
             if (!ids.insert(o.name).second)
-                return fail(o.told, "has the name of another object or actor ('" + o.name +
-                                        "'): each is its id in the room, which no two share");
+                return fail(o.told,
+                            core::tr("room_import.has_name_another_object_actor", {o.name}));
             return {};
         };
         const auto of = [&](const char* layer) -> const std::vector<tiled_object>& {
@@ -977,30 +944,29 @@ private:
         // hand-written states would be lost with it.)
         json before = json::object();
         if (context_.kept_from) {
-            const std::string old_file =
-                context_.kept_shown.empty() ? "the set file there before" : context_.kept_shown;
+            const std::string old_file = context_.kept_shown.empty()
+                                             ? core::tr("room_import.set_file_there_before")
+                                             : context_.kept_shown;
             const auto unreadable = [&](const std::string& why) {
                 return core::fail(core::errc::invalid,
-                                  context_.shown + ": the set file there before, " + old_file +
-                                      ", cannot be read (" + why +
-                                      "), and what of it is kept (each object's states) would be "
-                                      "lost: mend it, or take it away, and import again");
+                                  core::tr("room_import.set_file_there_before_cannot",
+                                           {context_.shown, old_file, why}));
             };
             const auto& text = *context_.kept_from;
             if (text.size() > rm::ceilings::file_bytes)
-                return unreadable("it is larger than " +
-                                  std::to_string(rm::ceilings::file_bytes >> 20) + " MiB");
+                return unreadable(core::tr("room_import.larger_than_mib",
+                                           {std::to_string(rm::ceilings::file_bytes >> 20)}));
             if (depth_of(text, rm::ceilings::nesting) > rm::ceilings::nesting)
-                return unreadable("its objects and lists go more than " +
-                                  std::to_string(rm::ceilings::nesting) + " deep");
+                return unreadable(core::tr("room_import.objects_lists_go_more_than_deep",
+                                           {std::to_string(rm::ceilings::nesting)}));
             const auto old = json::parse(text, nullptr, false);
             if (old.is_discarded())
-                return unreadable("it is not JSON" + core::json_fault_note(text));
+                return unreadable(core::tr("room_import.not_json", {core::json_fault_note(text)}));
             if (!old.is_object())
-                return unreadable("it is not a JSON object");
+                return unreadable(core::tr("room_import.not_json_object"));
             if (const auto list = old.find("objects"); list != old.end()) {
                 if (!list->is_array())
-                    return unreadable("its 'objects' is not a list");
+                    return unreadable(core::tr("room_import.objects_not_list"));
                 for (const auto& one : *list)
                     if (one.is_object() && one.contains("id") && one.at("id").is_string())
                         before[one.at("id").get<std::string>()] = one;
@@ -1013,9 +979,8 @@ private:
             if (auto ok = take_id(o); !ok)
                 return std::unexpected(ok.error());
             if (!o.kind.empty())
-                return fail(o.told, "has the class '" + printable(o.kind) +
-                                        "', which an object of the layer objects has not (leave "
-                                        "it empty)");
+                return fail(o.told, core::tr("room_import.has_class_which_object_layer",
+                                             {printable(o.kind)}));
             ordered one = ordered::object();
             one["id"] = o.name;
             copy_plain(o, one);
@@ -1031,9 +996,8 @@ private:
             case shape::point:
             case shape::tile: {
                 if (*at)
-                    return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                            " and has the property 'at': its place is where it "
-                                            "is drawn; take the property away");
+                    return fail(o.told, core::tr("room_import.has_property_place_where_drawn",
+                                                 {std::string(shape_words(o.is))}));
                 // (A tile object stands on its bottom edge: Tiled's place of it is its bottom
                 // left corner, and its sprite's origin is put at the middle of that edge.)
                 const int x = o.is == shape::tile ? whole(o.x + o.w / 2) : whole(o.x);
@@ -1049,9 +1013,8 @@ private:
                 if (*at)
                     one["at"] = ordered::array({dx, dy});
                 else if (find(o.properties, "sprite"))
-                    return fail(o.told, "has a sprite, and is " + std::string(shape_words(o.is)) +
-                                            " with no property 'at': a sprite is put at a place "
-                                            "(draw it as a point or a tile object, or give 'at')");
+                    return fail(o.told, core::tr("room_import.has_sprite_no_property_sprite",
+                                                 {std::string(shape_words(o.is))}));
                 if (o.is == shape::rectangle)
                     one["area"] = {{"box", ordered::array({(*c)[0].first - dx, (*c)[0].second - dy,
                                                            (*c)[2].first - (*c)[0].first,
@@ -1061,21 +1024,19 @@ private:
                 break;
             }
             default:
-                return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                        ", which an object is not drawn as (a rectangle or a "
-                                        "polygon for its area, a point or a tile object for its "
-                                        "sprite's place)");
+                return fail(o.told, core::tr("room_import.which_object_not_drawn_rectangle",
+                                             {std::string(shape_words(o.is))}));
             }
             // (Kept: the states of an object of the same id in the set file there before.)
             if (const auto old = before.find(o.name); old != before.end()) {
                 const bool tag = one.contains("tag");
                 if (!tag && old->contains("states") && !one.contains("states")) {
                     one["states"] = ordered::parse(old->at("states").dump());
-                    kept.push_back("objects: " + o.name + ": states");
+                    kept.push_back(core::tr("room_import.objects_states", {o.name}));
                 }
                 if (!tag && old->contains("state") && !one.contains("state")) {
                     one["state"] = ordered::parse(old->at("state").dump());
-                    kept.push_back("objects: " + o.name + ": state");
+                    kept.push_back(core::tr("room_import.objects_state", {o.name}));
                 }
             }
             origins_.push_back({"objects[" + std::to_string(objects.size()) + "]", o.told});
@@ -1085,10 +1046,8 @@ private:
         for (const auto& [id, old] : before.items())
             if (old.contains("states") &&
                 std::ranges::none_of(objects, [&](const ordered& o) { return o["id"] == id; }))
-                notes_.push_back("note: the states of '" + printable(id) +
-                                 "' in the set file there before are not kept: the map has no "
-                                 "object '" +
-                                 printable(id) + "'");
+                notes_.push_back(
+                    core::tr("room_import.note_states_set_file_there", {printable(id)}));
         if (!objects.empty())
             doc["objects"] = objects;
 
@@ -1096,10 +1055,10 @@ private:
         for (const auto& o : of("entries")) {
             if (o.is != shape::point)
                 return fail(o.told,
-                            "is " + std::string(shape_words(o.is)) + ": an entry is a point");
+                            core::tr("room_import.entry_point", {std::string(shape_words(o.is))}));
             if (!o.kind.empty())
-                return fail(o.told, "has the class '" + printable(o.kind) +
-                                        "', which an entry has not (leave it empty)");
+                return fail(o.told,
+                            core::tr("room_import.has_class_which_entry_has", {printable(o.kind)}));
             if (auto ok = require_name(o); !ok)
                 return std::unexpected(ok.error());
             ordered one = ordered::object();
@@ -1123,16 +1082,15 @@ private:
         std::vector<const tiled_object*> holes;
         for (const auto& o : of("walkable")) {
             if (o.is != shape::polygon && o.is != shape::rectangle)
-                return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                        ": a walkable area or a hole is a polygon or a rectangle");
+                return fail(o.told, core::tr("room_import.walkable_area_hole_polygon_rectangle",
+                                             {std::string(shape_words(o.is))}));
             if (o.kind == "hole") {
                 holes.push_back(&o);
                 continue;
             }
             if (!o.kind.empty())
-                return fail(o.told, "has the class '" + printable(o.kind) +
-                                        "': in the layer walkable, an object is an area (no "
-                                        "class) or a hole (the class hole)");
+                return fail(o.told, core::tr("room_import.has_class_layer_walkable_object",
+                                             {printable(o.kind)}));
             auto c = corners(o);
             if (!c)
                 return std::unexpected(c.error());
@@ -1147,10 +1105,10 @@ private:
             for (const auto* h : holes)
                 total += h->is == shape::rectangle ? 4 : h->corners.size();
             if (total > static_cast<std::size_t>(rm::walk_ceilings::corners))
-                return fail("layer 'walkable'", "has " + std::to_string(total) +
-                                                    " corners, its holes' counted: more than " +
-                                                    std::to_string(rm::walk_ceilings::corners) +
-                                                    " (a technical ceiling of rooms)");
+                return fail(
+                    core::tr("room_import.layer_walkable"),
+                    core::tr("room_import.has_corners_holes_counted_more",
+                             {std::to_string(total), std::to_string(rm::walk_ceilings::corners)}));
         }
         std::vector<std::vector<std::string>> hole_told(areas.size());
         for (const auto* h : holes) {
@@ -1164,11 +1122,10 @@ private:
                     }))
                     in.push_back(a);
             if (in.empty())
-                return fail(h->told, "is a hole in no walkable area: draw it inside the outline "
-                                     "of the area it is cut out of");
+                return fail(h->told, core::tr("room_import.hole_no_walkable_area_draw"));
             if (in.size() > 1)
-                return fail(h->told, "is a hole inside two walkable areas (" + areas[in[0]].told +
-                                         " and " + areas[in[1]].told + "): areas do not overlap");
+                return fail(h->told, core::tr("room_import.hole_inside_two_walkable_areas",
+                                              {areas[in[0]].told, areas[in[1]].told}));
             hole_told[in[0]].push_back(h->told);
             areas[in[0]].holes.push_back(std::move(*c));
         }
@@ -1196,15 +1153,14 @@ private:
         ordered behinds = ordered::array();
         for (const auto& o : of("walk_behinds")) {
             if (o.is != shape::polygon && o.is != shape::rectangle)
-                return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                        ": a walk-behind is a polygon or a rectangle");
+                return fail(o.told, core::tr("room_import.walk_behind_polygon_rectangle",
+                                             {std::string(shape_words(o.is))}));
             if (!o.kind.empty())
-                return fail(o.told, "has the class '" + printable(o.kind) +
-                                        "', which a walk-behind has not (leave it empty)");
+                return fail(o.told, core::tr("room_import.has_class_which_walk_behind",
+                                             {printable(o.kind)}));
             const auto* baseline = find(o.properties, "baseline");
             if (!baseline)
-                return fail(o.told, "has no property 'baseline' (int): the down of the room an "
-                                    "actor's feet are drawn behind it above");
+                return fail(o.told, core::tr("room_import.has_no_property_baseline_int"));
             auto c = corners(o);
             if (!c)
                 return std::unexpected(c.error());
@@ -1221,14 +1177,12 @@ private:
         const auto* far = find(map_properties_, "scale_far");
         const auto* near = find(map_properties_, "scale_near");
         if ((far == nullptr) != (near == nullptr))
-            return fail("(map)", "has one of the properties scale_far and scale_near: give both "
-                                 "(\"y, percent\" each) or neither");
+            return fail("(map)", core::tr("room_import.has_one_properties_scale_far"));
         if (far) {
             const auto f = two_numbers(far->value.get<std::string>());
             const auto n = two_numbers(near->value.get<std::string>());
             if (!f || !n)
-                return fail("(map)", "the properties scale_far and scale_near must each be two "
-                                     "whole numbers, \"y, percent\"");
+                return fail("(map)", core::tr("room_import.properties_scale_far_scale_near"));
             doc["scale"] = {{"far", ordered::array({f->first, f->second})},
                             {"near", ordered::array({n->first, n->second})}};
         }
@@ -1238,12 +1192,11 @@ private:
             if (auto ok = take_id(o); !ok)
                 return std::unexpected(ok.error());
             if (o.is != shape::point && o.is != shape::tile)
-                return fail(o.told, "is " + std::string(shape_words(o.is)) +
-                                        ": an actor is a point (where its feet are) or a tile "
-                                        "object (standing on the middle of its bottom edge)");
+                return fail(o.told, core::tr("room_import.actor_point_where_feet_tile",
+                                             {std::string(shape_words(o.is))}));
             if (!o.kind.empty())
-                return fail(o.told, "has the class '" + printable(o.kind) +
-                                        "', which an actor has not (leave it empty)");
+                return fail(o.told,
+                            core::tr("room_import.has_class_which_actor_has", {printable(o.kind)}));
             ordered one = ordered::object();
             one["id"] = o.name;
             const int x = o.is == shape::tile ? whole(o.x + o.w / 2) : whole(o.x);
@@ -1297,11 +1250,11 @@ private:
                     best = &o;
             }
             if (best)
-                why += " (in the map: " + best->told + ")";
+                why += core::tr("room_import.map_2", {best->told});
             if (!out.kept.empty())
-                why += " (with what was kept from the set file there before)";
+                why += core::tr("room_import.what_kept_from_set_file");
             return core::fail(core::errc::invalid,
-                              context_.shown + ": the room it makes is refused: " + why);
+                              core::tr("room_import.room_makes_refused", {context_.shown, why}));
         }
         return out;
     }
@@ -1320,14 +1273,10 @@ private:
         const std::string name =
             named ? named->value.get<std::string>() : utf8_of_path(context_.file.stem());
         if (!picture_name(name))
-            return fail("(map)",
-                        "its property 'backdrop', '" + printable(name) +
-                            "', is the name of the picture its tiles are drawn into, and "
-                            "is not one the game takes: give letters, digits, '.', '-' and "
-                            "'_', at most 64, as harbour_shop");
+            return fail("(map)", core::tr("room_import.property_backdrop_name_picture_tiles",
+                                          {printable(name)}));
         if (!image_.empty() && !image_shown_) {
-            notes_.push_back("note: " + image_layer_ +
-                             " is hidden in Tiled, so its picture is not drawn into the backdrop");
+            notes_.push_back(core::tr("room_import.note_hidden_tiled_picture_not", {image_layer_}));
             std::erase_if(drawn_, [](const drawn_layer& l) { return !l.picture.empty(); });
         } else if (!image_.empty()) {
             if (!image_faded_.empty())
@@ -1337,10 +1286,7 @@ private:
                 return std::unexpected(under.error());
             if (*under == name)
                 return fail(image_layer_,
-                            "its picture is pictures/" + name +
-                                ".png, which the map's tiles are drawn into: give the map the "
-                                "property backdrop with another name for the picture drawn, as " +
-                                name + "_drawn");
+                            core::tr("room_import.picture_pictures_png_which_maps", {name}));
             for (auto& l : drawn_)
                 if (!l.picture.empty())
                     l.picture = (context_.file.parent_path() / l.picture).lexically_normal();
@@ -1369,62 +1315,56 @@ private:
         const fs::path image = path_of_utf8(image_);
         const fs::path found =
             (image.is_absolute() ? image : context_.file.parent_path() / image).lexically_normal();
-        const std::string told = image_layer_ + ": its picture " + image_;
+        const std::string told = core::tr("room_import.picture", {image_layer_, image_});
         if (found.extension() != ".png")
-            return fail(told, "is not a PNG file (a backdrop is a picture of pictures/, a .png)");
+            return fail(told, core::tr("room_import.not_png_file_backdrop_picture"));
         if (found.parent_path().filename() != "pictures")
-            return fail(told, "is not in a folder pictures (a backdrop is a picture of the "
-                              "pack's pictures/)");
+            return fail(told, core::tr("room_import.not_folder_pictures_backdrop_picture"));
         if (context_.pack) {
             const auto pictures = (fs::absolute(*context_.pack) / "pictures").lexically_normal();
             if (fs::absolute(found).lexically_normal().parent_path() != pictures)
-                return fail(told, "is not in the pack's folder pictures/");
+                return fail(told, core::tr("room_import.not_packs_folder_pictures"));
         }
         const std::string name = utf8_of_path(found.stem());
         if (!picture_name(name))
-            return fail(told, "has a name the game does not take (letters, digits, '.', '-' and "
-                              "'_', at most 64)");
+            return fail(told, core::tr("room_import.has_name_game_does_not"));
         backdrop_from_ = "pictures/" + name + ".png";
         if (!context_.judge_backdrop)
             return name;
         const auto bytes = read_bounded(found, most_picture_bytes, "pictures/" + name + ".png");
         if (!bytes)
-            return fail(told, "cannot be read");
+            return fail(told, core::tr("room_import.cannot_read"));
         const auto picture = formats::decode_png(std::span<const std::uint8_t>(
             reinterpret_cast<const std::uint8_t*>(bytes->data()), bytes->size()));
         if (!picture)
-            return fail(told, "is not a picture the game reads (" + picture.error().message + ")");
+            return fail(told,
+                        core::tr("room_import.not_picture_game_reads", {picture.error().message}));
         const auto kind = kind_of(*picture);
         const bool colour = kind == picture_kind::full_colour || kind == picture_kind::rgba;
         backdrop_in_full_colour_ = colour;
         if (colour && !grid_.full_colour)
-            return fail(told, "is " + kind_words(kind) +
-                                  ", and this map is imported with a palette picture as its "
-                                  "backdrop: bring it to the game's palette with starspeed-pack "
-                                  "picture, or, to have it in full colour, " +
-                                  std::string(not_paletted));
+            return fail(told, core::tr("room_import.map_imported_palette_picture_backdrop",
+                                       {kind_words(kind), core::tr(not_paletted)}));
         if (kind == picture_kind::grey && !(drawn && grid_.full_colour))
-            return fail(told, "is " + kind_words(kind) +
-                                  ": a backdrop is a palette picture on the game's palette "
-                                  "(bring it there with starspeed-pack picture)" +
-                                  (grid_.full_colour ? ", or a picture in full colour (save it as "
-                                                       "RGB, for example)"
-                                                     : ""));
+            return fail(told, core::tr("room_import.backdrop_palette_picture_on_games",
+                                       {kind_words(kind),
+                                        (grid_.full_colour
+                                             ? core::tr("room_import.picture_full_colour_save_rgb")
+                                             : "")}));
         if (kind == picture_kind::palette && context_.palette && !(drawn && grid_.full_colour)) {
             if (const auto runs = differing_entries(*picture->pal, *context_.palette);
                 !runs.empty())
-                return fail(told,
-                            "is a palette picture whose palette differs from the game's (" +
-                                context_.palette_from + ") in entries " + runs_text(runs) +
-                                " (bring it there with starspeed-pack picture --palette" +
-                                (grid_.full_colour ? ", or save it in full colour, as RGB)" : ")"));
+                return fail(told, core::tr("room_import.palette_picture_whose_palette_differs",
+                                           {context_.palette_from, runs_text(runs),
+                                            (grid_.full_colour
+                                                 ? core::tr("room_import.save_full_colour_rgb")
+                                                 : ")")}));
         }
         if (picture->width != across_ || picture->height != down_)
-            notes_.push_back("note: the backdrop " + backdrop_from_ + " is " +
-                             std::to_string(picture->width) + " by " +
-                             std::to_string(picture->height) + ", and the room's space " +
-                             std::to_string(across_) + " by " + std::to_string(down_) +
-                             " (the map's size in pixels): it is drawn from the top left corner");
+            notes_.push_back(core::tr("room_import.note_backdrop_rooms_space_maps",
+                                      {backdrop_from_, std::to_string(picture->width),
+                                       std::to_string(picture->height), std::to_string(across_),
+                                       std::to_string(down_)}));
         return name;
     }
 
@@ -1435,8 +1375,7 @@ private:
     std::map<long long, std::string> ids_;
     std::map<long long, std::pair<int, int>> marks_;
     /// How a map is imported in full colour after all, for the messages.
-    static constexpr std::string_view not_paletted =
-        "leave out --paletted, and take the property paletted off the map";
+    static constexpr const char* not_paletted = "room_import.not_paletted";
     bool asks_paletted_ = false, backdrop_in_full_colour_ = false;
     std::string image_, image_layer_, backdrop_from_;
     bool image_shown_ = true, has_tiles_ = false;
@@ -1509,8 +1448,8 @@ core::result<std::vector<std::uint8_t>> full_colour_png(const content::image& im
     if (const unsigned error =
             lodepng::encode(out, image.pixels, static_cast<unsigned>(image.width),
                             static_cast<unsigned>(image.height), state))
-        return core::fail(core::errc::invalid, std::string("the picture cannot be written (") +
-                                                   lodepng_error_text(error) + ")");
+        return core::fail(core::errc::invalid, core::tr("room_import.picture_cannot_written",
+                                                        {lodepng_error_text(error)}));
     return out;
 }
 
@@ -1571,15 +1510,15 @@ core::result<tiled_room> room_from_tiled(std::string_view text, const tiled_cont
         return reader.run(text);
     } catch (const json::exception& e) {
         // (Not met by any map seen; a value of a kind not looked for is told, not a crash.)
-        return core::fail(core::errc::invalid, context.shown +
-                                                   ": cannot be read as a map of Tiled's (" +
-                                                   e.what() + ")");
+        return core::fail(core::errc::invalid, core::tr("room_import.cannot_read_map_tileds",
+                                                        {context.shown, e.what()}));
     } catch (const std::system_error& e) {
         // (A file's name or place the system cannot give.)
-        return core::fail(core::errc::invalid,
-                          context.shown + ": a file it names cannot be reached (" + e.what() + ")");
+        return core::fail(core::errc::invalid, core::tr("room_import.file_names_cannot_reached",
+                                                        {context.shown, e.what()}));
     } catch (const std::bad_alloc&) {
-        return core::fail(core::errc::invalid, context.shown + ": ran out of memory reading it");
+        return core::fail(core::errc::invalid,
+                          core::tr("room_import.ran_out_memory_reading", {context.shown}));
     }
 }
 
@@ -1588,13 +1527,10 @@ namespace {
 core::result<std::string> import_map(const fs::path& tiled, const room_import_options& options) {
     if (tiled.extension() == ".tmx")
         return core::fail(core::errc::invalid,
-                          utf8_of_path(tiled) +
-                              ": is a map in Tiled's XML form, which the import does not read: "
-                              "export it as JSON (File > Export As, a .tmj file)");
+                          core::tr("room_import.map_tileds_xml_form_which", {utf8_of_path(tiled)}));
     if (tiled.extension() != ".tmj" && tiled.extension() != ".json")
-        return core::fail(core::errc::invalid,
-                          utf8_of_path(tiled) +
-                              ": is not a Tiled map exported as JSON (a .tmj or .json file)");
+        return core::fail(core::errc::invalid, core::tr("room_import.not_tiled_map_exported_json",
+                                                        {utf8_of_path(tiled)}));
     tiled_context context;
     context.file = tiled;
     context.pack = pack_of(tiled);
@@ -1602,18 +1538,14 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
     const std::string name = utf8_of_path(tiled.stem());
     if (!rm::room_name(name))
         return core::fail(core::errc::invalid,
-                          context.shown + ": its name is the room's set file's, and '" + name +
-                              "' is no room's name (1 to 24 lower case letters, digits and '_', "
-                              "starting with a letter)");
+                          core::tr("room_import.name_rooms_set_files_no", {context.shown, name}));
     const fs::path folder = options.out.empty() ? tiled.parent_path() : options.out;
     const fs::path set_path = folder / (name + ".json");
     // (The same file by any name, a link to it included.)
     if (std::error_code error;
         fs::exists(set_path, error) && fs::equivalent(set_path, tiled, error))
-        return core::fail(core::errc::invalid,
-                          context.shown + ": the set file would be written over the map (" +
-                              utf8_of_path(set_path) +
-                              " is the map): name the map .tmj, or give --out");
+        return core::fail(core::errc::invalid, core::tr("room_import.set_file_would_written_over",
+                                                        {context.shown, utf8_of_path(set_path)}));
 
     context.paletted = options.paletted;
     // The palette the backdrop is held to: the one asked for, else the pack's, else none.
@@ -1622,7 +1554,7 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         if (!pal)
             return std::unexpected(pal.error());
         context.palette = *pal;
-        context.palette_from = "that of " + utf8_of_path(options.palette);
+        context.palette_from = core::tr("room_import.that_of", {utf8_of_path(options.palette)});
     } else if (context.pack) {
         vfs::vfs files;
         if (auto source = vfs::directory_source::open(*context.pack))
@@ -1639,10 +1571,8 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         auto old = read_bounded(set_path, rm::ceilings::file_bytes, context.kept_shown);
         if (!old)
             return core::fail(core::errc::invalid,
-                              context.shown + ": the set file there before cannot be read (" +
-                                  old.error().message +
-                                  "), and what of it is kept (each object's states) would be "
-                                  "lost: mend it, or take it away, and import again");
+                              core::tr("room_import.set_file_there_before_cannot_read",
+                                       {context.shown, old.error().message}));
         context.kept_from = std::move(*old);
     }
     // (A set file a person has taken over from the map is left as it is, and what the map imports
@@ -1666,7 +1596,8 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         return std::unexpected(text.error());
     auto room = room_from_tiled(*text, context);
     if (!room)
-        return core::fail(room.error().code, room.error().message + "; nothing is written");
+        return core::fail(room.error().code,
+                          core::tr("room_import.nothing_written", {room.error().message}));
 
     // (The picture the map's tiles are drawn into: in the folder pictures beside the map's folder
     // rooms, or in --out beside the set file. One that a person drew is never written over.)
@@ -1679,10 +1610,7 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
             if (rooms.filename() != "rooms")
                 return core::fail(
                     core::errc::invalid,
-                    context.shown + ": has tiles, which are drawn into a picture of the folder "
-                                    "pictures beside the map's folder rooms, and the map is not in "
-                                    "a folder rooms: put it in the game's rooms/, or name a folder "
-                                    "for both files with --out, as --out made; nothing is written");
+                    core::tr("room_import.has_tiles_which_drawn_into", {context.shown}));
             picture_path = (tiled.has_parent_path() ? tiled.parent_path() : fs::path(".")) / ".." /
                            "pictures" / (room->drawn_name + ".png");
             picture_path = picture_path.lexically_normal();
@@ -1693,29 +1621,20 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         for (const auto& from : room->drawn_from)
             if (std::error_code error; fs::equivalent(from, picture_path, error))
                 return core::fail(core::errc::invalid,
-                                  context.shown + ": its tiles would be drawn into " + told +
-                                      ", which is a picture the map itself is drawn from: give the "
-                                      "map the property backdrop with another name, as " +
-                                      room->drawn_name + "_drawn; nothing is written");
+                                  core::tr("room_import.tiles_would_drawn_into_which",
+                                           {context.shown, told, room->drawn_name}));
         if (std::error_code error; !taken && fs::exists(picture_path, error)) {
             const auto there = read_bounded(picture_path, most_picture_bytes, told);
             const auto owner =
                 there ? owner_of_picture(*there, *room->drawn, name) : picture_owner();
             if (!owner.map.empty())
                 return core::fail(core::errc::invalid,
-                                  context.shown + ": its tiles would be drawn into " + told +
-                                      ", which the import drew from another map, " +
-                                      printable(owner.map) +
-                                      ".tmj: give one of the two maps the property backdrop with "
-                                      "another name, as " +
-                                      name + "_drawn; nothing is written");
+                                  core::tr("room_import.tiles_would_drawn_into_which_import",
+                                           {context.shown, told, printable(owner.map), name}));
             if (!owner.free)
                 return core::fail(core::errc::invalid,
-                                  context.shown + ": its tiles would be drawn into " + told +
-                                      ", and the picture there is not one the import drew, or was "
-                                      "changed since: move it away, or give the map the property "
-                                      "backdrop with another name, as " +
-                                      room->drawn_name + "_drawn; nothing is written");
+                                  core::tr("room_import.tiles_would_drawn_into_picture",
+                                           {context.shown, told, room->drawn_name}));
             if (there && room->drawn->format == content::pixel_format::rgba8) {
                 const auto before = formats::decode_png(std::span<const std::uint8_t>(
                     reinterpret_cast<const std::uint8_t*>(there->data()), there->size()));
@@ -1732,14 +1651,11 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         if (picture.size() > options.most_drawn_bytes) {
             constexpr std::uintmax_t mib = 1u << 20;
             // (Rounded up, so that what is too large is never told as the most accepted.)
-            return core::fail(core::errc::invalid,
-                              context.shown + ": the picture its tiles are drawn into would be " +
-                                  std::to_string((picture.size() + mib - 1) / mib) +
-                                  " MiB, and at most " +
-                                  std::to_string(options.most_drawn_bytes / mib) +
-                                  " MiB are accepted (a technical ceiling of the import): make the "
-                                  "room smaller, for example 1920 by 1080 pixels; nothing is "
-                                  "written");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("room_import.picture_tiles_drawn_into_would",
+                         {context.shown, std::to_string((picture.size() + mib - 1) / mib),
+                          std::to_string(options.most_drawn_bytes / mib)}));
         }
     }
 
@@ -1776,39 +1692,34 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
     const bool full_colour = !context.paletted && !room->asks_paletted;
     if (!room->backdrop_from.empty())
         out += " (backdrop " + room->backdrop_from +
-               (room->backdrop_in_full_colour ? std::string(", in full colour")
-                : context.palette             ? ", on the game's palette, " + context.palette_from
-                                              : std::string(", a palette picture")) +
+               (room->backdrop_in_full_colour ? core::tr("room_import.full_colour")
+                : context.palette ? core::tr("room_import.on_games_palette", {context.palette_from})
+                                  : core::tr("room_import.palette_picture")) +
                ")";
     const std::string drawn_as = room->drawn ? shown(picture_path, context.pack) : std::string();
     if (room->drawn)
-        out += "\nwrote " + drawn_as + ": " + std::to_string(room->drawn->width) + " by " +
-               std::to_string(room->drawn->height) +
-               " pixels, the backdrop, drawn from the map's " + "tiles" +
-               (full_colour       ? std::string(" in full colour")
-                : context.palette ? " on the game's palette, " + context.palette_from
-                                  : std::string());
+        out += core::tr(
+            "room_import.wrote_pixels_backdrop_drawn_from",
+            {drawn_as, std::to_string(room->drawn->width), std::to_string(room->drawn->height),
+             (full_colour       ? core::tr("room_import.full_colour_2")
+              : context.palette ? core::tr("room_import.on_games_palette_2", {context.palette_from})
+                                : std::string())});
     out += "\n";
     if (was_paletted)
-        out +=
-            "note: " + drawn_as +
-            " was a palette picture before, and is now in full colour. To have a palette picture "
-            "again, give the map the property paletted, a bool set to true, or run "
-            "starspeed-pack room import with --paletted\n";
+        out += core::tr("room_import.note_palette_picture_before_now", {drawn_as});
     if (taken) {
         const std::string name_of = shown(set_path, context.pack);
-        out += name_of +
-               " was left as it is, because it is marked as an improved version of what " +
-               "was imported from " + held.value("improved_from", std::string("the map")) +
-               ". What the map imports to now was written to " + written +
-               ": copy what you want from it into " + name_of + ".\n";
+        out += core::tr("room_import.left_because_marked_improved_version",
+                        {name_of,
+                         held.value("improved_from", std::string(core::tr("room_import.map_3"))),
+                         written});
         if (const auto told = games::room::generated_moved_on(name_of, mine, base, room->text))
             out += "warning: " + *told + "\n";
     }
     for (const auto& note : room->notes)
         out += note + "\n";
     if (!room->kept.empty()) {
-        out += "kept from the set file there before:";
+        out += core::tr("room_import.kept_from_set_file_there");
         for (const auto& k : room->kept)
             out += " " + k + (&k == &room->kept.back() ? "" : ";");
         out += "\n";
@@ -1847,10 +1758,8 @@ core::result<std::string> import_room(const fs::path& tiled, const room_import_o
     try {
         return import_map(tiled, options);
     } catch (const std::system_error& e) {
-        return core::fail(core::errc::io, utf8_of_path(tiled) +
-                                              ": cannot be imported, as a file or folder of it "
-                                              "cannot be reached (" +
-                                              e.what() + ")");
+        return core::fail(core::errc::io, core::tr("room_import.cannot_imported_file_folder_cannot",
+                                                   {utf8_of_path(tiled), e.what()}));
     }
 }
 

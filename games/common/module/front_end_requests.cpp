@@ -1,5 +1,6 @@
 #include "games/common/module/front_end_requests.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/sequence/menus.h"
@@ -25,12 +26,14 @@ core::result<void> add_requested_screens(campaign* engine, const hooks::launch_r
     if (request.plays())
         return {};
     if (!engine)
-        return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
+        return core::fail(core::errc::invalid,
+                          core::tr("front_end_requests.copy_game_lacks_what_needs"));
     if (!request.import_file.empty()) {
         auto chart = engine->import_original_save(request.import_file);
         if (!chart)
-            return core::fail(chart.error().code, "cannot read " + request.import_file.string() +
-                                                      ": " + chart.error().message);
+            return core::fail(chart.error().code,
+                              core::tr("front_end_requests.cannot_read",
+                                       {request.import_file.string(), chart.error().message}));
         screens.push_back(std::move(*chart));
     }
     if (request.ending) {
@@ -39,16 +42,17 @@ core::result<void> add_requested_screens(campaign* engine, const hooks::launch_r
         if (!ending) {
             const auto why = engine->ending_problem();
             return core::fail(core::errc::invalid,
-                              "this copy of the game lacks what the ending needs" +
-                                  (why.empty() ? std::string() : ": " + why));
+                              core::tr("front_end_requests.copy_game_lacks_what_ending",
+                                       {(why.empty() ? std::string() : ": " + why)}));
         }
         screens.push_back(std::move(ending));
     }
     if (request.species != hooks::no_species) {
         auto fight = engine->make_combat(request.species, request.level, request.approach);
         if (!fight)
-            return core::fail(core::errc::invalid, "no practice fight against species " +
-                                                       std::to_string(request.species) + " here");
+            return core::fail(core::errc::invalid,
+                              core::tr("front_end_requests.no_practice_fight_against_species",
+                                       {std::to_string(request.species)}));
         screens.push_back(std::move(fight));
     }
     return {};

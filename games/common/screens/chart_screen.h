@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/words.h"
 #include "games/common/screens/chart_layout.h"
 #include "games/common/screens/chart_overlay.h"
 #include "games/common/screens/chart_view.h"
@@ -146,8 +147,9 @@ public:
     /// The words that stand before the numbers the plain list tells of the chosen journey (where
     /// its layout places them).
     struct journey_words {
-        std::string fuel_required = "FUEL TO CROSS: ", fuel_onboard = "FUEL ABOARD: ",
-                    distance = "DISTANCE: ";
+        std::string fuel_required = core::tr("journey.fuel_required"),
+                    fuel_onboard = core::tr("journey.fuel_onboard"),
+                    distance = core::tr("journey.distance");
     };
     void set_journey_words(journey_words words) { journey_words_ = std::move(words); }
     /// A line of warning for the journey to a system that is let go (empty: none): the bar says it

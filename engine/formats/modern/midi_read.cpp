@@ -1,5 +1,7 @@
 #include "formats/modern/midi_read.h"
 
+#include "core/words.h"
+
 #include <cstdint>
 #include <string>
 
@@ -49,7 +51,7 @@ std::uint32_t big(std::span<const std::uint8_t> p, int n) {
 }
 
 core::error bad(const std::string& why) {
-    return core::error{core::errc::bad_format, "bad MIDI file: " + why};
+    return core::error{core::errc::bad_format, core::tr("midi_read.bad_midi_file", {why})};
 }
 
 } // namespace
@@ -57,27 +59,27 @@ core::error bad(const std::string& why) {
 core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
     if (file.size() < 14 || big(file.subspan(0, 4), 4) != 0x4D546864 ||
         big(file.subspan(4, 4), 4) < 6)
-        return std::unexpected(bad("no header"));
+        return std::unexpected(bad(core::tr("midi_read.no_header")));
     const auto format = big(file.subspan(8, 2), 2);
     const auto count = big(file.subspan(10, 2), 2);
     if (big(file.subspan(4, 4), 4) > file.size())
-        return std::unexpected(bad("a header longer than the file"));
+        return std::unexpected(bad(core::tr("midi_read.header_longer_than_file")));
     midi_file out;
     out.division = static_cast<std::uint16_t>(big(file.subspan(12, 2), 2));
     if (format > 1 || (format == 0 && count != 1))
-        return std::unexpected(bad("a format the game does not read"));
+        return std::unexpected(bad(core::tr("midi_read.format_game_does_not_read")));
     if (out.division == 0 || (out.division & 0x8000))
-        return std::unexpected(bad("a time the game does not read"));
+        return std::unexpected(bad(core::tr("midi_read.time_game_does_not_read")));
     std::size_t at = 8 + big(file.subspan(4, 4), 4);
     std::size_t events = 0, system_bytes = 0;
     while (out.tracks.size() < count) {
         if (file.size() < at + 8)
-            return std::unexpected(bad("a track is missing"));
+            return std::unexpected(bad(core::tr("midi_read.track_missing")));
         const auto size = big(file.subspan(at + 4, 4), 4);
         const bool is_track = big(file.subspan(at, 4), 4) == 0x4D54726B;
         at += 8;
         if (size > file.size() - at)
-            return std::unexpected(bad("a track runs past the end"));
+            return std::unexpected(bad(core::tr("midi_read.track_runs_past_end")));
         const auto body = file.subspan(at, size);
         at += size;
         if (!is_track)
@@ -90,30 +92,30 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
         while (!in.done() && !ended) {
             std::uint32_t delta = 0;
             if (!in.quantity(delta))
-                return std::unexpected(bad("a time is cut short"));
+                return std::unexpected(bad(core::tr("midi_read.time_cut_short")));
             if (delta > 0xFFFFFFFFu - now)
-                return std::unexpected(bad("a time beyond what the game reads"));
+                return std::unexpected(bad(core::tr("midi_read.time_beyond_what_game_reads")));
             now += delta;
             if (++events > most_events)
-                return std::unexpected(bad("more events than the game reads"));
+                return std::unexpected(bad(core::tr("midi_read.more_events_than_game_reads")));
             if (in.done())
-                return std::unexpected(bad("an event is cut short"));
+                return std::unexpected(bad(core::tr("midi_read.event_cut_short")));
             int status = in.peek();
             if (status & 0x80)
                 in.byte();
             else if (running)
                 status = running;
             else
-                return std::unexpected(bad("a message has no status"));
+                return std::unexpected(bad(core::tr("midi_read.message_has_no_status")));
             midi_event event{now, {static_cast<std::uint8_t>(status)}};
             if (status == 0xFF) {
                 running = 0; // (a meta event ends running status)
                 if (in.done())
-                    return std::unexpected(bad("a meta event is cut short"));
+                    return std::unexpected(bad(core::tr("midi_read.meta_event_cut_short")));
                 const auto type = in.byte();
                 std::uint32_t length = 0;
                 if (!in.quantity(length) || !in.has(length))
-                    return std::unexpected(bad("a meta event is cut short"));
+                    return std::unexpected(bad(core::tr("midi_read.meta_event_cut_short")));
                 const auto data = in.take(length);
                 if (type == 0x2F) {
                     end = now;
@@ -136,28 +138,29 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
                 running = 0;
                 std::uint32_t length = 0;
                 if (!in.quantity(length) || !in.has(length))
-                    return std::unexpected(bad("a system message is cut short"));
+                    return std::unexpected(bad(core::tr("midi_read.system_message_cut_short")));
                 // (Kept as the status and then the bytes the message holds after its length: an F0
                 // message ends in F7 in a whole one; an F7 message is bytes sent as they are. The
                 // length is judged before the bytes are copied.)
                 system_bytes += length + 1;
                 if (system_bytes > most_system_bytes)
-                    return std::unexpected(bad("more system messages than the game reads"));
+                    return std::unexpected(
+                        bad(core::tr("midi_read.more_system_messages_than_game")));
                 const auto data = in.take(length);
                 event.data.insert(event.data.end(), data.begin(), data.end());
             } else if (status >= 0xF8) {
                 continue; // (a real-time byte in a file means nothing)
             } else if (status >= 0xF1) {
-                return std::unexpected(bad("a message of a kind a file does not hold"));
+                return std::unexpected(bad(core::tr("midi_read.message_kind_file_does_not")));
             } else {
                 running = status;
                 const int n = (status & 0xF0) == 0xC0 || (status & 0xF0) == 0xD0 ? 1 : 2;
                 if (!in.has(static_cast<std::size_t>(n)))
-                    return std::unexpected(bad("a message is cut short"));
+                    return std::unexpected(bad(core::tr("midi_read.message_cut_short")));
                 for (int i = 0; i < n; ++i) {
                     const auto b = in.byte();
                     if (b & 0x80)
-                        return std::unexpected(bad("a message's data is out of range"));
+                        return std::unexpected(bad(core::tr("midi_read.messages_data_out_range")));
                     event.data.push_back(b);
                 }
             }

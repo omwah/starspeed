@@ -1,5 +1,7 @@
 #include "settings/settings.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cctype>
 #include <optional>
@@ -35,8 +37,8 @@ core::result<void> read(const toml::table& t, std::string_view section, std::str
         if (auto v = node->value<std::string>())
             return out = *v, core::result<void>{};
     }
-    return fail(errc::bad_format, "settings: [" + std::string(section) + "] " + std::string(key) +
-                                      " has the wrong type");
+    return fail(errc::bad_format, core::tr("settings.settings_has_wrong_type",
+                                           {std::string(section), std::string(key)}));
 }
 
 core::result<std::vector<std::string>> strings(const toml::array& arr, const std::string& where) {
@@ -44,7 +46,8 @@ core::result<std::vector<std::string>> strings(const toml::array& arr, const std
     for (const auto& item : arr) {
         const auto* s = item.as_string();
         if (!s)
-            return fail(errc::bad_format, "settings: " + where + " must contain only strings");
+            return fail(errc::bad_format,
+                        core::tr("settings.settings_must_contain_only_strings", {where}));
         out.push_back(s->get());
     }
     return out;
@@ -164,7 +167,8 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     try {
         t = toml::parse(toml_text);
     } catch (const toml::parse_error& e) {
-        return fail(errc::bad_format, std::string("settings: ") + std::string(e.description()));
+        return fail(errc::bad_format,
+                    core::tr("settings.settings", {std::string(e.description())}));
     }
 
     settings s;
@@ -189,10 +193,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
             return std::unexpected(r.error());
         const auto lights = lights_of(way);
         if (!lights)
-            return fail(errc::invalid,
-                        "settings: [video] lights is \"" + way +
-                            "\", which is not accepted. Give \"auto\", \"off\", \"medium\" or "
-                            "\"high\", for example lights = \"medium\".");
+            return fail(errc::invalid, core::tr("settings.settings_video_lights_which_not", {way}));
         s.video.lights = *lights;
     }
     {
@@ -202,9 +203,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         const auto detail = surface_detail_of(way);
         if (!detail)
             return fail(errc::invalid,
-                        "settings: [video] surface_detail is \"" + way +
-                            "\", which is not accepted. Give \"auto\", \"on\" or \"off\", for "
-                            "example surface_detail = \"on\".");
+                        core::tr("settings.settings_video_surface_detail_which", {way}));
         s.video.surface_detail = *detail;
     }
     {
@@ -213,9 +212,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
             return std::unexpected(r.error());
         const auto glass = surface_detail_of(way);
         if (!glass)
-            return fail(errc::invalid, "settings: [video] glass is \"" + way +
-                                           "\", which is not accepted. Give \"auto\", \"on\" or "
-                                           "\"off\", for example glass = \"on\".");
+            return fail(errc::invalid, core::tr("settings.settings_video_glass_which_not", {way}));
         s.video.glass = *glass;
     }
     if (!(r = read(t, "video", "detail", s.video.detail)))
@@ -238,8 +235,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         else if (way == "off")
             s.video.cinematic = cinematic_way::off;
         else
-            return fail(errc::invalid,
-                        "settings: [video] cinematic must be \"steer\", \"look\" or \"off\"");
+            return fail(errc::invalid, core::tr("settings.settings_video_cinematic_must_steer"));
         if (!(r = read(t, "video", "cinematic_auto", s.video.cinematic_auto)))
             return std::unexpected(r.error());
         if (!(r = read(t, "video", "free_camera", s.video.free_camera)))
@@ -256,8 +252,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
             return std::unexpected(r.error());
         const auto choice = renderer_of(word);
         if (!choice)
-            return fail(errc::invalid,
-                        "settings: [video] renderer must be \"auto\", \"gpu\" or \"software\"");
+            return fail(errc::invalid, core::tr("settings.settings_video_renderer_must_auto"));
         s.video.renderer = *choice;
     }
     {
@@ -267,8 +262,7 @@ core::result<settings> parse_settings(std::string_view toml_text) {
             return std::unexpected(r.error());
         const auto choice = scaling_of(word);
         if (!choice)
-            return fail(errc::invalid, "settings: [video] scaling must be \"auto\", \"nearest\", "
-                                       "\"sharp\" or \"linear\"");
+            return fail(errc::invalid, core::tr("settings.settings_video_scaling_must_auto"));
         s.video.scaling = *choice;
         if (!(r = read(t, "video", "correct_aspect", s.video.correct_aspect)))
             return std::unexpected(r.error());
@@ -299,39 +293,40 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
 
     if (s.video.scale < 1 || s.video.scale > 16) {
-        return fail(errc::invalid, "settings: [video] scale must be 1..16");
+        return fail(errc::invalid, core::tr("settings.settings_video_scale_must_1"));
     }
     if (s.video.window_percent != 0 &&
         (s.video.window_percent < 25 || s.video.window_percent > 400)) {
-        return fail(errc::invalid, "settings: [video] window_percent must be 25..400");
+        return fail(errc::invalid, core::tr("settings.settings_video_window_percent_must"));
     }
     if (std::ranges::find(antialias_choices, s.video.antialias) == antialias_choices.end())
-        return fail(errc::invalid, "settings: [video] antialias must be 0, 4 or 8");
+        return fail(errc::invalid, core::tr("settings.settings_video_antialias_must_0"));
     if (s.video.detail < 1 || s.video.detail > 3) {
-        return fail(errc::invalid, "settings: [video] detail must be 1..3");
+        return fail(errc::invalid, core::tr("settings.settings_video_detail_must_1"));
     }
     if (s.video.field_of_view != 0 && (s.video.field_of_view < 30 || s.video.field_of_view > 150)) {
-        return fail(errc::invalid, "settings: [video] field_of_view must be 30..150");
+        return fail(errc::invalid, core::tr("settings.settings_video_field_view_must"));
     }
     if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
-        return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
+        return fail(errc::invalid, core::tr("settings.settings_audio_volume_must_0"));
     }
     if (s.audio.device != "adlib" && s.audio.device != "mt32") {
-        return fail(errc::invalid, "settings: [audio] device must be \"adlib\" or \"mt32\"");
+        return fail(errc::invalid, core::tr("settings.settings_audio_device_must_adlib"));
     }
     if (!(s.controls.mouse_speed >= 0.25 && s.controls.mouse_speed <= 4.0)) {
-        return fail(errc::invalid, "settings: [controls] mouse_speed must be 0.25..4");
+        return fail(errc::invalid, core::tr("settings.settings_controls_mouse_speed_must"));
     }
     if (s.simulation.tick_rate < 1 || s.simulation.tick_rate > 1000) {
-        return fail(errc::invalid, "settings: [simulation] tick_rate must be 1..1000");
+        return fail(errc::invalid, core::tr("settings.settings_simulation_tick_rate_must"));
     }
 
     if (const auto* mods = t["mods"].as_table()) {
         if (const auto* en = mods->get("enabled")) {
             const auto* arr = en->as_array();
             if (!arr)
-                return fail(errc::bad_format, "settings: [mods] enabled must be an array");
-            auto list = strings(*arr, "[mods] enabled");
+                return fail(errc::bad_format,
+                            core::tr("settings.settings_mods_enabled_must_array"));
+            auto list = strings(*arr, core::tr("settings.mods_enabled"));
             if (!list)
                 return std::unexpected(list.error());
             s.enabled_mods = std::move(*list);
@@ -350,8 +345,9 @@ core::result<settings> parse_settings(std::string_view toml_text) {
                 }
                 const auto* arr = node.as_array();
                 if (!arr) {
-                    failure = core::error{errc::bad_format,
-                                    "settings: binding '" + action + "' must be an array"};
+                    failure =
+                        core::error{errc::bad_format,
+                                    core::tr("settings.settings_binding_must_array", {action})};
                     return;
                 }
                 auto list = strings(*arr, "binding '" + action + "'");

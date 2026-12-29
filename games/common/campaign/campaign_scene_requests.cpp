@@ -1,6 +1,7 @@
 // The campaign's side of the packs' 3D scenes and rooms: what it asks the maker of them for (the
 // wide side's, `scenes_and_rooms`), and what it answers itself (the systems a script may name, the
 // talks a room opens, whether a room may be saved in).
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/scenes_and_rooms.h"
 #include "games/common/campaign/talks_subsystem.h"
@@ -71,7 +72,7 @@ const hooks::scene3d_scripts* campaign::scene3d_scripts() const {
 std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
                                                    const std::string& arguments, std::string& why) {
     if (!services_ || !services_->has<hooks::scene3d_scripts>()) {
-        why = "this program runs no scripts, and so no 3D scenes";
+        why = core::tr("campaign_scene_requests.program_runs_no_scripts_no");
         return nullptr;
     }
     auto script = ext::service_ref<hooks::scene3d_scripts>(*services_)->play(name, arguments, why);
@@ -83,7 +84,7 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::string_view name,
 std::string campaign::room_save_refusal() const {
     const auto no = [this] {
         const auto words = page_refusal();
-        return words.empty() ? std::string("not here") : words;
+        return words.empty() ? core::tr("campaign_scene_requests.not_here") : words;
     };
     if (!data().saving.declared || !data().saving.allows("room") || *rooms_open_ != 1 ||
         room_shown_->unsaved)
@@ -111,28 +112,28 @@ campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> p
                          std::string& why) {
     // (As a script's talk.open has it: the talk with the species at the system the ship is at.)
     if (!mod_variables()) {
-        why = "no game is being played";
+        why = core::tr("campaign_scene_requests.no_game_being_played");
         return nullptr;
     }
     const entt::entity here = ship_system();
     if (here == entt::null) {
-        why = "the ship is at no system";
+        why = core::tr("campaign_scene_requests.ship_no_system");
         return nullptr;
     }
     if (!has_talk_with(species)) {
-        why = "the game has no talk with species " + std::to_string(species) + " in this cluster";
+        why =
+            core::tr("campaign_scene_requests.game_has_no_talk_species", {std::to_string(species)});
         return nullptr;
     }
     if (*talks_part().talks_open > 0) {
-        why = "a talk is open already (the room was entered from it): a room opens no talk over "
-              "another";
+        why = core::tr("campaign_scene_requests.talk_open_already_room_entered");
         return nullptr;
     }
     auto made =
         make_conversation(species, world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
     auto* const talk = dynamic_cast<screens::conversation_screen*>(made.get());
     if (!talk) {
-        why = "no one answers";
+        why = core::tr("campaign_scene_requests.no_one_answers");
         return nullptr;
     }
     // (No saving from a talk in a room, as from the room; shown in the room, it leaves the
@@ -152,7 +153,7 @@ std::unique_ptr<ui::screen> campaign::make_scene3d(std::shared_ptr<scene3d::scen
                                                    std::string& why) {
     const auto* const scenes = scenes_and_rooms_held();
     if (!scenes) {
-        why = "this program makes no 3D scenes";
+        why = core::tr("campaign_scene_requests.program_makes_no_3d_scenes");
         return nullptr;
     }
     return scenes->scene(*this, std::move(script), why);
@@ -166,12 +167,12 @@ bool campaign::has_scene_model(std::string_view model) const {
 std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std::string& arguments,
                                                 std::string& why, const room_entering& how) {
     if (!services_ || !services_->has<hooks::room_scripts>()) {
-        why = "this program runs no scripts, and so no rooms";
+        why = core::tr("campaign_scene_requests.program_runs_no_scripts_no_rooms");
         return nullptr;
     }
     const auto* const rooms = scenes_and_rooms_held();
     if (!rooms) {
-        why = "this program makes no rooms";
+        why = core::tr("campaign_scene_requests.program_makes_no_rooms");
         return nullptr;
     }
     return rooms->room(*this, name, arguments, why, how);
@@ -180,7 +181,7 @@ std::unique_ptr<ui::screen> campaign::make_room(std::string_view name, const std
 core::result<saved_room> campaign::read_room_saved(const nlohmann::json& in) const {
     const auto* const rooms = scenes_and_rooms_held();
     if (!rooms)
-        return fail(errc::unsupported, "this program makes no rooms");
+        return fail(errc::unsupported, core::tr("campaign_scene_requests.program_makes_no_rooms"));
     return rooms->read_saved_room(in);
 }
 

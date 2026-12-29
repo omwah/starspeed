@@ -1,4 +1,5 @@
 #include "core/fnv.h"
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/old_names.h"
@@ -45,7 +46,8 @@ std::vector<std::string> campaign::saved_names() const {
                 found.emplace_back(entry.last_write_time(ec), stem);
         }
     }
-    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::sort(found.begin(), found.end(),
+              [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<std::string> names;
     for (const auto& [when, name] : found)
         names.push_back(name);
@@ -182,19 +184,14 @@ void campaign::hold_next_at(const held_at& port, std::string_view port_name) {
 bool campaign::dock_ship(std::string_view port_name, std::string& why) {
     const auto port = holding_port(port_name);
     if (!port) {
-        why = "The ship was not docked, because the system it is at has no port called '" +
-              printable(std::string(port_name)) +
-              "' that holds a ship. Name a port of that system whose \"capture\" is \"clamp\" in "
-              "rules/ports.json, for example \"harbour.dock\".";
+        why = core::tr("campaign_save.ship_not_docked_because_system",
+                       {printable(std::string(port_name))});
         return false;
     }
     if (const auto shown = cockpits().cockpit_shown().lock())
         if (auto* const cockpit = *shown) {
             if (cockpit->may_fight() || cockpit->driving()) {
-                why = "The ship was not docked, because it is in a fight or in the drive, or a "
-                      "fleet is near. A ship is docked only while its flight is quiet, for example "
-                      "as a scene ends at a station. Ask again when the fight or the drive is over "
-                      "and the fleet has gone.";
+                why = core::tr("campaign_save.ship_not_docked_because_fight");
                 return false;
             }
             if (cockpit->dock_now({port->body, port->port}))
@@ -210,13 +207,9 @@ void campaign::hold_as_saved(const std::string& port_name) {
         return;
     }
     held_at_.reset();
-    std::fprintf(stderr,
-                 "warning: the saved game was made docked at the port '%s', but the system the "
-                 "ship is at has no port of that name that holds a ship, so the ship begins free "
-                 "where an arrival puts it. A pack keeps such saved games docked by keeping the "
-                 "port's id and its \"capture\": \"clamp\", for example \"harbour.dock\": "
-                 "{\"capture\": \"clamp\"} in rules/ports.json.\n",
-                 printable(port_name).c_str());
+    std::fputs(
+        core::tr("campaign_save.warning_saved_game_made_docked", {printable(port_name)}).c_str(),
+        stderr);
 }
 
 void campaign::take_ship_of(const screens::combat_screen& cockpit) {
@@ -227,28 +220,29 @@ void campaign::take_ship_of(const screens::combat_screen& cockpit) {
     spares_into_hold();
 }
 
-core::result<void> campaign::save_game() { return save_to(save_path()); }
+core::result<void> campaign::save_game() {
+    return save_to(save_path());
+}
 
 core::result<void> campaign::save_from(std::string_view screen, const hooks::screen_args& args,
                                        const std::filesystem::path& file,
                                        const std::optional<nlohmann::json>& room,
-                                   const std::string& room_over) {
+                                       const std::string& room_over) {
     if (!may_save_on(screen))
-        return fail(errc::unsupported, "the game cannot be saved on the screen '" +
-                                           std::string(screen) +
-                                           "' (it is not a checkpoint, nor inside one)");
+        return fail(errc::unsupported,
+                    core::tr("campaign_save.game_cannot_saved_on_screen", {std::string(screen)}));
     // (A room over a system's page resumes on that page, where the game may be saved there.)
-    const bool over_page = screen == "room" && room_over == "system_view" &&
-                           data().saving.allows(room_over);
+    const bool over_page =
+        screen == "room" && room_over == "system_view" && data().saving.allows(room_over);
     if (const auto resume = over_page ? room_over : data().saving.resume_for(screen);
         !resume.empty()) {
         if (const auto names = screen_names();
             resume != "room" && std::ranges::find(names, resume) == names.end())
             return fail(errc::invalid,
-                        "the checkpoint '" + resume + "' is not a screen of the game");
+                        core::tr("campaign_save.checkpoint_not_screen_game", {resume}));
         if (!screen_left_out_by(resume).empty())
             return fail(errc::invalid,
-                        "the checkpoint '" + resume + "' is of a part the game leaves out");
+                        core::tr("campaign_save.checkpoint_part_game_leaves_out", {resume}));
         pending_resume_ = resume_point{resume, args, std::nullopt};
         // (A game saved docked loads docked. The longest text a load takes is 64 bytes.)
         pending_resume_->args.texts.erase("docked");
@@ -256,23 +250,22 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
             if (port.size() <= 64)
                 pending_resume_->args.texts["docked"] = port;
             else
-                std::fprintf(stderr,
-                             "warning: the docking port '%s' is not kept in the saved game, as its "
-                             "full name is longer than the 64 letters a saved game takes. Give the "
-                             "port a shorter id, for example \"airlock\".\n",
-                             printable(port).c_str());
+                std::fputs(
+                    core::tr("campaign_save.warning_docking_port_not_kept", {printable(port)})
+                        .c_str(),
+                    stderr);
         }
         // (Saved in a room: the room, entered again over the checkpoint as it stands.)
         if (screen == "room") {
             if (!room) {
                 pending_resume_.reset();
-                return fail(errc::invalid, "the room saved in is not known");
+                return fail(errc::invalid, core::tr("campaign_save.room_saved_not_known"));
             }
             // (Judged as a load judges it: what a load would refuse is not saved.)
             if (auto judged = read_room_saved(*room); !judged) {
                 pending_resume_.reset();
                 return fail(errc::invalid,
-                            "the room cannot be saved: " + judged.error().message);
+                            core::tr("campaign_save.room_cannot_saved", {judged.error().message}));
             }
             pending_resume_->room = *room;
         }
@@ -293,35 +286,33 @@ nlohmann::json campaign::mod_state_now() {
 }
 
 namespace {
-constexpr const char* throwaway_words =
-    "This game was started to try an encounter or a conversation, so nothing of it is saved. Start "
-    "a new game to play and save.";
+constexpr const char* throwaway_words = "campaign_save.throwaway_words";
 } // namespace
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     if (throwaway_)
-        return fail(errc::unsupported, throwaway_words);
+        return fail(errc::unsupported, core::tr(throwaway_words));
     publish(hooks::before_save{});
     nlohmann::json doc;
     try {
         doc = save_document();
     } catch (const std::exception& e) { // (a part of the game that cannot be written as it is)
-        return fail(errc::invalid, std::string("the game cannot be saved: ") + e.what());
+        return fail(errc::invalid, core::tr("campaign_save.game_cannot_saved", {e.what()}));
     }
     if (doc.contains("sections"))
         for (const auto& [name, held] : doc.at("sections").items())
             if (held.dump().size() > hooks::save_section::largest_text)
                 return fail(errc::invalid,
-                            "the module's section '" + name + "' is too big to save");
+                            core::tr("campaign_save.modules_section_too_big_save", {name}));
     std::error_code ec;
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(file, std::ios::binary);
     out << save::to_text(doc);
     if (!out)
-        return fail(errc::io, "cannot write " + file.string());
+        return fail(errc::io, core::tr("campaign_save.cannot_write", {file.string()}));
     out.close();
     if (!out)
-        return fail(errc::io, "cannot write " + file.string());
+        return fail(errc::io, core::tr("campaign_save.cannot_write", {file.string()}));
     publish(hooks::game_saved{pending_resume_ ? pending_resume_->screen : std::string()});
     return {};
 }
@@ -373,8 +364,9 @@ nlohmann::json campaign::save_document() {
     if (auto kept = mod_state_now();
         !kept.empty()) // (without mods a saved game is as it always was)
         doc["mod_state"] = std::move(kept);
-    // For tools that read a saved game without the game's files: what the cluster asks for, and the names of the
-    // items (by item number) and of the species (from species 2). The program does not read these back.
+    // For tools that read a saved game without the game's files: what the cluster asks for, and the
+    // names of the items (by item number) and of the species (from species 2). The program does not
+    // read these back.
     {
         auto& about = doc["about"];
         about["resource_goal"] = resource_goal();
@@ -418,7 +410,8 @@ nlohmann::json campaign::save_document() {
         if (!ship.empty())
             doc["ship"] = std::move(ship);
     }
-    // The price rows a talk (or an imported game) has changed, by row: what is charged, then what is paid.
+    // The price rows a talk (or an imported game) has changed, by row: what is charged, then what
+    // is paid.
     if (has_subsystem(subsystem_names::trade) && trade_part().first_prices)
         for (std::size_t row = 0;
              row < trading().prices().size() && row < trade_part().first_prices->size(); ++row) {
@@ -447,7 +440,9 @@ void campaign::drop_left_out_components() {
                 unknown.by_name.erase(name);
 }
 
-core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }
+core::result<std::unique_ptr<ui::screen>> campaign::load_game() {
+    return load_from(save_path());
+}
 
 namespace {
 
@@ -492,7 +487,7 @@ core::result<std::unique_ptr<ui::screen>>
 campaign::load_saved_game(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     if (!in)
-        return fail(errc::not_found, "no saved game at " + file.string());
+        return fail(errc::not_found, core::tr("campaign_save.no_saved_game", {file.string()}));
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     auto doc = save::parse_text(text);
     if (!doc)
@@ -510,8 +505,8 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     // What the game was saved for must be what this game is.
     if (doc->is_object() && doc->contains("game") && doc->at("game").is_string() &&
         doc->at("game").get<std::string>() != build_id_)
-        return fail(errc::invalid, "this save is for " + doc->at("game").get<std::string>() +
-                                       ", not " + build_id_);
+        return fail(errc::invalid, core::tr("campaign_save.save_not",
+                                            {doc->at("game").get<std::string>(), build_id_}));
     {
         const auto parts = subsystems_.names();
         const auto mine = has_own_description(data(), parts.size()) ? describe_game(data(), parts)
@@ -523,25 +518,19 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         // game's.)
         for (const auto& name : subsystems_in(saved))
             if (subsystems_.is_left_out(name))
-                std::fprintf(
-                    stderr,
-                    "warning: the saved game holds the part '%s', which this game leaves out; "
-                    "it is dropped\n",
-                    name.c_str());
+                std::fputs(core::tr("campaign_save.warning_saved_game_holds_part", {name}).c_str(),
+                           stderr);
         for (const auto& name : subsystems_in(mine))
             if (const auto listed = subsystems_in(saved);
                 std::ranges::find(listed, name) == listed.end())
-                std::fprintf(
-                    stderr,
-                    "warning: the saved game has no part '%s', which this game has; it begins "
-                    "as in a new game\n",
-                    name.c_str());
+                std::fputs(core::tr("campaign_save.warning_saved_game_has_no", {name}).c_str(),
+                           stderr);
         // (A game may read what was saved before it added an item or rearranged the ship.)
         accept_earlier(saved, mine, data());
         if (const auto differ =
                 description_differences(without_subsystems(saved), without_subsystems(mine));
             !differ.empty()) {
-            std::string message = "this saved game is not of this game's description:";
+            std::string message = core::tr("campaign_save.saved_game_not_games_description");
             for (const auto& line : differ)
                 message += "\n  " + line;
             return fail(errc::invalid, message);
@@ -560,28 +549,28 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             const auto it = held.find(name);
             if (it == held.end()) {
                 if (section.missing == hooks::section_missing::refuse)
-                    return fail(errc::invalid, "the saved game has no section '" + name +
-                                                   "', which this game cannot do without");
+                    return fail(errc::invalid,
+                                core::tr("campaign_save.saved_game_has_no_section", {name}));
                 continue;
             }
             if (!it->is_object() || !it->contains("version") ||
                 !it->at("version").is_number_integer() || !it->contains("data"))
-                return fail(errc::invalid, "the saved game's section '" + name +
-                                               "' is not an object of a version and data");
+                return fail(errc::invalid,
+                            core::tr("campaign_save.saved_games_section_not_object", {name}));
             const auto version = it->at("version").get<long long>();
             if (version < 1 || version > section.version)
-                return fail(errc::invalid, "the saved game's section '" + name +
-                                               "' is of version " + std::to_string(version) +
-                                               ", and this game reads up to " +
-                                               std::to_string(section.version));
+                return fail(
+                    errc::invalid,
+                    core::tr("campaign_save.saved_games_section_version_game",
+                             {name, std::to_string(version), std::to_string(section.version)}));
         }
         for (const auto& [name, value] : held.items())
             if (std::ranges::none_of(sections->all(),
                                      [&](const auto& s) { return s.name == name; }))
-                std::fprintf(stderr,
-                             "warning: the saved game has a section '%s' that no module keeps; it "
-                             "is dropped\n",
-                             printable(name).c_str());
+                std::fputs(
+                    core::tr("campaign_save.warning_saved_game_has_section", {printable(name)})
+                        .c_str(),
+                    stderr);
     }
     // Where the game resumes, if it says (a game that declared no places has no checkpoints to
     // name).
@@ -590,52 +579,51 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     if (doc->is_object() && doc->contains("resume")) {
         const auto& at = doc->at("resume");
         const auto bad = [](const std::string& why) {
-            return fail(errc::invalid, "the saved game's \"resume\": " + why);
+            return fail(errc::invalid, core::tr("campaign_save.saved_games_resume", {why}));
         };
         if (!at.is_object() || !at.contains("screen") || !at.at("screen").is_string())
-            return bad("it must be an object with a \"screen\"");
+            return bad(core::tr("campaign_save.must_object_screen"));
         resume = resume_point{at.at("screen").get<std::string>(), {}, std::nullopt};
         if (!data().saving.declared || !data().saving.is_checkpoint(resume->screen))
-            return bad("\"" + resume->screen + "\" is not a checkpoint of this game");
+            return bad(core::tr("campaign_save.not_checkpoint_game", {resume->screen}));
         if (!screen_left_out_by(resume->screen).empty())
-            return bad("\"" + resume->screen + "\" is of a part this game leaves out");
+            return bad(core::tr("campaign_save.part_game_leaves_out", {resume->screen}));
         constexpr std::size_t most_entries = 16;
         if (at.contains("numbers")) {
             if (!at.at("numbers").is_object() || at.at("numbers").size() > most_entries)
-                return bad("\"numbers\" must be an object of whole numbers");
+                return bad(core::tr("campaign_save.numbers_must_object_whole_numbers"));
             for (const auto& [name, value] : at.at("numbers").items()) {
                 if (!value.is_number_integer() || value.get<long long>() < -2147483647 ||
                     value.get<long long>() > 2147483647)
-                    return bad("\"numbers\"." + name + " must be a whole number");
+                    return bad(core::tr("campaign_save.numbers_must_whole_number", {name}));
                 resume->args.numbers[name] = value.get<int>();
             }
         }
         if (at.contains("texts")) {
             if (!at.at("texts").is_object() || at.at("texts").size() > most_entries)
-                return bad("\"texts\" must be an object of words");
+                return bad(core::tr("campaign_save.texts_must_object_words"));
             for (const auto& [name, value] : at.at("texts").items()) {
                 if (!value.is_string() || value.get<std::string>().size() > 64)
-                    return bad("\"texts\"." + name + " must be words of at most 64 letters");
+                    return bad(core::tr("campaign_save.texts_must_words_most_64", {name}));
                 resume->args.texts[name] = value.get<std::string>();
             }
         }
         if (at.contains("system") && (!at.at("system").is_number_unsigned() ||
                                       at.at("system").get<unsigned long long>() > 100000))
-            return bad("\"system\" must be a place in the cluster");
+            return bad(core::tr("campaign_save.system_must_place_cluster"));
         // (A room saved in: entered again over the checkpoint, as it stood.)
         if (const auto room = at.find("room"); room != at.end()) {
             const bool over_page =
                 resume->screen == "system_view" && data().saving.allows(resume->screen);
             if (!data().saving.allows("room") ||
                 (!over_page && data().saving.resume_for("room") != resume->screen))
-                return bad("\"room\": this game does not resume a room over \"" + resume->screen +
-                           "\" (its rules/saving.json)");
+                return bad(core::tr("campaign_save.room_game_does_not_resume", {resume->screen}));
             auto read = read_room_saved(*room);
             if (!read)
                 return bad("\"room\": " + read.error().message);
             resume_room = std::move(*read);
         } else if (resume->screen == "room") {
-            return bad("it resumes in a room, and has no \"room\"");
+            return bad(core::tr("campaign_save.resumes_room_has_no_room"));
         }
     }
     entt::registry loaded;
@@ -643,15 +631,16 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     if (!header)
         return std::unexpected(header.error());
     if (const auto why = world_texts_fault(loaded); !why.empty())
-        return fail(errc::invalid, "the saved game's variables: " + why);
+        return fail(errc::invalid, core::tr("campaign_save.saved_games_variables", {why}));
     if (header->game != build_id_)
-        return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
-    // (A mod that is gone is no reason to refuse a game: what it kept in the world is carried along as it is.)
+        return fail(errc::invalid, core::tr("campaign_save.save_not", {header->game, build_id_}));
+    // (A mod that is gone is no reason to refuse a game: what it kept in the world is carried along
+    // as it is.)
     for (const auto& saved : header->mods)
         if (std::none_of(player_mods_.begin(), player_mods_.end(),
                          [&](const save::mod_record& m) { return m.id == saved.id; }))
-            std::fprintf(stderr, "warning: this game was saved with the mod '%s', which is not loaded\n",
-                         saved.id.c_str());
+            std::fputs(core::tr("campaign_save.warning_game_saved_mod_which", {saved.id}).c_str(),
+                       stderr);
     // Everything that can fail is read into temporaries first, so a refused load changes nothing.
     std::vector<std::optional<trade::price_row>> price_rows;
     if (const auto it = doc->find("prices");
@@ -665,8 +654,9 @@ campaign::load_saved_game(const std::filesystem::path& file) {
                     first && row < first->size() ? &(*first)[row] : &trading().prices()[row];
                 auto parsed = price_row_from_ids(*f, *data().items, own);
                 if (!parsed)
-                    return fail(errc::invalid, "saved prices, row " + std::to_string(row) + ": " +
-                                                   parsed.error().message);
+                    return fail(errc::invalid,
+                                core::tr("campaign_save.saved_prices_row",
+                                         {std::to_string(row), parsed.error().message}));
                 price_rows[row] = std::move(*parsed);
                 continue;
             }
@@ -687,7 +677,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             const auto saved = it->find("declared");
             auto read = saved == it->end()
                             ? core::result<combat::declared_ship>(fail(
-                                  errc::invalid, "the saved game has no ship of this game's shape"))
+                                  errc::invalid, core::tr("campaign_save.saved_game_has_no_ship")))
                             : combat::read_ship(own->layout, saved->dump(), &loose);
             if (!read)
                 return fail(errc::invalid, read.error().message);
@@ -709,9 +699,8 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             if (!section.section->read(before, section.version).empty())
                 section.section->reset();
             if (!why.empty())
-                return fail(errc::invalid, "the saved game's section '" +
-                                               std::string(section.name) +
-                                               "' cannot be read: " + why);
+                return fail(errc::invalid, core::tr("campaign_save.saved_games_section_cannot_read",
+                                                    {std::string(section.name), why}));
         }
     }
     forget_game();
@@ -722,9 +711,11 @@ campaign::load_saved_game(const std::filesystem::path& file) {
     travelling().ship_adrift() = false;
     if (const auto it = doc->find("ship"); it != doc->end() && it->is_object()) {
         auto fill = [&](const char* key, auto& out) {
-            if (const auto f = it->find(key); f != it->end() && f->is_array() && f->size() == out.size())
+            if (const auto f = it->find(key);
+                f != it->end() && f->is_array() && f->size() == out.size())
                 for (std::size_t i = 0; i < out.size(); ++i)
-                    out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>((*f)[i].template get<int>());
+                    out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>(
+                        (*f)[i].template get<int>());
         };
         if (!has_subsystem(subsystem_names::ship)) {
             // (A game without a ship has none to read: what a saved game holds of one is dropped.)
@@ -770,9 +761,8 @@ campaign::load_saved_game(const std::filesystem::path& file) {
                 !why.empty()) {
                 for (const auto& each : sections->all())
                     each.section->reset();
-                return fail(errc::invalid, "the saved game's section '" +
-                                               std::string(section.name) +
-                                               "' cannot be read: " + why);
+                return fail(errc::invalid, core::tr("campaign_save.saved_games_section_cannot_read",
+                                                    {std::string(section.name), why}));
             }
         }
     }
@@ -824,10 +814,10 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             if (auto room = make_room(resume_room->name, resume_room->args, why,
                                       {std::string(), 0, resume_room->state, false, {}, true}))
                 return room;
-            std::fprintf(stderr,
-                         "warning: the saved game was saved in the room '%s', which is not "
-                         "entered again: %s\n",
-                         resume_room->name.c_str(), why.c_str());
+            std::fputs(
+                core::tr("campaign_save.warning_saved_game_saved_room", {resume_room->name, why})
+                    .c_str(),
+                stderr);
             if (auto first = new_game_places_from(0))
                 return first;
             return make_loaded_cockpit();
@@ -835,17 +825,17 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         if (auto screen = screen_of_step({resume->screen, resume->args}, why)) {
             // (A room saved in is entered again over it, standing as it was.)
             if (resume_room) {
-                auto room = make_room(resume_room->name, resume_room->args, why,
-                                      {std::string(), 0, resume_room->state, false,
-                                       resume->screen == "system_view" ? resume->screen
-                                                                       : std::string()});
+                auto room =
+                    make_room(resume_room->name, resume_room->args, why,
+                              {std::string(), 0, resume_room->state, false,
+                               resume->screen == "system_view" ? resume->screen : std::string()});
                 if (room)
                     return std::make_unique<detail::under_screen>(std::move(screen),
                                                                   std::move(room));
-                std::fprintf(stderr,
-                             "warning: the saved game was saved in the room '%s', which is not "
-                             "entered again: %s\n",
-                             resume_room->name.c_str(), why.c_str());
+                std::fputs(core::tr("campaign_save.warning_saved_game_saved_room",
+                                    {resume_room->name, why})
+                               .c_str(),
+                           stderr);
             }
             // A talk, a trade page or the engine room has nothing under it in a loaded game: when
             // it is left the game goes on where a game loaded at rest does.
@@ -855,18 +845,19 @@ campaign::load_saved_game(const std::filesystem::path& file) {
                     std::move(screen), [this] { return make_loaded_cockpit(); });
             return screen;
         }
-        std::fprintf(stderr, "warning: the saved game resumes at '%s', which cannot be made: %s\n",
-                     resume->screen.c_str(), why.c_str());
+        std::fputs(core::tr("campaign_save.warning_saved_game_resumes_which", {resume->screen, why})
+                       .c_str(),
+                   stderr);
     }
     return make_loaded_cockpit();
 }
 
 core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
     if (throwaway_)
-        return fail(errc::unsupported, throwaway_words);
+        return fail(errc::unsupported, core::tr(throwaway_words));
     const auto* const codec = original_saves_held();
     if (!codec)
-        return fail(errc::unsupported, "this game has no saved game of an original");
+        return fail(errc::unsupported, core::tr("campaign_save.game_has_no_saved_game"));
     return codec->write(*this, file);
 }
 
@@ -874,7 +865,7 @@ core::result<std::unique_ptr<ui::screen>>
 campaign::import_original_save(const std::filesystem::path& file) {
     const auto* const codec = original_saves_held();
     if (!codec)
-        return fail(errc::unsupported, "this game has no saved game of an original");
+        return fail(errc::unsupported, core::tr("campaign_save.game_has_no_saved_game"));
     return codec->read(*this, file);
 }
 

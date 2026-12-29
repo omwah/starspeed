@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/ship_mirror.h"
@@ -50,7 +51,7 @@ formats::pan_file sprite_scene(const animation::sprite_sheet& sheet) {
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
 /// systems owned by species A or B whose contact flag is still clear.
 void campaign::fill_world_inputs(const dialog::conversation& conversation,
-                                        std::map<std::string, std::int64_t>& vars) {
+                                 std::map<std::string, std::int64_t>& vars) {
     constexpr std::string_view prefix = "systems.free.";
     int drawn = -1;
     for (const auto& name : conversation.world_inputs) {
@@ -75,15 +76,16 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             vars[name] = 0;
             for (const auto p : world_.view<player_tag, location>()) {
                 const auto at = world_.get<location>(p).system;
-                if (at != entt::null && world_.all_of<star_system_info>(at) && world_.get<star_system_info>(at).index != 0)
+                if (at != entt::null && world_.all_of<star_system_info>(at) &&
+                    world_.get<star_system_info>(at).index != 0)
                     vars[name] = 1;
             }
             continue;
         }
         if (name.starts_with("rand.")) {
-            // A number from the original's random generator, taken modulo the one named (its routines
-            // choose a first node by `rand() % n`).
-            // (One draw per conversation, however many moduli its rules ask for: the original draws once.)
+            // A number from the original's random generator, taken modulo the one named (its
+            // routines choose a first node by `rand() % n`). (One draw per conversation, however
+            // many moduli its rules ask for: the original draws once.)
             if (drawn < 0)
                 drawn = static_cast<int>(rng_.next15());
             const int n = std::max(1, std::atoi(name.c_str() + 5));
@@ -135,7 +137,8 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             continue;
         }
         if (name == "systems.met") {
-            // How many of the cluster's systems have their contact flag set (the original looks for the first).
+            // How many of the cluster's systems have their contact flag set (the original looks for
+            // the first).
             std::int64_t met = 0;
             for (auto e : world_.view<star_system_info>())
                 if (world_.get<star_system_info>(e).trailer[3] != 0)
@@ -152,15 +155,16 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
         std::int64_t count = 0;
         for (auto e : world_.view<star_system_info>()) {
             const auto& s = world_.get<star_system_info>(e);
-            if (s.trailer[3] == 0 && std::find(species_list.begin(), species_list.end(), s.species) != species_list.end())
+            if (s.trailer[3] == 0 && std::find(species_list.begin(), species_list.end(),
+                                               s.species) != species_list.end())
                 ++count;
         }
         vars[name] = count;
     }
 }
 
-// The original's translator display for a species: the terrain picture its system's record names, the
-// species' animation over it, the buttons' sprites and the two fonts.
+// The original's translator display for a species: the terrain picture its system's record names,
+// the species' animation over it, the buttons' sprites and the two fonts.
 std::optional<screens::conversation_screen::translator>
 campaign::make_translator(int key, int kind, bool between_ships) {
     const auto scene = talks_part().talk_scenes.find(key);
@@ -248,13 +252,15 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         auto seen = view();
         talk_service().opened(seen, species);
     }
-    // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's are 29.)
+    // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's
+    // are 29.)
     hold_standings(world_.get<variables>(player).values, data());
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] =
         ships().player_model()->panels_broken();
-    // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
+    // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as
+    // variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto exchange = [this, mirror, player, tried = tried_talk_](bool after) {
         if (after) {
@@ -352,7 +358,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // (Each of the talk's actions is told of when it has run; some run as the screen is made.)
     const auto told = [this](screens::conversation_screen::action_handler run) {
         return screens::conversation_screen::action_handler(
-            [this, run = std::move(run)](const std::string& action, std::map<std::string, std::int64_t>& vars) {
+            [this, run = std::move(run)](const std::string& action,
+                                         std::map<std::string, std::int64_t>& vars) {
                 auto next = run(action, vars);
                 const auto colon = action.find(':');
                 if (!untold_)
@@ -428,27 +435,22 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             if (!*talked_out)
                 publish(hooks::talk_left{species, *left_at});
         });
-    talk->set_observer({[this] {
-                            return events_ && !untold_ && events_->heard<hooks::talk_said>();
-                        },
-                        [this] {
-                            return events_ && !untold_ && events_->heard<hooks::talk_chose>();
-                        },
-                        [this, species, graph_name](talk_screen::shown_words w) {
-                            publish(hooks::talk_said{species, graph_name, std::move(w.state),
-                                                     w.node, std::move(w.text),
-                                                     std::move(w.words)});
-                        },
-                        [this, species, graph_name](talk_screen::taken_choice c) {
-                            publish(hooks::talk_chose{species, graph_name, std::move(c.state),
-                                                      c.option, c.text_id, std::move(c.text)});
-                        },
-                        tells_left ? std::function<void(const std::string&)>(
-                                         [left_at](const std::string& state) {
-                                             if (*left_at != state)
-                                                 *left_at = state;
-                                         })
-                                   : nullptr});
+    talk->set_observer(
+        {[this] { return events_ && !untold_ && events_->heard<hooks::talk_said>(); },
+         [this] { return events_ && !untold_ && events_->heard<hooks::talk_chose>(); },
+         [this, species, graph_name](talk_screen::shown_words w) {
+             publish(hooks::talk_said{species, graph_name, std::move(w.state), w.node,
+                                      std::move(w.text), std::move(w.words)});
+         },
+         [this, species, graph_name](talk_screen::taken_choice c) {
+             publish(hooks::talk_chose{species, graph_name, std::move(c.state), c.option, c.text_id,
+                                       std::move(c.text)});
+         },
+         tells_left ? std::function<void(const std::string&)>([left_at](const std::string& state) {
+             if (*left_at != state)
+                 *left_at = state;
+         })
+                    : nullptr});
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
     // After it the species is one the ship has met (the chart and the lines of an approach name
@@ -486,8 +488,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         if (!scene)
             return page;
         auto held = std::make_shared<std::unique_ptr<ui::screen>>(std::move(page));
-        return std::make_unique<then_screen>(std::move(scene),
-                                             [held] { return std::move(*held); });
+        return std::make_unique<then_screen>(std::move(scene), [held] { return std::move(*held); });
     });
     // (The 3D scenes an action asked to have played over the talk, one after another.)
     talk->set_pages_over([this]() -> std::unique_ptr<ui::screen> {
@@ -498,8 +499,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             std::string why;
             if (auto scene = make_scene3d(scene_name, std::string(), why))
                 return scene;
-            std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
-                         scene_name.c_str(), why.c_str());
+            std::fputs(
+                core::tr("campaign_talk.conversations_3d_scene_not_played", {scene_name, why})
+                    .c_str(),
+                stderr);
         }
         return nullptr;
     });
@@ -555,7 +558,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
 std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const std::string& given,
                                                std::string& why) {
     if (!has_subsystem(subsystem_names::talks)) {
-        why = "This game has no conversations, so '" + name + "' cannot be tried.";
+        why = core::tr("campaign_talk.game_has_no_conversations_cannot", {name});
         return nullptr;
     }
     auto tried = std::make_shared<variables>();
@@ -572,9 +575,7 @@ std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const st
                     good = false;
             }
         if (!good) {
-            why = "The values to try the conversation '" + name +
-                  "' with are not read. Give a JSON object of variables, each a whole number or a "
-                  "text, for example {\"species.2.met\": 1}.";
+            why = core::tr("campaign_talk.values_try_conversation_not_read", {name});
             return nullptr;
         }
     }
@@ -585,19 +586,17 @@ std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const st
         std::string known;
         for (const auto& one : graphs)
             known += (known.empty() ? "" : ", ") + one.second;
-        why = "This game has no conversation named '" + name + "'. " +
-              (known.empty() ? "It has no conversations."
-                             : "Its conversations are: " + known +
-                                   ". One is left out where its words file is missing, or where a "
-                                   "later line of the list is for the same people in the same "
-                                   "cluster.");
+        why = core::tr(
+            "campaign_talk.game_has_no_conversation_named",
+            {name, (known.empty()
+                        ? core::tr("campaign_talk.has_no_conversations")
+                        : core::tr("campaign_talk.conversations_one_left_out_where", {known}))});
         return nullptr;
     }
     const int cluster = found->first / 100, species = found->first % 100;
     if (!content_->has_cluster(cluster)) {
-        why = "The conversation '" + name + "' is for cluster " + std::to_string(cluster) +
-              ", which this game does not have. Give it a cluster of the game in the list of "
-              "conversations, for example \"cluster\": 1.";
+        why = core::tr("campaign_talk.conversation_cluster_which_game_does",
+                       {name, std::to_string(cluster)});
         return nullptr;
     }
     static_cast<void>(start_new_game(cluster));
@@ -626,15 +625,11 @@ std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const st
     tried_talk_.reset();
     const auto* const talk = dynamic_cast<const screens::conversation_screen*>(made.get());
     if (!talk) {
-        why = "The conversation '" + name +
-              "' could not be opened by the game. The command "
-              "starspeed-pack check says what is missing.";
+        why = core::tr("campaign_talk.conversation_could_not_opened_game", {name});
         return nullptr;
     }
     if (talk->runner().finished()) {
-        why = "With these values the conversation '" + name +
-              "' ends before anything is said, so there is nothing to play. Give other values, or "
-              "add a start rule with no condition.";
+        why = core::tr("campaign_talk.these_values_conversation_ends_before", {name});
         return nullptr;
     }
     return made;
@@ -688,13 +683,14 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
         if (const auto* const rooms = scenes_and_rooms_held())
             rooms->room_state(*this, call.arg, call.vars);
         else
-            std::fprintf(stderr,
-                         "a conversation's action room_state:%s does nothing: no room is shown\n",
-                         call.arg.c_str());
+            std::fputs(
+                core::tr("campaign_talk.conversations_action_room_state_does", {call.arg}).c_str(),
+                stderr);
     }
     if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
-        std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
-                     call.name.c_str());
+        std::fputs(
+            core::tr("campaign_talk.conversation_asks_action_nothing_knows", {call.name}).c_str(),
+            stderr);
     return follow_up_screen(species, result);
 }
 
@@ -707,10 +703,10 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
                                        : result.follow_up;
         if (const auto owner = screen_left_out_by(screen); !owner.empty()) {
             if (refused_screens_.insert(result.follow_up).second)
-                std::fprintf(stderr,
-                             "a conversation hands over to a screen that cannot be made: the game "
-                             "has no %s, which the screen \"%s\" belongs to\n",
-                             std::string(owner).c_str(), screen.c_str());
+                std::fputs(core::tr("campaign_talk.conversation_hands_over_screen_cannot",
+                                    {std::string(owner), screen})
+                               .c_str(),
+                           stderr);
             return nullptr;
         }
     }
@@ -729,10 +725,10 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             // opens no page. The originals' page opens at the species' own row, as it always has.)
             if (data().program.own_rules) {
                 if (refused_screens_.insert(result.follow_up).second)
-                    std::fprintf(stderr,
-                                 "a conversation opens a trade page of a table that the game does "
-                                 "not have: \"%s\" is not in talk_prices.json\n",
-                                 offer.c_str());
+                    std::fputs(
+                        core::tr("campaign_talk.conversation_opens_trade_page_table", {offer})
+                            .c_str(),
+                        stderr);
                 return nullptr;
             }
             return make_trade(species, {}, data().one_table_offers.contains(offer));
@@ -763,26 +759,26 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         }
         // (A talk a room shows on the talk's own page enters no room over it: rooms do not nest.)
         if (*rooms_open_ > 0) {
-            std::fprintf(stderr,
-                         "a conversation's room '%s' is not entered: the talk is shown over a "
-                         "room already, and a room is not entered over a room\n",
-                         room_name.c_str());
+            std::fputs(
+                core::tr("campaign_talk.conversations_room_not_entered_talk", {room_name}).c_str(),
+                stderr);
             return nullptr;
         }
         std::string why;
         if (auto room =
                 make_room(room_name, std::string(), why, {entry, 0, nullptr, talk_between_ships_}))
             return room;
-        std::fprintf(stderr, "a conversation's room '%s' is not entered: %s\n", room_name.c_str(),
-                     why.c_str());
+        std::fputs(
+            core::tr("campaign_talk.conversations_room_not_entered", {room_name, why}).c_str(),
+            stderr);
         return nullptr;
     }
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
         // first runs, and overwrite what the first keeps.)
         if (refused_screens_.insert(result.follow_up).second)
-            std::fprintf(stderr, "a conversation hands over to a screen that cannot be made: a "
-                                 "conversation may not hand over to a conversation\n");
+            std::fputs(core::tr("campaign_talk.conversation_hands_over_screen_cannot_made").c_str(),
+                       stderr);
         return nullptr;
     }
     if (!result.follow_up.empty()) {
@@ -792,8 +788,9 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
         if (auto screen = screen_of_step(step, why))
             return screen;
         if (refused_screens_.insert(result.follow_up).second)
-            std::fprintf(stderr, "a conversation hands over to a screen that cannot be made: %s\n",
-                         why.c_str());
+            std::fputs(core::tr("campaign_talk.conversation_hands_over_screen_cannot_made_2", {why})
+                           .c_str(),
+                       stderr);
     }
     return nullptr;
 }
@@ -805,8 +802,9 @@ std::unique_ptr<ui::screen> campaign::scene_after_talk() {
     std::string why;
     auto scene = make_scene3d(scene_name, std::string(), why);
     if (!scene)
-        std::fprintf(stderr, "a conversation's 3D scene '%s' is not played: %s\n",
-                     scene_name.c_str(), why.c_str());
+        std::fputs(
+            core::tr("campaign_talk.conversations_3d_scene_not_played", {scene_name, why}).c_str(),
+            stderr);
     return scene;
 }
 
@@ -951,18 +949,16 @@ hooks::screen_args trade_args(int species, const std::string& table) {
 screens::trade_extra_ways campaign::trade_button_ways(int species) {
     screens::trade_extra_ways ways;
     ways.open = [this, species](const std::string& page) -> std::unique_ptr<ui::screen> {
-        // (The page is the one the game opens by that name, for the species being traded with and the
-        // system the ship is at.)
+        // (The page is the one the game opens by that name, for the species being traded with and
+        // the system the ship is at.)
         hooks::screen_args args;
         args.numbers["species"] = species;
         for (const auto p : world_.view<player_tag, location>())
             args.system = world_.get<location>(p).system;
         auto made = make_named(page, args);
         if (!made && refused_screens_.insert("trade_button:" + page).second)
-            std::fprintf(stderr,
-                         "a button of the trade page cannot open the page \"%s\" here: the game "
-                         "has no such page, or it cannot be made for this system or species\n",
-                         page.c_str());
+            std::fputs(core::tr("campaign_talk.button_trade_page_cannot_open", {page}).c_str(),
+                       stderr);
         return made;
     };
     ways.act = [this, species](const std::string& action) {
@@ -971,8 +967,8 @@ screens::trade_extra_ways campaign::trade_button_ways(int species) {
     if (events_ && events_->heard<hooks::trade_refused>())
         ways.refused = [this, species](int item, std::string_view why) {
             const auto& items = *data().items;
-            publish(hooks::trade_refused{species, items.valid(item) ? items.at(item).id : std::string(),
-                                         why});
+            publish(hooks::trade_refused{
+                species, items.valid(item) ? items.at(item).id : std::string(), why});
         };
     return ways;
 }
@@ -982,7 +978,8 @@ void campaign::tell_trade_shown(ui::screen& page, int species) {
     if (!events_ || untold_)
         return;
     if (events_->heard<hooks::trade_opened>())
-        page.tell_when_shown(screen_told, [this, species] { publish(hooks::trade_opened{species}); });
+        page.tell_when_shown(screen_told,
+                             [this, species] { publish(hooks::trade_opened{species}); });
     if (events_->heard<hooks::trade_closed>())
         page.tell_when_closed([this, species] { publish(hooks::trade_closed{species}); });
 }
@@ -1035,10 +1032,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         // a table may be all zeros: the page does not open, and says so once.)
         if (data().program.own_rules &&
             refused_screens_.insert("trade:" + std::to_string(species)).second)
-            std::fprintf(stderr,
-                         "the trade page does not open: nothing is traded at the prices it was "
-                         "given for the species %d (prices.json, talk_prices.json)\n",
-                         species);
+            std::fputs(core::tr("campaign_talk.trade_page_does_not_open", {species}).c_str(),
+                       stderr);
         return nullptr;
     }
     const auto player = ensure_player(world_);
@@ -1069,8 +1064,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         if (!trade_part().trade_page)
             trade_part().trade_page =
                 std::make_shared<const screens::trade_page>(*trade_part().trade_ui);
-        // The species whose values the ship knows: those it has traded with (the original marks a species' record as
-        // the page opens), and those a conversation has told it of.
+        // The species whose values the ship knows: those it has traded with (the original marks a
+        // species' record as the page opens), and those a conversation has told it of.
         constexpr unsigned values_known = 12; // the byte of a species' record that says so
         world_.get<variables>(player).values[species_field(species, values_known)] = 1;
         auto known = [this, player, row, standard]() {

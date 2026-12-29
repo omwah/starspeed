@@ -2,11 +2,11 @@
 // `wide_combat_screen`).
 #include "games/wide/screens/wide_combat_screen.h"
 
-#include "games/wide/combat/wide_alliance.h"
-
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/flight/projection.h"
+#include "games/wide/combat/wide_alliance.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/free_input.h"
 #include "games/wide/screens/photo.h"
@@ -105,7 +105,9 @@ void wide_combat_screen::toggle_hold() {
     if (has_attitude_hold()) {
         hold_on_ = !hold_on_;
         const auto& words = hold_on_ ? assets_.hold_on : assets_.hold_off;
-        banner_ = !words.empty() ? words : hold_on_ ? "Attitude hold on" : "Attitude hold off";
+        banner_ = !words.empty() ? words
+                  : hold_on_     ? core::tr("wide_combat_screen.attitude_hold_on")
+                                 : core::tr("wide_combat_screen.attitude_hold_off");
         banner_clock_ = 3 * 15;
     }
 }
@@ -114,7 +116,9 @@ void wide_combat_screen::toggle_assist() {
     if (thrust_fight()) {
         assist_on_ = !assist_on_;
         const auto& words = assist_on_ ? assets_.assist_on : assets_.assist_off;
-        banner_ = !words.empty() ? words : assist_on_ ? "Flight assist on" : "Flight assist off";
+        banner_ = !words.empty() ? words
+                  : assist_on_   ? core::tr("wide_combat_screen.flight_assist_on")
+                                 : core::tr("wide_combat_screen.flight_assist_off");
         banner_clock_ = 3 * 15;
     }
 }
@@ -374,8 +378,7 @@ void wide_combat_screen::draw(screen_context& ctx) {
     }
     combat_screen::draw(ctx);
     // (In a cinematic view the readout is drawn with the view.)
-    if (assets_.cockpit && !outside_now() && assets_.layout.dock_readout &&
-        sim_->viewpoint() == 0)
+    if (assets_.cockpit && !outside_now() && assets_.layout.dock_readout && sim_->viewpoint() == 0)
         draw_port_readout(ctx, *assets_.layout.dock_readout);
 }
 
@@ -633,8 +636,9 @@ wide_combat_screen::drawn_in_picture(int index, const screen_context& ctx) const
     if (!sim_->wide() || index < 0 || index >= sim_->wide()->world_ref().count)
         return std::nullopt;
     const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(index)];
-    const auto when = cinematic_now_ >= 0 || free_on_ ? std::optional(outside_place(picture_part(ctx)))
-                                          : flown_view_place(ctx);
+    const auto when = cinematic_now_ >= 0 || free_on_
+                          ? std::optional(outside_place(picture_part(ctx)))
+                          : flown_view_place(ctx);
     if (when)
         if (const auto shown = smoothed_.blend(static_cast<std::size_t>(index), b, *when))
             return shown->at;
@@ -1286,7 +1290,8 @@ int wide_combat_screen::camera_ticks_per_second() const {
                                     : cinematic_camera::default_ticks_per_second;
 }
 
-// ---- the free camera and photo mode --------------------------------------------------------------
+// ---- the free camera and photo mode
+// --------------------------------------------------------------
 
 bool wide_combat_screen::free_possible() const {
     return free_camera_offered(assets_.cinematic.get(), assets_.cinematic_chosen.get()) &&
@@ -1323,7 +1328,7 @@ void wide_combat_screen::begin_free() {
     sim_->wide()->set_free_eye(free_.eye(anchor_of(viewer), viewer));
     dust_eye_ = -1;
     view_from_copy_ = true;
-    show_banner(free_camera_name);
+    show_banner(core::tr(free_camera_name));
 }
 
 void wide_combat_screen::end_free() {
@@ -1373,7 +1378,7 @@ void wide_combat_screen::enter_photo() {
     photo_ = true;
     sim_->wide()->set_free_eye(photo_camera_.eye(anchor_of(viewer), viewer));
     view_from_copy_ = true;
-    show_banner(photo_mode_name);
+    show_banner(core::tr(photo_mode_name));
 }
 
 void wide_combat_screen::leave_photo() {
@@ -1454,16 +1459,17 @@ std::optional<ui::screen_action> wide_combat_screen::hold_for_photo(screen_conte
     view_banner_.step();
     const bool stepping = in.pressed("camera.step");
     photo_step_held_ = in.down("camera.step") ? photo_step_held_ + 1 : 0;
-    if (stepping || (photo_step_held_ > photo_step_wait && photo_step_held_ % photo_step_every == 0))
+    if (stepping ||
+        (photo_step_held_ > photo_step_wait && photo_step_held_ % photo_step_every == 0))
         step_photo_time();
     auto& world = sim_->wide()->world_ref();
     const int viewer = outside_viewer();
     const auto anchor = anchor_of(viewer);
     const double speed = assets_.cinematic_chosen ? assets_.cinematic_chosen->mouse_speed : 1.0;
-    photo_camera_.step(read_free_camera(in, photo_camera_.fov(), camera_ticks_per_second(), speed,
-                                        assets_.cinematic_chosen &&
-                                            assets_.cinematic_chosen->airplane),
-                       anchor, world_hulls(world, viewer), camera_ticks_per_second());
+    photo_camera_.step(
+        read_free_camera(in, photo_camera_.fov(), camera_ticks_per_second(), speed,
+                         assets_.cinematic_chosen && assets_.cinematic_chosen->airplane),
+        anchor, world_hulls(world, viewer), camera_ticks_per_second());
     sim_->wide()->set_free_eye(photo_camera_.eye(anchor, viewer));
     if (in.pressed("camera.save"))
         save_photo(ctx);
@@ -1486,8 +1492,8 @@ void wide_combat_screen::save_photo(screen_context& ctx) {
                            ? assets_.player.presentation->pixels_per_unit(assets_.layout.space)
                            : 1;
     keep_photo(*assets_.cinematic_chosen,
-               photo_picture(ctx, save_pixels_per_unit(screen, assets_.layout.space)),
-               view_banner_, assets_.cinematic->banner);
+               photo_picture(ctx, save_pixels_per_unit(screen, assets_.layout.space)), view_banner_,
+               assets_.cinematic->banner);
 }
 
 void wide_combat_screen::end_cinematic() {

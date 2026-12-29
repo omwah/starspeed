@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_front_end.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
@@ -23,7 +24,7 @@ public:
         const auto* const host = dynamic_cast<host::game_host*>(&view);
         why = !engine && host && !host->why_no_campaign().empty()
                   ? host->why_no_campaign()
-                  : "this copy of the game lacks the files the cockpit is drawn from";
+                  : core::tr("lightspeed_front_end.copy_game_lacks_files_cockpit");
         return false;
     }
     const content::font& font(hooks::host_view& view) override { return campaign_of(view)->font(); }
@@ -34,7 +35,8 @@ public:
     start(hooks::host_view& view, const hooks::launch_request& request) override {
         auto* const engine = campaign_of(view);
         if (!engine)
-            return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
+            return core::fail(core::errc::invalid,
+                              core::tr("lightspeed_front_end.copy_game_lacks_what_needs"));
         std::vector<std::unique_ptr<ui::screen>> screens;
         screens.push_back(engine->make_title_screen());
         if (request.plays() && request.intro) {

@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/room_scripts.h"
@@ -15,17 +16,20 @@
 #include <utility>
 #include <vector>
 
-/// The Settings pages: the port's own, in the look of the original's menus. Every choice takes effect, and is
-/// written to the settings file, as it is made.
+/// The Settings pages: the port's own, in the look of the original's menus. Every choice takes
+/// effect, and is written to the settings file, as it is made.
 namespace starspeed::games::common {
 namespace {
 
 /// A line of a settings page: what it reads now, and what choosing it does (`way` 1 forward, -1
 /// back, for the lines that go through values; Return and a click go forward).
-std::string on_off(bool on) { return on ? "On" : "Off"; }
+std::string on_off(bool on) {
+    return on ? "On" : "Off";
+}
 
-/// How a page's lines are fitted to the menu's text area: a line wider than it, in the menu's own font, is cut at the
-/// end (a card's or a file's name is the end of its line) and finished with "...".
+/// How a page's lines are fitted to the menu's text area: a line wider than it, in the menu's own
+/// font, is cut at the end (a card's or a file's name is the end of its line) and finished with
+/// "...".
 struct fit {
     std::shared_ptr<const content::font> font;
     int width = 0;
@@ -89,7 +93,8 @@ std::string key_line(const ui::action_registry& known, const settings::settings&
     const auto& codes = bound.codes(action);
     std::string clash;
     if (const auto others = ui::actions_sharing(bound, action, known.table()); !others.empty())
-        clash = " (also: " + ui::binding_label(others.front()) + (others.size() > 1 ? ", ..." : "") + ")";
+        clash = " (also: " + ui::binding_label(others.front()) +
+                (others.size() > 1 ? ", ..." : "") + ")";
     // (As many of the keys as there is room for.)
     for (std::size_t shown = codes.size(); shown > 0; --shown) {
         std::string words = ui::binding_label(action) + ": ";
@@ -142,7 +147,7 @@ const char* cinematic_name(settings::cinematic_way way) {
     case settings::cinematic_way::look:
         break;
     }
-    return "Look only";
+    return core::tr("settings_menu.look_only").c_str();
 }
 
 /// What a Settings line says of the graphics path chosen.
@@ -174,7 +179,9 @@ const char* scaling_name(settings::scaling_choice choice) {
 }
 
 /// The next of `count` values from `at`, going round.
-int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
+int round_about(int at, int way, int count) {
+    return ((at + way) % count + count) % count;
+}
 
 } // namespace
 
@@ -202,7 +209,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
             out.push_back({fitted(l.words(kept->values())), true});
         return out;
     };
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("settings", std::move(a), title, items(), [shared, alter](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "settings", std::move(a), title, items(),
+        [shared, alter](std::size_t i) -> ui::screen_action {
             if (const auto& open = (*shared)[i].open) {
                 auto next = open();
                 return next ? ui::screen_action::push(std::move(next)) : ui::screen_action::none();
@@ -243,7 +252,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
     return menu;
 }
 
-std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, const std::string& group) {
+std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title,
+                                                     const std::string& group) {
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
@@ -281,7 +291,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& action : actions)
             out.push_back({fitted(key_line(*known, kept->values(), action, room)), true});
-        out.push_back({"Restore defaults", true});
+        out.push_back({core::tr("settings_menu.restore_defaults"), true});
         return out;
     };
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
@@ -336,10 +346,15 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
 std::unique_ptr<ui::screen> campaign::make_settings_menu() {
     if (!preferences_)
         return nullptr;
-    const auto named = [](std::string words) { return [words](const settings::settings&) { return words; }; };
-    const auto page = [this, named](const std::string& name, std::function<std::vector<settings_line>()> lines) {
+    const auto named = [](std::string words) {
+        return [words](const settings::settings&) { return words; };
+    };
+    const auto page = [this, named](const std::string& name,
+                                    std::function<std::vector<settings_line>()> lines) {
         // (The Display page has lines that only a run with a window has.)
-        return settings_line{named(name), {}, [this, name, lines] { return make_settings_page(name, lines(), name == "Display"); }};
+        return settings_line{named(name), {}, [this, name, lines] {
+                                 return make_settings_page(name, lines(), name == "Display");
+                             }};
     };
     std::vector<settings_line> top;
     top.push_back(page("Controls", [catalog = flight_layers_] {
@@ -348,7 +363,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  std::string name = s.controls.flight;
                  if (!name.empty())
                      name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
-                 return "Flight controls: " + name;
+                 return core::tr("settings_menu.flight_controls", {name});
              },
              [catalog](settings::settings& s, int way) {
                  const auto layers = catalog->layers();
@@ -357,12 +372,13 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  for (int i = 0; i < count; ++i)
                      if (layers[static_cast<std::size_t>(i)].name == s.controls.flight)
                          at = i;
-                 s.controls.flight = layers[static_cast<std::size_t>(round_about(at, way, count))].name;
+                 s.controls.flight =
+                     layers[static_cast<std::size_t>(round_about(at, way, count))].name;
              },
              {},
              1,
              choice_of(
-                 "Flight controls",
+                 core::tr("settings_menu.flight_controls_2"),
                  [catalog](const settings::settings&) {
                      std::vector<std::string> names;
                      for (const auto& layer : catalog->layers()) {
@@ -385,9 +401,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  s.controls.flight = catalog->layers()[static_cast<std::size_t>(value)].name;
              }},
             {[](const settings::settings& s) {
-                 char words[32];
-                 std::snprintf(words, sizeof words, "Mouse speed (Quick): %.2f", s.controls.mouse_speed);
-                 return std::string(words);
+                 char speed[16];
+                 std::snprintf(speed, sizeof speed, "%.2f", s.controls.mouse_speed);
+                 return core::tr("settings_menu.mouse_speed_quick_2", {std::string_view(speed)});
              },
              // (In steps of a quarter, from 0.25 to 4.)
              [](settings::settings& s, int way) {
@@ -397,7 +413,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              1,
              slider_of(
-                 "Mouse speed (Quick)", 1, 16, 1,
+                 core::tr("settings_menu.mouse_speed_quick"), 1, 16, 1,
                  [](const settings::settings& s) {
                      return static_cast<int>(std::lround(s.controls.mouse_speed * 4));
                  },
@@ -409,12 +425,12 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  "0.00"),
              [](settings::settings& s, int value) { s.controls.mouse_speed = value / 4.0; }},
             {[](const settings::settings& s) {
-                 return "Airplane control: " + on_off(s.controls.airplane);
+                 return core::tr("settings_menu.airplane_control", {on_off(s.controls.airplane)});
              },
              [](settings::settings& s, int) { s.controls.airplane = !s.controls.airplane; },
              {},
              1,
-             toggle_of("Airplane control",
+             toggle_of(core::tr("settings_menu.airplane_control_2"),
                        [](const settings::settings& s) { return s.controls.airplane; }),
              [](settings::settings& s, int value) { s.controls.airplane = value != 0; }},
         };
@@ -427,35 +443,44 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                           {"Chart", chart_group},
                                           {"Trading", "trade."},
                                           {"Fight", "flight."}})
-            groups.push_back({named(name), {}, [this, name = std::string(name), group = std::string(group)] {
-                                  return make_keys_page(name + " keys", group);
-                              }});
+            groups.push_back(
+                {named(name), {}, [this, name = std::string(name), group = std::string(group)] {
+                     return make_keys_page(name + " keys", group);
+                 }});
         // (The rooms' keys, only in a game with rooms, as the switch of their talks is.)
         if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
-            groups.push_back(
-                {named("Rooms"), {}, [this] { return make_keys_page("Rooms keys", "room."); }});
+            groups.push_back({named("Rooms"), {}, [this] {
+                                  return make_keys_page(core::tr("settings_menu.rooms_keys"),
+                                                        "room.");
+                              }});
         // (The free camera's and photo mode's own keys, in a game that has them.)
         if (cinematic_views_offered())
-            groups.push_back({named("Free camera"), {}, [this] {
-                                  return make_keys_page("Free camera keys", "camera.");
+            groups.push_back({named(core::tr("settings_menu.free_camera")), {}, [this] {
+                                  return make_keys_page(core::tr("settings_menu.free_camera_keys"),
+                                                        "camera.");
                               }});
         // (The actions mods have added, where there are any.)
         if (std::any_of(actions_->table().begin(), actions_->table().end(),
                         [](const auto& e) { return e.action.starts_with("mod."); }))
-            groups.push_back(
-                {named("Mods"), {}, [this] { return make_keys_page("Mods keys", "mod."); }});
+            groups.push_back({named("Mods"), {}, [this] {
+                                  return make_keys_page(core::tr("settings_menu.mods_keys"),
+                                                        "mod.");
+                              }});
         return groups;
     }));
     top.push_back(page("Sound", [this] {
         return std::vector<settings_line>{
-            {[](const settings::settings& s) { return "Sound: " + on_off(s.audio.sound); },
+            {[](const settings::settings& s) {
+                 return core::tr("settings_menu.sound", {on_off(s.audio.sound)});
+             },
              [](settings::settings& s, int) { s.audio.sound = !s.audio.sound; },
              {},
              1,
              toggle_of("Sound", [](const settings::settings& s) { return s.audio.sound; }),
              [](settings::settings& s, int value) { s.audio.sound = value != 0; }},
             {[](const settings::settings& s) {
-                 return "Volume: " + std::to_string(std::lround(s.audio.volume * 100)) + "%";
+                 return core::tr("settings_menu.volume",
+                                 {std::to_string(std::lround(s.audio.volume * 100))});
              },
              [](settings::settings& s, int way) {
                  const int at = static_cast<int>(std::lround(s.audio.volume * 10));
@@ -473,13 +498,17 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  "100%"),
              [](settings::settings& s, int value) { s.audio.volume = value / 100.0; }},
-            {[](const settings::settings& s) { return "Music: " + on_off(s.audio.music); },
+            {[](const settings::settings& s) {
+                 return core::tr("settings_menu.music", {on_off(s.audio.music)});
+             },
              [](settings::settings& s, int) { s.audio.music = !s.audio.music; },
              {},
              1,
              toggle_of("Music", [](const settings::settings& s) { return s.audio.music; }),
              [](settings::settings& s, int value) { s.audio.music = value != 0; }},
-            {[](const settings::settings& s) { return "Effects: " + on_off(s.audio.effects); },
+            {[](const settings::settings& s) {
+                 return core::tr("settings_menu.effects", {on_off(s.audio.effects)});
+             },
              [](settings::settings& s, int) { s.audio.effects = !s.audio.effects; },
              {},
              1,
@@ -488,8 +517,10 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             // (AdLib plays while the MT-32 cannot; what was chosen is kept for when it can.)
             {[kept = preferences_](const settings::settings& s) {
                  if (const auto& why = kept->mt32_missing(); !why.empty())
-                     return "Device: AdLib (" + why + ")";
-                 return std::string(s.audio.device == "mt32" ? "Device: Roland MT-32" : "Device: AdLib");
+                     return core::tr("settings_menu.device_adlib", {why});
+                 return std::string(s.audio.device == "mt32"
+                                        ? core::tr("settings_menu.device_roland_mt_32")
+                                        : core::tr("settings_menu.device_adlib_2"));
              },
              [kept = preferences_](settings::settings& s, int) {
                  if (kept->mt32_missing().empty())
@@ -498,10 +529,10 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              1,
              // (While the MT-32 cannot be had the line says why, as it does on the old page.)
-             [kept = preferences_, chosen = choice_of("Device", names_of({"AdLib", "Roland MT-32"}),
-                                                      [](const settings::settings& s) {
-                                                          return s.audio.device == "mt32" ? 1 : 0;
-                                                      })](
+             [kept = preferences_,
+              chosen = choice_of(
+                  "Device", names_of({"AdLib", core::tr("settings_menu.roland_mt_32")}),
+                  [](const settings::settings& s) { return s.audio.device == "mt32" ? 1 : 0; })](
                  ui::control_page& page, const settings::settings& s, const std::string& id,
                  const render::renderer& r, const content::font& font) {
                  return kept->mt32_missing().empty() && chosen(page, s, id, r, font);
@@ -514,7 +545,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         // originals' is a multiple of 320 x 200.)
         settings_line size = {
             [](const settings::settings& s) {
-                return "Window size: x" + std::to_string(s.video.scale);
+                return core::tr("settings_menu.window_size_x", {std::to_string(s.video.scale)});
             },
             [kept = preferences_](settings::settings& s, int way) {
                 const int largest = std::max(1, kept->largest_scale());
@@ -523,7 +554,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             {},
             1,
             choice_of(
-                "Window size",
+                core::tr("settings_menu.window_size"),
                 [kept = preferences_](const settings::settings&) {
                     std::vector<std::string> names;
                     for (int i = 1; i <= std::max(1, kept->largest_scale()); ++i)
@@ -533,69 +564,69 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                 [](const settings::settings& s) { return s.video.scale - 1; }),
             [](settings::settings& s, int value) { s.video.scale = value + 1; }};
         if (preferences_->largest_percent() > 0)
-            size = {[](const settings::settings& s) {
-                        return "Window size: " +
-                               std::to_string(s.video.window_percent > 0 ? s.video.window_percent
-                                                                         : 50) +
-                               "%";
+            size = {
+                [](const settings::settings& s) {
+                    return core::tr(
+                        "settings_menu.window_size_2",
+                        {std::to_string(s.video.window_percent > 0 ? s.video.window_percent : 50)});
+                },
+                [kept = preferences_](settings::settings& s, int way) {
+                    const auto sizes = window_percents(kept->largest_percent());
+                    const int now = s.video.window_percent > 0 ? s.video.window_percent : 50;
+                    // (The step the size is at, or the largest one below it.)
+                    int at = 0;
+                    for (std::size_t i = 0; i < sizes.size(); ++i)
+                        if (sizes[i] <= now)
+                            at = static_cast<int>(i);
+                    s.video.window_percent = sizes[static_cast<std::size_t>(
+                        round_about(at, way, static_cast<int>(sizes.size())))];
+                },
+                {},
+                1,
+                choice_of(
+                    core::tr("settings_menu.window_size"),
+                    [kept = preferences_](const settings::settings&) {
+                        std::vector<std::string> names;
+                        for (const int size : window_percents(kept->largest_percent()))
+                            names.push_back(std::to_string(size) + "%");
+                        return names;
                     },
-                    [kept = preferences_](settings::settings& s, int way) {
+                    // (The step the size is at, or the largest one below it.)
+                    [kept = preferences_](const settings::settings& s) {
                         const auto sizes = window_percents(kept->largest_percent());
                         const int now = s.video.window_percent > 0 ? s.video.window_percent : 50;
-                        // (The step the size is at, or the largest one below it.)
                         int at = 0;
                         for (std::size_t i = 0; i < sizes.size(); ++i)
                             if (sizes[i] <= now)
                                 at = static_cast<int>(i);
-                        s.video.window_percent = sizes[static_cast<std::size_t>(
-                            round_about(at, way, static_cast<int>(sizes.size())))];
-                    },
-                    {},
-                    1,
-                    choice_of(
-                        "Window size",
-                        [kept = preferences_](const settings::settings&) {
-                            std::vector<std::string> names;
-                            for (const int size : window_percents(kept->largest_percent()))
-                                names.push_back(std::to_string(size) + "%");
-                            return names;
-                        },
-                        // (The step the size is at, or the largest one below it.)
-                        [kept = preferences_](const settings::settings& s) {
-                            const auto sizes = window_percents(kept->largest_percent());
-                            const int now =
-                                s.video.window_percent > 0 ? s.video.window_percent : 50;
-                            int at = 0;
-                            for (std::size_t i = 0; i < sizes.size(); ++i)
-                                if (sizes[i] <= now)
-                                    at = static_cast<int>(i);
-                            return at;
-                        }),
-                    [kept = preferences_](settings::settings& s, int value) {
-                        s.video.window_percent = window_percents(
-                            kept->largest_percent())[static_cast<std::size_t>(value)];
-                    }};
+                        return at;
+                    }),
+                [kept = preferences_](settings::settings& s, int value) {
+                    s.video.window_percent =
+                        window_percents(kept->largest_percent())[static_cast<std::size_t>(value)];
+                }};
         // (Only told: choosing it changes nothing.)
-        settings_line graphics = {[kept = preferences_](const settings::settings&) {
-                                      const auto path = kept->graphics();
-                                      return "Graphics: " +
-                                             (path.empty() ? std::string("software") : path);
-                                  },
-                                  [](settings::settings&, int) {}};
+        settings_line graphics = {
+            [kept = preferences_](const settings::settings&) {
+                const auto path = kept->graphics();
+                return core::tr("settings_menu.graphics",
+                                {(path.empty() ? core::tr("settings_menu.software") : path)});
+            },
+            [](settings::settings&, int) {}};
         std::vector<settings_line> lines{
             std::move(size),
             std::move(graphics),
             {[](const settings::settings& s) {
-                 return "Full screen: " + on_off(s.video.fullscreen);
+                 return core::tr("settings_menu.full_screen", {on_off(s.video.fullscreen)});
              },
              [](settings::settings& s, int) { s.video.fullscreen = !s.video.fullscreen; },
              {},
              1,
-             toggle_of("Full screen",
+             toggle_of(core::tr("settings_menu.full_screen_2"),
                        [](const settings::settings& s) { return s.video.fullscreen; }),
              [](settings::settings& s, int value) { s.video.fullscreen = value != 0; }},
             {[](const settings::settings& s) {
-                 return "Detail: " + std::string(screens::detail_name(s.video.detail));
+                 return core::tr("settings_menu.detail", {screens::detail_name(s.video.detail)});
              },
              [](settings::settings& s, int way) {
                  s.video.detail = round_about(s.video.detail - 1, way, 3) + 1;
@@ -603,9 +634,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              {},
              -1,
              choice_of("Detail",
-                       names_of({std::string(screens::detail_name(1)),
-                                 std::string(screens::detail_name(2)),
-                                 std::string(screens::detail_name(3))}),
+                       names_of({screens::detail_name(1), screens::detail_name(2),
+                                 screens::detail_name(3)}),
                        [](const settings::settings& s) { return s.video.detail - 1; }),
              [](settings::settings& s, int value) { s.video.detail = value + 1; }},
         };
@@ -613,32 +643,32 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (data().fight_effects.given)
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Hit effects: " + on_off(s.video.hit_effects);
+                     return core::tr("settings_menu.hit_effects", {on_off(s.video.hit_effects)});
                  },
                  [](settings::settings& s, int) { s.video.hit_effects = !s.video.hit_effects; },
                  {},
                  1,
-                 toggle_of("Hit effects",
+                 toggle_of(core::tr("settings_menu.hit_effects_2"),
                            [](const settings::settings& s) { return s.video.hit_effects; }),
                  [](settings::settings& s, int value) { s.video.hit_effects = value != 0; }});
         // (Only a game that names the views of its fights has the switch for it.)
         if (view_label_offered())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "View label: " + on_off(s.video.view_label);
+                     return core::tr("settings_menu.view_label", {on_off(s.video.view_label)});
                  },
                  [](settings::settings& s, int) { s.video.view_label = !s.video.view_label; },
                  {},
                  1,
-                 toggle_of("View label",
+                 toggle_of(core::tr("settings_menu.view_label_2"),
                            [](const settings::settings& s) { return s.video.view_label; }),
                  [](settings::settings& s, int value) { s.video.view_label = value != 0; }});
         // (Only a game whose cockpit lets the player choose it has the field of view.)
         if (cockpit_layout_in_use().field_of_view_setting)
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Field of view: " + std::to_string(field_of_view_chosen(s)) +
-                            " degrees";
+                     return core::tr("settings_menu.field_view_degrees",
+                                     {std::to_string(field_of_view_chosen(s))});
                  },
                  [](settings::settings& s, int way) {
                      const int steps =
@@ -653,8 +683,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  {},
                  1,
                  slider_of(
-                     "Field of view", field_of_view_smallest, field_of_view_largest,
-                     field_of_view_step, field_of_view_chosen,
+                     core::tr("settings_menu.field_view"), field_of_view_smallest,
+                     field_of_view_largest, field_of_view_step, field_of_view_chosen,
                      [](const settings::settings& s) {
                          return std::to_string(field_of_view_chosen(s)) + " degrees";
                      },
@@ -665,7 +695,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (cinematic_views_offered()) {
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Cinematic views: " + std::string(cinematic_name(s.video.cinematic));
+                     return core::tr("settings_menu.cinematic_views",
+                                     {std::string(cinematic_name(s.video.cinematic))});
                  },
                  [](settings::settings& s, int way) {
                      s.video.cinematic = static_cast<settings::cinematic_way>(
@@ -673,7 +704,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  {},
                  1,
-                 choice_of("Cinematic views", names_of({"Steer", "Look only", "Off"}),
+                 choice_of(core::tr("settings_menu.cinematic_views_2"),
+                           names_of({"Steer", core::tr("settings_menu.look_only"), "Off"}),
                            [](const settings::settings& s) {
                                return static_cast<int>(s.video.cinematic);
                            }),
@@ -682,24 +714,25 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  }});
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Automatic shots: " + on_off(s.video.cinematic_auto);
+                     return core::tr("settings_menu.automatic_shots",
+                                     {on_off(s.video.cinematic_auto)});
                  },
                  [](settings::settings& s, int) {
                      s.video.cinematic_auto = !s.video.cinematic_auto;
                  },
                  {},
                  1,
-                 toggle_of("Automatic shots",
+                 toggle_of(core::tr("settings_menu.automatic_shots_2"),
                            [](const settings::settings& s) { return s.video.cinematic_auto; }),
                  [](settings::settings& s, int value) { s.video.cinematic_auto = value != 0; }});
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Free camera: " + on_off(s.video.free_camera);
+                     return core::tr("settings_menu.free_camera_2", {on_off(s.video.free_camera)});
                  },
                  [](settings::settings& s, int) { s.video.free_camera = !s.video.free_camera; },
                  {},
                  1,
-                 toggle_of("Free camera",
+                 toggle_of(core::tr("settings_menu.free_camera"),
                            [](const settings::settings& s) { return s.video.free_camera; }),
                  [](settings::settings& s, int value) { s.video.free_camera = value != 0; }});
         }
@@ -708,14 +741,14 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (const auto* rooms = room_scripts(); rooms && !rooms->names().empty())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Talks as menus: " + on_off(s.video.talks_as_menus);
+                     return core::tr("settings_menu.talks_menus", {on_off(s.video.talks_as_menus)});
                  },
                  [](settings::settings& s, int) {
                      s.video.talks_as_menus = !s.video.talks_as_menus;
                  },
                  {},
                  1,
-                 toggle_of("Talks as menus",
+                 toggle_of(core::tr("settings_menu.talks_menus_2"),
                            [](const settings::settings& s) { return s.video.talks_as_menus; }),
                  [](settings::settings& s, int value) { s.video.talks_as_menus = value != 0; }});
         // (Only a game whose chart is the star map in three dimensions has the switch for its
@@ -723,14 +756,15 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (star_map_offered())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Star map turns by itself: " + on_off(s.video.star_map_turns);
+                     return core::tr("settings_menu.star_map_turns_itself",
+                                     {on_off(s.video.star_map_turns)});
                  },
                  [](settings::settings& s, int) {
                      s.video.star_map_turns = !s.video.star_map_turns;
                  },
                  {},
                  1,
-                 toggle_of("Star map turns",
+                 toggle_of(core::tr("settings_menu.star_map_turns"),
                            [](const settings::settings& s) { return s.video.star_map_turns; }),
                  [](settings::settings& s, int value) { s.video.star_map_turns = value != 0; }});
         // (Only a run with a window has pictures to pace. It is the last line, so that the others
@@ -739,24 +773,27 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (preferences_->vsync_offered())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return std::string(s.video.vsync ? "Vsync: On" : "Vsync: Low latency");
+                     return std::string(s.video.vsync
+                                            ? core::tr("settings_menu.vsync_on")
+                                            : core::tr("settings_menu.vsync_low_latency"));
                  },
                  [](settings::settings& s, int) { s.video.vsync = !s.video.vsync; },
                  {},
                  1,
-                 choice_of("Vsync", names_of({"Low latency", "On"}),
+                 choice_of("Vsync", names_of({core::tr("settings_menu.low_latency"), "On"}),
                            [](const settings::settings& s) { return s.video.vsync ? 1 : 0; }),
                  [](settings::settings& s, int value) { s.video.vsync = value != 0; }});
         // (Likewise the drawing between the ticks, which only a window does.)
         if (preferences_->vsync_offered())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Smooth motion: " + on_off(s.video.interpolation);
+                     return core::tr("settings_menu.smooth_motion",
+                                     {on_off(s.video.interpolation)});
                  },
                  [](settings::settings& s, int) { s.video.interpolation = !s.video.interpolation; },
                  {},
                  1,
-                 toggle_of("Smooth motion",
+                 toggle_of(core::tr("settings_menu.smooth_motion_2"),
                            [](const settings::settings& s) { return s.video.interpolation; }),
                  [](settings::settings& s, int value) { s.video.interpolation = value != 0; }});
         // (Likewise the graphics path, only in a run with a window of a game that draws on the
@@ -764,9 +801,10 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         if (const auto started = preferences_->renderer_started())
             lines.push_back({[started = *started](const settings::settings& s) {
                                  std::string words =
-                                     "Renderer: " + std::string(renderer_name(s.video.renderer));
+                                     core::tr("settings_menu.renderer",
+                                              {std::string(renderer_name(s.video.renderer))});
                                  if (s.video.renderer != started)
-                                     words += " (next start)";
+                                     words += core::tr("settings_menu.next_start");
                                  return words;
                              },
                              [](settings::settings& s, int way) {
@@ -783,7 +821,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                          const auto way = static_cast<settings::renderer_choice>(i);
                                          names.push_back(renderer_name(way));
                                          if (way != started)
-                                             names.back() += " (next start)";
+                                             names.back() += core::tr("settings_menu.next_start");
                                      }
                                      return names;
                                  },
@@ -797,7 +835,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         // window, after the others. Both are taken at once.)
         if (preferences_->scaling_offered())
             lines.push_back({[](const settings::settings& s) {
-                                 return "Scaling: " + std::string(scaling_name(s.video.scaling));
+                                 return core::tr("settings_menu.scaling",
+                                                 {std::string(scaling_name(s.video.scaling))});
                              },
                              [](settings::settings& s, int way) {
                                  s.video.scaling = static_cast<settings::scaling_choice>(
@@ -813,31 +852,31 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                  s.video.scaling = static_cast<settings::scaling_choice>(value);
                              }});
         if (preferences_->aspect_offered())
-            lines.push_back({[](const settings::settings& s) {
-                                 return std::string(s.video.correct_aspect
-                                                        ? "Aspect: 4:3"
-                                                        : "Aspect: Square pixels");
-                             },
-                             [](settings::settings& s, int) {
-                                 s.video.correct_aspect = !s.video.correct_aspect;
-                             },
-                             {},
-                             1,
-                             choice_of("Aspect", names_of({"Square pixels", "4:3"}),
-                                       [](const settings::settings& s) {
-                                           return s.video.correct_aspect ? 1 : 0;
-                                       }),
-                             [](settings::settings& s, int value) {
-                                 s.video.correct_aspect = value != 0;
-                             }});
+            lines.push_back(
+                {[](const settings::settings& s) {
+                     return std::string(s.video.correct_aspect
+                                            ? core::tr("settings_menu.aspect_4_3")
+                                            : core::tr("settings_menu.aspect_square_pixels"));
+                 },
+                 [](settings::settings& s, int) {
+                     s.video.correct_aspect = !s.video.correct_aspect;
+                 },
+                 {},
+                 1,
+                 choice_of(
+                     "Aspect", names_of({core::tr("settings_menu.square_pixels"), "4:3"}),
+                     [](const settings::settings& s) { return s.video.correct_aspect ? 1 : 0; }),
+                 [](settings::settings& s, int value) { s.video.correct_aspect = value != 0; }});
         // (Likewise the original games' models drawn by the GPU, where there is one. Taken at the
         // next picture; where it cannot be had after all, the line says so.)
         if (preferences_->gpu_models_offered())
             lines.push_back(
                 {[kept = preferences_](const settings::settings& s) {
-                     return "GPU-drawn models: " + on_off(s.video.gpu_models) +
-                            (s.video.gpu_models && kept->gpu_models_failed() ? " (not available)"
-                                                                             : "");
+                     return core::tr("settings_menu.gpu_drawn_models",
+                                     {on_off(s.video.gpu_models),
+                                      (s.video.gpu_models && kept->gpu_models_failed()
+                                           ? core::tr("settings_menu.not_available")
+                                           : "")});
                  },
                  [](settings::settings& s, int) { s.video.gpu_models = !s.video.gpu_models; },
                  {},
@@ -846,8 +885,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                                        const std::string& id, const render::renderer&,
                                        const content::font&) {
                      page.toggle(s.video.gpu_models && kept->gpu_models_failed()
-                                     ? "GPU-drawn models (not available)"
-                                     : "GPU-drawn models",
+                                     ? core::tr("settings_menu.gpu_drawn_models_not_available")
+                                     : core::tr("settings_menu.gpu_drawn_models_2"),
                                  s.video.gpu_models, {.id = id});
                      return true;
                  },
@@ -858,9 +897,10 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             preferences_->renderer_started() && scenes && !scenes->names().empty())
             lines.push_back(
                 {[](const settings::settings& s) {
-                     return "Scene anti-aliasing: " +
-                            (s.video.antialias == 0 ? std::string("Off")
-                                                    : std::to_string(s.video.antialias) + "x");
+                     return core::tr(
+                         "settings_menu.scene_anti_aliasing",
+                         {(s.video.antialias == 0 ? core::tr("settings_menu.off")
+                                                  : std::to_string(s.video.antialias) + "x")});
                  },
                  [](settings::settings& s, int way) {
                      const auto& all = settings::antialias_choices;
@@ -871,7 +911,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                  },
                  {},
                  1,
-                 choice_of("Scene anti-aliasing", names_of({"Off", "4x", "8x"}),
+                 choice_of(core::tr("settings_menu.scene_anti_aliasing_2"),
+                           names_of({"Off", "4x", "8x"}),
                            [](const settings::settings& s) {
                                const auto& all = settings::antialias_choices;
                                const auto now = std::ranges::find(all, s.video.antialias);
@@ -892,18 +933,19 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             const auto take = [](settings::settings& s, int value) {
                 s.video.lights = static_cast<settings::lights_choice>(value + 1);
             };
-            lines.push_back(
-                {[shown](const settings::settings& s) {
-                     constexpr const char* names[] = {"Off", "Medium", "High"};
-                     return std::string("Lights and particles: ") + names[shown(s)];
-                 },
-                 [shown, take](settings::settings& s, int way) {
-                     take(s, round_about(shown(s), way, 3));
-                 },
-                 {},
-                 1,
-                 choice_of("Lights and particles", names_of({"Off", "Medium", "High"}), shown),
-                 take});
+            lines.push_back({[shown](const settings::settings& s) {
+                                 constexpr const char* names[] = {"Off", "Medium", "High"};
+                                 return core::tr("settings_menu.lights_particles",
+                                                 {names[shown(s)]});
+                             },
+                             [shown, take](settings::settings& s, int way) {
+                                 take(s, round_about(shown(s), way, 3));
+                             },
+                             {},
+                             1,
+                             choice_of(core::tr("settings_menu.lights_particles_2"),
+                                       names_of({"Off", "Medium", "High"}), shown),
+                             take});
         }
         // (The patterns and markings on the models, and their glass, in a run with a window of a
         // game that has any. Taken at the next picture.)
@@ -932,21 +974,22 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                              [take](settings::settings& s, int value) { take(s, value != 0); }});
         };
         if (preferences_->renderer_started() && content_->textured())
-            offer("Surface detail", &video_settings::surface_detail);
+            offer(core::tr("settings_menu.surface_detail"), &video_settings::surface_detail);
         if (preferences_->renderer_started() && content_->glazed())
-            offer("See-through glass", &video_settings::glass);
+            offer(core::tr("settings_menu.see_through_glass"), &video_settings::glass);
         return lines;
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)
-    top.push_back({named("Restore all defaults"), [](settings::settings& s, int) {
-                       const settings::settings usual;
-                       s.video = usual.video;
-                       const auto roms = s.audio.mt32_roms; // (where they are is not a choice of the menu)
-                       s.audio = usual.audio;
-                       s.audio.mt32_roms = roms;
-                       s.controls = usual.controls;
-                       s.binding_overrides = usual.binding_overrides;
-                   }});
+    top.push_back(
+        {named(core::tr("settings_menu.restore_all_defaults")), [](settings::settings& s, int) {
+             const settings::settings usual;
+             s.video = usual.video;
+             const auto roms = s.audio.mt32_roms; // (where they are is not a choice of the menu)
+             s.audio = usual.audio;
+             s.audio.mt32_roms = roms;
+             s.controls = usual.controls;
+             s.binding_overrides = usual.binding_overrides;
+         }});
     return make_settings_page("Settings", std::move(top));
 }
 

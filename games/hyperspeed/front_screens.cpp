@@ -1,5 +1,6 @@
 #include "games/hyperspeed/front_screens.h"
 
+#include "core/words.h"
 #include "dos16/formats/cat.h"
 #include "dos16/formats/fnt.h"
 #include "dos16/formats/packed.h"
@@ -33,7 +34,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     if (!detected)
         return std::unexpected(detected.error());
     if (detected->build->game != import::game_id::hyperspeed)
-        return fail(errc::unsupported, "this is not Hyperspeed");
+        return fail(errc::unsupported, core::tr("front_screens.not_hyperspeed"));
 
     std::unique_ptr<front_screens> g(new front_screens);
 
@@ -85,7 +86,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
-        return fail(errc::bad_format, "the body font cannot be used");
+        return fail(errc::bad_format, core::tr("front_screens.body_font_cannot_used"));
     g->font_ = (*fonts)[1];
     g->campaign_ = campaign;
     return g;
@@ -358,7 +359,8 @@ std::unique_ptr<ui::screen> front_screens::make_options_menu() {
     const bool port_menus = campaign_ && campaign_->has_port_menus();
     if (port_menus && pages_.size() > 7) {
         if (items.size() >= 4)
-            items[2].label = "Practice Combat", items[3].label = "View Ships";
+            items[2].label = core::tr("front_screens.practice_combat"),
+            items[3].label = core::tr("front_screens.view_ships");
         // (The clusters' names and their order are the cluster menu's.)
         std::vector<common::campaign::cluster_choice> clusters;
         for (std::size_t i = 2; i < pages_[7].size() && i - 2 < std::size(cluster_of_choice); ++i)

@@ -1,6 +1,7 @@
 #include "games/wide/supply/encounter_base.h"
 
 #include "core/sha256.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <cctype>
@@ -18,9 +19,8 @@ using nlohmann::json;
 
 std::string lower(std::string_view name) {
     std::string out(name);
-    std::ranges::transform(out, out.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
+    std::ranges::transform(out, out.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return out;
 }
 
@@ -43,7 +43,7 @@ core::result<void> replace_improved(std::vector<place_encounter>& all) {
     };
     const auto refuse = [](const place_encounter& one, const std::string& why) {
         return core::fail(core::errc::invalid,
-                          "encounters/" + one.name + ".json: 'improves': " + why);
+                          core::tr("encounter_base.encounters_json_improves", {one.name, why}));
     };
     std::map<std::string, std::string> taken; // the original -> the version of it
     for (const auto& one : all) {
@@ -51,19 +51,14 @@ core::result<void> replace_improved(std::vector<place_encounter>& all) {
             continue;
         const std::string from = lower(one.improves);
         if (from == lower(one.name))
-            return refuse(one, "a file cannot be the improved version of itself. Name the "
-                               "encounter it was copied from, or leave 'improves' out.");
+            return refuse(one, core::tr("encounter_base.file_cannot_improved_version_itself"));
         if (const auto original = find(one.improves);
             original != all.end() && !original->improves.empty())
-            return refuse(one, "'" + one.improves +
-                                   "' is itself an improved version, of '" + original->improves +
-                                   "'. Name '" + original->improves + "' here, and keep only one "
-                                   "improved version of it.");
+            return refuse(one, core::tr("encounter_base.itself_improved_version_name_here",
+                                        {one.improves, original->improves}));
         if (const auto [it, added] = taken.emplace(from, one.name); !added)
-            return refuse(one, "'" + one.improves + "' already has the improved version '" +
-                                   it->second +
-                                   "', and the game can play only one in its place. Take one of "
-                                   "the two files away, or take its 'improves' out.");
+            return refuse(one, core::tr("encounter_base.already_has_improved_version_game",
+                                        {one.improves, it->second}));
     }
     std::map<std::string, std::string> names; // the original -> its name as the game has it
     std::erase_if(all, [&](const place_encounter& one) {
@@ -76,8 +71,8 @@ core::result<void> replace_improved(std::vector<place_encounter>& all) {
         if (one.improves.empty())
             continue;
         const auto found = names.find(lower(one.improves));
-        one.file = std::exchange(one.name,
-                                 found != names.end() ? found->second : lower(one.improves));
+        one.file =
+            std::exchange(one.name, found != names.end() ? found->second : lower(one.improves));
     }
     return {};
 }
@@ -113,8 +108,7 @@ std::optional<std::string> original_moved_on(const std::string& path, std::strin
     const std::string from = text_of(parsed(copy), "base_print");
     if (from.empty() || encounter_print(original) == from)
         return std::nullopt;
-    std::string what = " The version you copied was not kept, so which parts changed cannot be "
-                       "told.";
+    std::string what = core::tr("encounter_base.version_you_copied_not_kept");
     if (base && encounter_print(*base) == from) {
         const auto before = encounter_parts(*base), now = encounter_parts(original);
         std::vector<std::string> names;
@@ -124,16 +118,13 @@ std::optional<std::string> original_moved_on(const std::string& path, std::strin
         for (const auto& [name, value] : before)
             if (!now.contains(name))
                 names.push_back(name);
-        what = " Changed there:";
+        what = core::tr("encounter_base.changed_there");
         for (std::size_t i = 0; i < names.size(); ++i)
             what += (i == 0 ? " " : i + 1 == names.size() ? " and " : ", ") + names[i];
         what += ".";
     }
-    return path + " is your improved version of " + original_path + ", and " + original_path +
-           " has changed since you copied it." + what +
-           " The game plays your version, so those changes are not in it. Nothing is merged by "
-           "itself: the studio's command encounter.merge takes what you did not change, or copy "
-           "what you want by hand and then run encounter.seen_new.";
+    return core::tr("encounter_base.your_improved_version_has_changed",
+                    {path, original_path, what});
 }
 
 } // namespace starspeed::games::supply

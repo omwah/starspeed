@@ -5,7 +5,7 @@
 
 1. Each file has one text to a line, with no escapes but \\" \\\\ and \\n (the build puts the lines into the
    programs as they stand), and no key twice.
-2. Each key the code asks for by its whole name, tr("key"), is in a file.
+2. Each key the code asks for by its whole name, tr("key") or lua_fail(state, "key"), is in a file.
 3. Each key of the files of messages stands somewhere in the code. (The window's keys are often put together from
    parts, so they are not held to this.)
 """
@@ -46,7 +46,7 @@ for path in code:
     except FileNotFoundError:
         continue
     quoted.update(re.findall(r'"([a-z0-9_.]+)"', text))
-    for found in re.finditer(r'\btr\(\s*"([^"]*)"\s*[,)]', text):
+    for found in re.finditer(r'\b(?:tr\(|lua_fail\(\s*[^,"]+,)\s*"([^"]*)"\s*[,)]', text):
         if found[1] not in where:
             line = text.count("\n", 0, found.start()) + 1
             faults.append(f"{path}:{line}: no file of words has the key {found[1]}")

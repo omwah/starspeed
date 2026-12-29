@@ -1,6 +1,7 @@
 // The provenance check: every file a pack ships is in a ledger with its hash, its licence and
 // what made it.
 #include "core/sha256.h"
+#include "core/words.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 
@@ -69,26 +70,30 @@ ledger read_ledger(const toml::table& table, const std::string& name, std::vecto
     };
     for (const auto& [key, value] : table)
         if (key != "ledger" && key != "file")
-            bad(std::string(key.str()), "there is nothing called '" + std::string(key.str()) + "'");
+            bad(std::string(key.str()),
+                core::tr("provenance.there_nothing_called", {std::string(key.str())}));
 
     const auto* const header = table["ledger"].as_table();
     if (!header) {
-        bad("[ledger]", "the ledger needs a [ledger] table with 'version' and 'allowed'");
+        bad("[ledger]", core::tr("provenance.ledger_needs_ledger_table_version"));
     } else {
         for (const auto& [key, value] : *header)
             if (key != "version" && key != "allowed")
-                bad("[ledger]", "there is nothing called '" + std::string(key.str()) + "'");
+                bad("[ledger]",
+                    core::tr("provenance.there_nothing_called", {std::string(key.str())}));
         const auto version = (*header)["version"].value<std::int64_t>();
         if (!version || *version != 1)
-            bad("[ledger] version", "must be 1");
+            bad(core::tr("provenance.ledger_version"), core::tr("provenance.must_1"));
         const auto* const allowed = (*header)["allowed"].as_array();
         if (!allowed) {
-            bad("[ledger] allowed", "must be a list of the licences the pack may ship, as text");
+            bad(core::tr("provenance.ledger_allowed"),
+                core::tr("provenance.must_list_licences_pack_may"));
         } else {
             for (const auto& item : *allowed) {
                 const auto text = item.value<std::string>();
                 if (!text || text->empty())
-                    bad("[ledger] allowed", "each licence must be some text");
+                    bad(core::tr("provenance.ledger_allowed"),
+                        core::tr("provenance.each_licence_must_some_text"));
                 else
                     out.allowed.insert(*text);
             }
@@ -98,11 +103,11 @@ ledger read_ledger(const toml::table& table, const std::string& name, std::vecto
     const auto* const list = table["file"].as_array();
     if (!list) {
         if (table.contains("file"))
-            bad("file", "'file' must be a list of [[file]] tables");
+            bad("file", core::tr("provenance.file_must_list_file_tables"));
         return out;
     }
     if (list->size() > most_entries) {
-        bad("file", "lists more than " + std::to_string(most_entries) + " files");
+        bad("file", core::tr("provenance.lists_more_than_files", {std::to_string(most_entries)}));
         return out;
     }
     std::size_t number = 0;
@@ -111,20 +116,21 @@ ledger read_ledger(const toml::table& table, const std::string& name, std::vecto
         const std::string where = "[[file]] " + std::to_string(number);
         const auto* const t = item.as_table();
         if (!t) {
-            bad(where, "must be a table");
+            bad(where, core::tr("provenance.must_table"));
             continue;
         }
         for (const auto& [key, value] : *t)
             if (key != "path" && key != "sha256" && key != "licence" && key != "generator" &&
                 key != "command" && key != "inputs" && key != "seed")
-                bad(where, "there is nothing called '" + std::string(key.str()) + "'");
+                bad(where, core::tr("provenance.there_nothing_called", {std::string(key.str())}));
         const auto path = (*t)["path"].value<std::string>();
         if (!path || !games::pack::stays_in_pack(*path)) {
-            bad(where + " path", "must be a path inside the pack (relative, no '..')");
+            bad(core::tr("provenance.path", {where}),
+                core::tr("provenance.must_path_inside_pack_relative"));
             continue;
         }
         if (out.files.contains(*path)) {
-            bad(where + " path", "'" + *path + "' is listed twice");
+            bad(core::tr("provenance.path", {where}), core::tr("provenance.listed_twice", {*path}));
             continue;
         }
         entry e;
@@ -143,7 +149,7 @@ std::vector<problem> check_provenance(const fs::path& dir, const fs::path& ledge
     const std::string name = ledger_file.generic_string();
     std::vector<std::uint8_t> bytes;
     if (!read_file(ledger_file, largest_ledger, bytes)) {
-        found.push_back({name, "(file)", "the ledger cannot be read"});
+        found.push_back({name, "(file)", core::tr("provenance.ledger_cannot_read")});
         return found;
     }
     toml::table table;
@@ -175,27 +181,30 @@ std::vector<problem> check_provenance(const fs::path& dir, const fs::path& ledge
 
     for (const auto& path : shipped)
         if (!ledger.files.contains(path))
-            found.push_back({path, "(file)", "this file is not listed in the ledger"});
+            found.push_back({path, "(file)", core::tr("provenance.file_not_listed_ledger")});
     for (const auto& [path, e] : ledger.files) {
         if (!shipped.contains(path)) {
-            found.push_back({path, "(file)", "the ledger lists this file, and it is not there"});
+            found.push_back({path, "(file)", core::tr("provenance.ledger_lists_file_not_there")});
             continue;
         }
         if (!is_sha256(e.sha256)) {
-            found.push_back({path, "sha256", "must be 64 lower-case hexadecimal digits"});
+            found.push_back(
+                {path, "sha256", core::tr("provenance.must_64_lower_case_hexadecimal")});
         } else {
             std::vector<std::uint8_t> content;
             if (!read_file(dir / fs::path(path), ~std::uintmax_t{0}, content))
-                found.push_back({path, "(file)", "the file cannot be read"});
+                found.push_back({path, "(file)", core::tr("provenance.file_cannot_read")});
             else if (const auto actual = core::sha256_hex(content); actual != e.sha256)
-                found.push_back({path, "sha256",
-                                 "the file's hash is " + actual + ", the ledger says " + e.sha256});
+                found.push_back(
+                    {path, "sha256",
+                     core::tr("provenance.files_hash_ledger_says", {actual, e.sha256})});
         }
         if (!ledger.allowed.contains(e.licence))
             found.push_back({path, "licence",
-                             "'" + e.licence + "' is not one of the licences the ledger allows"});
+                             core::tr("provenance.not_one_licences_ledger_allows", {e.licence})});
         if (e.generator.empty())
-            found.push_back({path, "generator", "says nothing of what made the file"});
+            found.push_back(
+                {path, "generator", core::tr("provenance.says_nothing_what_made_file")});
     }
     return found;
 }

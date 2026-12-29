@@ -1,5 +1,6 @@
 #include "wide/formats/aseprite_read.h"
 
+#include "core/words.h"
 #include "wide/formats/aseprite_impl.h"
 
 #include <algorithm>
@@ -112,18 +113,19 @@ struct walked {
 /// the cels' layers and links good, sizes within `limits`.
 core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_limits& limits) {
     if (file.size() > limits.bytes)
-        return std::unexpected(bad("is larger than " + std::to_string(limits.bytes) + " bytes"));
+        return std::unexpected(
+            bad(core::tr("aseprite_read.larger_than_bytes", {std::to_string(limits.bytes)})));
     cursor c{file.data(), 0, file.size()};
     const std::uint32_t size = c.u32();
     if (c.u16() != file_magic || !c.ok)
-        return std::unexpected(bad("is not an Aseprite file"));
+        return std::unexpected(bad(core::tr("aseprite_read.not_aseprite_file")));
     if (file.size() < header_bytes || size > file.size())
-        return std::unexpected(bad("is cut short: its header says it is " + std::to_string(size) +
-                                   " bytes, and it is " + std::to_string(file.size())));
+        return std::unexpected(bad(core::tr("aseprite_read.cut_short_header_says_bytes",
+                                            {std::to_string(size), std::to_string(file.size())})));
     if (size < file.size())
-        return std::unexpected(bad("has " + std::to_string(file.size() - size) +
-                                   " bytes after its end (its header says it is " +
-                                   std::to_string(size) + " bytes)"));
+        return std::unexpected(
+            bad(core::tr("aseprite_read.has_bytes_after_end_header",
+                         {std::to_string(file.size() - size), std::to_string(size)})));
     walked out;
     out.frames = static_cast<int>(c.u16());
     out.width = static_cast<int>(c.u16());
@@ -131,29 +133,27 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
     const unsigned depth = c.u16();
     const std::uint32_t flags = c.u32();
     if (depth == 16)
-        return std::unexpected(bad("is in grey: a sprite must be of indexed colour, on the game's "
-                                   "palette, or in full colour (in Aseprite: Sprite > Color Mode > "
-                                   "Indexed, or RGB Color)"));
+        return std::unexpected(bad(core::tr("aseprite_read.grey_sprite_must_indexed_colour")));
     if (depth != 8 && depth != 32)
-        return std::unexpected(bad("has " + std::to_string(depth) +
-                                   " bits to a pixel: a sprite must be of indexed colour (8) or in "
-                                   "full colour (32)"));
+        return std::unexpected(
+            bad(core::tr("aseprite_read.has_bits_pixel_sprite_must", {std::to_string(depth)})));
     out.full_colour = depth == 32;
     const std::size_t pixel_bytes = depth / 8;
     if (out.frames < 1 || out.frames > limits.frames)
-        return std::unexpected(bad("has " + std::to_string(out.frames) + " frames: from 1 to " +
-                                   std::to_string(limits.frames) + " are read"));
+        return std::unexpected(
+            bad(core::tr("aseprite_read.has_frames_from_1_read",
+                         {std::to_string(out.frames), std::to_string(limits.frames)})));
     if (out.width < 1 || out.height < 1 || out.width > limits.side || out.height > limits.side)
-        return std::unexpected(bad("is " + std::to_string(out.width) + " by " +
-                                   std::to_string(out.height) + ": from 1 to " +
-                                   std::to_string(limits.side) + " either way is read"));
+        return std::unexpected(bad(core::tr(
+            "aseprite_read.from_1_either_way_read",
+            {std::to_string(out.width), std::to_string(out.height), std::to_string(limits.side)})));
     if (static_cast<std::uint64_t>(out.frames) * static_cast<std::uint64_t>(out.width) *
             static_cast<std::uint64_t>(out.height) >
         limits.pixels)
-        return std::unexpected(bad("has " + std::to_string(out.frames) + " frames of " +
-                                   std::to_string(out.width) + " by " + std::to_string(out.height) +
-                                   ", which come to more than " + std::to_string(limits.pixels) +
-                                   " pixels all told"));
+        return std::unexpected(
+            bad(core::tr("aseprite_read.has_frames_which_come_more",
+                         {std::to_string(out.frames), std::to_string(out.width),
+                          std::to_string(out.height), std::to_string(limits.pixels)})));
 
     writer w;
     w.bytes(file.data(), header_bytes);
@@ -179,17 +179,18 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
         c.skip(2);
         const std::uint32_t new_count = c.u32();
         if (!c.ok)
-            return std::unexpected(bad("is cut short: " + frame_words + " is not there"));
+            return std::unexpected(
+                bad(core::tr("aseprite_read.cut_short_not_there", {frame_words})));
         if (magic != frame_magic || frame_size < frame_header_bytes ||
             frame_size > file.size() - frame_start)
-            return std::unexpected(bad(frame_words + " is not where the file says, or runs past "
-                                                     "its end: the file is cut short or spoilt"));
+            return std::unexpected(
+                bad(core::tr("aseprite_read.not_where_file_says_runs", {frame_words})));
         const std::size_t frame_end = frame_start + frame_size;
         const std::uint32_t count = new_count != 0 ? new_count : old_count;
         if (count > (frame_size - frame_header_bytes) / 6)
-            return std::unexpected(bad(frame_words + " says it has " + std::to_string(count) +
-                                       " chunks, more than its " + std::to_string(frame_size) +
-                                       " bytes hold"));
+            return std::unexpected(
+                bad(core::tr("aseprite_read.says_has_chunks_more_than",
+                             {frame_words, std::to_string(count), std::to_string(frame_size)})));
         const std::size_t plain_frame = w.out.size();
         w.put(0, 4);
         w.put(frame_magic, 2);
@@ -205,13 +206,13 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
             const std::uint32_t chunk_size = c.u32();
             const unsigned type = c.u16();
             if (!c.ok || chunk_size < 6 || chunk_size > frame_end - chunk_start)
-                return std::unexpected(bad(frame_words + ", chunk " + std::to_string(j) +
-                                           ": it runs past its frame (the file is spoilt)"));
+                return std::unexpected(bad(core::tr("aseprite_read.chunk_runs_past_frame_file",
+                                                    {frame_words, std::to_string(j)})));
             cursor k{file.data(), chunk_start + 6, chunk_start + chunk_size};
             const std::string where = frame_words + ", chunk " + std::to_string(j);
             const auto spoilt = [&](const std::string& what) {
                 return std::unexpected(
-                    bad(where + ": " + what + " is not the size its chunk says (it is spoilt)"));
+                    bad(core::tr("aseprite_read.not_size_chunk_says_spoilt", {where, what})));
             };
             switch (type) {
             case old_palette: {
@@ -219,20 +220,19 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 // (Aseprite writes one run; the reader takes each run's start as an entry,
                 // where the format counts it on from the last run, so more are refused.)
                 if (packets > 1)
-                    return std::unexpected(bad(where + ": an old palette of more than one run of "
-                                                       "colours is not read (save the file in "
-                                                       "Aseprite again)"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.old_palette_more_than_one", {where})));
                 for (unsigned p = 0; p < packets && k.ok; ++p) {
                     const unsigned skip = k.u8();
                     unsigned n = k.u8();
                     n = n == 0 ? 256 : n;
                     if (skip + n > most_colours)
-                        return std::unexpected(bad(where + ": the palette has more than 256 "
-                                                           "entries"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.palette_has_more_than_256", {where})));
                     k.skip(3 * static_cast<std::size_t>(n));
                 }
                 if (!k.whole())
-                    return spoilt("the palette");
+                    return spoilt(core::tr("aseprite_read.palette"));
                 w.bytes(file.data() + chunk_start, chunk_size);
                 ++written;
                 break;
@@ -247,21 +247,22 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 k.skip(3);
                 const std::string name = k.text();
                 if (layer_type == 2)
-                    return std::unexpected(bad(where + ": the layer '" + name +
-                                               "' is a tilemap: a sprite's layers are of pixels "
-                                               "(or groups)"));
+                    return std::unexpected(bad(core::tr(
+                        "aseprite_read.layer_tilemap_sprites_layers_pixels", {where, name})));
                 if (layer_type > 2)
-                    return std::unexpected(bad(where + ": the layer '" + name + "' is of a kind (" +
-                                               std::to_string(layer_type) + ") that is not read"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.layer_kind_not_read",
+                                     {where, name, std::to_string(layer_type)})));
                 if ((flags & layer_uuids) != 0)
                     k.skip(16);
                 if (!k.whole())
-                    return spoilt("the layer");
+                    return spoilt(core::tr("aseprite_read.layer"));
                 if (layers >= most_layers)
-                    return std::unexpected(bad(where + ": the file has more than 64 layers"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.file_has_more_than_64", {where})));
                 if (static_cast<int>(level) > last_level + 1)
-                    return std::unexpected(bad(where + ": the layer '" + name +
-                                               "' is inside no group (the file is spoilt)"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.layer_inside_no_group_file", {where, name})));
                 last_level = static_cast<int>(level);
                 out.blends.push_back(blend);
                 ++layers;
@@ -284,17 +285,18 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 const unsigned cel_type = k.u16();
                 k.skip(7);
                 if (!k.ok)
-                    return spoilt("the cel");
+                    return spoilt(core::tr("aseprite_read.cel"));
                 if (static_cast<int>(layer) >= layers)
-                    return std::unexpected(bad(where + ": a cel is of layer " +
-                                               std::to_string(layer) + ", and the file has " +
-                                               std::to_string(layers) + " layers before it"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.cel_layer_file_has_layers",
+                                     {where, std::to_string(layer), std::to_string(layers)})));
                 if (cels >= most_layers)
-                    return std::unexpected(bad(where + ": the frame has more than 64 cels"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.frame_has_more_than_64", {where})));
                 auto& here = cels_of[static_cast<std::size_t>(i)];
                 if (here.contains(static_cast<int>(layer)))
-                    return std::unexpected(
-                        bad(where + ": the frame has two cels of layer " + std::to_string(layer)));
+                    return std::unexpected(bad(core::tr("aseprite_read.frame_has_two_cels_layer",
+                                                        {where, std::to_string(layer)})));
                 ++cels;
                 here[static_cast<int>(layer)] = cel_type == 1;
                 const auto head = [&](unsigned kind) {
@@ -310,26 +312,23 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 if (cel_type == 1) {
                     const unsigned to = k.u16();
                     if (!k.whole())
-                        return spoilt("the linked cel");
+                        return spoilt(core::tr("aseprite_read.linked_cel"));
                     if (static_cast<int>(to) >= i)
-                        return std::unexpected(bad(where + ": a cel is linked to frame " +
-                                                   std::to_string(to) +
-                                                   ", which is not before it"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cel_linked_frame_which_not",
+                                         {where, std::to_string(to)})));
                     // (A link is to the cel that holds the pixels, as Aseprite writes them: a
                     // chain of links would be followed hop by hop, for every frame.)
                     const auto& there = cels_of[to];
                     const auto target = there.find(static_cast<int>(layer));
                     if (target == there.end())
-                        return std::unexpected(bad(where + ": a cel of layer " +
-                                                   std::to_string(layer) + " is linked to frame " +
-                                                   std::to_string(to) +
-                                                   ", which has no cel of that layer"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cel_layer_linked_frame_which",
+                                         {where, std::to_string(layer), std::to_string(to)})));
                     if (target->second)
-                        return std::unexpected(bad(where + ": a cel of layer " +
-                                                   std::to_string(layer) + " is linked to frame " +
-                                                   std::to_string(to) +
-                                                   ", whose cel is itself linked: a link must be "
-                                                   "to the cel that holds the pixels"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cel_layer_linked_frame_whose",
+                                         {where, std::to_string(layer), std::to_string(to)})));
                     const std::size_t at = head(1);
                     w.put(to, 2);
                     w.end_chunk(at);
@@ -337,27 +336,27 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     break;
                 }
                 if (cel_type == 3)
-                    return std::unexpected(bad(where + ": a cel is a tilemap: a sprite's cels "
-                                                       "are of pixels"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.cel_tilemap_sprites_cels_pixels", {where})));
                 if (cel_type != 0 && cel_type != 2)
-                    return std::unexpected(bad(where + ": a cel is of a kind (" +
-                                               std::to_string(cel_type) + ") that is not read"));
+                    return std::unexpected(bad(core::tr("aseprite_read.cel_kind_not_read",
+                                                        {where, std::to_string(cel_type)})));
                 const unsigned cw = k.u16(), ch = k.u16();
                 if (!k.ok)
-                    return spoilt("the cel");
+                    return spoilt(core::tr("aseprite_read.cel"));
                 if (cw == 0 || ch == 0)
-                    return std::unexpected(bad(where + ": a cel has no size"));
+                    return std::unexpected(bad(core::tr("aseprite_read.cel_has_no_size", {where})));
                 cel_pixels += static_cast<std::uint64_t>(cw) * ch;
                 const std::uint64_t n = static_cast<std::uint64_t>(cw) * ch * pixel_bytes;
                 if (cel_pixels > limits.pixels)
-                    return std::unexpected(bad(where + ": the cels come to more than " +
-                                               std::to_string(limits.pixels) + " pixels all told"));
+                    return std::unexpected(bad(core::tr("aseprite_read.cels_come_more_than_pixels",
+                                                        {where, std::to_string(limits.pixels)})));
                 const std::size_t at = head(0);
                 w.put(cw, 2);
                 w.put(ch, 2);
                 if (cel_type == 0) {
                     if (k.end - k.at != n)
-                        return spoilt("the cel's pixels");
+                        return spoilt(core::tr("aseprite_read.cels_pixels"));
                     w.bytes(file.data() + k.at, static_cast<std::size_t>(n));
                 } else {
                     // (Inflated here, not by cute_aseprite.h, with a cap on what it comes to.)
@@ -367,20 +366,18 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     const unsigned error =
                         lodepng::decompress(pixels, file.data() + k.at, k.end - k.at, settings);
                     if (pixels.size() > n || error == 109) // (lodepng's: past the most asked)
-                        return std::unexpected(bad(where +
-                                                   ": a cel's compressed pixels come to "
-                                                   "more than its " +
-                                                   std::to_string(cw) + " by " +
-                                                   std::to_string(ch)));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cels_compressed_pixels_come_more",
+                                         {where, std::to_string(cw), std::to_string(ch)})));
                     if (error)
-                        return std::unexpected(bad(where +
-                                                   ": a cel's compressed pixels cannot be read (" +
-                                                   std::string(lodepng_error_text(error)) + ")"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cels_compressed_pixels_cannot_read",
+                                         {where, std::string(lodepng_error_text(error))})));
                     if (pixels.size() != n)
-                        return std::unexpected(bad(where + ": a cel of " + std::to_string(cw) +
-                                                   " by " + std::to_string(ch) + " has " +
-                                                   std::to_string(pixels.size() / pixel_bytes) +
-                                                   " pixels"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.cel_has_pixels",
+                                         {where, std::to_string(cw), std::to_string(ch),
+                                          std::to_string(pixels.size() / pixel_bytes)})));
                     w.bytes(pixels.data(), pixels.size());
                 }
                 w.end_chunk(at);
@@ -398,14 +395,16 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                     k.text();
                 }
                 if (!k.whole())
-                    return spoilt("the tags");
+                    return spoilt(core::tr("aseprite_read.tags"));
                 if (!ways_known)
-                    return std::unexpected(bad(where + ": a tag goes a way that is not read (an "
-                                                       "Aseprite file's are 0 to 3)"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.tag_goes_way_not_read", {where})));
                 if (n > most_tags)
-                    return std::unexpected(bad(where + ": the file has more than 255 tags"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.file_has_more_than_255", {where})));
                 if (tags_given)
-                    return std::unexpected(bad(where + ": the tags are given twice"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.tags_given_twice", {where})));
                 tags_given = true;
                 w.bytes(file.data() + chunk_start, chunk_size);
                 ++written;
@@ -416,24 +415,23 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 const std::uint32_t first = k.u32(), last = k.u32();
                 k.skip(8);
                 if (!k.ok)
-                    return spoilt("the palette");
+                    return spoilt(core::tr("aseprite_read.palette"));
                 if (n < 1 || n > most_colours || first > last || last >= n)
-                    return std::unexpected(bad(where + ": the palette has " + std::to_string(n) +
-                                               " entries (from " + std::to_string(first) + " to " +
-                                               std::to_string(last) +
-                                               "): an indexed sprite has 1 to 256"));
+                    return std::unexpected(bad(core::tr(
+                        "aseprite_read.palette_has_entries_from_indexed",
+                        {where, std::to_string(n), std::to_string(first), std::to_string(last)})));
                 for (std::uint32_t e = first; e <= last && k.ok; ++e) {
                     const unsigned entry_flags = k.u16();
                     if ((entry_flags & ~1u) != 0)
-                        return std::unexpected(bad(where + ": a palette entry has flags (" +
-                                                   std::to_string(entry_flags) +
-                                                   ") that are not read (1, a name, is)"));
+                        return std::unexpected(
+                            bad(core::tr("aseprite_read.palette_entry_has_flags_not",
+                                         {where, std::to_string(entry_flags)})));
                     k.skip(4);
                     if ((entry_flags & 1) != 0)
                         k.text();
                 }
                 if (!k.whole())
-                    return spoilt("the palette");
+                    return spoilt(core::tr("aseprite_read.palette"));
                 w.bytes(file.data() + chunk_start, chunk_size);
                 ++written;
                 break;
@@ -446,10 +444,10 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
                 const std::uint64_t key_bytes =
                     20 + ((slice_flags & 1) != 0 ? 16 : 0) + ((slice_flags & 2) != 0 ? 8 : 0);
                 if (!k.ok || static_cast<std::uint64_t>(k.end - k.at) != keys * key_bytes)
-                    return spoilt("the slice");
+                    return spoilt(core::tr("aseprite_read.slice"));
                 if (keys > static_cast<std::uint32_t>(most_slice_keys - slice_keys))
-                    return std::unexpected(bad(where + ": the slices have more than 128 keys "
-                                                       "all told"));
+                    return std::unexpected(
+                        bad(core::tr("aseprite_read.slices_have_more_than_128", {where})));
                 slice_keys += static_cast<int>(keys);
                 w.bytes(file.data() + chunk_start, chunk_size);
                 ++written;
@@ -461,14 +459,14 @@ core::result<walked> walk(std::span<const std::uint8_t> file, const aseprite_lim
             c.at = chunk_start + chunk_size;
         }
         if (c.at != frame_end)
-            return std::unexpected(bad(frame_words + ": its chunks do not fill it (the file is "
-                                                     "spoilt)"));
+            return std::unexpected(
+                bad(core::tr("aseprite_read.chunks_do_not_fill_file", {frame_words})));
         w.patch(plain_frame, static_cast<std::uint32_t>(w.out.size() - plain_frame), 4);
         w.patch(plain_frame + 6, written < 0xFFFF ? written : 0xFFFF, 2);
         w.patch(plain_frame + 12, written, 4);
     }
     if (c.at != file.size())
-        return std::unexpected(bad("has bytes after its last frame (the file is spoilt)"));
+        return std::unexpected(bad(core::tr("aseprite_read.has_bytes_after_last_frame")));
     w.patch(0, static_cast<std::uint32_t>(w.out.size()), 4);
     out.plain = std::move(w.out);
     return out;
@@ -535,8 +533,7 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
     const ase_t* read =
         detail::read_with_cute_aseprite(plain.data(), static_cast<int>(plain.size()), arena);
     if (!read)
-        return std::unexpected(bad("cannot be read (the reader stopped at something it does not "
-                                   "take)"));
+        return std::unexpected(bad(core::tr("aseprite_read.cannot_read_reader_stopped_something")));
     const ase_t& ase = *read;
 
     aseprite_file out;
@@ -545,9 +542,9 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
     out.transparent = ase.transparent_palette_entry_index;
     out.colours = ase.palette.entry_count;
     if (out.colours < 1 && !out.full_colour)
-        return std::unexpected(bad("has no palette"));
+        return std::unexpected(bad(core::tr("aseprite_read.has_no_palette")));
     if (out.colours > most_colours)
-        return std::unexpected(bad("has a palette of more than 256 entries"));
+        return std::unexpected(bad(core::tr("aseprite_read.has_palette_more_than_256")));
     for (int i = 0; i < out.colours; ++i) {
         const auto& colour = ase.palette.entries[i].color;
         out.pal.colors[static_cast<std::size_t>(i)] = {colour.r, colour.g, colour.b};
@@ -563,10 +560,7 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
             l.drawn = (p->flags & ASE_LAYER_FLAGS_VISIBLE) != 0;
         if (out.full_colour && l.drawn && walked_file->blends[static_cast<std::size_t>(i)] != 0)
             return std::unexpected(
-                bad("the layer '" + l.name +
-                    "' is blended in another mode than Normal, which is not read: draw it in the "
-                    "mode Normal, or merge it with the layer below (in Aseprite: Layer > Merge "
-                    "Down)"));
+                bad(core::tr("aseprite_read.layer_blended_another_mode_than", {l.name})));
         out.layers.push_back(std::move(l));
     }
     // What composing the frames comes to, told before any is composed: each drawn layer's cel of
@@ -578,10 +572,8 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
                 if (const ase_cel_t* cel = cel_of(ase, f, &ase.layers[l]); cel && cel->pixels)
                     work += clipped(*cel, out.width, out.height).area();
     if (work > limits.work)
-        return std::unexpected(bad("its frames' drawn cels come to more than " +
-                                   std::to_string(limits.work) +
-                                   " pixels on the canvas all told (frames times layers times "
-                                   "their size): fewer frames or layers, or smaller ones"));
+        return std::unexpected(bad(
+            core::tr("aseprite_read.frames_drawn_cels_come_more", {std::to_string(limits.work)})));
     const auto transparent = static_cast<std::uint8_t>(out.transparent);
     for (int f = 0; f < ase.frame_count; ++f) {
         out.durations.push_back(ase.frames[f].duration_milliseconds);
@@ -619,10 +611,9 @@ core::result<aseprite_file> decode_aseprite(std::span<const std::uint8_t> file,
                     if (v == transparent)
                         continue;
                     if (v >= out.colours)
-                        return std::unexpected(
-                            bad("frame " + std::to_string(f) + " has a pixel of entry " +
-                                std::to_string(v) + ", which its palette of " +
-                                std::to_string(out.colours) + " entries has not"));
+                        return std::unexpected(bad(core::tr(
+                            "aseprite_read.frame_has_pixel_entry_which",
+                            {std::to_string(f), std::to_string(v), std::to_string(out.colours)})));
                     frame.pixels[static_cast<std::size_t>(cel->y + sy) *
                                      static_cast<std::size_t>(out.width) +
                                  static_cast<std::size_t>(cel->x + sx)] = v;

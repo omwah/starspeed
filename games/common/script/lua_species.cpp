@@ -1,11 +1,13 @@
 #include "games/common/script/lua_species.h"
 
+#include "core/words.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_shape.h"
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/mod_host.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/script/lua_species_binding.h"
+#include "script/lua_fail.h"
 #include "script/lua_runtime.h"
 
 #include <algorithm>
@@ -53,7 +55,7 @@ public:
     sound_numbers sounds;                 ///< what `fight.sound` finds a name's effect with
     std::vector<const lua_world*> worlds; ///< those its functions fly
     int think = LUA_NOREF, spawn = LUA_NOREF, placed = LUA_NOREF;
-    std::vector<combat::fleet_kind> named_kinds; ///< what `kinds` names, by name
+    std::vector<combat::fleet_kind> named_kinds;       ///< what `kinds` names, by name
     int base = 0;                                      ///< the `base` of the call now running
     int fight = 0;                                     ///< the userdata `fight` names during a call
     lua_fight* now = nullptr;                          ///< the fight of the call now running
@@ -79,7 +81,7 @@ public:
 lua_fight& fight_of(lua_State* l, const std::weak_ptr<binding>& weak) {
     const auto self = weak.lock();
     if (!self || !self->now)
-        luaL_error(l, "'fight' is for the call it was given to");
+        starspeed::script::lua_fail(l, "lua_species.fight_call_given");
     return *self->now;
 }
 
@@ -98,7 +100,7 @@ void binding::make(const std::shared_ptr<binding>& self) {
     self->base = mod.make_function([weak](lua_State* s) {
         const auto b = weak.lock();
         if (!b || !b->serving)
-            return luaL_error(s, "base is for the call it was given to");
+            return starspeed::script::lua_fail(s, "lua_species.base_call_given");
         return (*b->serving)(s);
     });
 
@@ -109,14 +111,14 @@ void binding::make(const std::shared_ptr<binding>& self) {
         const int read = mod.make_function([weak, i](lua_State* s) {
             const auto& f = fight_of(s, weak);
             if (i >= f.capacity())
-                return luaL_error(s, "the fight has no object %d", i);
+                return starspeed::script::lua_fail(s, "lua_species.fight_has_no_object", {i});
             f.read_object(s, i, 2);
             return 1;
         });
         const int write = mod.make_function([weak, i](lua_State* s) {
             auto& f = fight_of(s, weak);
             if (i >= f.capacity())
-                return luaL_error(s, "the fight has no object %d", i);
+                return starspeed::script::lua_fail(s, "lua_species.fight_has_no_object", {i});
             f.write_object(s, i, 2, 3);
             return 0;
         });
@@ -184,10 +186,11 @@ void binding::make(const std::shared_ptr<binding>& self) {
                 if (lua_rawget(s, -2) != LUA_TNIL)
                     return 1;
             }
-        return luaL_error(s, "'fight' has no '%s'", name);
+        return starspeed::script::lua_fail(s, "lua_species.fight_has_no", {name});
     });
-    const int write = mod.make_function(
-        [](lua_State* s) { return luaL_error(s, "nothing of 'fight' itself can be set"); });
+    const int write = mod.make_function([](lua_State* s) {
+        return starspeed::script::lua_fail(s, "lua_species.nothing_fight_itself_can_set");
+    });
     push_proxy(l, read, write);
     self->fight = luaL_ref(l, LUA_REGISTRYINDEX);
     luaL_unref(l, LUA_REGISTRYINDEX, read);
@@ -212,7 +215,7 @@ void binding::run(lua_fight& in, bool thinking, const std::function<int(lua_Stat
     std::exception_ptr failed_below;
     std::function<int(lua_State*)> serve = [&](lua_State* s) {
         if (ran)
-            return luaL_error(s, "base is called once");
+            return starspeed::script::lua_fail(s, "lua_species.base_called_once");
         const auto beneath = asked(s); // (what will not do is the mod's error, and nothing has run)
         ran = true;
         try {
@@ -300,14 +303,12 @@ void binding::run_placed(lua_fight& in, const std::function<int(lua_State*)>& pu
 
 /// The kinds a species names: `kinds = {name = {most = 1, size = 1812}, other = {}}`.
 void read_kinds(lua_State* l, int table, std::vector<combat::fleet_kind>& out) {
-    constexpr const char* wrong =
-        "'kinds' names each kind of ship with what is known of it, for example "
-        "kinds = { hammer = { most = 1, size = 1812 }, spark = {} }";
+    constexpr const char* wrong = "lua_species.wrong";
     if (lua_type(l, table) != LUA_TTABLE)
-        luaL_error(l, wrong);
+        starspeed::script::lua_fail(l, wrong);
     for (lua_pushnil(l); lua_next(l, table) != 0; lua_pop(l, 1)) {
         if (lua_type(l, -2) != LUA_TSTRING || !lua_istable(l, -1))
-            luaL_error(l, wrong);
+            starspeed::script::lua_fail(l, wrong);
         combat::fleet_kind kind;
         kind.name = lua_tostring(l, -2);
         const int entry = lua_absindex(l, -1);
@@ -316,8 +317,7 @@ void read_kinds(lua_State* l, int table, std::vector<combat::fleet_kind>& out) {
                 lua_type(l, -2) == LUA_TSTRING ? lua_tostring(l, -2) : "?";
             if ((name != "most" && name != "size") || !lua_isinteger(l, -1) ||
                 lua_tointeger(l, -1) < 0 || lua_tointeger(l, -1) > 1000000)
-                luaL_error(l, "a kind of ship gives 'most' and 'size', whole numbers of 0 to "
-                              "1000000, for example { most = 1, size = 1812 }");
+                starspeed::script::lua_fail(l, "lua_species.kind_ship_gives_most_size");
             (name == "most" ? kind.most : kind.size) = static_cast<int>(lua_tointeger(l, -1));
         }
         out.push_back(std::move(kind));
@@ -394,12 +394,13 @@ private:
 int number_in(lua_State* l, int at, int low, int high, const char* what) {
     const lua_Integer n = luaL_checkinteger(l, at);
     if (n < low || n > high)
-        luaL_error(l, "%s is not %d to %d", what, low, high);
+        starspeed::script::lua_fail(l, "lua_species.not", {what, low, high});
     return static_cast<int>(n);
 }
 
 int index_at(lua_State* l, const lua_fight& fight, int at, int lowest) {
-    return number_in(l, at, lowest, fight.capacity() - 1, "an object's number");
+    return number_in(l, at, lowest, fight.capacity() - 1,
+                     core::tr("lua_species.objects_number").c_str());
 }
 
 std::int16_t word_at(lua_State* l, int at, const char* what) {
@@ -446,9 +447,9 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
             continue;
         if (std::strcmp(name, "think") != 0 && std::strcmp(name, "spawn") != 0 &&
             std::strcmp(name, "placed") != 0)
-            luaL_error(l, "a species has 'think', 'spawn', 'placed' and 'kinds', not '%s'", name);
+            starspeed::script::lua_fail(l, "lua_species.species_has_think_spawn_placed", {name});
         if (!lua_isfunction(l, -1))
-            luaL_error(l, "'%s' is not a function", name);
+            starspeed::script::lua_fail(l, "lua_species.not_function", {name});
     }
     auto made =
         std::make_shared<binding>(mod, std::move(there), std::move(key), std::move(sounds), worlds);
@@ -468,9 +469,9 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
         read_kinds(l, lua_gettop(l), made->named_kinds);
     lua_pop(l, 1);
     if ((made->placed != LUA_NOREF) != !made->named_kinds.empty())
-        luaL_error(l, "a species that places ships gives both 'placed' and 'kinds'");
+        starspeed::script::lua_fail(l, "lua_species.species_places_ships_gives_both");
     if (made->think == LUA_NOREF && made->spawn == LUA_NOREF && made->placed == LUA_NOREF)
-        luaL_error(l, "a species has 'think', 'spawn' or 'placed', or several of them");
+        starspeed::script::lua_fail(l, "lua_species.species_has_think_spawn_placed_several");
     binding::make(made);
     host.decorate<species_override, hooks::fight_rules>(std::move(made));
 }

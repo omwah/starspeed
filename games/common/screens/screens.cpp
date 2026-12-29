@@ -1,6 +1,7 @@
 #include "games/common/screens/screens.h"
 
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "games/common/screens/pilot.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade_components.h"
@@ -52,7 +53,7 @@ std::string species_name(const content::string_table& strings, int species) {
         return "HUMAN";
     if (const auto* s = strings.find("species.name." + std::to_string(species - 2)))
         return *s;
-    return "SPECIES " + std::to_string(species);
+    return core::tr("screens.species", {std::to_string(species)});
 }
 
 // ------------------------------------------------------------------- title
@@ -129,7 +130,8 @@ void alert_screen::draw(screen_context& ctx) {
 // ------------------------------------------------------------------ system
 
 system_screen::system_screen(environment env, entt::entity system, talk_factory talk,
-                             trade_factory trade, ship_factory ships, ship_factory flight, fight_factory fight)
+                             trade_factory trade, ship_factory ships, ship_factory flight,
+                             fight_factory fight)
     : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)),
       ships_(std::move(ships)), flight_(std::move(flight)), fight_(std::move(fight)) {
     const auto& s = env_.world.get<star_system_info>(system_);
@@ -196,11 +198,17 @@ void system_screen::make_menu() {
         return word(words_.menu, what, page_ ? on_page : usual);
     };
     const std::vector<ui::menu::item> all{
-        {line(0, "TALK TO ", "Talk to ") + name, open(0)},
-        {line(1, "TRADE WITH ", "Trade with ") + name, open(1)},
-        {line(2, "MINE A DEPOSIT", "Mine a deposit"), open(2)},
-        {line(3, "FLY", "Return to ship"), flight_ != nullptr || leave_ != nullptr},
-        {line(4, "VIEW SHIP", "Look at the ship"), ships_ != nullptr},
+        {line(0, core::tr("screens.talk").c_str(), core::tr("screens.talk_2").c_str()) + name,
+         open(0)},
+        {line(1, core::tr("screens.trade").c_str(), core::tr("screens.trade_2").c_str()) + name,
+         open(1)},
+        {line(2, core::tr("screens.mine_deposit").c_str(),
+              core::tr("screens.mine_deposit_2").c_str()),
+         open(2)},
+        {line(3, "FLY", core::tr("screens.return_ship").c_str()),
+         flight_ != nullptr || leave_ != nullptr},
+        {line(4, core::tr("screens.view_ship").c_str(), core::tr("screens.look_ship").c_str()),
+         ships_ != nullptr},
         {line(5, "LEAVE", "Back"), true}};
     std::vector<ui::menu::item> shown;
     lines_.clear();
@@ -214,12 +222,12 @@ void system_screen::make_menu() {
         // (Where the game has a line of its own for a place with no owner, no line names one.)
         if (what < 2 && surveyed() && owner_ == no_species && !words_.unheld.empty())
             continue;
-        // (A page that leaves out what cannot apply: nobody to talk to or trade with here, no mining,
-        // flying or ship viewer in the game.)
-        if (layout_.hide_closed && ((what < 2 && !all[static_cast<std::size_t>(what)].enabled) ||
-                                    (what == 2 && !mining_offered_) ||
-                                    ((what == 3 || what == 4) &&
-                                     !all[static_cast<std::size_t>(what)].enabled)))
+        // (A page that leaves out what cannot apply: nobody to talk to or trade with here, no
+        // mining, flying or ship viewer in the game.)
+        if (layout_.hide_closed &&
+            ((what < 2 && !all[static_cast<std::size_t>(what)].enabled) ||
+             (what == 2 && !mining_offered_) ||
+             ((what == 3 || what == 4) && !all[static_cast<std::size_t>(what)].enabled)))
             continue;
         if (std::ranges::find(layout_.left_out, what) == layout_.left_out.end()) {
             shown.push_back(all[static_cast<std::size_t>(what)]);
@@ -288,21 +296,26 @@ void system_screen::mine_next_deposit() {
     switch (result) {
     case survey::mine_result::mined:
         status_ = word(words_.messages, 0,
-                       page_ ? "Mined. Pods left: " + std::to_string(hold.pods) + "."
-                             : "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) +
-                                   ", " + std::to_string(hold.pods) + " PODS LEFT");
+                       page_ ? core::tr("screens.mined_pods_left", {std::to_string(hold.pods)})
+                             : core::tr("screens.mined_type_pods_left",
+                                        {std::to_string(survey::deposit_type(site.deposit)),
+                                         std::to_string(hold.pods)}));
         break;
     case survey::mine_result::no_pods:
-        status_ = word(words_.messages, 1, page_ ? "There are no pods left." : "NO PODS LEFT");
+        status_ =
+            word(words_.messages, 1,
+                 page_ ? core::tr("screens.there_no_pods_left") : core::tr("screens.no_pods_left"));
         break;
     case survey::mine_result::no_deposit:
     case survey::mine_result::already_mined:
         status_ = word(words_.messages, 2,
-                       page_ ? "Nothing is left to mine here." : "NOTHING LEFT TO MINE");
+                       page_ ? core::tr("screens.nothing_left_mine_here")
+                             : core::tr("screens.nothing_left_mine"));
         break;
     default:
-        status_ =
-            word(words_.messages, 3, page_ ? "Nothing can be mined here." : "CANNOT MINE HERE");
+        status_ = word(words_.messages, 3,
+                       page_ ? core::tr("screens.nothing_can_mined_here")
+                             : core::tr("screens.cannot_mine_here"));
         break;
     }
 }
@@ -327,7 +340,8 @@ screen_action system_screen::update(screen_context& ctx) {
         talked_ = false;
         const auto who = player();
         if (who != entt::null && fight_) {
-            if (auto* vars = env_.world.try_get<variables>(who); vars && vars->get("hostile") == 2) {
+            if (auto* vars = env_.world.try_get<variables>(who);
+                vars && vars->get("hostile") == 2) {
                 vars->values["hostile"] = 0;
                 if (auto next = fight_(owner_, system_))
                     return screen_action::push(std::move(next));
@@ -517,8 +531,9 @@ void system_screen::draw(screen_context& ctx) {
     if (!scanned()) {
         // (What lies in the place is read by a scan: until then the page says so, or that it was
         // refused.)
-        const auto& say = scan_refused_ ? word(words_.unscanned, 1, "SCAN REFUSED")
-                                        : word(words_.unscanned, 0, "NOT SCANNED");
+        const auto& say = scan_refused_
+                              ? word(words_.unscanned, 1, core::tr("screens.scan_refused"))
+                              : word(words_.unscanned, 0, core::tr("screens.not_scanned"));
         at(L.nothing, say, c.dim);
     }
     const auto& grid = L.deposits;
@@ -530,7 +545,7 @@ void system_screen::draw(screen_context& ctx) {
         draw_in(grid.first.x + (row % columns) * grid.across,
                 grid.first.y + (row / columns) * grid.down,
                 word(words_.deposit_kinds, static_cast<std::size_t>(occ.slots[i] & 0xF),
-                     "TYPE " + std::to_string(occ.slots[i] & 0xF)) +
+                     core::tr("screens.type", {std::to_string(occ.slots[i] & 0xF)})) +
                     ((occ.slots[i] & 0x10)
                          ? (words_.mined_mark.empty() ? " (MINED)" : words_.mined_mark)
                          : ""),
@@ -620,15 +635,15 @@ const char* trade_status_message(trade::status st) {
     case trade::status::ok:
         return "";
     case trade::status::invalid_item:
-        return "NOT TRADABLE";
+        return core::tr("screens.not_tradable").c_str();
     case trade::status::not_traded:
-        return "THEY WILL NOT TRADE THAT";
+        return core::tr("screens.they_will_not_trade").c_str();
     case trade::status::none_left:
-        return "NONE LEFT TO OFFER";
+        return core::tr("screens.none_left_offer").c_str();
     case trade::status::table_full:
-        return "THE TABLE IS FULL";
+        return core::tr("screens.table_full").c_str();
     case trade::status::fuel_unavailable:
-        return "NO FUEL TO SPARE";
+        return core::tr("screens.no_fuel_spare").c_str();
     case trade::status::refused:
         return ""; // (the page says the rule's own words)
     }
@@ -705,18 +720,19 @@ screen_action trade_screen::update(screen_context& ctx) {
     };
     const auto clear_table = [&] {
         session_.cancel(category_);
-        message_ = "TABLE CLEARED";
+        message_ = core::tr("screens.table_cleared");
     };
     const auto settle = [&] {
         const auto d = session_.accept(category_);
         if (d.accepted) {
             cargo_->goods = session_.committed();
             cargo_->fuel = session_.fuel_level();
-            message_ = d.refilled_fuel ? "DEAL DONE - TANK FILLED" : "DEAL DONE";
+            message_ = d.refilled_fuel ? core::tr("screens.deal_done_tank_filled")
+                                       : core::tr("screens.deal_done");
             if (on_deal_)
                 on_deal_(d);
         } else {
-            message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
+            message_ = core::tr("screens.offer_must_worth_least_request");
             if (ways_.refused)
                 ways_.refused(-1, "deal");
         }
@@ -753,12 +769,14 @@ void trade_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     r.clear(0, ctx.colors.background);
     const bool comps = category_ == trade::category::components;
-    draw_centered(ctx, 4, "TRADE WITH " + species_ + (comps ? " - COMPONENTS" : " - RESOURCES"),
+    draw_centered(ctx, 4,
+                  core::tr("screens.trade_3", {species_, (comps ? core::tr("screens.components")
+                                                                : core::tr("screens.resources"))}),
                   ctx.colors.highlight);
     ui::draw_frame(r, {}, {6, 14, 150, 110}, on_right_ ? ctx.colors.frame : ctx.colors.highlight);
     ui::draw_frame(r, {}, {164, 14, 150, 110}, on_right_ ? ctx.colors.highlight : ctx.colors.frame);
-    draw_text(ctx, 10, 17, "YOU OFFER", ctx.colors.dim);
-    draw_text(ctx, 168, 17, "THEY SELL", ctx.colors.dim);
+    draw_text(ctx, 10, 17, core::tr("screens.you_offer"), ctx.colors.dim);
+    draw_text(ctx, 168, 17, core::tr("screens.they_sell"), ctx.colors.dim);
 
     auto draw_list = [&](const std::vector<int>& items, std::size_t cursor, bool active, int x,
                          bool selling) {
@@ -775,7 +793,8 @@ void trade_screen::draw(screen_context& ctx) {
             const std::string tail = selling ? " " + std::to_string(price)
                                              : " x" + std::to_string(session_.available(item)) +
                                                    " " + std::to_string(price);
-            const bool usable = selling ? session_.species_sells(item) : session_.available(item) > 0;
+            const bool usable =
+                selling ? session_.species_sells(item) : session_.available(item) > 0;
             const bool here = active && i == cursor;
             if (here)
                 r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
@@ -794,8 +813,8 @@ void trade_screen::draw(screen_context& ctx) {
     const int offered = session_.offered_value(category_),
               requested = session_.requested_value(category_);
     draw_text(ctx, 10, 128,
-              "ON THE TABLE:  YOU OFFER " + std::to_string(offered) + "   THEY ASK " +
-                  std::to_string(requested),
+              core::tr("screens.on_table_you_offer_they",
+                       {std::to_string(offered), std::to_string(requested)}),
               good_offer_ ? ctx.colors.highlight : ctx.colors.text);
     auto names = [&](const std::vector<int>& items) {
         std::string out;
@@ -803,17 +822,18 @@ void trade_screen::draw(screen_context& ctx) {
             out += (out.empty() ? "" : ", ") + item_name(item);
         return out.empty() ? std::string("-") : out;
     };
-    const auto offered_line = "GIVE: " + names(session_.offered(category_));
-    const auto requested_line = "GET: " + names(session_.requested(category_));
+    const auto offered_line = core::tr("screens.give", {names(session_.offered(category_))});
+    const auto requested_line = core::tr("screens.get", {names(session_.requested(category_))});
     draw_text(ctx, 10, 140, offered_line.substr(0, 64), ctx.colors.dim);
     draw_text(ctx, 10, 150, requested_line.substr(0, 64), ctx.colors.dim);
     const int currency = session_.committed().items().currency_item();
     draw_text(ctx, 10, 166,
-              "CASINGS: " + std::to_string(currency < 0 ? 0 : session_.available(currency)) +
-                  "   FUEL: " + std::to_string(session_.fuel_level()),
+              core::tr("screens.casings_fuel",
+                       {std::to_string(currency < 0 ? 0 : session_.available(currency)),
+                        std::to_string(session_.fuel_level())}),
               ctx.colors.text);
     draw_text(ctx, 10, 178, message_, ctx.colors.highlight);
-    draw_text(ctx, 10, 190, "ENTER PUT  A DEAL  C CLEAR  TAB SWITCH  ESC BACK", ctx.colors.dim);
+    draw_text(ctx, 10, 190, core::tr("screens.enter_put_deal_c_clear"), ctx.colors.dim);
 }
 
 // ------------------------------------------------------------------ conversation
@@ -1031,7 +1051,8 @@ void conversation_screen::rebuild_menu() {
     if (items.empty())
         items.push_back({"CONTINUE", true});
     answers_.set_items(std::move(items));
-    // (The scene's script reads the node's tune variant from its first variable, as the original sets it.)
+    // (The scene's script reads the node's tune variant from its first variable, as the original
+    // sets it.)
     if (scene_)
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
@@ -1069,7 +1090,8 @@ void conversation_screen::jump(const std::string& id) {
     scroll_dir_ = 0;
     lit_ = false;
     toggles_seen_ = 0;
-    first_toggle_ = updates_ == 0 ? 2 : 0; // (a talk's first node waits two ticks, the next ones none)
+    first_toggle_ =
+        updates_ == 0 ? 2 : 0; // (a talk's first node waits two ticks, the next ones none)
     node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
 }
 
@@ -1085,7 +1107,8 @@ bool conversation_screen::can_scroll(int button) const {
     if (button == 1)
         return scrolled_ > 0;
     const int node = runner_.node();
-    // (A talk's words come up a tick after its scene: until a tick has shown them there is nothing below.)
+    // (A talk's words come up a tick after its scene: until a tick has shown them there is nothing
+    // below.)
     const bool shown = static_cast<long long>(updates_ - 1) * 182065 / 700000 >= 1;
     return button == 2 && shown && node >= 0 &&
            static_cast<std::size_t>(node) < bin_->nodes.size() &&
@@ -1170,8 +1193,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
     make_captions(ctx.renderer);
     step_speaker();
     if (scene_ && (!presenter_ || scene_runs_)) {
-        // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
-        // colours turn one place on the tick before it.
+        // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the
+        // terrain's colours turn one place on the tick before it.
         ++updates_;
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
         for (; scene_steps_ < elapsed / 2; ++scene_steps_)
@@ -1187,8 +1210,9 @@ screen_action conversation_screen::update(screen_context& ctx) {
                 flicker_turns_ = 0;
             }
         }
-        // The words scroll in four frames (read off the original's: a scroll down shows its frames 0, 2, 5 and 7
-        // ticks after the key, a scroll up 2, 5, 7 and 8); the selection starts over 11 ticks after the key.
+        // The words scroll in four frames (read off the original's: a scroll down shows its frames
+        // 0, 2, 5 and 7 ticks after the key, a scroll up 2, 5, 7 and 8); the selection starts over
+        // 11 ticks after the key.
         if (scroll_dir_ != 0 && elapsed >= scroll_from_ + 11) {
             if (scroll_dir_ == 2)
                 ++scrolled_;
@@ -1287,7 +1311,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (plain && chosen >= 0 && answers_.items().size() <= 1 && words_.go_on(words_pages(ctx)))
         chosen = -1;
     if (picked_ >= 0) {
-        chosen = option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
+        chosen =
+            option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
         picked_ = -1;
     }
     // (A line whose conditions have stopped holding is not taken, and is not heard being taken.)
@@ -1299,8 +1324,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
     }
     if (translated()) {
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
-        // (The pointer's place goes dark on the second tick after the key, or the first where that is an even one, and
-        // the next node is up two ticks after that.)
+        // (The pointer's place goes dark on the second tick after the key, or the first where that
+        // is an even one, and the next node is up two ticks after that.)
         if (taken_ < 0 && chosen >= 0)
             taken_ = chosen, taken_at_ = elapsed, chosen = -1;
         else if (taken_ >= 0 && elapsed >= dark_from() + 2)
@@ -1353,7 +1378,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         tell_words();
         speak_due_ = true;
         placed_ = false;
-        lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
+        lit_ = tr_ && scene_; // (the new node's pointer is up with its words)
         toggles_seen_ = 0;
         if (pending_) {
             word_stale_ = true;
@@ -1367,7 +1392,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
              rel >= first_toggle_ && toggles_seen_ < (rel - first_toggle_) / 4 + 1;) {
             const int at = node_tick_ + first_toggle_ + 4 * toggles_seen_;
             if (taken_ >= 0 && at == dark_from()) {
-                first_toggle_ += 2; // (a change that falls due as the place goes dark comes two ticks late)
+                first_toggle_ +=
+                    2; // (a change that falls due as the place goes dark comes two ticks late)
                 break;
             }
             ++toggles_seen_;
@@ -1441,9 +1467,11 @@ void conversation_screen::draw_default(screen_context& ctx) {
             draw_scene_sprite(r, c, g.scene);
         } else if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
             const auto lines = ui::wrap_text(r, ctx.font, speaker_, g.scene.w - 2 * pd - 2);
-            int y = g.scene.y + std::max(pd, (g.scene.h - static_cast<int>(lines.size()) * row) / 2);
+            int y =
+                g.scene.y + std::max(pd, (g.scene.h - static_cast<int>(lines.size()) * row) / 2);
             for (const auto& line : lines) {
-                draw_text(ctx, g.scene.x + std::max(0, (g.scene.w - r.text_width(ctx.font, line)) / 2),
+                draw_text(ctx,
+                          g.scene.x + std::max(0, (g.scene.w - r.text_width(ctx.font, line)) / 2),
                           y, line, c.highlight);
                 y += row;
             }
@@ -1453,11 +1481,12 @@ void conversation_screen::draw_default(screen_context& ctx) {
                   c.highlight);
     }
 
-    // The words, in pages of as many lines as the frame holds (the speaker's name over them where the
-    // page is wide: the picture may not show it).
+    // The words, in pages of as many lines as the frame holds (the speaker's name over them where
+    // the page is wide: the picture may not show it).
     std::optional<std::string> words;
     if (const auto* st = runner_.current();
-        st && runner_.node() >= 0 && static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
+        st && runner_.node() >= 0 &&
+        static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         if (paged_node_ != runner_.node())
             paged_node_ = runner_.node(), words_.first_page();
         words = formats::unwrap_text(said(static_cast<std::size_t>(runner_.node())));
@@ -1469,7 +1498,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
     // than the page holds, with a scroll bar beside them.
     page.replies.look = ui::dressed(page.replies.look, scheme_.in(r.palette()));
     answers_.draw(r, ctx.font, page.replies);
-    draw_text(ctx, mg, g.hint_y, "UP DOWN CHOOSE   RETURN SAY   LEFT RIGHT PAGE   ESC BACK", c.dim);
+    draw_text(ctx, mg, g.hint_y, core::tr("screens.up_down_choose_return_say"), c.dim);
 }
 
 void conversation_screen::draw(screen_context& ctx) {
@@ -1495,8 +1524,7 @@ void conversation_screen::draw(screen_context& ctx) {
         st && runner_.node() >= 0 &&
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         const auto lines = ui::wrap_text(
-            r, ctx.font,
-            formats::unwrap_text(said(static_cast<std::size_t>(runner_.node()))), 280);
+            r, ctx.font, formats::unwrap_text(said(static_cast<std::size_t>(runner_.node()))), 280);
         int y = 22;
         for (const auto& line : lines) {
             draw_text(ctx, 20, y, line, ctx.colors.text);
@@ -1569,7 +1597,8 @@ bool ship_view_screen::muster() {
     for (; species_ < count_; ++species_) {
         if (parade_.species_list[species_].empty())
             continue;
-        if (!parade_.only.empty() && std::ranges::find(parade_.only, species_) == parade_.only.end())
+        if (!parade_.only.empty() &&
+            std::ranges::find(parade_.only, species_) == parade_.only.end())
             continue;
         if (auto loaded = parade_.load(species_)) {
             fleet_ = std::move(*loaded);
@@ -1593,7 +1622,8 @@ bool ship_view_screen::muster() {
 void ship_view_screen::frame() {
     shown_distance_ = distance_;
     shown_spin_ = spin_;
-    // (The original counts a species' first frame at four frames a second: the ship comes a longer step closer in it.)
+    // (The original counts a species' first frame at four frames a second: the ship comes a longer
+    // step closer in it.)
     const int per_second = first_of_species_ ? 4 : frame_rate;
     first_of_species_ = false;
     distance_ += static_cast<std::int16_t>(showing().distance * 2 - distance_) / per_second;
@@ -1623,7 +1653,8 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         if (!muster())
             return leave();
         frame();
-        // (The button that asks for them all does not count as the first one to move on: it is waited out.)
+        // (The button that asks for them all does not count as the first one to move on: it is
+        // waited out.)
         if (ctx.input.down("flight.stick_roll"))
             return screen_action::none();
     }
@@ -1692,8 +1723,9 @@ ship_view_screen::pose ship_view_screen::posed() const {
     p.screen_pitch = hand_pitch_;
     p.orientation = oriented(*parade_.trig, p.heading, p.pitch, p.screen_pitch);
     const auto away = [&](int angle) {
-        return static_cast<std::int16_t>(-flight::flight_math::mul(
-            static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
+        return static_cast<std::int16_t>(
+            -flight::flight_math::mul(static_cast<std::int16_t>(shown_distance_),
+                                      parade_.math->sin(static_cast<std::uint16_t>(angle))));
     };
     p.y = away(parade_.pitch);
     p.z = away(0x4000 - parade_.pitch);
@@ -1708,7 +1740,8 @@ ship_view_screen::pose ship_view_screen::posed() const {
     const auto by_model = look.model_lights.find(p.model);
     const int lit = by_model != look.model_lights.end() ? by_model->second : look.lights;
     for (int bit = 0; bit < 8; ++bit)
-        p.animation[static_cast<std::size_t>(1 + bit)] = static_cast<std::int16_t>((lit >> bit) & 1);
+        p.animation[static_cast<std::size_t>(1 + bit)] =
+            static_cast<std::int16_t>((lit >> bit) & 1);
     return p;
 }
 
@@ -1957,13 +1990,13 @@ void flight_screen::draw(screen_context& ctx) {
         r.place_layer({}, 0, 0, view_width, view_height, mesh_layer_);
     ui::draw_frame(r, {}, {0, view_height, 320, 50}, palette_.frame);
     draw_text(ctx, 8, view_height + 6,
-              "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " +
-                  std::to_string(throttle_.target) + "  HEADING " +
-                  std::to_string(attitude_.heading * 360 / 65536),
+              core::tr("screens.speed_throttle_heading",
+                       {std::to_string(ship_.speed), std::to_string(throttle_.target),
+                        std::to_string(attitude_.heading * 360 / 65536)}),
               palette_.highlight);
-    draw_text(ctx, 8, view_height + 18, "ARROWS TURN  SHIFT+ARROWS ROLL  F + = - THROTTLE",
+    draw_text(ctx, 8, view_height + 18, core::tr("screens.arrows_turn_shift_arrows_roll"),
               palette_.dim);
-    draw_text(ctx, 8, view_height + 30, "ESC LEAVE", palette_.dim);
+    draw_text(ctx, 8, view_height + 30, core::tr("screens.esc_leave"), palette_.dim);
 }
 
 } // namespace starspeed::games::screens

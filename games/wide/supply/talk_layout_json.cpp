@@ -1,6 +1,7 @@
 #include "games/wide/supply/talk_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 
 #include <array>
@@ -47,18 +48,19 @@ public:
                  int* out, std::string_view where) {
         const auto at = in.find(key);
         if (at == in.end())
-            return in_.fail(where, "'" + std::string(key) + "' is needed");
+            return in_.fail(where, core::tr("talk_layout_json.needed", {std::string(key)}));
         return list(*at, count, low, high, out, place_of(where, key));
     }
     /// Reads `value` as exactly `count` whole numbers from `low` to `high`.
     bool list(const json& value, std::size_t count, int low, int high, int* out,
               const std::string& where) {
         if (!value.is_array() || value.size() != count)
-            return in_.fail(where, "must be a list of " + std::to_string(count) + " whole numbers");
+            return in_.fail(where, core::tr("talk_layout_json.must_list_whole_numbers",
+                                            {std::to_string(count)}));
         for (std::size_t i = 0; i < count; ++i) {
             if (!sequence::whole_between(value[i], low, high))
-                return in_.fail(where, "each must be a whole number from " + std::to_string(low) +
-                                           " to " + std::to_string(high));
+                return in_.fail(where, core::tr("talk_layout_json.each_must_whole_number_from",
+                                                {std::to_string(low), std::to_string(high)}));
             out[i] = value[i].get<int>();
         }
         return true;
@@ -77,7 +79,8 @@ public:
         if (!numbers(in, key, 4, -far, far, v.data(), where))
             return false;
         if (v[2] < 0 || v[3] < 0)
-            return in_.fail(place_of(where, key), "must not be of a negative size");
+            return in_.fail(place_of(where, key),
+                            core::tr("talk_layout_json.must_not_negative_size"));
         out = {v[0], v[1], v[2], v[3]};
         return true;
     }
@@ -91,7 +94,7 @@ public:
         const std::string place = place_of(where, key);
         const auto at = in.find(key);
         if (at == in.end())
-            return in_.fail(where, "'" + std::string(key) + "' is needed");
+            return in_.fail(where, core::tr("talk_layout_json.needed", {std::string(key)}));
         return in_.keys(*at, {"area", "colour"}, place) && rect(*at, "area", out.area, place) &&
                needed(*at, "colour", 0, colours, out.colour, place);
     }
@@ -100,7 +103,7 @@ public:
         const std::string place = place_of(where, key);
         const auto at = in.find(key);
         if (at == in.end())
-            return in_.fail(where, "'" + std::string(key) + "' is needed");
+            return in_.fail(where, core::tr("talk_layout_json.needed", {std::string(key)}));
         return in_.keys(*at, {"area", "from", "to"}, place) && rect(*at, "area", out.area, place) &&
                needed(*at, "from", 0, colours, out.from, place) &&
                needed(*at, "to", 0, colours, out.to, place);
@@ -115,7 +118,8 @@ bool read_terrains(layout_reader& r, const json& in, layout& out) {
     if (at == in.end())
         return true;
     if (!at->is_array() || at->size() > 256)
-        return r.base().fail("'terrains'", "must be a list of at most 256 terrains");
+        return r.base().fail("'terrains'",
+                             core::tr("talk_layout_json.must_list_most_256_terrains"));
     for (std::size_t i = 0; i < at->size(); ++i) {
         const auto& t = (*at)[i];
         const std::string where = "terrain " + std::to_string(i);
@@ -126,11 +130,11 @@ bool read_terrains(layout_reader& r, const json& in, layout& out) {
             return false;
         for (const auto& other : out.terrains)
             if (other.terrain == made.terrain)
-                return r.base().fail(where,
-                                     "terrain " + std::to_string(made.terrain) + " is given twice");
+                return r.base().fail(where, core::tr("talk_layout_json.terrain_given_twice",
+                                                     {std::to_string(made.terrain)}));
         const auto turns = t.find("turns");
         if (turns == t.end() || !turns->is_array() || turns->size() > 16)
-            return r.base().fail(where, "'turns' must be a list of at most 16 runs of colours");
+            return r.base().fail(where, core::tr("talk_layout_json.turns_must_list_most_16"));
         for (std::size_t k = 0; k < turns->size(); ++k) {
             const std::string run = where + ": run " + std::to_string(k);
             layout::colour_turn turn;
@@ -140,9 +144,9 @@ bool read_terrains(layout_reader& r, const json& in, layout& out) {
                 !r.needed((*turns)[k], "way", -1, 1, turn.way, run))
                 return false;
             if (turn.way == 0)
-                return r.base().fail(run, "'way' must be 1 or -1");
+                return r.base().fail(run, core::tr("talk_layout_json.way_must_1_1"));
             if (turn.first + turn.count > 256)
-                return r.base().fail(run, "the run goes past the last colour");
+                return r.base().fail(run, core::tr("talk_layout_json.run_goes_past_last_colour"));
             made.turns.push_back(turn);
         }
         out.terrains.push_back(std::move(made));
@@ -154,8 +158,8 @@ bool read_places(layout_reader& r, const json& in, layout& out) {
     const auto at = in.find("places");
     const auto total = static_cast<std::size_t>(out.total_places());
     if (at == in.end() || !at->is_array() || at->size() != total)
-        return r.base().fail("'places'", "must be a list of " + std::to_string(total) +
-                                             " places (two scrolls, the choices, the buttons)");
+        return r.base().fail("'places'", core::tr("talk_layout_json.must_list_places_two_scrolls",
+                                                  {std::to_string(total)}));
     out.places.assign(total, {});
     for (std::size_t i = 0; i < out.places.size(); ++i) {
         const std::string where = "place " + std::to_string(i + 1);
@@ -175,15 +179,15 @@ bool read_places(layout_reader& r, const json& in, layout& out) {
 bool read_moves(layout_reader& r, const json& in, layout& out) {
     const auto moves = in.find("moves");
     if (moves == in.end() || !moves->is_array() || moves->empty() || moves->size() > 64)
-        return r.base().fail("'moves'", "must be a list of 1 to 64 arrangements");
+        return r.base().fail("'moves'", core::tr("talk_layout_json.must_list_1_64_arrangements"));
     const auto places = static_cast<std::size_t>(out.total_places());
     out.moves.resize(moves->size());
     for (std::size_t a = 0; a < moves->size(); ++a) {
         const std::string where = "arrangement " + std::to_string(a);
         const auto& list = (*moves)[a];
         if (!list.is_array() || list.size() != places)
-            return r.base().fail(where, "must be a list of the moves from each of the " +
-                                            std::to_string(places) + " places");
+            return r.base().fail(where, core::tr("talk_layout_json.must_list_moves_from_each",
+                                                 {std::to_string(places)}));
         out.moves[a].assign(places, {});
         for (std::size_t p = 0; p < places; ++p)
             if (!r.list(list[p], 4, 0, static_cast<int>(places), out.moves[a][p].data(),
@@ -194,8 +198,9 @@ bool read_moves(layout_reader& r, const json& in, layout& out) {
     // (a node has up to the choices on the left and up to the buttons on the right)
     const auto counts = static_cast<std::size_t>((out.choice_count + 1) * (out.button_count + 1));
     if (at == in.end() || !at->is_array() || at->empty() || at->size() > counts)
-        return r.base().fail("'arrangements'", "must be a list of 1 to " + std::to_string(counts) +
-                                                   " arrangements' numbers");
+        return r.base().fail("'arrangements'",
+                             core::tr("talk_layout_json.must_list_1_arrangements_numbers",
+                                      {std::to_string(counts)}));
     out.arrangements.resize(at->size());
     return r.list(*at, at->size(), 0, static_cast<int>(out.moves.size()) - 1,
                   out.arrangements.data(), "'arrangements'");
@@ -215,12 +220,11 @@ bool read_right_label_dx(layout_reader& r, const json& in, layout& out) {
 bool read_sprites(layout_reader& r, const json& in, layout& out) {
     const auto at = in.find("sprites");
     if (at == in.end())
-        return r.base().fail("", "'sprites' is needed");
+        return r.base().fail("", core::tr("talk_layout_json.sprites_needed"));
     const std::string where = "'sprites'";
     // (The right-hand buttons' own cuts are given together, or not at all.)
     if (at->contains("right_button") != at->contains("right_button_lit"))
-        return r.base().fail(
-            where, "'right_button' and 'right_button_lit' are given together or not at all");
+        return r.base().fail(where, core::tr("talk_layout_json.right_button_right_button_lit"));
     const auto cuts_ok = [&] {
         if (!at->contains("right_button"))
             return true;
@@ -259,10 +263,10 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
     const auto keys = [&] {
         const auto list = at->find("review_keys");
         if (list == at->end() || !list->is_array() || list->size() > 8)
-            return base.fail(where, "'review_keys' must be a list of at most 8 input codes");
+            return base.fail(where, core::tr("talk_layout_json.review_keys_must_list_most"));
         for (const auto& code : *list) {
             if (!code.is_string())
-                return base.fail(where, "'review_keys' must be a list of at most 8 input codes");
+                return base.fail(where, core::tr("talk_layout_json.review_keys_must_list_most"));
             c.review_keys.push_back(code.get<std::string>());
         }
         return true;
@@ -295,8 +299,7 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
         colour("review_panel", c.review_panel) && colour("review_line", c.review_line);
     if (ok &&
         (2 * c.bezel_edge >= out.space.width || c.bezel_top + c.bezel_edge >= out.space.height))
-        return base.fail(where,
-                         "the bezel takes up the whole screen, so nothing can be shown inside it.");
+        return base.fail(where, core::tr("talk_layout_json.bezel_takes_up_whole_screen"));
     if (ok)
         out.captions = std::move(c);
     return ok;
@@ -311,18 +314,14 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
     const std::string where = "'live_call'";
     auto& base = r.base();
     if (!out.captions)
-        return base.fail(where,
-                         "A call over the cockpit writes the talk in captions, so this layout also "
-                         "needs 'captions'. Add that key, as described for talk layouts, or leave "
-                         "'live_call' out.");
+        return base.fail(where, core::tr("talk_layout_json.call_over_cockpit_writes_talk"));
     layout::live_call_look c;
-    const std::string_view example = " For example \"live_call\": {\"hold_ticks\": 35}; {} takes "
-                                     "every default.";
+    const std::string_view example = core::tr("talk_layout_json.live_call_hold_ticks_35");
     const auto wrong = [&](const std::string& why) {
         return base.fail(where, why + std::string(example));
     };
     if (!at->is_object())
-        return wrong("This must be an object, written { ... }.");
+        return wrong(core::tr("talk_layout_json.must_object_written"));
     struct number_key {
         const char* name;
         int low, high;
@@ -336,15 +335,20 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
                                   {"wait_ticks", 0, 42000, &c.wait_ticks},
                                   {"live_ticks", 0, 42000, &c.live_ticks},
                                   {"ring_every_ticks", 35, 42000, &c.ring_every_ticks}};
-    const std::pair<const char*, std::string*> texts[] = {
-        {"answer_words", &c.answer_words},   {"seat_words", &c.seat_words},
-        {"hang_up_words", &c.hang_up_words}, {"pause_words", &c.pause_words},
-        {"tap_words", &c.tap_words},         {"holding_words", &c.holding_words},
-        {"waiting_words", &c.waiting_words}, {"ringing_words", &c.ringing_words},
-        {"ringing_light", &c.ringing_light},
-        {"hull_words", &c.hull_words},       {"hit_words", &c.hit_words},
-        {"fight_words", &c.fight_words},     {"collision_words", &c.collision_words},
-        {"no_trade_words", &c.no_trade_words}};
+    const std::pair<const char*, std::string*> texts[] = {{"answer_words", &c.answer_words},
+                                                          {"seat_words", &c.seat_words},
+                                                          {"hang_up_words", &c.hang_up_words},
+                                                          {"pause_words", &c.pause_words},
+                                                          {"tap_words", &c.tap_words},
+                                                          {"holding_words", &c.holding_words},
+                                                          {"waiting_words", &c.waiting_words},
+                                                          {"ringing_words", &c.ringing_words},
+                                                          {"ringing_light", &c.ringing_light},
+                                                          {"hull_words", &c.hull_words},
+                                                          {"hit_words", &c.hit_words},
+                                                          {"fight_words", &c.fight_words},
+                                                          {"collision_words", &c.collision_words},
+                                                          {"no_trade_words", &c.no_trade_words}};
     std::string known;
     for (const auto& k : numbers)
         known += (known.empty() ? "'" : ", '") + std::string(k.name) + "'";
@@ -355,20 +359,20 @@ bool read_live_call(layout_reader& r, const json& in, layout& out) {
         for (const auto& k : numbers)
             if (key == k.name) {
                 if (!sequence::whole_between(value, k.low, k.high))
-                    return wrong("'" + key + "' must be a whole number from " +
-                                 std::to_string(k.low) + " to " + std::to_string(k.high) + ".");
+                    return wrong(core::tr("talk_layout_json.must_whole_number_from",
+                                          {key, std::to_string(k.low), std::to_string(k.high)}));
                 *k.to = value.get<int>();
                 found = true;
             }
         for (const auto& [name, to] : texts)
             if (key == name) {
                 if (!value.is_string() || value.get<std::string>().size() > 1000)
-                    return wrong("'" + key + "' must be a text of at most 1000 bytes.");
+                    return wrong(core::tr("talk_layout_json.must_text_most_1000_bytes", {key}));
                 *to = value.get<std::string>();
                 found = true;
             }
         if (!found)
-            return wrong("There is no key '" + key + "' here. The keys are " + known + ".");
+            return wrong(core::tr("talk_layout_json.there_no_key_here_keys", {key, known}));
     }
     out.call = std::move(c);
     return true;
@@ -526,20 +530,28 @@ json talk_layout_to_json(const layout& l) {
                            {"review_panel", c->review_panel},
                            {"review_line", c->review_line}};
     if (const auto& c = l.call)
-        out["live_call"] = {
-            {"captions_bottom", c->captions_bottom}, {"letters_per_second", c->letters_per_second},
-            {"connect_ticks", c->connect_ticks},     {"grow_ticks", c->grow_ticks},
-            {"hold_ticks", c->hold_ticks},           {"answer_words", c->answer_words},
-            {"wait_ticks", c->wait_ticks},           {"live_ticks", c->live_ticks},
-            {"ring_every_ticks", c->ring_every_ticks},
-            {"waiting_words", c->waiting_words},     {"ringing_words", c->ringing_words},
-            {"ringing_light", c->ringing_light},
-            {"hull_words", c->hull_words},           {"hit_words", c->hit_words},
-            {"fight_words", c->fight_words},         {"collision_words", c->collision_words},
-            {"no_trade_words", c->no_trade_words},
-            {"seat_words", c->seat_words},           {"hang_up_words", c->hang_up_words},
-            {"pause_words", c->pause_words},         {"tap_words", c->tap_words},
-            {"holding_words", c->holding_words}};
+        out["live_call"] = {{"captions_bottom", c->captions_bottom},
+                            {"letters_per_second", c->letters_per_second},
+                            {"connect_ticks", c->connect_ticks},
+                            {"grow_ticks", c->grow_ticks},
+                            {"hold_ticks", c->hold_ticks},
+                            {"answer_words", c->answer_words},
+                            {"wait_ticks", c->wait_ticks},
+                            {"live_ticks", c->live_ticks},
+                            {"ring_every_ticks", c->ring_every_ticks},
+                            {"waiting_words", c->waiting_words},
+                            {"ringing_words", c->ringing_words},
+                            {"ringing_light", c->ringing_light},
+                            {"hull_words", c->hull_words},
+                            {"hit_words", c->hit_words},
+                            {"fight_words", c->fight_words},
+                            {"collision_words", c->collision_words},
+                            {"no_trade_words", c->no_trade_words},
+                            {"seat_words", c->seat_words},
+                            {"hang_up_words", c->hang_up_words},
+                            {"pause_words", c->pause_words},
+                            {"tap_words", c->tap_words},
+                            {"holding_words", c->holding_words}};
     return out;
 }
 
@@ -607,8 +619,7 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         return std::unexpected(base.error());
     if (const auto place = far_off_place(out); !place.empty())
         return core::fail(core::errc::invalid,
-                          file + ": " + place +
-                              ": lies more than the space's size outside the space");
+                          core::tr("talk_layout_json.lies_more_than_spaces_size", {file, place}));
     return out;
 }
 
@@ -621,9 +632,12 @@ core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
                           std::string(talk_layout_path) + ": " + bytes.error().message);
     const auto in = json::parse(bytes->begin(), bytes->end(), nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid, std::string(talk_layout_path) + ": is not JSON" +
-                              core::json_fault_note(std::string_view(
-                                  reinterpret_cast<const char*>(bytes->data()), bytes->size())));
+        return core::fail(
+            core::errc::invalid,
+            core::tr("talk_layout_json.not_json",
+                     {std::string(talk_layout_path),
+                      core::json_fault_note(std::string_view(
+                          reinterpret_cast<const char*>(bytes->data()), bytes->size()))}));
     auto made = talk_layout_from_json(in, talk_layout_path);
     if (!made)
         return std::unexpected(made.error());

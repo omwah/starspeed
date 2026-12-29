@@ -1,6 +1,7 @@
 // `starspeed-pack cuts`: every picture cut the layouts and scenes of a pack use, written as PNG
 // files (scaled up) so that a person or a model can look at what the layouts really cut.
 #include "content/content.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/wide/supply/talk_layout_json.h"
@@ -284,7 +285,7 @@ void trade_cuts(const fs::path& dir, std::vector<cut>& cuts, std::string& told) 
         cuts.push_back(
             {"trade_" + file_name_of(key), key, sheet, r, std::move(place), std::move(sizes), {}});
     };
-    const std::string on_buttons = "the page's buttons (page.buttons, extra_buttons)";
+    const std::string on_buttons = core::tr("cuts.pages_buttons_page_buttons_extra");
     add("pieces.button", l.pieces.button, on_buttons, buttons);
     add("pieces.marked_button", l.pieces.marked_button, on_buttons, buttons);
     if (l.pieces.blinked_button)
@@ -304,17 +305,18 @@ void talk_cuts(const fs::path& dir, std::vector<cut>& cuts, std::string& told) {
     mounted.mount("pack", std::move(*files));
     const auto layout = games::supply::read_talk_layout(mounted);
     if (!layout) {
-        told += "layouts/talk.json: " + layout.error().message + "\n";
+        told += core::tr("cuts.layouts_talk_json", {layout.error().message});
         return;
     }
     if (!*layout)
         return;
     const auto& t = **layout;
     const std::string sheet = "pictures/" + t.buttons_picture + ".png";
-    const std::string up = "the scroll-up place", down = "the scroll-down place";
-    const std::string choices = "the choices' places (places)",
-                      buttons = "the buttons' places (places)",
-                      both = "the choices' and the buttons' places (places)";
+    const std::string up = core::tr("cuts.scroll_up_place"),
+                      down = core::tr("cuts.scroll_down_place");
+    const std::string choices = core::tr("cuts.choices_places_places"),
+                      buttons = core::tr("cuts.buttons_places_places"),
+                      both = core::tr("cuts.choices_buttons_places_places");
     const auto add = [&](const std::string& name, const render::rect& r, std::string place,
                          std::vector<size2> sizes) {
         cuts.push_back(
@@ -390,12 +392,12 @@ void scene_cuts(const fs::path& dir, std::vector<cut>& cuts) {
                   {}};
             if (const auto note =
                     in.contains("size") ? whole_numbers(in.at("size"), 2) : std::nullopt) {
-                c.place = "the scene's 'size' note";
+                c.place = core::tr("cuts.scenes_size_note");
                 c.sizes.push_back({(*note)[0], (*note)[1]});
             }
             if (talk) {
-                c.place += std::string(c.place.empty() ? "" : " and ") +
-                           "the talk page's space from the scene's corner";
+                c.place += core::tr("cuts.talk_pages_space_from_scenes",
+                                    {std::string(c.place.empty() ? "" : core::tr("cuts.and"))});
                 c.at_most.push_back(
                     {talk->space.width - talk->scene.x, talk->space.height - talk->scene.y});
             }
@@ -407,14 +409,14 @@ void scene_cuts(const fs::path& dir, std::vector<cut>& cuts) {
                 if (const auto r = whole_numbers(in.at("frames")[i], 4);
                     r && (*r)[2] > 0 && (*r)[3] > 0) {
                     cut c{"speaker_" + file_name_of(name) + "_" + std::to_string(i),
-                          "scene " + name + " frames[" + std::to_string(i) + "]",
+                          core::tr("cuts.scene_frames", {name, std::to_string(i)}),
                           picture,
                           render::rect{(*r)[0], (*r)[1], (*r)[2], (*r)[3]},
                           "",
                           {},
                           {}};
                     if (note) {
-                        c.place = "the scene's 'frame_size' note";
+                        c.place = core::tr("cuts.scenes_frame_size_note");
                         c.sizes.push_back({(*note)[0], (*note)[1]});
                     }
                     cuts.push_back(std::move(c));
@@ -475,19 +477,18 @@ rgba contact_sheet(const std::vector<rgba>& tiles, std::size_t& tiled) {
 core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
     std::error_code error;
     if (!fs::is_directory(dir, error))
-        return core::fail(core::errc::not_found, dir.generic_string() + ": is not a directory");
+        return core::fail(core::errc::not_found,
+                          core::tr("cuts.not_directory", {dir.generic_string()}));
     // (The files are written under names of their own: never over a file of the pack's folders.)
     const auto where = fs::weakly_canonical(out, error);
     for (const char* folder : {"", "pictures", "scenes", "scenes/2d", "layouts"})
         if (!error && where == fs::weakly_canonical(dir / folder, error))
-            return core::fail(core::errc::invalid,
-                              out.generic_string() +
-                                  ": is the pack or one of its folders: name another folder for "
-                                  "the pictures");
+            return core::fail(core::errc::invalid, core::tr("cuts.pack_one_folders_name_another",
+                                                            {out.generic_string()}));
     fs::create_directories(out, error);
     if (error)
         return core::fail(core::errc::io,
-                          out.generic_string() + ": cannot be made: " + error.message());
+                          core::tr("cuts.cannot_made", {out.generic_string(), error.message()}));
     std::vector<cut> cuts;
     std::string told;
     trade_cuts(dir, cuts, told);
@@ -502,11 +503,9 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
             pictures.push_back(c.picture);
     for (const auto& picture : pictures)
         if (const auto pixels = png_pixels(dir / picture); pixels > most_source_pixels)
-            return core::fail(core::errc::invalid,
-                              picture + ": has " + std::to_string(pixels) +
-                                  " pixels, more than the " + std::to_string(most_source_pixels) +
-                                  " that cuts will look at: scale it down first (starspeed-pack "
-                                  "picture), or cut a smaller sheet");
+            return core::fail(core::errc::invalid, core::tr("cuts.has_pixels_more_than_cuts",
+                                                            {picture, std::to_string(pixels),
+                                                             std::to_string(most_source_pixels)}));
 
     // Each picture is decoded, its cuts written, and the picture let go before the next is read.
     std::vector<std::string> lines(cuts.size());
@@ -521,7 +520,7 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
             const std::string what =
                 c.key + (c.rect ? " " + rect_text(*c.rect) : "") + " of " + c.picture;
             if (!image) {
-                lines[i] = what + ": not drawn: the picture is not there or does not decode\n";
+                lines[i] = core::tr("cuts.not_drawn_picture_not_there", {what});
                 continue;
             }
             const render::rect r = c.rect.value_or(render::rect{0, 0, image->width, image->height});
@@ -529,9 +528,8 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
             // rest drawn clear.)
             if (r.w < 1 || r.h < 1 || r.x >= image->width || r.y >= image->height ||
                 r.x + r.w <= 0 || r.y + r.h <= 0) {
-                lines[i] = what + " (" + by(image->width, image->height) +
-                           "): not drawn: the cut is outside the picture, so nothing of it is "
-                           "written\n";
+                lines[i] = core::tr("cuts.not_drawn_cut_outside_picture",
+                                    {what, by(image->width, image->height)});
                 continue;
             }
             const bool reaches =
@@ -548,22 +546,23 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
             const std::string file = name + ".png";
             if (!write_png(out / file, tile))
                 return core::fail(core::errc::io,
-                                  (out / file).generic_string() + ": cannot be written");
+                                  core::tr("cuts.cannot_written", {(out / file).generic_string()}));
             const auto thumb = fitted(tile.width, tile.height, most_thumb, most_thumb, false);
             thumbs[i] = thumb == size2{tile.width, tile.height} ? std::move(tile)
                                                                 : scaled(tile, thumb[0], thumb[1]);
             lines[i] = file + ": " + what + (c.rect ? "" : " (" + by(r.w, r.h) + ")") +
-                       (reaches ? " (" + by(image->width, image->height) +
-                                      "), reaching past the picture: the part outside is clear"
+                       (reaches ? core::tr("cuts.reaching_past_picture_part_outside",
+                                           {by(image->width, image->height)})
                                 : "") +
                        ", ";
-            lines[i] +=
-                c.sizes.empty() && c.at_most.empty()
-                    ? "drawn at its own size (" + by(r.w, r.h) + "): nothing to compare with\n"
-                    : "is " + by(r.w, r.h) + ", drawn into " + c.place + " (" +
-                          sizes_text(c.sizes.empty() ? c.at_most : c.sizes) +
-                          (c.sizes.empty() ? " at most" : "") + "): sizes " +
-                          (agrees(r.w, r.h, c) ? "agree" : "differ") + "\n";
+            lines[i] += c.sizes.empty() && c.at_most.empty()
+                            ? core::tr("cuts.drawn_own_size_nothing_compare", {by(r.w, r.h)})
+                            : core::tr("cuts.drawn_into_sizes",
+                                       {by(r.w, r.h), c.place,
+                                        sizes_text(c.sizes.empty() ? c.at_most : c.sizes),
+                                        (c.sizes.empty() ? core::tr("cuts.most") : ""),
+                                        (agrees(r.w, r.h, c) ? core::tr("cuts.agree")
+                                                             : core::tr("cuts.differ"))});
         }
     }
     std::string text = told;
@@ -577,16 +576,16 @@ core::result<std::string> write_cuts(const fs::path& dir, const fs::path& out) {
         std::size_t tiled = 0;
         const auto sheet = contact_sheet(tiles, tiled);
         if (!write_png(out / "contact.png", sheet))
-            return core::fail(core::errc::io,
-                              (out / "contact.png").generic_string() + ": cannot be written");
-        text += "contact.png: " + std::to_string(tiled) + " cuts tiled" +
-                (tiled < tiles.size() ? " (the first of " + std::to_string(tiles.size()) +
-                                            ": the sheet is no higher than " +
-                                            std::to_string(most_contact_height) + ")"
-                                      : "") +
-                "\n";
+            return core::fail(core::errc::io, core::tr("cuts.cannot_written",
+                                                       {(out / "contact.png").generic_string()}));
+        text += core::tr("cuts.contact_png_cuts_tiled",
+                         {std::to_string(tiled),
+                          (tiled < tiles.size() ? core::tr("cuts.first_sheet_no_higher_than",
+                                                           {std::to_string(tiles.size()),
+                                                            std::to_string(most_contact_height)})
+                                                : "")});
     } else {
-        text += "no cut to write: the pack's layouts and scenes cut no picture\n";
+        text += core::tr("cuts.no_cut_write_packs_layouts");
     }
     return text;
 }

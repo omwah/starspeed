@@ -1,6 +1,7 @@
 // The screen of a room (see the header).
 #include "games/wide/room/room_screen.h"
 
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/sprite_draw.h"
@@ -166,7 +167,7 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
     std::string why;
     talk_serial_ = asked.serial;
     if (!assets_.talk) {
-        failure_ = "r.talk: this program shows no talks in rooms";
+        failure_ = core::tr("room_screen.r_talk_program_shows_no");
         return false;
     }
     if (assets_.talks_as_menus && assets_.talks_as_menus()) {
@@ -202,14 +203,14 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
 
 bool screen::start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page) {
     if (!assets_.looks) {
-        failure_ = "r.pilot_looks: this program opens no page of the pilot's looks over rooms";
+        failure_ = core::tr("room_screen.r_pilot_looks_program_opens");
         return false;
     }
     std::string why;
     looks_kept_ = std::make_shared<std::optional<pilot_worn>>();
     page = assets_.looks(looks_kept_, why);
     if (!page) {
-        failure_ = "r.pilot_looks: " + why;
+        failure_ = core::tr("room_screen.r_pilot_looks", {why});
         return false;
     }
     looks_page_ = true;
@@ -219,13 +220,13 @@ bool screen::start_looks(std::uint64_t serial, std::unique_ptr<ui::screen>& page
 
 bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page) {
     if (!assets_.trade) {
-        failure_ = "r.trade: this program opens no trade pages over rooms";
+        failure_ = core::tr("room_screen.r_trade_program_opens_no");
         return false;
     }
     std::string why;
     page = assets_.trade(asked.species, why);
     if (!page) {
-        failure_ = "r.trade (species " + std::to_string(asked.species) + "): " + why;
+        failure_ = core::tr("room_screen.r_trade_species", {std::to_string(asked.species), why});
         return false;
     }
     trade_page_ = true;
@@ -504,7 +505,7 @@ bool screen::failed(room_script::state s) {
     if (failure_.empty())
         failure_ = assets_.script->error();
     if (failure_.empty())
-        failure_ = "its script failed";
+        failure_ = core::tr("room_screen.script_failed");
     return true;
 }
 
@@ -548,13 +549,14 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
         const int chain = d.tick() == 0 ? assets_.chain + 1 : 0;
         std::string why;
         if (chain > ceilings::goes_at_once)
-            why = std::to_string(ceilings::goes_at_once) +
-                  " rooms have been gone through one after another, each at its first tick (a "
-                  "technical ceiling)";
+            why = core::tr("room_screen.rooms_have_been_gone_through",
+                           {std::to_string(ceilings::goes_at_once)});
         else if (auto next = assets_.go(*d.going(), chain, why))
             return ui::screen_action::replace(std::move(next));
-        std::fprintf(stderr, "the room '%s' goes on to the room '%s', which is not entered: %s\n",
-                     assets_.script->name().c_str(), d.going()->room.c_str(), why.c_str());
+        std::fputs(core::tr("room_screen.room_goes_on_room_which",
+                            {assets_.script->name(), d.going()->room, why})
+                       .c_str(),
+                   stderr);
     }
     return ui::screen_action::pop();
 }
@@ -814,8 +816,7 @@ std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
     // (The load key, or the save taken, lets a held save go.)
     save_held_ = false;
     std::string refusal;
-    if (auto dialog =
-            assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_, refusal))
+    if (auto dialog = assets_.files(saving, saving ? kept() : nlohmann::json(), loaded_, refusal))
         return ui::screen_action::push(std::move(dialog));
     // (Refused: the game's words say why, over the room, for three seconds.)
     if (!refusal.empty()) {
@@ -889,9 +890,8 @@ ui::screen_action screen::photo_update(ui::screen_context& ctx) {
     // Moving over the picture: the thrusters, the turn keys, the mouse and the stick, a part of
     // what is shown a tick.
     const std::int64_t step = std::int64_t{space.width} * 256 * 100 / p.zoom / 90;
-    const int across = std::clamp(axis("flight.sway_right", "flight.sway_left") +
-                                      axis("flight.right", "flight.left"),
-                                  -1, 1);
+    const int across = std::clamp(
+        axis("flight.sway_right", "flight.sway_left") + axis("flight.right", "flight.left"), -1, 1);
     const int up = std::clamp(axis("flight.heave_up", "flight.heave_down") +
                                   axis("flight.pitch_up", "flight.pitch_down"),
                               -1, 1);
@@ -910,11 +910,10 @@ ui::screen_action screen::photo_update(ui::screen_context& ctx) {
 
     if (in.pressed("camera.save")) {
         const int per_unit = screens::save_pixels_per_unit(shown_per_unit(), space);
-        const auto picture = screens::resampled(
-            room_picture(ctx, per_unit), *photo_part(), per_unit, space.width * per_unit,
-            space.height * per_unit);
-        screens::keep_photo(*assets_.camera_choice, picture, photo_banner_,
-                            assets_.views->banner);
+        const auto picture =
+            screens::resampled(room_picture(ctx, per_unit), *photo_part(), per_unit,
+                               space.width * per_unit, space.height * per_unit);
+        screens::keep_photo(*assets_.camera_choice, picture, photo_banner_, assets_.views->banner);
     }
     return ui::screen_action::none();
 }
@@ -964,7 +963,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         photo_->x = std::int64_t{space.width} * 128;
         photo_->y = std::int64_t{space.height} * 128;
         screens::show_name(photo_banner_, assets_.views->banner, assets_.camera_choice.get(),
-                           screens::photo_mode_name);
+                           core::tr(screens::photo_mode_name));
         return ui::screen_action::none();
     }
     auto& d = *assets_.room;
@@ -1017,7 +1016,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             const bool changed = looks_kept_->has_value();
             if (changed)
                 if (auto worn = d.wear(std::move(**looks_kept_)); !worn) {
-                    failure_ = "r.pilot_looks: " + worn.error().message;
+                    failure_ = core::tr("room_screen.r_pilot_looks", {worn.error().message});
                     return finish(ctx);
                 }
             looks_kept_.reset();
@@ -1092,10 +1091,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             end_talk();
         // (A room is not entered from a talk in a room: the talk goes on without it.)
         if (dynamic_cast<screen*>(next.page.get()))
-            std::fprintf(stderr,
-                         "a talk in the room '%s' names a room: a room is not entered from a "
-                         "talk in a room\n",
-                         assets_.script->name().c_str());
+            std::fputs(
+                core::tr("room_screen.talk_room_names_room_room", {assets_.script->name()}).c_str(),
+                stderr);
         else if (next.page)
             page = std::move(next.page);
     }

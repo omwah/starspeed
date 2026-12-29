@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/words.h"
 #include "games/common/ui/prompt_layout.h"
 #include "games/common/ui/screen.h"
 
@@ -9,9 +10,9 @@
 
 namespace starspeed::games::ui {
 
-/// Asks whether the game is to end, over whatever is on display (which stands still meanwhile). Y, or a gamepad's
-/// south button, ends it; any other key or button goes back. Either way it acts as the key is let up, so the screen
-/// below does not see it held.
+/// Asks whether the game is to end, over whatever is on display (which stands still meanwhile). Y,
+/// or a gamepad's south button, ends it; any other key or button goes back. Either way it acts as
+/// the key is let up, so the screen below does not see it held.
 class confirm_prompt : public screen {
 public:
     std::string_view name() const override { return "confirm"; }
@@ -43,7 +44,8 @@ public:
     std::string_view name() const override { return "quit_prompt"; }
     explicit quit_prompt(bool captures = false, prompt_layout place = {})
         : confirm_prompt(
-              "QUIT THE GAME?  Y/N", {}, [] { return screen_action::quit(); }, captures, place) {}
+              core::tr("quit_prompt.quit"), {}, [] { return screen_action::quit(); }, captures,
+              place) {}
 };
 
 /// Whether `code` is a notch of the mouse's wheel, which answers no question and binds to nothing.

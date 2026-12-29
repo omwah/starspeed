@@ -2,6 +2,7 @@
 // they hold, and with --fix moves each to the one place it belongs (with Git where the pack is in
 // a Git work tree), changing the paths of the pack's ledgers to match. The judgement of one file
 // is games/wide/pack/json_kinds.h's.
+#include "core/words.h"
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
@@ -109,8 +110,9 @@ int run_quietly(const std::vector<std::string>& args) {
     for (const auto& a : args)
         line += (line.empty() ? L"" : L" ") + quoted(path_of(a).wstring());
     SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                             &inherit, OPEN_EXISTING, 0, nullptr);
+    HANDLE nul =
+        CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    &inherit, OPEN_EXISTING, 0, nullptr);
     STARTUPINFOW start{};
     start.cb = sizeof(start);
     start.dwFlags = STARTF_USESTDHANDLES;
@@ -137,7 +139,8 @@ int run_quietly(const std::vector<std::string>& args) {
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     for (const int fd : {0, 1, 2})
-        posix_spawn_file_actions_addopen(&actions, fd, "/dev/null", fd == 0 ? O_RDONLY : O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&actions, fd, "/dev/null", fd == 0 ? O_RDONLY : O_WRONLY,
+                                         0);
     pid_t pid = 0;
     const int started = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
     posix_spawn_file_actions_destroy(&actions);
@@ -162,7 +165,7 @@ bool rename_keeping(const fs::path& from, const fs::path& to, const std::string&
     const DWORD fault = GetLastError();
     why = fault == ERROR_ALREADY_EXISTS || fault == ERROR_FILE_EXISTS
               ? shown + " exists"
-              : "cannot move it (Windows error " + std::to_string(fault) + ")";
+              : core::tr("folders.cannot_move_windows_error", {std::to_string(fault)});
     return false;
 #else
     // (A second name made, then the first taken away: link() refuses a name that is there.)
@@ -171,7 +174,7 @@ bool rename_keeping(const fs::path& from, const fs::path& to, const std::string&
             return true;
         const int fault = errno;
         ::unlink(to.c_str());
-        why = "cannot move it: " + std::generic_category().message(fault);
+        why = core::tr("folders.cannot_move", {std::generic_category().message(fault)});
         return false;
     }
     if (errno == EEXIST) {
@@ -187,7 +190,7 @@ bool rename_keeping(const fs::path& from, const fs::path& to, const std::string&
     }
     fs::rename(from, to, error);
     if (error) {
-        why = "cannot move it: " + error.message();
+        why = core::tr("folders.cannot_move", {error.message()});
         return false;
     }
     return true;
@@ -227,7 +230,8 @@ bool hidden(const fs::path& p) {
 std::vector<std::string> json_files(const tree& t) {
     std::vector<std::string> out;
     std::error_code error;
-    for (auto it = fs::recursive_directory_iterator(t.dir, fs::directory_options::skip_permission_denied, error);
+    for (auto it = fs::recursive_directory_iterator(
+             t.dir, fs::directory_options::skip_permission_denied, error);
          !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
         const auto& p = it->path();
         // (A file that cannot be asked about is passed over; the walk goes on.)
@@ -250,7 +254,8 @@ std::vector<std::string> json_files(const tree& t) {
 std::vector<std::pair<std::string, std::string>> text_files(const fs::path& dir) {
     std::vector<std::pair<std::string, std::string>> out;
     std::error_code error;
-    for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, error);
+    for (auto it = fs::recursive_directory_iterator(
+             dir, fs::directory_options::skip_permission_denied, error);
          !error && it != fs::recursive_directory_iterator(); it.increment(error)) {
         std::error_code ignored;
         if (hidden(it->path())) {
@@ -411,8 +416,9 @@ private:
                 const auto& t = *f.in;
                 std::error_code error;
                 if (!f.verdict.target) {
-                    f.refused = at_words(f) + ": its name cannot be one in " +
-                                gp::home_words(f.verdict.kinds.front()->homes.front());
+                    f.refused = core::tr(
+                        "folders.name_cannot_one",
+                        {at_words(f), gp::home_words(f.verdict.kinds.front()->homes.front())});
                     continue;
                 }
                 const auto target = t.dir / path_of(*f.verdict.target);
@@ -425,14 +431,14 @@ private:
                 if (fs::exists(target, error))
                     f.refused = t.prefix + *f.verdict.target + " exists";
                 else if (claim != claimed_.end())
-                    f.refused = t.prefix + *f.verdict.target + " is where " + claim->second.second +
-                                " goes";
+                    f.refused = core::tr("folders.where_goes",
+                                         {t.prefix, *f.verdict.target, claim->second.second});
                 else if (!f.picture.empty() && fs::exists(picture_target, error))
                     f.refused = t.prefix + picture_to + " exists";
                 else if (picture_claim != claimed_.end() &&
                          picture_claim->second.first != key_of(picture_source))
-                    f.refused = t.prefix + picture_to + " is where " +
-                                picture_claim->second.second + " goes";
+                    f.refused = core::tr("folders.where_goes",
+                                         {t.prefix, picture_to, picture_claim->second.second});
                 if (!f.refused.empty())
                     continue;
                 claimed_[key_of(target)] = {key_of(t.dir / path_of(f.path)), at_words(f)};
@@ -456,9 +462,11 @@ private:
                     const std::string theirs = other ? going_to(*other) : std::string();
                     if (theirs == to)
                         continue;
-                    f.refused = "its picture " + f.picture + " is also named by " + f.in->prefix +
-                                path + ", which " +
-                                (theirs.empty() ? "stays" : "goes to " + f.in->prefix + theirs);
+                    f.refused = core::tr(
+                        "folders.picture_also_named_which",
+                        {f.picture, f.in->prefix, path,
+                         (theirs.empty() ? core::tr("folders.stays")
+                                         : core::tr("folders.goes", {f.in->prefix, theirs}))});
                     changed = true;
                     break;
                 }
@@ -494,8 +502,8 @@ private:
         const auto key = t.dir.generic_string();
         if (const auto it = git_.find(key); it != git_.end())
             return it->second;
-        const bool yes = run_quietly({"git", "-C", utf8(t.dir), "rev-parse",
-                                      "--is-inside-work-tree"}) == 0;
+        const bool yes =
+            run_quietly({"git", "-C", utf8(t.dir), "rev-parse", "--is-inside-work-tree"}) == 0;
         git_[key] = yes;
         return yes;
     }
@@ -507,7 +515,7 @@ private:
         std::error_code error;
         fs::create_directories(target.parent_path(), error);
         if (error) {
-            why = "cannot make " + t.prefix + folder_of(to) + ": " + error.message();
+            why = core::tr("folders.cannot_make", {t.prefix, folder_of(to), error.message()});
             return false;
         }
         // (Nothing is ever moved over a file that is there, whatever came between the judgement
@@ -519,8 +527,7 @@ private:
         // (Git keeps the move as a rename, and a picture kept as a pointer stays one; `git mv`
         // without -f refuses a target that is there. A file Git does not hold is moved as any
         // other, by a rename that does not replace.)
-        if (in_git(t) &&
-            run_quietly({"git", "-C", utf8(t.dir), "mv", "--", from, to}) == 0)
+        if (in_git(t) && run_quietly({"git", "-C", utf8(t.dir), "mv", "--", from, to}) == 0)
             return true;
         return rename_keeping(source, target, t.prefix + to, why);
     }
@@ -547,10 +554,17 @@ private:
             const bool is_error = f.verdict.error;
             out_ << (is_error ? "error: " : "warning: ") << words << "\n";
             switch (f.verdict.found) {
-            case rule::unclear: ++unclear; break;
-            case rule::unknown: ++unknown; break;
-            case rule::unlike_place: ++unlike; break;
-            default: break;
+            case rule::unclear:
+                ++unclear;
+                break;
+            case rule::unknown:
+                ++unknown;
+                break;
+            case rule::unlike_place:
+                ++unlike;
+                break;
+            default:
+                break;
             }
             if (f.verdict.found != rule::misplaced) {
                 if (is_error || f.verdict.found == rule::unclear)
@@ -596,18 +610,17 @@ private:
             } else {
                 ++not_moved;
                 ++remaining_;
-                out_ << "not moved: " << f.refused << "\n";
+                out_ << core::tr("folders.not_moved", {f.refused});
             }
         }
         if (options_.fix && !moves_.empty())
             change_ledgers();
         out_ << "folders: ";
         if (options_.fix)
-            out_ << moved << " moved, " << not_moved << " not moved, ";
+            out_ << core::tr("folders.moved_not_moved", {moved, not_moved});
         else
-            out_ << to_move << " to move, ";
-        out_ << unclear << " unclear, " << unknown << " unknown, " << unlike
-             << " unlike their place\n";
+            out_ << core::tr("folders.move", {to_move});
+        out_ << core::tr("folders.unclear_unknown_unlike_their_place", {unclear, unknown, unlike});
     }
 
     /// The other text files of the tree that name a file to move (or its picture) by its path:
@@ -635,11 +648,12 @@ private:
                 std::size_t line = 1, at = 0;
                 for (std::size_t hit = text.find(old); hit != std::string::npos;
                      hit = text.find(old, hit + old.size())) {
-                    line += static_cast<std::size_t>(std::count(text.begin() + static_cast<std::ptrdiff_t>(at),
-                                                                text.begin() + static_cast<std::ptrdiff_t>(hit), '\n'));
+                    line += static_cast<std::size_t>(
+                        std::count(text.begin() + static_cast<std::ptrdiff_t>(at),
+                                   text.begin() + static_cast<std::ptrdiff_t>(hit), '\n'));
                     at = hit;
-                    out_ << "note: also mentions " << t.prefix << old << ": " << t.prefix << path
-                         << ":" << line << "\n";
+                    out_ << core::tr("folders.note_also_mentions",
+                                     {t.prefix, old, t.prefix, path, line});
                 }
             }
         }
@@ -695,7 +709,7 @@ private:
             if (count == 0)
                 continue;
             if (!write_text(file, texts[file])) {
-                out_ << "error: " << file.generic_string() << ": cannot be written\n";
+                out_ << core::tr("folders.error_cannot_written", {file.generic_string()});
                 ++remaining_;
                 continue;
             }
@@ -765,13 +779,12 @@ int find_folders(const fs::path& dir, const folders_options& options, std::ostre
                  std::ostream& err) {
     std::error_code error;
     if (!fs::is_directory(dir, error)) {
-        err << "starspeed-pack folders: " << dir.generic_string() << " is not a folder\n";
+        err << core::tr("folders.starspeed_pack_folders_not_folder", {dir.generic_string()});
         return 2;
     }
     for (const auto& l : options.ledgers)
         if (!fs::is_regular_file(l, error)) {
-            err << "starspeed-pack folders: --ledger " << l.generic_string()
-                << ": there is no such file\n";
+            err << core::tr("folders.starspeed_pack_folders_ledger_there", {l.generic_string()});
             return 2;
         }
     folder_run run(dir, options, out);

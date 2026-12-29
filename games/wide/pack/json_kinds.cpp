@@ -1,5 +1,7 @@
 #include "games/wide/pack/json_kinds.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <nlohmann/json.hpp>
@@ -16,7 +18,7 @@ using json = nlohmann::json;
 /// colon (`steps:array`, `kind:=terrain`).
 struct written_kind {
     const char* name;
-    const char* what;
+    const char* what; ///< the key of its words
     const char* schema;
     const char* homes;
     bool list;
@@ -35,41 +37,43 @@ struct written_kind {
 // sound_data.cpp. The 3D scene's set file is the scripted scenes' plan's:
 // the static keys of a scene, its timeline being the script's.)
 const written_kind written[] = {
-    {"game data", "the game's data (game.json)", "game_data.schema.json", "game.json", false, "",
+    {"game data", "json_kinds.what_game_data", "game_data.schema.json", "game.json", false, "",
      "rules talk fights front program", "rules talk fights front program"},
-    {"species", "the species", "species.schema.json", "species.json", false, "species", "",
-     "species:objects"},
-    {"prices", "the species' prices", "prices.schema.json", "prices.json", false, "species", "",
+    {"species", "json_kinds.what_species", "species.schema.json", "species.json", false, "species",
+     "", "species:objects"},
+    {"prices", "json_kinds.what_prices", "prices.schema.json", "prices.json", false, "species", "",
      "species:object systems:object"},
-    {"clusters' data", "the clusters' data", "clusters.schema.json", "clusters.json", false,
-     "clusters", "", "clusters:objects"},
-    {"encounters", "the encounters", "encounters.schema.json", "encounters.json", false, "clusters",
-     "", "clusters:object"},
-    {"talk prices", "the talks' prices", "talk_prices.schema.json", "talk_prices.json", false,
-     "tables", "", "tables:object"},
-    {"sounds", "the sounds (cues.json)", "", "cues.json", false, "cues", "",
+    {"clusters' data", "json_kinds.what_clusters_data", "clusters.schema.json", "clusters.json",
+     false, "clusters", "", "clusters:objects"},
+    {"encounters", "json_kinds.what_encounters", "encounters.schema.json", "encounters.json", false,
+     "clusters", "", "clusters:object"},
+    {"talk prices", "json_kinds.what_talk_prices", "talk_prices.schema.json", "talk_prices.json",
+     false, "tables", "", "tables:object"},
+    {"sounds", "json_kinds.what_sounds", "", "cues.json", false, "cues", "",
      "cues:object numbers soundfont places:object"},
     // (The two sound drivers' files are told apart only by their names.)
-    {"sound driver data", "the sound driver's data (sound.json)", "", "sound.json", false, "",
+    {"sound driver data", "json_kinds.what_sound_driver_data", "", "sound.json", false, "",
      "layout effects callbacks", "layout:object effects callbacks"},
-    {"mt32 driver data", "the MT-32 driver's data (mt32.json)", "", "mt32.json", false, "",
+    {"mt32 driver data", "json_kinds.what_mt32_driver_data", "", "mt32.json", false, "",
      "layout effects callbacks", "layout:object effects callbacks"},
-    {"menus", "the menus", "menus.schema.json", "menus.json", false, "pages", "", "first pages"},
-    {"cluster", "a cluster's systems", "cluster.schema.json", "clusters/#.json", false, "systems",
-     "", "systems"},
-    {"rule numbers", "the rules' numbers", "rule_numbers.schema.json", "rules/numbers.json", false,
-     "", "", "tank craft_store component_places resource_places starting_pods"},
-    {"items", "the items", "items.schema.json", "rules/items.json", false, "items", "",
+    {"menus", "json_kinds.what_menus", "menus.schema.json", "menus.json", false, "pages", "",
+     "first pages"},
+    {"cluster", "json_kinds.what_cluster", "cluster.schema.json", "clusters/#.json", false,
+     "systems", "", "systems"},
+    {"rule numbers", "json_kinds.what_rule_numbers", "rule_numbers.schema.json",
+     "rules/numbers.json", false, "", "",
+     "tank craft_store component_places resource_places starting_pods"},
+    {"items", "json_kinds.what_items", "items.schema.json", "rules/items.json", false, "items", "",
      "items:objects"},
-    {"trade refusals", "the trading table's refusals", "trade_refusals.schema.json",
+    {"trade refusals", "json_kinds.what_trade_refusals", "trade_refusals.schema.json",
      "rules/trade_refusals.json", false, "refusals", "", "refusals:objects"},
-    {"systems", "the systems' rules", "systems.schema.json", "rules/systems.json", false,
+    {"systems", "json_kinds.what_systems", "systems.schema.json", "rules/systems.json", false,
      "places kinds", "", "places:integer kinds fields:object"},
-    {"species fields", "the species' fields", "species_fields.schema.json",
+    {"species fields", "json_kinds.what_species_fields", "species_fields.schema.json",
      "rules/species_fields.json", false, "aliens fields", "",
      "aliens fields:object saved_variables"},
-    {"fight numbers", "the fights' numbers", "fight_numbers.schema.json", "rules/fight.json", false,
-     "", "",
+    {"fight numbers", "json_kinds.what_fight_numbers", "fight_numbers.schema.json",
+     "rules/fight.json", false, "", "",
      "player_radius player_hull player_turn_rate player_top_speed cockpit_turn_rate sight_range "
      "launched_limit unguided_limit homing_drop launch_drop launch_drop_per_tick missile_radius "
      "armed_missile_hull missile_turn_rate pod_speed pod_radius pod_ticks probe_drop probe_ahead "
@@ -86,10 +90,10 @@ const written_kind written[] = {
      "meeting_still_speed meeting_approach_gain meeting_approach_frames meeting_max_frames "
      "meeting_warn_frames meeting_engage_frames fighter_launch_in_hail turret_guided_launch "
      "turret_sight_range blaster_life_extra blaster_sight_range"},
-    {"fight shape", "the fights' shape", "fight_shape.schema.json", "rules/fight_shape.json", false,
-     "", "", "objects launch_types probe_item"},
-    {"fight world", "the fights' world", "fight_world.schema.json", "rules/fight_world.json", false,
-     "world", "",
+    {"fight shape", "json_kinds.what_fight_shape", "fight_shape.schema.json",
+     "rules/fight_shape.json", false, "", "", "objects launch_types probe_item"},
+    {"fight world", "json_kinds.what_fight_world", "fight_world.schema.json",
+     "rules/fight_world.json", false, "world", "",
      "world substeps_most pair_steps_most restitution friction scrape_speed spin_scale spin_cap "
      "spin_decay_frames thrust_cancel drift_decay unpowered_drift_decay damage_ref_speed "
      "damage_ref damage_cap damage_floor_speed damage_ref_mass bump_rest_frames:integer "
@@ -112,34 +116,34 @@ const written_kind written[] = {
      "wingman_tug_home wingman_tug_near wingman_tug_weave_frames wingman_tug_loop recall_standoff "
      "hit_effects hit_shake hit_nudge craft_thruster_sway craft_thruster_heave "
      "craft_thruster_surge craft_thruster_roll craft_thruster_top"},
-    {"fight effects", "the fights' effects", "fight_effects.schema.json",
+    {"fight effects", "json_kinds.what_fight_effects", "fight_effects.schema.json",
      "rules/fight_effects.json", false, "", "", "sheet dealt taken viewport destroyed"},
-    {"fleet ships", "the ships of the peoples it fights", "fleet_ships.schema.json",
+    {"fleet ships", "json_kinds.what_fleet_ships", "fleet_ships.schema.json",
      "rules/fleet_ships.json", false, "peoples", "", "peoples:object behaviours:object"},
-    {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
+    {"saving", "json_kinds.what_saving", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
-    {"new game", "where a new game starts", "new_game.schema.json", "rules/new_game.json", false,
+    {"new game", "json_kinds.what_new_game", "new_game.schema.json", "rules/new_game.json", false,
      "starts", "", "starts system:string"},
-    {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
-     "", "ports:object bump_speed:integer bump_percent:integer"},
-    {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
+    {"docking ports", "json_kinds.what_docking_ports", "ports.schema.json", "rules/ports.json",
+     false, "ports", "", "ports:object bump_speed:integer bump_percent:integer"},
+    {"ship", "json_kinds.what_ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
      "bays new_ship above_count practice roles refit_saved_ships numbers hit_table hull:object"},
-    {"chart layout", "the chart's layout", "chart_layout.schema.json", "layouts/chart.json", false,
-     "", "",
+    {"chart layout", "json_kinds.what_chart_layout", "chart_layout.schema.json",
+     "layouts/chart.json", false, "", "",
      "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
-    {"place encounter", "an encounter at a place", "encounter.schema.json", "encounters/*.json",
-     false, "at", "",
+    {"place encounter", "json_kinds.what_place_encounter", "encounter.schema.json",
+     "encounters/*.json", false, "at", "",
      "at when:array chance:integer repeat priority:integer speaks:string player:object "
      "begins notice:string ships:objects bodies:object keeps:object "
      "improves:string base_print:string",
      false, true},
-    {"system bodies", "a system's bodies", "system_bodies.schema.json", "bodies/*.json", false,
-     "system bodies", "", "system:string bodies:object", false, true},
-    {"cinematic layout", "the views from outside", "cinematic.schema.json",
+    {"system bodies", "json_kinds.what_system_bodies", "system_bodies.schema.json", "bodies/*.json",
+     false, "system bodies", "", "system:string bodies:object", false, true},
+    {"cinematic layout", "json_kinds.what_cinematic_layout", "cinematic.schema.json",
      "layouts/cinematic.json", false, "", "",
      "muzzle glow:objects burn_glow:object free hud:object banner views"},
-    {"cockpit layout", "a cockpit's layout", "cockpit_layout.schema.json",
+    {"cockpit layout", "json_kinds.what_cockpit_layout", "cockpit_layout.schema.json",
      "layouts/cockpit.json layouts/cockpits/*.json", false, "", "",
      "space:array shape window:object star_field stars:integer streak eye:object windows "
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
@@ -148,15 +152,15 @@ const written_kind written[] = {
      "dials glow_first "
      "sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
-    {"ending layout", "the ending's layout", "ending_layout.schema.json", "layouts/ending.json",
-     false,
+    {"ending layout", "json_kinds.what_ending_layout", "ending_layout.schema.json",
+     "layouts/ending.json", false,
      "space text_colour text_shade fonts text_font title_font stars scene page narration "
      "closing_title closing_line planet glow fades outcomes",
      "",
      "space:array shape text_colour:integer text_shade fonts:string text_font title_font "
      "stars:object scene:array page:object narration closing_title closing_line page_heading "
      "page_panel planet glow:array fades outcomes"},
-    {"engine room layout", "the engine room's layout", "engine_room_layout.schema.json",
+    {"engine room layout", "json_kinds.what_engine_room_layout", "engine_room_layout.schema.json",
      "layouts/engine_room.json", false,
      "pictures font cuts_a cuts_b lists board flash_pictures lights columns picks zone_name "
      "listing",
@@ -165,13 +169,14 @@ const written_kind written[] = {
      "offset_a offset_b lists board flash_pictures lights:object columns picks pick_order zones "
      "zone_name listing tip keepsakes spare_count rack refit:object hull:object fans "
      "unpictured:object leave_actions key_step pointer_start"},
-    {"system view layout", "a system view layout", "system_view_layout.schema.json",
+    {"system view layout", "json_kinds.what_system_view_layout", "system_view_layout.schema.json",
      "layouts/system_view.json", false, "", "",
      "space shape title frame owner status:object position fuel:object deposits_heading deposits "
      "nothing message:object menu:object pointer picture:object description menu_without "
      "show_closed_lines hide_unvisited hide_unscanned scan_probes leave_by_flow font:object "
      "colours:object"},
-    {"talk layout", "the talk page's layout", "talk_layout.schema.json", "layouts/talk.json", false,
+    {"talk layout", "json_kinds.what_talk_layout", "talk_layout.schema.json", "layouts/talk.json",
+     false,
      "scene places probe arrangements moves sprites bar button_area scroll_up_at scroll_down_at "
      "window text_x text_depth centred_width text_colour left_label right_label_x right_label_dy "
      "shadow label_colour label_shadow lit_inset choice_colour choice_flash arrow_colour "
@@ -184,51 +189,53 @@ const written_kind written[] = {
      "right_label_x right_label_dy shadow label_colour label_shadow lit_inset choice_colour "
      "choice_flash arrow_colour arrow_flash more_above more_below captions:object "
      "live_call:object"},
-    {"trade layout", "the trading page's layout", "trade_layout.schema.json", "layouts/trade.json",
-     false, "space pictures fonts colours pieces items page value_bar words", "",
+    {"trade layout", "json_kinds.what_trade_layout", "trade_layout.schema.json",
+     "layouts/trade.json", false, "space pictures fonts colours pieces items page value_bar words",
+     "",
      "one_page table_tile heading_align values_view tables:array unwanted take_back extra_buttons "
      "scroll_arrows space:array shape pictures:object fonts:object colours:object pieces "
      "items:object page:object value_bar resources values words"},
-    {"trade buttons", "the trading page's buttons", "", "layouts/trade_buttons.json", false,
+    {"trade buttons", "json_kinds.what_trade_buttons", "", "layouts/trade_buttons.json", false,
      "extra_buttons", "", "extra_buttons"},
-    {"boxes", "the words and choice boxes", "boxes.schema.json", "layouts/boxes.json", false, "",
-     "", "", true},
-    {"pilot", "what a new game asks of its pilot", "pilot.schema.json", "pilot.json", false,
+    {"boxes", "json_kinds.what_boxes", "boxes.schema.json", "layouts/boxes.json", false, "", "", "",
+     true},
+    {"pilot", "json_kinds.what_pilot", "pilot.schema.json", "pilot.json", false,
      "words names suits", "",
      "background words:object name_length:integer names:array suits:objects"},
-    {"window pages layout", "a window pages layout", "window_pages.schema.json",
+    {"window pages layout", "json_kinds.what_window_pages_layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
      "space shape window:array backdrop clear:integer menu:object menu_controls:object "
      "file_dialog:object status_page mod_page quit_prompt full_colour:string"},
-    {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
-     "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
-    {"form look", "how a script's form looks", "form_look.schema.json", "layouts/controls/*.json",
+    {"controls page", "json_kinds.what_controls_page", "", "layouts/controls_test.json", false, "",
+     "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
+    {"form look", "json_kinds.what_form_look", "form_look.schema.json", "layouts/controls/*.json",
      false, "", "",
      "space:array shape area:array palette:string skin scheme:string theme:object toggles:string"},
-    {"control skin", "a look of the controls", "control_skin.schema.json",
+    {"control skin", "json_kinds.what_control_skin", "control_skin.schema.json",
      "layouts/control_skins/*.json", false, "", "",
      "name:string row:integer pad:integer gap:integer clear backdrop:string tint:object "
      "theme:object scheme:string toggles:string looks:object"},
-    {"cockpit content", "the cockpit's pictures and tables", "cockpit_content.schema.json",
+    {"cockpit content", "json_kinds.what_cockpit_content", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
      "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "
      "system_names glow_shades scenery"},
-    {"lighting", "the lighting", "lighting.schema.json", "content/lighting.json", false, "", "",
+    {"lighting", "json_kinds.what_lighting", "lighting.schema.json", "content/lighting.json", false,
+     "", "",
      "sun:integer shade:integer lamps:integer shine:integer particles:integer "
      "shadow_edge:integer flight_shade:integer own_light:array sun_from:array"},
-    {"model looks", "what a pack adds to its models", "model_looks.schema.json",
+    {"model looks", "json_kinds.what_model_looks", "model_looks.schema.json",
      "content/model_looks.json", false, "", "",
      "lamps:object parts:object emitters:object marks:object areas:object same_as:object"},
-    {"textures", "the textures models may wear", "textures.schema.json", "textures/textures.json",
+    {"textures", "json_kinds.what_textures", "textures.schema.json", "textures/textures.json",
      false, "textures", "", "textures:object"},
-    {"particles", "the kinds of particles", "particles.schema.json", "content/particles.json",
+    {"particles", "json_kinds.what_particles", "particles.schema.json", "content/particles.json",
      false, "", "", "", true},
-    {"star map", "how the star map looks", "star_map.schema.json", "content/star_map.json", false,
+    {"star map", "json_kinds.what_star_map", "star_map.schema.json", "content/star_map.json", false,
      "", "",
      "dots:object lines:object course:object grid:object dust:object names:object "
      "turn:object systems:object"},
-    {"fight words", "the fights' words", "fight_words.schema.json", "content/fight_words.json",
-     false, "", "",
+    {"fight words", "json_kinds.what_fight_words", "fight_words.schema.json",
+     "content/fight_words.json", false, "", "",
      "from_the_hail from_the_warning demand surrender fleet_gone fleet_destroyed pod_needs_home "
      "detail_level frame_rate probe_launched probe_no_reply hail_no_reply fleet_near probe_none "
      "hold_on hold_off assist_on assist_off leash recall_on recall_off recall_failed gunner "
@@ -239,79 +246,80 @@ const written_kind written[] = {
      "view_starboard "
      "view_aft "
      "view_port view_turret hails former_name new_name salvage"},
-    {"screen words", "the screens' words", "screen_words.schema.json", "content/screen_words.json",
-     false, "", "",
+    {"screen words", "json_kinds.what_screen_words", "screen_words.schema.json",
+     "content/screen_words.json", false, "", "",
      "menus file_dialog:array status:object chart journey refit:object species_names ending "
      "rules system_page trade_page"},
-    {"world names", "the worlds' names", "world_names.schema.json", "content/world_names.json",
-     false, "", "",
+    {"world names", "json_kinds.what_world_names", "world_names.schema.json",
+     "content/world_names.json", false, "", "",
      "emptied founded gift_base settled_colony reclaimed_colony given_in_talks second_cluster "
      "third_cluster fourth_cluster delivery symbols talk_words cicis_words dignee_titles "
      "dignee_world"},
-    {"hit boxes", "the hit boxes", "hit_boxes.schema.json", "content/hit_boxes.json", false, "", "",
-     "player species:arrays"},
-    {"viewer", "the ship viewer's list", "viewer.schema.json", "content/viewer.json", false, "", "",
+    {"hit boxes", "json_kinds.what_hit_boxes", "hit_boxes.schema.json", "content/hit_boxes.json",
+     false, "", "", "player species:arrays"},
+    {"viewer", "json_kinds.what_viewer", "viewer.schema.json", "content/viewer.json", false, "", "",
      "pitch space:array loop:boolean hand shape ships"},
-    {"stand-ins", "the stand-ins of pictures, terrains and models", "stand_ins.schema.json",
-     "content/stand_ins.json", false, "", "", "pictures:object terrains:object models:object"},
-    {"starting goods", "the starting goods", "starting_goods.schema.json",
+    {"stand-ins", "json_kinds.what_stand_ins", "stand_ins.schema.json", "content/stand_ins.json",
+     false, "", "", "pictures:object terrains:object models:object"},
+    {"starting goods", "json_kinds.what_starting_goods", "starting_goods.schema.json",
      "content/starting_goods.json", false, "", "", "", true},
-    {"ship stats", "the species' ships' numbers", "", "content/ship_stats.json", false, "", "", "",
+    {"ship stats", "json_kinds.what_ship_stats", "", "content/ship_stats.json", false, "", "", "",
      true},
-    {"conversations", "the list of the conversations", "conversations.schema.json", "dialog/*.json",
+    {"conversations", "json_kinds.what_conversations", "conversations.schema.json", "dialog/*.json",
      true, "species graph bin", "",
      "cluster species graph bin pan terrain terrain_number ship_terrain font"},
-    {"conversation", "a conversation", "dialog.schema.json", "dialog/*.json", false,
+    {"conversation", "json_kinds.what_conversation", "dialog.schema.json", "dialog/*.json", false,
      "bin start states", "",
      "bin on_start start init on_end world_inputs derived insert_species states", false, true},
-    {"conversation graph", "a conversation graph", "", "dialog/*.json", false, "start nodes", "",
-     "start:string nodes:object"},
-    {"words", "a speaker's words", "dialogue.schema.json", "words/*.json", false, "labels nodes",
-     "", "speaker:string species:integer face labels nodes"},
-    {"2d scene (flip-book)", "a 2D scene (flip-book)", "flipbook_scene.schema.json",
+    {"conversation graph", "json_kinds.what_conversation_graph", "", "dialog/*.json", false,
+     "start nodes", "", "start:string nodes:object"},
+    {"words", "json_kinds.what_words", "dialogue.schema.json", "words/*.json", false,
+     "labels nodes", "", "speaker:string species:integer face labels nodes"},
+    {"2d scene (flip-book)", "json_kinds.what_2d_scene_flip_book", "flipbook_scene.schema.json",
      "scenes/2d/*.json", false, "picture at frames loop ticks_a_frame", "",
      "kind:=speaker speaker:string species:integer terrain space:array frame_size picture:string "
      "at frames loop:array ticks_a_frame"},
-    {"2d scene (terrain)", "a 2D scene (terrain)", "", "scenes/2d/*.json", false, "kind picture",
-     "", "kind:=terrain picture:string system:string space:array size at turns"},
-    {"2d scene (sprite speaker)", "a 2D scene (a speaker that is a sprite)",
+    {"2d scene (terrain)", "json_kinds.what_2d_scene_terrain", "", "scenes/2d/*.json", false,
+     "kind picture", "", "kind:=terrain picture:string system:string space:array size at turns"},
+    {"2d scene (sprite speaker)", "json_kinds.what_2d_scene_sprite_speaker",
      "sprite_speaker.schema.json", "scenes/2d/*.json", false, "kind sprite at", "",
      "kind:=sprite sprite:string at:array idle:string talk:string talk_ticks:object "
      "speaker:string species:integer terrain:string space:array"},
-    {"sprite", "a sprite", "sprite.schema.json", "sprites/*.json", false,
+    {"sprite", "json_kinds.what_sprite", "sprite.schema.json", "sprites/*.json", false,
      "format sheet frames tags", "",
      "format:integer sheet:string frames:objects tags:object events:object points:object "
      "layers:object hit:string dye_mask:string"},
-    {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
-     "bodies cameras cockpits",
+    {"3d scene", "json_kinds.what_3d_scene", "scene3d.schema.json", "scenes/3d/*.json", false,
+     "format", "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "
      "bodies:objects cameras:object cockpits:object boxes:object paths:object "
      "light:object"},
-    {"room", "a room", "room.schema.json", "rooms/*.json", false, "format",
+    {"room", "json_kinds.what_room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
      "format:integer made_by:string made_print:string improved_from:string base_print:string "
      "space:array shape backdrop:string colour:integer outline seed "
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
      "windows:objects emitters:objects"},
-    {"sequence", "a sequence", "sequence.schema.json", "sequences/*.json", false, "steps", "",
-     "space:array shape steps:array"},
-    {"meshes", "a list of meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",
+    {"sequence", "json_kinds.what_sequence", "sequence.schema.json", "sequences/*.json", false,
+     "steps", "", "space:array shape steps:array"},
+    {"meshes", "json_kinds.what_meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",
      "meshes lamp_glow:object"},
-    {"font", "a font", "fonts.schema.json", "fonts/*.json", true,
+    {"font", "json_kinds.what_font", "fonts.schema.json", "fonts/*.json", true,
      "atlas first_char glyphs cell_width cell_height height", "",
      "atlas first_char glyphs cell_width cell_height height descender spacing fixed_width detail "
      "soft fine_of widths"},
-    {"benchmark sequence", "a benchmark's sequence", "benchmark.schema.json", "benchmarks/*.json",
-     false, "format title kind frames", "",
+    {"benchmark sequence", "json_kinds.what_benchmark_sequence", "benchmark.schema.json",
+     "benchmarks/*.json", false, "format title kind frames", "",
      "format:integer title:string kind:string seed skip_ticks frames draw scored order group "
      "cost_of_interpolation:boolean antialias:boolean expect:objects scene3d:string room:string "
      "entry args answers "
      "recording:string fight:object"},
-    {"benchmark set list", "a benchmark set's list of its files", "", "SET.json", false,
+    {"benchmark set list", "json_kinds.what_benchmark_set_list", "", "SET.json", false,
      "format set version frozen files", "",
      "format:integer set:string version:integer frozen:boolean files:object"},
-    {"picture cuts", "a picture's cuts", "", "pictures/**/*.cuts.json", false, "", "", "", true},
+    {"picture cuts", "json_kinds.what_picture_cuts", "", "pictures/**/*.cuts.json", false, "", "",
+     "", true},
 };
 
 /// The words of `text` parted by spaces.
@@ -355,7 +363,7 @@ std::vector<json_kind> make_kinds() {
     for (const auto& w : written) {
         json_kind k;
         k.name = w.name;
-        k.what = w.what;
+        k.what = core::tr(w.what);
         k.schema = w.schema;
         k.homes = words_of(w.homes);
         k.list = w.list;
@@ -680,34 +688,33 @@ std::string verdict_words(std::string_view path, const json_verdict& verdict,
         return {};
     case json_verdict::rule::misplaced: {
         const auto* kind = verdict.kinds.front();
-        std::string line = at + " looks like " + kind->what + ": ";
+        std::string line = core::tr("json_kinds.looks_like", {at, kind->what});
         if (!verdict.target)
-            return line + "move it to " + home_words(kind->homes.front()) +
-                   " by hand (its name cannot be one there)";
-        line += "move to " + *verdict.target;
+            return core::tr("json_kinds.move_hand_name_cannot_one",
+                            {line, home_words(kind->homes.front())});
+        line += core::tr("json_kinds.move", {*verdict.target});
         if (!picture.empty())
             line += " (with " + std::string(picture) + ")";
         return line;
     }
     case json_verdict::rule::unclear:
         if (verdict.kinds.size() == 1)
-            return at + " may be " + verdict.kinds.front()->what +
-                   ", but has only keys other files share: not moved; move it by hand if it is";
-        return at + " fits " + listed(verdict.kinds) + ": not moved; rename it by hand";
+            return core::tr("json_kinds.may_but_has_only_keys", {at, verdict.kinds.front()->what});
+        return core::tr("json_kinds.fits_not_moved_rename_hand", {at, listed(verdict.kinds)});
     case json_verdict::rule::unlike_place:
-        return at + " does not look like " + listed(verdict.place) + "; its reader will say why";
+        return core::tr("json_kinds.does_not_look_like_reader", {at, listed(verdict.place)});
     case json_verdict::rule::unknown:
-        return at + ": no run reads it, and it looks like no file the program knows";
+        return core::tr("json_kinds.no_run_reads_looks_like", {at});
     }
     return {};
 }
 
 std::string old_scene_words(std::string_view path, std::string_view picture) {
     const std::string name(file_name(path));
-    std::string line = std::string(path) + ": picture scenes are in scenes/2d/ now: move it";
+    std::string line = core::tr("json_kinds.picture_scenes_scenes_2d_now", {std::string(path)});
     if (!picture.empty())
         line += " (and " + std::string(picture) + ")";
-    return line + " to scenes/2d/" + name + "; 'starspeed-pack folders --fix <pack>' does it";
+    return core::tr("json_kinds.scenes_2d_starspeed_pack_folders", {line, name});
 }
 
 std::string scene_picture(std::string_view text) {

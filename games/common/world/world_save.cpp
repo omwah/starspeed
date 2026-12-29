@@ -1,5 +1,6 @@
 #include "games/common/world/world_save.h"
 
+#include "core/words.h"
 #include "games/common/json_whole.h"
 
 #include <array>
@@ -26,7 +27,7 @@ template <std::size_t N> json bytes_to_json(const std::array<std::uint8_t, N>& a
 
 template <std::size_t N> std::array<std::uint8_t, N> bytes_from_json(const json& j) {
     if (!j.is_array() || j.size() != N)
-        throw std::runtime_error("expected an array of " + std::to_string(N) + " bytes");
+        throw std::runtime_error(core::tr("world_save.expected_array_bytes", {std::to_string(N)}));
     std::array<std::uint8_t, N> a{};
     for (std::size_t i = 0; i < N; ++i)
         a[i] = j[i].get<std::uint8_t>();
@@ -40,12 +41,13 @@ std::vector<std::uint8_t> deposits_from_json(const json& j, const system_layout*
     const std::size_t most = layout ? layout->places : system_layout::most_places;
     const bool exactly = layout && !layout->declared;
     if (!j.is_array() || j.size() > most || (exactly && j.size() != most))
-        throw std::runtime_error(std::string("expected an array of ") +
-                                 (exactly ? "" : "at most ") + std::to_string(most) + " bytes");
+        throw std::runtime_error(
+            core::tr("world_save.expected_array_bytes_2",
+                     {(exactly ? "" : core::tr("world_save.most")), std::to_string(most)}));
     std::vector<std::uint8_t> out;
     for (const auto& b : j) {
         if (!common::is_whole_in(b, 0, 255))
-            throw std::runtime_error("a deposit is a whole number from 0 to 255");
+            throw std::runtime_error(core::tr("world_save.deposit_whole_number_from_0"));
         out.push_back(static_cast<std::uint8_t>(b.get<int>()));
     }
     return out;
@@ -67,9 +69,9 @@ json deposits_by_name(const system_deposits& v, const system_layout& layout) {
         }
         const auto kind = static_cast<std::size_t>(b & 0xF);
         if (kind >= layout.kinds.size())
-            throw std::runtime_error("a system has a deposit of kind " + std::to_string(kind) +
-                                     ", and the game declares only " +
-                                     std::to_string(layout.kinds.size()) + " kinds of deposit");
+            throw std::runtime_error(
+                core::tr("world_save.system_has_deposit_kind_game",
+                         {std::to_string(kind), std::to_string(layout.kinds.size())}));
         arr.push_back({{"kind", layout.kinds[kind].name}, {"mined", b >= 0x10}});
     }
     return arr;
@@ -79,8 +81,8 @@ json deposits_by_name(const system_deposits& v, const system_layout& layout) {
 /// places, is refused naming it.
 std::vector<std::uint8_t> deposits_from_names(const json& j, const system_layout& layout) {
     if (!j.is_array() || j.size() > layout.places)
-        throw std::runtime_error("expected a list of at most " + std::to_string(layout.places) +
-                                 " deposits");
+        throw std::runtime_error(
+            core::tr("world_save.expected_list_most_deposits", {std::to_string(layout.places)}));
     std::vector<std::uint8_t> out;
     for (const auto& d : j) {
         if (d.is_null()) {
@@ -89,16 +91,16 @@ std::vector<std::uint8_t> deposits_from_names(const json& j, const system_layout
         }
         if (d.is_number_integer()) { // (a byte, as a game of the originals' layout keeps them)
             if (!common::is_whole_in(d, 0, 255))
-                throw std::runtime_error("a deposit is a whole number from 0 to 255");
+                throw std::runtime_error(core::tr("world_save.deposit_whole_number_from_0"));
             out.push_back(static_cast<std::uint8_t>(d.get<int>()));
             continue;
         }
         if (!d.is_object() || !d.contains("kind") || !d.at("kind").is_string())
-            throw std::runtime_error("a deposit is null or an object with a 'kind'");
+            throw std::runtime_error(core::tr("world_save.deposit_null_object_kind"));
         const auto name = d.at("kind").get<std::string>();
         const int kind = layout.kind_named(name);
         if (kind < 0)
-            throw std::runtime_error("the game has no kind of deposit '" + name + "'");
+            throw std::runtime_error(core::tr("world_save.game_has_no_kind_deposit", {name}));
         const bool mined =
             d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
         out.push_back(static_cast<std::uint8_t>(kind | (mined ? 0x10 : 0)));
@@ -143,7 +145,8 @@ save::component_serializers world_serializers(layout_source layout) {
             v.id = j.value("id", std::string());
             v.x = j.at("x").get<std::int16_t>(), v.y = j.at("y").get<std::int16_t>(),
             v.z = j.at("z").get<std::int16_t>();
-            v.species = j.at("species").get<std::uint8_t>(), v.kind = j.at("kind").get<std::uint8_t>();
+            v.species = j.at("species").get<std::uint8_t>(),
+            v.kind = j.at("kind").get<std::uint8_t>();
             if (j.contains("header_reserved"))
                 v.header_reserved = bytes_from_json<4>(j.at("header_reserved"));
             if (j.contains("header_fields"))
@@ -156,7 +159,9 @@ save::component_serializers world_serializers(layout_source layout) {
                  {std::pair{"visited", 1}, std::pair{"scanned", 2}, std::pair{"taken", 3}})
                 if (j.contains(key) && j.at(key).is_boolean())
                     v.trailer[static_cast<std::size_t>(at)] = j.at(key).get<bool>() ? 1 : 0;
-            v.index = j.value("index", std::uint16_t{0xFFFF}); // (older saves keep the order they were written in)
+            v.index =
+                j.value("index",
+                        std::uint16_t{0xFFFF}); // (older saves keep the order they were written in)
             return v;
         });
     s.add<system_deposits>(
@@ -184,20 +189,21 @@ save::component_serializers world_serializers(layout_source layout) {
         },
         [layout](const json& j, const entity_index&) {
             if (!j.is_object() || j.size() > 16)
-                throw std::runtime_error("expected an object of at most 16 fields");
+                throw std::runtime_error(core::tr("world_save.expected_object_most_16_fields"));
             // (A game that declared its fields has those and no others, each within its range.)
             const system_layout* declared = layout && layout().declared ? &layout() : nullptr;
             system_fields out;
             for (const auto& [name, value] : j.items()) {
                 const auto* field = declared ? declared->field(name) : nullptr;
                 if (declared && !field)
-                    throw std::runtime_error("the game has no field '" + name + "'");
+                    throw std::runtime_error(core::tr("world_save.game_has_no_field", {name}));
                 if (!common::is_whole_in(value, field ? field->least : -2147483647 - 1,
                                          field ? field->most : 2147483647))
-                    throw std::runtime_error("the field '" + name + "' is not a whole number" +
-                                             (field ? " from " + std::to_string(field->least) +
-                                                          " to " + std::to_string(field->most)
-                                                    : std::string()));
+                    throw std::runtime_error(core::tr(
+                        "world_save.field_not_whole_number",
+                        {name, (field ? core::tr("world_save.from", {std::to_string(field->least),
+                                                                     std::to_string(field->most)})
+                                      : std::string())}));
                 out.values[name] = value.get<int>();
             }
             return out;
@@ -233,7 +239,7 @@ save::component_serializers world_serializers(layout_source layout) {
         },
         [](const json& j, const entity_index&) {
             if (!j.is_object())
-                throw std::runtime_error("the variables must be an object of names");
+                throw std::runtime_error(core::tr("world_save.variables_must_object_names"));
             variables v;
             for (const auto& [k, val] : j.items()) {
                 if (val.is_string()) {
@@ -243,8 +249,8 @@ save::component_serializers world_serializers(layout_source layout) {
                 } else if (val.is_number_integer()) {
                     v.values[k] = val.get<std::int64_t>();
                 } else {
-                    throw std::runtime_error("'" + k.substr(0, 64) +
-                                             "' must be a whole number or a text");
+                    throw std::runtime_error(
+                        core::tr("world_save.must_whole_number_text", {k.substr(0, 64)}));
                 }
             }
             return v;
@@ -262,12 +268,11 @@ std::string world_texts_fault(const entt::registry& world) {
             if (!held.values.contains(name))
                 ++count, bytes += text_bytes(name, text);
     if (count > text_ceilings::count)
-        return "the variables hold " + std::to_string(count) + " texts, and the game holds " +
-               std::to_string(text_ceilings::count) + " at the most (a technical ceiling)";
+        return core::tr("world_save.variables_hold_texts_game_holds",
+                        {std::to_string(count), std::to_string(text_ceilings::count)});
     if (bytes > text_ceilings::all_bytes)
-        return "the variables' texts come to " + std::to_string(bytes) + " bytes, and to " +
-               std::to_string(text_ceilings::all_bytes >> 20) +
-               " MiB at the most, their names and texts all together (a technical ceiling)";
+        return core::tr("world_save.variables_texts_come_bytes_mib",
+                        {std::to_string(bytes), std::to_string(text_ceilings::all_bytes >> 20)});
     return {};
 }
 

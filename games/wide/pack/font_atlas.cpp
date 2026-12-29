@@ -1,5 +1,7 @@
 #include "games/wide/pack/font_atlas.h"
 
+#include "core/words.h"
+
 #include <cstdint>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -21,29 +23,28 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
                                             std::string_view measures) {
     const auto parsed = json::parse(measures.begin(), measures.end(), nullptr, false);
     if (!parsed.is_object())
-        return std::unexpected(bad("the measures are not a JSON object"));
-    static const char* const known[] = {"first_char", "glyphs",    "cell_width", "cell_height",
-                                        "height",     "descender", "spacing",    "fixed_width",
-                                        "widths",     "atlas",     "detail",     "soft",
-                                        "fine_of"};
+        return std::unexpected(bad(core::tr("font_atlas.measures_not_json_object")));
+    static const char* const known[] = {
+        "first_char",  "glyphs", "cell_width", "cell_height", "height", "descender", "spacing",
+        "fixed_width", "widths", "atlas",      "detail",      "soft",   "fine_of"};
     for (const auto& [key, value] : parsed.items()) {
         bool found = false;
         for (const char* name : known)
             found = found || key == name;
         if (!found)
-            return std::unexpected(bad("there is nothing called '" + key + "'"));
+            return std::unexpected(bad(core::tr("font_atlas.there_nothing_called", {key})));
     }
     const auto number = [&](const char* key, int low, int high, bool needed,
                             int otherwise) -> core::result<int> {
         const auto it = parsed.find(key);
         if (it == parsed.end()) {
             if (needed)
-                return std::unexpected(bad(std::string("'") + key + "' is needed"));
+                return std::unexpected(bad(core::tr("font_atlas.needed", {key})));
             return otherwise;
         }
         if (!it->is_number_integer() || it->get<long long>() < low || it->get<long long>() > high)
-            return std::unexpected(bad(std::string("'") + key + "' must be a whole number from " +
-                                       std::to_string(low) + " to " + std::to_string(high)));
+            return std::unexpected(bad(core::tr("font_atlas.must_whole_number_from",
+                                                {key, std::to_string(low), std::to_string(high)})));
         return it->get<int>();
     };
     content::font font;
@@ -62,17 +63,17 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
         if (!*r)
             return std::unexpected(r->error());
     if (*height + *descender > *cell_h)
-        return std::unexpected(
-            bad("'height' and 'descender' together are more than 'cell_height'"));
+        return std::unexpected(bad(core::tr("font_atlas.height_descender_together_more_than")));
     if (*fixed > *cell_w)
-        return std::unexpected(bad("'fixed_width' is more than 'cell_width'"));
+        return std::unexpected(bad(core::tr("font_atlas.fixed_width_more_than_cell")));
     if (!atlas.valid() || atlas.width < *cell_w || atlas.height < *cell_h)
-        return std::unexpected(bad("the picture is smaller than a glyph"));
+        return std::unexpected(bad(core::tr("font_atlas.picture_smaller_than_glyph")));
     const int columns = atlas.width / *cell_w;
     const int rows = atlas.height / *cell_h;
     if (columns * rows < *glyphs)
-        return std::unexpected(bad("the picture has room for " + std::to_string(columns * rows) +
-                                   " glyphs, not " + std::to_string(*glyphs)));
+        return std::unexpected(
+            bad(core::tr("font_atlas.picture_has_room_glyphs_not",
+                         {std::to_string(columns * rows), std::to_string(*glyphs)})));
     font.first_char = *first;
     font.glyph_count = *glyphs;
     font.height = *height;
@@ -84,11 +85,10 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
     if (!*fixed) {
         const auto it = parsed.find("widths");
         if (it == parsed.end() || !it->is_array() || static_cast<int>(it->size()) != *glyphs)
-            return std::unexpected(
-                bad("'widths' must give a width for each glyph when 'fixed_width' is 0"));
+            return std::unexpected(bad(core::tr("font_atlas.widths_must_give_width_each")));
         for (const auto& w : *it) {
             if (!w.is_number_integer() || w.get<long long>() < 0 || w.get<long long>() > *cell_w)
-                return std::unexpected(bad("a width is not a whole number up to 'cell_width'"));
+                return std::unexpected(bad(core::tr("font_atlas.width_not_whole_number_up")));
             font.widths.push_back(static_cast<std::uint8_t>(w.get<int>()));
         }
     }
@@ -111,8 +111,9 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
                 for (int x = 0; x < *cell_w; ++x)
                     if (shade((g % columns) * *cell_w + x, (g / columns) * *cell_h + y) >
                         content::font::full_coverage)
-                        return std::unexpected(bad("a soft font's pixels are 0 to " +
-                                                   std::to_string(content::font::full_coverage)));
+                        return std::unexpected(
+                            bad(core::tr("font_atlas.soft_fonts_pixels_0",
+                                         {std::to_string(content::font::full_coverage)})));
     }
     for (int g = 0; g < *glyphs; ++g) {
         const int x0 = (g % columns) * *cell_w, y0 = (g / columns) * *cell_h;

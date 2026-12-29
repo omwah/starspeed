@@ -1,5 +1,6 @@
 #include "games/common/session.h"
 
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/tick_settling.h"
@@ -200,16 +201,17 @@ std::unique_ptr<ui::screen> session::make_asked(const hooks::script_request& ask
     std::string why;
     auto made = make_requested_(asked, why);
     if (!made && !why.empty())
-        std::fprintf(stderr, "mod %s: its request for the %s '%s' is not done: %s\n",
-                     asked.mod.c_str(), hooks::request_kind_name(asked.what),
-                     asked.what == hooks::script_request::kind::talk
-                         ? std::to_string(asked.species).c_str()
-                         : asked.name.c_str(),
-                     why.c_str());
+        std::fputs(core::tr("session.mod_request_not_done",
+                            {asked.mod, hooks::request_kind_name(asked.what),
+                             asked.what == hooks::script_request::kind::talk
+                                 ? std::to_string(asked.species).c_str()
+                                 : asked.name.c_str(),
+                             why})
+                       .c_str(),
+                   stderr);
     if (!made && asked.replaced)
-        std::fprintf(stderr, "mod %s: the 3D scene '%s' is not played instead of the moment's own "
-                             "part, which is shown\n",
-                     asked.mod.c_str(), asked.name.c_str());
+        std::fputs(core::tr("session.mod_3d_scene_not_played", {asked.mod, asked.name}).c_str(),
+                   stderr);
     return made;
 }
 

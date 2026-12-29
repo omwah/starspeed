@@ -1,5 +1,7 @@
 #include "save/save.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 
 namespace starspeed::save {
@@ -56,18 +58,18 @@ json write_save(const entt::registry& registry, const component_serializers& ser
 core::result<save_header> read_save(const json& doc, const component_serializers& serializers,
                                     entt::registry& registry) {
     if (!doc.is_object() || doc.value("format", "") != "starspeed-save") {
-        return fail(errc::bad_format, "save: not a starspeed save file");
+        return fail(errc::bad_format, core::tr("save.save_not_starspeed_save_file"));
     }
     const int version = doc.value("version", 0);
     if (version < 1)
-        return fail(errc::bad_format, "save: missing format version");
+        return fail(errc::bad_format, core::tr("save.save_missing_format_version"));
     if (version > save_format_version) {
-        return fail(errc::unsupported, "save: written by a newer version of the game (format " +
-                                           std::to_string(version) + ", this build reads up to " +
-                                           std::to_string(save_format_version) + ")");
+        return fail(errc::unsupported,
+                    core::tr("save.save_written_newer_version_game",
+                             {std::to_string(version), std::to_string(save_format_version)}));
     }
     if (!doc.contains("entities") || !doc["entities"].is_array())
-        return fail(errc::bad_format, "save: no entity list");
+        return fail(errc::bad_format, core::tr("save.save_no_entity_list"));
 
     save_header header;
     header.game = doc.value("game", "");
@@ -90,7 +92,7 @@ core::result<save_header> read_save(const json& doc, const component_serializers
         const auto& components = entities[i];
         if (!components.is_object())
             return fail(errc::bad_format,
-                        "save: entity " + std::to_string(i) + " is not an object");
+                        core::tr("save.save_entity_not_object", {std::to_string(i)}));
         const auto e = index.to_entity[i];
         for (const auto& [name, data] : components.items()) {
             auto it = table.find(name);
@@ -101,8 +103,8 @@ core::result<save_header> read_save(const json& doc, const component_serializers
             try {
                 it->second.read(registry, e, data, index);
             } catch (const std::exception& ex) {
-                return fail(errc::bad_format, "save: entity " + std::to_string(i) +
-                                                  ", component '" + name + "': " + ex.what());
+                return fail(errc::bad_format, core::tr("save.save_entity_component",
+                                                       {std::to_string(i), name, ex.what()}));
             }
         }
     }
@@ -131,15 +133,14 @@ core::result<json> parse_text(std::string_view text) {
         if (c == '"')
             in_string = true;
         else if ((c == '{' || c == '[') && ++depth > most_nesting)
-            return fail(errc::bad_format, "save: its objects and lists go more than " +
-                                              std::to_string(most_nesting) +
-                                              " deep inside each other (a technical ceiling)");
+            return fail(errc::bad_format, core::tr("save.save_objects_lists_go_more",
+                                                   {std::to_string(most_nesting)}));
         else if ((c == '}' || c == ']') && depth > 0)
             --depth;
     }
     auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
-        return fail(errc::bad_format, "save: the file is not valid JSON");
+        return fail(errc::bad_format, core::tr("save.save_file_not_valid_json"));
     return doc;
 }
 

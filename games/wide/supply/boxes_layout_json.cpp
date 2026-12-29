@@ -1,6 +1,7 @@
 #include "games/wide/supply/boxes_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -85,7 +86,7 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
         return false;
     if (const auto said = from.find("kind"); said != from.end())
         if (!said->is_string() || said->get<std::string>() != name_of(kind))
-            return in.fail(where, std::string("'kind' must be \"") + name_of(kind) + "\" here");
+            return in.fail(where, core::tr("boxes_layout_json.kind_must_here", {name_of(kind)}));
     // (Places from the space's corner; sizes of at least one unit; colours of the palette, and -1
     // for a part that is not drawn.)
     if (!number(in, from, "x", 0, most, out.x, where) ||
@@ -127,28 +128,23 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
     }
     if (const auto arrows = from.find("arrows"); arrows != from.end()) {
         if (!arrows->is_string() || (*arrows != "left" && *arrows != "right"))
-            return in.fail(where, "'arrows' must be \"left\" or \"right\"");
+            return in.fail(where, core::tr("boxes_layout_json.arrows_must_left_right"));
         out.arrows_right = *arrows == "right";
     }
     if (out.step && out.button_h && *out.step < *out.button_h)
-        return in.fail(where, "'step' must be at least 'button_h' (the buttons would overlap)");
+        return in.fail(where, core::tr("boxes_layout_json.step_must_least_button_h"));
     if (kind == ui::box_kind::answers && out.w) {
         // (The words start twice the padding in, and end as far from the right.)
         const int pad = out.padding.value_or(0), least = 4 * pad + least_words;
         if (*out.w < least)
-            return in.fail(where,
-                           "'w' is " + std::to_string(*out.w) +
-                               ", which leaves the answers no room for their words. 'w' is the "
-                               "widest the menu of answers may grow, and must be at least " +
-                               std::to_string(least_words) +
-                               " more than four times 'padding'. With a 'padding' of " +
-                               std::to_string(pad) + " write \"w\": " + std::to_string(least) +
-                               " or more");
+            return in.fail(where, core::tr("boxes_layout_json.w_which_leaves_answers_no",
+                                           {std::to_string(*out.w), std::to_string(least_words),
+                                            std::to_string(pad), std::to_string(least)}));
     }
     if (kind == ui::box_kind::words && out.w && out.padding && *out.w < 2 * *out.padding + 2)
-        return in.fail(where, "'w' must leave room for words inside 'padding'");
+        return in.fail(where, core::tr("boxes_layout_json.w_must_leave_room_words"));
     if (kind == ui::box_kind::menu && out.step && out.bar_height && *out.bar_height > *out.step)
-        return in.fail(where, "'bar_height' must be no more than 'step'");
+        return in.fail(where, core::tr("boxes_layout_json.bar_height_must_no_more"));
     return true;
 }
 
@@ -168,26 +164,26 @@ core::result<ui::boxes_layout> read_boxes(const json& from, const std::string& f
         return std::unexpected(in.error());
     };
     if (!from.is_object()) {
-        in.fail(where, "must be an object of boxes by name");
+        in.fail(where, core::tr("boxes_layout_json.must_object_boxes_name"));
         return bad();
     }
     ui::boxes_layout out;
     for (const auto& [name, box] : from.items()) {
         const std::string at = (where.empty() ? "" : std::string(where) + ", ") + in_quotes(name);
         if (!box_name(name)) {
-            in.fail(at, "a box's name must be 1 to 24 of a-z, 0-9 and '_', starting with a letter");
+            in.fail(at, core::tr("boxes_layout_json.boxs_name_must_1_24"));
             return bad();
         }
         auto kind = kind_named(name);
         if (!kind) {
             const auto said = box.is_object() ? box.find("kind") : box.end();
             if (!box.is_object() || said == box.end()) {
-                in.fail(at, "'kind' is needed (\"words\", \"answers\" or \"menu\")");
+                in.fail(at, core::tr("boxes_layout_json.kind_needed_words_answers_menu"));
                 return bad();
             }
             kind = said->is_string() ? kind_named(said->get<std::string>()) : std::nullopt;
             if (!kind) {
-                in.fail(at, "'kind' must be \"words\", \"answers\" or \"menu\"");
+                in.fail(at, core::tr("boxes_layout_json.kind_must_words_answers_menu"));
                 return bad();
             }
         }
@@ -204,8 +200,8 @@ core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const st
     try {
         doc = json::parse(text.begin(), text.end());
     } catch (const json::exception&) {
-        return core::fail(core::errc::invalid,
-                          file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("boxes_layout_json.not_json",
+                                                        {file, core::json_fault_note(text)}));
     }
     return read_boxes(doc, file, "");
 }

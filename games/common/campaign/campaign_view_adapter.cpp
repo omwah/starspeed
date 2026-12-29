@@ -1,5 +1,6 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/screens/mod_page.h"
 
@@ -9,11 +10,12 @@ std::function<std::unique_ptr<ui::screen>()>
 campaign_view_adapter::room_over_system_page(std::string room, std::string entry) {
     return [campaign = &game_, room = std::move(room), entry = std::move(entry)] {
         std::string why;
-        auto made = campaign->make_room(room, "{}", why,
-                                        {entry, 0, nullptr, false, "system_view"});
+        auto made = campaign->make_room(room, "{}", why, {entry, 0, nullptr, false, "system_view"});
         if (!made)
-            std::fprintf(stderr, "the room '%s' cannot be entered from the system's page: %s\n",
-                         room.c_str(), why.c_str());
+            std::fputs(
+                core::tr("campaign_view_adapter.room_cannot_entered_from_systems", {room, why})
+                    .c_str(),
+                stderr);
         return made;
     };
 }

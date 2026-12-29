@@ -1,5 +1,8 @@
 #include "script/lua_runtime.h"
 
+#include "core/words.h"
+#include "script/lua_fail.h"
+
 // (Lua is built here as C++: its headers are included as they are.)
 #include <algorithm>
 #include <cstdint>
@@ -21,7 +24,7 @@ namespace {
 const char numbers_key = 'n'; ///< the numbers given to values, by value
 const char modules_key = 'm'; ///< what `require` has loaded, by name
 const char program_key = 'p'; ///< the `starspeed` table
-constexpr const char* too_long = "the call ran too long";
+constexpr const char* too_long = "lua_runtime.too_long";
 
 /// Numbers in ascending order, then strings by their bytes; made before any code of a mod's runs.
 constexpr const char* sorted_pairs_source = R"(
@@ -81,7 +84,7 @@ struct lua_mod::internals {
             // (From here every instruction fails, so that nothing the mod catches lets it go on.)
             lua_sethook(l, &count, LUA_MASKCOUNT, 1);
         }
-        luaL_error(l, too_long);
+        lua_fail(l, too_long);
     }
 
     /// Counts work a function of Lua's own is about to do, which runs no instruction, as that many
@@ -96,7 +99,7 @@ struct lua_mod::internals {
             mod.over_instructions_ = true;
             lua_sethook(l, &count, LUA_MASKCOUNT, 1);
         }
-        luaL_error(l, too_long);
+        lua_fail(l, too_long);
     }
 
     /// How many a range of whole numbers holds.
@@ -114,7 +117,7 @@ struct lua_mod::internals {
     static lua_Integer plain_length(lua_State* l) {
         luaL_checktype(l, 1, LUA_TTABLE);
         if (luaL_getmetafield(l, 1, "__len") != LUA_TNIL)
-            luaL_argerror(l, 1, "a table with __len is not taken");
+            luaL_argerror(l, 1, core::tr("lua_runtime.table_len_not_taken").c_str());
         return static_cast<lua_Integer>(lua_rawlen(l, 1));
     }
 
@@ -257,7 +260,8 @@ struct lua_mod::internals {
 
     static int collect_garbage(lua_State* l) {
         const char* const what = luaL_optstring(l, 1, "collect");
-        luaL_argcheck(l, std::strcmp(what, "count") == 0, 1, "only \"count\" may be asked");
+        luaL_argcheck(l, std::strcmp(what, "count") == 0, 1,
+                      core::tr("lua_runtime.only_count_may_asked").c_str());
         const int kilobytes = lua_gc(l, LUA_GCCOUNT);
         const int bytes = lua_gc(l, LUA_GCCOUNTB);
         lua_pushnumber(l,
@@ -269,7 +273,8 @@ struct lua_mod::internals {
         if (lua_istable(l, 2)) {
             lua_pushliteral(l, "__gc");
             // (When a finalizer would run depends on the machine.)
-            luaL_argcheck(l, lua_rawget(l, 2) == LUA_TNIL, 2, "a finalizer (__gc) is not allowed");
+            luaL_argcheck(l, lua_rawget(l, 2) == LUA_TNIL, 2,
+                          core::tr("lua_runtime.finalizer_gc_not_allowed").c_str());
             lua_pop(l, 1);
         }
         return pass_on(l);
@@ -290,7 +295,8 @@ struct lua_mod::internals {
             ++i;
             while (i < size && format[i] != '\0' && std::strchr("-+ #0123456789.", format[i]))
                 ++i;
-            luaL_argcheck(l, i >= size || format[i] != 'p', 1, "%p is not allowed");
+            luaL_argcheck(l, i >= size || format[i] != 'p', 1,
+                          core::tr("lua_runtime.p_not_allowed").c_str());
         }
         for (int i = 2; i <= lua_gettop(l); ++i)
             if (hidden(lua_type(l, i))) {
@@ -329,7 +335,7 @@ struct lua_mod::internals {
 
     static int caught_call_done(lua_State* l, int, lua_KContext) {
         if (of(l).over_instructions_)
-            return luaL_error(l, too_long);
+            return lua_fail(l, too_long);
         of(l).host_failed_ =
             false; // (an error the mod caught is not why a later one ends the call)
         return lua_gettop(l);
@@ -363,7 +369,7 @@ struct lua_mod::internals {
         for (const char c : name)
             good = good && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                             (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.');
-        luaL_argcheck(l, good, 1, "not the name of a file of the mod's");
+        luaL_argcheck(l, good, 1, core::tr("lua_runtime.not_name_file_mods").c_str());
         lua_settop(l, 1);
         lua_rawgetp(l, LUA_REGISTRYINDEX, &modules_key);
         if (lua_getfield(l, 2, name.c_str()) != LUA_TNIL)
@@ -383,10 +389,13 @@ struct lua_mod::internals {
                                 : services.carried
                                     ? services.carried(path)
                                     : core::result<std::string>(core::fail(
-                                          core::errc::not_found, "the program carries no scripts"));
+                                          core::errc::not_found,
+                                          core::tr("lua_runtime.program_carries_no_scripts")));
             if (!source)
-                return carried ? luaL_error(l, "the program carries no script '%s'", name.c_str())
-                               : luaL_error(l, "the mod has no file '%s'", path.c_str());
+                return carried ? starspeed::script::lua_fail(
+                                     l, "lua_runtime.program_carries_no_script", {name.c_str()})
+                               : starspeed::script::lua_fail(l, "lua_runtime.mod_has_no_file",
+                                                             {path.c_str()});
             charge(l, source->size() / 16);
             const std::string chunk = carried ? "@" + path : "@" + mod.id_ + "/" + path;
             if (luaL_loadbufferx(l, source->data(), source->size(), chunk.c_str(), "t") != LUA_OK)
@@ -504,7 +513,7 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
     if (lua_pcall(state_, 0, 0, 0) != LUA_OK) {
         const std::string why = lua_tostring(state_, -1);
         lua_close(state_);
-        throw std::runtime_error("the sandbox could not be made: " + why);
+        throw std::runtime_error(core::tr("lua_runtime.sandbox_could_not_made", {why}));
     }
 
     define("log", [](lua_State* l) {
@@ -518,7 +527,7 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
     define("random15", [](lua_State* l) {
         auto& mod = internals::of(l);
         if (mod.loading_)
-            return luaL_error(l, "no random number is drawn while a mod loads");
+            return starspeed::script::lua_fail(l, "lua_runtime.no_random_number_drawn_while");
         if (const char* const why = mod.owner_.random_refused())
             return luaL_error(l, "%s", why);
         ++mod.owner_.random_drawn_;
@@ -528,9 +537,10 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
     define("random", [](lua_State* l) {
         auto& mod = internals::of(l);
         const lua_Integer below = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, below > 0 && below <= 32767, 1, "a number from 1 to 32767");
+        luaL_argcheck(l, below > 0 && below <= 32767, 1,
+                      core::tr("lua_runtime.number_from_1_32767").c_str());
         if (mod.loading_)
-            return luaL_error(l, "no random number is drawn while a mod loads");
+            return starspeed::script::lua_fail(l, "lua_runtime.no_random_number_drawn_while");
         if (const char* const why = mod.owner_.random_refused())
             return luaL_error(l, "%s", why);
         ++mod.owner_.random_drawn_;
@@ -582,8 +592,8 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     const int below = lua_gettop(state_) - arguments - 1;
     if (!active_) {
         lua_settop(state_, below);
-        return std::unexpected(
-            script_error{id_, script_error_kind::runtime, "the mod is switched off", {}});
+        return std::unexpected(script_error{
+            id_, script_error_kind::runtime, core::tr("lua_runtime.mod_switched_off"), {}});
     }
     if (depth_ == 0) {
         instructions_ = shared_ ? *shared_ : 0;
@@ -610,7 +620,7 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     script_error error{id_, script_error_kind::runtime, {}, traceback_};
     if (over_instructions_) {
         error.kind = script_error_kind::instruction_limit;
-        error.message = too_long;
+        error.message = core::tr(too_long);
     } else if (status == LUA_ERRMEM) {
         error.kind = script_error_kind::memory_limit;
     } else if (host_failed_) {
@@ -619,7 +629,7 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     if (error.message.empty()) {
         const char* const words =
             lua_type(state_, -1) == LUA_TSTRING ? lua_tostring(state_, -1) : nullptr;
-        error.message = words ? words : "an error with no words";
+        error.message = words ? words : core::tr("lua_runtime.error_no_words");
     }
     lua_settop(state_, below);
     return std::unexpected(std::move(error));
@@ -629,7 +639,7 @@ void lua_mod::switch_off(const script_error& why) {
     if (!active_)
         return;
     active_ = false;
-    owner_.log(id_, "switched off: " + why.message);
+    owner_.log(id_, core::tr("lua_runtime.switched_off", {why.message}));
 }
 
 std::expected<thread_id, script_error> lua_mod::start_thread(int arguments) {
@@ -639,13 +649,14 @@ std::expected<thread_id, script_error> lua_mod::start_thread(int arguments) {
         return std::unexpected(script_error{id_, kind, std::move(why), {}});
     };
     if (!active_)
-        return refuse(script_error_kind::runtime, "the mod is switched off");
+        return refuse(script_error_kind::runtime, core::tr("lua_runtime.mod_switched_off"));
     if (lua_type(state_, below + 1) != LUA_TFUNCTION)
-        return refuse(script_error_kind::host, "a thread is made of a function");
+        return refuse(script_error_kind::host, core::tr("lua_runtime.thread_made_function"));
     const program_work work(*this);
     lua_State* const thread = lua_newthread(state_);
     if (!lua_checkstack(thread, arguments + 1))
-        return refuse(script_error_kind::memory_limit, "no room for the thread's arguments");
+        return refuse(script_error_kind::memory_limit,
+                      core::tr("lua_runtime.no_room_threads_arguments"));
     lua_insert(state_, below + 1);
     lua_xmove(state_, thread, arguments + 1);
     thread_record record;
@@ -664,27 +675,29 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     };
     const auto it = threads_.find(id);
     if (it == threads_.end())
-        return refuse("the mod has no such thread");
+        return refuse(core::tr("lua_runtime.mod_has_no_such_thread"));
     thread_record& record = it->second;
     if (record.status == thread_status::running)
-        return refuse("the thread is running");
+        return refuse(core::tr("lua_runtime.thread_running"));
     if (record.status != thread_status::suspended)
-        return refuse("the thread has ended");
+        return refuse(core::tr("lua_runtime.thread_has_ended"));
     if (running_)
-        return refuse("a thread is not resumed from inside another");
+        return refuse(core::tr("lua_runtime.thread_not_resumed_from_inside"));
     if (!active_) {
         end_thread(id, record, thread_status::failed, thread_end::failed);
-        return refuse("the mod is switched off");
+        return refuse(core::tr("lua_runtime.mod_switched_off"));
     }
     if (depth_ > 0 && over_instructions_)
-        return refuse(too_long);
+        return refuse(core::tr(too_long));
     lua_State* const thread = record.state;
     {
         const program_work work(*this);
         if (!lua_checkstack(thread, arguments)) {
             lua_settop(state_, below);
-            return std::unexpected(script_error{
-                id_, script_error_kind::memory_limit, "no room for what the thread is given", {}});
+            return std::unexpected(script_error{id_,
+                                                script_error_kind::memory_limit,
+                                                core::tr("lua_runtime.no_room_what_thread_given"),
+                                                {}});
         }
     }
     lua_xmove(state_, thread, arguments);
@@ -737,7 +750,7 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     script_error error{id_, script_error_kind::runtime, {}, {}};
     if (over_instructions_) {
         error.kind = script_error_kind::instruction_limit;
-        error.message = too_long;
+        error.message = core::tr(too_long);
     } else if (status == LUA_ERRMEM) {
         error.kind = script_error_kind::memory_limit;
     } else if (host_failed_) {
@@ -748,7 +761,7 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
         if (status == LUA_OK || status == LUA_YIELD) {
             if (error.message.empty()) {
                 error.kind = script_error_kind::memory_limit;
-                error.message = "no room for what the thread gave";
+                error.message = core::tr("lua_runtime.no_room_what_thread_gave");
             }
         } else if (error.message.empty()) {
             // (Read raw: no code of the mod's runs outside a resume.)
@@ -758,7 +771,7 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
                 const char* const words = lua_tolstring(thread, -1, &size);
                 error.message.assign(words, size);
             } else {
-                error.message = std::string("an error that is a ") + lua_typename(thread, type);
+                error.message = core::tr("lua_runtime.error", {lua_typename(thread, type)});
             }
         }
         if (status != LUA_OK && status != LUA_YIELD) {
@@ -834,8 +847,7 @@ void lua_mod::drop_threads() {
 
 int lua_mod::yield(lua_State* l, int values) {
     if (!lua_isyieldable(l))
-        return luaL_error(l, "only a thread the program runs may wait, and not from inside a "
-                             "function of Lua's own that cannot wait (such as a sort's)");
+        return starspeed::script::lua_fail(l, "lua_runtime.only_thread_program_runs_may");
     return lua_yield(l, values);
 }
 
@@ -872,12 +884,14 @@ std::expected<void, script_error> lua_runtime::run_main(lua_mod& mod, std::strin
     const std::string chunk = "@" + mod.id_ + "/" + std::string(path);
     const auto source =
         services_.read ? services_.read(mod.id_, path)
-                       : core::result<std::string>(core::fail(core::errc::not_found, "no files"));
+                       : core::result<std::string>(
+                             core::fail(core::errc::not_found, core::tr("lua_runtime.no_files")));
     if (!source)
-        return std::unexpected(script_error{mod.id_,
-                                            script_error_kind::runtime,
-                                            "the mod has no file '" + std::string(path) + "'",
-                                            {}});
+        return std::unexpected(
+            script_error{mod.id_,
+                         script_error_kind::runtime,
+                         core::tr("lua_runtime.mod_has_no_file", {std::string(path)}),
+                         {}});
     ++mod.depth_; // (the memory a chunk takes to compile is the mod's)
     const int status =
         luaL_loadbufferx(mod.state_, source->data(), source->size(), chunk.c_str(), "t");

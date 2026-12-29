@@ -1,5 +1,6 @@
 #pragma once
 #include "core/error.h"
+#include "core/words.h"
 #include "ext/context.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
@@ -15,8 +16,9 @@
 
 namespace starspeed::games::hooks {
 
-/// What a module is given while it loads: the one way to register anything. What is registered is put to the
-/// module's name. Do not keep a reference to it or to its context; registering draws no random number.
+/// What a module is given while it loads: the one way to register anything. What is registered is
+/// put to the module's name. Do not keep a reference to it or to its context; registering draws no
+/// random number.
 class mod_host {
 public:
     virtual ~mod_host() = default;
@@ -40,10 +42,11 @@ public:
     virtual core::result<void> set_action_defaults(const std::string& action,
                                                    std::vector<input::input_code> codes) {
         (void)action, (void)codes;
-        return core::fail(core::errc::invalid, "this host has no actions to give keys to");
+        return core::fail(core::errc::invalid, core::tr("mod_host.host_has_no_actions_give"));
     }
 
-    /// Registers what builds a species' rules, by name; one of the same name replaces what was there.
+    /// Registers what builds a species' rules, by name; one of the same name replaces what was
+    /// there.
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
     /// As above, for a species built from the numbers the player's data files hold (see
     /// `combat::species_makers::add_from_files`).
@@ -53,7 +56,8 @@ public:
     /// `combat::stats_book::from_text`. A second registration replaces the first; a text that
     /// cannot be read stops the loading of the modules.
     virtual core::result<void> register_ship_stats(std::string_view json_text) = 0;
-    /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
+    /// The makers registered, for whoever looks species up by name: what is registered later is in
+    /// it too.
     virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
 
     /// Registers behaviour a species' data picks by name; one of the same name replaces what was
@@ -92,17 +96,21 @@ public:
     virtual bool own_rules() const { return false; }
 
     /// Installs a behaviour's default.
-    template <class T> void provide(std::unique_ptr<T> impl) { context().provide<T>(std::move(impl)); }
+    template <class T> void provide(std::unique_ptr<T> impl) {
+        context().provide<T>(std::move(impl));
+    }
 
     /// Wraps a behaviour in `Forward`, made from the behaviour so far and then `args`.
     template <class Forward, class T, class... Args> void decorate(Args... args) {
-        context().decorate<T>([... args = std::move(args)](std::unique_ptr<T> next) mutable -> std::unique_ptr<T> {
-            return std::make_unique<Forward>(std::move(next), std::move(args)...);
-        });
+        context().decorate<T>(
+            [... args = std::move(args)](std::unique_ptr<T> next) mutable -> std::unique_ptr<T> {
+                return std::make_unique<Forward>(std::move(next), std::move(args)...);
+            });
     }
 
     template <class Event>
-    ext::event_bus::token on(std::function<void(Event&)> handler, int prio = ext::event_bus::normal) {
+    ext::event_bus::token on(std::function<void(Event&)> handler,
+                             int prio = ext::event_bus::normal) {
         return context().on<Event>(std::move(handler), prio);
     }
 };

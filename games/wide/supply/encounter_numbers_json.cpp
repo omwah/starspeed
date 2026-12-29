@@ -1,5 +1,6 @@
 #include "games/wide/supply/encounter_numbers_json.h"
 
+#include "core/words.h"
 #include "games/wide/supply/body_layout_json.h"
 
 #include <nlohmann/json.hpp>
@@ -19,9 +20,8 @@ bool percent(sequence::json_reader& in, const json& doc, const char* key, int lo
         return true;
     if (!sequence::whole_between(*found, low, high))
         return in.fail(where + " '" + key + "'",
-                       "this is not a percent that can be used here. Give a whole number from " +
-                           std::to_string(low) + " to " + std::to_string(high) +
-                           ", for example 150 for half as much again.");
+                       core::tr("encounter_numbers_json.not_percent_can_used_here",
+                                {std::to_string(low), std::to_string(high)}));
     out = found->get<int>();
     return true;
 }
@@ -31,10 +31,8 @@ bool read_fitted(sequence::json_reader& in, const json& player, encounter_number
     if (found == player.end())
         return true;
     const auto wrong = [&] {
-        return in.fail("'player' 'fitted'",
-                       "this does not say what each bay holds. Give each bay's name a list of at "
-                       "most 64 item ids, with null for an empty socket, for at most 16 bays, for "
-                       "example {\"power\": [\"cell_stack\", \"cell_stack\", null]}.");
+        return in.fail(core::tr("encounter_numbers_json.player_fitted"),
+                       core::tr("encounter_numbers_json.does_not_say_what_each"));
     };
     if (!found->is_object() || found->size() > limits::most_bays)
         return wrong();
@@ -59,8 +57,7 @@ bool read_player(sequence::json_reader& in, const json& doc, encounter_numbers& 
     if (found == doc.end())
         return true;
     if (!found->is_object())
-        return in.fail("'player'", "this must list what is changed about the player's ship, for "
-                                   "example {\"top_speed_percent\": 150}.");
+        return in.fail("'player'", core::tr("encounter_numbers_json.must_list_what_changed_about"));
     if (!in.keys(*found,
                  {"place", "heading", "pitch", "fitted", "top_speed_percent", "thrust_percent",
                   "turning_percent", "hull", "hull_strength_percent"},
@@ -89,10 +86,7 @@ bool read_bodies(sequence::json_reader& in, const json& doc, encounter_numbers& 
     if (found == doc.end())
         return true;
     const auto wrong = [&](const std::string& where) {
-        return in.fail(where, "this does not say what is changed about a body. Name sys.world, "
-                              "sys.second or sys.sun and give it a mass_percent from 0 to 100000, "
-                              "a place, or both, for example {\"sys.world\": {\"mass_percent\": "
-                              "1000, \"place\": [0, 25000, 0]}}.");
+        return in.fail(where, core::tr("encounter_numbers_json.does_not_say_what_changed"));
     };
     if (!found->is_object())
         return wrong("'bodies'");

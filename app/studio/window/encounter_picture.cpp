@@ -1,8 +1,9 @@
 #include "studio/window/encounter_picture.h"
 
+#include "core/words.h"
+#include "studio/core/strings.h"
 #include "studio/window/layout_draw.h"
 #include "studio/window/resource_picture.h"
-#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 
 #include <SDL3/SDL.h>
@@ -39,7 +40,7 @@ long long ship_size(const json& options, const json& ship) {
 }
 
 bool ship_wrong(const json& shown, int who) {
-    const std::string place = "'ships', entry " + std::to_string(who);
+    const std::string place = core::tr("place_encounter_json.ships_entry", {std::to_string(who)});
     for (const auto& one : shown.value("problems", json::array()))
         if (one["place"] == place && !one["warning"].get<bool>())
             return true;

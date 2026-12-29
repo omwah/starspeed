@@ -1,5 +1,6 @@
 #include "games/common/combat/fleet_ships.h"
 
+#include "core/words.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/placed_ship.h"
 
@@ -34,13 +35,12 @@ std::vector<std::string> fleets_beyond(const fleet_people& people,
             const auto kind = std::ranges::find(kinds, name, &fleet_kind::name);
             const std::string fleet = "Fleet " + std::to_string(f + 1);
             if (kind == kinds.end())
-                wrong.push_back(fleet + " has the ship " + name +
-                                ", which the script of this people cannot set up. It can set up: " +
-                                known + ".");
+                wrong.push_back(
+                    core::tr("fleet_ships.has_ship_which_script_people", {fleet, name, known}));
             else if (kind->most > 0 && count > kind->most)
-                wrong.push_back(fleet + " has " + std::to_string(count) + " ships of the kind " +
-                                name + ", and the script of this people takes at most " +
-                                std::to_string(kind->most) + " of it.");
+                wrong.push_back(
+                    core::tr("fleet_ships.has_ships_kind_script_people",
+                             {fleet, std::to_string(count), name, std::to_string(kind->most)}));
         }
     }
     return wrong;

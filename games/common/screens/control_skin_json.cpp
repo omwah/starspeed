@@ -1,6 +1,7 @@
 #include "games/common/screens/control_skin_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
 
@@ -29,8 +30,8 @@ namespace {
 std::string not_here(std::string_view key) {
     const auto number = entry_number(key);
     return number.empty()
-               ? "there is nothing called '" + std::string(key) + "' here"
-               : "there is a value without a name here, the entry " + std::string(number);
+               ? core::tr("control_skin_json.there_nothing_called_here", {std::string(key)})
+               : core::tr("control_skin_json.there_value_without_name_here", {std::string(number)});
 }
 
 } // namespace
@@ -41,12 +42,11 @@ bool known_keys(sequence::json_reader& reader, const json& in,
     for (const auto key : known)
         all += (all.empty() ? "'" : ", '") + std::string(key) + "'";
     if (!in.is_object())
-        return reader.fail(where, "this must be an object, which may have " + all + ".");
+        return reader.fail(where, core::tr("control_skin_json.must_object_which_may_have", {all}));
     for (const auto& [key, value] : in.items())
         if (std::ranges::find(known, std::string_view(key)) == known.end())
-            return reader.fail(where, not_here(key) + ". What there may be is " + all +
-                                          ", for example {" + std::string(*known.begin()) +
-                                          " = ...}.");
+            return reader.fail(where, core::tr("control_skin_json.what_there_may",
+                                               {not_here(key), all, std::string(*known.begin())}));
     return true;
 }
 
@@ -60,10 +60,8 @@ bool read_control_picture(sequence::json_reader& in, const sequence::picture_sou
         return true;
     out = from(name);
     if (!out || out->format != content::pixel_format::indexed8 || !out->pal)
-        return in.fail(where, "'" + std::string(key) + "' names pictures/" + name +
-                                  ".png, which is not there or is not a picture with a palette. "
-                                  "Give the name of an indexed PNG file of pictures/ without its "
-                                  "ending, for example \"frame\".");
+        return in.fail(where, core::tr("control_skin_json.names_pictures_png_which_not",
+                                       {std::string(key), name}));
     return true;
 }
 
@@ -71,14 +69,10 @@ bool read_control_cut(sequence::json_reader& in, const json& at, render::rect& o
                       const std::string& where) {
     const auto found = at.find("cut");
     if (found == at.end() || !found->is_array() || found->size() != 4)
-        return in.fail(where,
-                       "'cut' must be a list of four numbers, the x, y, width and height of a "
-                       "part of the picture, for example [0, 0, 16, 16].");
+        return in.fail(where, core::tr("control_skin_json.cut_must_list_four_numbers"));
     for (const auto& v : *found)
         if (!sequence::whole_between(v, 0, 4096))
-            return in.fail(where,
-                           "each of the four numbers of 'cut' must be a whole number from 0 to "
-                           "4096, for example [0, 0, 16, 16].");
+            return in.fail(where, core::tr("control_skin_json.each_four_numbers_cut_must"));
     out = {(*found)[0].get<int>(), (*found)[1].get<int>(), (*found)[2].get<int>(),
            (*found)[3].get<int>()};
     return true;
@@ -114,19 +108,17 @@ std::string control_skin_path(std::string_view name) {
 
 core::result<json> read_control_skin_file(const control_files& files, std::string_view name) {
     if (!sequence::plain_name(name))
-        return core::fail(
-            core::errc::invalid,
-            "a skin file's name has 1 to 64 letters, digits, '-' and '_', for example "
-            "\"pictures\" for the file layouts/control_skins/pictures.json.");
+        return core::fail(core::errc::invalid, core::tr("control_skin_json.skin_files_name_has_1"));
     const std::string path = control_skin_path(name);
     const auto bytes = files(path);
     if (!bytes)
-        return core::fail(core::errc::not_found, "the game has no skin file " + path + ".");
+        return core::fail(core::errc::not_found,
+                          core::tr("control_skin_json.game_has_no_skin_file", {path}));
     const std::string text(bytes->begin(), bytes->end());
     auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
-        return core::fail(core::errc::bad_format,
-                          path + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::bad_format, core::tr("control_skin_json.not_json",
+                                                           {path, core::json_fault_note(text)}));
     return doc;
 }
 
@@ -136,12 +128,10 @@ namespace {
 using tint_map = std::array<std::uint8_t, 256>;
 
 bool no_such_colour(sequence::json_reader& in, const std::string& name, const std::string& where) {
-    return in.fail(where,
-                   (entry_number(name).empty() ? "'" + name + "' is not a colour of the theme"
-                                               : not_here(name)) +
-                       ". A colour is a palette entry from 0 "
-                       "to 255, -1 for one that is not drawn, or a name such as "
-                       "\"button\", \"panel_edge\" or \"text\".");
+    return in.fail(where, core::tr("control_skin_json.colour_palette_entry_from_0",
+                                   {(entry_number(name).empty()
+                                         ? core::tr("control_skin_json.not_colour_theme", {name})
+                                         : not_here(name))}));
 }
 
 /// A colour: an entry of the palette, -1 for none, or the name of one of the theme's.
@@ -165,8 +155,7 @@ bool read_theme(sequence::json_reader& in, const json& at, ui::control_theme& ou
     if (theme == at.end())
         return true;
     if (!theme->is_object())
-        return in.fail(where, "'theme' must be an object of colours by their names, for example "
-                              "{\"button\": 236, \"focus_edge\": 233}.");
+        return in.fail(where, core::tr("control_skin_json.theme_must_object_colours_their"));
     const std::string inside = where.empty() ? "theme" : where + ".theme";
     for (const auto& [name, value] : theme->items()) {
         const auto named = out.find(name);
@@ -175,10 +164,8 @@ bool read_theme(sequence::json_reader& in, const json& at, ui::control_theme& ou
         if (!in.number(*theme, name, -1, 255, named->second, inside))
             return false;
         if (named->second < 0 && ui::always_drawn(name))
-            return in.fail(inside, "'" + name +
-                                       "' cannot be -1, as it is always drawn: give a palette "
-                                       "entry from 0 to 255, for example \"" +
-                                       name + "\": 224.");
+            return in.fail(inside,
+                           core::tr("control_skin_json.cannot_1_always_drawn_give", {name}));
     }
     return true;
 }
@@ -192,17 +179,13 @@ bool read_tint(sequence::json_reader& in, const json& at, const ui::control_them
     if (tint == at.end())
         return true;
     if (!tint->is_object())
-        return in.fail(where, "'tint' must be an object that gives, for a palette entry of the "
-                              "picture, the colour it is drawn in, for example {\"216\": "
-                              "\"panel\"}.");
+        return in.fail(where, core::tr("control_skin_json.tint_must_object_gives_palette"));
     for (const auto& [entry, value] : tint->items()) {
         int from = 0, to = 0;
         const auto [end, error] = std::from_chars(entry.data(), entry.data() + entry.size(), from);
         if (error != std::errc{} || end != entry.data() + entry.size() || from < 1 || from > 255)
-            return in.fail(where + ".tint", "'" + entry +
-                                                "' is not a palette entry: a 'tint' is by whole "
-                                                "numbers from 1 to 255, for example {\"216\": "
-                                                "\"panel\"}.");
+            return in.fail(where + ".tint",
+                           core::tr("control_skin_json.not_palette_entry_tint_whole", {entry}));
         if (!read_colour(in, *tint, entry, theme, to, where + ".tint"))
             return false;
         out[static_cast<std::size_t>(from)] = static_cast<std::uint8_t>(std::max(to, 0));
@@ -228,8 +211,7 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         if (!read_colour(in, at, key, theme, colour, where))
             return false;
         if (colour < 0 && std::string_view(key) == "text")
-            return in.fail(where, "'text' cannot be -1, as words are always drawn: give a palette "
-                                  "entry from 0 to 255, or the name of a colour of the theme.");
+            return in.fail(where, core::tr("control_skin_json.text_cannot_1_words_always"));
         *to = colour;
     }
     std::shared_ptr<const content::image> sheet;
@@ -245,9 +227,7 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
             return false;
         const auto parts = ui::cut_stretched(*sheet, cut, border);
         if (!parts)
-            return in.fail(
-                where, "the 'cut' does not fit: it must lie inside the picture, and be wider and "
-                       "higher than twice the 'border'.");
+            return in.fail(where, core::tr("control_skin_json.cut_does_not_fit_must"));
         // (The parts alone are tinted: a sheet is far larger than what is cut of it.)
         auto drawn = std::make_shared<ui::stretched_picture>(*parts);
         for (auto& part : drawn->parts)
@@ -275,12 +255,11 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     if (scheme.empty())
         scheme = ui::default_scheme;
     if (ui::scheme_index(scheme) < 0)
-        return in.fail(where, "'scheme': " + ui::no_such_scheme(scheme));
+        return in.fail(where, core::tr("control_skin_json.scheme", {ui::no_such_scheme(scheme)}));
     out.scheme = scheme;
     const bool own = scheme == ui::default_scheme; // (which leaves a skin the colours it has)
     if (!own && !colours.palette)
-        return in.fail(where, "a colour scheme is found in the page's palette: give 'palette' the "
-                              "name of a picture of pictures/, for example \"frame\".");
+        return in.fail(where, core::tr("control_skin_json.colour_scheme_found_pages_palette"));
     auto theme = colours.find_default && colours.palette
                      ? ui::scheme_theme(ui::default_scheme, *colours.palette)
                      : ui::default_theme();
@@ -301,7 +280,8 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
             return true;
         const auto found = ui::toggle_style_of(name);
         if (!found)
-            return in.fail(of_where, "'toggles': " + ui::no_such_toggle_style(name));
+            return in.fail(of_where,
+                           core::tr("control_skin_json.toggles", {ui::no_such_toggle_style(name)}));
         out.looks.toggles = *found;
         return true;
     };
@@ -318,8 +298,7 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         !read_control_picture(in, from, at, "backdrop", out.backdrop, where))
         return false;
     if (out.clear < 0)
-        return in.fail(where, "'clear' cannot be -1, as the page always has a ground: give a "
-                              "palette entry from 0 to 255, or the name of a colour of the theme.");
+        return in.fail(where, core::tr("control_skin_json.clear_cannot_1_page_always"));
     if (out.backdrop) {
         auto drawn = std::make_shared<content::image>(*out.backdrop);
         put_tint(*drawn, tint);
@@ -329,19 +308,20 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     if (looks == at.end())
         return true;
     if (!looks->is_object())
-        return in.fail(where, "'looks' must be an object of looks by the names of a control's "
-                              "parts, for example {\"button\": {\"normal\": {\"fill\": 219}}}.");
+        return in.fail(where, core::tr("control_skin_json.looks_must_object_looks_names"));
     for (const auto& [name, look] : looks->items()) {
         const std::string at_look = where + ".looks." + name;
         if (std::ranges::find(ui::look_parts(), std::string_view(name)) == ui::look_parts().end()) {
             std::string all;
             for (const auto part : ui::look_parts())
                 all += (all.empty() ? "" : ", ") + std::string(part);
-            return in.fail(where + ".looks", (entry_number(name).empty()
-                                                  ? "no control has a part called '" + name + "'"
-                                                  : not_here(name)) +
-                                                 ". The parts a look can be given for are " + all +
-                                                 ".");
+            return in.fail(
+                where + ".looks",
+                core::tr("control_skin_json.parts_look_can_given",
+                         {(entry_number(name).empty()
+                               ? core::tr("control_skin_json.no_control_has_part_called", {name})
+                               : not_here(name)),
+                          all}));
         }
         if (!known_keys(in, look, {"normal", "focused", "held", "greyed"}, at_look))
             return false;

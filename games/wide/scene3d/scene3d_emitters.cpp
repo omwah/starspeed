@@ -71,19 +71,19 @@ void emitters::note(const director& scene, std::int64_t tick) {
         const auto serial = bodies.serial(slot);
         const auto was = were_.find(slot);
         const auto went = bodies.went(slot);
-        auto& is = are[slot] = {serial, b.at,
-                                {static_cast<double>(went.x), static_cast<double>(went.y),
-                                 static_cast<double>(went.z)},
-                                false};
+        auto& is = are[slot] = {
+            serial,
+            b.at,
+            {static_cast<double>(went.x), static_cast<double>(went.y), static_cast<double>(went.z)},
+            false};
         // (Put somewhere, not moved there: one put a little farther on every tick is moving.)
         bool jumped = false;
         if (was != were_.end() && was->second.serial == serial && is.step == vec{}) {
             const auto from = units(was->second.at), to = units(b.at);
             is.step = {(to[0] - from[0]) * 256, (to[1] - from[1]) * 256, (to[2] - from[2]) * 256};
             is.put = is.step != vec{};
-            jumped = is.put &&
-                     (!was->second.put ||
-                      std::hypot(is.step[0], is.step[1], is.step[2]) > far_step * 256);
+            jumped = is.put && (!was->second.put ||
+                                std::hypot(is.step[0], is.step[1], is.step[2]) > far_step * 256);
         }
         for (const auto& e : *on_model) {
             if (followed++ >= most_emitters)
@@ -129,8 +129,8 @@ void emitters::note(const director& scene, std::int64_t tick) {
     sources_.forget_before(tick);
 }
 
-std::vector<present::view_particle> emitters::at(double now, const wide::vec& eye,
-                                                 double density, int most) const {
+std::vector<present::view_particle> emitters::at(double now, const wide::vec& eye, double density,
+                                                 int most) const {
     return sources_.at(now, units(eye), density, most);
 }
 

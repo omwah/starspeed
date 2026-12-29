@@ -1,5 +1,7 @@
 #include "games/common/trade/item_table.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <string_view>
 
@@ -35,28 +37,29 @@ const std::shared_ptr<const item_table>& item_table::original() {
 core::result<item_table> item_table::make(std::vector<item> items) {
     if (items.empty() || items.size() > largest)
         return core::fail(core::errc::invalid,
-                          "a list of items has 1 to " + std::to_string(largest) + " items");
+                          core::tr("item_table.list_items_has_1_items", {std::to_string(largest)}));
     item_table t;
     for (std::size_t i = 0; i < items.size(); ++i) {
         const item& it = items[i];
         const std::string where = "item " + std::to_string(i) + " (\"" + it.id + "\"): ";
         if (!plain(it.id, longest_id))
-            return core::fail(core::errc::invalid, where + "an id is 1 to 32 of a-z, 0-9 and _");
+            return core::fail(core::errc::invalid, core::tr("item_table.id_1_32_z_0", {where}));
         if (!plain(it.family, longest_id))
-            return core::fail(core::errc::invalid, where + "a family is 1 to 32 of a-z, 0-9 and _");
+            return core::fail(core::errc::invalid, core::tr("item_table.family_1_32_z_0", {where}));
         if (it.name.size() > longest_name)
-            return core::fail(core::errc::invalid, where + "a name is at most 64 characters");
+            return core::fail(core::errc::invalid,
+                              core::tr("item_table.name_most_64_characters", {where}));
         for (std::size_t k = 0; k < i; ++k)
             if (items[k].id == it.id)
                 return core::fail(core::errc::invalid,
-                                  where + "the id is the item " + std::to_string(k) + "'s too");
+                                  core::tr("item_table.id_item_s_too", {where, std::to_string(k)}));
         if (it.kind == item_kind::tank) {
             if (t.tank_ >= 0)
                 return core::fail(core::errc::invalid,
-                                  where + "only one item may be the tank's contents");
+                                  core::tr("item_table.only_one_item_may_tanks", {where}));
             if (it.currency)
                 return core::fail(core::errc::invalid,
-                                  where + "the tank's contents cannot be the currency");
+                                  core::tr("item_table.tanks_contents_cannot_currency", {where}));
             t.tank_ = static_cast<int>(i);
             t.slot_.push_back(-1);
         } else if (it.kind == item_kind::fitted) {
@@ -68,7 +71,8 @@ core::result<item_table> item_table::make(std::vector<item> items) {
         }
         if (it.currency) {
             if (t.currency_ >= 0)
-                return core::fail(core::errc::invalid, where + "only one item may be the currency");
+                return core::fail(core::errc::invalid,
+                                  core::tr("item_table.only_one_item_may_currency", {where}));
             t.currency_ = static_cast<int>(i);
         }
     }

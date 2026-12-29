@@ -5,6 +5,7 @@
 #include "content/cluster.h"
 #include "content/content.h"
 #include "core/error.h"
+#include "core/words.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "formats/original/pan.h"
@@ -127,7 +128,7 @@ public:
     virtual core::result<std::shared_ptr<const animation::sprite_sheet>>
     sprite(std::string_view name) const {
         return core::fail(core::errc::not_found,
-                          "sprites/" + std::string(name) + ".json: the game has no sprites");
+                          core::tr("content_source.sprites_json_game_has_no", {std::string(name)}));
     }
     /// Why `sprite_speaker(name)` is null, as `animation_fault` says it of a scene.
     virtual std::string sprite_speaker_fault(std::string_view name) const {

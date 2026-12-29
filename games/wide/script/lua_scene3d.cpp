@@ -1,12 +1,14 @@
 // A Lua mod's 3D scenes (see the header).
 #include "games/wide/script/lua_scene3d.h"
 
+#include "core/words.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/script/lua_store.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/script/lua_args.h"
 #include "games/wide/supply/boxes_layout_json.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <cmath>
@@ -48,8 +50,7 @@ struct mod_calls {
     int cockpit = LUA_NOREF;   ///< the metatable of a cockpit's handle
 };
 
-constexpr const char* no_game_random =
-    "no random number of the game's is drawn in a 3D scene: s.random gives the scene's own";
+constexpr const char* no_game_random = "lua_scene3d.no_game_random";
 
 } // namespace
 
@@ -75,15 +76,15 @@ struct lua_scene3d {
     std::uint64_t playings = 0;
 
     lua_scene3d(lua_runtime& r, std::shared_ptr<hooks::script_requests> q,
-                const hooks::game_data* d,
-                std::function<std::map<std::string, std::int64_t>*()> v,
+                const hooks::game_data* d, std::function<std::map<std::string, std::int64_t>*()> v,
                 std::weak_ptr<const void> t)
-        : runtime(r), requests(std::move(q)), data(d), variables(std::move(v)), there(std::move(t)) {}
+        : runtime(r), requests(std::move(q)), data(d), variables(std::move(v)),
+          there(std::move(t)) {}
 
     /// The scene being run by `mod`: raises an error in `l` naming `call` where none is.
     running& scene_of(lua_State* l, lua_mod& mod, const char* call) {
         if (!now.scene || now.mod != &mod)
-            luaL_error(l, "s.%s: is for the function of a 3D scene that is playing", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.s_function_3d_scene_playing", {call});
         return now;
     }
 };
@@ -95,7 +96,7 @@ class running_scope {
 public:
     running_scope(lua_scene3d& state, lua_scene3d::running now)
         : state_(state), before_(std::exchange(state.now, std::move(now))),
-          refusal_(state.runtime, no_game_random) {}
+          refusal_(state.runtime, core::tr(no_game_random).c_str()) {}
     ~running_scope() { state_.now = std::move(before_); }
     running_scope(const running_scope&) = delete;
     running_scope& operator=(const running_scope&) = delete;
@@ -106,14 +107,15 @@ private:
     lua_runtime::random_refusal refusal_;
 };
 
-// ---- reading what the script gives -----------------------------------------------------------------
+// ---- reading what the script gives
+// -----------------------------------------------------------------
 
 /// Three whole numbers `{x, y, z}` at `index`, each within `most` either way.
 std::array<std::int64_t, 3> three_at(lua_State* l, int index, std::int64_t most, const char* call,
                                      const char* what) {
     index = lua_absindex(l, index);
     if (!lua_istable(l, index) || lua_rawlen(l, index) != 3)
-        luaL_error(l, "%s: %s must be three whole numbers {x, y, z}", call, what);
+        starspeed::script::lua_fail(l, "lua_scene3d.must_three_whole_numbers_x", {call, what});
     std::array<std::int64_t, 3> out{};
     for (int k = 0; k < 3; ++k) {
         lua_rawgeti(l, index, k + 1);
@@ -146,7 +148,7 @@ scene3d::ease ease_field(lua_State* l, int index, const char* call) {
         return scene3d::ease::linear;
     const auto e = scene3d::ease_named(*named);
     if (!e)
-        luaL_error(l, "%s: 'ease' must be \"linear\", \"in\", \"out\" or \"in_out\"", call);
+        starspeed::script::lua_fail(l, "lua_scene3d.ease_must_linear_out_out", {call});
     return *e;
 }
 
@@ -192,16 +194,17 @@ std::string handle_id(lua_State* l, int index, int metatable, std::uint64_t seri
         lua_pop(l, 2);
     }
     if (!ours)
-        luaL_error(l, "%s: a %s is wanted (as s.%s gives one)", call, kind, kind);
+        starspeed::script::lua_fail(l, "lua_scene3d.wanted_s_gives_one", {call, kind});
     const auto scene = whole_field(l, index, "scene", 0, INT64_MAX, call);
     if (!scene || static_cast<std::uint64_t>(*scene) != serial)
-        luaL_error(l, "%s: the %s is of another 3D scene", call, kind);
+        starspeed::script::lua_fail(l, "lua_scene3d.another_3d_scene", {call, kind});
     return string_field(l, index, "id", call).value_or("");
 }
 
 } // namespace
 
-// ---- a playing ------------------------------------------------------------------------------------
+// ---- a playing
+// ------------------------------------------------------------------------------------
 
 namespace {
 
@@ -240,15 +243,13 @@ public:
                 return std::optional<std::int64_t>{static_cast<std::int64_t>(value)};
         }
         return core::fail(core::errc::invalid,
-                          "the scene's arguments' 'system' must be a whole number (a system's "
-                          "place in the cluster being played, from 0), not " +
-                              at->dump());
+                          core::tr("lua_scene3d.scenes_arguments_system_must_whole", {at->dump()}));
     }
 
     state resume(scene3d::director& d) override {
         if (!live() || !scene_.mod->active()) {
-            error_ = live() ? "its mod (" + scene_.mod->id() + ") is switched off"
-                            : std::string("the scripts are gone");
+            error_ = live() ? core::tr("lua_scene3d.mod_switched_off", {scene_.mod->id()})
+                            : core::tr("lua_scene3d.scripts_gone");
             return state::failed;
         }
         lua_mod& mod = *scene_.mod;
@@ -256,7 +257,7 @@ public:
         const running_scope scope(*state_, {&d, &mod, serial_, false, name_});
         if (thread_ == 0) {
             if (!make_table_values(d)) {
-                error_ = "its tables could not be made";
+                error_ = core::tr("lua_scene3d.tables_could_not_made");
                 return state::failed;
             }
             lua_rawgeti(l, LUA_REGISTRYINDEX, scene_.function);
@@ -389,21 +390,20 @@ public:
                                                                      : at->second.mod->id();
     }
 
-    std::shared_ptr<scene3d::scene_script> play(std::string_view name,
-                                                const std::string& arguments,
+    std::shared_ptr<scene3d::scene_script> play(std::string_view name, const std::string& arguments,
                                                 std::string& why) override {
         if (state_->there.expired()) {
-            why = "the scripts are gone";
+            why = core::tr("lua_scene3d.scripts_gone");
             return nullptr;
         }
         const auto at = state_->scenes.find(name);
         if (at == state_->scenes.end()) {
-            why = "no script registered a 3D scene called '" + std::string(name) + "'";
+            why = core::tr("lua_scene3d.no_script_registered_3d_scene", {std::string(name)});
             return nullptr;
         }
         if (!at->second.mod->active()) {
-            why = "the script of the 3D scene '" + std::string(name) + "' (mod " +
-                  at->second.mod->id() + ") is switched off";
+            why = core::tr("lua_scene3d.script_3d_scene_mod_switched",
+                           {std::string(name), at->second.mod->id()});
             return nullptr;
         }
         nlohmann::json given = nlohmann::json::object();
@@ -411,7 +411,7 @@ public:
             try {
                 given = nlohmann::json::parse(arguments);
             } catch (const nlohmann::json::exception&) {
-                why = "its arguments are not JSON";
+                why = core::tr("lua_scene3d.arguments_not_json");
                 return nullptr;
             }
         }
@@ -433,7 +433,8 @@ void push_units(lua_State* l, const scene3d::vec64& v) {
     }
 }
 
-// ---- the calls of `s` and of the handles -----------------------------------------------------------
+// ---- the calls of `s` and of the handles
+// -----------------------------------------------------------
 
 /// The calls a mod's scenes make, given to it once.
 void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
@@ -445,13 +446,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return st->scene_of(l, *m, call);
     };
     const auto body_slot = [st, m, scene](lua_State* l, int index,
-                                         const char* call) -> std::pair<scene3d::director*, int> {
+                                          const char* call) -> std::pair<scene3d::director*, int> {
         auto& now = scene(l, call);
         const auto& c = st->calls[m];
         const std::string id = handle_id(l, index, c.body, now.serial, call, "body");
         const int slot = now.scene->bodies().slot_of(id);
         if (slot < 0)
-            luaL_error(l, "%s: the body \"%s\" has been taken out of the scene", call, id.c_str());
+            starspeed::script::lua_fail(l, "lua_scene3d.body_has_been_taken_out",
+                                        {call, id.c_str()});
         return {now.scene, slot};
     };
     const auto log = [](scene3d::director& d, std::string line) { d.note(std::move(line)); };
@@ -460,10 +462,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                                         const char* call) -> std::pair<scene3d::director*, int> {
         const auto found = body_slot(l, index, call);
         if (found.first->bodies().of_system(found.second))
-            luaL_error(l,
-                       "%s: \"%s\" is a body of the star system, which stays where its system "
-                       "has it (it may be shown and hidden)",
-                       call, found.first->bodies().id_of(found.second).c_str());
+            starspeed::script::lua_fail(l, "lua_scene3d.body_star_system_which_stays",
+                                        {call, found.first->bodies().id_of(found.second).c_str()});
         return found;
     };
     // A place in any of its forms, found at this tick: none where it names a body the scene has
@@ -535,20 +535,21 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const auto velocity_at = [&](const char* key) -> std::optional<scene3d::vec64> {
             std::optional<scene3d::vec64> out;
             if (field(l, 2, key) != LUA_TNIL)
-                out = scene3d::fine_place(three_at(l, -1, scene3d::ceilings::place, call,
-                                                   "a velocity (units a second)"));
+                out = scene3d::fine_place(
+                    three_at(l, -1, scene3d::ceilings::place, call,
+                             core::tr("lua_scene3d.velocity_units_second").c_str()));
             lua_pop(l, 1);
             return out;
         };
         const auto arrive = velocity_at("arrive");
         const auto leave = velocity_at("leave");
         if (leave && !arrive)
-            luaL_error(l, "%s: 'leave' is given with 'arrive' (the velocity at the end)", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.leave_given_arrive_velocity_end", {call});
         if (arrive)
             for (const char* key : {"path", "curve", "ease"}) {
                 if (field(l, 2, key) != LUA_TNIL)
-                    luaL_error(l, "%s: '%s' is not for a move with 'arrive', which goes to 'to' "
-                                  "on a curve of its own", call, key);
+                    starspeed::script::lua_fail(l, "lua_scene3d.not_move_arrive_which_goes",
+                                                {call, key});
                 lua_pop(l, 1);
             }
         std::vector<scene3d::vec64> points;
@@ -557,8 +558,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const int to = field(l, 2, "to");
         const int path = field(l, 2, "path");
         if ((to == LUA_TNIL) == (path == LUA_TNIL))
-            luaL_error(l, "%s: give 'to' (a place) or 'path' (places, or a path of the set)",
-                       call);
+            starspeed::script::lua_fail(l, "lua_scene3d.give_place_path_places_path", {call});
         if (to != LUA_TNIL) {
             if (const auto found = find_place(l, -2, *d, call, "to")) {
                 points.push_back(found->at);
@@ -569,19 +569,22 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         } else if (path == LUA_TSTRING) {
             const auto* named = d->path(lua_tostring(l, -1));
             if (!named)
-                luaL_error(l, "%s: the set has no path \"%s\"", call, lua_tostring(l, -1));
+                starspeed::script::lua_fail(l, "lua_scene3d.set_has_no_path",
+                                            {call, lua_tostring(l, -1)});
             for (const auto& p : *named)
                 points.push_back(scene3d::fine_place(p));
         } else {
             if (path != LUA_TTABLE || lua_rawlen(l, -1) < 1)
-                luaL_error(l, "%s: 'path' must be a list of places", call);
+                starspeed::script::lua_fail(l, "lua_scene3d.path_must_list_places", {call});
             const auto count = lua_rawlen(l, -1);
             if (count > scene3d::ceilings::path_points)
-                luaL_error(l, "%s: a path of more than %d points (a technical ceiling)", call,
-                           static_cast<int>(scene3d::ceilings::path_points));
+                starspeed::script::lua_fail(
+                    l, "lua_scene3d.path_more_than_points_technical",
+                    {call, static_cast<int>(scene3d::ceilings::path_points)});
             for (lua_Unsigned i = 1; i <= count; ++i) {
                 lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
-                if (const auto found = find_place(l, -1, *d, call, "a place of 'path'"))
+                if (const auto found =
+                        find_place(l, -1, *d, call, core::tr("lua_scene3d.place_path").c_str()))
                     points.push_back(found->at);
                 else
                     missing = true;
@@ -591,15 +594,15 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         lua_pop(l, 2);
         const auto curve = string_field(l, 2, "curve", call).value_or("line");
         if (curve != "line" && curve != "smooth")
-            luaL_error(l, "%s: 'curve' must be \"line\" or \"smooth\"", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.curve_must_line_smooth", {call});
         const auto ticks = ticks_field(l, 2, call, -1);
         if (ticks < 0)
-            luaL_error(l, "%s: 'ticks' is needed", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.ticks_needed", {call});
         const auto how = ease_field(l, 2, call);
         const bool nose = flag_field(l, 2, "nose", call).value_or(false);
         // (A place of a body the star system has not, and optional: nothing is done.)
         if (missing) {
-            log(*d, "body:move " + d->bodies().id_of(slot) +
+            log(*d, std::string("body:move ") + d->bodies().id_of(slot) +
                         ": not made (a place of a body the scene has not)");
             return 0;
         }
@@ -612,7 +615,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         // (To a docking place with its attitude: turned to it over the same ticks.)
         if (docked && !nose)
             d->bodies().turn(slot, *docked, ticks, how, d->tick());
-        log(*d, "body:move " + d->bodies().id_of(slot) + " in " + std::to_string(ticks) + " ticks");
+        log(*d, std::string("body:move ") + d->bodies().id_of(slot) + " in " +
+                    std::to_string(ticks) + " ticks");
         return 0;
     });
     method("where", [body_slot](lua_State* l) {
@@ -635,7 +639,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (field(l, 2, "at") != LUA_TNIL) {
             const auto found = find_place(l, -1, *d, call, "at");
             if (!found) {
-                log(*d, "body:place " + d->bodies().id_of(slot) +
+                log(*d, std::string("body:place ") + d->bodies().id_of(slot) +
                             ": not made (a place of a body the scene has not)");
                 return 0;
             }
@@ -647,15 +651,16 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             turn = angles_at(l, -1, call, "'turn'");
         lua_pop(l, 1);
         d->bodies().place(slot, at, turn, d->tick());
-        log(*d, "body:place " + d->bodies().id_of(slot));
+        log(*d, std::string("body:place ") + d->bodies().id_of(slot));
         return 0;
     });
     method("velocity", [moved_slot, log](lua_State* l) {
         constexpr const char* call = "body:velocity";
         const auto [d, slot] = moved_slot(l, 1, call);
-        const auto v = three_at(l, 2, scene3d::ceilings::place, call, "a velocity (units a second)");
+        const auto v = three_at(l, 2, scene3d::ceilings::place, call,
+                                core::tr("lua_scene3d.velocity_units_second").c_str());
         d->bodies().velocity(slot, scene3d::fine_place(v), d->tick());
-        log(*d, "body:velocity " + d->bodies().id_of(slot));
+        log(*d, std::string("body:velocity ") + d->bodies().id_of(slot));
         return 0;
     });
     method("turn", [moved_slot, log](lua_State* l) {
@@ -664,12 +669,12 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"to", "ticks", "ease"}, call);
         if (field(l, 2, "to") == LUA_TNIL)
-            luaL_error(l, "%s: 'to' is needed (heading, pitch, roll in degrees)", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.needed_heading_pitch_roll_degrees", {call});
         const auto to = angles_at(l, -1, call, "'to'");
         lua_pop(l, 1);
         const auto ticks = ticks_field(l, 2, call, 0);
         d->bodies().turn(slot, to, ticks, ease_field(l, 2, call), d->tick());
-        log(*d, "body:turn " + d->bodies().id_of(slot));
+        log(*d, std::string("body:turn ") + d->bodies().id_of(slot));
         return 0;
     });
     method("spin", [moved_slot, log](lua_State* l) {
@@ -678,11 +683,11 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"dps"}, call);
         if (field(l, 2, "dps") == LUA_TNIL)
-            luaL_error(l, "%s: 'dps' is needed (degrees a second about up, right, ahead)", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.dps_needed_degrees_second_about", {call});
         const auto dps = three_at(l, -1, 100000, call, "'dps'");
         lua_pop(l, 1);
         d->bodies().spin(slot, dps, d->tick());
-        log(*d, "body:spin " + d->bodies().id_of(slot));
+        log(*d, std::string("body:spin ") + d->bodies().id_of(slot));
         return 0;
     });
     method("face", [st, m, scene, moved_slot, find_place, log](lua_State* l) {
@@ -693,25 +698,25 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         int target = -1;
         scene3d::vec64 toward;
         if (field(l, 2, "toward") == LUA_TNIL)
-            luaL_error(l, "%s: 'toward' is needed (a body or a place)", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.toward_needed_body_place", {call});
         if (lua_getmetatable(l, -1)) {
             lua_pop(l, 1);
             const auto id =
                 handle_id(l, -1, st->calls[m].body, scene(l, call).serial, call, "body");
             target = d->bodies().slot_of(id);
             if (target < 0)
-                luaL_error(l, "%s: the body \"%s\" has been taken out of the scene", call,
-                           id.c_str());
+                starspeed::script::lua_fail(l, "lua_scene3d.body_has_been_taken_out",
+                                            {call, id.c_str()});
         } else if (const auto found = find_place(l, -1, *d, call, "toward")) {
             toward = found->at;
         } else {
-            log(*d, "body:face " + d->bodies().id_of(slot) +
+            log(*d, std::string("body:face ") + d->bodies().id_of(slot) +
                         ": not made (a place of a body the scene has not)");
             return 0;
         }
         lua_pop(l, 1);
         d->bodies().face(slot, target, toward, ticks_field(l, 2, call, 0), d->tick());
-        log(*d, "body:face " + d->bodies().id_of(slot));
+        log(*d, std::string("body:face ") + d->bodies().id_of(slot));
         return 0;
     });
     method("follow", [st, m, scene, moved_slot, log](lua_State* l) {
@@ -720,51 +725,53 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 2, LUA_TTABLE);
         only_keys(l, 2, {"of", "offset"}, call);
         if (field(l, 2, "of") == LUA_TNIL)
-            luaL_error(l, "%s: 'of' is needed (the body it keeps to)", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.needed_body_keeps", {call});
         const auto id = handle_id(l, -1, st->calls[m].body, scene(l, call).serial, call, "body");
         lua_pop(l, 1);
         const int leader = d->bodies().slot_of(id);
         if (leader < 0 || leader == slot)
-            luaL_error(l, "%s: 'of' must be another body of the scene", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.must_another_body_scene", {call});
         scene3d::vec64 offset;
         if (field(l, 2, "offset") != LUA_TNIL)
             offset = place_at(l, -1, call, "'offset'");
         lua_pop(l, 1);
         d->bodies().follow(slot, leader, offset, d->tick());
-        log(*d, "body:follow " + d->bodies().id_of(slot) + " of " + id);
+        log(*d, std::string("body:follow ") + d->bodies().id_of(slot) + " of " + id);
         return 0;
     });
     method("show", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:show");
         d->bodies().show(slot, true);
-        log(*d, "body:show " + d->bodies().id_of(slot));
+        log(*d, std::string("body:show ") + d->bodies().id_of(slot));
         return 0;
     });
     method("hide", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:hide");
         d->bodies().show(slot, false);
-        log(*d, "body:hide " + d->bodies().id_of(slot));
+        log(*d, std::string("body:hide ") + d->bodies().id_of(slot));
         return 0;
     });
     method("remove", [moved_slot, log](lua_State* l) {
         const auto [d, slot] = moved_slot(l, 1, "body:remove");
-        log(*d, "body:remove " + d->bodies().id_of(slot));
+        log(*d, std::string("body:remove ") + d->bodies().id_of(slot));
         d->bodies().remove(slot);
         return 0;
     });
     method("glow", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:glow");
         const lua_Integer level = luaL_checkinteger(l, 2);
-        luaL_argcheck(l, level >= 0 && level <= 100, 2, "a whole number from 0 to 100");
+        luaL_argcheck(l, level >= 0 && level <= 100, 2,
+                      core::tr("lua_scene3d.whole_number_from_0_100").c_str());
         d->glow(slot, static_cast<int>(level));
-        log(*d, "body:glow " + d->bodies().id_of(slot) + " " + std::to_string(level));
+        log(*d, std::string("body:glow ") + d->bodies().id_of(slot) + " " + std::to_string(level));
         return 0;
     });
     method("light", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:light");
         const std::string id = luaL_checkstring(l, 2);
         const lua_Integer level = luaL_checkinteger(l, 3);
-        luaL_argcheck(l, level >= 0 && level <= 100, 3, "a whole number from 0 to 100");
+        luaL_argcheck(l, level >= 0 && level <= 100, 3,
+                      core::tr("lua_scene3d.whole_number_from_0_100").c_str());
         // (A pack without lighting, or one whose model has no lamps, plays the line as nothing.)
         if (const auto* lamps = d->lamps_of(slot)) {
             std::string known;
@@ -774,20 +781,21 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 known += (known.empty() ? "'" : ", '") + lamp.id + "'";
             }
             if (!found)
-                return luaL_error(l,
-                                  "body:light: the model of the body '%s' has no light '%s'. Its "
-                                  "lights are %s.",
-                                  d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str());
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.body_light_model_body_has",
+                    {d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str()});
         }
         d->light(slot, id, static_cast<int>(level));
-        log(*d, "body:light " + d->bodies().id_of(slot) + " " + id + " " + std::to_string(level));
+        log(*d, std::string("body:light ") + d->bodies().id_of(slot) + " " + id + " " +
+                    std::to_string(level));
         return 0;
     });
     method("emit", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:emit");
         const std::string id = luaL_checkstring(l, 2);
         const lua_Integer level = luaL_checkinteger(l, 3);
-        luaL_argcheck(l, level >= 0 && level <= 100, 3, "a whole number from 0 to 100");
+        luaL_argcheck(l, level >= 0 && level <= 100, 3,
+                      core::tr("lua_scene3d.whole_number_from_0_100").c_str());
         // (A pack without lighting, or one whose model has no emitters, plays the line as nothing.)
         if (const auto* emitters = d->emitters_of(slot)) {
             std::string known;
@@ -797,21 +805,22 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 known += (known.empty() ? "'" : ", '") + emitter.id + "'";
             }
             if (!found)
-                return luaL_error(l,
-                                  "body:emit: the model of the body '%s' has no emitter '%s'. Its "
-                                  "emitters are %s.",
-                                  d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str());
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.body_emit_model_body_has",
+                    {d->bodies().id_of(slot).c_str(), id.c_str(), known.c_str()});
         }
         d->emit(slot, id, static_cast<int>(level));
-        log(*d, "body:emit " + d->bodies().id_of(slot) + " " + id + " " + std::to_string(level));
+        log(*d, std::string("body:emit ") + d->bodies().id_of(slot) + " " + id + " " +
+                    std::to_string(level));
         return 0;
     });
     method("lights", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:lights");
         const lua_Integer bits = luaL_checkinteger(l, 2);
-        luaL_argcheck(l, bits >= 0 && bits <= 255, 2, "a whole number from 0 to 255");
+        luaL_argcheck(l, bits >= 0 && bits <= 255, 2,
+                      core::tr("lua_scene3d.whole_number_from_0_255").c_str());
         d->bodies().set_lights(slot, static_cast<int>(bits));
-        log(*d, "body:lights " + d->bodies().id_of(slot) + " " + std::to_string(bits));
+        log(*d, std::string("body:lights ") + d->bodies().id_of(slot) + " " + std::to_string(bits));
         return 0;
     });
     lua_setfield(l, -2, "__index");
@@ -845,9 +854,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const auto heading = scene3d::angle_of_degrees(luaL_checkinteger(l, 1));
         const auto pitch = scene3d::angle_of_degrees(luaL_checkinteger(l, 2));
         const std::int64_t length = luaL_checkinteger(l, 3);
-        luaL_argcheck(l,
-                      length >= -scene3d::ceilings::place && length <= scene3d::ceilings::place, 3,
-                      "a length within the world's range");
+        luaL_argcheck(l, length >= -scene3d::ceilings::place && length <= scene3d::ceilings::place,
+                      3, core::tr("lua_scene3d.length_within_worlds_range").c_str());
         const auto part = [](std::int64_t of, std::int32_t q30) {
             return (of * q30 + (std::int64_t{1} << 29)) >> 30;
         };
@@ -866,9 +874,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto& now = scene(l, "wait");
         const lua_Integer ticks = luaL_checkinteger(l, 1);
         luaL_argcheck(l, ticks >= 1 && ticks <= scene3d::ceilings::ticks, 1,
-                      "a number of ticks from 1 to 2147483647");
+                      core::tr("lua_scene3d.number_ticks_from_1_2147483647").c_str());
         if (now.plain)
-            return luaL_error(l, "s.wait: a scene's on_skip and on_end cannot wait");
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_wait_scenes_on_skip");
         now.scene->wait_ticks(ticks);
         log(*now.scene, "wait " + std::to_string(ticks));
         return lua_mod::yield(l, 0);
@@ -876,9 +884,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("wait_for", [scene, body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "s.wait_for");
         if (scene(l, "wait_for").plain)
-            return luaL_error(l, "s.wait_for: a scene's on_skip and on_end cannot wait");
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_wait_scenes_on_skip_on");
         d->wait_body(slot);
-        log(*d, "wait_for " + d->bodies().id_of(slot));
+        log(*d, std::string("wait_for ") + d->bodies().id_of(slot));
         return lua_mod::yield(l, 0);
     });
     fn("tick", [scene](lua_State* l) {
@@ -902,7 +910,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("random", [scene](lua_State* l) {
         auto& now = scene(l, "random");
         const lua_Integer below = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, below > 0 && below <= 32767, 1, "a number from 1 to 32767");
+        luaL_argcheck(l, below > 0 && below <= 32767, 1,
+                      core::tr("lua_scene3d.number_from_1_32767").c_str());
         lua_pushinteger(l, now.scene->random(static_cast<int>(below)));
         return 1;
     });
@@ -912,7 +921,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (now.scene->bodies().slot_of(id) < 0) {
             if (scene3d::system_body_name(id))
                 return luaL_error(l, "s.body: %s", now.scene->body_problem(id).c_str());
-            return luaL_error(l, "s.body: the scene has no body \"%s\"", id);
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_body_scene_has_no", {id});
         }
         push_handle(l, st->calls[m].body, id, now.serial);
         return 1;
@@ -934,8 +943,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (at == LUA_TSTRING || (at == LUA_TTABLE && lua_rawlen(l, -1) == 0)) {
             found = find_place(l, -1, *now.scene, "s.spawn", "at");
             if (!found)
-                return luaL_error(l, "s.spawn: a body's 'at' is not 'optional': the body needs a "
-                                     "place");
+                return starspeed::script::lua_fail(l, "lua_scene3d.s_spawn_bodys_not_optional");
             lua_pushnil(l);
             lua_setfield(l, -3, "at");
         }
@@ -963,7 +971,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto& now = scene(l, "camera");
         const char* const id = luaL_checkstring(l, 1);
         if (now.scene->camera_of(id) < 0)
-            return luaL_error(l, "s.camera: the scene has no camera \"%s\"", id);
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_camera_scene_has_no", {id});
         push_handle(l, st->calls[m].camera, id, now.serial);
         return 1;
     });
@@ -993,8 +1001,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                             ? given["id"].get<std::string>()
                             : std::string();
         if (!scene3d::scene_name(id))
-            return luaL_error(l, "s.new_camera: 'id' must be a name of 1 to 24 lower case "
-                                 "letters, digits and '_', starting with a letter");
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_new_camera_id_must");
         given.erase("id");
         auto record = scene3d::read_camera(given, id, "s.new_camera");
         if (!record)
@@ -1004,13 +1011,12 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
               std::pair{"look", &record->look}})
             if (!id->empty() && !scene3d::system_body_name(*id) &&
                 now.scene->bodies().slot_of(*id) < 0)
-                return luaL_error(l,
-                                  "s.new_camera: '%s' names \"%s\", which is no body of the "
-                                  "scene",
-                                  key, id->c_str());
+                return starspeed::script::lua_fail(l, "lua_scene3d.s_new_camera_names_which",
+                                                   {key, id->c_str()});
         if (auto made = now.scene->add_camera(std::move(*record)); !made)
-            return luaL_error(l, "s.new_camera: %s", made.error().message.c_str());
-        log(*now.scene, "new_camera " + id);
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_new_camera",
+                                               {made.error().message.c_str()});
+        log(*now.scene, std::string("new_camera ") + id);
         push_handle(l, st->calls[m].camera, id, now.serial);
         return 1;
     });
@@ -1020,10 +1026,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const auto& c = st->calls[m];
         const bool cockpit = is_handle(l, 1, c.cockpit);
         if (!cockpit && !is_handle(l, 1, c.camera))
-            return luaL_error(l,
-                              "%s: a camera or a cockpit is wanted (as s.camera and s.cockpit "
-                              "give one)",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.camera_cockpit_wanted_s_camera",
+                                               {call});
         const auto id = handle_id(l, 1, cockpit ? c.cockpit : c.camera, now.serial, call,
                                   cockpit ? "cockpit" : "camera");
         std::int64_t blend = 0;
@@ -1034,7 +1038,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             only_keys(l, 2, {"blend", "ease", "hud"}, call);
             if (const auto named = string_field(l, 2, "hud", call)) {
                 if (!cockpit)
-                    return luaL_error(l, "%s: 'hud' is a cockpit's: a camera has none", call);
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.hud_cockpits_camera_has_none", {call});
                 if (*named == "layout")
                     hud = scene3d::cockpit_record::hud_kind::layout;
                 else if (*named == "plain")
@@ -1042,48 +1047,46 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 else if (*named == "none")
                     hud = scene3d::cockpit_record::hud_kind::none;
                 else
-                    return luaL_error(l, "%s: 'hud' must be \"layout\", \"plain\" or \"none\"",
-                                      call);
+                    return starspeed::script::lua_fail(l, "lua_scene3d.hud_must_layout_plain_none",
+                                                       {call});
                 if (hud == scene3d::cockpit_record::hud_kind::layout &&
                     now.scene->cockpit(now.scene->cockpit_of(id))->layout ==
                         scene3d::cockpit_record::layout_kind::none)
-                    return luaL_error(l,
-                                      "%s: 'hud' \"layout\" is the instruments of a layout, "
-                                      "which the cockpit \"%s\" has not",
-                                      call, id.c_str());
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.hud_layout_instruments_layout_which", {call, id.c_str()});
             }
             blend = whole_field(l, 2, "blend", 0, scene3d::ceilings::ticks, call).value_or(0);
             if (cockpit) {
                 const bool eased = field(l, 2, "ease") != LUA_TNIL;
                 lua_pop(l, 1);
                 if (blend > 0 || eased)
-                    return luaL_error(
-                        l, "%s: a cockpit is cut to: a blend is between outside cameras", call);
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.cockpit_cut_blend_between_outside", {call});
             }
             if (const auto named = string_field(l, 2, "ease", call)) {
                 const auto e = scene3d::ease_named(*named);
                 if (!e)
-                    return luaL_error(l, "s.view: 'ease' must be \"linear\", \"in\", \"out\" or "
-                                         "\"in_out\"");
+                    return starspeed::script::lua_fail(l, "lua_scene3d.s_view_ease_must_linear");
                 how = *e;
             }
         }
         if (cockpit) {
             now.scene->view_cockpit(now.scene->cockpit_of(id), hud);
-            log(*now.scene, "view cockpit " + id);
+            log(*now.scene, std::string("view cockpit ") + id);
             return 0;
         }
         now.scene->view(now.scene->camera_of(id), blend, how);
         log(*now.scene,
             "view " + id +
-                (blend > 0 ? " blended over " + std::to_string(blend) + " ticks" : std::string()));
+                (blend > 0 ? (std::string(" blended over ") + std::to_string(blend) + " ticks")
+                           : std::string()));
         return 0;
     });
     fn("cockpit", [st, m, scene](lua_State* l) {
         auto& now = scene(l, "cockpit");
         const char* const id = luaL_checkstring(l, 1);
         if (now.scene->cockpit_of(id) < 0)
-            return luaL_error(l, "s.cockpit: the scene has no cockpit \"%s\"", id);
+            return starspeed::script::lua_fail(l, "lua_scene3d.s_cockpit_scene_has_no", {id});
         push_handle(l, st->calls[m].cockpit, id, now.serial);
         return 1;
     });
@@ -1111,17 +1114,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                             ? given["id"].get<std::string>()
                             : std::string();
         if (!scene3d::scene_name(id))
-            return luaL_error(l,
-                              "%s: 'id' must be a name of 1 to 24 lower case letters, digits "
-                              "and '_', starting with a letter",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.id_must_name_1_24", {call});
         given.erase("id");
         auto record = scene3d::read_cockpit(given, id, call);
         if (!record)
             return luaL_error(l, "%s", record.error().message.c_str());
         if (auto made = now.scene->add_cockpit(std::move(*record)); !made)
             return luaL_error(l, "%s: %s", call, made.error().message.c_str());
-        log(*now.scene, "new_cockpit " + id);
+        log(*now.scene, std::string("new_cockpit ") + id);
         push_handle(l, st->calls[m].cockpit, id, now.serial);
         return 1;
     });
@@ -1161,7 +1161,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             r.flight_path.reset();
         else if (going != LUA_TNIL)
             r.flight_path = three_at(l, -1, scene3d::ceilings::place, call,
-                                     "'flight_path' (the way the body goes, or false)");
+                                     core::tr("lua_scene3d.flight_path_way_body_goes").c_str());
         lua_pop(l, 1);
         if (const int named = field(l, 2, "label");
             named == LUA_TBOOLEAN && !lua_toboolean(l, -1)) {
@@ -1171,10 +1171,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             lua_pop(l, 1);
             if (const auto words = string_field(l, 2, "label", call)) {
                 if (words->size() > scene3d::ceilings::message)
-                    return luaL_error(l,
-                                      "%s: 'label' has more than %d letters (a technical "
-                                      "ceiling)",
-                                      call, static_cast<int>(scene3d::ceilings::message));
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.label_has_more_than_letters",
+                        {call, static_cast<int>(scene3d::ceilings::message)});
                 r.label = *words;
             }
         }
@@ -1195,25 +1194,22 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 static_cast<int>(whole_field(l, at, "elevation", -90, 90, what).value_or(0));
             c.name = string_field(l, at, "name", what).value_or("");
             if (c.name.size() > scene3d::ceilings::message)
-                return luaL_error(l, "%s: 'name' has more than %d letters (a technical ceiling)",
-                                  what, static_cast<int>(scene3d::ceilings::message));
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.name_has_more_than_letters",
+                    {what, static_cast<int>(scene3d::ceilings::message)});
             c.in_sight = flag_field(l, at, "in_sight", what).value_or(false);
             lua_pop(l, 1);
             r.compass = std::move(c);
         } else {
             lua_pop(l, 1);
             if (compass != LUA_TNIL)
-                return luaL_error(l,
-                                  "%s: 'compass' must be a table {bearing, elevation, name, "
-                                  "in_sight}, or false for none",
-                                  call);
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.compass_must_table_bearing_elevation", {call});
         }
         if (field(l, 2, "shields") != LUA_TNIL) {
             if (!lua_istable(l, -1) || lua_rawlen(l, -1) != 2)
-                return luaL_error(l,
-                                  "%s: 'shields' must be two whole numbers {before, behind} "
-                                  "from 0 to 100",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.shields_must_two_whole_numbers",
+                                                   {call});
             std::array<int, 2> both{};
             for (int k = 0; k < 2; ++k) {
                 lua_rawgeti(l, -1, k + 1);
@@ -1221,10 +1217,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 const lua_Integer v = lua_tointegerx(l, -1, &whole);
                 lua_pop(l, 1);
                 if (!whole || v < 0 || v > 100)
-                    return luaL_error(l,
-                                      "%s: 'shields' must be two whole numbers {before, "
-                                      "behind} from 0 to 100",
-                                      call);
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.shields_must_two_whole_numbers", {call});
                 both[static_cast<std::size_t>(k)] = static_cast<int>(v);
             }
             r.shields = both;
@@ -1238,16 +1232,18 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         } else if (target == LUA_TSTRING) {
             r.target = lua_tostring(l, -1);
             if (now.scene->bodies().slot_of(r.target) < 0)
-                return luaL_error(l, "%s: 'target' names \"%s\", which is no body of the scene",
-                                  call, r.target.c_str());
+                return starspeed::script::lua_fail(l, "lua_scene3d.target_names_which_no_body",
+                                                   {call, r.target.c_str()});
         } else if (target != LUA_TNIL) {
-            return luaL_error(l, "%s: 'target' must be a body, or false for none", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.target_must_body_false_none",
+                                               {call});
         }
         lua_pop(l, 1);
         if (const auto words = string_field(l, 2, "message", call)) {
             if (words->size() > scene3d::ceilings::message)
-                return luaL_error(l, "%s: 'message' has more than %d letters (a technical ceiling)",
-                                  call, static_cast<int>(scene3d::ceilings::message));
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.message_has_more_than_letters",
+                    {call, static_cast<int>(scene3d::ceilings::message)});
             r.message = *words;
         }
         const int lamps = field(l, 2, "lamps");
@@ -1256,24 +1252,21 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         } else if (lamps == LUA_TTABLE) {
             const auto count = lua_rawlen(l, -1);
             if (count > screens::cockpit_indicator::most)
-                return luaL_error(l,
-                                  "%s: 'lamps' is a list of a layout's lamps (%d at most, the "
-                                  "layouts' technical ceiling), each true or false",
-                                  call, static_cast<int>(screens::cockpit_indicator::most));
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.lamps_list_layouts_lamps_most",
+                    {call, static_cast<int>(screens::cockpit_indicator::most)});
             std::vector<bool> lit;
             for (lua_Unsigned i = 1; i <= count; ++i) {
                 lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
                 if (lua_type(l, -1) != LUA_TBOOLEAN)
-                    return luaL_error(l, "%s: each of 'lamps' must be true or false", call);
+                    return starspeed::script::lua_fail(l, "lua_scene3d.each_lamps_must_true_false",
+                                                       {call});
                 lit.push_back(lua_toboolean(l, -1) != 0);
                 lua_pop(l, 1);
             }
             r.lamps = std::move(lit);
         } else if (lamps != LUA_TNIL) {
-            return luaL_error(l,
-                              "%s: 'lamps' must be a list of true or false, or false for the "
-                              "fight's own",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.lamps_must_list_true_false", {call});
         }
         lua_pop(l, 1);
         now.scene->set_readings(number, std::move(r));
@@ -1283,13 +1276,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     fn("shake", [scene, log](lua_State* l) {
         auto& now = scene(l, "shake");
         const lua_Integer amount = luaL_checkinteger(l, 1);
-        luaL_argcheck(l, amount >= 0 && amount <= 256, 1, "a whole number from 0 to 256");
+        luaL_argcheck(l, amount >= 0 && amount <= 256, 1,
+                      core::tr("lua_scene3d.whole_number_from_0_256").c_str());
         const lua_Integer ticks = luaL_checkinteger(l, 2);
         luaL_argcheck(l, ticks >= 1 && ticks <= scene3d::ceilings::ticks, 2,
-                      "a number of ticks from 1 to 2147483647");
+                      core::tr("lua_scene3d.number_ticks_from_1_2147483647").c_str());
         now.scene->shake(static_cast<int>(amount), ticks);
-        log(*now.scene,
-            "shake " + std::to_string(amount) + " over " + std::to_string(ticks) + " ticks");
+        log(*now.scene, std::string("shake ") + std::to_string(amount) + " over " +
+                            std::to_string(ticks) + " ticks");
         return 0;
     });
     // ---- the drive ------------------------------------------------------------------------------
@@ -1303,14 +1297,15 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             only_keys(l, 1, {"to", "ticks", "ease", "along"}, call);
             const auto to = whole_field(l, 1, "to", 0, 100, call);
             if (!to)
-                return luaL_error(l, "%s: 'to' is needed (the rush, from 0 to 100)", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.needed_rush_from_0_100", {call});
             level = *to;
             options = 1;
         } else {
             int whole = 0;
             level = lua_tointegerx(l, 1, &whole);
             if (lua_type(l, 1) != LUA_TNUMBER || !whole || level < 0 || level > 100)
-                return luaL_error(l, "%s: the rush must be a whole number from 0 to 100", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.rush_must_whole_number_from",
+                                                   {call});
             if (!lua_isnoneornil(l, 2)) {
                 luaL_checktype(l, 2, LUA_TTABLE);
                 only_keys(l, 2, {"ticks", "ease", "along"}, call);
@@ -1337,23 +1332,25 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                     if (scene3d::system_body_name(id))
                         return luaL_error(l, "%s: 'along': %s", call,
                                           now.scene->body_problem(id).c_str());
-                    return luaL_error(l, "%s: 'along': the scene has no body \"%s\"", call,
-                                      id.c_str());
+                    return starspeed::script::lua_fail(l, "lua_scene3d.along_scene_has_no_body",
+                                                       {call, id.c_str()});
                 }
                 along = slot;
             } else if (type != LUA_TNIL) {
-                return luaL_error(l, "%s: 'along' must be a body, or false for none", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.along_must_body_false_none",
+                                                   {call});
             }
             lua_pop(l, 1);
         }
         now.scene->drive(static_cast<int>(level), ticks, how);
         if (along)
             now.scene->drive_along(*along);
-        log(*now.scene, "drive " + std::to_string(level) +
-                            (ticks > 0 ? " over " + std::to_string(ticks) + " ticks" : "") +
-                            (along ? *along >= 0 ? " along " + now.scene->bodies().id_of(*along)
-                                                 : std::string(" along nothing")
-                                   : std::string()));
+        log(*now.scene,
+            "drive " + std::to_string(level) +
+                (ticks > 0 ? (std::string(" over ") + std::to_string(ticks) + " ticks") : "") +
+                (along ? *along >= 0 ? " along " + now.scene->bodies().id_of(*along)
+                                     : " along nothing"
+                       : std::string()));
         return 0;
     });
     // ---- effects --------------------------------------------------------------------------------
@@ -1376,7 +1373,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (slot < 0) {
             if (scene3d::system_body_name(id))
                 luaL_error(l, "%s: '%s': %s", call, key, now.scene->body_problem(id).c_str());
-            luaL_error(l, "%s: '%s': the scene has no body \"%s\"", call, key, id.c_str());
+            starspeed::script::lua_fail(l, "lua_scene3d.scene_has_no_body",
+                                        {call, key, id.c_str()});
         }
         return slot;
     };
@@ -1418,15 +1416,13 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         }
         lua_pop(l, 1);
         if (type != LUA_TNIL && type != LUA_TSTRING)
-            luaL_error(l, "%s: 'sound' must be a cue's name, or false for none", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.sound_must_cues_name_false", {call});
         auto cue = string_field(l, index, "sound", call);
         // (An effect's sound has no handle to stop it by: one that plays until it is stopped is
         // for s.sound.)
         if (cue && now.scene->loops(*cue))
-            luaL_error(l,
-                       "%s: 'sound' \"%s\" plays until it is stopped: play it with s.sound, whose "
-                       "handle stops it",
-                       call, cue->c_str());
+            starspeed::script::lua_fail(l, "lua_scene3d.sound_plays_until_stopped_play",
+                                        {call, cue->c_str()});
         return cue;
     };
     const auto weapon_at = [](lua_State* l, int index, const char* call) {
@@ -1437,8 +1433,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
               std::pair{"ram", w::ram}, std::pair{"beam", w::beam}, std::pair{"ray", w::ray}})
             if (named == name)
                 return how;
-        luaL_error(l, "%s: 'weapon' must be \"bolt\", \"missile\", \"ram\", \"beam\" or \"ray\"",
-                   call);
+        starspeed::script::lua_fail(l, "lua_scene3d.weapon_must_bolt_missile_ram", {call});
         return w::bolt;
     };
     const auto result_at = [](lua_State* l, int index, const char* call) {
@@ -1450,7 +1445,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             return r::shield;
         if (named == "turned")
             return r::turned;
-        luaL_error(l, "%s: 'result' must be \"hull\", \"shield\" or \"turned\"", call);
+        starspeed::script::lua_fail(l, "lua_scene3d.result_must_hull_shield_turned", {call});
         return r::hull;
     };
     // A blow's keys (`weapon`, `result`, `damage`, `flash`, `sound`) into `order`.
@@ -1474,7 +1469,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         order.body = body_at_key(l, 1, "body", call);
         const bool at = field(l, 1, "at") != LUA_TNIL;
         if ((order.body >= 0) == at)
-            return luaL_error(l, "%s: give 'body' (a body blown up) or 'at' (a place)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.give_body_body_blown_up", {call});
         if (at) {
             const auto found = find_place(l, -1, *now.scene, call, "at");
             lua_pop(l, 1);
@@ -1489,7 +1484,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (const auto r = whole_field(l, 1, "radius", 1, scene3d::ceilings::place, call))
             order.radius = static_cast<std::int32_t>(*r);
         else if (at)
-            return luaL_error(l, "%s: a blast 'at' a place needs its 'radius' (whole units)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.blast_place_needs_radius_whole",
+                                               {call});
         order.keep_velocity = flag_field(l, 1, "keep_velocity", call).value_or(false);
         order.sound = sound_at(l, 1, call);
         if (auto made = now.scene->blast(order); !made)
@@ -1504,28 +1500,24 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         scene3d::particle_burst order;
         const auto effect = string_field(l, 1, "effect", call);
         if (!effect)
-            return luaL_error(l,
-                              "%s: 'effect' is needed: the name of a kind of particles in "
-                              "content/particles.json, for example effect = \"sparks\"",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.effect_needed_name_kind_particles",
+                                               {call});
         order.effect = *effect;
         // (A pack without lighting plays the line as nothing.)
         if (const auto& kinds = now.scene->setup().particles; !kinds.empty()) {
             const auto kind = kinds.find(order.effect);
             if (kind == kinds.end())
-                return luaL_error(l, "%s: content/particles.json has no kind of particles '%s'",
-                                  call, order.effect.c_str());
+                return starspeed::script::lua_fail(l, "lua_scene3d.content_particles_json_has_no",
+                                                   {call, order.effect.c_str()});
             if (kind->second.burst <= 0)
-                return luaL_error(l,
-                                  "%s: the kind of particles '%s' has no 'burst' in "
-                                  "content/particles.json, the number that leave at once: give it "
-                                  "one, for example \"burst\": 24",
-                                  call, order.effect.c_str());
+                return starspeed::script::lua_fail(l, "lua_scene3d.kind_particles_has_no_burst",
+                                                   {call, order.effect.c_str()});
         }
         order.body = body_at_key(l, 1, "body", call);
         const bool at = field(l, 1, "at") != LUA_TNIL;
         if ((order.body >= 0) == at)
-            return luaL_error(l, "%s: give 'body' (a body it leaves) or 'at' (a place)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.give_body_body_leaves_place",
+                                               {call});
         if (at) {
             const auto found = find_place(l, -1, *now.scene, call, "at");
             lua_pop(l, 1);
@@ -1545,12 +1537,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         whole_units("offset", "'offset'", order.offset);
         whole_units("facing", "'facing'", order.facing);
         if (at && order.offset != scene3d::vec64{})
-            return luaL_error(l, "%s: 'offset' goes with 'body': leave it out beside 'at'", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.offset_goes_body_leave_out", {call});
         if (order.facing == scene3d::vec64{})
-            return luaL_error(l,
-                              "%s: 'facing' is the way it goes and must not be all zero, for "
-                              "example facing = { 0, 0, 1 }",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.facing_way_goes_must_not", {call});
         if (const auto v = whole_field(l, 1, "level", 1, 100, call))
             order.level = static_cast<int>(*v);
         log(*now.scene, "burst " + order.effect);
@@ -1566,7 +1555,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         scene3d::hit_order order;
         order.body = body_at_key(l, 1, "body", call);
         if (order.body < 0)
-            return luaL_error(l, "%s: 'body' is needed (the body struck)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.body_needed_body_struck", {call});
         blow_keys(l, 1, order, call);
         if (field(l, 1, "offset") != LUA_TNIL)
             order.offset = place_at(l, -1, call, "'offset'");
@@ -1587,13 +1576,13 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         only_keys(l, 1, {"body", "ticks", "shield"}, call);
         const int body = body_at_key(l, 1, "body", call);
         if (body < 0)
-            return luaL_error(l, "%s: 'body' is needed", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.body_needed", {call});
         const bool shield = flag_field(l, 1, "shield", call).value_or(false);
         // (As long as a fight's blow lights a body, where no ticks are given.)
         const int frame = std::max(1, now.scene->setup().env.frame_ticks);
         const auto ticks = ticks_field(l, 1, call, 4 * (shield ? frame / 2 : frame));
         now.scene->flash(body, ticks, shield);
-        log(*now.scene, "flash " + now.scene->bodies().id_of(body) + " for " +
+        log(*now.scene, std::string("flash ") + now.scene->bodies().id_of(body) + " for " +
                             std::to_string(ticks) + " ticks" + (shield ? " (its shield)" : ""));
         return 0;
     });
@@ -1605,12 +1594,12 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const int from = body_at_key(l, 1, "from", call);
         const int to = body_at_key(l, 1, "to", call);
         if (from < 0 || to < 0)
-            return luaL_error(l, "%s: 'from' and 'to' are needed (bodies)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.from_needed_bodies", {call});
         if (from == to)
-            return luaL_error(l, "%s: a beam is from one body to another", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.beam_from_one_body_another", {call});
         const auto ticks = ticks_field(l, 1, call, 0);
         if (ticks < 1)
-            return luaL_error(l, "%s: 'ticks' is needed (1 or more)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.ticks_needed_1_more", {call});
         if (auto made = now.scene->beam(from, to, ticks); !made)
             return luaL_error(l, "%s: %s", call, made.error().message.c_str());
         return 0;
@@ -1626,7 +1615,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         scene3d::shot_order order;
         for (const char* key : {"from", "to"})
             if (field(l, 1, key) == LUA_TNIL)
-                return luaL_error(l, "%s: '%s' is needed (a body or a place)", call, key);
+                return starspeed::script::lua_fail(l, "lua_scene3d.needed_body_place", {call, key});
             else
                 lua_pop(l, 1);
         const auto from = body_or_place_at(l, 1, "from", call);
@@ -1641,22 +1630,24 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         order.target = to.body;
         order.to = *to.at;
         if (from.body >= 0 && from.body == to.body)
-            return luaL_error(l, "%s: a shot goes from one body to another", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.shot_goes_from_one_body", {call});
         const auto model = string_field(l, 1, "model", call).value_or("ships:4");
         const auto colon = model.find(':');
         if (colon == std::string::npos || colon == 0 || colon + 1 == model.size())
-            return luaL_error(l, "%s: 'model' must be \"<set>:<mesh>\"", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.model_must_set_mesh", {call});
         const auto& models = now.scene->setup().models;
-        auto found = models ? models(std::string_view(model).substr(0, colon),
-                                     std::string_view(model).substr(colon + 1))
-                            : core::result<scene3d::found_model>(
-                                  core::fail(core::errc::not_found, "the game has no models"));
+        auto found = models
+                         ? models(std::string_view(model).substr(0, colon),
+                                  std::string_view(model).substr(colon + 1))
+                         : core::result<scene3d::found_model>(core::fail(
+                               core::errc::not_found, core::tr("lua_scene3d.game_has_no_models")));
         if (!found)
             return luaL_error(l, "%s: 'model': %s", call, found.error().message.c_str());
         order.model = *found;
         const auto speed = whole_field(l, 1, "speed", 1, scene3d::ceilings::ticks, call);
         if (!speed)
-            return luaL_error(l, "%s: 'speed' is needed (whole units a second)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.speed_needed_whole_units_second",
+                                               {call});
         order.speed = *speed;
         // (What it does as it comes there: `then` is a word of Lua's own.)
         const auto effect = string_field(l, 1, "effect", call).value_or("hit");
@@ -1667,7 +1658,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         else if (effect == "none")
             order.end = scene3d::shot_order::then::none;
         else
-            return luaL_error(l, "%s: 'effect' must be \"hit\", \"blast\" or \"none\"", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.effect_must_hit_blast_none", {call});
         // (Its end's blow, or its end's blast: `sound` is what is heard at its end.)
         blow_keys(l, 1, order.hit, call);
         if (const auto r = whole_field(l, 1, "radius", 1, scene3d::ceilings::place, call))
@@ -1699,7 +1690,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto& now = scene(l, "system");
         luaL_checktype(l, 1, LUA_TTABLE);
         if (now.plain || now.scene->tick() != 0)
-            return luaL_error(l, "%s: a scene is set in a star system before its first wait", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.scene_set_star_system_before",
+                                               {call});
         auto given = json_at(l, 1, call);
         const auto record = scene3d::read_system(given, "");
         if (!record)
@@ -1748,19 +1740,20 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         o.what = scene3d::overlay::kind::caption;
         const auto text = string_field(l, 1, "text", call);
         if (!text)
-            return luaL_error(l, "%s: 'text' is needed", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.text_needed", {call});
         if (text->size() > 4000)
-            return luaL_error(l, "%s: 'text' has more than 4000 letters", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.text_has_more_than_4000", {call});
         o.text = *text;
         spot(l, o, call);
         o.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(255));
         const auto align = string_field(l, 1, "align", call).value_or("left");
         if (align != "left" && align != "centre" && align != "right")
-            return luaL_error(l, "%s: 'align' must be \"left\", \"centre\" or \"right\"", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.align_must_left_centre_right",
+                                               {call});
         o.align = align == "centre" ? 1 : align == "right" ? 2 : 0;
         o.font = string_field(l, 1, "font", call).value_or("body");
         if (o.font != "body" && o.font != "small")
-            return luaL_error(l, "%s: 'font' must be \"body\" or \"small\"", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.font_must_body_small", {call});
         return put(l, std::move(o), call);
     });
     fn("picture", [st, put, spot](lua_State* l) {
@@ -1768,14 +1761,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 1, LUA_TTABLE);
         only_keys(l, 1, {"name", "x", "y", "layer", "ticks", "slide"}, call);
         if (field(l, 1, "slide") != LUA_TNIL)
-            return luaL_error(l, "%s: 'slide' is not read yet by this version of the program",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.slide_not_read_yet_version", {call});
         lua_pop(l, 1);
         scene3d::overlay o;
         o.what = scene3d::overlay::kind::picture;
         const auto name = string_field(l, 1, "name", call);
         if (!name || name->empty())
-            return luaL_error(l, "%s: 'name' is needed (a picture of pictures/)", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.name_needed_picture_pictures",
+                                               {call});
         (void)st;
         o.text = *name;
         spot(l, o, call);
@@ -1811,8 +1804,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             int whole = 0;
             const lua_Integer entry = lua_tointegerx(l, -1, &whole);
             if (!whole || entry < 0 || entry > 255)
-                return luaL_error(l, "%s: 'to' must be \"black\", \"white\" or an entry from 0 to 255",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.must_black_white_entry_from",
+                                                   {call});
             f.colour = scene3d::fade::to::entry;
             f.entry = static_cast<int>(entry);
         } else if (type == LUA_TSTRING || type == LUA_TNIL) {
@@ -1820,11 +1813,11 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             if (to == "white")
                 f.colour = scene3d::fade::to::white;
             else if (to != "black")
-                return luaL_error(l, "%s: 'to' must be \"black\", \"white\" or an entry from 0 to 255",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.must_black_white_entry_from",
+                                                   {call});
         } else {
-            return luaL_error(l, "%s: 'to' must be \"black\", \"white\" or an entry from 0 to 255",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.must_black_white_entry_from",
+                                               {call});
         }
         lua_pop(l, 1);
         f.ticks = ticks_field(l, 1, call, 0);
@@ -1841,7 +1834,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!st->data || st->data->cues.find(name) != nullptr)
             return true;
         if (told->emplace(name).second)
-            st->runtime.log(m->id(), "the game has no sound called '" + std::string(name) + "'");
+            st->runtime.log(m->id(),
+                            core::tr("lua_scene3d.game_has_no_sound_called", {std::string(name)}));
         return false;
     };
     fn("sound", [scene, log, cue_known](lua_State* l) {
@@ -1851,7 +1845,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
             only_keys(l, 2, {"fade_in"}, "s.sound");
-            fade_in = whole_field(l, 2, "fade_in", 0, scene3d::ceilings::ticks, "s.sound").value_or(0);
+            fade_in =
+                whole_field(l, 2, "fade_in", 0, scene3d::ceilings::ticks, "s.sound").value_or(0);
         }
         auto made = now.scene->start_sound(cue_known(cue) ? cue : std::string(), fade_in);
         if (!made)
@@ -1865,9 +1860,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const lua_Integer handle = luaL_checkinteger(l, 1);
         const lua_Integer ticks = luaL_optinteger(l, 2, 0);
         luaL_argcheck(l, ticks >= 0 && ticks <= scene3d::ceilings::ticks, 2,
-                      "a number of ticks to fade over");
+                      core::tr("lua_scene3d.number_ticks_fade_over").c_str());
         now.scene->stop_sound(static_cast<int>(std::clamp<lua_Integer>(handle, 0, 1 << 30)), ticks);
-        log(*now.scene, "stop_sound " + std::to_string(handle));
+        log(*now.scene, std::string("stop_sound ") + std::to_string(handle));
         return 0;
     });
     fn("music", [scene, log, cue_known](lua_State* l) {
@@ -1898,16 +1893,19 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                            std::string& name) -> ui::box_record {
         index = lua_absindex(l, index);
         const auto kind_word = [](ui::box_kind k) {
-            return k == ui::box_kind::words ? "words" : k == ui::box_kind::answers ? "answers"
-                                                                                  : "menu";
+            return k == ui::box_kind::words     ? "words"
+                   : k == ui::box_kind::answers ? "answers"
+                                                : "menu";
         };
-        const auto takes = [&](ui::box_kind k) { return std::ranges::find(kinds, k) != kinds.end(); };
+        const auto takes = [&](ui::box_kind k) {
+            return std::ranges::find(kinds, k) != kinds.end();
+        };
         ui::box_record record;
         if (lua_isnoneornil(l, index)) {
             name = otherwise;
             if (const auto* own = d.boxes().find(name))
                 record = *own;
-            record.kind = name == "menu" ? ui::box_kind::menu
+            record.kind = name == "menu"      ? ui::box_kind::menu
                           : name == "answers" ? ui::box_kind::answers
                                               : ui::box_kind::words;
             return record;
@@ -1916,8 +1914,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             name = lua_tostring(l, index);
             if (const auto* own = d.boxes().find(name)) {
                 if (!takes(own->kind))
-                    luaL_error(l, "%s: the box \"%s\" is a %s box, which this call does not use",
-                               call, name.c_str(), kind_word(own->kind));
+                    starspeed::script::lua_fail(l, "lua_scene3d.box_box_which_call_does",
+                                                {call, name.c_str(), kind_word(own->kind)});
                 return *own;
             }
             for (const auto k : kinds)
@@ -1925,10 +1923,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                     record.kind = k;
                     return record;
                 }
-            luaL_error(l, "%s: the scene has no box \"%s\"", call, name.c_str());
+            starspeed::script::lua_fail(l, "lua_scene3d.scene_has_no_box", {call, name.c_str()});
         }
         if (!lua_istable(l, index))
-            luaL_error(l, "%s: 'box' must be the name of a box, or a table of a box's keys", call);
+            starspeed::script::lua_fail(l, "lua_scene3d.box_must_name_box_table", {call});
         auto given = json_at(l, index, call);
         auto kind = *kinds.begin();
         if (const auto said = given.find("kind"); said != given.end() && said->is_string())
@@ -1951,10 +1949,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                                 std::size_t most, bool needed) -> std::string {
         const auto text = string_field(l, index, key, call);
         if (!text && needed)
-            luaL_error(l, "%s: '%s' is needed", call, key);
+            starspeed::script::lua_fail(l, "lua_scene3d.needed", {call, key});
         if (text && text->size() > most)
-            luaL_error(l, "%s: '%s' has more than %d letters (a technical ceiling)", call, key,
-                       static_cast<int>(most));
+            starspeed::script::lua_fail(l, "lua_scene3d.has_more_than_letters_technical",
+                                        {call, key, static_cast<int>(most)});
         return text.value_or("");
     };
     fn("say", [scene, log, box_at, words_field, skips_by](lua_State* l) {
@@ -1973,11 +1971,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const auto ticks = ticks_field(l, 1, call, 0);
         const bool key = flag_field(l, 1, "key", call).value_or(false);
         if (key && now.plain)
-            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait for a key", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.scenes_on_skip_on_end", {call});
         if (key && skips_by(now) == scene3d::scene_options::skip_by::any)
-            return luaL_error(l, "%s: 'key' waits for a key, and any key skips this scene (skip = "
-                                 "\"any\")",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.key_waits_key_any_key", {call});
         if (!key && ticks > 0)
             said.until = now.scene->tick() + ticks;
         const std::string box = said.box;
@@ -1987,8 +1983,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!key)
             return 0;
         now.scene->wait_key(ticks > 0 ? now.scene->tick() + ticks : -1, box);
-        log(*now.scene, "wait_key" + (ticks > 0 ? " for " + std::to_string(ticks) + " ticks"
-                                                : std::string()));
+        log(*now.scene,
+            "wait_key" + (ticks > 0 ? (std::string(" for ") + std::to_string(ticks) + " ticks")
+                                    : std::string()));
         return lua_mod::yield(l, 0);
     });
     fn("unsay", [scene, log](lua_State* l) {
@@ -2008,14 +2005,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             ticks = ticks_field(l, 1, call, 0);
         }
         if (now.plain)
-            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.scenes_on_skip_on_end_cannot",
+                                               {call});
         if (skips_by(now) == scene3d::scene_options::skip_by::any)
-            return luaL_error(l, "%s: any key skips this scene (skip = \"any\"): it cannot wait for "
-                                 "one",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.any_key_skips_scene_skip", {call});
         now.scene->wait_key(ticks > 0 ? now.scene->tick() + ticks : -1);
-        log(*now.scene, "wait_key" + (ticks > 0 ? " for " + std::to_string(ticks) + " ticks"
-                                                : std::string()));
+        log(*now.scene,
+            "wait_key" + (ticks > 0 ? (std::string(" for ") + std::to_string(ticks) + " ticks")
+                                    : std::string()));
         return lua_mod::yield(l, 0);
     });
     fn("choice", [scene, log, box_at, words_field](lua_State* l) {
@@ -2024,21 +2021,21 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         luaL_checktype(l, 1, LUA_TTABLE);
         only_keys(l, 1, {"words", "speaker", "box", "answers", "default", "timeout", "name"}, call);
         if (now.plain)
-            return luaL_error(l, "%s: a scene's on_skip and on_end cannot wait for an answer", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.scenes_on_skip_on_end_cannot_wait",
+                                               {call});
         scene3d::choice_up up;
         if (const auto name = string_field(l, 1, "name", call)) {
             if (!scene3d::scene_name(*name))
-                return luaL_error(l, "%s: 'name' must be 1 to 24 lower case letters, digits and "
-                                     "'_', starting with a letter",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.name_must_1_24_lower", {call});
             up.name = *name;
         }
         if (field(l, 1, "answers") != LUA_TTABLE || lua_rawlen(l, -1) < 1)
-            return luaL_error(l, "%s: 'answers' must be a list of one or more answers", call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.answers_must_list_one_more", {call});
         const auto count = lua_rawlen(l, -1);
         if (count > scene3d::ceilings::answers)
-            return luaL_error(l, "%s: more than %d answers (a technical ceiling)", call,
-                              static_cast<int>(scene3d::ceilings::answers));
+            return starspeed::script::lua_fail(
+                l, "lua_scene3d.more_than_answers_technical_ceiling",
+                {call, static_cast<int>(scene3d::ceilings::answers)});
         for (lua_Unsigned i = 1; i <= count; ++i) {
             lua_rawgeti(l, -1, static_cast<lua_Integer>(i));
             std::string text;
@@ -2050,13 +2047,13 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 text = words_field(l, -1, "text", call, scene3d::ceilings::words, true);
                 shown = flag_field(l, -1, "shown", call).value_or(true);
             } else {
-                return luaL_error(l, "%s: answer %d must be words, or a table {text, shown}", call,
-                                  static_cast<int>(i));
+                return starspeed::script::lua_fail(l, "lua_scene3d.answer_must_words_table_text",
+                                                   {call, static_cast<int>(i)});
             }
             if (text.size() > scene3d::ceilings::words)
-                return luaL_error(l, "%s: answer %d has more than %d letters (a technical ceiling)",
-                                  call, static_cast<int>(i),
-                                  static_cast<int>(scene3d::ceilings::words));
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.answer_has_more_than_letters",
+                    {call, static_cast<int>(i), static_cast<int>(scene3d::ceilings::words)});
             lua_pop(l, 1);
             if (shown) {
                 up.answers.push_back(std::move(text));
@@ -2067,11 +2064,12 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const auto fallback =
             whole_field(l, 1, "default", 1, static_cast<std::int64_t>(count), call);
         if (!fallback)
-            return luaL_error(l, "%s: 'default' is needed: the answer Escape and the timeout take",
-                              call);
+            return starspeed::script::lua_fail(
+                l, "lua_scene3d.default_needed_answer_escape_timeout", {call});
         up.fallback = static_cast<int>(*fallback);
         if (up.shown_as(up.fallback) < 0)
-            return luaL_error(l, "%s: the default answer (%d) must be shown", call, up.fallback);
+            return starspeed::script::lua_fail(l, "lua_scene3d.default_answer_must_shown",
+                                               {call, up.fallback});
         if (const auto t = whole_field(l, 1, "timeout", 0, scene3d::ceilings::ticks, call))
             up.timeout = *t;
         std::string box;
@@ -2087,7 +2085,8 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!words.empty() || !speaker.empty()) {
             question.emplace();
             question->box = "words";
-            if (const auto* own = now.scene->boxes().find("words"); own && own->kind == ui::box_kind::words)
+            if (const auto* own = now.scene->boxes().find("words");
+                own && own->kind == ui::box_kind::words)
                 question->look = *own;
             if (const auto problem = now.scene->font_problem(question->look); !problem.empty())
                 return luaL_error(l, "%s: %s", call, problem.c_str());
@@ -2096,8 +2095,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         }
         const auto shown = up.answers.size();
         now.scene->put_choice(std::move(up), std::move(question));
-        log(*now.scene, "choice " + now.scene->choice()->name + ": " + std::to_string(shown) +
-                            " answers shown of " + std::to_string(count) + " (" + box + ")");
+        log(*now.scene, std::string("choice ") + now.scene->choice()->name + ": " +
+                            std::to_string(shown) + " answers shown of " + std::to_string(count) +
+                            " (" + box + ")");
         return lua_mod::yield(l, 0);
     });
     calls.functions = luaL_ref(l, LUA_REGISTRYINDEX);
@@ -2116,7 +2116,8 @@ make_scene3d_state(lua_runtime& runtime, std::shared_ptr<hooks::script_requests>
 
 void forget_scenes(lua_scene3d& state, const lua_mod& mod) {
     std::erase_if(state.scenes, [&](const auto& entry) { return entry.second.mod == &mod; });
-    std::erase_if(state.order, [&](const std::string& name) { return !state.scenes.contains(name); });
+    std::erase_if(state.order,
+                  [&](const std::string& name) { return !state.scenes.contains(name); });
 }
 
 std::unique_ptr<hooks::scene3d_scripts> scene3d_service(std::shared_ptr<lua_scene3d> state) {
@@ -2137,14 +2138,12 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
         const int function = with_options ? 3 : 2;
         luaL_checktype(l, function, LUA_TFUNCTION);
         if (!mod.loading())
-            return luaL_error(l, "ss.scene3d is for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_scene3d.ss_scene3d_mods_main_chunk");
         if (!scene3d::scene_name(name))
-            return luaL_error(l, "%s: '%s' is no name of a 3D scene (1 to 24 lower case letters, "
-                                 "digits and '_', starting with a letter)",
-                              call, text);
+            return starspeed::script::lua_fail(l, "lua_scene3d.no_name_3d_scene_1", {call, text});
         if (const auto at = st->scenes.find(name); at != st->scenes.end())
-            return luaL_error(l, "%s: the 3D scene '%s' is registered already (by mod %s)", call,
-                              text, at->second.mod->id().c_str());
+            return starspeed::script::lua_fail(l, "lua_scene3d.3d_scene_registered_already_mod",
+                                               {call, text, at->second.mod->id().c_str()});
         registered scene;
         scene.mod = &mod;
         scene.options.set = name;
@@ -2161,17 +2160,20 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
             else if (skip == "none")
                 scene.options.skip = scene3d::scene_options::skip_by::none;
             else
-                return luaL_error(l, "%s: 'skip' must be \"escape\", \"any\" or \"none\"", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.skip_must_escape_any_none",
+                                                   {call});
             scene.options.music = string_field(l, 2, "music", call).value_or("keep");
             if (scene.options.music.empty())
-                return luaL_error(l, "%s: 'music' must be \"keep\", \"silence\" or a cue", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.music_must_keep_silence_cue",
+                                                   {call});
             if (st->data && scene.options.music != "keep" && scene.options.music != "silence" &&
                 !st->data->cues.find(scene.options.music))
-                st->runtime.log(mod.id(), "ss.scene3d: the game has no sound called '" +
-                                              scene.options.music + "'");
+                st->runtime.log(mod.id(), core::tr("lua_scene3d.ss_scene3d_game_has_no",
+                                                   {scene.options.music}));
             const auto after = string_field(l, 2, "music_after", call).value_or("keep");
             if (after != "keep" && after != "stop")
-                return luaL_error(l, "%s: 'music_after' must be \"keep\" or \"stop\"", call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.music_after_must_keep_stop",
+                                                   {call});
             scene.options.music_stops_after = after == "stop";
             scene.options.seed = whole_field(l, 2, "seed", 0, 2147483647, call).value_or(1);
             const int set = field(l, 2, "set");
@@ -2180,24 +2182,21 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
             else if (set == LUA_TSTRING && scene3d::scene_name(lua_tostring(l, -1)))
                 scene.options.set = lua_tostring(l, -1);
             else if (set != LUA_TNIL)
-                return luaL_error(l, "%s: 'set' must be the name of a set file of scenes/3d/, or "
-                                     "false for none",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.set_must_name_set_file", {call});
             lua_pop(l, 1);
             // (The arguments the walk plays the scene with: a list of tables.)
             if (const int walk = field(l, 2, "walk_args"); walk != LUA_TNIL) {
                 if (walk != LUA_TTABLE)
-                    return luaL_error(l, "%s: 'walk_args' must be a list of argument tables", call);
+                    return starspeed::script::lua_fail(
+                        l, "lua_scene3d.walk_args_must_list_argument", {call});
                 const auto list = json_at(l, lua_gettop(l), call);
                 if (!list.is_array() || list.empty())
-                    return luaL_error(l,
-                                      "%s: 'walk_args' must be a list of one or more argument "
-                                      "tables",
-                                      call);
+                    return starspeed::script::lua_fail(l, "lua_scene3d.walk_args_must_list_one",
+                                                       {call});
                 for (const auto& one : list) {
                     if (!one.is_object() && !(one.is_array() && one.empty()))
-                        return luaL_error(l, "%s: 'walk_args' must be a list of argument tables",
-                                          call);
+                        return starspeed::script::lua_fail(
+                            l, "lua_scene3d.walk_args_must_list_argument", {call});
                     scene.options.walk_args.push_back(one.is_object() ? one.dump()
                                                                       : std::string("{}"));
                 }
@@ -2212,7 +2211,7 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
                 }
                 lua_pop(l, 1);
                 if (type != LUA_TNIL)
-                    return luaL_error(l, "%s: '%s' must be a function", call, key);
+                    return starspeed::script::lua_fail(l, "lua_scene3d.must_function", {call, key});
             }
         }
         lua_pushvalue(l, function);
@@ -2228,9 +2227,9 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string name(text, size);
         if (mod.loading())
-            return luaL_error(l, "a request is not for the mod's main chunk");
+            return starspeed::script::lua_fail(l, "lua_scene3d.request_not_mods_main_chunk");
         if (!st->scenes.contains(name))
-            return luaL_error(l, "%s: there is no 3D scene '%s'", call, text);
+            return starspeed::script::lua_fail(l, "lua_scene3d.there_no_3d_scene", {call, text});
         hooks::script_request request;
         request.what = hooks::script_request::kind::scene3d;
         request.name = name;
@@ -2247,17 +2246,15 @@ void give_scene3d(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod,
             once = flag_field(l, 3, "once", call).value_or(true);
             place = string_field(l, 3, "place", call);
             if (place && *place != "before" && *place != "after" && *place != "instead")
-                return luaL_error(l, "%s: 'place' must be \"before\", \"after\" or \"instead\"",
-                                  call);
+                return starspeed::script::lua_fail(l, "lua_scene3d.place_must_before_after_instead",
+                                                   {call});
         }
         // (`instead` only where the moment has a part of its own to replace; checked before
         // anything else, so that it is said wherever it is wrong.)
         hooks::scene_placing* const moment = st->requests->moment();
         if (place == "instead" && moment && !st->requests->moment_replaceable())
-            return luaL_error(l,
-                              "%s: 'place' \"instead\" is for a moment with a part of its own to "
-                              "replace (its 'replaceable' is true), and this one has none",
-                              call);
+            return starspeed::script::lua_fail(l, "lua_scene3d.place_instead_moment_part_own",
+                                               {call});
         request.numbers["once"] = once ? 1 : 0;
         // (Once a game: a scene the game has seen is not asked for again.)
         if (once)

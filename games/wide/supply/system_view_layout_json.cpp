@@ -1,6 +1,7 @@
 #include "games/wide/supply/system_view_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -189,7 +190,7 @@ public:
         if (!in_.keys(*at, {"size"}, w) || !in_.words(*at, "size", size, w, true))
             return false;
         if (size != "large" && size != "small")
-            return in_.fail(w, "'size' must be \"large\" or \"small\"");
+            return in_.fail(w, core::tr("system_view_layout_json.size_must_large_small"));
         l.font = size == "small" ? layout::body_font::small : layout::body_font::large;
         return true;
     }
@@ -202,17 +203,17 @@ public:
             return true;
         const std::string_view w = "'menu_without'";
         if (!at->is_array() || at->size() > 5)
-            return in_.fail(w, "must be a list of at most five line names");
+            return in_.fail(w, core::tr("system_view_layout_json.must_list_most_five_line"));
         for (const auto& name : *at) {
             static constexpr std::array<std::string_view, 5> names{"talk", "trade", "mine", "fly",
                                                                    "ship"};
             const auto found =
                 name.is_string() ? std::ranges::find(names, name.get<std::string>()) : names.end();
             if (found == names.end())
-                return in_.fail(w, "has a name that is not talk, trade, mine, fly or ship");
+                return in_.fail(w, core::tr("system_view_layout_json.has_name_not_talk_trade"));
             const int line = static_cast<int>(found - names.begin());
             if (std::ranges::find(l.left_out, line) != l.left_out.end())
-                return in_.fail(w, "names a line twice");
+                return in_.fail(w, core::tr("system_view_layout_json.names_line_twice"));
             l.left_out.push_back(line);
         }
         return true;
@@ -223,12 +224,12 @@ public:
         const int w = l.space.width, h = l.space.height;
         const auto inside = [&](const layout::place& p, std::string_view key) {
             return (p.x < w && p.y < h) ||
-                   in_.fail(quoted(key), "lies outside the space (" + std::to_string(w) + " by " +
-                                             std::to_string(h) + ")");
+                   in_.fail(quoted(key), core::tr("system_view_layout_json.lies_outside_space",
+                                                  {std::to_string(w), std::to_string(h)}));
         };
         const auto within = [&](bool ok, std::string_view key) {
-            return ok || in_.fail(quoted(key), "goes beyond the space (" + std::to_string(w) +
-                                                   " by " + std::to_string(h) + ")");
+            return ok || in_.fail(quoted(key), core::tr("system_view_layout_json.goes_beyond_space",
+                                                        {std::to_string(w), std::to_string(h)}));
         };
         if (l.picture) {
             const auto& a = l.picture->area;
@@ -248,8 +249,7 @@ public:
                inside(l.deposits.first, "deposits") &&
                within(l.deposits.across < w && l.deposits.down < h, "deposits") &&
                inside(l.nothing, "nothing") && inside(l.message, "message") &&
-               (!l.fuel || inside(*l.fuel, "fuel")) &&
-               inside(l.menu.at, "menu") &&
+               (!l.fuel || inside(*l.fuel, "fuel")) && inside(l.menu.at, "menu") &&
                within(l.menu.at.x + l.menu.width <= w && l.menu.step < h, "menu") &&
                (!l.pointer ||
                 (inside(l.pointer->at, "pointer") &&
@@ -271,29 +271,31 @@ core::result<screens::system_view_layout> read_system_view_layout(std::string_vi
     record_reader r(file);
     auto& in = r.in();
     if (doc.is_discarded())
-        return core::fail(core::errc::invalid, file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("system_view_layout_json.not_json",
+                                                        {file, core::json_fault_note(text)}));
     layout l = screens::original_system_view_layout();
-    const bool ok =
-        in.keys(doc, {"space",         "shape",          "title",          "frame",
-                      "owner",         "status",         "position",       "fuel",
-                      "deposits_heading",
-                      "deposits",      "nothing",        "message",        "menu",
-                      "pointer",       "colours",        "picture",        "description",
-                      "font",          "hide_unvisited", "hide_unscanned", "scan_probes",
-                      "leave_by_flow", "menu_without", "show_closed_lines"},
-                "") &&
-        in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
-        r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
-        r.place(doc, "position", l.position) && r.optional_place(doc, "fuel", l.fuel) &&
-        r.place(doc, "deposits_heading", l.deposits_heading) && r.deposits(doc, l.deposits) &&
-        r.place(doc, "nothing", l.nothing) && r.place(doc, "message", l.message) &&
-        r.menu(doc, l.menu) && r.pointer(doc, l) && r.colours(doc, l.colours) &&
-        r.picture(doc, l) && r.description(doc, l) && r.font(doc, l) &&
-        in.flag(doc, "hide_unvisited", l.hide_unvisited, "") &&
-        in.flag(doc, "hide_unscanned", l.hide_unscanned, "") &&
-        in.number(doc, "scan_probes", 1, 2, l.scan_probes, "") &&
-        in.flag(doc, "leave_by_flow", l.leave_by_flow, "") && r.menu_without(doc, l) &&
-        in.flag(doc, "show_closed_lines", l.show_closed_lines, "") && r.fits(l);
+    const bool ok = in.keys(doc, {"space",          "shape",          "title",
+                                  "frame",          "owner",          "status",
+                                  "position",       "fuel",           "deposits_heading",
+                                  "deposits",       "nothing",        "message",
+                                  "menu",           "pointer",        "colours",
+                                  "picture",        "description",    "font",
+                                  "hide_unvisited", "hide_unscanned", "scan_probes",
+                                  "leave_by_flow",  "menu_without",   "show_closed_lines"},
+                            "") &&
+                    in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
+                    r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
+                    r.place(doc, "position", l.position) && r.optional_place(doc, "fuel", l.fuel) &&
+                    r.place(doc, "deposits_heading", l.deposits_heading) &&
+                    r.deposits(doc, l.deposits) && r.place(doc, "nothing", l.nothing) &&
+                    r.place(doc, "message", l.message) && r.menu(doc, l.menu) &&
+                    r.pointer(doc, l) && r.colours(doc, l.colours) && r.picture(doc, l) &&
+                    r.description(doc, l) && r.font(doc, l) &&
+                    in.flag(doc, "hide_unvisited", l.hide_unvisited, "") &&
+                    in.flag(doc, "hide_unscanned", l.hide_unscanned, "") &&
+                    in.number(doc, "scan_probes", 1, 2, l.scan_probes, "") &&
+                    in.flag(doc, "leave_by_flow", l.leave_by_flow, "") && r.menu_without(doc, l) &&
+                    in.flag(doc, "show_closed_lines", l.show_closed_lines, "") && r.fits(l);
     if (!ok)
         return std::unexpected(in.error());
     return l;

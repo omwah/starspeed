@@ -1,6 +1,7 @@
 #pragma once
 // Whether the models that `rules/fleet_ships.json` names are in the game's lists of models.
 
+#include "core/words.h"
 #include "games/common/combat/fleet_ships.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/supply/content_source.h"
@@ -25,13 +26,12 @@ inline std::vector<std::string> models_beyond(const combat::fleet_people& people
         const auto count = static_cast<int>(content.mesh_names(set).size());
         if (count == 0 || (model >= least && model < least + count))
             return true;
-        wrong.push_back("The model of " + what + " is " + std::to_string(model) + ", and models/" +
-                        set + ".json has no such model. It has " + std::to_string(count) +
-                        (count == 1
-                             ? " model, so the number must be " + std::to_string(least)
-                             : " models, so the number must be from " + std::to_string(least) +
-                                   " to " + std::to_string(least + count - 1)) +
-                        ".");
+        wrong.push_back(core::tr(
+            "fleet_models.model_models_json_has_no",
+            {what, std::to_string(model), set, std::to_string(count),
+             (count == 1 ? core::tr("fleet_models.model_number_must", {std::to_string(least)})
+                         : core::tr("fleet_models.models_number_must_from",
+                                    {std::to_string(least), std::to_string(least + count - 1)}))}));
         return false;
     };
     const auto& shown = traits.presentation;
@@ -51,10 +51,11 @@ inline std::vector<std::string> models_beyond(const combat::fleet_people& people
         if (sets.empty())
             sets.insert(set_of(0));
         for (const auto& set : sets)
-            if (!set.empty() && !judge("the ship " + kind, ship.model, first, set))
+            if (!set.empty() &&
+                !judge(core::tr("fleet_models.ship", {kind}), ship.model, first, set))
                 break;
         for (const auto& [called, weapon] : ship.weapons)
-            judge("the weapon " + called + " of the ship " + kind, weapon.model, 0, "ships");
+            judge(core::tr("fleet_models.weapon_ship", {called, kind}), weapon.model, 0, "ships");
     }
     return wrong;
 }

@@ -767,8 +767,9 @@ result set_fleet_ships(studio_session& on, const std::string& command, const jso
         if (auto wrong = games::combat::fleets_beyond(asked, kinds); !wrong.empty()) {
             // (The one fleet asked for is told by its own number.)
             auto why = wrong.front();
-            why.replace(0, std::string_view("Fleet 1").size(),
-                        "Fleet " + std::to_string(*index + 1));
+            constexpr std::string_view first = "Fleet 1";
+            if (const auto at = why.find(first); at != std::string::npos)
+                why.replace(at, first.size(), "Fleet " + std::to_string(*index + 1));
             return refuse(tr("fleet.nothing_written", {why}));
         }
     {

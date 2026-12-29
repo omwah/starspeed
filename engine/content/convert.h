@@ -2,6 +2,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <array>
@@ -16,12 +17,12 @@ namespace starspeed::content {
 /// transparency in its palettes).
 inline core::result<image> to_rgba(const image& src, const palette* fallback = nullptr) {
     if (!src.valid())
-        return core::fail(core::errc::invalid, "image: pixel data does not match size");
+        return core::fail(core::errc::invalid, core::tr("convert.image_pixel_data_does_not"));
     if (src.format == pixel_format::rgba8)
         return src;
     const palette* pal = src.pal ? &*src.pal : fallback;
     if (!pal)
-        return core::fail(core::errc::invalid, "image: indexed image has no palette");
+        return core::fail(core::errc::invalid, core::tr("convert.image_indexed_image_has_no"));
     image out;
     out.width = src.width;
     out.height = src.height;
@@ -42,11 +43,11 @@ inline core::result<image> to_rgba(const image& src, const palette* fallback = n
 inline core::result<void> write_rgba(const image& src, std::uint8_t* dst, std::size_t pitch,
                                      const palette* fallback = nullptr) {
     if (!src.valid())
-        return core::fail(core::errc::invalid, "image: pixel data does not match size");
+        return core::fail(core::errc::invalid, core::tr("convert.image_pixel_data_does_not"));
     const auto width = static_cast<std::size_t>(std::max(0, src.width));
     const auto height = static_cast<std::size_t>(std::max(0, src.height));
     if (pitch < width * 4)
-        return core::fail(core::errc::invalid, "image: rows closer than a row of pixels");
+        return core::fail(core::errc::invalid, core::tr("convert.image_rows_closer_than_row"));
     if (src.format == pixel_format::rgba8) {
         for (std::size_t y = 0; y < height; ++y)
             std::memcpy(dst + y * pitch, src.pixels.data() + y * width * 4, width * 4);
@@ -54,7 +55,7 @@ inline core::result<void> write_rgba(const image& src, std::uint8_t* dst, std::s
     }
     const palette* pal = src.pal ? &*src.pal : fallback;
     if (!pal)
-        return core::fail(core::errc::invalid, "image: indexed image has no palette");
+        return core::fail(core::errc::invalid, core::tr("convert.image_indexed_image_has_no"));
     std::array<std::uint32_t, 256> table;
     for (std::size_t c = 0; c < table.size(); ++c) {
         const rgb colour = pal->colors[c];

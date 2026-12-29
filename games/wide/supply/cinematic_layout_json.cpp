@@ -1,6 +1,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/sequence/front_json.h"
 
 #include <algorithm>
@@ -33,7 +34,8 @@ constexpr std::size_t most_id = 24, most_triggers = 8;
 
 /// "a drift", "an orbit".
 std::string article(std::string_view noun) {
-    const bool vowel = !noun.empty() && std::string_view("aeiou").find(noun.front()) != std::string_view::npos;
+    const bool vowel =
+        !noun.empty() && std::string_view("aeiou").find(noun.front()) != std::string_view::npos;
     return std::string(vowel ? "an " : "a ") + std::string(noun);
 }
 
@@ -63,15 +65,16 @@ public:
                const std::string& where, bool needed = false) {
         const auto at = from.find(key);
         if (at == from.end())
-            return needed ? in_.fail(where, quoted(key) + " is needed") : true;
+            return needed ? in_.fail(where, core::tr("cinematic_layout_json.needed", {quoted(key)}))
+                          : true;
         const auto fits = [this](const json& v) {
             return sequence::whole_between(v, -furthest_, furthest_);
         };
         if (!at->is_array() || at->size() != 3 || !fits((*at)[0]) || !fits((*at)[1]) ||
             !fits((*at)[2]))
-            return in_.fail(where, quoted(key) + " must be three whole numbers from " +
-                                       std::to_string(-furthest_) + " to " +
-                                       std::to_string(furthest_) + " (x, y, z)");
+            return in_.fail(where, core::tr("cinematic_layout_json.must_three_whole_numbers_from",
+                                            {quoted(key), std::to_string(-furthest_),
+                                             std::to_string(furthest_)}));
         out = {(*at)[0].get<int>(), (*at)[1].get<int>(), (*at)[2].get<int>()};
         return true;
     }
@@ -83,11 +86,13 @@ public:
                 E& out, const std::string& where, bool needed = false) {
         const auto at = from.find(key);
         if (at == from.end())
-            return needed ? in_.fail(where, quoted(key) + " is needed") : true;
+            return needed ? in_.fail(where, core::tr("cinematic_layout_json.needed", {quoted(key)}))
+                          : true;
         const auto found =
             at->is_string() ? std::ranges::find(names, at->get<std::string>()) : names.end();
         if (found == names.end())
-            return in_.fail(where, quoted(key) + " must be one of " + one_of(names));
+            return in_.fail(
+                where, core::tr("cinematic_layout_json.must_one", {quoted(key), one_of(names)}));
         out = static_cast<E>(found - names.begin());
         return true;
     }
@@ -99,16 +104,15 @@ public:
         const auto at = from.find("label");
         if (at == from.end())
             return true;
-        const bool plain =
-            at->is_string() && !at->get<std::string>().empty() &&
-            at->get<std::string>().size() <= cinematic_view::most_label &&
-            at->get<std::string>().front() != ' ' && at->get<std::string>().back() != ' ' &&
-            std::ranges::all_of(at->get<std::string>(),
-                                [](char c) { return c >= 0x20 && c <= 0x7E; });
+        const bool plain = at->is_string() && !at->get<std::string>().empty() &&
+                           at->get<std::string>().size() <= cinematic_view::most_label &&
+                           at->get<std::string>().front() != ' ' &&
+                           at->get<std::string>().back() != ' ' &&
+                           std::ranges::all_of(at->get<std::string>(),
+                                               [](char c) { return c >= 0x20 && c <= 0x7E; });
         if (!plain)
-            return in_.fail(where, "'label' must be from 1 to " +
-                                       std::to_string(cinematic_view::most_label) +
-                                       " printable ASCII characters, with no space at either end");
+            return in_.fail(where, core::tr("cinematic_layout_json.label_must_from_1_printable",
+                                            {std::to_string(cinematic_view::most_label)}));
         out = at->get<std::string>();
         return true;
     }
@@ -116,7 +120,7 @@ public:
     /// Reads a view's name: lower case letters, digits and '_', from a letter, at most 24 long.
     bool id(const json& from, std::string& out, const std::string& where) {
         if (!from.contains("id"))
-            return in_.fail(where, "'id' is needed");
+            return in_.fail(where, core::tr("cinematic_layout_json.id_needed"));
         const auto& value = from.at("id");
         const bool plain =
             value.is_string() && !value.get<std::string>().empty() &&
@@ -127,9 +131,8 @@ public:
                        std::isdigit(static_cast<unsigned char>(c)) || c == '_';
             });
         if (!plain)
-            return in_.fail(where, "'id' must be lower case letters, digits and '_', starting with "
-                                   "a letter, from 1 to " +
-                                       std::to_string(most_id) + " characters");
+            return in_.fail(where, core::tr("cinematic_layout_json.id_must_lower_case_letters",
+                                            {std::to_string(most_id)}));
         out = value.get<std::string>();
         return true;
     }
@@ -169,11 +172,12 @@ public:
             if (at->contains(o.key) && o.kind != out.kind)
                 return in_.fail(
                     where,
-                    quoted(o.key) + " is a key of " +
-                        article(screens::cinematic_motion_names[static_cast<std::size_t>(o.kind)]) +
-                        " motion, and this one is " +
-                        std::string(
-                            screens::cinematic_motion_names[static_cast<std::size_t>(out.kind)]));
+                    core::tr(
+                        "cinematic_layout_json.key_motion_one",
+                        {quoted(o.key),
+                         article(screens::cinematic_motion_names[static_cast<std::size_t>(o.kind)]),
+                         std::string(screens::cinematic_motion_names[static_cast<std::size_t>(
+                             out.kind)])}));
         switch (out.kind) {
         case cinematic_motion_kind::fixed:
             return true;
@@ -185,8 +189,7 @@ public:
                         where))
                 return false;
             return out.degrees_per_second != 0 ||
-                   in_.fail(where,
-                            "'degrees_per_second' must not be 0 (the camera would not move)");
+                   in_.fail(where, core::tr("cinematic_layout_json.degrees_per_second_must_not"));
         case cinematic_motion_kind::drift:
             return point(*at, "to", out.to, where, true) &&
                    in_.number(*at, "seconds", 1, 120, out.seconds, where, true) &&
@@ -211,8 +214,8 @@ public:
         if (at == from.end())
             return true;
         if (!at->is_array() || at->size() > most_triggers)
-            return in_.fail(view, "'auto' must be a list of at most " +
-                                      std::to_string(most_triggers) + " shots");
+            return in_.fail(view, core::tr("cinematic_layout_json.auto_must_list_most_shots",
+                                           {std::to_string(most_triggers)}));
         for (std::size_t i = 0; i < at->size(); ++i) {
             const std::string where = view + ".auto[" + std::to_string(i) + "]";
             const auto& one = (*at)[i];
@@ -228,19 +231,16 @@ public:
             if (trigger.seconds == 0 && !lasting)
                 return in_.fail(
                     where,
-                    "'seconds' 0 (as long as the event lasts) is only for "
-                    "\"docked\" and \"dock_approach\"; \"" +
-                        std::string(
-                            screens::cinematic_event_names[static_cast<std::size_t>(trigger.on)]) +
-                        "\" needs a time from 1 to 60");
+                    core::tr("cinematic_layout_json.seconds_0_long_event_lasts",
+                             {std::string(screens::cinematic_event_names[static_cast<std::size_t>(
+                                 trigger.on)])}));
             for (const auto& before : out.autos)
                 if (before.on == trigger.on)
                     return in_.fail(
-                        where,
-                        "'on' names \"" +
-                            std::string(screens::cinematic_event_names[static_cast<std::size_t>(
-                                trigger.on)]) +
-                            "\" twice in one view");
+                        where, core::tr("cinematic_layout_json.on_names_twice_one_view",
+                                        {std::string(
+                                            screens::cinematic_event_names[static_cast<std::size_t>(
+                                                trigger.on)])}));
             out.autos.push_back(trigger);
         }
         return true;
@@ -254,8 +254,8 @@ public:
             return false;
         for (std::size_t before = 0; before < l.views.size(); ++before)
             if (l.views[before].id == v.id)
-                return in_.fail(where, "'id' \"" + v.id + "\" is given twice (views[" +
-                                           std::to_string(before) + "] has it)");
+                return in_.fail(where, core::tr("cinematic_layout_json.id_given_twice_views_has",
+                                                {v.id, std::to_string(before)}));
         if (!view_rest(one, v, where))
             return false;
         l.views.push_back(std::move(v));
@@ -300,8 +300,8 @@ public:
         if (at == from.end())
             return true;
         if (!at->is_array() || at->size() > cinematic_layout::most_views)
-            return in_.fail("", "'views' must be a list of at most " +
-                                    std::to_string(cinematic_layout::most_views) + " views");
+            return in_.fail("", core::tr("cinematic_layout_json.views_must_list_most_views",
+                                         {std::to_string(cinematic_layout::most_views)}));
         for (std::size_t i = 0; i < at->size(); ++i)
             if (!view((*at)[i], i, l))
                 return false;
@@ -314,8 +314,8 @@ public:
         if (at == from.end())
             return true;
         if (!at->is_array() || at->size() > cinematic_layout::most_glows)
-            return in_.fail("", "'glow' must be a list of at most " +
-                                    std::to_string(cinematic_layout::most_glows) + " glows");
+            return in_.fail("", core::tr("cinematic_layout_json.glow_must_list_most_glows",
+                                         {std::to_string(cinematic_layout::most_glows)}));
         for (std::size_t i = 0; i < at->size(); ++i) {
             const std::string where = "glow[" + std::to_string(i) + "]";
             const auto& one = (*at)[i];
@@ -363,13 +363,13 @@ public:
             !in_.number(*at, "shadow", 0, 255, b.shadow, "banner") ||
             !in_.number(*at, "outline", 0, 255, b.outline, "banner") ||
             !choice(*at, "font",
-                    std::span<const std::string_view>(screens::cinematic_banner_font_names),
-                    b.font, "banner") ||
+                    std::span<const std::string_view>(screens::cinematic_banner_font_names), b.font,
+                    "banner") ||
             !in_.number(*at, "margin", 0, 64, b.margin, "banner"))
             return false;
         if (b.shadow >= 0 && b.outline >= 0)
-            return in_.fail("banner", "give 'shadow' or 'outline', not both (an outline is used in "
-                                      "place of a shadow)");
+            return in_.fail("banner",
+                            core::tr("cinematic_layout_json.give_shadow_outline_not_both"));
         return true;
     }
 
@@ -436,8 +436,8 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
                                                               const std::string& file) {
     const auto doc = json::parse(text, nullptr, false);
     if (doc.is_discarded())
-        return core::fail(core::errc::invalid,
-                          file + ": is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("cinematic_layout_json.not_json",
+                                                        {file, core::json_fault_note(text)}));
     record_reader r(file);
     auto& in = r.in();
     cinematic_layout l;
@@ -457,8 +457,7 @@ core::result<screens::cinematic_layout> read_cinematic_layout(std::string_view t
         return std::unexpected(in.error());
     if (l.views.empty() && !(l.free && l.free->allowed))
         return core::fail(core::errc::invalid,
-                          file + ": gives no view and no free camera: list at least one in "
-                                 "'views', or allow the free camera ('free')");
+                          core::tr("cinematic_layout_json.gives_no_view_no_free", {file}));
     return l;
 }
 
@@ -475,20 +474,19 @@ core::result<screens::cinematic_view> read_cinematic_view(const nlohmann::json& 
 core::result<void> check_cinematic_game(const screens::cinematic_layout& layout,
                                         const cinematic_game& game, const std::string& file) {
     if (!game.wide_world)
-        return core::fail(core::errc::invalid,
-                          file + (layout.views.empty() ? ": free: only a game whose fights are in the "
-                                                          "wide world has a free camera; "
-                                                        : ": views: only a game whose fights are in "
-                                                          "the wide world has views; ") +
-                              "rules/fight_world.json must say \"world\": \"wide\"");
+        return core::fail(
+            core::errc::invalid,
+            core::tr(
+                "cinematic_layout_json.rules_fight_world_json_must",
+                {file, (layout.views.empty()
+                            ? core::tr("cinematic_layout_json.free_only_game_whose_fights")
+                            : core::tr("cinematic_layout_json.views_only_game_whose_fights"))}));
     if (game.launch_kinds == 0)
         for (std::size_t i = 0; i < layout.views.size(); ++i)
             if (layout.views[i].for_ == screens::cinematic_for::craft)
                 return core::fail(core::errc::invalid,
-                                  file + ": views[" + std::to_string(i) +
-                                      "]: 'for' is \"craft\" and the game launches no craft "
-                                      "(rules/fight_shape.json gives no 'launch_types'); use "
-                                      "\"ship\" or \"both\"");
+                                  core::tr("cinematic_layout_json.views_craft_game_launches_no",
+                                           {file, std::to_string(i)}));
     return {};
 }
 
@@ -503,35 +501,25 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
         const std::string place = "views[" + std::to_string(i) + "]";
         const std::string name = place + " (\"" + v.id + "\")";
         if (v.frame == screens::cinematic_frame::ship && v.at == v.look_at)
-            warn(place, name + ": 'at' and 'look_at' are the same point, so the camera has "
-                               "nothing to aim at (give 'look_at', which is the ship's centre "
-                               "when left out)");
+            warn(place, core::tr("cinematic_layout_json.look_same_point_camera_has", {name}));
         if (v.frame == screens::cinematic_frame::ship_and_target && v.look_at != cinematic_point{})
-            warn(place, name +
-                            ": 'look_at' is used by a \"ship_and_target\" view only while it has "
-                            "no target (with one, the camera aims between the ship and the "
-                            "target)");
+            warn(place, core::tr("cinematic_layout_json.look_used_ship_target_view", {name}));
         const std::int64_t x = v.at.x, y = v.at.y, z = v.at.z;
         if (v.motion.kind == screens::cinematic_motion_kind::flyby) {
             const std::int64_t ahead = v.motion.ahead, side = v.motion.side, up = v.motion.up;
             const std::int64_t beyond = v.motion.replace_beyond;
             const std::int64_t squared = ahead * ahead + side * side + up * up;
             if (squared > beyond * beyond)
-                warn(place, name + ": the flyby puts the camera " + std::to_string(isqrt(squared)) +
-                                " units from the ship, which is farther than 'replace_beyond' (" +
-                                std::to_string(v.motion.replace_beyond) +
-                                "): it would be put again at every tick and never stay still in "
-                                "the world");
+                warn(place, core::tr("cinematic_layout_json.flyby_puts_camera_units_from",
+                                     {name, std::to_string(isqrt(squared)),
+                                      std::to_string(v.motion.replace_beyond)}));
         }
         const auto distance = isqrt(x * x + y * y + z * z);
         if (distance > far_place)
-            warn(place, name + ": 'at' is " + std::to_string(distance) +
-                            " units from the ship's centre, farther than " +
-                            std::to_string(far_place) + ": the ship would be a few pixels across");
+            warn(place, core::tr("cinematic_layout_json.units_from_ships_centre_farther",
+                                 {name, std::to_string(distance), std::to_string(far_place)}));
         if (!v.cycle && v.autos.empty())
-            warn(place, name + ": is not in the cinematic key's cycle ('cycle' is false) and has "
-                               "no automatic shot ('auto'): only a docking port's 'camera' can "
-                               "show it");
+            warn(place, core::tr("cinematic_layout_json.not_cinematic_keys_cycle_cycle", {name}));
     }
     // (The key goes through the views of each kind of ship; one with none in the cycle does
     // nothing.)
@@ -544,10 +532,9 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
             }
         if (any && !cycled)
             warn("views",
-                 std::string("no view for the ") +
-                     std::string(screens::cinematic_for_names[static_cast<std::size_t>(kind)]) +
-                     " is in the cinematic key's cycle ('cycle' is false in every one), "
-                     "so the key does nothing there");
+                 core::tr(
+                     "cinematic_layout_json.no_view_cinematic_keys_cycle",
+                     {std::string(screens::cinematic_for_names[static_cast<std::size_t>(kind)])}));
     }
     // (An event shows the first view that has it; a later view for the same ship never starts. A
     // view for both is shadowed only where the earlier views with the event together cover the ship
@@ -578,34 +565,34 @@ std::vector<cinematic_warning> cinematic_warnings(const screens::cinematic_layou
             const int mine = kinds_of(layout.views[i].for_);
             if (first && (mine & ~covered) == 0)
                 warn("views[" + std::to_string(i) + "]",
-                     "views[" + std::to_string(i) + "] (\"" + layout.views[i].id +
-                         "\"): the event \"" +
-                         std::string(
-                             screens::cinematic_event_names[static_cast<std::size_t>(trigger.on)]) +
-                         "\" already starts views[" + std::to_string(*first) + "] (\"" +
-                         layout.views[*first].id +
-                         "\"), which is used first, so this shot never starts");
+                     core::tr(
+                         "cinematic_layout_json.views_event_already_starts_views",
+                         {std::to_string(i), layout.views[i].id,
+                          std::string(
+                              screens::cinematic_event_names[static_cast<std::size_t>(trigger.on)]),
+                          std::to_string(*first), layout.views[*first].id}));
         }
     }
     if (layout.free && layout.free->photo_mode && !layout.free->allowed)
-        warn("free", "'photo_mode' is true and 'allowed' is not: photo mode needs the free camera");
+        warn("free", core::tr("cinematic_layout_json.photo_mode_true_allowed_not"));
     return out;
 }
 
 std::string port_camera_problem(const screens::cinematic_layout* layout, std::string_view port,
                                 std::string_view camera) {
-    const std::string head = "rules/ports.json: " + std::string(port) + ": 'camera' ";
+    const std::string head =
+        core::tr("cinematic_layout_json.rules_ports_json_camera", {std::string(port)});
     if (!layout)
-        return head + "names the view \"" + std::string(camera) +
-               "\", and the game has no layouts/cinematic.json to give it";
+        return core::tr("cinematic_layout_json.names_view_game_has_no",
+                        {head, std::string(camera)});
     if (layout->find(camera))
         return {};
     std::string names;
     for (const auto& v : layout->views)
         names += (names.empty() ? "" : ", ") + v.id;
-    return head + "names the view \"" + std::string(camera) +
-           "\", which layouts/cinematic.json does not have (its views: " +
-           (names.empty() ? "none" : names) + ")";
+    return core::tr("cinematic_layout_json.names_view_which_layouts_cinematic",
+                    {head, std::string(camera),
+                     (names.empty() ? core::tr("cinematic_layout_json.none") : names)});
 }
 
 } // namespace starspeed::games::supply

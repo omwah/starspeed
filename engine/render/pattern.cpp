@@ -1,5 +1,7 @@
 #include "render/pattern.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -136,12 +138,9 @@ core::result<pattern> make_pattern(const content::image& rgba, pattern::kind wha
     };
     if (rgba.format != content::pixel_format::rgba8 || !rgba.valid() || !side(rgba.width) ||
         !side(height))
-        return core::fail(
-            core::errc::invalid,
-            "the picture is " + std::to_string(rgba.width) + " x " + std::to_string(rgba.height) +
-                " pixels. Each side must be 16, 32, 64, 128, 256, 512 or 1024 pixels, for example "
-                "256 x 256; a detail texture for a round body is six such squares one under "
-                "another, for example 256 x 1536");
+        return core::fail(core::errc::invalid,
+                          core::tr("pattern.picture_x_pixels_each_side",
+                                   {std::to_string(rgba.width), std::to_string(rgba.height)}));
     const std::size_t channels = what == pattern::kind::detail ? 1 : 4;
     const float off = what == pattern::kind::detail ? static_cast<float>(grey_balance(rgba)) : 0;
     std::vector<plane> squares(static_cast<std::size_t>(faces));
@@ -247,10 +246,10 @@ std::array<std::uint8_t, 3> patterned_colour(const surface& of, bool lit,
         const float full = brightest(entry_of(of, steps - 1));
         light = full > 0 ? std::min(brightest(shown) / full, 1.0f) : 0.0f;
     } else {
-        light = shaded ? std::min(1.0f, ambient_light + diffuse_light *
-                                                            static_cast<float>(
-                                                                std::max(0.0, *towards)))
-                       : 1.0f;
+        light =
+            shaded ? std::min(1.0f, ambient_light +
+                                        diffuse_light * static_cast<float>(std::max(0.0, *towards)))
+                   : 1.0f;
         for (std::size_t ch = 0; ch < 3; ++ch)
             shown[ch] = of.colour[ch] * light * (1 + detail);
         light *= 1 + detail;

@@ -1,6 +1,7 @@
 #include "games/wide/supply/flipbook_scene.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/animation/animation_system.h"
 #include "games/common/supply/picture_words.h"
 
@@ -46,25 +47,35 @@ bool plain(const std::string& name) {
 
 /// What is wrong with a scene's key `key` having `value` (empty if nothing is).
 std::string key_problem(const std::string& key, const json& value) {
-    const auto must = [&](const std::string& what) { return "'" + key + "' must be " + what; };
+    const auto must = [&](const std::string& what) {
+        return core::tr("flipbook_scene.must", {key, what});
+    };
     if (key == "kind" && value == "sprite")
-        return "is a sprite speaker, which only a conversation's 'pan' shows (a talk's speaker)";
+        return core::tr("flipbook_scene.sprite_speaker_which_only_conversations");
     if (key == "kind")
-        return value == "speaker" ? ""
-                                  : must("\"speaker\" (a terrain is a picture, not a flip-book)");
+        return value == "speaker"
+                   ? ""
+                   : must(core::tr("flipbook_scene.speaker_terrain_picture_not_flip"));
     if (key == "speaker" || key == "terrain" || key == "picture")
         return value.is_string() ? "" : must("a text");
     if (key == "species")
-        return whole(value, 0, 1000) ? "" : must("a whole number from 0 to 1000");
+        return whole(value, 0, 1000) ? ""
+                                     : must(core::tr("flipbook_scene.whole_number_from_0_1000"));
     if (key == "space" || key == "frame_size")
-        return numbers(value, 2, 1, 16384) ? "" : must("two whole numbers from 1 to 16384");
+        return numbers(value, 2, 1, 16384)
+                   ? ""
+                   : must(core::tr("flipbook_scene.two_whole_numbers_from_1"));
     if (key == "at")
-        return numbers(value, 2, -4096, 4096) ? "" : must("two whole numbers from -4096 to 4096");
+        return numbers(value, 2, -4096, 4096)
+                   ? ""
+                   : must(core::tr("flipbook_scene.two_whole_numbers_from_4096"));
     if (key == "frames" || key == "loop")
         return value.is_array() ? "" : must("a list");
     if (key == "ticks_a_frame")
-        return whole(value, 1, flipbook_most_ticks) ? "" : must("a whole number from 1 to 255");
-    return "'" + key + "' is not a key of a scene";
+        return whole(value, 1, flipbook_most_ticks)
+                   ? ""
+                   : must(core::tr("flipbook_scene.whole_number_from_1_255"));
+    return core::tr("flipbook_scene.not_key_scene", {key});
 }
 
 /// Appends a 16-bit word, low byte first.
@@ -86,36 +97,38 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
                                                     const sheet_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
+        return std::unexpected(
+            bad(where, core::tr("flipbook_scene.not_json", {core::json_fault_note(text)})));
     if (!in.is_object())
-        return std::unexpected(bad(where, "must be an object"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.must_object")));
     for (const auto& [key, value] : in.items())
         if (const auto why = key_problem(key, value); !why.empty())
             return std::unexpected(bad(where, why));
     for (const char* key : {"picture", "at", "frames", "loop", "ticks_a_frame"})
         if (!in.contains(key))
-            return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
+            return std::unexpected(bad(where, core::tr("flipbook_scene.needed", {key})));
     const auto picture = in.at("picture").get<std::string>();
     if (!plain(picture))
-        return std::unexpected(bad(where, "'picture' must be a plain file name"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.picture_must_plain_file_name")));
     const auto& frames = in.at("frames");
     if (frames.empty() || frames.size() > flipbook_most_frames)
-        return std::unexpected(bad(where, "'frames' must be a list of 1 to 250 rectangles"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.frames_must_list_1_250")));
     const auto& loop = in.at("loop");
     if (loop.empty() || loop.size() > flipbook_most_loop)
-        return std::unexpected(bad(where, "'loop' must be a list of 1 to 256 frames"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.loop_must_list_1_256")));
     for (std::size_t i = 0; i < loop.size(); ++i)
         if (!whole(loop[i], 0, static_cast<long long>(frames.size()) - 1))
             return std::unexpected(
-                bad(where, "'loop' " + std::to_string(i) + " is not a frame of 'frames'"));
+                bad(where, core::tr("flipbook_scene.loop_not_frame_frames", {std::to_string(i)})));
 
     auto sheet = load(picture);
     if (!sheet)
-        return std::unexpected(bad(where, "'picture': " + sheet.error().message));
+        return std::unexpected(
+            bad(where, core::tr("flipbook_scene.picture", {sheet.error().message})));
     if (sheet->format != content::pixel_format::indexed8 || !sheet->valid())
-        return std::unexpected(bad(where, "'picture' must be a palette picture (" +
-                                              std::string(make_palette_words) + "), and '" +
-                                              picture + "' is " + not_palette_words(*sheet)));
+        return std::unexpected(bad(
+            where, core::tr("flipbook_scene.picture_must_palette_picture",
+                            {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
 
     formats::pan_file pan;
     if (sheet->pal)
@@ -124,8 +137,8 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
         const std::string here = "'frames' " + std::to_string(i);
         const auto& f = frames[i];
         if (!numbers(f, 4, 0, 16384) || f[2] < 1 || f[3] < 1)
-            return std::unexpected(bad(
-                where, here + " must be [x, y, width, height]: whole numbers, the size above 0"));
+            return std::unexpected(
+                bad(where, core::tr("flipbook_scene.must_x_y_width_height", {here})));
         const int x = f[0], y = f[1], w = f[2], h = f[3];
         if (x + w > sheet->width || y + h > sheet->height)
             return std::unexpected(bad(where, here + " is not wholly inside the picture"));
@@ -175,12 +188,13 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
                                                 const sheet_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
+        return std::unexpected(
+            bad(where, core::tr("flipbook_scene.not_json", {core::json_fault_note(text)})));
     if (!in.is_object())
-        return std::unexpected(bad(where, "must be an object"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.must_object")));
     for (const auto& [key, value] : in.items()) {
         const auto must = [&](const std::string& what) {
-            return std::unexpected(bad(where, "'" + key + "' must be " + what));
+            return std::unexpected(bad(where, core::tr("flipbook_scene.must", {key, what})));
         };
         if (key == "kind") {
             if (value != "terrain")
@@ -190,37 +204,37 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
                 return must("a text");
         } else if (key == "space" || key == "size") {
             if (!numbers(value, 2, 1, 16384))
-                return must("two whole numbers from 1 to 16384");
+                return must(core::tr("flipbook_scene.two_whole_numbers_from_1"));
         } else if (key == "at") {
             if (!numbers(value, 2, -4096, 4096))
-                return must("two whole numbers from -4096 to 4096");
+                return must(core::tr("flipbook_scene.two_whole_numbers_from_4096"));
         } else if (key == "turns") {
             if (!value.is_array() || value.size() > 16)
-                return must("a list of at most 16 runs of colours");
+                return must(core::tr("flipbook_scene.list_most_16_runs_colours"));
             for (const auto& run : value)
                 if (!run.is_object() || run.size() != 3 || !run.contains("first") ||
                     !run.contains("count") || !run.contains("way") ||
                     !whole(run.at("first"), 0, 255) || !whole(run.at("count"), 1, 256) ||
                     !(run.at("way") == 1 || run.at("way") == -1))
-                    return must(
-                        "runs of 'first' (0 to 255), 'count' (1 to 256) and 'way' (1 or -1)");
+                    return must(core::tr("flipbook_scene.runs_first_0_255_count"));
         } else {
-            return std::unexpected(bad(where, "'" + key + "' is not a key of a terrain"));
+            return std::unexpected(bad(where, core::tr("flipbook_scene.not_key_terrain", {key})));
         }
     }
     for (const char* key : {"kind", "picture"})
         if (!in.contains(key))
-            return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
+            return std::unexpected(bad(where, core::tr("flipbook_scene.needed", {key})));
     const auto picture = in.at("picture").get<std::string>();
     if (!plain(picture))
-        return std::unexpected(bad(where, "'picture' must be a plain file name"));
+        return std::unexpected(bad(where, core::tr("flipbook_scene.picture_must_plain_file_name")));
     auto sheet = load(picture);
     if (!sheet)
-        return std::unexpected(bad(where, "'picture': " + sheet.error().message));
+        return std::unexpected(
+            bad(where, core::tr("flipbook_scene.picture", {sheet.error().message})));
     if (sheet->format != content::pixel_format::indexed8 || !sheet->valid() || !sheet->pal)
-        return std::unexpected(bad(where, "'picture' must be a palette picture with its colours (" +
-                                              std::string(make_palette_words) + "), and '" +
-                                              picture + "' is " + not_palette_words(*sheet)));
+        return std::unexpected(bad(
+            where, core::tr("flipbook_scene.picture_must_palette_picture_colours",
+                            {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
     return std::move(*sheet);
 }
 

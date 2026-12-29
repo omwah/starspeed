@@ -1,5 +1,6 @@
 // `starspeed-pack new`: the smallest game that starts.
 #include "content/content.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
@@ -45,7 +46,7 @@ core::result<void> write_text(const fs::path& path, std::string_view text) {
     std::ofstream out(path, std::ios::binary);
     out.write(text.data(), static_cast<std::streamsize>(text.size()));
     if (!out)
-        return core::fail(core::errc::io, path.string() + ": cannot be written");
+        return core::fail(core::errc::io, core::tr("scaffold.cannot_written", {path.string()}));
     return {};
 }
 
@@ -76,7 +77,7 @@ core::result<void> write_font_picture(const fs::path& path) {
     out.write(reinterpret_cast<const char*>(bytes->data()),
               static_cast<std::streamsize>(bytes->size()));
     if (!out)
-        return core::fail(core::errc::io, path.string() + ": cannot be written");
+        return core::fail(core::errc::io, core::tr("scaffold.cannot_written", {path.string()}));
     return {};
 }
 
@@ -120,10 +121,11 @@ core::result<void> scaffold_pack(const fs::path& dir) {
     std::error_code error;
     if (fs::exists(dir, error)) {
         if (!fs::is_directory(dir, error))
-            return core::fail(core::errc::invalid, dir.string() + ": is not a directory");
+            return core::fail(core::errc::invalid,
+                              core::tr("scaffold.not_directory", {dir.string()}));
         if (fs::directory_iterator(dir, error) != fs::directory_iterator())
             return core::fail(core::errc::invalid,
-                              dir.string() + ": is not empty (a new pack goes in an empty place)");
+                              core::tr("scaffold.not_empty_new_pack_goes", {dir.string()}));
     }
     fs::create_directories(dir / "clusters", error);
     fs::create_directories(dir / "fonts", error);
@@ -132,12 +134,14 @@ core::result<void> scaffold_pack(const fs::path& dir) {
     if (!error)
         fs::create_directories(dir / "scenes" / "3d", error);
     if (error)
-        return core::fail(core::errc::io, dir.string() + ": cannot be made: " + error.message());
+        return core::fail(core::errc::io,
+                          core::tr("scaffold.cannot_made", {dir.string(), error.message()}));
     const std::string id = id_from(dir);
-    const std::string manifest = "id = \"" + id + "\"\nname = \"" + id + "\"\napi = 1\n" +
-                                 "# The pack format this game needs; an older starspeed refuses a newer one.\n"
-                                 "format = " +
-                                 std::to_string(games::pack::pack_format) + "\n";
+    const std::string manifest =
+        "id = \"" + id + "\"\nname = \"" + id + "\"\napi = 1\n" +
+        "# The pack format this game needs; an older starspeed refuses a newer one.\n"
+        "format = " +
+        std::to_string(games::pack::pack_format) + "\n";
     if (auto r = write_text(dir / "game.toml", manifest); !r)
         return r;
     if (auto r = write_text(dir / "clusters" / "1.json", cluster_text); !r)

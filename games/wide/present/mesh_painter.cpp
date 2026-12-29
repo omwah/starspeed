@@ -2,6 +2,7 @@
 
 #include "content/convert.h"
 #include "core/frame_stages.h"
+#include "core/words.h"
 #include "core/work_pool.h"
 #include "games/common/space3d/matrix.h"
 #include "games/common/space3d/real_matrix.h"
@@ -234,10 +235,9 @@ float about_log2(float v) {
 void fill_triangle(screen_point a, screen_point b, screen_point c,
                    const std::array<std::uint8_t, 3>& colour, const paint_target& target,
                    const render::rect& cut, std::vector<float>& depth, triangle_scan scan) {
-    scan_triangle(a, b, c, target, cut, depth, scan,
-                  [&](std::uint8_t* p, double, double, double) {
-                      p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
-                  });
+    scan_triangle(a, b, c, target, cut, depth, scan, [&](std::uint8_t* p, double, double, double) {
+        p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+    });
 }
 
 namespace {
@@ -353,8 +353,7 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                     const auto moved = [&](std::size_t k) {
                         return mu[k] * mu[k] * wide * wide + mv[k] * mv[k] * high * high;
                     };
-                    found = render::sample(pattern,
-                                           static_cast<float>(on[0] - std::floor(on[0])),
+                    found = render::sample(pattern, static_cast<float>(on[0] - std::floor(on[0])),
                                            static_cast<float>(on[1] - std::floor(on[1])),
                                            level(moved(0), moved(1)));
                 }
@@ -377,8 +376,8 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                     render::sample(*paint.mark, static_cast<float>(on[0]),
                                    static_cast<float>(on[1]), level(moved(0), moved(1)));
                 for (std::size_t ch = 0; ch < 4; ++ch)
-                    over[ch] = mark[ch] * paint.mark_share +
-                               over[ch] * (1 - mark[3] * paint.mark_share);
+                    over[ch] =
+                        mark[ch] * paint.mark_share + over[ch] * (1 - mark[3] * paint.mark_share);
             }
             const auto colour =
                 render::patterned_colour(*paint.of, paint.lit, towards, detail, over);
@@ -712,8 +711,7 @@ laid_corner between(const laid_corner& a, const laid_corner& b, double k) {
 
 /// How much of a sun's pattern shows on the face with the corners `at`, seen from `eye` (all in
 /// model space): less and less towards the edge of the sun, as pattern.glsl has it.
-float edge_share(const std::array<double, 3>& eye,
-                 const std::array<std::array<double, 3>, 3>& at) {
+float edge_share(const std::array<double, 3>& eye, const std::array<std::array<double, 3>, 3>& at) {
     double turned = 0, out2 = 0, away2 = 0;
     for (std::size_t k = 0; k < 3; ++k) {
         const double middle = (at[0][k] + at[1][k] + at[2][k]) / 3, way = eye[k] - middle;
@@ -814,11 +812,10 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         // that: see `render::surface`.)
         std::optional<double> towards;
         if (lit && !shown.lamp) {
-            auto normal =
-                cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
-                      {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
-            const double length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] +
-                                            normal[2] * normal[2]);
+            auto normal = cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                                {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+            const double length =
+                std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
             if (length > 0) {
                 // (Turned to face the way its points' normals do.)
                 const double sense =
@@ -1334,7 +1331,7 @@ struct triangle_run {
 /// The lists a pass is painted with, kept from one pass to the next so as not to be made anew.
 struct band_scratch {
     std::vector<triangle_run> runs;
-    std::vector<std::size_t> tasks; ///< the first run of each task, and the end
+    std::vector<std::size_t> tasks;       ///< the first run of each task, and the end
     std::vector<std::vector<piece>> made; ///< the pieces of each run being worked out
     std::vector<piece> kept;              ///< to be filled, in the order drawn
     std::vector<std::vector<std::uint32_t>> bins;
@@ -1538,8 +1535,8 @@ void paint_meshes(std::span<const std::pair<const mesh_model*, mesh_placement>> 
                 s.tasks.assign(1, run);
                 std::size_t all = 0, in_task = 0;
                 while (made_to < s.runs.size() && all < most_kept) {
-                    const auto n = std::max<std::size_t>(1, s.runs[made_to].last -
-                                                                s.runs[made_to].first);
+                    const auto n =
+                        std::max<std::size_t>(1, s.runs[made_to].last - s.runs[made_to].first);
                     all += n, in_task += n, ++made_to;
                     if (in_task >= run_triangles / 4) {
                         s.tasks.push_back(made_to);
@@ -1649,8 +1646,8 @@ void show_details(const mesh_model& model, mesh_placement& place, bool shown) {
     if (!place.details)
         return;
     const bool round = model.ball || std::ranges::any_of(model.parts, [](const auto& part) {
-        return part.pattern >= 0 && part.lay != render::pattern_lay::faces;
-    });
+                           return part.pattern >= 0 && part.lay != render::pattern_lay::faces;
+                       });
     // (A ball's own radius: its box has corners.)
     place.patterned = pattern_share(radius_on_picture(model, place), round);
 }
@@ -1824,25 +1821,24 @@ public:
                 continue;
             // The pass: each mesh painted and its lamps' glows added, in the order drawn, as they
             // are drawn at once.
-            target_.layer->add(
-                {cut,
-                 {},
-                 [placed = std::move(placed_[s]), cut,
-                  per_unit = target_.per_unit](const render::mesh_layer::pass&, std::uint8_t* rgba,
-                                               int width, int height, std::vector<float>& depth) {
-                     const auto target = layer_target(rgba, width, height, per_unit);
-                     depth.assign(static_cast<std::size_t>(width) *
-                                      static_cast<std::size_t>(height),
-                                  -std::numeric_limits<float>::infinity());
-                     paint_meshes(placed, target, cut, depth);
-                 },
-                 false,
-                 {},
-                 false,
-                 sample_named(s, placed_.size()),
-                 std::move(particles),
-                 s + 1 == placed_.size() ? taken_far_to_near(panes_)
-                                         : std::vector<render::gpu_pane>{}});
+            target_.layer->add({cut,
+                                {},
+                                [placed = std::move(placed_[s]), cut, per_unit = target_.per_unit](
+                                    const render::mesh_layer::pass&, std::uint8_t* rgba, int width,
+                                    int height, std::vector<float>& depth) {
+                                    const auto target = layer_target(rgba, width, height, per_unit);
+                                    depth.assign(static_cast<std::size_t>(width) *
+                                                     static_cast<std::size_t>(height),
+                                                 -std::numeric_limits<float>::infinity());
+                                    paint_meshes(placed, target, cut, depth);
+                                },
+                                false,
+                                {},
+                                false,
+                                sample_named(s, placed_.size()),
+                                std::move(particles),
+                                s + 1 == placed_.size() ? taken_far_to_near(panes_)
+                                                        : std::vector<render::gpu_pane>{}});
         }
         placed_.clear();
         target_ = {};
@@ -1868,7 +1864,7 @@ private:
     view3d view_{};
     detail_memory detail_;
     std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)
-    std::vector<render::gpu_pane> panes_; ///< for the pass of a layer's last sample
+    std::vector<render::gpu_pane> panes_;      ///< for the pass of a layer's last sample
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
     /// again where another has taken its place): telling which are reads every index.
     struct counted {
@@ -1953,13 +1949,12 @@ public:
         core::count_body(parts, triangles);
         std::optional<std::size_t> body;
         // (A lit view only: an object given no light of its own to be drawn by stays so.)
-        if ((view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit &&
-            !model->ball && model->box &&
-            !samples_.empty() &&
+        if ((view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit && !model->ball &&
+            model->box && !samples_.empty() &&
             samples_.front().placed.back().second.light != std::array<float, 3>{}) {
             body = sunlit_.size();
-            sunlit_.push_back(sunlit_of(*model, *kept, object,
-                                        samples_.front().placed.back().second));
+            sunlit_.push_back(
+                sunlit_of(*model, *kept, object, samples_.front().placed.back().second));
             sunlit_.back().own_light = samples_.front().placed.back().second.light;
         }
         for (auto& sample : samples_)
@@ -2118,7 +2113,8 @@ private:
         }
         std::ranges::stable_sort(ranked, std::greater<>{}, [](const auto& r) { return r.first; });
         std::vector<render::lamp> out;
-        const double next = ranked.size() > render::most_lamps ? ranked[render::most_lamps].first : 0;
+        const double next =
+            ranked.size() > render::most_lamps ? ranked[render::most_lamps].first : 0;
         for (std::size_t k = 0; k < ranked.size() && k < render::most_lamps; ++k) {
             auto l = view_.lamps[ranked[k].second];
             l.strength *= left_of(ranked[k].first, next);
@@ -2186,10 +2182,9 @@ private:
             t.lamp = ranked[k].second;
             t.dark = left_of(ranked[k].first, next);
             const std::array<double, 3> ahead{l.facing[0], l.facing[1], l.facing[2]};
-            auto across = cross(
-                std::abs(ahead[1]) < 0.9 ? std::array<double, 3>{0, 1, 0}
-                                         : std::array<double, 3>{0, 0, 1},
-                ahead);
+            auto across = cross(std::abs(ahead[1]) < 0.9 ? std::array<double, 3>{0, 1, 0}
+                                                         : std::array<double, 3>{0, 0, 1},
+                                ahead);
             const double length = std::hypot(across[0], across[1], across[2]);
             for (auto& part : across)
                 part /= length > 0 ? length : 1;
@@ -2224,14 +2219,13 @@ private:
 
     /// Gives `pass` the maps of `throwers` and the bodies that fall in them: each mesh once, with
     /// the sun's maps it falls in, which are `in_sun` and `placed` by body (none: in no map).
-    void add_casters(render::sun_pass& pass, const std::vector<thrower>& throwers,
-                     const std::vector<render::lamp>& lamps, const std::vector<unsigned>& in_sun,
-                     const std::vector<std::array<std::array<float, 16>, render::sun_maps>>&
-                         placed) const {
+    void add_casters(
+        render::sun_pass& pass, const std::vector<thrower>& throwers,
+        const std::vector<render::lamp>& lamps, const std::vector<unsigned>& in_sun,
+        const std::vector<std::array<std::array<float, 16>, render::sun_maps>>& placed) const {
         pass.lamp_shadows = static_cast<int>(throwers.size());
         for (std::size_t k = 0; k < throwers.size(); ++k) {
-            pass.lamp_texel[k] =
-                static_cast<float>(2 * throwers[k].half / render::lamp_map_size);
+            pass.lamp_texel[k] = static_cast<float>(2 * throwers[k].half / render::lamp_map_size);
             pass.lamp_dark[k] = throwers[k].dark;
         }
         for (std::size_t b = 0; b < sunlit_.size(); ++b) {
@@ -2254,12 +2248,12 @@ private:
     }
 
     /// The lamps of `lamps` that reach `body`, the strongest of them, in its own axes.
-    std::shared_ptr<const render::lamp_set>
-    lamps_of(const sunlit_body& body, const std::vector<render::lamp>& lamps,
-             const std::vector<thrower>& throwers) const {
+    std::shared_ptr<const render::lamp_set> lamps_of(const sunlit_body& body,
+                                                     const std::vector<render::lamp>& lamps,
+                                                     const std::vector<thrower>& throwers) const {
         const double size = body.size > 0 ? body.size : 1;
-        const std::size_t most = static_cast<std::size_t>(
-            std::clamp(view_.lamps_a_body, 0, render::lamps_a_body));
+        const std::size_t most =
+            static_cast<std::size_t>(std::clamp(view_.lamps_a_body, 0, render::lamps_a_body));
         struct reaching {
             double score;
             std::array<double, 3> at;
@@ -2363,7 +2357,8 @@ private:
             radius = std::sqrt(radius) * body.size;
             const v3 centre = at(middle);
             const double away = std::sqrt(dot(centre, centre));
-            if (radius >= least_craft && radius <= largest_craft && (craft_radius == 0 || away < craft_away)) {
+            if (radius >= least_craft && radius <= largest_craft &&
+                (craft_radius == 0 || away < craft_away)) {
                 craft = centre;
                 craft_radius = radius;
                 craft_away = away;
@@ -2649,8 +2644,10 @@ private:
             if (!id) {
                 static bool told = false;
                 if (!std::exchange(told, true))
-                    std::fprintf(stderr, "warning: %s; models are drawn without what was refused\n",
-                                 id.error().message.c_str());
+                    std::fputs(core::tr("mesh_painter.warning_models_drawn_without_what",
+                                        {id.error().message})
+                                   .c_str(),
+                               stderr);
             }
         }
         return at->second;
@@ -2704,8 +2701,8 @@ private:
             return nullptr;
         if (!refused.empty()) {
             gpu_->note_fault();
-            std::fprintf(stderr, "warning: %s; a model is drawn without what was refused\n",
-                         refused.c_str());
+            std::fputs(core::tr("mesh_painter.warning_model_drawn_without_what", {refused}).c_str(),
+                       stderr);
         }
         return &uploaded_.emplace(&model, std::move(kept)).first->second;
     }
@@ -2720,7 +2717,8 @@ private:
     std::vector<sample_draws> samples_; ///< one, or one for each sample of the target's layer
     std::vector<sunlit_body> sunlit_;
     /// A body of a radius from `least_craft` up to `largest_craft` is a craft the sharpest
-    /// shadow map may be fitted to (a smaller one is a piece of something); the map of what lies ahead is at least `least_ahead` each side of its middle.
+    /// shadow map may be fitted to (a smaller one is a piece of something); the map of what lies
+    /// ahead is at least `least_ahead` each side of its middle.
     static constexpr double least_craft = 64, largest_craft = 3000, least_ahead = 2000;
     detail_memory detail_;
     std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)

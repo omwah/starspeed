@@ -1,5 +1,7 @@
 #include "games/common/sequence/front_json.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -50,11 +52,11 @@ bool json_reader::keys(const nlohmann::json& in, std::initializer_list<std::stri
     for (const auto key : known)
         all += (all.empty() ? "" : ", ") + in_quotes(key);
     if (!in.is_object())
-        return fail(where, "must be an object, which may have " + all + ", for example {}.");
+        return fail(where, core::tr("front_json.must_object_which_may_have", {all}));
     for (const auto& [key, value] : in.items())
         if (std::ranges::find(known, std::string_view(key)) == known.end())
-            return fail(where, "there is nothing called " + in_quotes(key) +
-                                   " here. What there may be is " + all + ".");
+            return fail(where, core::tr("front_json.there_nothing_called_here_what",
+                                        {in_quotes(key), all}));
     return true;
 }
 
@@ -62,14 +64,13 @@ bool json_reader::number(const nlohmann::json& in, std::string_view key, int low
                          int& out, std::string_view where, bool needed) {
     const auto at = in.find(key);
     if (at == in.end())
-        return needed ? fail(where, in_quotes(key) + " is needed: give a whole number from " +
-                                        std::to_string(low) + " to " + std::to_string(high) +
-                                        ", for example " + std::to_string(low) + ".")
+        return needed ? fail(where,
+                             core::tr("front_json.needed_give_whole_number_from",
+                                      {in_quotes(key), std::to_string(low), std::to_string(high)}))
                       : true;
     if (!whole_between(*at, low, high))
-        return fail(where, in_quotes(key) + " must be a whole number from " + std::to_string(low) +
-                               " to " + std::to_string(high) + ", for example " +
-                               std::to_string(low) + ".");
+        return fail(where, core::tr("front_json.must_whole_number_from",
+                                    {in_quotes(key), std::to_string(low), std::to_string(high)}));
     out = at->get<int>();
     return true;
 }
@@ -78,19 +79,14 @@ bool json_reader::words(const nlohmann::json& in, std::string_view key, std::str
                         std::string_view where, bool needed, bool plain) {
     const auto at = in.find(key);
     if (at == in.end())
-        return needed ? fail(where, in_quotes(key) +
-                                        " is needed: give words in quotes, for example \"Fuel\".")
+        return needed ? fail(where,
+                             core::tr("front_json.needed_give_words_quotes_fuel", {in_quotes(key)}))
                       : true;
     if (!at->is_string() || at->get<std::string>().size() > 1000)
-        return fail(where,
-                    in_quotes(key) +
-                        " must be words (at most 1000 bytes) in quotes, for example \"Fuel\".");
+        return fail(where, core::tr("front_json.must_words_most_1000_bytes", {in_quotes(key)}));
     const auto value = at->get<std::string>();
     if (plain && !plain_name(value))
-        return fail(where,
-                    in_quotes(key) +
-                        " must be a plain name (letters, digits, '.', '-', '_'), for example "
-                        "\"cargo_1\".");
+        return fail(where, core::tr("front_json.must_plain_name_letters_digits", {in_quotes(key)}));
     out = value;
     return true;
 }
@@ -101,7 +97,7 @@ bool json_reader::flag(const nlohmann::json& in, std::string_view key, bool& out
     if (at == in.end())
         return true;
     if (!at->is_boolean())
-        return fail(where, in_quotes(key) + " must be true or false, for example true.");
+        return fail(where, core::tr("front_json.must_true_false_true", {in_quotes(key)}));
     out = at->get<bool>();
     return true;
 }
@@ -120,8 +116,7 @@ bool json_reader::alignment(const nlohmann::json& in, std::string_view key, alig
     else if (value == "right")
         out = align::right;
     else
-        return fail(where, in_quotes(key) + " must be \"left\", \"centre\" or \"right\", for "
-                                            "example \"centre\".");
+        return fail(where, core::tr("front_json.must_left_centre_right_centre", {in_quotes(key)}));
     return true;
 }
 
@@ -129,8 +124,7 @@ bool json_reader::space(const nlohmann::json& in, core::layout_space& out, std::
     if (const auto at = in.find("space"); at != in.end()) {
         const auto fits = [](const nlohmann::json& v) { return whole_between(v, 16, 4096); };
         if (!at->is_array() || at->size() != 2 || !fits((*at)[0]) || !fits((*at)[1]))
-            return fail(where, "'space' must be two whole numbers from 16 to 4096 (across, down), "
-                               "for example [640, 360].");
+            return fail(where, core::tr("front_json.space_must_two_whole_numbers"));
         out.width = (*at)[0].get<int>();
         out.height = (*at)[1].get<int>();
     }
@@ -142,7 +136,7 @@ bool json_reader::space(const nlohmann::json& in, core::layout_space& out, std::
     else if (shape == "tall")
         out.shape = core::layout_space::pixel_shape::tall;
     else if (in.contains("shape"))
-        return fail(where, "'shape' must be \"tall\" or \"square\", for example \"square\".");
+        return fail(where, core::tr("front_json.shape_must_tall_square_square"));
     return true;
 }
 

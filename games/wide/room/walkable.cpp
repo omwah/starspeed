@@ -1,6 +1,8 @@
 // Where actors may walk in a room (see the header). Written from the published algorithm alone.
 #include "games/wide/room/walkable.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <limits>
 #include <optional>
@@ -213,25 +215,25 @@ std::int64_t sixteenths(walk_point a, walk_point b) {
 std::string polygon_fault(const std::vector<walk_point>& r) {
     const std::size_t n = r.size();
     if (n < 3)
-        return "has fewer than 3 corners";
+        return core::tr("walkable.has_fewer_than_3_corners");
     for (std::size_t i = 0; i < n; ++i)
         if (r[i] == r[(i + 1) % n])
-            return "gives the corner " + corner_words(r[i]) + " twice in a row";
+            return core::tr("walkable.gives_corner_twice_row", {corner_words(r[i])});
     if (area2(r) == 0)
-        return "has no area (its corners are all on one line, or its parts cancel out)";
+        return core::tr("walkable.has_no_area_corners_all");
     for (std::size_t i = 0; i < n; ++i) {
         const auto& a = r[i];
         const auto& b = r[(i + 1) % n];
         // (Neighbours meet at their corner only: not folded back along each other.)
         const auto& c = r[(i + 2) % n];
         if (cross(a, b, c) == 0 && dot(b, a, c) > 0)
-            return "folds back on itself at the corner " + corner_words(b);
+            return core::tr("walkable.folds_back_on_itself_corner", {corner_words(b)});
         for (std::size_t j = i + 2; j < n; ++j) {
             if (i == 0 && j == n - 1)
                 continue; // (neighbours, round the end)
             if (touch(a, b, r[j], r[(j + 1) % n]))
-                return "has edges that cross or touch: from " + corner_words(a) + " and from " +
-                       corner_words(r[j]);
+                return core::tr("walkable.has_edges_cross_touch_from",
+                                {corner_words(a), corner_words(r[j])});
         }
     }
     return {};
@@ -246,21 +248,18 @@ core::result<walk_map> walk_map::make(std::vector<walk_area> areas, std::uint64_
     }
     for (std::size_t k = 0; k < areas.size(); ++k)
         if (areas[k].holes.size() > static_cast<std::size_t>(walk_ceilings::holes))
-            return core::fail(core::errc::invalid, "walkable[" + std::to_string(k) +
-                                                       "]: more than " +
-                                                       std::to_string(walk_ceilings::holes) +
-                                                       " holes (a technical ceiling)");
+            return core::fail(core::errc::invalid,
+                              core::tr("walkable.walkable_more_than_holes_technical",
+                                       {std::to_string(k), std::to_string(walk_ceilings::holes)}));
     if (corners > static_cast<std::size_t>(walk_ceilings::corners))
-        return core::fail(core::errc::invalid,
-                          "walkable: the areas have more than " +
-                              std::to_string(walk_ceilings::corners) +
-                              " corners all told, their holes' counted (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("walkable.walkable_areas_have_more_than",
+                                                        {std::to_string(walk_ceilings::corners)}));
     walk_map out;
     for (std::size_t k = 0; k < areas.size(); ++k) {
         const auto& a = areas[k];
         const std::string area = "walkable[" + std::to_string(k) + "]";
         if (auto why = polygon_fault(a.outline); !why.empty())
-            return core::fail(core::errc::invalid, area + ".outline: " + why);
+            return core::fail(core::errc::invalid, core::tr("walkable.outline", {area, why}));
         for (std::size_t h = 0; h < a.holes.size(); ++h) {
             const std::string hole = area + ".holes[" + std::to_string(h) + "]";
             if (auto why = polygon_fault(a.holes[h]); !why.empty())
@@ -274,16 +273,12 @@ core::result<walk_map> walk_map::make(std::vector<walk_area> areas, std::uint64_
             });
             if (!apart || edges_meet(r, a.outline))
                 return core::fail(core::errc::invalid,
-                                  hole + ": is not inside the area's outline, apart from it (a "
-                                         "hole touches neither its outline nor another hole: "
-                                         "where it would, draw the outline round it)");
+                                  core::tr("walkable.not_inside_areas_outline_apart", {hole}));
             for (std::size_t other = 0; other < h; ++other)
                 if (meet(r, a.holes[other]))
                     return core::fail(core::errc::invalid,
-                                      hole + ": overlaps or touches " + area + ".holes[" +
-                                          std::to_string(other) +
-                                          "] (holes are apart from each other: draw one hole "
-                                          "round both)");
+                                      core::tr("walkable.overlaps_touches_holes_holes_apart",
+                                               {hole, area, std::to_string(other)}));
         }
     }
     out.areas_ = std::move(areas);
@@ -323,12 +318,8 @@ core::result<walk_map> walk_map::make(std::vector<walk_area> areas, std::uint64_
                 }
         if (work.over())
             return core::fail(core::errc::invalid,
-                              "walkable[" + std::to_string(k) +
-                                  "]: finding which of its corners see which would take more "
-                                  "than " +
-                                  std::to_string(most) +
-                                  " edge tests (a technical ceiling): give it fewer corners, or "
-                                  "fewer of them on one straight line");
+                              core::tr("walkable.walkable_finding_which_corners_see",
+                                       {std::to_string(k), std::to_string(most)}));
         out.graphs_.push_back(std::move(g));
     }
     out.build_spent_ = work.spent;

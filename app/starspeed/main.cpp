@@ -198,112 +198,7 @@ fs::path default_save_dir() {
 }
 
 int usage() {
-    std::fprintf(
-        stderr,
-        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] "
-        "[--settings <file>]\n"
-        "                 [--fight SPECIES[:LEVEL]]   (a practice fight against a species of the "
-        "game, by number: from 2)\n"
-        "                 [--approach]             (with --fight: start before anyone has fired)\n"
-        "                 [--flight-controls NAME] (the control layer of the fights)\n"
-        "                 [--language CODE]        (the language of the program's own words: "
-        "docs/modding/words.md)\n"
-        "                 [--import-sav FILE]      (start from a saved game of the original)\n"
-        "                 [--ui-test]              (the page that shows the controls, for a pack "
-        "that "
-        "has one)\n"
-        "                 [--menus new|old]        (a pack game's Settings and Pause pages made of "
-        "controls (the default), or of words; over the settings' [menus] new_pages)\n"
-        "                 [--ending]               (show the end of the game)\n"
-        "                 [--walk]                 (make every screen the game can be asked for "
-        "with no "
-        "window, and say which cannot be made; exit 1 if any; with --walk-ticks N, a 3D "
-        "scene is played for N ticks at the most, 360000 by default, and each playing of a "
-        "room for N, 36000 by default)\n"
-        "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
-        "headless run unless asked)\n"
-        "                 [--no-sound]             (open no sound device)\n"
-        "                 [--renderer=auto|gpu|software] (the graphics path: the GPU where "
-        "one can be had, else software (auto), or one of them; also STARSPEED_RENDERER; over the "
-        "settings; F3 shows frame times)\n"
-        "                 [--software]             (the same as --renderer=software; also "
-        "STARSPEED_SOFTWARE=1)\n"
-        "                 [--gpu-executor]         (with the GPU: it makes each picture from the "
-        "frame's layers and shows it on the window; a pack game does so without being asked, the "
-        "original games' 320x200 picture only when asked; also STARSPEED_GPU_EXECUTOR=1)\n"
-        "                 [--vsync on|low-latency] (pictures wait for the display's refresh, or "
-        "do not and may tear; also STARSPEED_VSYNC; over the settings)\n"
-        "                 [--interpolation on|off] (pictures drawn between the game's ticks at the "
-        "display's rate, or each at its last tick; also STARSPEED_INTERPOLATION; over the "
-        "settings)\n"
-        "                 [--lights auto|off|medium|high] (the lighting of a pack game that asks "
-        "for it, over the "
-        "settings)\n"
-        "                 [--surface-detail auto|on|off] (the patterns and markings on the models "
-        "of a "
-        "pack game that has them, over the settings)\n"
-        "                 [--glass auto|on|off]    (the see-through glass on the models of a pack "
-        "game that has any, over the settings)\n"
-        "                 [--antialias off|4|8]    (a pack game's 3D scenes with their edges "
-        "smoothed, by so many samples a pixel; also STARSPEED_ANTIALIAS; over the settings)\n"
-        "                 [--seed N]               (start the random stream here)\n"
-        "                 [--record FILE]          (write the run's input down; with --mark-every "
-        "N, "
-        "mark every N ticks)\n"
-        "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
-        "the run)\n"
-        "                 [--trace-files FILE]     (write down every file asked for)\n"
-        "       starspeed --data <game-dir> --scene3d NAME [--args JSON] [--answers N,N,...] "
-        "[--log] "
-        "[--ticks N] [--shot FILE.png [--shot-tick N]]\n"
-        "                 (play the 3D scene a script registered as NAME, alone; headless with "
-        "--shot or --ticks)\n"
-        "       starspeed --data <game-dir> --scene3d NAME --video FILE.mp4 [--video-size "
-        "720p|1080p|1440p|4k] [--video-fps 30|60] [--args JSON] [--answers N,N,...] [--ticks N] "
-        "[--renderer=software] [--no-sound] [--video-owner PID]\n"
-        "                 (make a video of the 3D scene with its sound, with no window, drawn "
-        "frame by frame by the graphics card where there is one, and written by the FFmpeg "
-        "program: 1080p at 60 frames a second unless said; a FILE ending in .png is one picture "
-        "of the tick --shot-tick instead; --video-owner gives the video up when the process PID, "
-        "which started this one, ends)\n"
-        "       starspeed --data <game-dir> --room NAME [--entry NAME] [--args JSON] [--clicks "
-        "\"x,y;...\"] [--answers N,N,...] [--ticks N] [--shot FILE.png [--shot-tick N]]\n"
-        "                 (enter the room a script registered as NAME, in a new game; headless "
-        "with --shot or --ticks)\n"
-        "       starspeed --data <game-dir> --encounter NAME [--shot FILE.png [--shot-tick N] "
-        "[--keys ...]]\n"
-        "                 (try the pack's encounter encounters/NAME.json in a new game, whatever "
-        "its conditions, chance and count say; nothing of the game is saved)\n"
-        "       starspeed --data <game-dir> --talk NAME [--args JSON] [--shot FILE.png "
-        "[--shot-tick "
-        "N] [--keys ...]]\n"
-        "                 (hold the conversation whose graph is NAME in a new game, with the "
-        "variables of --args, for example --args '{\"species.2.met\": 1}'; nothing of the game is "
-        "saved)\n"
-        "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--picture-hashes FILE] "
-        "[--shot FILE.png]   (headless)\n"
-        "       starspeed --data <game-dir> --replay FILE --film [--camera FILE]\n"
-        "                 (play the recording in a window and fly the free camera over it: F2 "
-        "takes the camera and gives it back, P pauses, . goes one tick on, Escape is done; the "
-        "camera's path is written to FILE.camera beside the recording)\n"
-        "       starspeed --data <game-dir> --replay FILE --video OUT.mp4 [--video-size "
-        "720p|1080p|1440p|4k] [--video-fps 30|60] [--ticks N] [--camera FILE | --no-camera] "
-        "[--unchecked] [--renderer=software] [--no-sound] [--video-owner PID]\n"
-        "                 (make a video of the recording, seen through its camera file where it "
-        "has one; --unchecked makes it of a recording that holds no checks)\n"
-        "       starspeed --benchmark [--data <pack-dir>] [--benchmark-resolution "
-        "1280x720|1920x1080|2560x1440|3840x2160] [--benchmark-paths software,executor] "
-        "[--benchmark-profiles standard,medium,high] "
-        "[--benchmark-scenes a,b] [--benchmark-quick] [--benchmark-window] "
-        "[--benchmark-out FILE.json] "
-        "[--benchmark-set <dir>]\n"
-        "                 (measure the standard set's speed, or with --data that pack's own "
-        "benchmarks/*.json; no window without --benchmark-window)\n"
-        "       starspeed --benchmark-compare A.json B.json\n"
-        "                 (the results of two benchmarks, the second against the first; alone)\n"
-        "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
-        "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
-        "(headless)\n");
+    std::fputs(core::tr("main.usage_starspeed_data_game_dir").c_str(), stderr);
     return 2;
 }
 
@@ -324,11 +219,11 @@ struct sound_devices {
     /// Why there can be no MT-32 sound, in a few words; empty when there can.
     std::string mt32_missing(const std::string& named) const {
         if (!audio::mt32_available())
-            return "MT-32 not built";
+            return core::tr("main.mt_32_not_built");
         if (!setup.has_mt32_driver(host) && !cues.has_mt32_music())
-            return "no MT-32 driver";
+            return core::tr("main.no_mt_32_driver");
         if (!audio::find_mt32_roms(rom_folders(named)))
-            return "no MT-32 ROMs";
+            return core::tr("main.no_mt_32_roms");
         return {};
     }
 
@@ -343,8 +238,8 @@ struct sound_devices {
     audio::sound_device mt32(const std::string& named, int sample_rate, std::string& error) const {
         const auto roms = audio::find_mt32_roms(rom_folders(named));
         if (!roms) {
-            error = audio::mt32_available() ? "no complete set of MT-32 ROMs found"
-                                            : "this build has no MT-32 synthesiser";
+            error = audio::mt32_available() ? core::tr("main.no_complete_set_mt_32")
+                                            : core::tr("main.build_has_no_mt_32");
             return {};
         }
         std::shared_ptr<audio::mt32_synth> synth =
@@ -362,12 +257,14 @@ struct sound_devices {
             driver = std::make_unique<audio::mt32_music_driver>(source);
             heard = std::move(source);
         } else {
-            error = "this game has no MT-32 sound";
+            error = core::tr("main.game_has_no_mt_32");
         }
         if (!driver)
             return {};
-        std::fprintf(stderr, "MT-32 sound (%s from %s)\n", roms->name.c_str(),
-                     roms->control.front().parent_path().string().c_str());
+        std::fputs(core::tr("main.mt_32_sound_from",
+                            {roms->name, roms->control.front().parent_path().string()})
+                       .c_str(),
+                   stderr);
         return {std::move(heard), std::move(driver)};
     }
 
@@ -380,11 +277,11 @@ struct sound_devices {
                 out.use(std::move(device));
                 return true;
             }
-            std::fprintf(stderr, "warning: no MT-32 sound (%s); using AdLib\n", error.c_str());
+            std::fputs(core::tr("main.warning_no_mt_32_sound", {error}).c_str(), stderr);
         }
         auto device = adlib(error);
         if (!device.driver)
-            std::fprintf(stderr, "warning: no sound (%s)\n", error.c_str());
+            std::fputs(core::tr("main.warning_no_sound", {error}).c_str(), stderr);
         out.use(std::move(device));
         return s.audio.device != "mt32";
     }
@@ -416,11 +313,11 @@ bool parse_args(int argc, char** argv, options& o) {
         const char* v = nullptr;
         // (An empty name is no name: the ordinary game is not started in its place.)
         if ((a == "--talk" || a == "--encounter") && i + 1 < argc && *argv[i + 1] == '\0') {
-            std::fprintf(stderr,
-                         "starspeed: %s was given an empty name. Give the name of %s of the game, "
-                         "for example %s.\n",
-                         a.c_str(), a == "--talk" ? "a conversation" : "an encounter",
-                         a == "--talk" ? "--talk wickers" : "--encounter ambush");
+            std::fputs(core::tr("main.starspeed_given_empty_name_give",
+                                {a, a == "--talk" ? "a conversation" : "an encounter",
+                                 a == "--talk" ? "--talk wickers" : "--encounter ambush"})
+                           .c_str(),
+                       stderr);
             return false;
         }
         if (a == "--data" && (v = value()))
@@ -448,7 +345,7 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--menus" && (v = value())) {
             const std::string_view word = v;
             if (word != "new" && word != "old") {
-                std::fprintf(stderr, "--menus takes `new` or `old`, for example --menus new\n");
+                std::fputs(core::tr("main.menus_takes_new_old_menus").c_str(), stderr);
                 return false;
             }
             o.new_menus = word == "new";
@@ -526,28 +423,21 @@ bool parse_args(int argc, char** argv, options& o) {
         } else if (a == "--lights" && (v = value())) {
             o.lights = settings::lights_of(v);
             if (!o.lights) {
-                std::fprintf(stderr,
-                             "starspeed: --lights %s is not accepted. Give auto, off, medium or "
-                             "high, for example --lights medium.\n",
-                             v);
+                std::fputs(core::tr("main.starspeed_lights_not_accepted_give", {v}).c_str(),
+                           stderr);
                 return false;
             }
         } else if (a == "--surface-detail" && (v = value())) {
             o.surface_detail = settings::surface_detail_of(v);
             if (!o.surface_detail) {
-                std::fprintf(stderr,
-                             "starspeed: --surface-detail %s is not accepted. Give auto, on or "
-                             "off, for example --surface-detail on.\n",
-                             v);
+                std::fputs(core::tr("main.starspeed_surface_detail_not_accepted", {v}).c_str(),
+                           stderr);
                 return false;
             }
         } else if (a == "--glass" && (v = value())) {
             o.glass = settings::surface_detail_of(v);
             if (!o.glass) {
-                std::fprintf(stderr,
-                             "starspeed: --glass %s is not accepted. Give auto, on or off, for "
-                             "example --glass on.\n",
-                             v);
+                std::fputs(core::tr("main.starspeed_glass_not_accepted_give", {v}).c_str(), stderr);
                 return false;
             }
         } else if (a == "--antialias" && (v = value())) {
@@ -683,17 +573,12 @@ bool parse_args(int argc, char** argv, options& o) {
     const bool replay_video = !o.replay.empty() && !o.video.empty();
     if (o.film && (o.replay.empty() || !o.video.empty() || !o.shot.empty() || !o.hashes.empty() ||
                    !o.picture_hashes.empty() || o.no_camera)) {
-        std::fputs("--film plays a recording in a window to fly the free camera over it, and "
-                   "takes --camera alone besides, for example --replay run.txt --film.\n",
-                   stderr);
+        std::fputs(core::tr("main.film_plays_recording_window_fly").c_str(), stderr);
         return false;
     }
     if (((!o.camera.empty() || o.no_camera) && !replay_video && !o.film) ||
         (o.unchecked && !replay_video) || (o.no_camera && !o.camera.empty())) {
-        std::fputs("--camera, --no-camera and --unchecked go with a video of a recording (and "
-                   "--camera with --film), for example --replay run.txt --video run.mp4; only one "
-                   "of --camera and --no-camera is given.\n",
-                   stderr);
+        std::fputs(core::tr("main.camera_no_camera_unchecked_go").c_str(), stderr);
         return false;
     }
     if (!alone &&
@@ -763,7 +648,7 @@ void write_file_trace(const fs::path& file, const std::vector<vfs::file_read>& t
                                    : r.origin.c_str())
             << '\t' << r.path << '\n';
     if (!out)
-        std::fprintf(stderr, "cannot write %s\n", file.string().c_str());
+        std::fputs(core::tr("main.cannot_write", {file.string()}).c_str(), stderr);
 }
 
 /// Whether the run has asked for a file that its allowed list does not name (and says which, the
@@ -774,8 +659,9 @@ bool asked_for_refused_file(const vfs::vfs& files) {
         return false;
     if (!told) {
         told = true;
-        std::fprintf(stderr, "refused: the run asked for %s, which --allow-files does not name\n",
-                     files.refused().front().c_str());
+        std::fputs(
+            core::tr("main.refused_run_asked_which_allow", {files.refused().front()}).c_str(),
+            stderr);
     }
     return true;
 }
@@ -789,12 +675,12 @@ std::string one_colour_in(const content::image& frame) {
     for (auto at = first + step; at + step <= frame.pixels.end(); at += step)
         if (!std::equal(first, first + step, at))
             return {};
-    return "the picture is a single colour over its whole " + std::to_string(frame.width) + " by " +
-           std::to_string(frame.height) + " (" +
-           (frame.format == content::pixel_format::rgba8
-                ? "one colour"
-                : "palette entry " + std::to_string(frame.pixels.front())) +
-           "): the screen draws nothing";
+    return core::tr(
+        "main.picture_single_colour_over_whole",
+        {std::to_string(frame.width), std::to_string(frame.height),
+         (frame.format == content::pixel_format::rgba8
+              ? core::tr("main.one_colour")
+              : core::tr("main.palette_entry", {std::to_string(frame.pixels.front())}))});
 }
 
 /// Puts `made` alone on the session's screens, lets it run a few ticks, draws it and takes it off
@@ -813,7 +699,7 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     if (open)
         wrong = one_colour_in(session.draw());
     else if (mods)
-        wrong = "the page closed as it opened (the error stream says what is wrong with it)";
+        wrong = core::tr("main.page_closed_opened_error_stream");
     // (A form is also looked at for what does not fit on it.)
     if (const auto* const page =
             open ? dynamic_cast<const games::screens::mod_page_screen*>(stack.top()) : nullptr;
@@ -843,7 +729,7 @@ int run_headless(games::session& session, const options& o) {
     out.write(reinterpret_cast<const char*>(png->data()),
               static_cast<std::streamsize>(png->size()));
     if (!out) {
-        std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+        std::fputs(core::tr("main.cannot_write", {o.shot.string()}).c_str(), stderr);
         return 1;
     }
     std::printf("wrote %s\n", o.shot.string().c_str());
@@ -871,7 +757,7 @@ int run_scene3d(games::session& session, const options& o) {
             std::ofstream out(o.shot, std::ios::binary);
             if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
                                    static_cast<std::streamsize>(png->size()))) {
-                std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+                std::fputs(core::tr("main.cannot_write", {o.shot.string()}).c_str(), stderr);
                 return 1;
             }
             std::printf("wrote %s (tick %lld)\n", o.shot.string().c_str(), tick);
@@ -883,8 +769,8 @@ int run_scene3d(games::session& session, const options& o) {
     else
         std::printf("scene3d %s: still playing after %lld ticks\n", o.scene3d.c_str(), tick);
     if (!shot) {
-        std::fprintf(stderr, "scene3d %s: it ended before its tick %lld: no picture\n",
-                     o.scene3d.c_str(), shot_at);
+        std::fputs(core::tr("main.scene3d_ended_before_tick_no", {o.scene3d, shot_at}).c_str(),
+                   stderr);
         return 1;
     }
     return ended || o.scene3d_ticks ? 0 : 1;
@@ -919,7 +805,7 @@ int run_room(games::session& session, const options& o) {
             std::ofstream out(o.shot, std::ios::binary);
             if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
                                    static_cast<std::streamsize>(png->size()))) {
-                std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+                std::fputs(core::tr("main.cannot_write", {o.shot.string()}).c_str(), stderr);
                 return 1;
             }
             std::printf("wrote %s (tick %lld)\n", o.shot.string().c_str(), tick);
@@ -937,12 +823,11 @@ int run_room(games::session& session, const options& o) {
         std::printf("room %s: in the room after %lld ticks\n", o.room.c_str(), ran);
     if (!shot) {
         if (left)
-            std::fprintf(stderr, "room %s: it was left before its tick %lld: no picture\n",
-                         o.room.c_str(), shot_at);
+            std::fputs(core::tr("main.room_left_before_tick_no", {o.room, shot_at}).c_str(),
+                       stderr);
         else
-            std::fprintf(stderr,
-                         "room %s: its tick %lld did not come in the %lld ticks run: no picture\n",
-                         o.room.c_str(), shot_at, ran);
+            std::fputs(core::tr("main.room_tick_did_not_come", {o.room, shot_at, ran}).c_str(),
+                       stderr);
         return 1;
     }
     return 0;
@@ -963,12 +848,15 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
     if (run.diverged_at()) {
         std::fprintf(
             stderr, "%s\n",
-            launcher::parted_words(run, recording, tick_rate, "so the replay was stopped").c_str());
+            launcher::parted_words(run, recording, tick_rate, core::tr("main.replay_stopped"))
+                .c_str());
         return 1;
     }
     if (!finished)
-        std::fprintf(stderr, "the game ended at tick %llu, before the end of the recording\n",
-                     static_cast<unsigned long long>(run.ticks()));
+        std::fputs(core::tr("main.game_ended_tick_before_end",
+                            {static_cast<unsigned long long>(run.ticks())})
+                       .c_str(),
+                   stderr);
     std::printf("replayed %llu ticks, %zu marks, screen %s, state %s\n",
                 static_cast<unsigned long long>(run.ticks()), run.marks().size(),
                 run.screen_name().c_str(), core::hash_text(run.state_hash()).c_str());
@@ -976,7 +864,7 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
         std::ofstream out(o.hashes);
         out << games::marks_text(run.marks());
         if (!out) {
-            std::fprintf(stderr, "cannot write %s\n", o.hashes.string().c_str());
+            std::fputs(core::tr("main.cannot_write", {o.hashes.string()}).c_str(), stderr);
             return 1;
         }
     }
@@ -984,7 +872,7 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
         std::ofstream out(o.picture_hashes);
         out << games::marks_text(run.picture_marks());
         if (!out) {
-            std::fprintf(stderr, "cannot write %s\n", o.picture_hashes.string().c_str());
+            std::fputs(core::tr("main.cannot_write", {o.picture_hashes.string()}).c_str(), stderr);
             return 1;
         }
     }
@@ -993,7 +881,7 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
         std::ofstream out(o.shot, std::ios::binary);
         if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
                                static_cast<std::streamsize>(png->size()))) {
-            std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+            std::fputs(core::tr("main.cannot_write", {o.shot.string()}).c_str(), stderr);
             return 1;
         }
     }
@@ -1049,23 +937,23 @@ int launch(int argc, char** argv) {
     if (!o.replay.empty()) {
         std::error_code size_error;
         if (fs::is_directory(o.replay, size_error)) {
-            std::fprintf(stderr,
-                         "%s is a folder, not a recording. Name the file --record wrote, for "
-                         "example run.txt.\n",
-                         o.replay.string().c_str());
+            std::fputs(core::tr("main.folder_not_recording_name_file", {o.replay.string()}).c_str(),
+                       stderr);
             return 1;
         }
         const auto bytes = fs::file_size(o.replay, size_error);
         if (!size_error && bytes > input::max_recording_bytes) {
-            std::fprintf(stderr, "%s is larger than the %zu bytes of a recording\n",
-                         o.replay.string().c_str(), input::max_recording_bytes);
+            std::fputs(core::tr("main.larger_than_bytes_recording",
+                                {o.replay.string(), input::max_recording_bytes})
+                           .c_str(),
+                       stderr);
             return 1;
         }
         std::ifstream in(o.replay, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());
         if (!in && text.empty()) {
-            std::fprintf(stderr, "cannot read %s\n", o.replay.string().c_str());
+            std::fputs(core::tr("main.cannot_read", {o.replay.string()}).c_str(), stderr);
             return 1;
         }
         auto parsed = input::parse_recording(text, o.replay.string());
@@ -1113,7 +1001,7 @@ int launch(int argc, char** argv) {
                          parsed.error().message.c_str());
             if (!o.settings_file.empty() && !settings_kept)
                 return 1;
-            std::fprintf(stderr, "warning: the settings file is not used\n");
+            std::fputs(core::tr("main.warning_settings_file_not_used").c_str(), stderr);
         }
     }
     if (o.scale > 0)
@@ -1205,18 +1093,12 @@ int launch(int argc, char** argv) {
             return 2;
         }
         if (o.scene3d.empty() && !replaying) {
-            std::fputs("--video makes videos of 3D scenes and of recordings: give --scene3d NAME "
-                       "or --replay FILE, for example --replay run.txt --video run.mp4.\n",
-                       stderr);
+            std::fputs(core::tr("main.video_makes_videos_3d_scenes").c_str(), stderr);
             return 2;
         }
         if (replaying && !o.unchecked && !launcher::has_checks(*replaying)) {
-            std::fprintf(stderr,
-                         "%s holds no checks (it was made by an older version, or written by "
-                         "hand), so it cannot be told whether the game still plays it as it was "
-                         "played. Record it again with --record, or add --unchecked to make the "
-                         "video as it comes out.\n",
-                         o.replay.string().c_str());
+            std::fputs(core::tr("main.holds_no_checks_made_older", {o.replay.string()}).c_str(),
+                       stderr);
             return 1;
         }
         prefs.audio.sound = prefs.audio.music = prefs.audio.effects = true;
@@ -1238,8 +1120,10 @@ int launch(int argc, char** argv) {
             camera = std::move(*read);
             std::printf("video: the free camera is taken from %s\n", file.string().c_str());
         } else if (!o.camera.empty()) {
-            std::fprintf(stderr, "There is no camera file %s. Make one with --replay %s --film.\n",
-                         file.string().c_str(), o.replay.string().c_str());
+            std::fputs(
+                core::tr("main.there_no_camera_file_make", {file.string(), o.replay.string()})
+                    .c_str(),
+                stderr);
             return 1;
         }
     }
@@ -1263,7 +1147,7 @@ int launch(int argc, char** argv) {
     if (!o.allow_files.empty()) {
         const auto allowed = read_allowed_files(o.allow_files);
         if (!allowed) {
-            std::fprintf(stderr, "cannot read %s\n", o.allow_files.string().c_str());
+            std::fputs(core::tr("main.cannot_read", {o.allow_files.string()}).c_str(), stderr);
             return 1;
         }
         files.allow_only(*allowed);
@@ -1280,17 +1164,13 @@ int launch(int argc, char** argv) {
     // (A benchmark's picture is the size asked for, whatever the game's own.)
     const auto own_size = job ? policy->picture() : std::nullopt;
     if (job && !policy->set_picture_size(job->width, job->height)) {
-        std::fprintf(stderr, "benchmark: the game is not drawn in true colour, so the size of its "
-                             "picture cannot be set\n");
+        std::fputs(core::tr("main.benchmark_game_not_drawn_true").c_str(), stderr);
         return 1;
     }
     // (How many times as wide the picture is drawn as the recording's pointer is told in.)
     int pointer_times = 1;
     if (o.film && policy->pack_id().empty()) {
-        std::fputs("--film is for pack games, which are flown in a world a free camera can see; "
-                   "the original games have no free camera. --replay with --video makes a video "
-                   "of their recordings.\n",
-                   stderr);
+        std::fputs(core::tr("main.film_pack_games_which_flown").c_str(), stderr);
         return 1;
     }
     if (std::error_code folder_error; o.film) {
@@ -1365,7 +1245,7 @@ int launch(int argc, char** argv) {
         return 1;
     }
     for (const auto& mod : mods->left_out)
-        std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
+        std::fputs(core::tr("main.mod_left_out", {mod.id, mod.reason}).c_str(), stderr);
     for (const auto& mod : mods->mods)
         std::fprintf(stderr, "mod: %s%s\n", mod.manifest.id.c_str(),
                      mod.own_script ? " (the game's script)"
@@ -1391,8 +1271,7 @@ int launch(int argc, char** argv) {
     for (const auto& line : (*host)->notices())
         std::fprintf(stderr, "%s\n", line.c_str());
     for (const auto& id : (*host)->skipped())
-        std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
-                     id.c_str());
+        std::fputs(core::tr("main.mod_build_cannot_run_code", {id}).c_str(), stderr);
     policy->load_campaign(**host, files, o.save_dir);
 
     // Where the random stream starts: as asked, else as a recording to replay says, else by the
@@ -1434,9 +1313,9 @@ int launch(int argc, char** argv) {
         (*host)->random().seed(random_seed);
 
     if (!(*host)->flight_layers().find(prefs.controls.flight))
-        std::fprintf(stderr,
-                     "warning: there is no flight control layer '%s'; the original's is used\n",
-                     prefs.controls.flight.c_str());
+        std::fputs(
+            core::tr("main.warning_there_no_flight_control", {prefs.controls.flight}).c_str(),
+            stderr);
 
     const auto actions = (*host)->actions();
     auto bindings = actions->defaults();
@@ -1445,10 +1324,7 @@ int launch(int argc, char** argv) {
         const auto& known = actions->table();
         if (std::none_of(known.begin(), known.end(),
                          [&](const auto& e) { return e.action == action; }))
-            std::fprintf(
-                stderr,
-                "warning: the settings bind '%s', which is not an action (see docs/controls.md)\n",
-                action.c_str());
+            std::fputs(core::tr("main.warning_settings_bind_which_not", {action}).c_str(), stderr);
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
@@ -1545,8 +1421,9 @@ int launch(int argc, char** argv) {
     if (!o.scene3d.empty()) {
         // A 3D scene alone, with no game being played: the program ends as it does.
         if (!engine) {
-            std::fprintf(stderr, "scene3d: this copy of the game cannot run a campaign: %s\n",
-                         (*host)->why_no_campaign().c_str());
+            std::fputs(
+                core::tr("main.scene3d_copy_game_cannot_run", {(*host)->why_no_campaign()}).c_str(),
+                stderr);
             return 1;
         }
         if (o.log)
@@ -1578,8 +1455,9 @@ int launch(int argc, char** argv) {
         // A room alone, in a new game (thrown away) in the walk's cluster: the program ends as it
         // is left.
         if (!engine) {
-            std::fprintf(stderr, "room: this copy of the game cannot run a campaign: %s\n",
-                         (*host)->why_no_campaign().c_str());
+            std::fputs(
+                core::tr("main.room_copy_game_cannot_run", {(*host)->why_no_campaign()}).c_str(),
+                stderr);
             return 1;
         }
         static_cast<void>(engine->start_new_game(games::common::walk_cluster_of(files)));
@@ -1603,8 +1481,9 @@ int launch(int argc, char** argv) {
     if (!o.encounter.empty()) {
         // An encounter of the pack, in a new game that is thrown away: nothing is saved.
         if (!engine) {
-            std::fprintf(stderr, "encounter: this copy of the game cannot run a campaign: %s\n",
-                         (*host)->why_no_campaign().c_str());
+            std::fputs(core::tr("main.encounter_copy_game_cannot_run", {(*host)->why_no_campaign()})
+                           .c_str(),
+                       stderr);
             return 1;
         }
         std::string why;
@@ -1621,8 +1500,9 @@ int launch(int argc, char** argv) {
         // A conversation of the pack, in a new game that is thrown away: the program ends as the
         // talk does.
         if (!engine) {
-            std::fprintf(stderr, "talk: this copy of the game cannot run a campaign: %s\n",
-                         (*host)->why_no_campaign().c_str());
+            std::fputs(
+                core::tr("main.talk_copy_game_cannot_run", {(*host)->why_no_campaign()}).c_str(),
+                stderr);
             return 1;
         }
         std::string why;
@@ -1656,7 +1536,7 @@ int launch(int argc, char** argv) {
         };
         auto setup = games::screens::read_controls_test(read, pictures);
         if (!setup) {
-            std::fprintf(stderr, "ui-test: %s\n", setup.error().message.c_str());
+            std::fputs(core::tr("main.ui_test", {setup.error().message}).c_str(), stderr);
             return 1;
         }
         screens->clear();
@@ -1670,8 +1550,9 @@ int launch(int argc, char** argv) {
         return 3;
     if (o.walk) {
         if (!engine) {
-            std::fprintf(stderr, "walk: this copy of the game cannot run a campaign: %s\n",
-                         (*host)->why_no_campaign().c_str());
+            std::fputs(
+                core::tr("main.walk_this_copy_game_cannot", {(*host)->why_no_campaign()}).c_str(),
+                stderr);
             return 1;
         }
         // (Each screen made is drawn alone, a few ticks in, and fails if it is all one colour.)
@@ -1761,7 +1642,7 @@ int launch(int argc, char** argv) {
             return; // (the switch stays empty: nothing is synthesised)
         // (One that has everything it needs and still does not start is not offered again.)
         if (!devices.choose(s, pc.sample_rate, sound) && preferences->mt32_missing().empty())
-            preferences->set_mt32_missing("MT-32 failed");
+            preferences->set_mt32_missing(core::tr("main.mt_32_failed"));
     };
     choose_device(prefs);
     // Recordings and MIDI files are mixed over the device's sound (with none playing, it is heard
@@ -1774,8 +1655,7 @@ int launch(int argc, char** argv) {
     player.set_stop(std::string(games::cues::stop));
     player.set_enabled(prefs.audio.music, prefs.audio.effects);
     player.on_unknown([](std::string_view name) {
-        std::fprintf(stderr, "sound: the game has none called %.*s\n",
-                     static_cast<int>(name.size()), name.data());
+        std::fputs(core::tr("main.sound_game_has_none_called", {name}).c_str(), stderr);
     });
     player.on_trouble([](std::string_view what) {
         std::fprintf(stderr, "sound: %.*s\n", static_cast<int>(what.size()), what.data());
@@ -1861,7 +1741,7 @@ int launch(int argc, char** argv) {
     // cannot: then nothing is drawn on it.)
     const std::string gpu_not_had =
         !(*plat)->gpu_trouble().empty() ? (*plat)->gpu_trouble() : (*plat)->executor_trouble();
-    std::string software_why = !drawing->wants_gpu() && !pc.gpu ? "not used by this game"
+    std::string software_why = !drawing->wants_gpu() && !pc.gpu ? core::tr("main.not_used_game")
                                : software_forced ? games::present::chosen_software_reason(renderer)
                                                  : games::present::software_reason(gpu_not_had);
     std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
@@ -2187,7 +2067,7 @@ int launch(int argc, char** argv) {
         // (An executor given up with its device still sound, as over a picture too large for it:
         // the GPU is let go, and the painters draw on the processor from here on.)
         if (on_gpu_executor && !(*plat)->executor_active() && !(*plat)->gpu_lost()) {
-            software_why = "picture too large";
+            software_why = core::tr("main.picture_too_large");
             gpu.reset();
             drawing->use_gpu(nullptr);
             preferences->set_card(false);
@@ -2354,21 +2234,19 @@ int launch(int argc, char** argv) {
             return 1;
         }
         if (*written)
-            std::printf("The camera file of the recording before this one is now %s.\n",
-                        (*written)->string().c_str());
+            std::fputs(
+                core::tr("main.camera_file_recording_before_one", {(*written)->string()}).c_str(),
+                stdout);
     }
     return 0;
 #else
     if (o.film) {
-        std::fputs("This copy of the program was built without SDL3, so it cannot open a window "
-                   "to film in.\n",
-                   stderr);
+        std::fputs(core::tr("main.copy_program_built_without_sdl3").c_str(), stderr);
         return 1;
     }
     if (!o.video.empty())
         return launcher::make_video({session, *drawing}, video);
-    std::fprintf(stderr,
-                 "this build has no window support (SDL3 was not found); use --keys and --shot\n");
+    std::fputs(core::tr("main.build_has_no_window_support").c_str(), stderr);
     return 1;
 #endif
 }

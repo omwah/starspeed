@@ -1,6 +1,8 @@
 // A room as it is played (see the header).
 #include "games/wide/room/room_director.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
@@ -59,11 +61,12 @@ core::result<void> director::take_set(const room_set& set) {
 
 core::result<int> director::add(const object_record& record) {
     if (count() >= ceilings::objects)
-        return core::fail(core::errc::invalid, "a room has " + std::to_string(ceilings::objects) +
-                                                   " objects at the most (a technical ceiling)");
-    if (find(record.id) >= 0)
         return core::fail(core::errc::invalid,
-                          "there is an object with the id " + in_quotes(record.id) + " already");
+                          core::tr("room_director.room_has_objects_most_technical",
+                                   {std::to_string(ceilings::objects)}));
+    if (find(record.id) >= 0)
+        return core::fail(core::errc::invalid, core::tr("room_director.there_object_id_already",
+                                                        {in_quotes(record.id)}));
     object made;
     made.record = record;
     made.order = made_++;
@@ -71,34 +74,35 @@ core::result<int> director::add(const object_record& record) {
         made.record.sprite = setup_.pilot_costume;
     if (!made.record.sprite.empty()) {
         if (!setup_.sprite)
-            return core::fail(core::errc::not_found, "the game has no sprites");
+            return core::fail(core::errc::not_found, core::tr("room_director.game_has_no_sprites"));
         auto sheet = setup_.sprite(made.record.sprite);
         if (!sheet)
             return core::fail(core::errc::not_found,
-                              "the object " + in_quotes(record.id) + ": the sprite " +
-                                  in_quotes(made.record.sprite) + ": " + sheet.error().message);
+                              core::tr("room_director.object_sprite",
+                                       {in_quotes(record.id), in_quotes(made.record.sprite),
+                                        sheet.error().message}));
         made.sheet = *sheet;
         for (const auto& [name, state] : record.states)
             if (made.sheet->tag_index(state.tag) < 0)
-                return core::fail(core::errc::invalid, "the object " + in_quotes(record.id) +
-                                                           ": the state " + in_quotes(name) +
-                                                           ": the sprite " +
-                                                           in_quotes(made.record.sprite) +
-                                                           " has no tag " + in_quotes(state.tag));
+                return core::fail(core::errc::invalid,
+                                  core::tr("room_director.object_state_sprite_has_no",
+                                           {in_quotes(record.id), in_quotes(name),
+                                            in_quotes(made.record.sprite), in_quotes(state.tag)}));
         made.figure.emplace(made.sheet);
     }
     if (record.actor) {
         if (!made.sheet)
-            return core::fail(core::errc::invalid,
-                              "the actor " + in_quotes(record.id) + " needs a costume");
+            return core::fail(core::errc::invalid, core::tr("room_director.actor_needs_costume",
+                                                            {in_quotes(record.id)}));
         if (const auto missing = costume_fault(*made.sheet); !missing.empty())
-            return core::fail(core::errc::invalid,
-                              "the actor " + in_quotes(record.id) + ": its costume " +
-                                  in_quotes(made.record.sprite) + " " + missing);
+            return core::fail(
+                core::errc::invalid,
+                core::tr("room_director.actor_costume",
+                         {in_quotes(record.id), in_quotes(made.record.sprite), missing}));
         if (player() >= 0 && record.actor->player)
-            return core::fail(core::errc::invalid,
-                              "the actor " + in_quotes(record.id) +
-                                  " is the player's, and the room has a player's actor already");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("room_director.actor_players_room_has_players", {in_quotes(record.id)}));
         made.faces = made.seen = record.actor->faces;
         made.eight = walks_eight_ways(*made.sheet);
         made.fx = static_cast<std::int64_t>(record.x) * 256;
@@ -167,7 +171,7 @@ core::result<void> director::enter_by(const room_set& set, std::string_view id) 
     const auto* const entry = set.entry(id);
     if (!entry)
         return core::fail(core::errc::not_found,
-                          "the room has no entry " + in_quotes(id) + " (its set file's 'entries')");
+                          core::tr("room_director.room_has_no_entry_set", {in_quotes(id)}));
     entry_ = entry->id;
     if (const int p = player(); p >= 0) {
         place(p, entry->x, entry->y);
@@ -258,67 +262,71 @@ core::result<kept_room> kept_from_json(const nlohmann::json& in) {
                     : v.get<long long>() >= low && v.get<long long>() <= high);
     };
     if (!in.is_object())
-        return bad("it must be an object");
+        return bad(core::tr("room_director.must_object"));
     for (const auto& [key, value] : in.items())
         if (key != "tick" && key != "random" && key != "entry" && key != "objects")
-            return bad("there is nothing called '" + key.substr(0, 32) + "'");
+            return bad(core::tr("room_director.there_nothing_called", {key.substr(0, 32)}));
     kept_room out;
     constexpr long long most_tick = std::numeric_limits<std::int64_t>::max();
     if (!in.contains("tick") || !whole(in.at("tick"), 0, most_tick))
-        return bad("'tick' must be a whole number from 0 to " + std::to_string(most_tick));
+        return bad(
+            core::tr("room_director.tick_must_whole_number_from", {std::to_string(most_tick)}));
     out.tick = in.at("tick").get<std::int64_t>();
     if (!in.contains("random") || !whole(in.at("random"), 0, 0xFFFFFFFFLL))
-        return bad("'random' must be a whole number from 0 to 4294967295");
+        return bad(core::tr("room_director.random_must_whole_number_from"));
     out.random = static_cast<std::uint32_t>(in.at("random").get<unsigned long long>());
     if (const auto e = in.find("entry"); e != in.end()) {
         if (!e->is_string() || !room_name(e->get<std::string>()))
-            return bad("'entry' must be the name of an entry");
+            return bad(core::tr("room_director.entry_must_name_entry"));
         out.entry = e->get<std::string>();
     }
     const auto objects = in.find("objects");
     if (objects == in.end() || !objects->is_object() ||
         objects->size() > static_cast<std::size_t>(ceilings::objects))
-        return bad("'objects' must be an object of at most " + std::to_string(ceilings::objects) +
-                   " objects by id (a technical ceiling)");
+        return bad(core::tr("room_director.objects_must_object_most_objects",
+                            {std::to_string(ceilings::objects)}));
     for (const auto& [id, one] : objects->items()) {
         const std::string where = "'objects'." + (room_name(id) ? id : std::string("?"));
         if (!room_name(id))
-            return bad("'objects': a key is not an object's id");
+            return bad(core::tr("room_director.objects_key_not_objects_id"));
         if (!one.is_object())
-            return bad(where + " must be an object");
+            return bad(core::tr("room_director.must_object_2", {where}));
         for (const auto& [key, value] : one.items())
             if (key != "state" && key != "shown" && key != "at" && key != "name" && key != "facing")
-                return bad(where + ": there is nothing called '" + key.substr(0, 32) + "'");
+                return bad(
+                    core::tr("room_director.there_nothing_called_2", {where, key.substr(0, 32)}));
         kept_object k;
         if (const auto st = one.find("state"); st != one.end()) {
             if (!st->is_string() || !room_name(st->get<std::string>()))
-                return bad(where + ".state must be the name of a state");
+                return bad(core::tr("room_director.state_must_name_state", {where}));
             k.state = st->get<std::string>();
         }
         if (const auto sh = one.find("shown"); sh != one.end()) {
             if (!sh->is_boolean())
-                return bad(where + ".shown must be true or false");
+                return bad(core::tr("room_director.shown_must_true_false", {where}));
             k.shown = sh->get<bool>();
         }
         const auto at = one.find("at");
         if (at == one.end() || !at->is_array() || at->size() != 2 ||
             !whole((*at)[0], -ceilings::place, ceilings::place) ||
             !whole((*at)[1], -ceilings::place, ceilings::place))
-            return bad(where + ".at must be two whole numbers from " +
-                       std::to_string(-ceilings::place) + " to " + std::to_string(ceilings::place));
+            return bad(core::tr(
+                "room_director.must_two_whole_numbers_from",
+                {where, std::to_string(-ceilings::place), std::to_string(ceilings::place)}));
         k.x = (*at)[0].get<int>();
         k.y = (*at)[1].get<int>();
         if (const auto n = one.find("name"); n != one.end() && !n->is_null()) {
             if (!n->is_string() || n->get<std::string>().empty() ||
                 !letters_within(n->get<std::string>(), ceilings::letters) ||
                 !utf8_text(n->get<std::string>()))
-                return bad(where + ".name must be words of 1 to " + text_ceiling() + ", or null");
+                return bad(
+                    core::tr("room_director.name_must_words_1_null", {where, text_ceiling()}));
             k.name = n->get<std::string>();
         }
         if (const auto f = one.find("facing"); f != one.end()) {
             const auto way = f->is_string() ? facing_of(f->get<std::string>()) : std::nullopt;
             if (!way)
-                return bad(where + ".facing must be a way (\"s\", \"sw\" ... \"se\")");
+                return bad(core::tr("room_director.facing_must_way_s_sw", {where}));
             k.faces = *way;
         }
         out.objects.emplace(id, std::move(k));
@@ -332,9 +340,7 @@ std::string costume_fault(const animation::sprite_sheet& sheet) {
         if (sheet.tag_index(tag) < 0)
             missing += (missing.empty() ? "" : ", ") + std::string(tag);
     return missing.empty() ? std::string()
-                           : "has not the tags " + missing +
-                                 " (an actor stands and walks each of the four straight ways; "
-                                 "mirror_as makes one from another)";
+                           : core::tr("room_director.has_not_tags_actor_stands", {missing});
 }
 
 int director::find(std::string_view id) const {
@@ -347,14 +353,13 @@ int director::find(std::string_view id) const {
 core::result<void> director::set_state(int index, std::string_view state) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (o.record.actor)
-        return core::fail(core::errc::invalid,
-                          "the actor " + in_quotes(o.record.id) +
-                              " has no states: it stands, walks and talks the way it faces "
-                              "(a:play plays a tag of its costume)");
+        return core::fail(core::errc::invalid, core::tr("room_director.actor_has_no_states_stands",
+                                                        {in_quotes(o.record.id)}));
     const auto found = o.record.states.find(state);
     if (found == o.record.states.end())
-        return core::fail(core::errc::invalid, "the object " + in_quotes(o.record.id) +
-                                                   " has no state " + in_quotes(state));
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.object_has_no_state",
+                                   {in_quotes(o.record.id), in_quotes(state)}));
     if (o.figure)
         if (auto room = room_for_events(); !room)
             return room;
@@ -368,13 +373,14 @@ core::result<void> director::set_state(int index, std::string_view state) {
 core::result<void> director::play(int index, std::string_view tag) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.figure)
-        return core::fail(core::errc::invalid,
-                          "the object " + in_quotes(o.record.id) + " has no sprite to play");
+        return core::fail(core::errc::invalid, core::tr("room_director.object_has_no_sprite_play",
+                                                        {in_quotes(o.record.id)}));
     if (auto room = room_for_events(); !room)
         return room;
     if (o.figure->sheet().tag_index(tag) < 0)
-        return core::fail(core::errc::invalid, "the sprite " + in_quotes(o.record.sprite) +
-                                                   " has no tag " + in_quotes(tag));
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.sprite_has_no_tag",
+                                   {in_quotes(o.record.sprite), in_quotes(tag)}));
     o.talk_line = 0; // (the script takes the object over from its talking)
     o.turning.clear();
     o.seen = o.faces;
@@ -641,14 +647,12 @@ core::result<std::int64_t> director::say(line words) {
         }
     }
     if (lines_.size() >= static_cast<std::size_t>(ceilings::lines))
-        return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::lines) +
-                                                   " words said up at once (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("room_director.more_than_words_said_up",
+                                                        {std::to_string(ceilings::lines)}));
     const std::size_t bytes = words.text.size() + words.speaker.size();
     if (bytes > ceilings::said_bytes - said_bytes_)
-        return core::fail(core::errc::invalid,
-                          "the words said up at once would come to more than " +
-                              std::to_string(ceilings::said_bytes) +
-                              " bytes all told (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("room_director.words_said_up_once_would",
+                                                        {std::to_string(ceilings::said_bytes)}));
     said_bytes_ += bytes;
     words.id = next_line_++;
     if (words.object >= 0 && words.object < count() && !words.tag.empty() &&
@@ -758,10 +762,10 @@ core::result<int> director::put_choice(choice_up choice, std::optional<line> que
         bytes += answer.size();
     if (choice.answers.size() > static_cast<std::size_t>(ceilings::answers) ||
         bytes > ceilings::answer_bytes)
-        return core::fail(core::errc::invalid,
-                          "a choice has " + std::to_string(ceilings::answers) + " answers and " +
-                              std::to_string(ceilings::answer_bytes) +
-                              " bytes of them all told at the most (technical ceilings)");
+        return core::fail(
+            core::errc::invalid,
+            core::tr("room_director.choice_has_answers_bytes_them",
+                     {std::to_string(ceilings::answers), std::to_string(ceilings::answer_bytes)}));
     drop_choice();
     if (question) {
         auto said = say(std::move(*question));
@@ -839,8 +843,8 @@ void director::fire(int index, const std::string& name) {
     }
     if (events_counted_ >= ceilings::events) {
         if (fault_.empty())
-            fault_ = "its objects' frames fired more than " + std::to_string(ceilings::events) +
-                     " names in one tick (a technical ceiling)";
+            fault_ = core::tr("room_director.objects_frames_fired_more_than",
+                              {std::to_string(ceilings::events)});
         return;
     }
     ++events_counted_;
@@ -850,18 +854,16 @@ void director::fire(int index, const std::string& name) {
 core::result<void> director::room_for_events() const {
     if (events_tick_ == tick_ && events_counted_ >= ceilings::events)
         return core::fail(core::errc::invalid,
-                          "the room's objects have fired " + std::to_string(ceilings::events) +
-                              " names of their frames in this tick already (a technical ceiling): "
-                              "no tag is played again before the next");
+                          core::tr("room_director.rooms_objects_have_fired_names",
+                                   {std::to_string(ceilings::events)}));
     return {};
 }
 
 core::result<void> director::room_for_order() const {
     if (sound_orders_.size() >= static_cast<std::size_t>(ceilings::sound_orders))
         return core::fail(core::errc::invalid,
-                          "more than " + std::to_string(ceilings::sound_orders) +
-                              " sounds started or stopped and tunes asked for in one tick (a "
-                              "technical ceiling)");
+                          core::tr("room_director.more_than_sounds_started_stopped",
+                                   {std::to_string(ceilings::sound_orders)}));
     return {};
 }
 
@@ -875,8 +877,8 @@ int director::random(int below) {
 
 core::result<std::int64_t> director::add_caption(caption words) {
     if (captions_.size() >= static_cast<std::size_t>(ceilings::captions))
-        return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::captions) +
-                                                   " captions up at once (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("room_director.more_than_captions_up_once",
+                                                        {std::to_string(ceilings::captions)}));
     words.id = next_caption_++;
     captions_.push_back(std::move(words));
     return captions_.back().id;
@@ -895,9 +897,9 @@ core::result<std::int64_t> director::sound(std::string cue) {
         return std::unexpected(room.error());
     const bool loops = setup_.cue_loops && setup_.cue_loops(cue);
     if (loops && playing_.size() >= static_cast<std::size_t>(ceilings::sounds))
-        return core::fail(core::errc::invalid, "more than " + std::to_string(ceilings::sounds) +
-                                                   " sounds that loop playing at once (a "
-                                                   "technical ceiling)");
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.more_than_sounds_loop_playing",
+                                   {std::to_string(ceilings::sounds)}));
     const std::int64_t handle = next_sound_++;
     if (loops)
         playing_.push_back(handle);
@@ -1083,29 +1085,23 @@ void director::pose(int index) {
 core::result<void> director::dress(int index, std::string_view costume) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     const std::string who =
-        "the actor " + in_quotes(o.record.id) + ": its costume " + in_quotes(costume);
+        core::tr("room_director.actor_costume_2", {in_quotes(o.record.id), in_quotes(costume)});
     if (!o.record.actor)
-        return core::fail(
-            core::errc::invalid,
-            "the object " + in_quotes(o.record.id) +
-                " is no actor, so it has no costume to change. Call dress on an actor, "
-                "as r.player() or r.actor gives one, for example "
-                "r.player():dress('keeper').");
+        return core::fail(core::errc::invalid, core::tr("room_director.object_no_actor_has_no",
+                                                        {in_quotes(o.record.id)}));
     if (auto room = room_for_events(); !room)
         return room;
     if (!setup_.sprite)
         return core::fail(core::errc::not_found,
-                          "this game has no sprites, so there is no costume to put on. Add the "
-                          "costume to the game as a sprite, for example sprites/porter.json.");
+                          core::tr("room_director.game_has_no_sprites_there"));
     auto sheet = setup_.sprite(std::string(costume));
     if (!sheet)
-        return core::fail(core::errc::not_found,
-                          who + " cannot be used: " + sheet.error().message +
-                              ". Give the name of a sprite of sprites/ that has an actor's tags, "
-                              "for example dress('porter').");
+        return core::fail(
+            core::errc::not_found,
+            core::tr("room_director.cannot_used_give_name_sprite", {who, sheet.error().message}));
     if (const auto missing = costume_fault(**sheet); !missing.empty())
         return core::fail(core::errc::invalid,
-                          who + " " + missing + ". Add those tags to the sprite, or name another.");
+                          core::tr("room_director.add_those_tags_sprite_name", {who, missing}));
     o.record.sprite = costume;
     o.sheet = *sheet;
     o.eight = walks_eight_ways(*o.sheet);
@@ -1230,16 +1226,15 @@ bool director::way_clear(int index) {
 core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.record.actor)
-        return core::fail(core::errc::invalid, "the object " + in_quotes(o.record.id) +
-                                                   " is no actor: it does not walk");
+        return core::fail(core::errc::invalid, core::tr("room_director.object_no_actor_does_not",
+                                                        {in_quotes(o.record.id)}));
     if (!walks_ || walks_->empty())
         return core::fail(core::errc::invalid,
-                          "the room has no walkable areas to walk in (its set file's 'walkable')");
+                          core::tr("room_director.room_has_no_walkable_areas"));
     count_ways();
     if (paths_found_ >= walk_ceilings::paths)
-        return core::fail(core::errc::invalid,
-                          "more than " + std::to_string(walk_ceilings::paths) +
-                              " walks asked for in one tick (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("room_director.more_than_walks_asked_one",
+                                                        {std::to_string(walk_ceilings::paths)}));
     ++paths_found_;
     // (The work of all the ways found in a tick is counted together, and held to its ceiling.)
     walk_work work;
@@ -1248,10 +1243,8 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     auto way = walks_->find({o.record.x, o.record.y}, {x, y}, work, grounds_about(index, true));
     paths_work_ = work.spent;
     if (way.given_up)
-        return core::fail(core::errc::invalid,
-                          "the ways asked for in this tick would take more than " +
-                              std::to_string(setup_.walk_work) +
-                              " edge tests to find (a technical ceiling)");
+        return core::fail(core::errc::invalid, core::tr("room_director.ways_asked_tick_would_take",
+                                                        {std::to_string(setup_.walk_work)}));
     if (o.walk != 0)
         end_walk(index, walk_end::stopped);
     const std::int64_t id = next_walk_++;

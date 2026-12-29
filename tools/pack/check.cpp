@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "content/convert.h"
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_manifest.h"
 #include "formats/modern/midi_read.h"
@@ -150,7 +151,7 @@ public:
     std::vector<problem> run() {
         std::error_code error;
         if (!fs::is_directory(dir_, error)) {
-            add(dir_.generic_string(), "(directory)", "is not a directory");
+            add(dir_.generic_string(), "(directory)", core::tr("check.not_directory"));
             return found_;
         }
         list_files();
@@ -235,10 +236,13 @@ private:
     std::optional<games::supply::cinematic_game> cinematic_game_;
     /// The bodies of scenery and of the sky the fight's numbers allow (when they were read).
     int scenery_allowed_ = 0, sky_allowed_ = 0;
-    bool numbers_read_ = false; ///< the numbers and the list of items were read, so the content is whole
-    /// The game's list of items (when the numbers were read): a page of one page has a heading for each family.
+    bool numbers_read_ =
+        false; ///< the numbers and the list of items were read, so the content is whole
+    /// The game's list of items (when the numbers were read): a page of one page has a heading for
+    /// each family.
     std::shared_ptr<const games::trade::item_table> items_;
-    int component_places_ = 0, resource_places_ = 0; ///< the places a side of a table has, by the rules
+    int component_places_ = 0,
+        resource_places_ = 0; ///< the places a side of a table has, by the rules
     std::map<std::string, std::string> mod_dirs_; ///< each bundled mod's id, and its directory
     /// What the checks need to know of a picture of the pack.
     struct picture_facts {
@@ -272,8 +276,9 @@ private:
     /// The content of the game's files as the launcher mounts them (`loaded_game`).
     std::unique_ptr<games::supply::content_source> merged_;
 
-    /// Whether the game draws a picture of this kind where it asks for an 8-bit picture (the chart's map, a
-    /// system's picture): any picture of 8-bit entries is, with a palette or without one (a grey picture).
+    /// Whether the game draws a picture of this kind where it asks for an 8-bit picture (the
+    /// chart's map, a system's picture): any picture of 8-bit entries is, with a palette or without
+    /// one (a grey picture).
     static bool is_8_bit(picture_kind kind) {
         return kind == picture_kind::palette || kind == picture_kind::grey;
     }
@@ -308,7 +313,9 @@ private:
             // (A reader's "is not JSON (line 3, column 5, ..., near `"a": 1`)" has no place of its
             // own: the colon in it belongs to the words of the file.)
             // So does one further on in a sentence, as before an example.
-            const auto inner = what.starts_with("is not JSON") ? std::string::npos : what.find(": ");
+            const auto inner = what.starts_with(core::tr("check.not_json", {""}))
+                                   ? std::string::npos
+                                   : what.find(": ");
             const std::string head = what.substr(0, inner);
             if (inner != std::string::npos && head.find(", ") == std::string::npos &&
                 head.find(". ") == std::string::npos) {
@@ -392,7 +399,7 @@ private:
             const std::string where = manifest_->bundled_mods[i] + "/mod.toml";
             const auto text = read_text((*dirs)[i] / "mod.toml");
             if (!text) {
-                add(where, "(file)", "cannot be read");
+                add(where, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
             const auto mod = ext::parse_manifest(*text);
@@ -402,8 +409,7 @@ private:
             }
             mod_dirs_[mod->id] = manifest_->bundled_mods[i];
             if (!ids.insert(mod->id).second)
-                add(where, "id",
-                    "'" + mod->id + "' is the id of the pack or of another of its mods");
+                add(where, "id", core::tr("check.id_pack_another_mods", {mod->id}));
         }
     }
 
@@ -448,11 +454,11 @@ private:
             component_places_ = data.numbers.component_places;
             resource_places_ = data.numbers.resource_places;
         }
-        // (A game with fights and a ship flies its fights only with a table of launched craft: with none, every fight
-        // is refused at the moment it is asked for, and nothing else says why.)
-        // (A pack on the pack module that does not list its subsystems has all of them, but only one that
-        // gives the rules of a ship is taken to fly: the others are charts and trade. A pack on a module
-        // of the program has that module's table of craft.)
+        // (A game with fights and a ship flies its fights only with a table of launched craft: with
+        // none, every fight is refused at the moment it is asked for, and nothing else says why.)
+        // (A pack on the pack module that does not list its subsystems has all of them, but only
+        // one that gives the rules of a ship is taken to fly: the others are charts and trade. A
+        // pack on a module of the program has that module's table of craft.)
         if (numbers_read) {
             const bool own_module =
                 gp::module_of(*manifest_) == std::string(games::pack::pack_module_id);
@@ -464,15 +470,13 @@ private:
             };
             if (has_part("fights") && has_part("ship") && data.fight_shape.launch_types.empty())
                 add("rules/fight_shape.json", "launch_types",
-                    "a game with 'fights' and 'ship' needs at least one kind of launched craft here (a craft the "
-                    "ship never launches will do), or no fight can be made");
+                    core::tr("check.game_fights_ship_needs_least"));
             // (A game made of files flies its fights in the wide world only: without it no cockpit
             // is made.)
             if (has_part("fights") && has_part("ship") &&
                 data.fight_world.world != games::combat::fight_world::kind::wide)
                 add("rules/fight_world.json", "world",
-                    "a game with 'fights' and 'ship' flies them in the wide world only: give this "
-                    "file with \"world\": \"wide\", or no fight and no cockpit can be made");
+                    core::tr("check.game_fights_ship_flies_them"));
         }
         // (A list of items that could not be read gives no item to check the trading page against.)
         if (numbers_read) {
@@ -493,15 +497,12 @@ private:
         else
             whole_ = std::move(*whole);
         if (!has("fonts/body.json")) {
-            add("fonts/body.json", "(file)",
-                "the pack has no 'body' font, which all the game's words are drawn in");
+            add("fonts/body.json", "(file)", core::tr("check.pack_has_no_body_font"));
         } else if (auto fonts = lazy_->fonts("body"); fonts) {
             // (The game takes its message font from the first of the list and its body font from
             // the second, which is the one its menus and sequences are drawn in.)
             if (fonts->size() < 2)
-                add("fonts/body.json", "(file)",
-                    "the 'body' font must list two fonts: the first for messages, the second for "
-                    "the game's words");
+                add("fonts/body.json", "(file)", core::tr("check.body_font_must_list_two"));
             else
                 body_ = std::move((*fonts)[1]);
         }
@@ -527,7 +528,7 @@ private:
     static std::string glyph_name(int code) {
         if (code > 32 && code < 127)
             return std::string("'") + static_cast<char>(code) + "'";
-        return code == 32 ? "' ' (the space)" : "code " + std::to_string(code);
+        return code == 32 ? core::tr("check.space") : "code " + std::to_string(code);
     }
 
     /// The rows `rows` (each from 0, the top of a glyph's cell) as the text `7, 9-10`.
@@ -582,9 +583,9 @@ private:
             const int columns = image->width / cell_w;
             const bool colour = image->format == content::pixel_format::rgba8;
             const auto ink = [&](int x, int y) {
-                const std::size_t at = static_cast<std::size_t>(y) *
-                                           static_cast<std::size_t>(image->width) +
-                                       static_cast<std::size_t>(x);
+                const std::size_t at =
+                    static_cast<std::size_t>(y) * static_cast<std::size_t>(image->width) +
+                    static_cast<std::size_t>(x);
                 const int v = colour ? image->pixels[at * 4 + 3] : image->pixels[at];
                 const int full = content::font::full_coverage;
                 if (!soft)
@@ -625,11 +626,11 @@ private:
                 past = past || rows.back() >= height + descender;
             }
             if (cut.size() > named)
-                which += " and " + std::to_string(cut.size() - named) + " more";
+                which += core::tr("check.more", {std::to_string(cut.size() - named)});
             const int line = height + descender, new_height = lowest + 1;
             const int new_descender = std::max(0, line - new_height);
             const int new_line = new_height + new_descender;
-            std::string where = "the font of " + atlas;
+            std::string where = core::tr("check.font", {atlas});
             // (Entries of one picture that measure it differently are told apart by their place
             // in the file; entries that measure alike are one fault, which `finish` joins.)
             const bool differs = std::ranges::any_of(list, [&](const auto& other) {
@@ -637,31 +638,26 @@ private:
                        other != measures;
             });
             if (differs)
-                where += " (entry " + std::to_string(entry) + " of " + std::to_string(list.size()) +
-                         " in the file)";
+                where += core::tr("check.entry_file",
+                                  {std::to_string(entry), std::to_string(list.size())});
             add(path, where,
-                std::to_string(cut.size()) + " glyph" + (cut.size() > 1 ? "s have" : " has") +
-                    " ink below its 'height' of " + std::to_string(height) +
-                    " rows, which is not drawn (rows count from 0 at the top of a glyph's "
-                    "cell): " +
-                    which +
-                    ". The game draws only the first 'height' rows of a "
-                    "glyph, rows 0-" +
-                    std::to_string(height - 1) + " here" +
-                    (descender > 0 ? "; the " + std::to_string(descender) +
-                                         " 'descender' rows only add to the height of a line"
-                                   : std::string()) +
-                    (past ? (descender > 0 ? ", and rows from " : "; rows from ") +
-                                std::to_string(line) +
-                                " on ('height' + 'descender') are not even read"
-                          : std::string()) +
-                    ". Set 'height' to " + std::to_string(new_height) + " and 'descender' to " +
-                    std::to_string(new_descender) +
-                    " (every glyph is then drawn whole and a line " +
-                    (new_line > line ? "grows from " + std::to_string(line) + " to " +
-                                           std::to_string(new_line) + " rows"
-                                     : "is as high as it was, " + std::to_string(line) + " rows") +
-                    "), or redraw the glyphs in the rows that are drawn");
+                core::tr(
+                    "check.glyph_ink_below_height_rows",
+                    {std::to_string(cut.size()),
+                     (cut.size() > 1 ? core::tr("check.s_have") : core::tr("check.has")),
+                     std::to_string(height), which, std::to_string(height - 1),
+                     (descender > 0 ? core::tr("check.descender_rows_only_add_height",
+                                               {std::to_string(descender)})
+                                    : std::string()),
+                     (past ? core::tr("check.on_height_descender_not_even",
+                                      {(descender > 0 ? core::tr("check.rows_from")
+                                                      : core::tr("check.rows_from_2")),
+                                       std::to_string(line)})
+                           : std::string()),
+                     std::to_string(new_height), std::to_string(new_descender),
+                     (new_line > line ? core::tr("check.grows_from_rows",
+                                                 {std::to_string(line), std::to_string(new_line)})
+                                      : core::tr("check.high_rows", {std::to_string(line)}))}));
         }
     }
 
@@ -697,7 +693,7 @@ private:
                 std::ranges::all_of(
                     stem, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
             if (!number) {
-                add(path, "(file)", "a cluster's file is named by its number (clusters/1.json)");
+                add(path, "(file)", core::tr("check.clusters_file_named_number_clusters"));
                 continue;
             }
             const int n = std::stoi(stem);
@@ -717,19 +713,15 @@ private:
                 const auto& system = (*cluster)->systems[i];
                 if (system.species >= symbols.size())
                     add(path, "system " + std::to_string(i) + " ('" + system.name + "')",
-                        "species " + std::to_string(system.species) +
-                            " has no entry in 'symbols' of content/world_names.json: the list is "
-                            "indexed by species number from 0, so it needs at least " +
-                            std::to_string(system.species + 1) + " entries and has " +
-                            std::to_string(symbols.size()) +
-                            "; give entries up to the highest species a system names (" +
-                            std::to_string(highest_species(**cluster)) +
-                            " here), or leave 'symbols' out");
+                        core::tr("check.species_has_no_entry_symbols",
+                                 {std::to_string(system.species),
+                                  std::to_string(system.species + 1),
+                                  std::to_string(symbols.size()),
+                                  std::to_string(highest_species(**cluster))}));
             }
         }
         if (cluster_numbers_.empty())
-            add("clusters/1.json", "(file)",
-                "the pack has no cluster, and a game needs one to start");
+            add("clusters/1.json", "(file)", core::tr("check.pack_has_no_cluster_game"));
     }
 
     /// What single systems change in the prices (`systems` of `prices.json`) that does not come out
@@ -759,19 +751,17 @@ private:
                         const std::string at =
                             "systems." + system.name + ".change." + std::string(side) + "." + id;
                         if (price == 0)
-                            add_warning("prices.json", at,
-                                        "does nothing, because the " + people->name +
-                                            " do not trade '" + id +
-                                            "' on that side; give it a "
-                                            "price under \"price\" to have it traded here");
-                        else if (price + by < 1 || price + by > trade::largest_price)
                             add_warning(
                                 "prices.json", at,
-                                "would make the price " + std::to_string(price + by) +
-                                    ", and a price is from 1 to " +
-                                    std::to_string(trade::largest_price) + ", so it is held to " +
-                                    (price + by < 1 ? std::string("1")
-                                                    : std::to_string(trade::largest_price)));
+                                core::tr("check.does_nothing_because_do_not", {people->name, id}));
+                        else if (price + by < 1 || price + by > trade::largest_price)
+                            add_warning("prices.json", at,
+                                        core::tr("check.would_make_price_price_from",
+                                                 {std::to_string(price + by),
+                                                  std::to_string(trade::largest_price),
+                                                  (price + by < 1
+                                                       ? std::string("1")
+                                                       : std::to_string(trade::largest_price))}));
                     }
             }
         }
@@ -782,9 +772,9 @@ private:
     /// game's modules loaded over them (which finds a name the data gives that nothing in the
     /// program answers to).
     void check_game_files() {
-        constexpr std::array<std::string_view, 6> data_files{
-            "species.json",  "clusters.json",     "encounters.json",
-            "prices.json",   "talk_prices.json",  "game.json"};
+        constexpr std::array<std::string_view, 6> data_files{"species.json",     "clusters.json",
+                                                             "encounters.json",  "prices.json",
+                                                             "talk_prices.json", "game.json"};
         bool any = std::ranges::any_of(
             data_files, [&](std::string_view file) { return has(std::string(file)); });
         // (A bundled mod's data files go over the pack's as the launcher loads them, so a mod that
@@ -856,15 +846,15 @@ private:
             add_module_error(loaded.error());
             return;
         }
-        // Every species a cluster's system names is one the game has (0 is no one, 1 the player's people).
+        // Every species a cluster's system names is one the game has (0 is no one, 1 the player's
+        // people).
         const auto& known = host->data();
         ship_layout_ = known.ship_layout;
         fight_world_ = known.fight_world;
         for (const auto& traits : known.species_list)
             species_named_.insert(traits.name);
         for (const auto& file : known.program_files)
-            add_warning(file, "(file)",
-                        "the pack has no such file, so the program's own copy of it is used");
+            add_warning(file, "(file)", core::tr("check.pack_has_no_such_file"));
         check_system_prices(known);
         if (known.species_list.empty())
             return;
@@ -880,8 +870,8 @@ private:
                 if (number > 1 && !known.traits(number))
                     add("clusters/" + std::to_string(n) + ".json",
                         "system " + std::to_string(i) + " ('" + system.name + "')",
-                        "species " + std::to_string(number) +
-                            " is not one of the species of species.json (0 is no one, 1 is the player's people)");
+                        core::tr("check.species_not_one_species_species",
+                                 {std::to_string(number)}));
             }
         }
     }
@@ -996,11 +986,8 @@ private:
             const auto path = file_of(one.name);
             if (original == texts.end()) {
                 add_warning(path, "'improves'",
-                            "the pack has no encounter " + file_of(one.improves) +
-                                ", so this file stands in for nothing and plays as an encounter "
-                                "of its own, under the name '" + one.improves +
-                                "'. Name the encounter it was copied from, by its file without "
-                                ".json, or leave 'improves' out.");
+                            core::tr("check.pack_has_no_encounter_file",
+                                     {file_of(one.improves), one.improves}));
                 continue;
             }
             std::optional<std::string> base;
@@ -1023,10 +1010,7 @@ private:
         }
         for (const auto& system : read->at)
             if (!systems.empty() && !systems.contains(system))
-                add(path, "'at'",
-                    "no system of the pack is called '" + system +
-                        "', so the encounter would never happen. Use a system's name exactly "
-                        "as the pack's clusters spell it, for example \"Margin\".");
+                add(path, "'at'", core::tr("check.no_system_pack_called_encounter", {system}));
         check_encounter_ships(path, *read);
         check_encounter_numbers(path, read->numbers);
         check_encounter_bodies(path, *read);
@@ -1078,21 +1062,15 @@ private:
                 for (const auto& one : there)
                     has += (has.empty() ? "" : ", ") + one.id;
                 add(path, where,
-                    has.empty()
-                        ? "the pack's scenery shows no bodies at '" + system +
-                              "', so there is nothing to move. A system's bodies come from "
-                              "'scenery' of content/cockpit.json, which needs 'models' with a "
-                              "place for the system, and 'bodies'."
-                        : "the system '" + system + "' has no " + id + ". Its bodies are: " + has +
-                              ".");
+                    has.empty() ? core::tr("check.packs_scenery_shows_no_bodies", {system})
+                                : core::tr("check.system_has_no_bodies", {system, id, has}));
                 continue;
             }
             const auto units = static_cast<long long>(far_from(place));
             if (units <= body->radius) {
                 const std::string said =
-                    "at '" + system + "' the body is put over where the ship arrives: it is " +
-                    std::to_string(units) + " units from the middle of the space and " +
-                    std::to_string(body->radius) + " units in radius. Put it farther off.";
+                    core::tr("check.body_put_over_where_ship",
+                             {system, std::to_string(units), std::to_string(body->radius)});
                 // (A second body with hit boxes may leave the middle of its sphere open.)
                 if (id == "sys.second")
                     add_warning(path, where, said);
@@ -1100,17 +1078,14 @@ private:
                     add(path, where, said);
             }
             if (sky_too_far(system, id, units, body->radius))
-                add(path, where,
-                    "at '" + system +
-                        "' the body is too far off: at its true size (the scenery's 'sky') it "
-                        "would have to stand farther than the sky reaches. Put it nearer.");
+                add(path, where, core::tr("check.body_too_far_off_true", {system}));
             for (const auto& other : there)
                 if (other.id != id && (!moved.contains(other.id) || other.id < id) &&
                     far_from(place, other.place) < static_cast<double>(body->radius + other.radius))
-                    add_warning(path, where,
-                                "at '" + system + "' the body lies in " + other.id +
-                                    ". Move them at least " +
-                                    std::to_string(body->radius + other.radius) + " units apart.");
+                    add_warning(
+                        path, where,
+                        core::tr("check.body_lies_move_them_least",
+                                 {system, other.id, std::to_string(body->radius + other.radius)}));
         }
     }
 
@@ -1145,10 +1120,7 @@ private:
             const std::string set = name.substr(0, colon), entry = name.substr(colon + 1);
             const std::string file(games::supply::lighting_path);
             if (!c.has_models(set))
-                add(file, "own_light",
-                    "'" + name + "' names the set '" + set + "', which the game has not (models/" +
-                        set + ".json, or a fleet of its species). Name a model as <set>:<mesh>, "
-                              "for example ships:far_world.");
+                add(file, "own_light", core::tr("check.names_set_which_game_has", {name, set}));
             else if (const auto found = models.find(set, entry); !found)
                 add(file, "own_light", "'" + name + "': " + found.error().message);
         }
@@ -1196,26 +1168,20 @@ private:
             if (auto made = read_texture(file, name, entry)) {
                 for (const auto& level : made->levels)
                     total += level.pixels.size();
-                patterns.emplace(name,
-                                 std::make_shared<const render::pattern>(std::move(*made)));
+                patterns.emplace(name, std::make_shared<const render::pattern>(std::move(*made)));
             }
         if (total > games::supply::most_texture_bytes)
             add(file, "textures",
-                "The textures take " + std::to_string(total >> 20) +
-                    " MiB together with their smaller copies. A pack's may take 64 MiB. Make some "
-                    "of them smaller, for example 256 x 256 pixels in place of 512 x 512, which "
-                    "takes a quarter.");
+                core::tr("check.textures_take_mib_together_their", {std::to_string(total >> 20)}));
         for (const auto& path : in_folder("textures", ".png"))
             if (const auto stem = fs::path(path).stem().string(); !list.contains(stem))
                 add_warning(path, "(file)",
-                            "The picture is not in " + file +
-                                ", so no model can wear it. List it there as '" + stem +
-                                "', or leave the file out of the pack.");
+                            core::tr("check.picture_not_no_model_can", {file, stem}));
         const std::string looks_file(games::supply::looks_path);
         const auto bytes = files_.exists(looks_file)
                                ? files_.read(looks_file)
                                : core::result<core::byte_vector>(core::fail(
-                                     core::errc::not_found, "there are no looks"));
+                                     core::errc::not_found, core::tr("check.there_no_looks")));
         const auto looks = bytes ? games::supply::read_model_looks_json(
                                        std::string(bytes->begin(), bytes->end()), looks_file)
                                  : std::unexpected(bytes.error());
@@ -1239,14 +1205,13 @@ private:
                 worn.insert(mark.texture);
         }
         if (!models.empty() && !listed)
-            need_textures_format(looks_file + " with textures");
+            need_textures_format(core::tr("check.textures", {looks_file}));
         for (const auto& name : models)
             check_dress(looks_file, name, *looks, list, patterns);
         for (const auto& [name, entry] : list)
             if (!worn.contains(name))
                 add_warning(file, "'" + name + "'",
-                            "No model wears this texture. Name it in " + looks_file +
-                                ", or leave it out of the pack.");
+                            core::tr("check.no_model_wears_texture_name", {looks_file}));
     }
 
     /// A pack with evenly lit meshes, or textures stronger than 100 per cent, says the format that
@@ -1256,11 +1221,8 @@ private:
             return;
         const auto need = [&](const std::string& what) {
             add(std::string(gp::manifest_file), "format",
-                "This pack has " + what + ", which needs pack format " +
-                    std::to_string(gp::even_light_format) +
-                    ", but game.toml asks for an earlier format or for none. Set format = " +
-                    std::to_string(gp::even_light_format) +
-                    ", so that an earlier starspeed says that it needs a newer one.");
+                core::tr("check.pack_has_which_needs_pack",
+                         {what, std::to_string(gp::even_light_format)}));
         };
         const auto text = [&](const std::string& path) {
             const auto bytes = files_.read(path);
@@ -1271,7 +1233,7 @@ private:
             if (const auto list = games::supply::read_mesh_list_json(text(path), path))
                 for (const auto& entry : list->entries)
                     if (entry.smooth) {
-                        need(path + " with 'smooth' on the mesh '" + entry.name + "'");
+                        need(core::tr("check.smooth_on_mesh", {path, entry.name}));
                         break;
                     }
         const std::string looks_file(games::supply::looks_path);
@@ -1293,8 +1255,7 @@ private:
                 if (strong(area.look))
                     models.insert(name);
         if (!models.empty())
-            need(looks_file + " with a texture's 'strength' above 100 on '" + *models.begin() +
-                 "'");
+            need(core::tr("check.textures_strength_above_100_on", {looks_file, *models.begin()}));
     }
 
     /// A pack that has parts of glass says the format that brought them.
@@ -1313,12 +1274,8 @@ private:
             for (const auto& [part, look] : parts)
                 if (look.glass > 0) {
                     add(std::string(gp::manifest_file), "format",
-                        "This pack has " + file + " with 'glass' on '" + name +
-                            "', which needs pack format " + std::to_string(gp::glass_format) +
-                            ", but game.toml asks for an earlier format or for none. Set format "
-                            "= " +
-                            std::to_string(gp::glass_format) +
-                            ", so that an earlier starspeed says that it needs a newer one.");
+                        core::tr("check.pack_has_glass_on_which",
+                                 {file, name, std::to_string(gp::glass_format)}));
                     return;
                 }
     }
@@ -1327,11 +1284,8 @@ private:
     void need_textures_format(const std::string& what) {
         if (manifest_ && manifest_->format < gp::textures_format)
             add(std::string(gp::manifest_file), "format",
-                "This pack has " + what + ", which needs pack format " +
-                    std::to_string(gp::textures_format) +
-                    ", but game.toml asks for an earlier format or for none. Set format = " +
-                    std::to_string(gp::textures_format) +
-                    ", so that an earlier starspeed says that it needs a newer one.");
+                core::tr("check.pack_has_which_needs_pack",
+                         {what, std::to_string(gp::textures_format)}));
     }
 
     /// The texture `name` of the list `file`, if its picture can be used; what is wrong with it,
@@ -1343,42 +1297,34 @@ private:
             return std::nullopt;
         if (!files_.exists(path)) {
             add(file, "'" + name + "'",
-                "The texture's picture " + path + " is not in the pack. Add the file, or take '" +
-                    name + "' out of the list.");
+                core::tr("check.textures_picture_not_pack_add", {path, name}));
             return std::nullopt;
         }
         const auto bytes = files_.read(path);
         const auto image = bytes ? formats::decode_png(*bytes) : std::unexpected(bytes.error());
-        const auto rgba = image ? games::supply::texture_pixels(*image) : std::unexpected(image.error());
+        const auto rgba =
+            image ? games::supply::texture_pixels(*image) : std::unexpected(image.error());
         if (!rgba) {
             add(path, "(file)", rgba.error().message);
             return std::nullopt;
         }
         auto made = render::make_pattern(*rgba, entry.kind);
         if (!made) {
-            add(path, "(file)", "The texture cannot be used: " + made.error().message + ".");
+            add(path, "(file)", core::tr("check.texture_cannot_used", {made.error().message}));
             return std::nullopt;
         }
         if (entry.kind == render::pattern::kind::detail) {
             if (render::has_colour(*rgba))
-                add(path, "(file)",
-                    "The texture is of the kind \"detail\", which is made of greys, and the "
-                    "picture has colours. Make it grey (red, green and blue the same in each "
-                    "pixel), or give it the kind \"colour\".");
+                add(path, "(file)", core::tr("check.texture_kind_detail_which_made"));
             if (const double off = render::grey_balance(*rgba);
                 std::abs(off) > render::grey_balance_most)
                 add(path, "(file)",
-                    "The greys of the picture are " + std::to_string(std::lround(off + 128)) +
-                        " on the whole. A texture of the kind \"detail\" changes nothing where it "
-                        "is 128, so its mean must be near that, from 104 to 152. Make the "
-                        "picture " +
-                        (off > 0 ? "darker." : "lighter."));
+                    core::tr("check.greys_picture_on_whole_texture",
+                             {std::to_string(std::lround(off + 128)),
+                              (off > 0 ? core::tr("check.darker") : core::tr("check.lighter"))}));
         }
         if (entry.kind != render::pattern::kind::mark && !made->round && !joins(*rgba))
-            add_warning(path, "(file)",
-                        "The picture's opposite edges do not join, so a line will show at each "
-                        "repeat. Draw it so that it goes on from its right edge to its left one, "
-                        "and from its bottom to its top.");
+            add_warning(path, "(file)", core::tr("check.pictures_opposite_edges_do_not"));
         return std::move(*made);
     }
 
@@ -1387,10 +1333,10 @@ private:
     static bool joins(const content::image& rgba) {
         const auto differ = [&](int x0, int y0, int x1, int y1) {
             const auto at = [&](int x, int y) {
-                return rgba.pixels.data() + (static_cast<std::size_t>(y) *
-                                                 static_cast<std::size_t>(rgba.width) +
-                                             static_cast<std::size_t>(x)) *
-                                                4;
+                return rgba.pixels.data() +
+                       (static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba.width) +
+                        static_cast<std::size_t>(x)) *
+                           4;
             };
             double sum = 0;
             for (int ch = 0; ch < 3; ++ch)
@@ -1416,10 +1362,10 @@ private:
     }
 
     /// What `looks` has the model `name` wear can be worn by it.
-    void check_dress(const std::string& file, const std::string& name,
-                     const games::supply::model_looks& looks,
-                     const games::supply::texture_list& list,
-                     const std::map<std::string, std::shared_ptr<const render::pattern>>& patterns) {
+    void
+    check_dress(const std::string& file, const std::string& name,
+                const games::supply::model_looks& looks, const games::supply::texture_list& list,
+                const std::map<std::string, std::shared_ptr<const render::pattern>>& patterns) {
         using games::supply::texture_look;
         using kind = render::pattern::kind;
         games::present::model_dress dress;
@@ -1439,9 +1385,9 @@ private:
             for (const auto& [known, entry] : list)
                 names += (names.empty() ? "" : ", ") + known;
             add(file, key,
-                whose + "there is no texture '" + texture + "' in " +
-                    std::string(games::supply::textures_path) + ". It has: " +
-                    (names.empty() ? "none" : names) + ".");
+                core::tr("check.there_no_texture_has",
+                         {whose, texture, std::string(games::supply::textures_path),
+                          (names.empty() ? core::tr("check.none") : names)}));
             return false;
         };
         const auto laid = [&](const std::string& key, const std::string& whose,
@@ -1450,28 +1396,24 @@ private:
                 return;
             if (list.at(look.texture).kind == kind::mark) {
                 add(file, key,
-                    whose + "the texture '" + look.texture +
-                        "' is of the kind \"mark\", which is laid once at a place. Put it in "
-                        "'marks', or name one of the kind \"detail\" or \"colour\" here.");
+                    core::tr("check.texture_kind_mark_which_laid", {whose, look.texture}));
                 return;
             }
             const auto at = patterns.find(look.texture);
             if (at == patterns.end() || !look.lay)
                 return;
-            const bool round = *look.lay == texture_look::way::round ||
-                               *look.lay == texture_look::way::sun;
+            const bool round =
+                *look.lay == texture_look::way::round || *look.lay == texture_look::way::sun;
             if (round != at->second->round)
                 add(file, key,
-                    whose + "the texture '" + look.texture + "' " +
-                        (round ? "is one square picture, and the 'lay' \"round\" or \"sun\" "
-                                 "needs six squares one under another, for example 256 x 1536 "
-                                 "pixels."
-                               : "is six squares one under another, for a round body. Give it "
-                                 "the 'lay' \"round\" or \"sun\", or leave 'lay' out."));
+                    core::tr("check.texture",
+                             {whose, look.texture,
+                              (round ? core::tr("check.one_square_picture_lay_round")
+                                     : core::tr("check.six_squares_one_under_another"))}));
         };
         const std::string whose = "'" + name + "': ";
         for (const auto& [part, look] : dress.parts)
-            laid("parts", whose + "the part '" + part + "': ", look);
+            laid("parts", core::tr("check.part", {whose, part}), look);
         for (std::size_t n = 0; n < dress.areas.size(); ++n)
             laid("areas", whose + "entry " + std::to_string(n + 1) + ": ", dress.areas[n].look);
         for (std::size_t n = 0; n < dress.marks.size(); ++n) {
@@ -1479,16 +1421,12 @@ private:
             const auto& texture = dress.marks[n].texture;
             if (has_texture("marks", of, texture) && list.at(texture).kind != kind::mark)
                 add(file, "marks",
-                    of + "the texture '" + texture +
-                        "' is not of the kind \"mark\". Name one that is, or give it that kind in " +
-                        std::string(games::supply::textures_path) + ".");
+                    core::tr("check.texture_not_kind_mark_name",
+                             {of, texture, std::string(games::supply::textures_path)}));
         }
         const auto found = models_named(name);
         if (found.empty()) {
-            add(file, "textures",
-                "'" + name +
-                    "' is not the name of a model the game has. Name a mesh of one of its sets, "
-                    "for example tug or ships:tug.");
+            add(file, "textures", core::tr("check.not_name_model_game_has", {name}));
             return;
         }
         for (const auto& [set, mesh] : found)
@@ -1504,8 +1442,8 @@ private:
         const auto meshes = game_content().meshes(set);
         if (!meshes || !*meshes)
             return;
-        const auto at = std::ranges::find((*meshes)->models, mesh,
-                                          &games::supply::mesh_model_entry::name);
+        const auto at =
+            std::ranges::find((*meshes)->models, mesh, &games::supply::mesh_model_entry::name);
         if (at == (*meshes)->models.end())
             return;
         const std::string whose = "'" + name + "': ";
@@ -1513,17 +1451,13 @@ private:
         if (ball) {
             if (!dress.marks.empty() || !dress.areas.empty())
                 add(file, dress.marks.empty() ? "areas" : "marks",
-                    whose + set + ":" + mesh +
-                        " is drawn as a smooth ball, which can wear no markings or areas, only one "
-                        "round texture on the part 'all'.");
+                    core::tr("check.drawn_smooth_ball_which_can", {whose, set, mesh}));
             for (const auto& [part, look] : dress.parts) {
                 const auto pattern = patterns.find(look.texture);
                 if (part != games::supply::all_parts ||
                     (pattern != patterns.end() && !pattern->second->round))
                     add(file, "parts",
-                        whose + set + ":" + mesh +
-                            " is drawn as a smooth ball. Give it a texture of six squares on the "
-                            "part 'all', for example {\"all\": {\"texture\": \"cloud_round\"}}.");
+                        core::tr("check.drawn_smooth_ball_give_texture", {whose, set, mesh}));
             }
             return;
         }
@@ -1544,11 +1478,11 @@ private:
             if (part == games::supply::all_parts || lit.contains(part))
                 return;
             add(file, key,
-                of + (lamps.contains(part)
-                          ? "the part '" + part + "' is a lamp, which wears no texture."
-                          : "the model has no part '" + part + "'.") +
-                    " The parts of " + set + ":" + mesh + " that can wear one are: " +
-                    (names.empty() ? "none" : names) + ".");
+                core::tr("check.parts_can_wear_one",
+                         {of,
+                          (lamps.contains(part) ? core::tr("check.part_lamp_which_wears_no", {part})
+                                                : core::tr("check.model_has_no_part", {part})),
+                          set, mesh, (names.empty() ? core::tr("check.none") : names)}));
         };
         const float length = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
         const auto big_enough = [&](const std::string& key, const std::string& of,
@@ -1561,14 +1495,12 @@ private:
             const float size = look.size.value_or(entry->second.size);
             if (size * 200 < length)
                 add_warning(file, key,
-                            of + "one repeat of '" + look.texture + "' covers " + short_of(size) +
-                                " units of a model " + short_of(length) +
-                                " units long, so it is repeated so often that it will look like "
-                                "noise or not show. Give a greater 'size', for example " +
-                                short_of(length / 16) + ".");
+                            core::tr("check.one_repeat_covers_units_model",
+                                     {of, look.texture, short_of(size), short_of(length),
+                                      short_of(length / 16)}));
         };
         for (const auto& [part, look] : dress.parts) {
-            const auto of = whose + "the part '" + part + "': ";
+            const auto of = core::tr("check.part", {whose, part});
             if (!look.texture.empty() || !lamps.contains(part))
                 part_known("parts", of, part);
             big_enough("parts", of, look);
@@ -1583,8 +1515,8 @@ private:
                 part_known("marks", whose + "entry " + std::to_string(n + 1) + ": ", part);
         // (Dressed as the game dresses it, in the units of its file.)
         auto model = games::present::make_mesh_model(at->model, 1.0f);
-        const auto done = games::present::dress_model(
-            model, dress, 1.0f, [&](const std::string& texture) {
+        const auto done =
+            games::present::dress_model(model, dress, 1.0f, [&](const std::string& texture) {
                 const auto one = patterns.find(texture);
                 return one == patterns.end()
                            ? games::present::found_texture{}
@@ -1594,27 +1526,19 @@ private:
             if (!done.marked[n] && patterns.contains(dress.marks[n].texture) &&
                 list.at(dress.marks[n].texture).kind == render::pattern::kind::mark)
                 add(file, "marks",
-                    whose + "entry " + std::to_string(n + 1) + ": the marking '" +
-                        dress.marks[n].texture + "' falls on no face of " + set + ":" + mesh +
-                        ". Its 'at' must be on the surface, or nearer to it than the marking's "
-                        "longer side, and 'facing' the way that surface looks. The model reaches "
-                        "from [" +
-                        short_of(-hi[0]) + ", " + short_of(lo[2]) + ", " + short_of(lo[1]) +
-                        "] to [" + short_of(-lo[0]) + ", " + short_of(hi[2]) + ", " +
-                        short_of(hi[1]) + "] (right, ahead, up).");
+                    core::tr("check.entry_marking_falls_on_no",
+                             {whose, std::to_string(n + 1), dress.marks[n].texture, set, mesh,
+                              short_of(-hi[0]), short_of(lo[2]), short_of(lo[1]), short_of(-lo[0]),
+                              short_of(hi[2]), short_of(hi[1])}));
             else if (done.marked[n] && !done.shown[n])
                 add_warning(file, "marks",
-                            whose + "entry " + std::to_string(n + 1) + ": the marking '" +
-                                dress.marks[n].texture +
-                                "' is not seen, because a marking before it in the list lies over "
-                                "it on every face it falls on. Move one of them, or make one "
-                                "smaller, so that they lie side by side.");
+                            core::tr("check.entry_marking_not_seen_because",
+                                     {whose, std::to_string(n + 1), dress.marks[n].texture}));
         for (std::size_t n = 0; n < done.areas.size(); ++n)
             if (!done.areas[n])
-                add_warning(file, "areas",
-                            whose + "entry " + std::to_string(n + 1) +
-                                ": no face of the part has its middle in this box, so the area "
-                                "changes nothing. Move or widen the box from 'min' to 'max'.");
+                add_warning(
+                    file, "areas",
+                    core::tr("check.entry_no_face_part_has", {whose, std::to_string(n + 1)}));
     }
 
     /// Whether the mesh `mesh` of `models/<set>.json` is painted from a picture as a ball.
@@ -1623,8 +1547,8 @@ private:
         const auto text = files_.read(path);
         if (!text)
             return false;
-        const auto list = games::supply::read_mesh_list_json(
-            std::string(text->begin(), text->end()), path);
+        const auto list =
+            games::supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
         return list && std::ranges::any_of(list->entries, [&](const auto& entry) {
                    return entry.name == mesh && !entry.ball.empty();
                });
@@ -1647,16 +1571,13 @@ private:
         if (!bytes)
             return;
         // (Of a wrong form: told where the pack's content is read.)
-        const auto looks = games::supply::read_model_looks_json(
-            std::string(bytes->begin(), bytes->end()), file);
+        const auto looks =
+            games::supply::read_model_looks_json(std::string(bytes->begin(), bytes->end()), file);
         if (!looks)
             return;
         const auto having = [this](const std::string& name) { return models_named(name); };
         const auto unknown = [&](const char* key, const std::string& name) {
-            add(file, key,
-                "'" + name +
-                    "' is not the name of a model the game has. Name a mesh of one of its "
-                    "sets, for example tug or ships:tug.");
+            add(file, key, core::tr("check.not_name_model_game_has", {name}));
         };
         for (const auto& [name, lights] : looks->lamps)
             if (having(name).empty())
@@ -1706,23 +1627,17 @@ private:
             for (const auto& emitter : emitters) {
                 if (const auto largest = largest_radius(name);
                     largest > 0 && std::max(emitter.nozzle[0], emitter.nozzle[1]) > largest)
-                    add_warning(file, "emitters",
-                                "'" + name + "': the emitter '" + emitter.id +
-                                    "': the 'nozzle' "
-                                    "is larger than the whole model, whose radius is " +
-                                    short_of(static_cast<float>(largest)) +
-                                    ". Give the nozzle's own radius in the model's units, or "
-                                    "for one with corners how far it reaches from its middle to "
-                                    "each side and up and down.");
-                const std::string whose = "'" + name + "': the emitter '" + emitter.id + "': ";
+                    add_warning(
+                        file, "emitters",
+                        core::tr("check.emitter_nozzle_larger_than_whole",
+                                 {name, emitter.id, short_of(static_cast<float>(largest))}));
+                const std::string whose = core::tr("check.emitter", {name, emitter.id});
                 if (const auto wrong = effect_fault(*kinds, emitter.effect); !wrong.empty())
                     add(file, "emitters", whose + wrong);
                 else if (kinds->at(emitter.effect).in_air())
-                    add_warning(file, "emitters",
-                                whose + "the kind of particles '" + emitter.effect +
-                                    "' has 'fall', 'drag' or 'sway', which are for the air of a "
-                                    "room. Space has no air, so they do nothing here. Use a kind "
-                                    "without them for a model.");
+                    add_warning(
+                        file, "emitters",
+                        core::tr("check.kind_particles_has_fall_drag", {whose, emitter.effect}));
             }
     }
 
@@ -1749,32 +1664,20 @@ private:
                 if (kind != kinds->end() && kind->second.burst > 0) {
                     if (kind->second.in_air())
                         add_warning(file, place + ".particles",
-                                    "the kind of particles '" + name +
-                                        "' has a 'fall', 'drag' or "
-                                        "'sway' in " +
-                                        kinds_file +
-                                        ". Those work in the air of a room alone: in a fight the "
-                                        "particles fly straight on. Name a kind without them, for "
-                                        "example a copy of '" +
-                                        name + "' with the three left out.");
+                                    core::tr("check.kind_particles_has_fall_drag_sway",
+                                             {name, kinds_file}));
                     if (blast && kind->second.spread < 180)
-                        add_warning(file, place + ".particles",
-                                    "the kind of particles '" + name +
-                                        "' has a 'spread' under 180 "
-                                        "in " +
-                                        kinds_file +
-                                        ", so the particles of a blast all leave to one side, "
-                                        "towards the top of the map. Name a kind that flies all "
-                                        "ways, with \"spread\": 180.");
+                        add_warning(
+                            file, place + ".particles",
+                            core::tr("check.kind_particles_has_spread_under", {name, kinds_file}));
                     continue;
                 }
                 add(file, place + ".particles",
                     (kind == kinds->end()
-                         ? kinds_file + " has no kind of particles '" + name + "'."
-                         : "the kind of particles '" + name + "' has no 'burst' in " + kinds_file +
-                               ", so a blow or a blast lets none of it off.") +
-                        (known.empty() ? " Add one there with a 'burst', for example 12."
-                                       : " The kinds that come in a burst are: " + known + "."));
+                         ? core::tr("check.has_no_kind_particles", {kinds_file, name})
+                         : core::tr("check.kind_particles_has_no_burst", {name, kinds_file})) +
+                        (known.empty() ? core::tr("check.add_one_there_burst_12")
+                                       : core::tr("check.kinds_come_burst", {known})));
             }
         };
         static constexpr std::array<const char*, 5> weapons{"bolt", "missile", "ram", "beam",
@@ -1791,8 +1694,8 @@ private:
             judge("destroyed[" + std::to_string(k) + "]", effects.destroyed[k].particles, true);
         if (any && !files_.exists(std::string(games::supply::lighting_path)))
             add_warning(file, "particles",
-                        "The pack has no " + std::string(games::supply::lighting_path) +
-                            ", so no particles are drawn. Add the file: {} is enough.");
+                        core::tr("check.pack_has_no_no_particles",
+                                 {std::string(games::supply::lighting_path)}));
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with
@@ -1804,7 +1707,8 @@ private:
         std::string accepted;
         for (const auto& [set, mesh] : found) {
             const auto meshes = game_content().meshes(set);
-            // (A set that cannot be read is told of where the models are; what it has is not known.)
+            // (A set that cannot be read is told of where the models are; what it has is not
+            // known.)
             if (!meshes || !*meshes)
                 return;
             std::set<std::string> here;
@@ -1820,8 +1724,8 @@ private:
             std::string names;
             for (const auto& material : here)
                 names += (names.empty() ? "" : ", ") + material;
-            accepted += " The parts of " + set + ":" + mesh + " that can shine are: " +
-                        (names.empty() ? "none" : names) + ".";
+            accepted += core::tr("check.parts_can_shine",
+                                 {set, mesh, (names.empty() ? core::tr("check.none") : names)});
         }
         if (found.empty())
             return;
@@ -1830,16 +1734,13 @@ private:
             if (lit.contains(part) || (look.texture && look.shine == 0 && look.glass == 0))
                 continue;
             if (!lamps.contains(part))
-                add(file, "parts",
-                    "'" + name + "': the model has no part '" + part + "'." + accepted);
+                add(file, "parts", core::tr("check.model_has_no_part_2", {name, part, accepted}));
             else if (look.shine > 0)
                 add(file, "parts",
-                    "'" + name + "': the part '" + part +
-                        "' is a lamp, which gives light itself and cannot shine." + accepted);
+                    core::tr("check.part_lamp_which_gives_light", {name, part, accepted}));
             else if (look.glass > 0)
                 add(file, "parts",
-                    "'" + name + "': the part '" + part +
-                        "' is a lamp, which gives light itself and cannot be glass." + accepted);
+                    core::tr("check.part_lamp_which_gives_light_itself", {name, part, accepted}));
         }
     }
 
@@ -1853,24 +1754,16 @@ private:
         if (!files_.exists(own) || !manifest_ || manifest_->format >= gp::lighting_format)
             return;
         add(std::string(gp::manifest_file), "format",
-            "This pack has " + own + ", which needs pack format " +
-                std::to_string(gp::lighting_format) +
-                ", but game.toml asks for an earlier format or for none. Set format = " +
-                std::to_string(gp::lighting_format) +
-                ", so that an earlier starspeed says that it needs a newer one and does not leave "
-                "the file unread.");
+            core::tr("check.pack_has_which_needs_pack_format",
+                     {own, std::to_string(gp::lighting_format)}));
     }
 
     /// A pack that puts bodies somewhere says the format that brought that.
     void need_body_places_format(const std::string& what) {
         if (manifest_ && manifest_->format < gp::body_places_format)
             add(std::string(gp::manifest_file), "format",
-                "This pack has " + what + ", which needs pack format " +
-                    std::to_string(gp::body_places_format) +
-                    ", but game.toml asks for an earlier format or for none. Set format = " +
-                    std::to_string(gp::body_places_format) +
-                    " in game.toml. Without it an older starspeed would load the pack and leave "
-                    "the bodies where the scenery puts them, or refuse it.");
+                core::tr("check.pack_has_which_needs_pack_format_but",
+                         {what, std::to_string(gp::body_places_format)}));
     }
 
     /// What an encounter moves, at each of its systems, over the pack's own layout of it.
@@ -1879,7 +1772,7 @@ private:
         const auto& moved = met.numbers.body_place;
         if (moved.empty())
             return;
-        need_body_places_format(path + " with a body's place");
+        need_body_places_format(core::tr("check.bodys_place", {path}));
         for (const auto& system : met.at) {
             auto all = moved;
             const auto own = layout_of(system);
@@ -1892,14 +1785,12 @@ private:
                 for (std::size_t i = 0; i < met.ships.size(); ++i)
                     if (far_from(met.ships[i].ship.at, body.place) <
                         static_cast<double>(body.radius))
-                        add(path, "'ships', entry " + std::to_string(i + 1),
-                            "at '" + system + "' this ship is inside " + body.id +
-                                " where the encounter puts it. Move the ship or the body.");
+                        add(path, core::tr("check.ships_entry", {std::to_string(i + 1)}),
+                            core::tr("check.ship_inside_where_encounter_puts", {system, body.id}));
                 if (met.player &&
                     far_from(met.player->at, body.place) < static_cast<double>(body.radius))
-                    add(path, "'player' 'place'",
-                        "at '" + system + "' your ship is inside " + body.id +
-                            " where the encounter puts it. Move the ship or the body.");
+                    add(path, core::tr("check.player_place"),
+                        core::tr("check.your_ship_inside_where_encounter", {system, body.id}));
             }
         }
     }
@@ -1947,10 +1838,8 @@ private:
         if (system.empty()) {
             if (!systems.empty())
                 add(path, "'system'",
-                    "no system of the pack is called '" + read->system +
-                        "', so this layout does nothing. Use a system's name as the pack's "
-                        "clusters spell it, for example \"" +
-                        *systems.begin() + "\".");
+                    core::tr("check.no_system_pack_called_layout",
+                             {read->system, *systems.begin()}));
             return;
         }
         need_body_places_format(path);
@@ -1981,9 +1870,8 @@ private:
                 if (const auto [found, fresh] = named.emplace(small_letters(read->system), path);
                     !fresh)
                     add(path, "'system'",
-                        found->second + " gives the layout of '" + read->system +
-                            "' already, and the game takes only one. Put all the system's "
-                            "bodies in one of the two files.");
+                        core::tr("check.gives_layout_already_game_takes",
+                                 {found->second, read->system}));
         }
     }
 
@@ -2033,8 +1921,7 @@ public:
                     std::vector<std::string> takes;
                     for (const int item : socket.takes)
                         if (static_cast<std::size_t>(item) < ship_layout_->item_ids.size())
-                            takes.push_back(
-                                ship_layout_->item_ids[static_cast<std::size_t>(item)]);
+                            takes.push_back(ship_layout_->item_ids[static_cast<std::size_t>(item)]);
                     one.sockets.push_back(std::move(takes));
                 }
                 facts.bays.push_back(std::move(one));
@@ -2063,62 +1950,55 @@ public:
 private:
     std::set<std::string> encounter_systems_;
 
-    void check_encounter_ships(const std::string& path,
-                               const games::supply::place_encounter& met) {
+    void check_encounter_ships(const std::string& path, const games::supply::place_encounter& met) {
         if (species_named_.empty())
             return;
-        const auto where = [](std::size_t i) { return "'ships', entry " + std::to_string(i + 1); };
+        const auto where = [](std::size_t i) {
+            return core::tr("check.ships_entry", {std::to_string(i + 1)});
+        };
         std::map<std::pair<std::string, std::string>, int> count;
         std::set<std::string> said;
         for (std::size_t i = 0; i < met.ships.size(); ++i) {
             const auto& one = met.ships[i];
             if (!species_named_.contains(one.species)) {
-                add(path, where(i),
-                    "the game has no species called '" + one.species +
-                        "'. Use the name of a species the pack declares, for example "
-                        "\"vellid\".");
+                add(path, where(i), core::tr("check.game_has_no_species_called", {one.species}));
                 continue;
             }
             const auto kinds = species_kinds_.find(one.species);
             if (kinds == species_kinds_.end() || kinds->second.empty()) {
                 if (said.insert(one.species).second)
                     add(path, where(i),
-                        "the script of the species '" + one.species +
-                            "' places no ships, so it cannot be in an encounter. Give its "
-                            "ss.species or ss.species_maker table 'kinds' and 'placed', for "
-                            "example kinds = { kite = { size = 788 } }.");
+                        core::tr("check.script_species_places_no_ships", {one.species}));
                 continue;
             }
-            const auto kind = std::ranges::find(kinds->second, one.ship.kind,
-                                                &games::combat::fleet_kind::name);
+            const auto kind =
+                std::ranges::find(kinds->second, one.ship.kind, &games::combat::fleet_kind::name);
             if (kind == kinds->second.end()) {
                 std::string known;
                 for (const auto& k : kinds->second)
                     known += (known.empty() ? "" : ", ") + k.name;
                 add(path, where(i),
-                    "the species '" + one.species + "' has no kind of ship called '" +
-                        one.ship.kind + "'. Its kinds are: " + known + ".");
+                    core::tr("check.species_has_no_kind_ship",
+                             {one.species, one.ship.kind, known}));
                 continue;
             }
             if (kind->most > 0 && ++count[{one.species, one.ship.kind}] == kind->most + 1)
                 add(path, where(i),
-                    "the species '" + one.species + "' can lead only " +
-                        std::to_string(kind->most) + " of the kind '" + one.ship.kind +
-                        "' in one fight. Take the others out, or make them another kind.");
+                    core::tr("check.species_can_lead_only_kind",
+                             {one.species, std::to_string(kind->most), one.ship.kind}));
         }
         check_encounter_room(path, met);
         check_encounter_colours(path, met);
     }
 
     /// Ships over each other or over the player's are refused; close ones and far ones are told.
-    void check_encounter_room(const std::string& path,
-                              const games::supply::place_encounter& met) {
+    void check_encounter_room(const std::string& path, const games::supply::place_encounter& met) {
         struct stand {
             std::string what;
             std::array<int, 3> at;
             long long size;
         };
-        std::vector<stand> stands{{"your ship",
+        std::vector<stand> stands{{core::tr("check.your_ship"),
                                    met.player ? met.player->at : std::array<int, 3>{},
                                    player_radius_}};
         for (std::size_t i = 0; i < met.ships.size(); ++i) {
@@ -2141,11 +2021,9 @@ private:
             return std::sqrt(sum);
         };
         for (std::size_t i = 1; i < stands.size(); ++i) {
-            const auto name = "'ships', entry " + std::to_string(i);
+            const auto name = core::tr("check.ships_entry", {std::to_string(i)});
             if (apart(stands[0], stands[i]) > static_cast<double>(far_off))
-                add_warning(path, name,
-                            "this ship is more than 60000 units from yours, so it needs a long "
-                            "time to arrive. Place it nearer unless that is meant.");
+                add_warning(path, name, core::tr("check.ship_more_than_60000_units"));
             for (std::size_t j = 0; j < i; ++j) {
                 if (stands[i].size <= 0 || stands[j].size <= 0)
                     continue;
@@ -2153,14 +2031,14 @@ private:
                 const auto sizes = static_cast<double>(stands[i].size + stands[j].size);
                 if (between < sizes)
                     add(path, name,
-                        "this ship overlaps " + stands[j].what + ". Move it at least " +
-                            std::to_string(stands[i].size + stands[j].size) +
-                            " units from it, and better twice that.");
+                        core::tr(
+                            "check.ship_overlaps_move_least_units",
+                            {stands[j].what, std::to_string(stands[i].size + stands[j].size)}));
                 else if (between < 2 * sizes)
                     add_warning(path, name,
-                                "this ship is close to " + stands[j].what + ". " +
-                                    std::to_string(2 * (stands[i].size + stands[j].size)) +
-                                    " units or more between them gives them room.");
+                                core::tr("check.ship_close_units_more_between",
+                                         {stands[j].what,
+                                          std::to_string(2 * (stands[i].size + stands[j].size))}));
             }
         }
     }
@@ -2176,9 +2054,7 @@ private:
         for (std::size_t i = 1; i < there.size(); ++i)
             if (species_colours_[there[i]] != species_colours_[there[0]])
                 add(path, "'ships'",
-                    "the fleets of '" + there[0] + "' and '" + there[i] +
-                        "' have colours of their own that differ, and one fight is drawn with one "
-                        "set. Give both the same colours, or keep to one of them.");
+                    core::tr("check.fleets_have_colours_their_own", {there[0], there[i]}));
     }
 
     /// What an encounter changes of the ship and the bodies can be given: the bays and items are
@@ -2188,23 +2064,20 @@ private:
         if (!fight_world_)
             return; // (the game's data did not read; that is told of already)
         for (const auto& [name, ids] : numbers.fitted) {
-            const std::string where = "'player' 'fitted' '" + name + "'";
+            const std::string where = core::tr("check.player_fitted", {name});
             const games::combat::ship_layout::bay* bay = nullptr;
             if (ship_layout_)
                 for (const auto& one : ship_layout_->bays)
                     if (one.name == name)
                         bay = &one;
             if (!bay) {
-                add(path, where,
-                    "the ship has no bay called '" + name +
-                        "'. Use the name of a bay in rules/ship.json, for example \"power\".");
+                add(path, where, core::tr("check.ship_has_no_bay_called", {name}));
                 continue;
             }
             if (ids.size() > bay->sockets.size()) {
                 add(path, where,
-                    "this lists " + std::to_string(ids.size()) + " sockets, but the bay has " +
-                        std::to_string(bay->sockets.size()) +
-                        ". Give at most one entry for each socket of the bay.");
+                    core::tr("check.lists_sockets_but_bay_has",
+                             {std::to_string(ids.size()), std::to_string(bay->sockets.size())}));
                 continue;
             }
             for (std::size_t i = 0; i < ids.size(); ++i)
@@ -2213,23 +2086,17 @@ private:
                                ship_layout_->item_ids[static_cast<std::size_t>(item)] == ids[i];
                     }))
                     add(path, where,
-                        "socket " + std::to_string(i + 1) + " does not take '" + ids[i] +
-                            "'. Give an item that rules/ship.json lists under 'takes' for that "
-                            "socket, or null to leave it empty.");
+                        core::tr("check.socket_does_not_take_give",
+                                 {std::to_string(i + 1), ids[i]}));
         }
         if ((numbers.hull || numbers.hull_strength_percent != 100) &&
             !(ship_layout_ && ship_layout_->hull))
-            add(path, "'player'",
-                "the ship has no hull, so 'hull' and 'hull_strength_percent' would change "
-                "nothing. Remove them, or give the ship a 'hull' in rules/ship.json.");
+            add(path, "'player'", core::tr("check.ship_has_no_hull_hull"));
         if (numbers.thrust_percent != 100 && fight_world_->thrust_accel <= 0)
-            add(path, "'player' 'thrust_percent'",
-                "the ship of this game does not fly by thrust, so this would change nothing. "
-                "Remove it, or give thrust_accel in rules/fight_world.json.");
+            add(path, core::tr("check.player_thrust_percent"),
+                core::tr("check.ship_game_does_not_fly"));
         if (!numbers.body_mass_percent.empty() && fight_world_->gravity_constant <= 0)
-            add(path, "'bodies'",
-                "this game has no gravity, so the mass of a body would change nothing. Remove "
-                "'bodies', or give gravity_constant in rules/fight_world.json.");
+            add(path, "'bodies'", core::tr("check.game_has_no_gravity_mass"));
     }
 
     /// Notes what loading the modules said. A bundled mod's data file that is wrong is said as
@@ -2256,7 +2123,7 @@ private:
     /// A recording, MIDI file or SoundFont a cue names is a file of the pack.
     void need_sound_file(const std::string& cue, const std::string& file) {
         if (!has(file))
-            add("cues.json", "cue '" + cue + "'", "there is no file '" + file + "'");
+            add("cues.json", "cue '" + cue + "'", core::tr("check.there_no_file", {file}));
     }
 
     /// A MIDI file a cue plays on the MT-32: it is read as the game reads it, and what the MT-32
@@ -2267,7 +2134,8 @@ private:
             return;
         const std::string place = "cue '" + cue + "'";
         const std::uint64_t shortest = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(audio::shortest_mt32_loop).count());
+            std::chrono::duration_cast<std::chrono::nanoseconds>(audio::shortest_mt32_loop)
+                .count());
         if (const auto told = songs_told_.find(file); told != songs_told_.end()) {
             // (Its other findings were told with the first cue that named it.)
             if (loop && told->second && *told->second < shortest)
@@ -2277,11 +2145,11 @@ private:
         songs_told_[file] = std::nullopt;
         const auto bytes = files_.read(file);
         if (!bytes) {
-            add(file, "(file)", "cannot be read: " + bytes.error().message);
+            add(file, "(file)", core::tr("check.cannot_read_2", {bytes.error().message}));
             return;
         }
         if (bytes->size() > audio::cue_player::largest_file) {
-            add(file, "(file)", "is larger than the game reads");
+            add(file, "(file)", core::tr("check.larger_than_game_reads"));
             return;
         }
         const auto song = formats::decode_midi(*bytes);
@@ -2300,44 +2168,32 @@ private:
             add("cues.json", place, short_loop_words(file));
         if (!f.sets_part_channels && f.melodic.size() > 8)
             add_warning(file, place,
-                        "strikes notes on " + std::to_string(f.melodic.size()) +
-                            " channels besides the tenth, and an MT-32 has 8 melodic parts, on "
-                            "channels 2 to 9 unless a system message says otherwise: the rest is "
-                            "not heard");
+                        core::tr("check.strikes_notes_on_channels_besides",
+                                 {std::to_string(f.melodic.size())}));
         else if (!f.sets_part_channels && f.melodic.size() == 1 && f.melodic.front() == 1)
-            add_warning(file, place,
-                        "strikes notes on channel 1 and on no other melodic channel, and an "
-                        "MT-32 does not use channel 1 unless a system message gives a part it (its "
-                        "parts listen on channels 2 to 9 and its rhythm part on 10), so it is not "
-                        "heard");
+            add_warning(file, place, core::tr("check.strikes_notes_on_channel_1"));
         if (f.peak_messages > audio::most_mt32_messages_a_second)
             add_warning(file, place,
-                        "sends up to " + std::to_string(f.peak_messages) +
-                            " messages a second (counted over a quarter of a second), and a real "
-                            "MT-32 takes about " +
-                            std::to_string(audio::most_mt32_messages_a_second) +
-                            " at the speed of MIDI, with a queue of 1024: it would play late or "
-                            "lose some (the emulator keeps up)");
+                        core::tr("check.sends_up_messages_second_counted",
+                                 {std::to_string(f.peak_messages),
+                                  std::to_string(audio::most_mt32_messages_a_second)}));
         if (f.longest_system > audio::longest_mt32_hardware_message)
             add_warning(file, place,
-                        "has a system-exclusive message of " + std::to_string(f.longest_system) +
-                            " bytes, and a real MT-32 takes " +
-                            std::to_string(audio::longest_mt32_hardware_message) +
-                            " at most (the emulator takes more)");
+                        core::tr("check.has_system_exclusive_message_bytes",
+                                 {std::to_string(f.longest_system),
+                                  std::to_string(audio::longest_mt32_hardware_message)}));
         if (f.foreign_system > 0)
             add_warning(file, place,
-                        std::to_string(f.foreign_system) +
-                            " system-exclusive message(s) are not for an MT-32 (Roland, model 16) "
-                            "and do nothing");
+                        core::tr("check.system_exclusive_message_s_not",
+                                 {std::to_string(f.foreign_system)}));
         if (f.seconds <= 0)
-            add_warning(file, place, "has no length, so it plays nothing");
+            add_warning(file, place, core::tr("check.has_no_length_plays_nothing"));
     }
 
     /// What is wrong with a looping MIDI file that lasts less than the game's smallest loop.
     static std::string short_loop_words(const std::string& file) {
-        return "'" + file + "' loops but plays for less than " +
-               std::to_string(audio::shortest_mt32_loop.count()) +
-               " ms, and the game does not play a loop that short";
+        return core::tr("check.loops_but_plays_less_than",
+                        {file, std::to_string(audio::shortest_mt32_loop.count())});
     }
 
     /// `cues.json`: it reads, and the files it names are there.
@@ -2347,7 +2203,7 @@ private:
             return;
         const auto text = read_text(dir_ / path);
         if (!text) {
-            add(path, "(file)", "cannot be read");
+            add(path, "(file)", core::tr("check.cannot_read"));
             return;
         }
         auto cues = audio::cue_map::parse(*text);
@@ -2367,7 +2223,7 @@ private:
             }
         }
         if (!cues->soundfont().empty() && !has(cues->soundfont()))
-            add(path, "soundfont", "there is no file '" + cues->soundfont() + "'");
+            add(path, "soundfont", core::tr("check.there_no_file", {cues->soundfont()}));
         cues_ = std::move(*cues);
     }
 
@@ -2386,15 +2242,14 @@ private:
                                                                    : x - w;
         if (left < 0 || left + w > space)
             add(file, where,
-                "the words '" + words + "' are " + std::to_string(w) +
-                    " units wide in the 'body' font and stand out of the page (" +
-                    std::to_string(space) + " units across)");
+                core::tr("check.words_units_wide_body_font",
+                         {words, std::to_string(w), std::to_string(space)}));
     }
 
     /// A picture the menus or a sequence show is there.
     void need_picture(const std::string& file, const std::string& where, const std::string& name) {
         if (!has("pictures/" + name + ".png"))
-            add(file, where, "there is no picture '" + name + "' (pictures/" + name + ".png)");
+            add(file, where, core::tr("check.there_no_picture_pictures_png", {name}));
     }
 
     /// The entries from 240 to 255 that a palette picture's pixels name, and takes in colours other
@@ -2456,10 +2311,11 @@ private:
     /// How a message tells of bringing a picture to the pack's palette, for the picture at `path`.
     std::string convert_words(const std::string& path, int width = 0, int height = 0) {
         const auto* const ref = reference();
-        return "starspeed-pack picture <in.png> " + path + " --palette " +
-               (ref ? ref->first : std::string("<a palette picture of the pack>")) +
-               (width > 0 ? " --size " + std::to_string(width) + "x" + std::to_string(height)
-                          : std::string());
+        return core::tr(
+            "check.starspeed_pack_picture_png_palette",
+            {path, (ref ? ref->first : core::tr("check.palette_picture_pack")),
+             (width > 0 ? " --size " + std::to_string(width) + "x" + std::to_string(height)
+                        : std::string())});
     }
 
     /// Notes a picture drawn whole, at its own size in a space `space_w` by `space_h`, that is more
@@ -2469,14 +2325,11 @@ private:
         const auto f = facts_of(path);
         if (!f || (f->width <= 2 * space_w && f->height <= 2 * space_h))
             return;
-        add_warning(
-            file, place,
-            path + " is " + std::to_string(f->width) + " by " + std::to_string(f->height) +
-                ", more than twice the space it is drawn in (" + std::to_string(space_w) + " by " +
-                std::to_string(space_h) +
-                "): the game draws a picture at its own size in the layout's units, so most "
-                "of it would lie off the screen. Scale it to the space: " +
-                convert_words(path, space_w, space_h));
+        add_warning(file, place,
+                    core::tr("check.more_than_twice_space_drawn",
+                             {path, std::to_string(f->width), std::to_string(f->height),
+                              std::to_string(space_w), std::to_string(space_h),
+                              convert_words(path, space_w, space_h)}));
     }
 
     /// A picture a menu page or a sequence draws is drawn with the toolkit's colours in the entries
@@ -2496,16 +2349,11 @@ private:
         }
         add_warning(
             file, place,
-            path + " names " + (f->toolkit_pixels.size() == 1 ? "the entry " : "the entries ") +
-                entries +
-                ", and where the game draws a menu page or a sequence the entries 240 to 255 "
-                "are the toolkit's own colours, whatever the picture's palette has there: "
-                "those " +
-                std::to_string(pixels) +
-                " pixels are drawn in other colours than the picture's. Bring the picture onto "
-                "the scenic entries only, for example with --entries 1-239 (or the pack's "
-                "scenic ranges): " +
-                convert_words(path, f->width, f->height) + " --entries 1-239");
+            core::tr("check.names_where_game_draws_menu",
+                     {path,
+                      (f->toolkit_pixels.size() == 1 ? core::tr("check.entry")
+                                                     : core::tr("check.entries")),
+                      entries, std::to_string(pixels), convert_words(path, f->width, f->height)}));
     }
 
     /// A page's background must be a palette picture (the page's colours are entries of its
@@ -2518,12 +2366,9 @@ private:
             return;
         if (f->kind != picture_kind::palette) {
             add(file, place,
-                "the background '" + name + "' (" + path + ") is " + kind_words(f->kind) +
-                    "; the page's colours are palette entries of its background's palette, so with "
-                    "none they are drawn in whatever colours the last screen left. Make it an "
-                    "8-bit "
-                    "palette PNG on the game's palette: " +
-                    convert_words(path, space.width, space.height));
+                core::tr("check.background_pages_colours_palette_entries",
+                         {name, path, kind_words(f->kind),
+                          convert_words(path, space.width, space.height)}));
             return;
         }
         check_picture_size(file, place, path, space.width, space.height);
@@ -2539,44 +2384,29 @@ private:
         need_picture(file, place, name);
         const std::string path = "pictures/" + name + ".png";
         if (under.empty())
-            add(file, place,
-                "'full_colour' names " + path + ", and there is no '" + under_key +
-                    "' under it. The page takes the colours of its words from that palette "
-                    "picture, and a display of 256 colours shows it instead. Name one, for "
-                    "example \"" +
-                    under_key + "\": \"title\".");
+            add(file, place, core::tr("check.full_colour_names_there_no", {path, under_key}));
         if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
-            add_warning(file, place,
-                        "'full_colour' names " + path +
-                            ", and the game is not drawn in full colour, so the picture is never "
-                            "shown. Say truecolour = true under [display] in game.toml, or leave "
-                            "'full_colour' out.");
+            add_warning(file, place, core::tr("check.full_colour_names_game_not", {path}));
         if (manifest_ && manifest_->format < gp::full_colour_views_format)
             add(std::string(gp::manifest_file), "format",
-                file + " names a picture in full colour ('full_colour'), which pack format " +
-                    std::to_string(gp::full_colour_views_format) +
-                    " brought. Say format = " + std::to_string(gp::full_colour_views_format) +
-                    ", so that a starspeed from before says it is too old for the game.");
+                core::tr("check.names_picture_full_colour_full",
+                         {file, std::to_string(gp::full_colour_views_format)}));
         const auto f = facts_of(path);
         if (!f)
             return;
         if (f->kind == picture_kind::palette || f->kind == picture_kind::grey) {
             add(file, place,
-                "'full_colour' names " + path + ", which is " + kind_words(f->kind) +
-                    ". It must be an RGB or RGBA PNG: name such a picture, or name this one as "
-                    "the '" +
-                    under_key + "' alone.");
+                core::tr("check.full_colour_names_which_must",
+                         {path, kind_words(f->kind), under_key}));
             return;
         }
         if (f->width * space.height != f->height * space.width || f->width < space.width)
-            add_warning(file, place,
-                        path + " is " + std::to_string(f->width) + " by " +
-                            std::to_string(f->height) + ", and is drawn as large as the page (" +
-                            std::to_string(space.width) + " by " + std::to_string(space.height) +
-                            "), so it is stretched or coarse. Make it the page's size or a whole "
-                            "number of times that, for example " +
-                            std::to_string(2 * space.width) + " by " +
-                            std::to_string(2 * space.height) + ".");
+            add_warning(
+                file, place,
+                core::tr("check.drawn_large_page_stretched_coarse",
+                         {path, std::to_string(f->width), std::to_string(f->height),
+                          std::to_string(space.width), std::to_string(space.height),
+                          std::to_string(2 * space.width), std::to_string(2 * space.height)}));
     }
 
     /// The menus, the sequences, and what they name.
@@ -2617,11 +2447,7 @@ private:
     void check_save_dialog() {
         if (!whole_ || !has("rules/saving.json") || gp::content_draws_window_pages(content()))
             return;
-        add("rules/saving.json", "(file)",
-            "the game says where it may be saved, but cannot show the save and load dialog (it is "
-            "drawn in the cockpit, which its content does not have, or as "
-            "layouts/window_pages.json lays it out): the save and load keys would do nothing; give "
-            "layouts/window_pages.json");
+        add("rules/saving.json", "(file)", core::tr("check.game_says_where_may_saved"));
     }
 
     /// What reading the front end as the game starts it finds (names of pages, sequences and
@@ -2665,17 +2491,16 @@ private:
                 if (choice.what == games::sequence::menu_choice::action::new_game &&
                     !cluster_numbers_.contains(choice.cluster))
                     add(file, line,
-                        "starts a game in cluster " + std::to_string(choice.cluster) +
-                            ", and there is no clusters/" + std::to_string(choice.cluster) +
-                            ".json");
+                        core::tr("check.starts_game_cluster_there_no",
+                                 {std::to_string(choice.cluster)}));
                 const int room = body_ ? page.words_room(body_->rows_in_units()) : 0;
                 if (body_ && width_of(choice.label) > room)
                     add(file, line,
-                        "the label '" + choice.label + "' is " +
-                            std::to_string(width_of(choice.label)) +
-                            " units wide in the 'body' font, and the " +
-                            (page.buttons ? "button has room for " : "line is ") +
-                            std::to_string(room));
+                        core::tr("check.label_units_wide_body_font",
+                                 {choice.label, std::to_string(width_of(choice.label)),
+                                  (page.buttons ? core::tr("check.button_has_room")
+                                                : core::tr("check.line")),
+                                  std::to_string(room)}));
             }
         }
     }
@@ -2689,13 +2514,13 @@ private:
             if (step.what == kind::picture) {
                 need_picture(file, at, step.name);
                 check_toolkit_entries(file, at, "pictures/" + step.name + ".png");
-            }
-            else if (step.what == kind::text)
+            } else if (step.what == kind::text)
                 check_in_space(file, at, step.name, step.x, step.place, sequence.space.width);
             else if (step.what == kind::sound && (!cues_ || !cues_->find(step.name)))
                 add(file, at,
-                    "the sound '" + step.name + "' is not a cue of " +
-                        (cues_ ? "cues.json" : "the pack (it has no usable cues.json)"));
+                    core::tr("check.sound_not_cue",
+                             {step.name,
+                              (cues_ ? "cues.json" : core::tr("check.pack_has_no_usable_cues"))}));
         }
     }
 
@@ -2709,7 +2534,7 @@ private:
     /// Notes a layout's name of a font that is not there.
     void layout_font(const std::string& file, const std::string& place, const std::string& name) {
         if (!has("fonts/" + name + ".json"))
-            add(file, place, "there is no font '" + name + "' (fonts/" + name + ".json)");
+            add(file, place, core::tr("check.there_no_font_fonts_json", {name}));
     }
 
     /// The pictures and fonts the layouts name are the pack's.
@@ -2766,9 +2591,9 @@ private:
                 layout_font("layouts/ending.json", "'fonts'", in->at("fonts").get<std::string>());
     }
 
-    /// Whether a Lua file of the pack hears the button action `action`: it asks for the `trade_button`
-    /// event and names the action in quotes. (Reading the scripts' text finds what they say, not what
-    /// they do: a script that builds the name does not count.)
+    /// Whether a Lua file of the pack hears the button action `action`: it asks for the
+    /// `trade_button` event and names the action in quotes. (Reading the scripts' text finds what
+    /// they say, not what they do: a script that builds the name does not count.)
     bool script_handles(const std::string& action) const {
         for (const auto& name : names_) {
             if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
@@ -2784,28 +2609,26 @@ private:
 
     /// Whether the pack has a Lua file at all.
     bool has_script() const {
-        return std::ranges::any_of(names_, [](const std::string& n) { return n.ends_with(".lua"); });
+        return std::ranges::any_of(names_,
+                                   [](const std::string& n) { return n.ends_with(".lua"); });
     }
 
-    /// An action of a trade page's button that no script of the pack handles is a warning (the button then
-    /// does nothing unless a mod handles it); the words say whether the pack has any script.
+    /// An action of a trade page's button that no script of the pack handles is a warning (the
+    /// button then does nothing unless a mod handles it); the words say whether the pack has any
+    /// script.
     void check_button_action(const std::string& file, const std::string& place,
                              const std::string& action) {
         if (script_handles(action))
             return;
         add_warning(file, place,
-                    has_script()
-                        ? "no Lua file of the pack handles the action '" + action +
-                              "': a script needs starspeed.on(\"trade_button\", function(e) ... end) "
-                              "that does something when e.action == \"" + action + "\""
-                        : "the pack has no Lua script (game.toml `script`) to handle the action '" +
-                              action + "', so the button does nothing unless a mod handles it");
+                    has_script() ? core::tr("check.no_lua_file_pack_handles", {action})
+                                 : core::tr("check.pack_has_no_lua_script", {action}));
     }
 
-    /// The buttons a pack adds to the trading page: those of its own layout lie inside the page's space and
-    /// clear of the page's buttons and of each other; those of the default page, and the actions of both,
-    /// are handled by a script (a warning if not). The words and pages of a button are judged as the file is
-    /// read.
+    /// The buttons a pack adds to the trading page: those of its own layout lie inside the page's
+    /// space and clear of the page's buttons and of each other; those of the default page, and the
+    /// actions of both, are handled by a script (a warning if not). The words and pages of a button
+    /// are judged as the file is read.
     void check_trade_buttons() {
         if (!whole_ || !numbers_read_)
             return;
@@ -2826,45 +2649,47 @@ private:
                 return a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
             };
             const auto where = [&](std::size_t k) {
-                return "extra_buttons[" + std::to_string(k) + "] ('" + l.extra_buttons[k].label + "')";
+                return core::tr("check.extra_buttons",
+                                {std::to_string(k), l.extra_buttons[k].label});
             };
             for (std::size_t k = 0; k < l.extra_buttons.size(); ++k) {
                 const auto a = area(k);
                 if (a.x0 < 0 || a.y0 < 0 || a.x1 > l.space.width || a.y1 > l.space.height)
                     add(own, where(k),
-                        "the button, " + std::to_string(a.x1 - a.x0) + " by " + std::to_string(a.y1 - a.y0) +
-                            " at " + std::to_string(a.x0) + "," + std::to_string(a.y0) +
-                            ", is not inside the page's space of " + std::to_string(l.space.width) + " by " +
-                            std::to_string(l.space.height));
+                        core::tr("check.button_not_inside_pages_space",
+                                 {std::to_string(a.x1 - a.x0), std::to_string(a.y1 - a.y0),
+                                  std::to_string(a.x0), std::to_string(a.y0),
+                                  std::to_string(l.space.width), std::to_string(l.space.height)}));
                 for (std::size_t b = 0; b < l.buttons.size(); ++b)
                     if (!apart(a, l.buttons[b].area))
                         add(own, where(k),
-                            "overlaps a click area of the page's own (" +
-                                std::string(b < l.page_buttons() ? "button " : "scroll arrow ") +
-                                std::to_string(b < l.page_buttons() ? b : b - l.page_buttons()) +
-                                "): move it");
-                // (The buttons are tried before the rows, so a button over a row takes that row's clicks.)
+                            core::tr(
+                                "check.overlaps_click_area_pages_own",
+                                {std::string(b < l.page_buttons() ? core::tr("check.button")
+                                                                  : core::tr("check.scroll_arrow")),
+                                 std::to_string(b < l.page_buttons() ? b : b - l.page_buttons())}));
+                // (The buttons are tried before the rows, so a button over a row takes that row's
+                // clicks.)
                 const auto rows = [&](const std::vector<games::screens::trade_page_cut>& slots,
                                       const char* name) {
                     for (std::size_t r = 0; r < slots.size(); ++r)
                         if (!apart(a, slots[r]))
                             add_warning(own, where(k),
-                                        std::string("overlaps ") + name + "[" + std::to_string(r) +
-                                            "], a row of a list: a click there presses the button, "
-                                            "not the row; move it");
+                                        core::tr("check.overlaps_row_list_click_there",
+                                                 {name, std::to_string(r)}));
                 };
                 rows(l.left_slots, "page.left_rows");
                 rows(l.right_slots, "page.right_rows");
                 for (std::size_t r = 0; r < l.resources.hits.size(); ++r)
                     if (!apart(a, l.resources.hits[r].area))
                         add_warning(own, where(k),
-                                    "overlaps resources.hits[" + std::to_string(r) +
-                                        "], a click area of the resources page: a click there presses the "
-                                        "button, not the row; move it");
+                                    core::tr("check.overlaps_resources_hits_click_area",
+                                             {std::to_string(r)}));
                 for (std::size_t j = 0; j < k; ++j)
                     if (!apart(a, area(j)))
-                        add(own, where(k), "overlaps extra_buttons[" + std::to_string(j) + "] ('" +
-                                               l.extra_buttons[j].label + "'): move it");
+                        add(own, where(k),
+                            core::tr("check.overlaps_extra_buttons_move",
+                                     {std::to_string(j), l.extra_buttons[j].label}));
                 if (!l.extra_buttons[k].action.empty())
                     check_button_action(own, where(k), l.extra_buttons[k].action);
             }
@@ -2872,16 +2697,14 @@ private:
         const std::string plain = games::screens::trade_buttons_file;
         if (has(plain) && !lfs_.contains(plain)) {
             if (trading.page)
-                add_warning(plain, "(file)",
-                            "the pack lays the trading page out itself (" + own +
-                                "), so the default page these buttons are for is not used: give them as "
-                                "extra_buttons of that layout, with a place each");
+                add_warning(plain, "(file)", core::tr("check.pack_lays_trading_page_out", {own}));
             for (std::size_t k = 0; k < trading.default_extra_buttons.size(); ++k)
                 if (!trading.default_extra_buttons[k].action.empty())
-                    check_button_action(plain,
-                                        "extra_buttons[" + std::to_string(k) + "] ('" +
-                                            trading.default_extra_buttons[k].label + "')",
-                                        trading.default_extra_buttons[k].action);
+                    check_button_action(
+                        plain,
+                        core::tr("check.extra_buttons",
+                                 {std::to_string(k), trading.default_extra_buttons[k].label}),
+                        trading.default_extra_buttons[k].action);
         }
     }
 
@@ -2894,30 +2717,21 @@ private:
             return;
         if (manifest_ && manifest_->format < gp::trade_refusals_format)
             add(std::string(gp::manifest_file), "format",
-                "This pack has " + own + ", which needs pack format " +
-                    std::to_string(gp::trade_refusals_format) +
-                    ", but game.toml asks for an earlier format or for none. Set format = " +
-                    std::to_string(gp::trade_refusals_format) +
-                    " in game.toml. Without it an older starspeed would load the pack, ignore the "
-                    "file without saying so, and trade what the pack means to refuse.");
+                core::tr("check.pack_has_which_needs_pack_format_but_game",
+                         {own, std::to_string(gp::trade_refusals_format)}));
         if (whole_ && numbers_read_) {
             const auto& page = whole_->trading().page;
             if (page && !page->page.layout.one_page)
                 add_warning(own, "(file)",
-                            std::string("None of the refusals in this file will happen. They "
-                                        "work only on a trading page with one table, and this "
-                                        "pack's ") +
-                                games::screens::trade_page_record_file +
-                                " has a table for each family of items. To use them, add "
-                                "\"one_page\": true to that file and remove the keys of the "
-                                "second page, or delete it to use the default page.");
+                            core::tr("check.none_refusals_file_will_happen",
+                                     {games::screens::trade_page_record_file}));
         }
     }
 
-    /// A page of one page draws a heading for each family of the game's list of items, in the font of
-    /// its lists, from where an item's words start (or in the middle of the row): a heading wider than
-    /// the room a row leaves is cut off by the next list or the page's edge, so it is a warning, with
-    /// the family's name and how much too wide it is.
+    /// A page of one page draws a heading for each family of the game's list of items, in the font
+    /// of its lists, from where an item's words start (or in the middle of the row): a heading
+    /// wider than the room a row leaves is cut off by the next list or the page's edge, so it is a
+    /// warning, with the family's name and how much too wide it is.
     void check_trade_headings() {
         if (!whole_ || !numbers_read_ || !items_)
             return;
@@ -2929,34 +2743,28 @@ private:
         // A heading in a colour the page also draws behind it, or round the row beneath it, is not
         // seen: the background, the panel, and the two colours of the mark that blinks round a row.
         const int heading = l.one_page->heading;
-        for (const auto& [name, colour] : std::vector<std::pair<std::string, int>>{
-                 {"background", l.colours.background},
-                 {"panel", l.colours.panel},
-                 {"mark", l.colours.mark},
-                 {"mark_alternate", l.colours.mark_alternate}})
+        for (const auto& [name, colour] :
+             std::vector<std::pair<std::string, int>>{{"background", l.colours.background},
+                                                      {"panel", l.colours.panel},
+                                                      {"mark", l.colours.mark},
+                                                      {"mark_alternate", l.colours.mark_alternate}})
             if (colour == heading)
-                add_warning(own, "colours.heading",
-                            "is " + std::to_string(heading) + ", the same palette entry as colours." +
-                                name + ", which the page draws " +
-                                (name.starts_with("mark") ? "the blinking box round a row in"
-                                                          : "its ground in") +
-                                ": the headings would be lost in it; give them a colour of their own");
+                add_warning(
+                    own, "colours.heading",
+                    core::tr("check.same_palette_entry_colours_which",
+                             {std::to_string(heading), name,
+                              (name.starts_with("mark") ? core::tr("check.blinking_box_round_row")
+                                                        : core::tr("check.ground"))}));
         // The table is one table for every kind of item, and a side of it may hold what the rules'
-        // two tables would together (the parts' places and the goods'): with fewer places, a deal the
-        // session allows cannot be put on it.
+        // two tables would together (the parts' places and the goods'): with fewer places, a deal
+        // the session allows cannot be put on it.
         const int needed = component_places_ + resource_places_;
         for (const auto& [name, slots] : std::vector<std::pair<std::string, std::size_t>>{
                  {"page.offer", l.offer_slots.size()}, {"page.request", l.request_slots.size()}})
             if (static_cast<int>(slots) < needed)
                 add_warning(own, name,
-                            "has " + std::to_string(slots) +
-                                " places, and a page of one page has one table for every kind of "
-                                "item: the rules allow " + std::to_string(needed) +
-                                " on a side (component_places and resource_places of "
-                                "rules/numbers.json together), so a deal of that many cannot be "
-                                "put on it; give it " + std::to_string(needed) +
-                                " places or more (page.offer, page.request; \"table_tile\" draws "
-                                "the pictures smaller to fit them), or lower the rule numbers");
+                            core::tr("check.has_places_page_one_page",
+                                     {std::to_string(slots), std::to_string(needed)}));
         const auto fonts = content().fonts(l.label_font.name);
         if (!fonts || l.label_font.index < 0 ||
             static_cast<std::size_t>(l.label_font.index) >= fonts->size())
@@ -2975,15 +2783,13 @@ private:
             const auto words = games::screens::trade_heading_words(family);
             const int wide = render::raster::text_width(font, words);
             if (wide > room)
-                add_warning(own, "words of the family '" + family + "'",
-                            "the heading '" + words + "' is " + std::to_string(wide) +
-                                " units wide, and a row of a list leaves " +
-                                std::to_string(std::max(room, 0)) +
-                                (l.one_page->centred ? " (the row's width)"
-                                                     : " (from page.left_rows and list_text)") +
-                                " for it: it runs past the row by " + std::to_string(wide - room) +
-                                " units; give the family a shorter name in rules/items.json or "
-                                "make the rows wider");
+                add_warning(
+                    own, core::tr("check.words_family", {family}),
+                    core::tr("check.heading_units_wide_row_list",
+                             {words, std::to_string(wide), std::to_string(std::max(room, 0)),
+                              (l.one_page->centred ? core::tr("check.rows_width")
+                                                   : core::tr("check.from_page_left_rows_list")),
+                              std::to_string(wide - room)}));
         }
     }
 
@@ -3007,14 +2813,14 @@ private:
         };
         static const std::vector<screen_files> screens{
             {"talk", "talk", true, {"layouts/talk.json", "fonts/talk.json"}},
-            {"trade", "trading page", true, {"layouts/trade.json"}},
+            {"trade", core::tr("check.trading_page"), true, {"layouts/trade.json"}},
             {"ending",
              "ending",
              false,
              {"layouts/ending.json", "scenes/2d/ending.json", "pictures/ending.png"}},
-            {"engine_room", "engine room", false, {"layouts/engine_room.json"}},
+            {"engine_room", core::tr("check.engine_room"), false, {"layouts/engine_room.json"}},
             {"cockpit", "cockpit", false, {"layouts/cockpit.json"}},
-            {"system_view", "system view", false, {"layouts/system_view.json"}},
+            {"system_view", core::tr("check.system_view"), false, {"layouts/system_view.json"}},
         };
         const auto& listed = manifest_->subsystems;
         for (const auto& screen : screens) {
@@ -3036,10 +2842,10 @@ private:
             if (file.empty())
                 file = "game.toml";
             add(file, "screen '" + std::string(screen.name) + "'",
-                "the game will have no " + std::string(screen.words) + ": " + lacks +
-                    "; give or fix what is missing, or " +
-                    (listed ? "leave '" + owner + "' out of 'subsystems'"
-                            : "give 'subsystems' and leave '" + owner + "' out of it"));
+                core::tr("check.game_will_have_no_give",
+                         {std::string(screen.words), lacks,
+                          (listed ? core::tr("check.leave_out_subsystems", {owner})
+                                  : core::tr("check.give_subsystems_leave_out", {owner}))}));
         }
     }
 
@@ -3071,15 +2877,10 @@ private:
                 // (A speed unit is an eighth of a unit of distance a frame.)
                 const int pushed = port.release_speed * port.release_frames / 8;
                 if (port.clamp && pushed > port.approach)
-                    add_warning(
-                        std::string(games::supply::ports_path),
-                        "'ports' '" + system + "." + port.id + "'",
-                        "The push away from this clamp goes " + std::to_string(pushed) +
-                            " units, and the hull is solid again " + std::to_string(port.approach) +
-                            " units from the mark, so a released ship may be thrown aside. Give an "
-                            "'approach' of at least " +
-                            std::to_string(pushed) +
-                            ", or a smaller 'release_speed' or 'release_frames'.");
+                    add_warning(std::string(games::supply::ports_path),
+                                "'ports' '" + system + "." + port.id + "'",
+                                core::tr("check.push_away_from_clamp_goes",
+                                         {std::to_string(pushed), std::to_string(port.approach)}));
             }
         }
     }
@@ -3096,14 +2897,12 @@ private:
             for (const auto& record : second.ports) {
                 const auto port = games::supply::joined_port(record, system, rules);
                 if (port.speed >= rules->bump_speed)
-                    add_warning(std::string(games::supply::ports_path),
-                                "'ports' '" + system + "." + port.id + "'",
-                                "The ship may dock here at a speed of " +
-                                    std::to_string(port.speed) + ", and the hull strikes it from " +
-                                    std::to_string(rules->bump_speed) +
-                                    ", so a good docking can do damage. Give a 'speed' under "
-                                    "'bump_speed', for example " +
-                                    std::to_string(rules->bump_speed / 2) + ".");
+                    add_warning(
+                        std::string(games::supply::ports_path),
+                        "'ports' '" + system + "." + port.id + "'",
+                        core::tr("check.ship_may_dock_here_speed",
+                                 {std::to_string(port.speed), std::to_string(rules->bump_speed),
+                                  std::to_string(rules->bump_speed / 2)}));
             }
         }
     }
@@ -3119,9 +2918,7 @@ private:
         const auto* const game = loaded_game();
         if (game && game->actions()->defaults().codes("flight.undock").empty())
             add_warning(std::string(games::supply::ports_path), "'ports'",
-                        "A port holds the ship, and the action 'flight.undock' has no key, so a "
-                        "docked ship cannot leave. Give the action a key, for example 'key:u', "
-                        "or give the port \"capture\": \"none\".");
+                        core::tr("check.port_holds_ship_action_flight"));
     }
 
     /// A game that shows the docking readout and gives it no words shows it in English.
@@ -3131,9 +2928,7 @@ private:
         const bool shown = (layout && layout->dock_readout) || (views && views->port_readout);
         if (shown && whole_->fight().port_readout == games::supply::port_readout_words{})
             add_warning("content/fight_words.json", "'port_readout'",
-                        "The game shows the docking readout and gives it no words, so it is in "
-                        "English. Give 'port_readout', for example {\"distance\": \"DIST\", "
-                        "\"position_lamp\": \"POS\"}.");
+                        core::tr("check.game_shows_docking_readout_gives"));
     }
 
     /// The docking ports: the file `rules/ports.json` is for a game in the wide world (what else
@@ -3145,9 +2940,7 @@ private:
         const std::string path(games::supply::ports_path);
         if (!cinematic_game_->wide_world) {
             if (whole_->ports())
-                add(path, "(file)",
-                    "Docking ports work only where the fights are flown in the wide world. Give "
-                    "rules/fight_world.json \"world\": \"wide\", or remove this file.");
+                add(path, "(file)", core::tr("check.docking_ports_work_only_where"));
             return;
         }
         check_port_clamps();
@@ -3169,20 +2962,16 @@ private:
             const int skied = (sky_world ? world : 0) + (sky_sun ? 1 : 0);
             std::string why;
             if (!scenery.bodies.present)
-                why = "'scenery' of content/cockpit.json has no 'bodies'.";
+                why = core::tr("check.scenery_content_cockpit_json_has");
             else if (solid > scenery_allowed_)
-                why = "the system has " + std::to_string(solid) +
-                      " bodies of scenery, and 'scenery_bodies' of rules/fight_world.json allows " +
-                      std::to_string(scenery_allowed_) + ".";
+                why = core::tr("check.system_has_bodies_scenery_scenery",
+                               {std::to_string(solid), std::to_string(scenery_allowed_)});
             else if (skied > sky_allowed_)
-                why = "the system has " + std::to_string(skied) +
-                      " bodies of the sky, and 'sky_bodies' of rules/fight_world.json allows " +
-                      std::to_string(sky_allowed_) + ".";
+                why = core::tr("check.system_has_bodies_sky_sky",
+                               {std::to_string(skied), std::to_string(sky_allowed_)});
             if (!why.empty())
                 add_warning("content/cockpit.json", "scenery.second.places." + system,
-                            "This body has a docking port but is never placed, so no ship can "
-                            "dock at it, because " +
-                                why);
+                            core::tr("check.body_has_docking_port_but", {why}));
         }
     }
 
@@ -3241,10 +3030,9 @@ private:
                 if (const std::string& reads = found ? *found : wanted; found || readable) {
                     if (const auto [at, first] = read_by.emplace(reads, i); !first)
                         add_warning(file, place,
-                                    "its page shows the same picture, " + reads + ", as system " +
-                                        std::to_string(at->second) + " ('" +
-                                        (*cluster)->systems[at->second].name +
-                                        "'): the two names come to one file name");
+                                    core::tr("check.page_shows_same_picture_system",
+                                             {reads, std::to_string(at->second),
+                                              (*cluster)->systems[at->second].name}));
                 }
                 if (found) {
                     // (The page draws only an 8-bit picture: any other it leaves out, with no
@@ -3253,35 +3041,21 @@ private:
                         !lfs_.contains(vfs::normalise_path(*found)) && f && !is_8_bit(f->kind) &&
                         told_.insert(*found).second)
                         add(*found, "(file)",
-                            "is " + kind_words(f->kind) +
-                                "; the system page draws only palette "
-                                "pictures, so the page of " +
-                                system_name +
-                                " would show none. Make it an 8-bit palette PNG on the game's "
-                                "palette: " +
-                                convert_words(*found));
+                            core::tr("check.system_page_draws_only_palette",
+                                     {kind_words(f->kind), system_name, convert_words(*found)}));
                     continue;
                 }
                 if (!readable) {
                     // (No file is read for it: its name has no letter or digit of ASCII, or its
                     // file name would be longer than a pack's paths may be.)
-                    add(file, place,
-                        "the system page can show no picture for it: its name has no file name "
-                        "the game can read (a plain file name is made of its letters and digits "
-                        "of ASCII, '.', '-' and '_', at most 64 of them; see "
-                        "layouts-system_view.md); give the system a name with some, or leave "
-                        "'picture' out of the layout");
+                    add(file, place, core::tr("check.system_page_can_show_no"));
                     continue;
                 }
                 add(file, place,
-                    "the system page looks for the picture " + wanted +
-                        " (the 'picture' of layouts/system_view.json) and the pack has none" +
-                        (not_plain ? "; " + *not_plain +
-                                         " is not read, its name not being a plain file name "
-                                         "(letters, digits, '.', '-' and '_'): rename it " +
-                                         wanted
-                                   : std::string()) +
-                        ": add that picture, or leave 'picture' out of the layout");
+                    core::tr("check.system_page_looks_picture_picture",
+                             {wanted, (not_plain ? core::tr("check.not_read_name_not_being",
+                                                            {*not_plain, wanted})
+                                                 : std::string())}));
             }
         }
     }
@@ -3303,14 +3077,9 @@ private:
                 continue;
             const auto runs = differing_entries(*f->pal, ref->second);
             if (!runs.empty())
-                add_warning(
-                    path, "(file)",
-                    "its palette differs from the pack's (that of " + ref->first +
-                        ", behind the menus) in entries " + runs_text(runs) +
-                        "; layouts and menus.json name colours by entry number, so what they "
-                        "draw in those entries on the screen that shows this picture changes "
-                        "colour. Bring it onto the pack's palette: " +
-                        convert_words(path));
+                add_warning(path, "(file)",
+                            core::tr("check.palette_differs_from_packs_behind",
+                                     {ref->first, runs_text(runs), convert_words(path)}));
         }
     }
 
@@ -3322,12 +3091,12 @@ private:
             return;
         if (const auto& room = content().engine_room();
             room && !room->layout.pictures.backdrop.empty())
-            check_picture_size("layouts/engine_room.json", "pictures backdrop",
+            check_picture_size("layouts/engine_room.json", core::tr("check.pictures_backdrop"),
                                "pictures/" + room->layout.pictures.backdrop + ".png",
                                room->layout.space.width, room->layout.space.height);
         if (const auto& trade = content().trading().page;
             trade && !trade->page.layout.backdrop.empty())
-            check_picture_size("layouts/trade.json", "pictures backdrop",
+            check_picture_size("layouts/trade.json", core::tr("check.pictures_backdrop"),
                                "pictures/" + trade->page.layout.backdrop + ".png",
                                trade->page.layout.space.width, trade->page.layout.space.height);
         if (const auto& talk = content().translator().layout) {
@@ -3340,15 +3109,11 @@ private:
                 {"button_lit", talk->button_lit_cut}};
             const auto big = [&](const char* name, const render::rect& r) {
                 if (r.w > 2 * talk->space.width || r.h > 2 * talk->space.height)
-                    add_warning(
-                        "layouts/talk.json", std::string("sprites '") + name + "'",
-                        "is cut " + std::to_string(r.w) + " by " + std::to_string(r.h) +
-                            " from the buttons' picture, more than twice the page's space (" +
-                            std::to_string(talk->space.width) + " by " +
-                            std::to_string(talk->space.height) +
-                            "): the game draws a cut at its own size in the layout's units. "
-                            "Make the buttons' picture at the size the page draws it, and "
-                            "cut it there");
+                    add_warning("layouts/talk.json", std::string("sprites '") + name + "'",
+                                core::tr("check.cut_from_buttons_picture_more",
+                                         {std::to_string(r.w), std::to_string(r.h),
+                                          std::to_string(talk->space.width),
+                                          std::to_string(talk->space.height)}));
             };
             for (const auto& [name, r] : cuts)
                 big(name, r);
@@ -3387,8 +3152,8 @@ private:
     /// The share of a picture of `w` by `h` that `x` by `y` of it is, in whole percent (at least
     /// 1).
     static std::string percent_of(int x, int y, int w, int h) {
-        return std::to_string(std::max<long long>(
-            1, static_cast<long long>(x) * y * 100 / (static_cast<long long>(w) * h)));
+        return std::to_string(std::max<long long>(1, static_cast<long long>(x) * y * 100 /
+                                                         (static_cast<long long>(w) * h)));
     }
 
     /// `name[i, j, k]` for the numbers in `at`.
@@ -3419,9 +3184,9 @@ private:
     /// picture, else in words (the command writes a palette picture).
     std::string scale_words(const std::string& path, picture_kind kind, int w, int h) {
         if (kind == picture_kind::palette)
-            return convert_words(path, w, h) + " (and --fit stretch when its proportions are not " +
-                   std::to_string(w) + " to " + std::to_string(h) + ")";
-        return "scale it to " + by(w, h) + " in a picture editor";
+            return core::tr("check.fit_stretch_when_proportions_not",
+                            {convert_words(path, w, h), std::to_string(w), std::to_string(h)});
+        return core::tr("check.scale_picture_editor", {by(w, h)});
     }
 
     /// What to do when cuts reach past a picture of `sw` by `sh` (they reach `rx` by `ry`).
@@ -3434,17 +3199,14 @@ private:
                         down = static_cast<long long>(sh) * rx;
         const bool alike = rx > 0 && ry > 0 && (sw < rx) == (sh < ry) && sw != rx && sh != ry &&
                            std::abs(across - down) * 100 <= 3 * down;
-        const std::string sizes =
-            "the picture is " + by(sw, sh) + " and the cuts reach " + by(rx, ry);
+        const std::string sizes = core::tr("check.picture_cuts_reach", {by(sw, sh), by(rx, ry)});
         if (alike)
-            return sizes +
-                   ", the same proportions, so it may be the cuts' canvas at another scale: " +
-                   (kind == picture_kind::palette
-                        ? convert_words(path, rx, ry) + " --fit stretch"
-                        : "scale it to " + by(rx, ry) + " in a picture editor");
-        return sizes +
-               ": change the layout's cuts to the picture's own size, or redraw the sheet to the "
-               "layout's grid (scaling it would move the cuts that lie inside it)";
+            return core::tr(
+                "check.same_proportions_may_cuts_canvas",
+                {sizes, (kind == picture_kind::palette
+                             ? core::tr("check.fit_stretch", {convert_words(path, rx, ry)})
+                             : core::tr("check.scale_picture_editor", {by(rx, ry)}))});
+        return core::tr("check.change_layouts_cuts_pictures_own", {sizes});
     }
 
     /// The trading page's sheet and what is cut from it: every piece and item picture should lie
@@ -3480,36 +3242,33 @@ private:
                 unseen += nothing ? 1 : 0;
                 continue;
             }
-            const std::string what =
-                "the cut " + rectangle(r) +
-                (nothing ? " is wholly outside" : " reaches past the edge of") + " the sheet " +
-                path + " (" + by(f->width, f->height) + "): " +
-                (nothing ? "nothing of it is drawn"
-                         : "the game draws what lies outside as clear, so the piece is cut short") +
-                ". " + outside_fix(path, f->kind, f->width, f->height, reach_x, reach_y);
+            const std::string what = core::tr(
+                "check.cut_sheet",
+                {rectangle(r),
+                 (nothing ? core::tr("check.wholly_outside") : core::tr("check.reaches_past_edge")),
+                 path, by(f->width, f->height),
+                 (nothing ? core::tr("check.nothing_drawn")
+                          : core::tr("check.game_draws_what_lies_outside")),
+                 outside_fix(path, f->kind, f->width, f->height, reach_x, reach_y)});
             if (nothing)
                 add(file, name, what);
             else
                 add_warning(file, name, what);
         }
         if (outside > told) {
-            const auto what =
-                std::to_string(outside - told) + " more cuts reach past the sheet " + path;
+            const auto what = core::tr("check.more_cuts_reach_past_sheet",
+                                       {std::to_string(outside - told), path});
             if (unseen > 0)
                 add(file, "(cuts)", what);
             else
                 add_warning(file, "(cuts)", what);
         }
         if (outside == 0 && (f->width > 2 * reach_x || f->height > 2 * reach_y))
-            add_warning(
-                file, "pictures.sheet",
-                "the cuts reach only " + by(reach_x, reach_y) + " of the sheet " + path + " (" +
-                    by(f->width, f->height) + ", " +
-                    percent_of(reach_x, reach_y, f->width, f->height) +
-                    "% of it): the game cuts at the sheet's own size, so a sheet made at another "
-                    "scale shows other art than the cuts mean. Scale the sheet to " +
-                    by(reach_x, reach_y) + ": " + scale_words(path, f->kind, reach_x, reach_y) +
-                    ", or change the cuts");
+            add_warning(file, "pictures.sheet",
+                        core::tr("check.cuts_reach_only_sheet_game",
+                                 {by(reach_x, reach_y), path, by(f->width, f->height),
+                                  percent_of(reach_x, reach_y, f->width, f->height),
+                                  scale_words(path, f->kind, reach_x, reach_y)}));
     }
 
     /// The words on the trading page's buttons, and the width of the button each is drawn on.
@@ -3556,24 +3315,16 @@ private:
                 unlike += (unlike.empty() ? "" : "; ") + more;
             if (!unlike.empty())
                 add_warning(file, name,
-                            "is " + by(r.w, r.h) +
-                                ", and the game draws it on each button at its own size from the "
-                                "button's corner, but the click areas are not that size (" +
-                                unlike +
-                                "; an area is x1 - x0 by y1 - y0): the picture does not fill its "
-                                "button or runs past it, and a label wider than the picture runs "
-                                "outside it. Cut the piece to the size of the areas, or give the "
-                                "areas the piece's size");
+                            core::tr("check.game_draws_on_each_button", {by(r.w, r.h), unlike}));
         }
         // (The blink area is used only where the marked button's other colour is made from it.)
         if (const auto& blink = l.pieces.blink_area;
             !l.pieces.blinked_button && blink.w > 0 && blink.h > 0 &&
             !inside_picture(blink, l.pieces.marked_button.w, l.pieces.marked_button.h))
             add_warning(file, "pieces.blink_area",
-                        "the area " + rectangle(blink) + " is not inside the marked button (" +
-                            by(l.pieces.marked_button.w, l.pieces.marked_button.h) +
-                            "), the piece it is measured in: the blink swaps the colours of what "
-                            "lies inside both only");
+                        core::tr("check.area_not_inside_marked_button",
+                                 {rectangle(blink),
+                                  by(l.pieces.marked_button.w, l.pieces.marked_button.h)}));
         // The words: each against the button it is drawn on.
         const auto fonts = content().fonts(l.button_font.name);
         if (!fonts || fonts->empty() || faces == 0)
@@ -3599,9 +3350,9 @@ private:
                              a.resource_labels[i], own[i].second[0]});
         // (The values view draws its words on the first three buttons, the fourth on the third.)
         for (std::size_t i = 0; l.values_view && i < a.value_labels.size(); ++i)
-            words.push_back({"words.value_buttons[" + std::to_string(i) + "]", a.value_labels[i],
-                             own[std::min<std::size_t>(i, std::min<std::size_t>(2, faces - 1))]
-                                 .second[0]});
+            words.push_back(
+                {"words.value_buttons[" + std::to_string(i) + "]", a.value_labels[i],
+                 own[std::min<std::size_t>(i, std::min<std::size_t>(2, faces - 1))].second[0]});
         for (std::size_t k = 0; k < l.extra_buttons.size(); ++k)
             words.push_back({"extra_buttons[" + std::to_string(k) + "].label",
                              l.extra_buttons[k].label, extra[k].second[0], true});
@@ -3614,10 +3365,9 @@ private:
             // (Centred, the words go across the picture; else from `words.x` in the button.)
             // (An extra button's corner is its picture's place less the face's offset, and its area
             // starts at the picture: so the words may reach the picture's offset past the area.)
-            const int room =
-                l.face.centre ? std::min(w.area_w, picture_w)
-                : w.extra     ? l.face.picture.x + std::min(w.area_w, picture_w)
-                              : std::min(w.area_w, l.face.picture.x + picture_w);
+            const int room = l.face.centre ? std::min(w.area_w, picture_w)
+                             : w.extra     ? l.face.picture.x + std::min(w.area_w, picture_w)
+                                           : std::min(w.area_w, l.face.picture.x + picture_w);
             const int used = l.face.centre ? wide : l.face.words.x + wide;
             if (used <= room)
                 continue;
@@ -3626,20 +3376,17 @@ private:
                 continue;
             }
             add_warning(file, w.where,
-                        "the label '" + w.text + "' is " + std::to_string(wide) +
-                            " units wide in the buttons' font ('" + l.button_font.name + "', " +
-                            std::to_string(l.button_font.index) + ")" +
-                            (l.face.centre ? ", centred on the picture"
-                                           : ", set " + std::to_string(l.face.words.x) +
-                                                 " units in from the corner") +
-                            ", but its button is " + std::to_string(w.area_w) +
-                            " wide (the click area) and its picture " + std::to_string(picture_w) +
-                            " wide: the label runs outside the button. Shorten the label, or make "
-                            "the button wider");
+                        core::tr("check.label_units_wide_buttons_font",
+                                 {w.text, std::to_string(wide), l.button_font.name,
+                                  std::to_string(l.button_font.index),
+                                  (l.face.centre ? core::tr("check.centred_on_picture")
+                                                 : core::tr("check.set_units_from_corner",
+                                                            {std::to_string(l.face.words.x)})),
+                                  std::to_string(w.area_w), std::to_string(picture_w)}));
         }
         if (more > 0)
             add_warning(file, "(words)",
-                        std::to_string(more) + " more labels are wider than their buttons");
+                        core::tr("check.more_labels_wider_than_their", {std::to_string(more)}));
     }
 
     /// The trading page's words against the places they are drawn in: a row's count and price from
@@ -3654,8 +3401,8 @@ private:
         const auto wide_of = [&](const std::string& text) {
             return render::raster::text_width(font, text);
         };
-        const std::string font_words = "in the labels' font ('" + l.label_font.name + "', " +
-                                       std::to_string(l.label_font.index) + ")";
+        const std::string font_words =
+            core::tr("check.labels_font", {l.label_font.name, std::to_string(l.label_font.index)});
         // A row's words (a format filled with the widest numbers a row holds), from the row's
         // corner: a count of up to two digits, and a price that is a signed byte.
         const auto row_words = [&](const std::string& where, const std::string& format, int a_n,
@@ -3665,13 +3412,10 @@ private:
             const std::string text = games::screens::fill_trade_format(format, a_n, b_n);
             const int wide = wide_of(text);
             if (wide > room)
-                add_warning(file, where,
-                            "a row's words ('" + text +
-                                "', with the widest numbers a row holds) are " +
-                                std::to_string(wide) + " units wide " + font_words +
-                                ", and the row has " + std::to_string(room) +
-                                " units from where they start to its far edge: the end is drawn "
-                                "out of the column. Shorten the format, or make the rows wider");
+                add_warning(
+                    file, where,
+                    core::tr("check.rows_words_widest_numbers_row",
+                             {text, std::to_string(wide), font_words, std::to_string(room)}));
         };
         constexpr int widest_count = 99, widest_price = -128;
         const auto room_of = [](const std::vector<games::screens::trade_page_cut>& rows, int dx) {
@@ -3691,9 +3435,9 @@ private:
         // its left list, to the edge of the list's cleared area; its right list holds the price.
         int resource_room = l.resources.left_slots.empty() ? 0 : 1 << 20;
         for (const auto& slot : l.resources.left_slots)
-            resource_room = std::min(resource_room,
-                                     l.resources.left_clear.x + l.resources.left_clear.w -
-                                         (slot.x + l.resources.text.x));
+            resource_room =
+                std::min(resource_room, l.resources.left_clear.x + l.resources.left_clear.w -
+                                            (slot.x + l.resources.text.x));
         row_words("words.resource_count", a.resource_count_format, widest_count, widest_price,
                   resource_room);
         if (l.unwanted)
@@ -3709,9 +3453,12 @@ private:
         if (a.refusals) {
             const auto& r = *a.refusals;
             const std::pair<const char*, const std::string*> said[] = {
-                {"nothing", &r.nothing},           {"nothing_asked", &r.nothing_asked},
-                {"nothing_offered", &r.nothing_offered}, {"not_enough", &r.not_enough},
-                {"too_much", &r.too_much},         {"no_use", &r.no_use}};
+                {"nothing", &r.nothing},
+                {"nothing_asked", &r.nothing_asked},
+                {"nothing_offered", &r.nothing_offered},
+                {"not_enough", &r.not_enough},
+                {"too_much", &r.too_much},
+                {"no_use", &r.no_use}};
             for (const auto& [name, text] : said)
                 caption.emplace_back(std::string("words.refusals.") + name, *text);
         }
@@ -3728,15 +3475,13 @@ private:
                 continue;
             }
             add_warning(file, where,
-                        "'" + text + "' is " + std::to_string(wide) + " units wide " + font_words +
-                            ", and the caption it is said in is " +
-                            std::to_string(l.caption.width) +
-                            " wide (page.caption.width): the page does not wrap or cut it, so it "
-                            "runs out of the caption. Shorten it, or widen the caption");
+                        core::tr("check.units_wide_caption_said_wide",
+                                 {text, std::to_string(wide), font_words,
+                                  std::to_string(l.caption.width)}));
         }
         if (more > 0)
             add_warning(file, "(words)",
-                        std::to_string(more) + " more words are wider than the caption");
+                        core::tr("check.more_words_wider_than_caption", {std::to_string(more)}));
     }
 
     /// What the trading page's layout cuts and draws, against the sheet it cuts from, the buttons
@@ -3774,15 +3519,15 @@ private:
         struct sprite {
             std::string name;
             render::rect cut;
-            int first, count; ///< the places it is drawn in (numbered from 1)
+            int first, count;  ///< the places it is drawn in (numbered from 1)
             std::string drawn; ///< where it is drawn, as the game draws it
         };
-        const std::string up = "at scroll_up_at (the scroll-up place is what it should fill)";
-        const std::string down = "at scroll_down_at (the scroll-down place is what it should fill)";
-        const std::string up_lit = "from the corner of the scroll-up place";
-        const std::string down_lit = "from the corner of the scroll-down place";
-        const std::string choices = "from the corner of each of the choices' places";
-        const std::string buttons = "from the corner of each of the buttons' places";
+        const std::string up = core::tr("check.scroll_up_scroll_up_place");
+        const std::string down = core::tr("check.scroll_down_scroll_down_place");
+        const std::string up_lit = core::tr("check.from_corner_scroll_up_place");
+        const std::string down_lit = core::tr("check.from_corner_scroll_down_place");
+        const std::string choices = core::tr("check.from_corner_each_choices_places");
+        const std::string buttons = core::tr("check.from_corner_each_buttons_places");
         const int at_choice = t.first_choice(), at_button = t.first_button();
         const std::vector<sprite> sprites{
             {"scroll_up", t.scroll_up_cut, 1, 1, up},
@@ -3807,15 +3552,15 @@ private:
                 told_.insert(file + "|outside|" + s.name).second) {
                 const bool nothing = misses_picture(s.cut, sheet->width, sheet->height);
                 const std::string what =
-                    "the cut " + rectangle(s.cut) +
-                    (nothing ? " is wholly outside" : " reaches past the edge of") +
-                    " the buttons' picture " + path + " (" + by(sheet->width, sheet->height) +
-                    "): " +
-                    (nothing ? "nothing of it is drawn"
-                             : "the game draws what lies outside as clear, so the button is cut "
-                               "short") +
-                    ". " + outside_fix(path, sheet->kind, sheet->width, sheet->height, reach_x,
-                                       reach_y);
+                    core::tr("check.cut_buttons_picture",
+                             {rectangle(s.cut),
+                              (nothing ? core::tr("check.wholly_outside")
+                                       : core::tr("check.reaches_past_edge")),
+                              path, by(sheet->width, sheet->height),
+                              (nothing ? core::tr("check.nothing_drawn")
+                                       : core::tr("check.game_draws_what_lies_outside_clear")),
+                              outside_fix(path, sheet->kind, sheet->width, sheet->height, reach_x,
+                                          reach_y)});
                 if (nothing)
                     add(file, place, what);
                 else
@@ -3829,12 +3574,8 @@ private:
             if (!unlike.empty() &&
                 told_.insert(file + "|size|" + s.name + "|" + std::to_string(s.first)).second)
                 add_warning(file, place,
-                            "is cut " + by(s.cut.w, s.cut.h) +
-                                " from the buttons' picture and drawn at its own size " + s.drawn +
-                                ", but " + unlike +
-                                " (right - left by bottom - top): the picture does not fill its "
-                                "place, or runs past it. Cut it the size of the places, or change "
-                                "the places");
+                            core::tr("check.cut_from_buttons_picture_drawn",
+                                     {by(s.cut.w, s.cut.h), s.drawn, unlike}));
         }
     }
 
@@ -3864,10 +3605,10 @@ private:
             const auto in = json::parse(*text, nullptr, false);
             if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
                 continue; // (not a scene, or the reader tells of it)
-            // (A picture is a plain file name of the scenes' folder; the reader tells of any other.)
+            // (A picture is a plain file name of the scenes' folder; the reader tells of any
+            // other.)
             const auto name = in.at("picture").get<std::string>();
-            if (name.empty() || name.front() == '.' ||
-                !std::ranges::all_of(name, [](char c) {
+            if (name.empty() || name.front() == '.' || !std::ranges::all_of(name, [](char c) {
                     return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
                            c == '_';
                 }))
@@ -3886,7 +3627,7 @@ private:
         const std::string path = std::string(games::supply::sprites_folder) + name + ".ase";
         const auto bytes = files_.read(path);
         if (!bytes)
-            return core::fail(core::errc::invalid, path + ": cannot be read");
+            return core::fail(core::errc::invalid, core::tr("check.cannot_read_3", {path}));
         auto sprite = games::supply::read_aseprite_sprite(
             *bytes, path, sprite_palette_ ? &*sprite_palette_ : nullptr);
         if (!sprite)
@@ -3904,7 +3645,7 @@ private:
             if (has(std::string(games::supply::sprites_folder) + name + ".ase"))
                 return read_drawn_sprite(name);
             return core::fail(core::errc::invalid,
-                              path + ": there is no such file (nor sprites/" + name + ".ase)");
+                              core::tr("check.there_no_such_file_nor", {path, name}));
         }
         auto sprite = games::supply::read_sprite(
             *text, path,
@@ -3912,7 +3653,7 @@ private:
                 if (auto image = decode_picture(std::string(games::supply::sprites_folder) + file))
                     return std::move(*image);
                 return core::fail(core::errc::invalid,
-                                  "sprites/" + file + " is not there or is not a picture");
+                                  core::tr("check.sprites_not_there_not_picture", {file}));
             },
             layers ? games::supply::sprite_loader([this](const std::string& layer) {
                 return read_sprite_file(layer, false);
@@ -4022,10 +3763,7 @@ private:
                 if (const auto differs = games::supply::sprite_difference(**sprite, **ase);
                     !differs.empty())
                     add_warning(path, "(file)",
-                                "is not what " + drawn + " imports to (" + differs +
-                                    "), and the game reads this file, not the .ase: import it "
-                                    "again (starspeed-pack sprite import " +
-                                    drawn + "), or take one of the two away");
+                                core::tr("check.not_what_imports_game_reads", {drawn, differs}));
             }
         }
         for (const auto& path : in_folder("sprites", ".ase")) {
@@ -4046,8 +3784,7 @@ private:
                     if (what.starts_with(prefix))
                         what = what.substr(prefix.size());
                     add_warning(path, "(file)",
-                                "cannot be imported again (" + what + "); the game reads sprites/" +
-                                    name + ".json, not this file");
+                                core::tr("check.cannot_imported_again_game_reads", {what, name}));
                 } else {
                     add_error(path, sprite.error());
                 }
@@ -4061,28 +3798,18 @@ private:
         }
         for (const auto& path : read)
             if (!named.contains(stem_of(path)))
-                add_warning(path, "(file)",
-                            "no speaker (a scene of scenes/2d/ of kind \"sprite\"), no sprite's "
-                            "layer, no room's set file and no suit of pilot.json names it: the "
-                            "game never shows it (a "
-                            "room's script may, with r.object)");
+                add_warning(path, "(file)", core::tr("check.no_speaker_scene_scenes_2d"));
         // (A starspeed from before sprites reads such a pack all the same, and shows its talks
         // without their speakers, saying nothing: the format makes it refuse the pack, saying a
         // newer starspeed is needed.)
         if (manifest_ && !first_sprite.empty() && manifest_->format < gp::sprites_format)
             add(std::string(gp::manifest_file), "format",
-                "the game has sprites (" + first_sprite + "), which pack format " +
-                    std::to_string(gp::sprites_format) +
-                    " brought: say format = " + std::to_string(gp::sprites_format) +
-                    " (a starspeed from before sprites shows the game without them, and says "
-                    "nothing)");
+                core::tr("check.game_has_sprites_which_pack",
+                         {first_sprite, std::to_string(gp::sprites_format)}));
         if (manifest_ && !first_full.empty() && manifest_->format < gp::full_colour_sprites_format)
             add(std::string(gp::manifest_file), "format",
-                "The sprite " + first_full + " is in full colour, which pack format " +
-                    std::to_string(gp::full_colour_sprites_format) +
-                    " brought. Say format = " + std::to_string(gp::full_colour_sprites_format) +
-                    ", so that a starspeed from before says it is too old for the game; without "
-                    "it, that starspeed fails as the sprite is to be shown.");
+                core::tr("check.sprite_full_colour_which_pack",
+                         {first_full, std::to_string(gp::full_colour_sprites_format)}));
     }
 
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the
@@ -4110,11 +3837,10 @@ private:
                 // when a conversation names the scene; the reader's other faults are still told.)
                 frames_told_.insert(file);
                 add(file, "frames[" + std::to_string(i) + "]",
-                    "the frame " + rectangle(f) + " is not inside the picture " + picture + " (" +
-                        by(image->width, image->height) +
-                        "): the scene cannot be made and the game stops. " +
-                        outside_fix(picture, kind_of(*image), image->width, image->height, frames_x,
-                                    frames_y));
+                    core::tr("check.frame_not_inside_picture_scene",
+                             {rectangle(f), picture, by(image->width, image->height),
+                              outside_fix(picture, kind_of(*image), image->width, image->height,
+                                          frames_x, frames_y)}));
                 continue;
             }
             reach_x = std::max(reach_x, f[0] + f[2]);
@@ -4122,9 +3848,9 @@ private:
             if (image->format != content::pixel_format::indexed8)
                 continue;
             const auto at = [&](int x, int y) {
-                return image->pixels[static_cast<std::size_t>(y) *
-                                         static_cast<std::size_t>(image->width) +
-                                     static_cast<std::size_t>(x)];
+                return image
+                    ->pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(image->width) +
+                             static_cast<std::size_t>(x)];
             };
             const auto first = at(f[0], f[1]);
             bool same = true;
@@ -4140,15 +3866,10 @@ private:
         }
         if (reach_x > 0 && (image->width > 2 * reach_x || image->height > 2 * reach_y))
             add_warning(file, "frames",
-                        "the frames cover only " +
-                            percent_of(reach_x, reach_y, image->width, image->height) +
-                            "% of the picture " + picture + " (they reach " +
-                            by(reach_x, reach_y) + " of its " + by(image->width, image->height) +
-                            "): the game cuts the frames from the picture's own pixels, so the "
-                            "rest of the sheet is never shown. Scale the sheet to " +
-                            by(reach_x, reach_y) + ": " +
-                            scale_words(picture, kind_of(*image), reach_x, reach_y) +
-                            ", or change the frames");
+                        core::tr("check.frames_cover_only_picture_they",
+                                 {percent_of(reach_x, reach_y, image->width, image->height),
+                                  picture, by(reach_x, reach_y), by(image->width, image->height),
+                                  scale_words(picture, kind_of(*image), reach_x, reach_y)}));
         const auto list = [](const std::vector<int>& at) {
             std::string out;
             for (std::size_t i = 0; i < at.size(); ++i)
@@ -4157,22 +3878,24 @@ private:
         };
         if (!clear.empty())
             add_warning(file, indexed("frames", clear),
-                        std::string(clear.size() > 1 ? "frames " : "frame ") + list(clear) +
-                            " of " + scene + (clear.size() > 1 ? " show nothing: they are" :
-                                                                 " shows nothing: it is") +
-                            " all clear (entry 0), so the sheet is blank there or the frame is "
-                            "cut from the wrong place (frames count from 0)");
+                        core::tr("check.all_clear_entry_0_sheet",
+                                 {std::string(clear.size() > 1 ? core::tr("check.frames")
+                                                               : core::tr("check.frame")),
+                                  list(clear), scene,
+                                  (clear.size() > 1 ? core::tr("check.show_nothing_they")
+                                                    : core::tr("check.shows_nothing"))}));
         if (!flat.empty()) {
             std::string entries;
             for (const int e : flat_entries)
                 entries += (entries.empty() ? "" : ", ") + std::to_string(e);
-            add_warning(file, indexed("frames", flat),
-                        std::string(flat.size() > 1 ? "frames " : "frame ") + list(flat) + " of " +
-                            scene + (flat.size() > 1 ? " are" : " is") +
-                            " all one colour (entry " + entries +
-                            "): nothing is drawn in " + (flat.size() > 1 ? "them" : "it") +
-                            " but a flat patch, so the sheet is blank there or the frame is cut "
-                            "from the wrong place (frames count from 0)");
+            add_warning(
+                file, indexed("frames", flat),
+                core::tr("check.all_one_colour_entry_nothing",
+                         {std::string(flat.size() > 1 ? core::tr("check.frames")
+                                                      : core::tr("check.frame")),
+                          list(flat), scene,
+                          (flat.size() > 1 ? core::tr("check.are") : core::tr("check.is")), entries,
+                          (flat.size() > 1 ? core::tr("check.them") : core::tr("check.it"))}));
         }
     }
 
@@ -4188,7 +3911,7 @@ private:
         std::string says;
         int want_w = 0, want_h = 0;
         if (note && ((*note)[0] != f->width || (*note)[1] != f->height)) {
-            says = "the scene's 'size' note says " + by((*note)[0], (*note)[1]);
+            says = core::tr("check.scenes_size_note_says", {by((*note)[0], (*note)[1])});
             want_w = (*note)[0], want_h = (*note)[1];
         }
         const auto* const talk = whole_ && numbers_read_ && content().translator().layout
@@ -4198,12 +3921,11 @@ private:
             const int room_w = talk->space.width - talk->scene.x;
             const int room_h = talk->space.height - talk->scene.y;
             if (f->width > room_w || f->height > room_h) {
-                says += (says.empty() ? "" : ", and ") + std::string("the talk page's space is ") +
-                        by(talk->space.width, talk->space.height) + " and the scene starts at " +
-                        std::to_string(talk->scene.x) + "," + std::to_string(talk->scene.y) +
-                        " (layouts/talk.json), so only " +
-                        by(std::min(f->width, room_w), std::min(f->height, room_h)) +
-                        " of the picture is inside the page";
+                says += core::tr("check.talk_pages_space_scene_starts",
+                                 {(says.empty() ? "" : core::tr("check.and")),
+                                  by(talk->space.width, talk->space.height),
+                                  std::to_string(talk->scene.x), std::to_string(talk->scene.y),
+                                  by(std::min(f->width, room_w), std::min(f->height, room_h))});
                 if (want_w == 0)
                     want_w = room_w, want_h = room_h;
             }
@@ -4212,18 +3934,15 @@ private:
             return;
         const bool larger = f->width > want_w || f->height > want_h;
         const bool smaller = f->width < want_w || f->height < want_h;
-        add_warning(file, "picture",
-                    picture + " is " + by(f->width, f->height) + ", but " + says +
-                        ": the game draws a terrain at its own size from the scene's corner" +
-                        (larger ? ", cutting off what lies outside it, so only the top left of "
-                                  "the picture shows"
-                                : "") +
-                        (larger && smaller ? ", and " : "") +
-                        (smaller ? (larger ? "" : ", ") + std::string("leaving the rest of the "
-                                                                      "scene clear")
-                                 : "") +
-                        ". Make the picture the size it is drawn at: " +
-                        scale_words(picture, f->kind, want_w, want_h));
+        add_warning(
+            file, "picture",
+            core::tr("check.but_game_draws_terrain_own",
+                     {picture, by(f->width, f->height), says,
+                      (larger ? core::tr("check.cutting_off_what_lies_outside") : ""),
+                      (larger && smaller ? core::tr("check.and") : ""),
+                      (smaller ? core::tr("check.leaving_rest_scene_clear", {(larger ? "" : ", ")})
+                               : ""),
+                      scale_words(picture, f->kind, want_w, want_h)}));
     }
 
     /// The game as the launcher loads it: the pack's files with its bundled mods over them, its own
@@ -4304,12 +4023,12 @@ private:
         const int h = box.h ? *box.h : 0;
         if (!off(box.x, w, space.width) && !off(box.y, h, space.height))
             return {};
-        return "is laid out at " + std::to_string(box.x.value_or(0)) + "," +
-               std::to_string(box.y.value_or(0)) +
-               (w > 0 || h > 0 ? " and " + std::to_string(w) + " by " + std::to_string(h)
-                               : std::string()) +
-               ", off the scene's space of " + std::to_string(space.width) + " by " +
-               std::to_string(space.height);
+        return core::tr(
+            "check.laid_out_off_scenes_space",
+            {std::to_string(box.x.value_or(0)), std::to_string(box.y.value_or(0)),
+             (w > 0 || h > 0 ? core::tr("check.and_by", {std::to_string(w), std::to_string(h)})
+                             : std::string()),
+             std::to_string(space.width), std::to_string(space.height)});
     }
 
     /// The game's files as the launcher mounts them (the pack's with its bundled mods over them)
@@ -4341,29 +4060,24 @@ private:
             const auto& b = set.bodies[i];
             const std::string at = "bodies[" + std::to_string(i) + "] ('" + b.id + "')";
             if (!c.has_models(b.set))
-                add(file, at,
-                    "'model' names the set '" + b.set + "', which the game has not (models/" +
-                        b.set + ".json, or a fleet of its species)");
+                add(file, at, core::tr("check.model_names_set_which_game", {b.set}));
             else if (const auto found = models.find(b.set, b.entry); !found)
                 add(file, at, "'model': " + found.error().message);
             // (The game plays a body of any owner: one that is no species is of no one's side.)
             if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
-                add_warning(file, at,
-                            "'owner' is \"" + b.owner +
-                                "\", which is not \"player\", \"none\" or a species of the game: "
-                                "the body is no one's");
+                add_warning(file, at, core::tr("check.owner_which_not_player_none", {b.owner}));
         }
         if (!set.palette_species.empty() && !species_known(set.palette_species))
             add(file, "palette_species",
-                "names \"" + set.palette_species + "\", which is no species of the game");
+                core::tr("check.names_which_no_species_game", {set.palette_species}));
         const auto cinematic = c.cinematic_layout();
         for (const auto& camera : set.cameras)
             if (!camera.cinematic.empty() && (!cinematic || !cinematic->find(camera.cinematic)))
                 add(file, "cameras." + camera.id,
-                    "'cinematic' names the view '" + camera.cinematic + "', which " +
-                        (cinematic ? std::string("layouts/cinematic.json has not")
-                                   : std::string("the game has not: it has no "
-                                                 "layouts/cinematic.json")));
+                    core::tr("check.cinematic_names_view_which",
+                             {camera.cinematic,
+                              (cinematic ? core::tr("check.layouts_cinematic_json_has_not")
+                                         : core::tr("check.game_has_not_has_no"))}));
         using layout_kind = s3::cockpit_record::layout_kind;
         const auto layout = c.cockpit_layout();
         const std::size_t launch_kinds = data              ? data->fight_shape.launch_types.size()
@@ -4373,8 +4087,7 @@ private:
             const std::string at = "cockpits." + cockpit.id;
             if (cockpit.layout == layout_kind::ship) {
                 if (const auto lacks = gp::content_lacks(c, "cockpit"); !lacks.empty())
-                    add(file, at,
-                        "'layout' \"ship\" is the game's cockpit, and the game has none: " + lacks);
+                    add(file, at, core::tr("check.layout_ship_games_cockpit_game", {lacks}));
             } else if (cockpit.layout == layout_kind::craft) {
                 // (The craft's own panel of the cockpit layout, the size of its space, else the
                 // missile's: with neither, the game refuses the cockpit.)
@@ -4390,33 +4103,28 @@ private:
                 const bool own_panel = own && whole(own->panel);
                 if (layout && !own_panel && !whole(c.cockpit().bracket_picture))
                     add(file, at,
-                        "'layout' \"craft\" is a craft's panel, and the game has no missile's "
-                        "panel the size of its cockpit's space (content/cockpit.json "
-                        "'bracket_picture', " +
-                            std::to_string(layout->space.width) + " by " +
-                            std::to_string(layout->space.height) + ")" +
-                            (cockpit.craft >= 0 ? " nor a panel of its own for craft " +
-                                                      std::to_string(cockpit.craft) +
-                                                      " (the 'crafts' of layouts/cockpit.json)"
-                                                : std::string()));
+                        core::tr("check.layout_craft_crafts_panel_game",
+                                 {std::to_string(layout->space.width),
+                                  std::to_string(layout->space.height),
+                                  (cockpit.craft >= 0 ? core::tr("check.nor_panel_own_craft_crafts",
+                                                                 {std::to_string(cockpit.craft)})
+                                                      : std::string())}));
                 else if (cockpit.craft >= 0 &&
                          static_cast<std::size_t>(cockpit.craft) >= launch_kinds && !own_panel)
                     add_warning(file, at,
-                                "'craft' is " + std::to_string(cockpit.craft) +
-                                    (launch_kinds == 0
-                                         ? std::string(", and the game launches no craft")
-                                         : ", and the game's kinds of craft are numbered 0 to " +
-                                               std::to_string(launch_kinds - 1)) +
-                                    " (launch_types of rules/fight_shape.json): the missile's "
-                                    "panel is shown");
+                                core::tr("check.craft_launch_types_rules_fight",
+                                         {std::to_string(cockpit.craft),
+                                          (launch_kinds == 0
+                                               ? core::tr("check.game_launches_no_craft")
+                                               : core::tr("check.games_kinds_craft_numbered_0",
+                                                          {std::to_string(launch_kinds - 1)}))}));
             } else if (cockpit.layout == layout_kind::named) {
                 const std::string named = "layouts/cockpits/" + cockpit.layout_name + ".json";
                 if (!files.exists(named))
-                    add(file, at, "'layout' names " + named + ", which is not there");
+                    add(file, at, core::tr("check.layout_names_which_not_there", {named}));
                 if (!cockpit.picture.empty() && !c.picture(cockpit.picture))
                     add(file, at + " 'picture'",
-                        "there is no picture '" + cockpit.picture + "' (pictures/" +
-                            cockpit.picture + ".png)");
+                        core::tr("check.there_no_picture_pictures_png", {cockpit.picture}));
             }
         }
         if (set.system) {
@@ -4439,23 +4147,19 @@ private:
                         for (const auto& one : (*cluster)->systems)
                             found = found || lower(one.key()) == lower(sys.name);
                 if (!found)
-                    add(file, "system",
-                        "'at' names \"" + sys.name +
-                            "\", and no cluster of the game has a "
-                            "system called that");
+                    add(file, "system", core::tr("check.names_no_cluster_game_has", {sys.name}));
             } else if (sys.at == at_kind::place) {
                 const auto cluster = c.cluster(sys.cluster);
                 if (!cluster)
                     add(file, "system",
-                        "'at' names the cluster " + std::to_string(sys.cluster) +
-                            ", and there is no clusters/" + std::to_string(sys.cluster) + ".json");
+                        core::tr("check.names_cluster_there_no_clusters",
+                                 {std::to_string(sys.cluster)}));
                 else if (*cluster &&
                          static_cast<std::size_t>(sys.index) >= (*cluster)->systems.size())
                     add(file, "system",
-                        "'at' names the system at the place " + std::to_string(sys.index) +
-                            " (from 0) of the cluster " + std::to_string(sys.cluster) +
-                            ", which has " + std::to_string((*cluster)->systems.size()) +
-                            " systems");
+                        core::tr("check.names_system_place_from_0",
+                                 {std::to_string(sys.index), std::to_string(sys.cluster),
+                                  std::to_string((*cluster)->systems.size())}));
             }
         }
         // The boxes as the scene lays them: the pack's with the set's over them, in the scene's
@@ -4465,8 +4169,7 @@ private:
         // it. The game draws a box off the space cut at its edge: the pack's is a warning.
         for (const auto& [name, box] : set.boxes.boxes)
             if (!box.font.empty() && !files.exists("fonts/" + box.font + ".json"))
-                add(file, "boxes." + name,
-                    "there is no font '" + box.font + "' (fonts/" + box.font + ".json)");
+                add(file, "boxes." + name, core::tr("check.there_no_font_fonts_json", {box.font}));
         std::optional<core::layout_space> space = set.space;
         if (!space && layout)
             space = layout->space;
@@ -4480,10 +4183,10 @@ private:
             if (off.empty())
                 continue;
             if (set.boxes.find(name))
-                add(file, "boxes." + name, "the box, as it is laid over the pack's, " + off);
+                add(file, "boxes." + name, core::tr("check.box_laid_over_packs", {off}));
             else if (name == "words" || name == "answers" || name == "menu")
                 add_warning(std::string(games::supply::boxes_layout_path), "'" + name + "'",
-                            "the box " + off + " (" + file + "): the game draws it cut there");
+                            core::tr("check.box_game_draws_cut_there", {off, file}));
         }
     }
 
@@ -4571,7 +4274,7 @@ private:
             sets.emplace(stem_of(path), path);
             const auto text = read_text(dir_ / path);
             if (!text) {
-                add(path, "(file)", "cannot be read");
+                add(path, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
             auto set = s3::read_set(*text, path);
@@ -4585,17 +4288,12 @@ private:
                      : !cinematic_game_ || cinematic_game_->wide_world;
             if (!wide && !wide_told) {
                 wide_told = true;
-                add(path, "(file)",
-                    "3D scenes are played in the wide world, and the game's fights are not: give "
-                    "rules/fight_world.json \"world\": \"wide\" (a game without 'fights' may give "
-                    "it too)");
+                add(path, "(file)", core::tr("check.3d_scenes_played_wide_world"));
             }
             if (set->light && !files_.exists(games::supply::lighting_path))
                 add(path, "light",
-                    "the scene's strengths do nothing, because the pack does not ask for lighting: "
-                    "give it " +
-                        std::string(games::supply::lighting_path) +
-                        " ({} is the usual look), or take \"light\" out");
+                    core::tr("check.scenes_strengths_do_nothing_because",
+                             {std::string(games::supply::lighting_path)}));
             check_set3d(path, *set, data);
         }
         // (Without the game's scripts loaded, what they register is not known.)
@@ -4605,9 +4303,7 @@ private:
         if (!scripts) {
             if (game)
                 for (const auto& [file, place, name] : named)
-                    add(file, place,
-                        "names the 3D scene '" + name +
-                            "', and this program runs no scripts to register one");
+                    add(file, place, core::tr("check.names_3d_scene_program_runs", {name}));
             return;
         }
         check_scene3d_names(*scripts, sets, named);
@@ -4636,7 +4332,7 @@ private:
                 continue;
             const auto text = read_text(dir_ / path);
             if (!text) {
-                add(path, "(file)", "cannot be read");
+                add(path, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
             if (auto read = bm::parse_sequence(*text, stem_of(path)); !read)
@@ -4646,37 +4342,29 @@ private:
         if (manifest_ && !benchmark_sequences().empty() &&
             !(manifest_->display && manifest_->display->truecolour))
             add(std::string(gp::manifest_file), "display.truecolour",
-                "the benchmark sets the size of the picture, which only a truecolour pack lets it "
-                "do: its sequences (benchmarks/) cannot be measured");
+                core::tr("check.benchmark_sets_size_picture_which"));
         std::map<std::string, std::string> titles; // title -> the first file with it
         for (const auto& [path, s] : benchmark_sequences()) {
             const auto [first, fresh] = titles.emplace(s.title, path);
             if (!fresh)
-                add_warning(path, "title",
-                            "'" + s.title + "' is the title of " + first->second +
-                                " too: the summary shows both under it");
+                add_warning(
+                    path, "title",
+                    core::tr("check.title_too_summary_shows_both", {s.title, first->second}));
             if (s.draw && s.scored && s.frames < bm::fewest_scored_frames)
                 add_warning(path, "frames",
-                            "under " + std::to_string(bm::fewest_scored_frames) +
-                                " frames the sequence is measured but not scored (say \"scored\": "
-                                "false if that is meant)");
+                            core::tr("check.under_frames_sequence_measured_but",
+                                     {std::to_string(bm::fewest_scored_frames)}));
             if (s.expect.empty())
-                add_warning(path, "(file)",
-                            "has no 'expect', so a run cannot tell whether it showed what it was "
-                            "made to show");
+                add_warning(path, "(file)", core::tr("check.has_no_expect_run_cannot"));
             const std::uint64_t end =
                 s.skip_ticks + bm::measured_ticks(s.frames, bm::run_options{}.tick_rate);
             for (std::size_t i = 0; i < s.expect.size(); ++i)
                 if (s.expect[i].tick >= end)
                     add(path, "expect[" + std::to_string(i) + "].tick",
-                        "names tick " + std::to_string(s.expect[i].tick) +
-                            ", and the run ends before it (after tick " + std::to_string(end - 1) +
-                            ")");
+                        core::tr("check.names_tick_run_ends_before",
+                                 {std::to_string(s.expect[i].tick), std::to_string(end - 1)}));
             if (s.kind != bm::sequence_kind::replay && !s.answers && script_may_ask(s))
-                add_warning(path, "answers",
-                            "is not given, and the script of '" + s.scene +
-                                "' can ask the player (a choice, or a wait for a key): a run that "
-                                "comes to it fails");
+                add_warning(path, "answers", core::tr("check.not_given_script_can_ask", {s.scene}));
             if (s.kind == bm::sequence_kind::replay)
                 check_benchmark_replay(path, s);
         }
@@ -4707,16 +4395,17 @@ private:
             if (const auto* const game = loaded_game();
                 game && !game->data().traits(s.fight->species))
                 add(path, "fight.species",
-                    "species " + std::to_string(s.fight->species) + " is not one the game has");
+                    core::tr("check.species_not_one_game_has", {std::to_string(s.fight->species)})
+                        .c_str());
         }
         const std::string file = "recordings/" + s.recording;
         if (!has(file)) {
-            add(path, "recording", "names " + file + ", which the pack has not");
+            add(path, "recording", core::tr("check.names_which_pack_has_not", {file}).c_str());
             return;
         }
         const auto text = read_text(dir_ / file);
         if (!text) {
-            add(file, "(file)", "cannot be read");
+            add(file, "(file)", core::tr("check.cannot_read").c_str());
             return;
         }
         const auto read = input::parse_recording(*text, file);
@@ -4728,8 +4417,9 @@ private:
             s.skip_ticks + bm::measured_ticks(s.frames, bm::run_options{}.tick_rate);
         if (read->end < needed)
             add(path, "recording",
-                file + " ends at tick " + std::to_string(read->end) +
-                    ", before the measured part does (tick " + std::to_string(needed) + ")");
+                core::tr("check.ends_tick_before_measured_part",
+                         {file, std::to_string(read->end), std::to_string(needed)})
+                    .c_str());
     }
 
     /// The places rules/new_game.json starts a new game at, each with where in the file it is (none
@@ -4747,7 +4437,8 @@ private:
             }
         std::vector<std::pair<std::string, games::hooks::new_game_place>> out;
         for (std::size_t i = 0; i < start.places.size(); ++i)
-            out.emplace_back("starts, place " + std::to_string(i + 1), std::move(start.places[i]));
+            out.emplace_back(core::tr("check.starts_place", {std::to_string(i + 1)}).c_str(),
+                             std::move(start.places[i]));
         return out;
     }
 
@@ -4762,20 +4453,16 @@ private:
             game && game->data().saving.declared && game->data().saving.is_checkpoint("room");
         if (manifest_ && (given || room_kept) && manifest_->format < gp::new_game_format)
             add(std::string(gp::manifest_file), "format",
-                (given ? "The pack says where a new game starts (" + path + ")"
-                       : std::string("The game is saved in a room by itself (\"room\" in the "
-                                     "'checkpoints' of rules/saving.json)")) +
-                    ", which pack format " + std::to_string(gp::new_game_format) +
-                    " brought. Say format = " + std::to_string(gp::new_game_format) +
-                    ", so that a starspeed from before says it is too old for the game.");
+                core::tr("check.which_pack_format_brought_say",
+                         {(given ? core::tr("check.pack_says_where_new_game", {path}).c_str()
+                                 : core::tr("check.game_saved_room_itself_room").c_str()),
+                          std::to_string(gp::new_game_format)})
+                    .c_str());
         for (const auto& [place, start] : new_game_places())
             if (start.what == games::hooks::new_game_place::kind::screen && whole_ &&
                 !gp::content_makes(content(), start.name))
                 add(path, place,
-                    "A new game starts at the screen '" + start.name +
-                        "', and the pack has not the files that screen is made of. Give them, or "
-                        "start the game at another place, for example {\"screen\": \"chart\"} or "
-                        "{\"room\": \"quay\"}.");
+                    core::tr("check.new_game_starts_screen_pack", {start.name}).c_str());
         if (!game || game->data().new_game.system.empty())
             return;
         const auto wanted = games::trade::system_key(game->data().new_game.system);
@@ -4789,10 +4476,8 @@ private:
                         some = system.key();
                 }
         add(path, "system",
-            "The ship of a new game starts at the system '" + game->data().new_game.system +
-                "', and no cluster of the pack has a system of that name. Name one of its systems, "
-                "for example \"system\": \"" +
-                some + "\", or leave 'system' out for the first of the cluster.");
+            core::tr("check.ship_new_game_starts_system", {game->data().new_game.system, some})
+                .c_str());
     }
 
     /// The menu lines, sequence steps and conversations' actions that name a 3D scene: the file,
@@ -4808,8 +4493,9 @@ private:
                             if (page.choices[i].what ==
                                 games::sequence::menu_choice::action::scene3d)
                                 named.emplace_back(menus_path,
-                                                   "page '" + page_name + "', choice " +
-                                                       std::to_string(i + 1),
+                                                   core::tr("check.page_choice",
+                                                            {page_name, std::to_string(i + 1)})
+                                                       .c_str(),
                                                    page.choices[i].target);
         for (const auto& path : in_folder("sequences", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
@@ -4865,18 +4551,13 @@ private:
             const std::string path = s3::set_path(*options->set);
             if (!sets.contains(*options->set) && !has(path))
                 add(path, "(file)",
-                    "is not there, and the 3D scene '" + name + "' (registered by mod " +
-                        scripts.mod_of(name) +
-                        ") is played with it: give it, or register the scene with set = false "
-                        "(or the name of another set file)");
+                    core::tr("check.not_there_3d_scene_registered", {name, scripts.mod_of(name)})
+                        .c_str());
         }
         for (const auto& [name, path] : sets)
             if (!used.contains(name))
                 add_warning(path, "(file)",
-                            "no script registers a 3D scene played with this set file "
-                            "(starspeed.scene3d(\"" +
-                                name + "\", ...), or set = \"" + name +
-                                "\" in a scene's options): it is not played");
+                            core::tr("check.no_script_registers_3d_scene", {name}).c_str());
         std::string all;
         for (const auto& r : registered)
             all += (all.empty() ? "" : ", ") + r;
@@ -4885,22 +4566,21 @@ private:
                 continue;
             else if (file == games::common::new_game_file)
                 add(file, place,
-                    "A new game starts with the 3D scene '" + name +
-                        "', and no script of the game registers a scene of that name with "
-                        "starspeed.scene3d. " +
-                        (registered.empty()
-                             ? "The scripts register no 3D scene at all: register it, for example "
-                               "starspeed.scene3d(\"" +
-                                   name + "\", function(s, args) end)."
-                             : "The scenes registered are " + all +
-                                   ": name one of them, for example {\"scene3d\": \"" +
-                                   registered.front() + "\"}."));
+                    core::tr(
+                        "check.new_game_starts_3d_scene",
+                        {name, (registered.empty()
+                                    ? core::tr("check.scripts_register_no_3d_scene", {name}).c_str()
+                                    : core::tr("check.scenes_registered_name_one_them",
+                                               {all, registered.front()})
+                                          .c_str())})
+                        .c_str());
             else
                 add(file, place,
-                    "names the 3D scene '" + name +
-                        "', which no script of the game registers (starspeed.scene3d)" +
-                        (registered.empty() ? std::string()
-                                            : "; the scenes registered are: " + all));
+                    core::tr("check.names_3d_scene_which_no",
+                             {name, (registered.empty()
+                                         ? std::string()
+                                         : core::tr("check.scenes_registered", {all}).c_str())})
+                        .c_str());
     }
 
     /// The rooms: every set file of `rooms/` (the pack's and its bundled mods') read as the game
@@ -4918,17 +4598,14 @@ private:
         std::string again = "starspeed-pack room import " + path;
         if (std::error_code error; !fs::is_regular_file(dir_ / set_path, error)) {
             add_warning(path, "(file)",
-                        "is a Tiled map with no set file " + set_path +
-                            " beside it, and the game reads only set files: import it (" + again +
-                            "), or take it away");
+                        core::tr("check.tiled_map_no_set_file", {set_path, again}).c_str());
             return;
         }
         const auto map = read_text(dir_ / path);
         const auto set = read_text(dir_ / set_path);
         if (!map) {
             add_warning(path, "(file)",
-                        "cannot be read, so it cannot be imported again; the game reads " +
-                            set_path + ", not this file");
+                        core::tr("check.cannot_read_cannot_imported_again", {set_path}).c_str());
             return;
         }
         if (!set)
@@ -4974,9 +4651,9 @@ private:
             auto what = made.error().message;
             if (what.starts_with(path + ": "))
                 what = what.substr(path.size() + 2);
-            add_warning(path, "(file)",
-                        "cannot be imported again (" + what + "); the game reads " + set_path +
-                            ", not this file");
+            add_warning(
+                path, "(file)",
+                core::tr("check.cannot_imported_again_game_reads_not", {what, set_path}).c_str());
             return;
         }
         if (taken) {
@@ -4995,22 +4672,23 @@ private:
         if (!patch.empty() && patch[0].contains("path") && patch[0]["path"].is_string())
             where = patch[0]["path"].get<std::string>();
         add_warning(set_path, "(file)",
-                    "is not what " + path + " imports to (" +
-                        (where.empty() ? std::string("they differ") : "they differ at " + where) +
-                        "), and the game reads this file, not the map: import it again (" + again +
-                        "), or take the map away");
+                    core::tr("check.not_what_imports_game_reads_file",
+                             {path,
+                              (where.empty() ? core::tr("check.they_differ").c_str()
+                                             : core::tr("check.they_differ_2", {where}).c_str()),
+                              again})
+                        .c_str());
     }
 
-    /// The backdrop the tiles of the map `path` are drawn into is the picture the pack has: one that
-    /// is not is a warning, as the game shows the picture.
+    /// The backdrop the tiles of the map `path` are drawn into is the picture the pack has: one
+    /// that is not is a warning, as the game shows the picture.
     void check_drawn_backdrop(const std::string& path, const tiled_room& made,
                               const std::string& again) {
         const std::string picture = "pictures/" + made.drawn_name + ".png";
         const auto bytes = files_.read(picture);
         if (!bytes) {
             add_warning(picture, "(file)",
-                        "is not there, and is the picture the tiles of " + path +
-                            " are drawn into: import the map again (" + again + ")");
+                        core::tr("check.not_there_picture_tiles_drawn", {path, again}).c_str());
             return;
         }
         const auto there = formats::decode_png(*bytes);
@@ -5019,29 +4697,29 @@ private:
         const auto& now = *made.drawn;
         std::string how;
         if (there->width != now.width || there->height != now.height)
-            how = "it is " + std::to_string(there->width) + " by " + std::to_string(there->height) +
-                  " pixels, and the map " + std::to_string(now.width) + " by " +
-                  std::to_string(now.height);
+            how = core::tr("check.pixels_map",
+                           {std::to_string(there->width), std::to_string(there->height),
+                            std::to_string(now.width), std::to_string(now.height)})
+                      .c_str();
         else if (now.format == content::pixel_format::rgba8 && there->format != now.format)
-            how = "it is " + kind_words(kind_of(*there)) + ", and the map is drawn in full colour";
+            how = core::tr("check.map_drawn_full_colour", {kind_words(kind_of(*there))}).c_str();
         else if (now.format != content::pixel_format::rgba8 &&
                  there->format == content::pixel_format::rgba8)
-            how = "it is " + kind_words(kind_of(*there)) + ", and the map is drawn on the palette";
+            how = core::tr("check.map_drawn_on_palette", {kind_words(kind_of(*there))}).c_str();
         else if (now.format != content::pixel_format::rgba8 &&
                  (!there->pal || !now.pal ||
                   !games::supply::differing_entries(*there->pal, *now.pal).empty()))
-            how = "its palette is another";
+            how = core::tr("check.palette_another").c_str();
         else if (const auto at = std::ranges::mismatch(there->pixels, now.pixels).in1;
                  at != there->pixels.end()) {
             const auto index = (at - there->pixels.begin()) / now.bytes_per_pixel();
-            how = "they differ first at " + std::to_string(index % now.width) + ", " +
-                  std::to_string(index / now.width);
+            how = core::tr("check.they_differ_first",
+                           {std::to_string(index % now.width), std::to_string(index / now.width)})
+                      .c_str();
         }
         if (!how.empty())
             add_warning(picture, "(file)",
-                        "is not what the tiles of " + path + " are drawn as (" + how +
-                            "), and the game shows this picture, not the map: import the map again (" +
-                            again + ")");
+                        core::tr("check.not_what_tiles_drawn_game", {path, how, again}).c_str());
     }
 
     /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every
@@ -5075,11 +4753,8 @@ private:
             return;
         if (manifest_ && has_form && manifest_->format < gp::forms_format)
             add(std::string(gp::manifest_file), "format",
-                "a script of the game has a page of the kind \"form\", which pack format " +
-                    std::to_string(gp::forms_format) +
-                    " brought: say format = " + std::to_string(gp::forms_format) +
-                    " (a starspeed from before it switches the game's script off as the page "
-                    "opens)");
+                core::tr("check.script_game_has_page_kind", {std::to_string(gp::forms_format)})
+                    .c_str());
         auto* const game = loaded_game();
         if (!game)
             return;
@@ -5107,16 +4782,14 @@ private:
                 continue;
             sc::form_look_asked asked;
             asked.keys = json::parse(*text, nullptr, false);
-            asked.what = "the look of a form";
+            asked.what = core::tr("check.look_form").c_str();
             if (asked.keys.is_discarded())
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
             if (!named(scripts, path))
-                add_warning(
-                    path, "(file)",
-                    "no script names this look (layout = \"" + stem_of(path) +
-                        "\" in the table of a page of the kind \"form\"): it is never used");
+                add_warning(path, "(file)",
+                            core::tr("check.no_script_names_look_layout", {stem_of(path)}).c_str());
         }
         for (const auto& path : skins) {
             const auto asked = [&](const std::string& file) {
@@ -5129,16 +4802,14 @@ private:
                 std::ranges::none_of(files, asked)) {
                 sc::form_look_asked look;
                 look.keys = json::object({{"skin", stem_of(path)}});
-                look.what = "the look of a form";
+                look.what = core::tr("check.look_form").c_str();
                 if (const auto read = sc::read_form_look(look, sources); !read)
                     add(path, "(file)", read.error().message);
             }
             if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
                 !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
                 add_warning(path, "(file)",
-                            "no page has this look (\"skin\": \"" + stem_of(path) +
-                                "\" in a file of layouts/controls/, or skin = \"" + stem_of(path) +
-                                "\" in a form's table): it is never used");
+                            core::tr("check.no_page_has_look_skin", {stem_of(path)}).c_str());
         }
     }
 
@@ -5215,8 +4886,8 @@ private:
                                 if (page.choices[i].what ==
                                     games::sequence::menu_choice::action::room) {
                                     named.emplace_back(menus_path,
-                                                       "page '" + page_name + "', choice " +
-                                                           std::to_string(i + 1),
+                                                       core::tr("check.page_choice",
+                                                                {page_name, std::to_string(i + 1)}),
                                                        page.choices[i].target +
                                                            (page.choices[i].entry.empty()
                                                                 ? std::string()
@@ -5263,7 +4934,7 @@ private:
             sets.emplace(stem_of(path), path);
             const auto text = read_text(dir_ / path);
             if (!text) {
-                add(path, "(file)", "cannot be read");
+                add(path, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
             auto set = rm::read_set(*text, path);
@@ -5283,10 +4954,10 @@ private:
                 if (const auto* box = boxes->find(name); box && box->kind != kind)
                     add(std::string(games::supply::boxes_layout_path),
                         std::string("'") + name + "'",
-                        std::string("a room lays its ") +
-                            (kind == games::ui::box_kind::words ? "words" : "choices") +
-                            " over this box, which must be of the kind \"" + word +
-                            "\": the game leaves it out");
+                        core::tr("check.room_lays_over_box_which",
+                                 {(kind == games::ui::box_kind::words ? core::tr("check.words")
+                                                                      : core::tr("check.choices")),
+                                  word}));
         // (A starspeed from before rooms switches the pack's script off at `ss.room`, and shows the
         // game without them, saying so only in its log.)
         const games::hooks::room_scripts* scripts = nullptr;
@@ -5299,84 +4970,67 @@ private:
             for (const auto& [name, set] : read_sets)
                 if (set.format >= 2)
                     add(std::string(gp::manifest_file), "format",
-                        "the room's set file " + rm::set_path(name) +
-                            " has walking (its format 2: walkable areas, walk-behinds, a scale "
-                            "line or actors), which pack format " +
-                            std::to_string(gp::walking_format) +
-                            " brought: say format = " + std::to_string(gp::walking_format) +
-                            " (a starspeed from before walking refuses the set file as the room "
-                            "is entered)");
+                        core::tr("check.rooms_set_file_has_walking",
+                                 {rm::set_path(name), std::to_string(gp::walking_format)}));
         // (And one from before windows a set file of format 4.)
         if (manifest_ && manifest_->format < gp::room_windows_format)
             for (const auto& [name, set] : read_sets)
                 if (set.format >= 4)
                     add(std::string(gp::manifest_file), "format",
-                        "the room's set file " + rm::set_path(name) +
-                            " has windows (its format 4), which pack format " +
-                            std::to_string(gp::room_windows_format) +
-                            " brought: say format = " + std::to_string(gp::room_windows_format) +
-                            " (a starspeed from before windows refuses the set file as the room "
-                            "is entered)");
+                        core::tr("check.rooms_set_file_has_windows",
+                                 {rm::set_path(name), std::to_string(gp::room_windows_format)}));
         // (And one from before emitters a set file of format 5.)
         if (manifest_ && manifest_->format < gp::room_emitters_format)
             for (const auto& [name, set] : read_sets)
                 if (set.format >= 5)
                     add(std::string(gp::manifest_file), "format",
-                        "The room's set file " + rm::set_path(name) +
-                            " has emitters (its format 5), which pack format " +
-                            std::to_string(gp::room_emitters_format) +
-                            " brought. Set format = " + std::to_string(gp::room_emitters_format) +
-                            " in game.toml: an earlier starspeed refuses the set file as the room "
-                            "is entered.");
+                        core::tr("check.rooms_set_file_has_emitters",
+                                 {rm::set_path(name), std::to_string(gp::room_emitters_format)}));
         // (A starspeed from before entries and exits refuses a set file of format 3 as its room is
         // entered, and a menu or a sequence that enters a room, or a room inside a checkpoint, as
         // the game starts.)
         if (manifest_ && manifest_->format < gp::room_exits_format) {
             const auto needs = [&](const std::string& file, const std::string& what) {
                 add(std::string(gp::manifest_file), "format",
-                    file + " has " + what + ", which pack format " +
-                        std::to_string(gp::room_exits_format) +
-                        " brought: say format = " + std::to_string(gp::room_exits_format));
+                    core::tr("check.has_which_pack_format_brought",
+                             {file, what, std::to_string(gp::room_exits_format)}));
             };
             for (const auto& [name, set] : read_sets)
                 if (set.format >= 3)
-                    needs(rm::set_path(name), "entries or exits (its format 3)");
+                    needs(rm::set_path(name), core::tr("check.entries_exits_format_3"));
             if (front_end_rooms)
-                needs("the menus or a sequence", "a line or a step that enters a room");
+                needs(core::tr("check.menus_sequence"), core::tr("check.line_step_enters_room"));
             if (room_state_used)
-                needs("a conversation", "the action room_state:");
+                needs("a conversation", core::tr("check.action_room_state"));
             for (const auto& [file, place, name] : named)
                 // (A sequence's entry asks for nothing the set file that gives it does not.)
                 if (name.find(':') != std::string::npos && !file.starts_with("benchmarks/")) {
-                    needs(file, "an action that enters a room by an entry (room:<name>:<entry>)");
+                    needs(file, core::tr("check.action_enters_room_entry_room"));
                     break;
                 }
             if (game && game->data().saving.allows("room") && game->data().saving.declared)
-                needs("rules/saving.json", "a room inside a checkpoint (saving in rooms)");
+                needs("rules/saving.json", core::tr("check.room_inside_checkpoint_saving_rooms"));
         }
         if (manifest_ && has_rooms && manifest_->format < gp::rooms_format)
             add(std::string(gp::manifest_file), "format",
-                "the game has rooms (" +
-                    (set_files.empty() ? "registered by its scripts" : set_files.front()) +
-                    "), which pack format " + std::to_string(gp::rooms_format) +
-                    " brought: say format = " + std::to_string(gp::rooms_format) +
-                    " (a starspeed from before rooms switches the game's script off at "
-                    "starspeed.room, and leaves its rooms out)");
+                core::tr(
+                    "check.game_has_rooms_which_pack",
+                    {(set_files.empty() ? core::tr("check.registered_scripts") : set_files.front()),
+                     std::to_string(gp::rooms_format)}));
         if (!scripts) {
             if (game)
                 for (const auto& [file, place, name] : named)
-                    add(file, place,
-                        "names the room '" + name +
-                            "', and this program runs no scripts to register one");
+                    add(file, place, core::tr("check.names_room_program_runs_no", {name}));
             return;
         }
         if (const auto* const ports = whole_ ? whole_->ports() : nullptr)
             for (const auto& [name, rule] : ports->ports)
                 if (!rule.board_room.empty())
-                    named.emplace_back(
-                        std::string(games::supply::ports_path), "'ports' '" + name + "' 'board'",
-                        rule.board_room +
-                            (rule.board_entry.empty() ? std::string() : ":" + rule.board_entry));
+                    named.emplace_back(std::string(games::supply::ports_path),
+                                       core::tr("check.ports_board", {name}),
+                                       rule.board_room + (rule.board_entry.empty()
+                                                              ? std::string()
+                                                              : ":" + rule.board_entry));
         if (const auto layout = whole_ ? whole_->cockpit_layout() : std::nullopt;
             layout && layout->hoist)
             named.emplace_back("layouts/cockpit.json", "'hoist'",
@@ -5393,18 +5047,12 @@ private:
             const std::string path = rm::set_path(*options->set);
             if (!sets.contains(*options->set) && !has(path))
                 add(path, "(file)",
-                    "is not there, and the room '" + name + "' (registered by mod " +
-                        scripts->mod_of(name) +
-                        ") is entered with it: give it, or register the room with set = false "
-                        "(or the name of another set file)");
+                    core::tr("check.not_there_room_registered_mod", {name, scripts->mod_of(name)}));
         }
         for (const auto& [name, path] : sets)
             if (!used.contains(name))
                 add_warning(path, "(file)",
-                            "no script registers a room entered with this set file "
-                            "(starspeed.room(\"" +
-                                name + "\", ...), or set = \"" + name +
-                                "\" in a room's options): it is never entered");
+                            core::tr("check.no_script_registers_room_entered", {name}));
         // The talks the rooms show (`talks`): each said by an object of the room's set file (a
         // warning: its script may make it), of a species the game has a conversation with.
         std::optional<std::set<int>> talking;
@@ -5433,25 +5081,21 @@ private:
             }
             const std::string file =
                 options->set ? rm::set_path(*options->set)
-                             : "the room '" + name + "' (mod " + scripts->mod_of(name) + ")";
+                             : core::tr("check.room_mod", {name, scripts->mod_of(name)});
             const auto set = options->set ? read_sets.find(*options->set) : read_sets.end();
             for (const auto& [talk, said] : options->talks) {
                 const std::string place = "talks." + talk;
                 if (!talking->contains(said.species))
                     add(file, place,
-                        "the room '" + name + "' shows the talk of the species " +
-                            std::to_string(said.species) +
-                            ", and the game has no conversation with it (" +
-                            (conversation_index_path().empty() ? std::string("it lists none")
-                                                               : conversation_index_path()) +
-                            ")");
+                        core::tr(
+                            "check.room_shows_talk_species_game",
+                            {name, std::to_string(said.species),
+                             (conversation_index_path().empty() ? core::tr("check.lists_none")
+                                                                : conversation_index_path())}));
                 const auto is_it = [&](const rm::object_record& o) { return o.id == said.by; };
                 if (set != read_sets.end() && std::ranges::none_of(set->second.objects, is_it) &&
                     std::ranges::none_of(set->second.actors, is_it))
-                    add_warning(file, place,
-                                "the talk is said by '" + said.by +
-                                    "', which the set file has not: the room's script must make "
-                                    "it (r.object) before it asks for the talk");
+                    add_warning(file, place, core::tr("check.talk_said_which_set_file", {said.by}));
             }
         }
         std::string all;
@@ -5478,10 +5122,10 @@ private:
             }
             if (std::ranges::find(registered, name) == registered.end()) {
                 add(file, place,
-                    what + " the room '" + name +
-                        "', which no script of the game registers (starspeed.room)" +
-                        (registered.empty() ? std::string()
-                                            : "; the rooms registered are: " + all));
+                    core::tr("check.room_which_no_script_game",
+                             {what, name,
+                              (registered.empty() ? std::string()
+                                                  : core::tr("check.rooms_registered", {all}))}));
                 return;
             }
             if (entry.empty())
@@ -5489,13 +5133,11 @@ private:
             const auto options = scripts->options(name);
             const auto* const set = set_of(name);
             if (!options || !options->set)
-                add(file, place,
-                    what + " the room '" + name + "' by the entry '" + entry +
-                        "', and the room has no set file to give entries");
+                add(file, place, core::tr("check.room_entry_room_has_no", {what, name, entry}));
             else if (set && !set->entry(entry))
                 add(file, place,
-                    what + " the room '" + name + "' by the entry '" + entry + "', which " +
-                        rm::set_path(*options->set) + " has not (its 'entries')");
+                    core::tr("check.room_entry_which_has_not",
+                             {what, name, entry, rm::set_path(*options->set)}));
         };
         for (const auto& [file, place, name] : named)
             judge_named(file, place, name, "names");
@@ -5506,9 +5148,9 @@ private:
                 if (!exit || exit->leave)
                     continue;
                 judge_named(rm::set_path(set_name),
-                            "objects[" + std::to_string(i) + "] (" + set.objects[i].id + ").exit",
+                            core::tr("check.objects_exit", {std::to_string(i), set.objects[i].id}),
                             exit->room + (exit->entry.empty() ? std::string() : ":" + exit->entry),
-                            "goes to");
+                            core::tr("check.goes"));
             }
     }
 
@@ -5522,17 +5164,11 @@ private:
             for (const auto& r : registered)
                 all += (all.empty() ? "" : ", ") + r;
             add(file, place,
-                "A new game starts in the room '" + name +
-                    "', and no script of the game registers a room of that name with "
-                    "starspeed.room. " +
-                    (registered.empty()
-                         ? std::string("The scripts register no room at all: register it, for "
-                                       "example starspeed.room(\"") +
-                               name + "\", function(r, args) end)."
-                         : "The rooms registered are " + all +
-                               ": name one of them, for example "
-                               "{\"room\": \"" +
-                               registered.front() + "\"}."));
+                core::tr("check.new_game_starts_room_no",
+                         {name, (registered.empty()
+                                     ? core::tr("check.scripts_register_no_room_all", {name})
+                                     : core::tr("check.rooms_registered_name_one_them",
+                                                {all, registered.front()}))}));
             return;
         }
         if (entry.empty() || (set && set->entry(entry)))
@@ -5542,12 +5178,11 @@ private:
             for (const auto& e : set->entries)
                 some += (some.empty() ? "" : ", ") + e.id;
         add(file, place,
-            "A new game starts in the room '" + name + "' by the entry '" + entry +
-                "', and the room's set file has no entry of that name. " +
-                (some.empty() ? "It has no entries: leave 'entry' out, for example {\"room\": \"" +
-                                    name + "\"}."
-                              : "It has " + some + ": name one of them, for example {\"room\": \"" +
-                                    name + "\", \"entry\": \"" + set->entries.front().id + "\"}."));
+            core::tr("check.new_game_starts_room_entry",
+                     {name, entry,
+                      (some.empty() ? core::tr("check.has_no_entries_leave_entry", {name})
+                                    : core::tr("check.has_name_one_them_room",
+                                               {some, name, set->entries.front().id}))}));
     }
 
     /// A room's set file judged against the pack: its backdrop is a picture of the pack's (and,
@@ -5560,19 +5195,16 @@ private:
             const std::string picture = "pictures/" + set.backdrop + ".png";
             const auto image = has(picture) ? decode_picture(picture) : std::nullopt;
             if (!image || !image->valid()) {
-                add(file, "backdrop",
-                    "names the picture " + picture +
-                        ", which the pack has not (or cannot be read)");
+                add(file, "backdrop", core::tr("check.names_picture_which_pack_has", {picture}));
             } else if (!set.space_given) {
                 space.width = image->width;
                 space.height = image->height;
             } else if (image->width != set.space.width || image->height != set.space.height) {
-                add_warning(file, "backdrop",
-                            picture + " is " + std::to_string(image->width) + " by " +
-                                std::to_string(image->height) + ", and the room's space " +
-                                std::to_string(set.space.width) + " by " +
-                                std::to_string(set.space.height) +
-                                ": it is drawn at its own size from the top left corner");
+                add_warning(
+                    file, "backdrop",
+                    core::tr("check.rooms_space_drawn_own_size",
+                             {picture, std::to_string(image->width), std::to_string(image->height),
+                              std::to_string(set.space.width), std::to_string(set.space.height)}));
             }
         }
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
@@ -5583,8 +5215,8 @@ private:
                 const auto sprite = read_sprite_file(o.sprite, true);
                 if (!sprite) {
                     add(file, place + ".sprite",
-                        "names the sprite '" + o.sprite +
-                            "', which cannot be had: " + sprite.error().message);
+                        core::tr("check.names_sprite_which_cannot_had",
+                                 {o.sprite, sprite.error().message}));
                     continue;
                 }
                 for (const auto& [name, state] : o.states)
@@ -5593,8 +5225,8 @@ private:
                         for (const auto& t : (*sprite)->tags)
                             tags += (tags.empty() ? "" : ", ") + t.name;
                         add(file, place + ".states." + name,
-                            "plays the tag '" + state.tag + "', which the sprite '" + o.sprite +
-                                "' has not (it has: " + tags + ")");
+                            core::tr("check.plays_tag_which_sprite_has",
+                                     {state.tag, o.sprite, tags}));
                     }
                 // (The frame the object first shows: the first its starting state's tag plays.)
                 const auto& sheet = **sprite;
@@ -5629,9 +5261,8 @@ private:
             if (box && (box->x >= space.width || box->y >= space.height || box->x + box->w <= 0 ||
                         box->y + box->h <= 0))
                 add_warning(file, place,
-                            "is wholly off the room's space (" + std::to_string(space.width) +
-                                " by " + std::to_string(space.height) +
-                                "): it is never seen, nor pointed at");
+                            core::tr("check.wholly_off_rooms_space_never",
+                                     {std::to_string(space.width), std::to_string(space.height)}));
         }
         check_room_windows(file, set, space);
         check_room_emitters(file, set, space);
@@ -5665,11 +5296,11 @@ private:
         for (const auto& [name, one] : kinds)
             if (one.rate > 0)
                 known += (known.empty() ? "" : ", ") + name;
-        return (kind == kinds.end() ? file + " has no kind of particles '" + effect + "'."
-                                    : "the kind of particles '" + effect + "' has no 'rate' in " +
-                                          file + ", so an emitter gives none of it off.") +
-               (known.empty() ? " Add one there with a 'rate', for example 16."
-                              : " The kinds an emitter can give off are: " + known + ".");
+        return (kind == kinds.end()
+                    ? core::tr("check.has_no_kind_particles", {file, effect})
+                    : core::tr("check.kind_particles_has_no_rate", {effect, file})) +
+               (known.empty() ? core::tr("check.add_one_there_rate_16")
+                              : core::tr("check.kinds_emitter_can_give_off", {known}));
     }
 
     /// A room's emitters: each gives off a kind of particles the pack has, from a place in the room
@@ -5680,8 +5311,8 @@ private:
             return;
         if (!files_.exists(std::string(games::supply::lighting_path)))
             add_warning(file, "emitters",
-                        "The pack has no " + std::string(games::supply::lighting_path) +
-                            ", so no particles are drawn. Add the file: {} is enough.");
+                        core::tr("check.pack_has_no_no_particles",
+                                 {std::string(games::supply::lighting_path)}));
         const auto kinds = particle_kinds();
         if (!kinds)
             return;
@@ -5692,10 +5323,8 @@ private:
                 add(file, place + ".effect", wrong);
             else if (games::room::groups_of({&e, 1}, *kinds, space).empty())
                 add_warning(file, place,
-                            "None of its particles come into the room, whose space is " +
-                                std::to_string(space.width) + " by " +
-                                std::to_string(space.height) +
-                                " units. Give it an 'at' nearer to the room.");
+                            core::tr("check.none_particles_come_into_room",
+                                     {std::to_string(space.width), std::to_string(space.height)}));
         }
     }
 
@@ -5709,15 +5338,9 @@ private:
         if (set.windows.empty())
             return;
         if (set.backdrop.empty())
-            add_warning(file, "windows",
-                        "the room has no backdrop, so nothing is drawn about the windows' panes, "
-                        "and nothing is seen in them where the game cannot look out. Give the "
-                        "room a 'backdrop'.");
+            add_warning(file, "windows", core::tr("check.room_has_no_backdrop_nothing"));
         if (game_ && game_->data().fight_world.world != games::combat::fight_world::kind::wide)
-            add_warning(file, "windows",
-                        "the game's flights are not in the wide world (rules/fight_world.json), "
-                        "so a window has nothing to look out on, and shows what the backdrop has "
-                        "painted there.");
+            add_warning(file, "windows", core::tr("check.games_flights_not_wide_world"));
         std::set<std::string> systems;
         std::vector<std::string> spelled; // (the same, as the clusters spell them)
         for (const int n : cluster_numbers_)
@@ -5741,47 +5364,34 @@ private:
             if (box.x >= space.width || box.y >= space.height || box.x + box.w <= 0 ||
                 box.y + box.h <= 0)
                 add_warning(file, place,
-                            "is wholly off the room's space (" + std::to_string(space.width) +
-                                " by " + std::to_string(space.height) + "): it is never seen");
+                            core::tr("check.wholly_off_rooms_space_never_seen",
+                                     {std::to_string(space.width), std::to_string(space.height)}));
             const std::string picture = "pictures/" + w.glass + ".png";
             if (!w.glass.empty() && !lfs_.contains(vfs::normalise_path(picture))) {
                 const auto mask = has(picture) ? decode_picture(picture) : std::nullopt;
                 if (!mask || !mask->valid())
                     add(file, place + ".glass",
-                        "names the picture " + picture +
-                            ", which the pack has not (or cannot be read)");
+                        core::tr("check.names_picture_which_pack_has", {picture}));
                 else if (const auto wrong = rm::mask_fault(w, *mask); !wrong.empty())
                     add(file, place + ".glass", picture + ": " + wrong);
             }
             if (w.system.empty()) {
                 if (w.on != "ship" && !spelled.empty() && !somewhere(w.on))
                     add_warning(file, place + ".on",
-                                "no system of the pack has a body called '" + w.on +
-                                    "', so the window shows what the backdrop has painted there. "
-                                    "Use \"ship\", or a body that 'scenery' of "
-                                    "content/cockpit.json gives a system, for example "
-                                    "\"sys.second\".");
+                                core::tr("check.no_system_pack_has_body", {w.on}));
                 continue;
             }
             if (!systems.empty() && !systems.contains(small_letters(w.system))) {
                 add(file, place + ".system",
-                    "no system of the pack is called '" + w.system +
-                        "'. Use a system's name as the pack's clusters spell it, for example "
-                        "\"Harbour\", or leave 'system' out for the one the ship is at.");
+                    core::tr("check.no_system_pack_called_use", {w.system}));
             } else if (w.on == "ship") {
                 add_warning(file, place + ".system",
-                            "the window is on the player's ship, which is at whatever system the "
-                            "game has it, so elsewhere than at '" +
-                                w.system +
-                                "' the window shows what the backdrop has painted there. Leave "
-                                "'system' out.");
+                            core::tr("check.window_on_players_ship_which", {w.system}));
             } else {
                 const auto there = bodies_of(w.system, layout_of(w.system));
                 if (std::ranges::find(there, w.on, &body_fact::id) == there.end())
                     add(file, place + ".on",
-                        "the system '" + w.system + "' has no " + w.on +
-                            ", so there is nothing to look out from. Its bodies are those of "
-                            "'scenery' of content/cockpit.json.");
+                        core::tr("check.system_has_no_there_nothing", {w.system, w.on}));
             }
         }
     }
@@ -5802,35 +5412,27 @@ private:
             const auto sprite = read_sprite_file(a.sprite, true);
             if (!sprite) {
                 add(file, place + ".costume",
-                    "names the sprite '" + a.sprite +
-                        "', which cannot be had: " + sprite.error().message);
+                    core::tr("check.names_sprite_which_cannot_had",
+                             {a.sprite, sprite.error().message}));
             } else if (const auto missing = rm::costume_fault(**sprite); !missing.empty()) {
-                add(file, place + ".costume", "the sprite '" + a.sprite + "' " + missing);
+                add(file, place + ".costume", core::tr("check.sprite", {a.sprite, missing}));
             }
             if (!walks) {
                 if (a.actor && a.actor->player)
-                    add_warning(file, place,
-                                "is the player's actor, and the room has no 'walkable' areas: "
-                                "a click on the floor walks it nowhere");
+                    add_warning(file, place, core::tr("check.players_actor_room_has_no"));
             } else if (walks->area_of({a.x, a.y}) < 0) {
-                add_warning(file, place,
-                            "stands outside every walkable area: its first walk goes straight to "
-                            "the nearest point of the nearest one");
+                add_warning(file, place, core::tr("check.stands_outside_every_walkable_area"));
             }
         }
         if (!set.walk_behinds.empty() && set.backdrop.empty())
-            add_warning(file, "walk_behinds",
-                        "the room has no backdrop, whose pixels a walk-behind is drawn with: "
-                        "they are drawn as nothing");
+            add_warning(file, "walk_behinds", core::tr("check.room_has_no_backdrop_whose"));
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];
             if (!o.walk_to)
                 continue;
-            const std::string place = "objects[" + std::to_string(i) + "] (" + o.id + ").walk_to";
+            const std::string place = core::tr("check.objects_walk", {std::to_string(i), o.id});
             if (player < 0) {
-                add_warning(file, place,
-                            "the room has no player's actor (an actor with \"player\": true) to "
-                            "walk there: the object is acted on where it is");
+                add_warning(file, place, core::tr("check.room_has_no_players_actor"));
                 continue;
             }
             if (!walks)
@@ -5838,17 +5440,13 @@ private:
             const rm::walk_point to{o.walk_to->first, o.walk_to->second};
             const auto& p = set.actors[static_cast<std::size_t>(player)];
             if (walks->area_of(to) < 0) {
-                add_warning(file, place,
-                            "is outside every walkable area: the player's actor walks to the "
-                            "nearest point it can reach");
+                add_warning(file, place, core::tr("check.outside_every_walkable_area_players"));
                 continue;
             }
             // (As the game walks it: from outside every area, first to the nearest one.)
             if (!walks->find({p.x, p.y}, to).reaches)
                 add_warning(file, place,
-                            "cannot be reached from where the player's actor '" + p.id +
-                                "' stands (another walkable area, or holes in the way): it walks "
-                                "to the nearest point it can reach");
+                            core::tr("check.cannot_reached_from_where_players", {p.id}));
         }
     }
 
@@ -5863,10 +5461,7 @@ private:
                 const std::string& name = data.program.conversations;
                 index_path = "dialog/" + name + ".json";
                 if (!has(index_path) && games::dialogs::shipped(name).empty())
-                    add(index_path, "(file)",
-                        "there is no such file; [program] conversations in game.toml (or "
-                        "game.json) names it: give the list of the game's conversations there, "
-                        "or remove the name");
+                    add(index_path, "(file)", core::tr("check.there_no_such_file_program"));
             }
         }
         for (const auto& path : in_folder("dialog", ".json")) {
@@ -5878,19 +5473,15 @@ private:
             const auto in = json::parse(*text, nullptr, false);
             if (path == index_path && (in.is_discarded() || !in.is_array())) {
                 if (in.is_discarded()) {
-                    add(path, "(file)", "is not JSON" + core::json_fault_note(*text));
+                    add(path, "(file)", core::tr("check.not_json", {core::json_fault_note(*text)}));
                     continue;
                 }
-                const char* is = in.is_object()    ? "an object"
+                const char* is = in.is_object()    ? core::tr("check.object").c_str()
                                  : in.is_string()  ? "text"
                                  : in.is_number()  ? "a number"
                                  : in.is_boolean() ? "true or false"
                                                    : "null";
-                add(path, "(file)",
-                    std::string("must be a list of conversations, one object for each "
-                                "({\"cluster\": 1, \"species\": 2, \"graph\": \"<a file of "
-                                "dialog/>\", \"bin\": \"<its words file>\"}); it is ") +
-                        is);
+                add(path, "(file)", core::tr("check.must_list_conversations_one_object", {is}));
                 continue;
             }
             if (!in.is_discarded() && in.is_array()) {
@@ -5898,11 +5489,11 @@ private:
                 continue;
             }
             if (in.is_discarded()) {
-                add(path, "(file)", "is not JSON" + core::json_fault_note(*text));
+                add(path, "(file)", core::tr("check.not_json", {core::json_fault_note(*text)}));
                 continue;
             }
             if (!in.is_object()) {
-                add(path, "(file)", "is not a JSON object");
+                add(path, "(file)", core::tr("check.not_json_object"));
                 continue;
             }
             if (in.contains("states"))
@@ -5931,7 +5522,8 @@ private:
         };
         for (const auto& [file, use] : variable_uses_)
             if (kept(use.variable))
-                kinds.try_emplace(use.variable, known{false, "the program keeps it as a number"});
+                kinds.try_emplace(use.variable,
+                                  known{false, core::tr("check.program_keeps_number")});
         for (const bool text : {true, false})
             for (const auto& [file, use] : variable_uses_)
                 if (use.kind == (text ? as::text : as::number))
@@ -5962,18 +5554,18 @@ private:
             if (use.kind == as::same_as) {
                 const auto from = kinds.find(use.other);
                 if (from != kinds.end() && from->second.text != text)
-                    what = "copies '" + use.other + "', which holds " +
-                           (from->second.text ? "text" : "a number") + " (" + from->second.why +
-                           "), to '" + use.variable + "', which holds " +
-                           (text ? "text" : "a number") + " (" + why +
-                           "): a variable holds a number or a text, one or the other";
+                    what = core::tr(
+                        "check.copies_which_holds_which_holds",
+                        {use.other,
+                         (from->second.text ? core::tr("check.text") : core::tr("check.number")),
+                         from->second.why, use.variable,
+                         (text ? core::tr("check.text") : core::tr("check.number")), why});
             } else if (text && use.kind == as::number) {
-                what = "'" + use.variable + "' holds text (" + why + "), and here " + use.how +
-                       ": a text is compared only with a text (== or !=), and set to a text or "
-                       "copied from one";
+                what =
+                    core::tr("check.holds_text_here_text_compared", {use.variable, why, use.how});
             } else if (!text && use.kind == as::text) {
-                what = "'" + use.variable + "' holds a number (" + why + "), and here " + use.how +
-                       ": a variable holds a number or a text, one or the other";
+                what = core::tr("check.holds_number_here_variable_holds",
+                                {use.variable, why, use.how});
             }
             if (!what.empty() && told.insert(file + use.where + what).second)
                 add(file, use.where, what);
@@ -5998,20 +5590,12 @@ private:
         each("pictures", lists.pictures, [&](const std::string& place, const std::string& name) {
             const std::string path = "pictures/" + name + ".png";
             if (!lfs_.contains(vfs::normalise_path(path)) && !content().picture(name))
-                add(file, place,
-                    "names " + path +
-                        ", which is not there or cannot be read. Add that palette picture to the "
-                        "pack, or correct the name: it is the file's path under pictures/ without "
-                        "'.png', for example \"systems/harbour\".");
+                add(file, place, core::tr("check.names_which_not_there_cannot", {path}));
         });
         each("terrains", lists.terrains, [&](const std::string& place, const std::string& name) {
             const std::string scene = std::string(gp::scenes_2d) + name + ".json";
             if (!has(scene) && !lfs_.contains(vfs::normalise_path(scene)))
-                add(file, place,
-                    "names " + scene +
-                        ", which is not there. Add that terrain scene to the pack, or give the "
-                        "name "
-                        "of one it has, without the folder and '.json', for example \"bridge\".");
+                add(file, place, core::tr("check.names_which_not_there_add", {scene}));
             else
                 check_scene(file, place, "of", name, true);
         });
@@ -6021,12 +5605,11 @@ private:
             if (std::ranges::find(meshes, name, &std::pair<std::string, int>::first) ==
                 meshes.end())
                 add(file, place,
-                    "names the model '" + name + "', which the scenery's set '" + set +
-                        "' does not have. Add it to models/" + set +
-                        ".json, or name a model that list has" +
-                        (meshes.empty() ? std::string()
-                                        : ", for example \"" + meshes.front().first + "\"") +
-                        ".");
+                    core::tr("check.names_model_which_scenerys_set",
+                             {name, set,
+                              (meshes.empty()
+                                   ? std::string()
+                                   : core::tr("check.for_example", {meshes.front().first}))}));
         });
     }
 
@@ -6040,7 +5623,7 @@ private:
         if (lfs_.contains(vfs::normalise_path(scene)) || !told_.insert(scene).second)
             return;
         if (!has(scene)) {
-            add(file, place, "'" + key + "' names " + scene + ", which is not there");
+            add(file, place, core::tr("check.names_which_not_there", {key, scene}));
             return;
         }
         // (A speaker may be a sprite: it is read as the game reads one.)
@@ -6049,20 +5632,21 @@ private:
             if (lazy_->sprite_speaker(name))
                 return;
             const auto fault = lazy_->sprite_speaker_fault(name);
-            add_error(scene,
-                      core::error{core::errc::invalid,
-                                  fault.empty() ? "cannot be read as a sprite speaker" : fault});
+            add_error(
+                scene,
+                core::error{core::errc::invalid,
+                            fault.empty() ? core::tr("check.cannot_read_sprite_speaker") : fault});
             return;
         }
         if (terrain ? static_cast<bool>(lazy_->terrain(name))
                     : static_cast<bool>(lazy_->animation(name)))
             return;
         const auto fault = terrain ? lazy_->terrain_fault(name) : lazy_->animation_fault(name);
-        if (frames_told_.contains(scene) && fault.find("is not wholly inside the picture") !=
-                                                std::string::npos)
+        if (frames_told_.contains(scene) &&
+            fault.find("is not wholly inside the picture") != std::string::npos)
             return; // (told, with the fix, by the check of the scene's frames)
         add_error(scene, core::error{core::errc::invalid,
-                                     fault.empty() ? "cannot be read as a scene" : fault});
+                                     fault.empty() ? core::tr("check.cannot_read_scene") : fault});
     }
 
     /// The index of the conversations a game's `[program] conversations` names: a list of entries,
@@ -6071,18 +5655,17 @@ private:
         for (std::size_t i = 0; i < in.size(); ++i) {
             const std::string place = "entry " + std::to_string(i);
             if (!in[i].is_object()) {
-                add(path, place, "is not an object");
+                add(path, place, core::tr("check.not_object"));
                 continue;
             }
             const auto graph = in[i].find("graph");
             if (graph == in[i].end() || !graph->is_string()) {
-                add(path, place, "'graph' must be the name of a conversation of this folder");
+                add(path, place, core::tr("check.graph_must_name_conversation_folder"));
                 continue;
             }
             if (!std::filesystem::exists(dir_ / "dialog" / (graph->get<std::string>() + ".json")))
                 add(path, place,
-                    "'graph' names dialog/" + graph->get<std::string>() +
-                        ".json, which is not there");
+                    core::tr("check.graph_names_dialog_json_which", {graph->get<std::string>()}));
             for (const char* key : {"pan", "terrain", "ship_terrain"})
                 if (const auto name = in[i].find(key);
                     name != in[i].end() && name->is_string() && !name->get<std::string>().empty())
@@ -6117,12 +5700,11 @@ private:
         for (const auto& [id, node] : parsed->nodes) {
             if (!reached.contains(id))
                 add(path, "node '" + id + "'",
-                    "cannot be reached from the start node '" + parsed->start + "'");
+                    core::tr("check.cannot_reached_from_start_node", {parsed->start}));
             for (std::size_t i = 0; i < node.choices.size(); ++i)
                 if (node.choices[i].target.empty())
-                    add(path, "node '" + id + "', choice " + std::to_string(i + 1),
-                        "has no target (a choice leads to a node; a node with no choices ends the "
-                        "talk)");
+                    add(path, core::tr("check.node_choice", {id, std::to_string(i + 1)}),
+                        core::tr("check.has_no_target_choice_leads"));
         }
     }
 
@@ -6165,11 +5747,11 @@ private:
         }
         for (const auto& [id, state] : conversation.states) {
             if (!reached.contains(id))
-                add(path, "state '" + id + "'", "cannot be reached from the start rules");
+                add(path, "state '" + id + "'", core::tr("check.cannot_reached_from_start_rules"));
             const auto check = [&](const std::string& target, const std::string& at) {
                 if (is_state(target) && !conversation.find(target))
                     add(path, "state '" + id + "'",
-                        at + " leads to '" + target + "', which is not a state");
+                        core::tr("check.leads_which_not_state", {at, target}));
             };
             for (std::size_t i = 0; i < state.choices.size(); ++i)
                 check(state.choices[i].target, "choice " + std::to_string(i + 1));
@@ -6181,21 +5763,13 @@ private:
     void check_star_map(const std::string& file, const json& in) {
         if (manifest_->format < gp::star_map_format)
             add(std::string(gp::manifest_file), "format",
-                "This pack's " + file + " has \"mode\": \"space\", which needs pack format " +
-                    std::to_string(gp::star_map_format) +
-                    ", but game.toml asks for an earlier format or for none. Set format = " +
-                    std::to_string(gp::star_map_format) +
-                    ", so that an earlier starspeed says that it needs a newer one.");
+                core::tr("check.packs_has_mode_space_which",
+                         {file, std::to_string(gp::star_map_format)}));
         for (const char* key : {"eye", "steps"})
             if (in.contains(key))
-                add_warning(file, key,
-                            "The star map in three dimensions (\"mode\": \"space\") does not read "
-                            "this key: it finds its own distance and turns by itself. Leave the "
-                            "key out, or use \"mode\": \"map\" for a flat map.");
+                add_warning(file, key, core::tr("check.star_map_three_dimensions_mode"));
         if (in.contains("map") && in.at("map").is_object() && in.at("map").contains("dim"))
-            add_warning(file, "map.dim",
-                        "The star map in three dimensions (\"mode\": \"space\") does not draw this "
-                        "picture. Leave the key out, or use \"mode\": \"map\" for a flat map.");
+            add_warning(file, "map.dim", core::tr("check.star_map_three_dimensions_mode_space"));
         for (const int n : cluster_numbers_) {
             const std::string path = "clusters/" + std::to_string(n) + ".json";
             if (lfs_.contains(vfs::normalise_path(path)))
@@ -6206,11 +5780,7 @@ private:
             const auto& systems = (*cluster)->systems;
             if (std::ranges::all_of(systems,
                                     [&](const auto& one) { return one.z == systems.front().z; }))
-                add_warning(path, "systems",
-                            "All the systems have the same height (the third number of "
-                            "'position'), so the star map in three dimensions is a flat disc. "
-                            "Give them different heights, for example [60, 120, 20] and "
-                            "[150, 50, 80].");
+                add_warning(path, "systems", core::tr("check.all_systems_have_same_height"));
         }
     }
 
@@ -6227,16 +5797,12 @@ private:
             return; // (the game's own reader has told of it)
         const auto& layout = content().chart_layout();
         if (layout.mode != games::screens::chart_layout::mode_kind::space) {
-            add_warning(file, "(file)",
-                        "The file is not used: it says how the star map in three dimensions "
-                        "looks, and layouts/chart.json does not have \"mode\": \"space\". Set that "
-                        "mode, or take the file out of the pack.");
+            add_warning(file, "(file)", core::tr("check.file_not_used_says_how"));
             return;
         }
         if (layout.map && layout.map->dots && layout.map->dots->colour)
             add_warning("layouts/chart.json", "map.dots.colour",
-                        "The colour is not used, because " + file +
-                            " says how the systems look. Leave the key out.");
+                        core::tr("check.colour_not_used_because_says", {file}));
         std::set<std::string> systems;
         for (const int n : cluster_numbers_)
             if (!lfs_.contains(vfs::normalise_path("clusters/" + std::to_string(n) + ".json")))
@@ -6249,9 +5815,7 @@ private:
             std::string all;
             for (const auto& one : systems)
                 all += (all.empty() ? "" : ", ") + one;
-            add(file, place,
-                "The pack has no system called '" + name + "'. Its systems are: " + all +
-                    ". A system with an id is called by it.");
+            add(file, place, core::tr("check.pack_has_no_system_called", {name, all}));
         };
         for (const auto& [name, system] : look->systems)
             known(name, "systems." + name);
@@ -6264,10 +5828,8 @@ private:
             const auto [first, fresh] = joined.emplace(std::minmax(line.from, line.to), i);
             if (!fresh)
                 add(file, place,
-                    "The line between '" + line.from + "' and '" + line.to +
-                        "' is given already, by lines.list[" + std::to_string(first->second) +
-                        "]. Leave one of the two out: which way round a line is given does not "
-                        "matter.");
+                    core::tr("check.line_between_given_already_lines",
+                             {line.from, line.to, std::to_string(first->second)}));
         }
         check_star_map_room(file, *look, layout);
         check_star_map_picture(file, "dots.picture", look->dots.picture);
@@ -6276,13 +5838,12 @@ private:
         for (const auto& [name, system] : look->systems)
             if (system.colour &&
                 look->shape_of(&system) == games::supply::star_map_look::shape::picture)
-                add_warning(file, "systems." + name + ".colour",
-                            "The colour is not used, because the system is drawn as the picture " +
-                                (system.picture.empty()
-                                     ? "'" + look->dots.picture + "' that 'dots' gives all systems"
-                                     : "'" + system.picture + "'") +
-                                ". Leave the colour out, or give the system a shape too, for "
-                                "example \"shape\": \"ball\".");
+                add_warning(
+                    file, "systems." + name + ".colour",
+                    core::tr("check.colour_not_used_because_system",
+                             {(system.picture.empty()
+                                   ? core::tr("check.dots_gives_all_systems", {look->dots.picture})
+                                   : "'" + system.picture + "'")}));
         if (look->lines.which == games::supply::star_map_look::which_lines::near)
             check_star_map_near_lines(file);
         check_star_map_colours(file, *look, layout);
@@ -6303,14 +5864,10 @@ private:
             return std::to_string(std::max(0L, std::lround(units)));
         };
         add(file, "turn.room",
-            "The room left free at the edges leaves too little of the view for the map: " +
-                told(v.width - 2 * room->sides) + " units across and " +
-                told(v.height - room->above - room->below) + " down, of " +
-                std::to_string(v.width) + " by " + std::to_string(v.height) +
-                ". Leave at least a quarter of the view each way, with the map's middle ('centre' "
-                "of layouts/chart.json) inside it, for example {\"sides\": " +
-                told(v.width / 16.0) + ", \"above\": " + told(v.height / 10.0) +
-                ", \"below\": " + told(v.height / 18.0) + "}.");
+            core::tr("check.room_left_free_edges_leaves",
+                     {told(v.width - 2 * room->sides), told(v.height - room->above - room->below),
+                      std::to_string(v.width), std::to_string(v.height), told(v.width / 16.0),
+                      told(v.height / 10.0), told(v.height / 18.0)}));
     }
 
     /// Lines between all systems one leg apart: in a large cluster they hide it, and take long.
@@ -6340,10 +5897,9 @@ private:
                     lines += static_cast<std::size_t>(legs.size() <= 1);
                 }
             if (lines > most)
-                add_warning(file, "lines.which",
-                            "\"near\" draws " + std::to_string(lines) + " lines in " + name +
-                                ", which hide the systems and are slow to draw. Give the lines "
-                                "that matter in 'list', with \"which\": \"listed\".");
+                add_warning(
+                    file, "lines.which",
+                    core::tr("check.near_draws_lines_which_hide", {std::to_string(lines), name}));
         }
     }
 
@@ -6353,23 +5909,18 @@ private:
         if (name.empty() || lfs_.contains(vfs::normalise_path(path)))
             return;
         if (!has(path)) {
-            add(file, place,
-                "The pack has no picture " + path +
-                    ". Add it, or leave the key out for a shaded ball.");
+            add(file, place, core::tr("check.pack_has_no_picture_add", {path}));
             return;
         }
         constexpr int most = 1024;
         const auto facts = facts_of(path);
         if (!facts)
-            add(file, place,
-                "The picture " + path +
-                    " cannot be read, so a shaded ball is drawn. Save it again as a PNG.");
+            add(file, place, core::tr("check.picture_cannot_read_shaded_ball", {path}));
         else if (facts->width > most || facts->height > most)
-            add_warning(file, place,
-                        "The picture " + path + " is " + std::to_string(facts->width) + " by " +
-                            std::to_string(facts->height) +
-                            " pixels, much larger than it is drawn. A picture of 128 by 128 is "
-                            "enough.");
+            add_warning(
+                file, place,
+                core::tr("check.picture_pixels_much_larger_than",
+                         {path, std::to_string(facts->width), std::to_string(facts->height)}));
     }
 
     /// The colours that are drawn in palette entries (the names' always, the others in a pack that
@@ -6390,10 +5941,9 @@ private:
             };
             constexpr double far = 60;
             if (std::hypot(got.r - wanted->r, got.g - wanted->g, got.b - wanted->b) > far)
-                add_warning(file, place,
-                            "The colour " + told(*wanted) + " is drawn as " + told(got) +
-                                ", the nearest of the 256 colours of the chart's picture, which "
-                                "looks different. Give a colour nearer to one of them.");
+                add_warning(
+                    file, place,
+                    core::tr("check.colour_drawn_nearest_256_colours", {told(*wanted), told(got)}));
         };
         near("names.colour", look.names.colour);
         near("names.chosen_colour", look.names.chosen_colour);
@@ -6415,9 +5965,9 @@ private:
         near("dots.frame_colour", look.dots.frame_colour);
     }
 
-    /// Which chart draws: the layout's `mode`, or without one the first the game allows (a map whose
-    /// picture is there, the cockpit's chart, the list). Said when the mode asked for can never draw, and
-    /// when the chart that draws is not the one the layout's keys suggest.
+    /// Which chart draws: the layout's `mode`, or without one the first the game allows (a map
+    /// whose picture is there, the cockpit's chart, the list). Said when the mode asked for can
+    /// never draw, and when the chart that draws is not the one the layout's keys suggest.
     void check_chart_mode() {
         const std::string file = "layouts/chart.json";
         if (!whole_ || !has(file) || lfs_.contains(file))
@@ -6446,22 +5996,18 @@ private:
         const bool cockpit_chart = has_cockpit && labels >= 4;
         // Why the cockpit's chart cannot draw, or nothing.
         const std::string no_cockpit =
-            !has_cockpit ? "the game has no cockpit (content/cockpit.json gives no 'picture')"
-            : labels < 4 ? "chart.labels of content/screen_words.json has " +
-                               std::to_string(labels) + " words, and the cockpit's chart needs four"
-                         : std::string();
+            !has_cockpit ? core::tr("check.game_has_no_cockpit_content")
+            : labels < 4
+                ? core::tr("check.chart_labels_content_screen_words", {std::to_string(labels)})
+                : std::string();
         // Why the map cannot draw, or nothing.
         const std::string no_map =
-            !gives_map       ? "the layout has no 'map'"
-            : map_wrong_kind ? "the picture '" + map_picture + "' (" + map_path + ") is " +
-                                   kind_words(map_facts->kind) +
-                                   ", and the map is drawn only on a palette picture (an 8-bit PNG "
-                                   "on the game's "
-                                   "palette: " +
-                                   convert_words(map_path, 0, 0) + ")"
-            : !map_exists
-                ? "there is no picture '" + map_picture + "' (pictures/" + map_picture + ".png)"
-                : std::string();
+            !gives_map       ? core::tr("check.layout_has_no_map")
+            : map_wrong_kind ? core::tr("check.picture_map_drawn_only_on",
+                                        {map_picture, map_path, kind_words(map_facts->kind),
+                                         convert_words(map_path, 0, 0)})
+            : !map_exists    ? core::tr("check.there_no_picture_pictures_png", {map_picture})
+                             : std::string();
         if (map_there)
             check_picture_size(file, "map", map_path, content().chart_layout().space.width,
                                content().chart_layout().space.height);
@@ -6470,35 +6016,32 @@ private:
             if (mode == "space")
                 check_star_map(file, in);
             if ((mode == "map" || mode == "space") && !no_map.empty())
-                add(file, "mode",
-                    "\"" + mode + "\" can never draw: " + no_map + "; the list is drawn");
+                add(file, "mode", core::tr("check.can_never_draw_list_drawn", {mode, no_map}));
             else if (mode == "cockpit" && !no_cockpit.empty())
-                add(file, "mode",
-                    "\"cockpit\" can never draw: " + no_cockpit + "; the list is drawn");
+                add(file, "mode", core::tr("check.cockpit_can_never_draw_list", {no_cockpit}));
             else if (mode == "plain" && !in.contains("plain") && in.contains("space") &&
                      in.at("space") != json::parse("[320, 200]"))
-                add(file, "mode",
-                    "\"plain\" draws the list, and the layout has no 'plain': the title, the list "
-                    "and the help take the places of the original games' chart, which are for a "
-                    "space 320 by 200");
+                add(file, "mode", core::tr("check.plain_draws_list_layout_has"));
             return;
         }
-        // No mode: the chart is the first of the map, the cockpit's and the list that the game can draw.
-        const std::string drawn = map_there ? "map" : cockpit_chart ? "cockpit's chart" : "list";
+        // No mode: the chart is the first of the map, the cockpit's and the list that the game can
+        // draw.
+        const std::string drawn = map_there       ? "map"
+                                  : cockpit_chart ? core::tr("check.cockpits_chart")
+                                                  : "list";
         // (A map writes the list's title and help and its journey lines, so its 'plain' is used.)
         if (in.contains("plain") && !map_there && cockpit_chart)
             add(file, "plain",
-                "is never drawn: the cockpit's chart draws (the game has a cockpit and " +
-                    std::to_string(labels) + " chart.labels); give \"mode\": \"plain\" for the list");
+                core::tr("check.never_drawn_cockpits_chart_draws", {std::to_string(labels)}));
         if (gives_map && !map_there)
             add(file, "map",
-                "cannot be drawn: " + no_map + "; the " + drawn + " draws instead (" +
-                    (map_wrong_kind ? "convert the picture" : "give the picture") +
-                    ", or leave 'map' out)");
+                core::tr("check.cannot_drawn_draws_instead_leave",
+                         {no_map, drawn,
+                          (map_wrong_kind ? core::tr("check.convert_picture")
+                                          : core::tr("check.give_picture"))}));
         if (in.contains("cockpit") && !cockpit_chart && !gives_map)
             add(file, "cockpit",
-                "places the cockpit's picture, and the cockpit's chart cannot draw: " + no_cockpit +
-                    "; the list draws");
+                core::tr("check.places_cockpits_picture_cockpits_chart", {no_cockpit}));
     }
 
     // ---------------------------------------------------------------- what is said does not fit
@@ -6533,8 +6076,8 @@ private:
             const std::string text = prose->get<std::string>();
             for (std::size_t from = 0;;) {
                 const auto cut = text.find('\r', from);
-                lines.push_back(text.substr(from, cut == std::string::npos ? std::string::npos
-                                                                           : cut - from));
+                lines.push_back(
+                    text.substr(from, cut == std::string::npos ? std::string::npos : cut - from));
                 if (cut == std::string::npos)
                     break;
                 from = cut + 1;
@@ -6557,7 +6100,8 @@ private:
             if (const auto text = read_text(dir_ / index)) {
                 const auto list = json::parse(*text, nullptr, false);
                 for (const auto& entry : list.is_array() ? list : json::array()) {
-                    if (!entry.is_object() || !entry.contains("bin") || !entry.at("bin").is_string())
+                    if (!entry.is_object() || !entry.contains("bin") ||
+                        !entry.at("bin").is_string())
                         continue;
                     const auto number = [&](const char* key, long long otherwise) {
                         const auto at = entry.find(key);
@@ -6628,15 +6172,12 @@ private:
                 for (std::size_t i = 0; i < lines.size(); ++i) {
                     const int wide = render::raster::text_width(font, lines[i]);
                     if (layout->text_x + wide > right)
-                        warn(at + " prose line " + std::to_string(i + 1),
-                             "'" + lines[i] + "' is " + std::to_string(wide) +
-                                 " units wide in the 'talk' font: it starts at x " +
-                                 std::to_string(layout->text_x) + " and ends at " +
-                                 std::to_string(layout->text_x + wide) +
-                                 ", past the window's right edge, " + std::to_string(right) +
-                                 ", by " + std::to_string(layout->text_x + wide - right) +
-                                 " units, and the end of the line is cut off; the game does not "
-                                 "wrap a line, so break it into shorter lines of the 'prose' list");
+                        warn(core::tr("check.prose_line", {at, std::to_string(i + 1)}),
+                             core::tr("check.units_wide_talk_font_starts",
+                                      {lines[i], std::to_string(wide),
+                                       std::to_string(layout->text_x),
+                                       std::to_string(layout->text_x + wide), std::to_string(right),
+                                       std::to_string(layout->text_x + wide - right)}));
                 }
                 // (The translator draws lines from the top of the window and stops after the one
                 // whose end is lower than `text_depth`: that many lines are shown, the rest are
@@ -6644,26 +6185,25 @@ private:
                 // words itself and turns through all of them, two lines at a time.)
                 const int shown = depth / pitch + 1;
                 if (!layout->captions && static_cast<int>(lines.size()) > shown)
-                    warn(at + " prose",
-                         std::to_string(lines.size()) + " lines of " + std::to_string(pitch) +
-                             " units in the 'talk' font, and the window shows " +
-                             std::to_string(shown) + " ('text_depth' is " + std::to_string(depth) +
-                             "): the last " + std::to_string(static_cast<int>(lines.size()) - shown) +
-                             " can only be read by scrolling; say less, or give the window more "
-                             "'text_depth'");
+                    warn(core::tr("check.prose", {at}),
+                         core::tr("check.lines_units_talk_font_window",
+                                  {std::to_string(lines.size()), std::to_string(pitch),
+                                   std::to_string(shown), std::to_string(depth),
+                                   std::to_string(static_cast<int>(lines.size()) - shown)}));
                 // The choices' labels against their buttons.
                 if (!body || body->empty())
                     continue;
-                const auto& label_font = (*body)[layout->label_font == 1
-                                                     ? std::min<std::size_t>(1, body->size() - 1)
-                                                     : 0];
+                const auto& label_font =
+                    (*body)[layout->label_font == 1 ? std::min<std::size_t>(1, body->size() - 1)
+                                                    : 0];
                 for (const bool is_left : {true, false}) {
                     const auto side = node.find(is_left ? "left" : "right");
                     if (side == node.end() || !side->is_array())
                         continue;
                     for (std::size_t e = 0; e < side->size(); ++e) {
-                        const int number = (is_left ? layout->first_choice() : layout->first_button()) +
-                                           static_cast<int>(e);
+                        const int number =
+                            (is_left ? layout->first_choice() : layout->first_button()) +
+                            static_cast<int>(e);
                         if (number > layout->total_places() ||
                             static_cast<std::size_t>(number) > layout->places.size())
                             continue;
@@ -6678,29 +6218,25 @@ private:
                         const int wide = render::raster::text_width(label_font, label);
                         // (The button's picture is drawn at its own size from the place's corner:
                         // a picture narrower than the place ends sooner.)
-                        const int cut_w = is_left ? layout->button_cut.w
-                                                  : layout->right_button_cut.value_or(
-                                                                              layout->button_cut)
-                                                        .w;
+                        const int cut_w =
+                            is_left ? layout->button_cut.w
+                                    : layout->right_button_cut.value_or(layout->button_cut).w;
                         const bool by_picture = place.corner.x + cut_w < place.right;
                         const int edge = by_picture ? place.corner.x + cut_w : place.right;
                         if (x + wide > edge)
                             warn(at + (is_left ? " left " : " right ") + std::to_string(e + 1),
-                                 "the label '" + label + "' is " + std::to_string(wide) +
-                                     " units wide: it starts at x " + std::to_string(x) +
-                                     " and ends at " + std::to_string(x + wide) +
-                                     ", past its button's " +
-                                     (by_picture ? "picture's right edge, " : "right edge, ") +
-                                     std::to_string(edge) + ", by " +
-                                     std::to_string(x + wide - edge) +
-                                     " units; shorten the label");
+                                 core::tr("check.label_units_wide_starts_x",
+                                          {label, std::to_string(wide), std::to_string(x),
+                                           std::to_string(x + wide),
+                                           (by_picture ? core::tr("check.pictures_right_edge")
+                                                       : core::tr("check.right_edge")),
+                                           std::to_string(edge), std::to_string(x + wide - edge)}));
                     }
                 }
             }
             if (more > 0)
                 add_warning(path, "(file)",
-                            std::to_string(more) +
-                                " more places of this file are too much for the window or a button");
+                            core::tr("check.more_places_file_too_much", {std::to_string(more)}));
         }
     }
 
@@ -6755,12 +6291,8 @@ private:
         for (std::size_t i = 0; i < kinds.size(); ++i)
             if (i >= said.size() || said[i].empty())
                 add_warning("content/screen_words.json", "system_page.deposit_kinds",
-                            "kind " + std::to_string(i) + " ('" + kinds[i] +
-                                "') of rules/systems.json has no name here, so the system page "
-                                "shows it as 'TYPE " +
-                                std::to_string(i) +
-                                "'; give 'deposit_kinds' a name for each of the " +
-                                std::to_string(kinds.size()) + " kinds, in the order of 'kinds'");
+                            core::tr("check.kind_rules_systems_json_has",
+                                     {std::to_string(i), kinds[i], std::to_string(kinds.size())}));
         // The status line against the deposit list: where the pack lays the page out itself.
         if (!content().gives_system_view() || !body_ ||
             !gp::content_lacks(content(), "system_view").empty())
@@ -6783,27 +6315,23 @@ private:
                                     : page.kinds)
             status_wide = std::max(status_wide, render::raster::text_width(*font, lead + word));
         const std::array<int, 4> status{view.status.x, view.status.y, status_wide, high};
-        int cell_wide = render::raster::text_width(*font, "TYPE 00");
+        int cell_wide = render::raster::text_width(*font, core::tr("check.type_00"));
         for (const auto& word : said)
             cell_wide = std::max(cell_wide, render::raster::text_width(*font, word));
-        cell_wide += render::raster::text_width(
-            *font, page.mined_mark.empty() ? " (MINED)" : page.mined_mark);
+        cell_wide += render::raster::text_width(*font, page.mined_mark.empty() ? " (MINED)"
+                                                                               : page.mined_mark);
         const int columns = std::max(1, view.deposits.columns);
         const int count = places > 0 ? places : 11;
         for (int i = 0; i < count; ++i) {
-            const std::array<int, 4> cell{view.deposits.first.x + (i % columns) * view.deposits.across,
-                                          view.deposits.first.y + (i / columns) * view.deposits.down,
-                                          cell_wide, high};
+            const std::array<int, 4> cell{
+                view.deposits.first.x + (i % columns) * view.deposits.across,
+                view.deposits.first.y + (i / columns) * view.deposits.down, cell_wide, high};
             if (!overlap(status, cell))
                 continue;
             add_warning("layouts/system_view.json", "status",
-                        "the status line " + rectangle(status) +
-                            " (x, y, width, height in units) overlaps place " +
-                            std::to_string(i + 1) + " of the deposit list, " + rectangle(cell) +
-                            ", where the page writes a deposit; move 'status' or 'deposits' (the "
-                            "list has " +
-                            std::to_string(count) + " places, " + std::to_string(columns) +
-                            " to a row)");
+                        core::tr("check.status_line_x_y_width",
+                                 {rectangle(status), std::to_string(i + 1), rectangle(cell),
+                                  std::to_string(count), std::to_string(columns)}));
             break;
         }
     }
@@ -6824,15 +6352,15 @@ private:
             (path.starts_with("rooms/") || path.find("/rooms/") != std::string::npos))
             return true;
         std::string lower = path;
-        std::ranges::transform(lower, lower.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
+        std::ranges::transform(lower, lower.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         for (const std::string_view name :
              {"readme.md", "license", "licence", "assets.toml", "notices.md", "changelog.md"})
             if (lower == name)
                 return true;
         // (A licence beside a font or a picture, in any folder: LICENSE-DejaVu.txt, licence.md.)
-        const auto base = lower.substr(lower.rfind('/') == std::string::npos ? 0 : lower.rfind('/') + 1);
+        const auto base =
+            lower.substr(lower.rfind('/') == std::string::npos ? 0 : lower.rfind('/') + 1);
         return base.starts_with("license") || base.starts_with("licence");
     }
 
@@ -6846,7 +6374,7 @@ private:
         for (const auto& trace : options_.traces) {
             const auto text = read_text(trace);
             if (!text) {
-                add(trace.generic_string(), "(file)", "the trace of a run cannot be read");
+                add(trace.generic_string(), "(file)", core::tr("check.trace_run_cannot_read"));
                 continue;
             }
             std::istringstream lines(*text);
@@ -6877,9 +6405,10 @@ private:
                 read.contains(vfs::normalise_path(name)))
                 continue;
             add_warning(name, "(file)",
-                        "no run read this file (" + std::to_string(options_.traces.size()) +
-                            (options_.traces.size() > 1 ? " traces" : " trace") +
-                            " given): leave it out of the pack, or play what reads it");
+                        core::tr("check.no_run_read_file_given",
+                                 {std::to_string(options_.traces.size()),
+                                  (options_.traces.size() > 1 ? core::tr("check.traces")
+                                                              : core::tr("check.trace"))}));
         }
     }
 
@@ -6904,14 +6433,15 @@ struct encounter_checker::held {
     encounter_facts facts;
 };
 
-encounter_checker::encounter_checker(const fs::path& dir)
-    : held_(new held{checker(dir, {}), {}}) {
+encounter_checker::encounter_checker(const fs::path& dir) : held_(new held{checker(dir, {}), {}}) {
     held_->facts = held_->rules.prepare_encounters();
 }
 
 encounter_checker::~encounter_checker() = default;
 
-const encounter_facts& encounter_checker::facts() const { return held_->facts; }
+const encounter_facts& encounter_checker::facts() const {
+    return held_->facts;
+}
 
 std::vector<body_fact> encounter_checker::bodies(const std::string& system,
                                                  const body_places& moved) {

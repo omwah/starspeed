@@ -1,5 +1,7 @@
 #include "ext/load_order.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <map>
 #include <set>
@@ -13,7 +15,7 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
     std::map<std::string, std::size_t> index; // id -> position in the input
     for (std::size_t i = 0; i < mods.size(); ++i) {
         if (!index.emplace(mods[i].id, i).second) {
-            return fail(errc::invalid, "mod '" + mods[i].id + "' is present twice");
+            return fail(errc::invalid, core::tr("load_order.mod_present_twice", {mods[i].id}));
         }
     }
 
@@ -23,7 +25,7 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
         const auto& m = mods[i];
         for (const auto& c : m.conflicts) {
             if (index.contains(c)) {
-                return fail(errc::invalid, "mod '" + m.id + "' conflicts with mod '" + c + "'");
+                return fail(errc::invalid, core::tr("load_order.mod_conflicts_mod", {m.id, c}));
             }
         }
         for (const auto& d : m.depends) {
@@ -31,12 +33,12 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
                 continue;
             auto it = index.find(d.id);
             if (it == index.end()) {
-                return fail(errc::not_found, "mod '" + m.id + "' needs mod '" + d.id + "'");
+                return fail(errc::not_found, core::tr("load_order.mod_needs_mod", {m.id, d.id}));
             }
             if (mods[it->second].ver < d.minimum) {
-                return fail(errc::invalid, "mod '" + m.id + "' needs '" + d.id +
-                                               "' >= " + to_string(d.minimum) + " but " +
-                                               to_string(mods[it->second].ver) + " is present");
+                return fail(errc::invalid, core::tr("load_order.mod_needs_but_present",
+                                                    {m.id, d.id, to_string(d.minimum),
+                                                     to_string(mods[it->second].ver)}));
             }
             before[i].insert(it->second);
         }
@@ -69,7 +71,7 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
                 if (!done[i])
                     cycle += (cycle.empty() ? "" : ", ") + mods[i].id;
             }
-            return fail(errc::invalid, "mods depend on each other in a cycle: " + cycle);
+            return fail(errc::invalid, core::tr("load_order.mods_depend_on_each_other", {cycle}));
         }
     }
     return ordered;

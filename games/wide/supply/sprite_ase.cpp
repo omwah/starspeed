@@ -1,5 +1,6 @@
 #include "games/wide/supply/sprite_ase.h"
 
+#include "core/words.h"
 #include "wide/formats/aseprite_read.h"
 
 #include <algorithm>
@@ -33,7 +34,7 @@ bool plain(const std::string& name) {
            });
 }
 
-const std::string name_words = "letters, digits, '.', '-' and '_' (at most 32)";
+constexpr const char* name_words = "sprite_ase.name_words";
 
 /// A slice as runs of frames: where its point is on each (its pivot, or its middle), from each
 /// key to the next; a key of no size leaves the frames to the next key without the point.
@@ -44,14 +45,13 @@ core::result<std::vector<anim::sprite_point_run>> runs_of(const formats::aseprit
     std::vector<anim::sprite_point_run> runs;
     for (std::size_t i = 0; i < keys.size(); ++i) {
         const auto& k = keys[i];
-        const std::string here = "the slice '" + slice.name + "'";
+        const std::string here = core::tr("sprite_ase.slice", {slice.name});
         if (k.frame < 0 || k.frame >= frames)
-            return std::unexpected(bad(where, here + " has a key on frame " +
-                                                  std::to_string(k.frame) +
-                                                  ", which the file has not"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.has_key_on_frame_which",
+                                                       {here, std::to_string(k.frame)})));
         if (i > 0 && keys[i - 1].frame == k.frame)
-            return std::unexpected(
-                bad(where, here + " has two keys on frame " + std::to_string(k.frame)));
+            return std::unexpected(bad(where, core::tr("sprite_ase.has_two_keys_on_frame",
+                                                       {here, std::to_string(k.frame)})));
         if (k.w == 0 && k.h == 0)
             continue;
         const long long x = static_cast<long long>(k.x) +
@@ -59,8 +59,8 @@ core::result<std::vector<anim::sprite_point_run>> runs_of(const formats::aseprit
         const long long y = static_cast<long long>(k.y) +
                             (k.has_pivot ? k.pivot_y : static_cast<long long>(k.h) / 2);
         if (x < -limits::place || x > limits::place || y < -limits::place || y > limits::place)
-            return std::unexpected(bad(where, here + " on frame " + std::to_string(k.frame) +
-                                                  " is more than 4096 from the frame's corner"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.on_frame_more_than_4096",
+                                                       {here, std::to_string(k.frame)})));
         const int to = i + 1 < keys.size() ? keys[i + 1].frame - 1 : frames - 1;
         runs.push_back({k.frame, to, static_cast<int>(x), static_cast<int>(y)});
     }
@@ -140,9 +140,8 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         return std::unexpected(bad(where, file.error().message));
     if (!file->full_colour && file->transparent != 0)
         return std::unexpected(
-            bad(where, "its transparent colour is entry " + std::to_string(file->transparent) +
-                           ", and the game's clear colour is entry 0 (in Aseprite: Sprite > "
-                           "Properties, Transparent Color 0)"));
+            bad(where, core::tr("sprite_ase.transparent_colour_entry_games_clear",
+                                {std::to_string(file->transparent)})));
     anim::sprite_sheet out;
     if (file->full_colour) {
         // (Its own colours, each pixel's: it has no palette.)
@@ -151,12 +150,9 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         for (int e = 1; e < file->colours; ++e)
             own.colors[static_cast<std::size_t>(e)] = file->pal.colors[static_cast<std::size_t>(e)];
         if (const auto runs = differing_entries(own, palette->colours); !runs.empty())
-            return std::unexpected(bad(
-                where, "its palette differs from the game's (" + palette->from + ") in entries " +
-                           runs_text(runs) +
-                           ": a sprite is drawn on the game's palette, so its indices must mean "
-                           "the same colours (in Aseprite: Palette > Load Palette, the pack's "
-                           "palette picture)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_ase.palette_differs_from_games_entries",
+                                    {palette->from, runs_text(runs)})));
         out.palette = palette->colours;
     } else {
         out.palette = file->pal;
@@ -166,16 +162,15 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
     const int count = static_cast<int>(file->frames.size());
     const auto grid = grid_of(count, file->width, file->height);
     if (!grid)
-        return std::unexpected(bad(where, "its " + std::to_string(count) + " frames of " +
-                                              std::to_string(file->width) + " by " +
-                                              std::to_string(file->height) +
-                                              " do not fit a sheet of 4096 by 4096"));
+        return std::unexpected(
+            bad(where, core::tr("sprite_ase.frames_do_not_fit_sheet",
+                                {std::to_string(count), std::to_string(file->width),
+                                 std::to_string(file->height)})));
     const auto ticks = ticks_of_milliseconds(file->durations);
     for (int k = 0; k < count; ++k) {
         if (ticks[static_cast<std::size_t>(k)] > limits::ticks)
-            return std::unexpected(bad(where, "frame " + std::to_string(k) +
-                                                  " is shown for more than 7000 ticks (100 "
-                                                  "seconds)"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_ase.frame_shown_more_than_7000", {std::to_string(k)})));
         anim::sprite_frame f;
         f.x = (k % grid->columns) * file->width;
         f.y = (k / grid->columns) * file->height;
@@ -198,18 +193,19 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
 
     std::set<std::string> names;
     for (const auto& t : file->tags) {
-        const std::string here = "the tag '" + t.name + "'";
+        const std::string here = core::tr("sprite_ase.tag", {t.name});
         if (!plain(t.name))
-            return std::unexpected(bad(where, here + ": a tag's name must be " + name_words));
+            return std::unexpected(
+                bad(where, core::tr("sprite_ase.tags_name_must", {here, core::tr(name_words)})));
         if (!names.insert(t.name).second)
-            return std::unexpected(bad(where, "two tags are called '" + t.name + "'"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.two_tags_called", {t.name})));
         if (t.from < 0 || t.to >= count || t.from > t.to)
-            return std::unexpected(bad(where, here + " runs from frame " + std::to_string(t.from) +
-                                                  " to " + std::to_string(t.to) +
-                                                  ", which the file has not"));
+            return std::unexpected(
+                bad(where, core::tr("sprite_ase.runs_from_frame_which_file",
+                                    {here, std::to_string(t.from), std::to_string(t.to)})));
         if (t.direction < 0 || t.direction > 3)
-            return std::unexpected(bad(where, here + " goes a way (" + std::to_string(t.direction) +
-                                                  ") that is not read"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.goes_way_not_read",
+                                                       {here, std::to_string(t.direction)})));
         anim::sprite_tag tag;
         tag.name = t.name;
         tag.from = t.from, tag.to = t.to;
@@ -218,17 +214,16 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         out.tags.push_back(std::move(tag));
     }
     if (out.tags.empty())
-        return std::unexpected(bad(where, "has no tags: tag its frames in Aseprite (a speaker "
-                                          "plays 'idle' and 'talk')"));
+        return std::unexpected(bad(where, core::tr("sprite_ase.has_no_tags_tag_frames")));
     std::ranges::sort(out.tags, {}, &anim::sprite_tag::name);
 
     std::set<std::string> slices;
     for (const auto& s : file->slices) {
         if (!plain(s.name))
-            return std::unexpected(
-                bad(where, "the slice '" + s.name + "': a slice's name must be " + name_words));
+            return std::unexpected(bad(where, core::tr("sprite_ase.slice_slices_name_must",
+                                                       {s.name, core::tr(name_words)})));
         if (!slices.insert(s.name).second)
-            return std::unexpected(bad(where, "two slices are called '" + s.name + "'"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.two_slices_called", {s.name})));
         auto runs = runs_of(s, count, where);
         if (!runs)
             return std::unexpected(runs.error());
@@ -243,7 +238,7 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         if (runs->empty())
             continue;
         if (out.points.size() >= static_cast<std::size_t>(limits::points))
-            return std::unexpected(bad(where, "has more than 32 slices that are points"));
+            return std::unexpected(bad(where, core::tr("sprite_ase.has_more_than_32_slices")));
         out.points.push_back({s.name, std::move(*runs)});
     }
     std::ranges::sort(out.points, {}, &anim::sprite_point::name);
@@ -371,55 +366,55 @@ std::string sprite_difference(const anim::sprite_sheet& json_sprite,
                               const anim::sprite_sheet& ase) {
     const auto n = [](std::size_t v) { return std::to_string(v); };
     if (json_sprite.frames.size() != ase.frames.size())
-        return "it has " + n(json_sprite.frames.size()) + " frames, the .ase " +
-               n(ase.frames.size());
+        return core::tr("sprite_ase.has_frames_ase",
+                        {n(json_sprite.frames.size()), n(ase.frames.size())});
     for (std::size_t k = 0; k < ase.frames.size(); ++k) {
         const auto& a = json_sprite.frames[k];
         const auto& b = ase.frames[k];
         const std::string frame = "frame " + n(k);
         if (a.w != b.w || a.h != b.h)
-            return frame + " is " + std::to_string(a.w) + " by " + std::to_string(a.h) +
-                   ", in the .ase " + std::to_string(b.w) + " by " + std::to_string(b.h);
+            return core::tr("sprite_ase.ase", {frame, std::to_string(a.w), std::to_string(a.h),
+                                               std::to_string(b.w), std::to_string(b.h)});
         if (a.ticks != b.ticks)
-            return frame + " is shown for " + std::to_string(a.ticks) + " ticks, in the .ase " +
-                   std::to_string(b.ticks);
+            return core::tr("sprite_ase.shown_ticks_ase",
+                            {frame, std::to_string(a.ticks), std::to_string(b.ticks)});
         if (a.origin_x != b.origin_x || a.origin_y != b.origin_y)
-            return frame + "'s origin is " + pair_text(a.origin_x, a.origin_y) + ", in the .ase " +
-                   pair_text(b.origin_x, b.origin_y);
+            return core::tr("sprite_ase.s_origin_ase", {frame, pair_text(a.origin_x, a.origin_y),
+                                                        pair_text(b.origin_x, b.origin_y)});
         if (a.picture.format != b.picture.format)
-            return frame + " is " +
-                   (a.picture.format == content::pixel_format::rgba8 ? "in full colour"
-                                                                     : "of palette colours") +
-                   ", in the .ase it is not";
+            return core::tr("sprite_ase.ase_not",
+                            {frame, (a.picture.format == content::pixel_format::rgba8
+                                         ? core::tr("sprite_ase.full_colour")
+                                         : core::tr("sprite_ase.palette_colours"))});
         if (a.picture.pixels != b.picture.pixels || a.part_x != b.part_x || a.part_y != b.part_y)
-            return frame + "'s pixels are not the .ase's";
+            return core::tr("sprite_ase.s_pixels_not_ases", {frame});
     }
     // (The JSON may add to the .ase's tags what an Aseprite file cannot say: a 'next', and the
     // tags a 'mirror_as' makes.)
     for (const auto& b : ase.tags) {
         const int at = json_sprite.tag_index(b.name);
         if (at < 0)
-            return "it has no tag '" + b.name + "', which the .ase has";
+            return core::tr("sprite_ase.has_no_tag_which_ase", {b.name});
         const auto& a = json_sprite.tags[static_cast<std::size_t>(at)];
         if (a.from != b.from || a.to != b.to || a.direction != b.direction || a.repeat != b.repeat)
-            return "the tag '" + a.name + "' is not the .ase's (its frames, direction or repeat)";
+            return core::tr("sprite_ase.tag_not_ases_frames_direction", {a.name});
     }
     for (const auto& a : json_sprite.tags)
         if (!a.mirrored && ase.tag_index(a.name) < 0)
-            return "it has a tag '" + a.name + "', which the .ase has not";
+            return core::tr("sprite_ase.has_tag_which_ase_has", {a.name});
     if (json_sprite.points.size() != ase.points.size())
-        return "it has " + n(json_sprite.points.size()) + " points, the .ase " +
-               n(ase.points.size()) + " slices that are";
+        return core::tr("sprite_ase.has_points_ase_slices",
+                        {n(json_sprite.points.size()), n(ase.points.size())});
     for (std::size_t i = 0; i < ase.points.size(); ++i) {
         const auto& a = json_sprite.points[i];
         const auto& b = ase.points[i];
         if (a.name != b.name)
-            return "it has a point '" + a.name + "' where the .ase has '" + b.name + "'";
+            return core::tr("sprite_ase.has_point_where_ase_has", {a.name, b.name});
         const auto same = [](const anim::sprite_point_run& x, const anim::sprite_point_run& y) {
             return x.from == y.from && x.to == y.to && x.x == y.x && x.y == y.y;
         };
         if (!std::ranges::equal(a.runs, b.runs, same))
-            return "the point '" + a.name + "' is not where the .ase's slice puts it";
+            return core::tr("sprite_ase.point_not_where_ases_slice", {a.name});
     }
     return {};
 }

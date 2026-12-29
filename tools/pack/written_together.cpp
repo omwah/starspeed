@@ -1,5 +1,6 @@
 #include "pack/written_together.h"
 
+#include "core/words.h"
 #include "pack/tiled_tiles.h"
 
 #include <cstdio>
@@ -78,8 +79,9 @@ core::result<void> written_together::add(const fs::path& place, std::string_view
         fs::create_directories(place.parent_path(), error);
     const auto fresh = beside(place, bytes, ".importing");
     if (!fresh)
-        return core::fail(core::errc::io,
-                          utf8_of_path(place) + ": cannot be written (nothing is written)");
+        return core::fail(
+            core::errc::io,
+            core::tr("written_together.cannot_written_nothing_written", {utf8_of_path(place)}));
     files_.push_back({place, *fresh, {}});
     return {};
 }
@@ -97,7 +99,7 @@ core::result<void> written_together::put() {
                 f.old = *old;
                 fs::permissions(f.old, fs::status(f.place, none).permissions(), none);
             } else {
-                why = "the file there before cannot be copied";
+                why = core::tr("written_together.file_there_before_cannot_copied");
             }
         }
         if (why.empty()) {
@@ -114,22 +116,22 @@ core::result<void> written_together::put() {
             if (before.old.empty()) {
                 fs::remove(before.place, back);
                 if (back)
-                    left += "; " + utf8_of_path(before.place) +
-                            " is new and could not be taken away again: delete it";
+                    left += core::tr("written_together.new_could_not_taken_away",
+                                     {utf8_of_path(before.place)});
                 continue;
             }
             move_(before.old, before.place, back);
             if (back)
-                left +=
-                    "; " + utf8_of_path(before.place) +
-                    " is the new one, and the one there before could not be put back: it is kept "
-                    "as " +
-                    utf8_of_path(before.old) + ", so rename that to " +
-                    utf8_of_path(before.place.filename());
+                left += core::tr("written_together.new_one_one_there_before",
+                                 {utf8_of_path(before.place), utf8_of_path(before.old),
+                                  utf8_of_path(before.place.filename())});
             before.old.clear();
         }
-        return core::fail(core::errc::io, utf8_of_path(f.place) + ": cannot be written (" + why +
-                                              (left.empty() ? "; nothing is written" : left) + ")");
+        return core::fail(
+            core::errc::io,
+            core::tr("written_together.cannot_written",
+                     {utf8_of_path(f.place), why,
+                      (left.empty() ? core::tr("written_together.nothing_written") : left)}));
     }
     return {};
 }

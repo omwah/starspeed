@@ -51,9 +51,15 @@ that a recording gives the same pictures on every machine.
 
 ## In the code
 
-`core::tr("key", {values})` (`engine/core/words.h`) gives a text; the studio's own are asked for with `studio::tr`. A new
-message is a new line in the file of words, with its key in the code. `tools/lint_words.py`, which `tools/lint.sh` runs,
-finds a key with no words and words with no use.
+`core::tr("key", {values})` (`engine/core/words.h`) gives a text, and `studio::tr` one of the studio's own. An error
+raised in a script's call is `script::lua_fail(state, "key", {values})` (`engine/script/lua_fail.h`). A new message is a
+new line in the file of words, with its key in the code. `tools/lint_words.py`, which `tools/lint.sh` runs, finds a key
+with no words and words with no use.
 
-Some texts stay in the code, because a program reads them and not only a person: names of values and of kinds, what the
-studio writes into a pack's files, and the lines that the studio reads from what the game prints.
+Some texts stay in the code:
+
+- What a program reads and not only a person: names of values and of kinds, what the studio and `starspeed-pack` write
+  into a pack's files, and the lines that the studio reads from what the game prints.
+- The reports of benchmarks and of the graphics card (`--graphics-report`), and the lines that begin with `graphics:`,
+  which are compared between machines.
+- Checks of the program's own making, which only a fault in the code can bring out.

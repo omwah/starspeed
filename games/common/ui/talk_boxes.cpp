@@ -1,5 +1,6 @@
 #include "games/common/ui/talk_boxes.h"
 
+#include "core/words.h"
 #include "games/common/ui/control_schemes.h"
 
 #include <algorithm>
@@ -61,7 +62,7 @@ page_hint page_hint_for(const input::input_state& in) {
             codes, [&](const auto& code) { return code.starts_with(pad ? "pad:" : "key:"); });
         std::string said = at == codes.end() ? std::string() : code_words(*at);
         if (!pad)
-            said += said.empty() ? "Wheel" : " or wheel";
+            said += said.empty() ? "Wheel" : core::tr("talk_boxes.wheel");
         return said;
     };
     const auto line = [](const std::string& control, const char* does) {

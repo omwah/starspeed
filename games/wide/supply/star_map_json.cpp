@@ -1,6 +1,7 @@
 #include "games/wide/supply/star_map_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/trade/trade.h"
 
 #include <array>
@@ -28,14 +29,14 @@ public:
         return false;
     }
     bool refuse(const std::string& at, const json& value, const std::string& accepted) {
-        return fail(at, "The value " + core::json_told(value) + " is not accepted. Give " +
-                            accepted + ".");
+        return fail(at, core::tr("star_map_json.value_not_accepted_give",
+                                 {core::json_told(value), accepted}));
     }
     /// Whether `in` is an object that has no keys but `known`.
     bool keys(const json& in, const std::string& at, std::initializer_list<std::string_view> known,
               const std::string& example) {
         if (!in.is_object())
-            return refuse(at, in, "an object, for example " + example);
+            return refuse(at, in, core::tr("star_map_json.object", {example}));
         for (const auto& [key, value] : in.items()) {
             bool is_known = false;
             std::string all;
@@ -44,8 +45,8 @@ public:
                 all += (all.empty() ? "'" : ", '") + std::string(one) + "'";
             }
             if (!is_known)
-                return fail(at, "The key '" + key + "' is not known here. The keys are " + all +
-                                    ", for example " + example + ".");
+                return fail(at,
+                            core::tr("star_map_json.key_not_known_here_keys", {key, all, example}));
         }
         return true;
     }
@@ -73,8 +74,7 @@ public:
         }
         if (!good)
             return refuse(under(at, key), *value,
-                          "a colour as red, green and blue, three whole numbers from 0 to 255, "
-                          "for example [255, 214, 150]");
+                          core::tr("star_map_json.colour_red_green_blue_three"));
         out = made;
         return true;
     }
@@ -88,9 +88,9 @@ public:
             const auto told = [](double v) {
                 return json(v == static_cast<int>(v) ? json(static_cast<int>(v)) : json(v)).dump();
             };
-            return refuse(under(at, key), *value,
-                          what + ", a number from " + told(low) + " to " + told(high) +
-                              ", for example " + example);
+            return refuse(
+                under(at, key), *value,
+                core::tr("star_map_json.number_from", {what, told(low), told(high), example}));
         }
         out = value->get<double>();
         return true;
@@ -103,8 +103,8 @@ public:
         const double given = value->is_number() ? value->get<double>() : low - 1.0;
         if (given < low || given > high || given != std::floor(given))
             return refuse(under(at, key), *value,
-                          what + ", a whole number from " + std::to_string(low) + " to " +
-                              std::to_string(high) + ", for example " + example);
+                          core::tr("star_map_json.whole_number_from",
+                                   {what, std::to_string(low), std::to_string(high), example}));
         out = static_cast<int>(given);
         return true;
     }
@@ -115,7 +115,7 @@ public:
         if (!value)
             return true;
         if (!value->is_boolean())
-            return refuse(under(at, key), *value, "true or false: " + what);
+            return refuse(under(at, key), *value, core::tr("star_map_json.true_false", {what}));
         out = value->get<bool>();
         return true;
     }
@@ -150,13 +150,11 @@ public:
         static constexpr std::array<std::pair<std::string_view, frame>, 2> frames{
             {{"round", frame::round}, {"square", frame::square}}};
         if (!one_of(in, "shape", shapes, out.form, at,
-                    "\"dot\" (flat and round), \"ball\" (a shaded ball), \"ring\", \"square\", "
-                    "\"star\" (four points) or \"picture\" (with the key 'picture')") ||
-            !number(in, "size", 1, 128, out.size, at, "how wide the dot is, in the chart's units",
-                    "10") ||
+                    core::tr("star_map_json.dot_flat_round_ball_shaded")) ||
+            !number(in, "size", 1, 128, out.size, at,
+                    core::tr("star_map_json.how_wide_dot_charts_units"), "10") ||
             !one_of(in, "frame", frames, out.framed, at,
-                    "\"round\" (the picture is cut to a circle) or \"square\" (it is shown "
-                    "whole)") ||
+                    core::tr("star_map_json.round_picture_cut_circle_square")) ||
             !colour(in, "frame_colour", out.frame_colour, at))
             return false;
         if (const auto* value = find(in, "picture")) {
@@ -168,8 +166,7 @@ public:
                 name->find_first_of("\\:") == std::string::npos && !name->ends_with(".png");
             if (!good)
                 return refuse(under(at, "picture"), *value,
-                              "the name of a picture in the folder pictures, without .png, for "
-                              "example \"suns/harbour\" for pictures/suns/harbour.png");
+                              core::tr("star_map_json.name_picture_folder_pictures_without"));
             out.picture = *name;
         }
         return true;
@@ -179,12 +176,9 @@ public:
                   const star_map_look::dot_look* common) {
         const bool has = !of.picture.empty() || (common && !common->picture.empty());
         if (of.form == star_map_look::shape::picture && !has)
-            return fail(at, "The shape \"picture\" needs the key 'picture', for example "
-                            "{\"shape\": \"picture\", \"picture\": \"suns/harbour\"}.");
+            return fail(at, core::tr("star_map_json.shape_picture_needs_key_picture"));
         if ((of.framed || of.frame_colour) && !has)
-            return fail(at, "'frame' and 'frame_colour' are for a picture. Give the key 'picture' "
-                            "too, for example {\"picture\": \"suns/harbour\", \"frame\": "
-                            "\"round\"}, or leave them out.");
+            return fail(at, core::tr("star_map_json.frame_frame_colour_picture_give"));
         return true;
     }
 
@@ -196,20 +190,18 @@ public:
             const auto* value = find(in, key);
             const auto* name = value ? value->get_ptr<const std::string*>() : nullptr;
             if (!name || name->empty())
-                return fail(at, "A line needs 'from' and 'to', the two systems it joins, for "
-                                "example " +
-                                    example + ".");
+                return fail(at, core::tr("star_map_json.line_needs_from_two_systems", {example}));
             *end = trade::system_key(*name);
         }
         if (out.from == out.to)
-            return fail(at, "The line begins and ends at the same system, '" + out.from +
-                                "'. Give two different systems, for example " + example + ".");
+            return fail(
+                at, core::tr("star_map_json.line_begins_ends_same_system", {out.from, example}));
         return colour(in, "colour", out.colour, at) && width(in, out.width, at) &&
-               flag(in, "dashed", out.dashed, at, "whether the line is dashed");
+               flag(in, "dashed", out.dashed, at, core::tr("star_map_json.whether_line_dashed"));
     }
     bool width(const json& in, std::optional<double>& out, const std::string& at) {
-        return number(in, "width", .25, 32, out, at, "how wide the line is, in the chart's units",
-                      "1.5");
+        return number(in, "width", .25, 32, out, at,
+                      core::tr("star_map_json.how_wide_line_charts_units"), "1.5");
     }
 
     bool lines(const json& in, star_map_look::lines_look& out) {
@@ -219,13 +211,13 @@ public:
         const std::string example = "{\"list\": [{\"from\": \"harbour\", \"to\": \"margin\"}]}";
         if (!keys(in, "lines", {"colour", "width", "dashed", "which", "list"}, example) ||
             !colour(in, "colour", out.colour, "lines") || !width(in, out.width, "lines") ||
-            !flag(in, "dashed", out.dashed, "lines", "whether the lines are dashed"))
+            !flag(in, "dashed", out.dashed, "lines",
+                  core::tr("star_map_json.whether_lines_dashed")))
             return false;
         if (const auto* list = find(in, "list")) {
             if (!list->is_array())
                 return refuse("lines.list", *list,
-                              "a list of lines, for example "
-                              "[{\"from\": \"harbour\", \"to\": \"margin\"}]");
+                              core::tr("star_map_json.list_lines_from_harbour_margin"));
             for (std::size_t i = 0; i < list->size(); ++i)
                 if (!line((*list)[i], out.list.emplace_back(),
                           "lines.list[" + std::to_string(i) + "]"))
@@ -233,15 +225,13 @@ public:
             out.which = which::listed;
         }
         return one_of(in, "which", ways, out.which, "lines",
-                      "\"none\" (no lines but the course), \"listed\" (those of 'list') or "
-                      "\"near\" (one between every two systems one leg of a journey apart)");
+                      core::tr("star_map_json.none_no_lines_but_course"));
     }
 
     bool look(const json& in, star_map_look& out) {
         const std::string example = "{\"dots\": {\"shape\": \"ball\", \"size\": 10}}";
         if (!in.is_object())
-            return fail("", "The file must hold an object, for example " + example +
-                                ", or {} for the usual look.");
+            return fail("", core::tr("star_map_json.file_must_hold_object_usual", {example}));
         if (!keys(in, "", {"dots", "lines", "course", "grid", "dust", "names", "turn", "systems"},
                   example))
             return false;
@@ -252,12 +242,9 @@ public:
                       {"shape", "size", "colours", "picture", "frame", "frame_colour", "depth"},
                       "{\"shape\": \"ball\", \"size\": 10, \"colours\": \"sun\"}") ||
                 !number(*dots, "depth", 1, 4, out.dots.depth, "dots",
-                        "how strongly near and far dots differ in size and brightness (1 is as "
-                        "they would be seen)",
-                        "2") ||
+                        core::tr("star_map_json.how_strongly_near_far_dots"), "2") ||
                 !one_of(*dots, "colours", orders, out.dots.holder_first, "dots",
-                        "\"sun\" (a system has its sun's colour) or \"holder\" (it has the colour "
-                        "of whoever holds it)") ||
+                        core::tr("star_map_json.sun_system_has_suns_colour")) ||
                 !dot(*dots, out.dots, "dots") || !dot_fits(out.dots, "dots", nullptr))
                 return false;
         }
@@ -278,16 +265,15 @@ public:
             out.grid.show = true;
             if (!keys(*grid, "grid", {"show", "shape", "level", "colour", "uprights"},
                       "{\"colour\": [40, 50, 60], \"uprights\": true}") ||
-                !flag(*grid, "show", out.grid.show, "grid", "whether the grid is drawn") ||
+                !flag(*grid, "show", out.grid.show, "grid",
+                      core::tr("star_map_json.whether_grid_drawn")) ||
                 !one_of(*grid, "shape", shapes, out.grid.form, "grid",
-                        "\"squares\", \"disc\" (three rings and spokes that turn with the map) or "
-                        "\"ring\" (one ring with marks round it)") ||
+                        core::tr("star_map_json.squares_disc_three_rings_spokes")) ||
                 !one_of(*grid, "level", levels, out.grid.middle, "grid",
-                        "\"lowest\" (the grid lies under the systems, at the height of the lowest) "
-                        "or \"middle\" (it goes through the middle of the map)") ||
+                        core::tr("star_map_json.lowest_grid_lies_under_systems")) ||
                 !colour(*grid, "colour", out.grid.colour, "grid") ||
                 !flag(*grid, "uprights", out.grid.uprights, "grid",
-                      "whether a thin line goes from each system to the grid"))
+                      core::tr("star_map_json.whether_thin_line_goes_from")))
                 return false;
         }
         if (const auto* dust = find(in, "dust")) {
@@ -295,7 +281,7 @@ public:
             if (!keys(*dust, "dust", {"count", "colour"},
                       "{\"count\": 150, \"colour\": [120, 130, 160]}") ||
                 !whole_number(*dust, "count", 0, 1000, out.dust.count, "dust",
-                              "about how many small lights are seen behind the map", "150") ||
+                              core::tr("star_map_json.about_how_many_small_lights"), "150") ||
                 !colour(*dust, "colour", out.dust.colour, "dust"))
                 return false;
         }
@@ -309,19 +295,16 @@ public:
             if (!keys(*turn, "turn", {"seconds", "yaw", "tilt", "height_drawn", "room"},
                       "{\"seconds\": 40, \"yaw\": 25, \"tilt\": 30}") ||
                 !number(*turn, "seconds", 5, 3600, out.turn.seconds, "turn",
-                        "how long the map takes to turn once by itself", "40") ||
+                        core::tr("star_map_json.how_long_map_takes_turn"), "40") ||
                 !number(*turn, "yaw", -360, 360, out.turn.yaw, "turn",
-                        "how far the map is turned as it opens, in degrees", "25") ||
+                        core::tr("star_map_json.how_far_map_turned_opens"), "25") ||
                 !number(*turn, "tilt", 4, 90, out.turn.tilt, "turn",
-                        "how steeply the map is looked down on as it opens, in degrees (90 is "
-                        "from straight above)",
-                        "30") ||
+                        core::tr("star_map_json.how_steeply_map_looked_down"), "30") ||
                 !number(*turn, "height_drawn", 0, 1000, out.turn.height_drawn, "turn",
-                        "how large the systems' heights are drawn, in per cent", "100"))
+                        core::tr("star_map_json.how_large_systems_heights_drawn"), "100"))
                 return false;
             if (const auto* room = find(*turn, "room")) {
-                const std::string what = "how much of the view is left free there, in the chart's "
-                                         "units";
+                const std::string what = core::tr("star_map_json.how_much_view_left_free");
                 out.turn.room = star_map_look::turn_look::margins{};
                 auto& made = *out.turn.room;
                 if (!keys(*room, "turn.room", {"sides", "above", "below"},
@@ -335,8 +318,7 @@ public:
         if (const auto* systems = find(in, "systems")) {
             if (!systems->is_object())
                 return refuse("systems", *systems,
-                              "an object with a key for each system, for example {\"harbour\": "
-                              "{\"colour\": [255, 214, 150]}}");
+                              core::tr("star_map_json.object_key_each_system_harbour"));
             for (const auto& [name, given] : systems->items()) {
                 const std::string at = "systems." + name;
                 star_map_look::system_look made;
@@ -347,8 +329,7 @@ public:
                     !dot_fits(made, at, &out.dots))
                     return false;
                 if (!out.systems.emplace(trade::system_key(name), std::move(made)).second)
-                    return fail(at, "The system is given twice. Large and small letters count the "
-                                    "same. Leave one of the two out.");
+                    return fail(at, core::tr("star_map_json.system_given_twice_large_small"));
             }
         }
         return true;
@@ -360,8 +341,8 @@ public:
 core::result<star_map_look> read_star_map_json(std::string_view text, const std::string& file) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return core::fail(core::errc::invalid,
-                          file + ": The file is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::invalid, core::tr("star_map_json.file_not_json",
+                                                        {file, core::json_fault_note(text)}));
     look_reader reader;
     star_map_look out;
     if (!reader.look(in, out))

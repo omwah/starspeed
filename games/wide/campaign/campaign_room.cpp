@@ -1,5 +1,6 @@
 // The campaign's rooms: the screen of a room a script registered, with its set file read, its
 // backdrop and its objects' sprites taken from the game's files.
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/talks_subsystem.h"
 #include "games/common/hooks/room_scripts.h"
@@ -179,33 +180,33 @@ core::result<saved_room> read_saved_room(const nlohmann::json& in) {
         return core::fail(core::errc::invalid, why);
     };
     if (!in.is_object())
-        return bad("it must be an object of \"name\", \"args\" and \"state\"");
+        return bad(core::tr("campaign_room.must_object_name_args_state"));
     // (Its depth first: what is too deep is not written out to be measured.)
     if (depth_of(in, room::ceilings::saved_depth + 2) > room::ceilings::saved_depth + 2)
-        return bad("its tables go more than " + std::to_string(room::ceilings::saved_depth) +
-                   " deep (a technical ceiling)");
+        return bad(core::tr("campaign_room.tables_go_more_than_deep",
+                            {std::to_string(room::ceilings::saved_depth)}));
     if (in.dump().size() > room::ceilings::saved_bytes)
-        return bad("it comes to more than " + std::to_string(room::ceilings::saved_bytes >> 20) +
-                   " MiB (a technical ceiling of a room in a saved game)");
+        return bad(core::tr("campaign_room.comes_more_than_mib_technical",
+                            {std::to_string(room::ceilings::saved_bytes >> 20)}));
     for (const auto& [key, value] : in.items())
         if (key != "name" && key != "args" && key != "state")
-            return bad("there is nothing called '" + key.substr(0, 32) + "'");
+            return bad(core::tr("campaign_room.there_nothing_called", {key.substr(0, 32)}));
     saved_room out;
     const auto name = in.find("name");
     if (name == in.end() || !name->is_string() || !room::room_name(name->get<std::string>()))
-        return bad("\"name\" must be the name of a room");
+        return bad(core::tr("campaign_room.name_must_name_room"));
     out.name = name->get<std::string>();
     if (const auto args = in.find("args"); args != in.end()) {
         if (!args->is_object() && !args->is_array())
-            return bad("\"args\" must be a table of plain values");
+            return bad(core::tr("campaign_room.args_must_table_plain_values"));
         if (depth_of(*args, room::ceilings::saved_depth) > room::ceilings::saved_depth)
-            return bad("\"args\": its tables go more than " +
-                       std::to_string(room::ceilings::saved_depth) + " deep (a technical ceiling)");
+            return bad(core::tr("campaign_room.args_tables_go_more_than",
+                                {std::to_string(room::ceilings::saved_depth)}));
         out.args = args->dump();
     }
     const auto state = in.find("state");
     if (state == in.end())
-        return bad("\"state\" is needed");
+        return bad(core::tr("campaign_room.state_needed"));
     auto kept = room::kept_from_json(*state);
     if (!kept)
         return bad("\"state\": " + kept.error().message);
@@ -230,8 +231,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         const std::string path = room::set_path(*named);
         const auto bytes = self->files().read(path);
         if (!bytes) {
-            why = "the room '" + room_name + "' has no set file " + path +
-                  " (a room without one says set = false)";
+            why = core::tr("campaign_room.room_has_no_set_file", {room_name, path});
             return nullptr;
         }
         auto read = room::read_set(
@@ -248,8 +248,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         const auto shown = self->stood_in(self->content_->stood_in().pictures, set.backdrop);
         a.backdrop = self->content_->picture(shown);
         if (!a.backdrop) {
-            why = room::set_path(script->options().set.value_or(room_name)) +
-                  ": 'backdrop': the game has no picture pictures/" + shown + ".png";
+            why = core::tr("campaign_room.backdrop_game_has_no_picture",
+                           {room::set_path(script->options().set.value_or(room_name)), shown});
             return nullptr;
         }
         // (One in full colour has no palette for the sprites and the words: they take the game's.)
@@ -263,18 +263,16 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         if (!window.glass.empty()) {
             const auto glass = self->stood_in(self->content_->stood_in().pictures, window.glass);
             one.glass = self->content_->picture(glass);
-            const auto at = room::set_path(script->options().set.value_or(room_name)) +
-                            ": the window '" + window.id + "': ";
+            const auto at =
+                core::tr("campaign_room.window",
+                         {room::set_path(script->options().set.value_or(room_name)), window.id});
             if (!one.glass) {
-                why = at + "its 'glass' names the picture pictures/" + glass +
-                      ".png, which the game has not. A picture of the pack is accepted (for "
-                      "example \"glass_ahead\", which is pictures/glass_ahead.png), or no 'glass' "
-                      "for a pane that is all glass.";
+                why = core::tr("campaign_room.glass_names_picture_pictures_png", {at, glass});
                 return nullptr;
             }
             if (const auto wrong = room::mask_fault(window, *one.glass); !wrong.empty()) {
-                why = at + "its 'glass' picture pictures/" + glass +
-                      ".png cannot be used: " + wrong + ".";
+                why =
+                    core::tr("campaign_room.glass_picture_pictures_png_cannot", {at, glass, wrong});
                 return nullptr;
             }
         }
@@ -410,29 +408,29 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     a.trade = [self](int species, std::string& why_not) -> std::unique_ptr<ui::screen> {
         // (As a talk's `trade` action opens it: the species' prices, the page over the room.)
         if (!self->mod_variables()) {
-            why_not = "no game is being played";
+            why_not = core::tr("campaign_room.no_game_being_played");
             return nullptr;
         }
         if (!self->has_subsystem(subsystem_names::trade)) {
-            why_not = "the game has no trade";
+            why_not = core::tr("campaign_room.game_has_no_trade");
             return nullptr;
         }
         auto page = self->make_trade(species);
         if (!page)
-            why_not = "the species " + std::to_string(species) +
-                      " has no prices to trade at (prices.json)";
+            why_not =
+                core::tr("campaign_room.species_has_no_prices_trade", {std::to_string(species)});
         return page;
     };
     a.looks = [self](std::shared_ptr<std::optional<room::pilot_worn>> kept,
                      std::string& why_not) -> std::unique_ptr<ui::screen> {
         const auto page = self->content_->pilot();
         if (!page) {
-            why_not = "the game has no pilot to change the looks of (pilot.json)";
+            why_not = core::tr("campaign_room.game_has_no_pilot_change");
             return nullptr;
         }
         const auto view = self->world().view<variables, player_tag>();
         if (view.begin() == view.end()) {
-            why_not = "no game is being played";
+            why_not = core::tr("campaign_room.no_game_being_played");
             return nullptr;
         }
         const auto& now = view.get<variables>(*view.begin());
@@ -458,12 +456,11 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         for (const auto& e : set.emitters)
             if (const auto kind = lighting->effects.find(e.effect);
                 kind == lighting->effects.end() || kind->second.rate <= 0)
-                std::fprintf(stderr,
-                             "%s: the emitter '%s' gives nothing off, because %s has no kind of "
-                             "particles '%s' with a 'rate'.\n",
-                             room::set_path(a.script->options().set.value_or(room_name)).c_str(),
-                             e.id.c_str(), std::string(supply::particles_path).c_str(),
-                             e.effect.c_str());
+                std::fputs(core::tr("campaign_room.emitter_gives_nothing_off_because",
+                                    {room::set_path(a.script->options().set.value_or(room_name)),
+                                     e.id, std::string(supply::particles_path), e.effect})
+                               .c_str(),
+                           stderr);
         a.emitters = set.emitters;
         a.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
         a.lights = self->lights_;
@@ -476,8 +473,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     // resumes in it, over the checkpoint the game names it inside.)
     if (self->data().saving.declared)
         a.files = [self, over = how.over](bool saving, const nlohmann::json& kept,
-                         std::shared_ptr<std::unique_ptr<ui::screen>> sink,
-                         std::string& refusal) -> std::unique_ptr<ui::screen> {
+                                          std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                                          std::string& refusal) -> std::unique_ptr<ui::screen> {
             if (saving) {
                 refusal = self->room_save_refusal();
                 if (refusal.empty() && !self->mod_variables())

@@ -1,5 +1,7 @@
 #include "formats/original/lzw.h"
 
+#include "core/words.h"
+
 #include <cstdint>
 
 namespace starspeed::formats {
@@ -46,7 +48,7 @@ std::vector<std::uint16_t> read_codes(byte_view data, int max_bits) {
 
 core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
     if (max_bits < 9 || max_bits > 16)
-        return fail(errc::bad_format, "lzw: bad code width");
+        return fail(errc::bad_format, core::tr("lzw.lzw_bad_code_width"));
     const auto codes = read_codes(data, max_bits);
     const std::size_t dict_size = std::size_t{1} << max_bits;
 
@@ -82,7 +84,7 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
             else if (k == next)
                 head = first[w]; // the string being defined right now
             else
-                return fail(errc::bad_format, "lzw: invalid code in stream");
+                return fail(errc::bad_format, core::tr("lzw.lzw_invalid_code_stream"));
             prefix[next] = w;
             suffix[next] = head;
             first[next] = first[w];

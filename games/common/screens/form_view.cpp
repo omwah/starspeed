@@ -1,5 +1,6 @@
 #include "games/common/screens/form_view.h"
 
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
@@ -229,9 +230,9 @@ std::vector<std::string> form_view::beyond(const render::renderer& r,
             const auto& n = *c.node;
             const auto& name = !n.name.empty() ? n.name : n.options.id;
             const std::string who =
-                n.kind == ui::control_kind::heads  ? std::string("a table's headings")
+                n.kind == ui::control_kind::heads  ? core::tr("form_view.tables_headings")
                 : name.empty()                     ? std::string("a control")
-                : n.kind == ui::control_kind::line ? "the row '" + c.id + "'"
+                : n.kind == ui::control_kind::line ? core::tr("form_view.row", {c.id})
                                                    : "'" + name.substr(0, 40) + "'";
             int high = c.area.h;
             if (n.kind == ui::control_kind::words)
@@ -240,17 +241,13 @@ std::vector<std::string> form_view::beyond(const render::renderer& r,
             const int right = c.room.x + c.room.w, bottom = c.room.y + c.room.h;
             std::string wrong;
             if (c.area.w < 1)
-                wrong = who + " has no width left: the others in its row take it all. Give them "
-                              "smaller widths ('width').";
+                wrong = core::tr("form_view.has_no_width_left_others", {who});
             else if (c.area.x + c.area.w > right)
-                wrong = who + " ends " + std::to_string(c.area.x + c.area.w - right) +
-                        " to the right of the part of the page it is laid out in. Give the "
-                        "controls of its row smaller widths ('width').";
+                wrong = core::tr("form_view.ends_right_part_page_laid",
+                                 {who, std::to_string(c.area.x + c.area.w - right)});
             else if (c.area.y + high > bottom)
-                wrong = who + " ends " + std::to_string(c.area.y + high - bottom) +
-                        " below the part of the page it is laid out in. Make the page's 'area' (or "
-                        "the place it is in, 'at') higher, show fewer 'lines' of a list, or put "
-                        "some of the controls in tabs.";
+                wrong = core::tr("form_view.ends_below_part_page_laid",
+                                 {who, std::to_string(c.area.y + high - bottom)});
             else
                 continue;
             if (std::ranges::find(out, wrong) == out.end())

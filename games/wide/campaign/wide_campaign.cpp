@@ -2,6 +2,7 @@
 // (wide_campaign_scenes, the campaign's friend).
 #include "games/wide/campaign/wide_campaign.h"
 
+#include "core/words.h"
 #include "games/wide/room/room_state.h"
 
 #include <cstdio>
@@ -33,16 +34,18 @@ void wide_campaign_scenes::room_state(campaign& game, const std::string& arg,
                                       std::map<std::string, std::int64_t>* vars) const {
     auto action = room::read_room_state(arg);
     if (!action)
-        std::fprintf(stderr, "a conversation's action %s\n", action.error().message.c_str());
+        std::fputs(core::tr("wide_campaign.conversations_action", {action.error().message}).c_str(),
+                   stderr);
     else if (!game.room_shown_->room)
-        std::fprintf(stderr,
-                     "a conversation's action room_state:%s does nothing: no room is shown\n",
-                     arg.c_str());
+        std::fputs(core::tr("wide_campaign.conversations_action_room_state_does", {arg}).c_str(),
+                   stderr);
     else if (auto done = room::apply_room_state(*action, *game.room_shown_->room,
                                                 game.room_shown_->name, vars);
              !done)
-        std::fprintf(stderr, "a conversation's action room_state:%s does nothing: %s\n",
-                     arg.c_str(), done.error().message.c_str());
+        std::fputs(core::tr("wide_campaign.conversations_action_room_state_does_nothing",
+                            {arg, done.error().message})
+                       .c_str(),
+                   stderr);
 }
 
 std::unique_ptr<scenes_and_rooms> make_wide_scenes_and_rooms() {

@@ -1,6 +1,8 @@
 // A recording's camera: its file, and a take made into it (see the header).
 #include "games/wide/screens/film_camera.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cstdlib>
@@ -92,7 +94,7 @@ bool camera_path::jumps_at(std::uint64_t tick) const {
 }
 
 std::string camera_path::text() const {
-    std::string out = "starspeed-camera 1\n";
+    std::string out = core::tr("film_camera.starspeed_camera_1");
     for (const auto& k : keys) {
         out += std::to_string(k.tick);
         if (k.how == key::kind::game) {
@@ -121,13 +123,14 @@ std::string camera_path::text() const {
 core::result<camera_path> camera_path::parse(std::string_view text, const std::string& what) {
     camera_path out;
     if (text.size() > most_bytes)
-        return fail(errc::invalid, what + " is larger than a camera file can be (16 MB).");
+        return fail(errc::invalid, core::tr("film_camera.larger_than_camera_file_can", {what}));
     bool headed = false;
     int line_number = 0;
     combat::wide::mat level = combat::wide::identity();
     bool on = false; ///< the camera is on after the keys read
     const auto bad = [&](const std::string& why) {
-        return fail(errc::bad_format, what + ", line " + std::to_string(line_number) + ": " + why);
+        return fail(errc::bad_format,
+                    core::tr("film_camera.line", {what, std::to_string(line_number), why}));
     };
     for (std::size_t at = 0; at < text.size();) {
         const auto end = text.find('\n', at);
@@ -148,7 +151,7 @@ core::result<camera_path> camera_path::parse(std::string_view text, const std::s
             continue;
         if (!headed) {
             if (w.size() != 2 || w[0] != "starspeed-camera" || w[1] != "1")
-                return bad("this is not a camera file; its first line is `starspeed-camera 1`.");
+                return bad(core::tr("film_camera.not_camera_file_first_line"));
             headed = true;
             continue;
         }
@@ -160,21 +163,21 @@ core::result<camera_path> camera_path::parse(std::string_view text, const std::s
         long long tick = 0;
         if (w.size() < 2 || !number(w[0], 0, 100'000'000, tick) ||
             (w[1] != "cut" && w[1] != "to" && w[1] != "game"))
-            return bad("a key is a tick and then `cut`, `to` or `game`, for example `900 game`.");
+            return bad(core::tr("film_camera.key_tick_then_cut_game"));
         key k;
         k.tick = static_cast<std::uint64_t>(tick);
         if (!out.keys.empty() && k.tick <= out.keys.back().tick)
-            return bad("each key has a later tick than the one above it.");
+            return bad(core::tr("film_camera.each_key_has_later_tick"));
         if (out.keys.size() >= most_keys)
-            return bad("a camera file has at most 200000 keys.");
+            return bad(core::tr("film_camera.camera_file_has_most_200000"));
         if (w[1] == "game") {
             if (w.size() != 2)
-                return bad("`game` takes nothing after it.");
+                return bad(core::tr("film_camera.game_takes_nothing_after"));
             on = false;
         } else {
             k.how = w[1] == "cut" ? key::kind::cut : key::kind::to;
             if (k.how == key::kind::to && !on)
-                return bad("`to` moves on from a `cut` or `to` above it; begin with `cut`.");
+                return bad(core::tr("film_camera.moves_on_from_cut_above"));
             const bool levelled = k.how == key::kind::cut && w.size() == 19 && w[9] == "level";
             long long n[7] = {}, m[9] = {};
             constexpr long long far = 1ll << 40;
@@ -188,11 +191,11 @@ core::result<camera_path> camera_path::parse(std::string_view text, const std::s
                 fine = number(w[static_cast<std::size_t>(10 + i)], -combat::wide::one,
                               combat::wide::one, m[i]);
             if (!fine)
-                return bad(
-                    "`" + std::string(w[1]) +
-                    "` takes three places, three angles (-65536 to 65535) and a view of "
-                    "15 to 100 degrees, for example `400 to 0 -51200 17920 0 -2048 0 60`" +
-                    (k.how == key::kind::cut ? "; `level` and nine numbers may follow." : "."));
+                return bad(core::tr(
+                    "film_camera.takes_three_places_three_angles",
+                    {std::string(w[1]), (k.how == key::kind::cut
+                                             ? core::tr("film_camera.level_nine_numbers_may_follow")
+                                             : ".")}));
             if (k.how == key::kind::cut) {
                 level = combat::wide::identity();
                 for (int i = 0; levelled && i < 9; ++i)
@@ -210,7 +213,7 @@ core::result<camera_path> camera_path::parse(std::string_view text, const std::s
     }
     if (!headed)
         return fail(errc::bad_format,
-                    what + " is empty; a camera file's first line is `starspeed-camera 1`.");
+                    core::tr("film_camera.empty_camera_files_first_line", {what}));
     return out;
 }
 

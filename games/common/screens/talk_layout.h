@@ -4,6 +4,7 @@
 // `layouts/talk.json`); every position is in the units of its space.
 
 #include "core/layout.h"
+#include "core/words.h"
 #include "render/renderer.h"
 
 #include <algorithm>
@@ -120,7 +121,7 @@ struct talk_layout {
     /// Where each right-hand label starts, from the corner of its place; when not given, every
     /// label starts at `right_label_x` (the buttons are under each other).
     std::optional<int> right_label_dx;
-    point shadow;           ///< from the label
+    point shadow; ///< from the label
     int label_colour = 0, label_shadow = 0;
     /// Which of the game's `body` fonts sets the labels: 0, the first (the default), or 1, the
     /// second (the one made for screens drawn a pixel to a unit).
@@ -176,12 +177,12 @@ struct talk_layout {
         int connect_ticks = 35;      ///< the picture opening
         int grow_ticks = 35;         ///< going to full screen
         int hold_ticks = 35;         ///< how long Escape is held to hang up
-        std::string answer_words = "O: answer";
-        std::string seat_words = "Take the pilot's seat to answer.";
-        std::string hang_up_words = "Hold Esc or press Q: hang up";
-        std::string pause_words = "P: pause";
-        std::string tap_words = "Hold Esc to hang up";
-        std::string holding_words = "Hang up";
+        std::string answer_words = core::tr("live_call.answer_words");
+        std::string seat_words = core::tr("live_call.seat_words");
+        std::string hang_up_words = core::tr("live_call.hang_up_words");
+        std::string pause_words = core::tr("live_call.pause_words");
+        std::string tap_words = core::tr("live_call.tap_words");
+        std::string holding_words = core::tr("live_call.holding_words");
         /// How long a caller waits for an answer on the view screen before the call drops, in
         /// ticks (0: for ever). A dropped call counts as one hung up.
         int wait_ticks = 2100;
@@ -189,16 +190,17 @@ struct talk_layout {
         int ring_every_ticks = 210; ///< how often a call that is offered rings
         /// The console's line as an answer is wanted and again ten seconds before the call drops,
         /// and as a call is offered; `%s` is the caller's name.
-        std::string waiting_words = "%s: waiting for your answer. O.";
-        std::string ringing_words = "Call from %s. O: answer.";
-        std::string ringing_light = "Incoming: %s"; ///< the light over the window as it rings
+        std::string waiting_words = core::tr("live_call.waiting_words");
+        std::string ringing_words = core::tr("live_call.ringing_words");
+        std::string ringing_light =
+            core::tr("live_call.ringing_light"); ///< the light over the window as it rings
         /// The strip over the call in a fight; `%d` is what the hull has left.
-        std::string hull_words = "Hull %d";
-        std::string hit_words = "Hit";
-        std::string fight_words = "Fight";
-        std::string collision_words = "Collision";
+        std::string hull_words = core::tr("live_call.hull_words");
+        std::string hit_words = core::tr("live_call.hit_words");
+        std::string fight_words = core::tr("live_call.fight_words");
+        std::string collision_words = core::tr("live_call.collision_words");
         /// Said after a choice to trade that a fight takes away.
-        std::string no_trade_words = "not in a fight";
+        std::string no_trade_words = core::tr("live_call.no_trade_words");
         friend bool operator==(const live_call_look&, const live_call_look&) = default;
     };
     std::optional<live_call_look> call;

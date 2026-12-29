@@ -1,5 +1,7 @@
 #include "dos16/formats/adlib_files.h"
 
+#include "core/words.h"
+
 #include <bit>
 
 namespace starspeed::formats {
@@ -14,7 +16,7 @@ core::result<instrument_bank> parse_instrument_bank(core::byte_view file) {
     bank.major = r.u8();
     bank.minor = r.u8();
     if (r.text(6) != "ADLIB-")
-        return fail(errc::bad_format, "instrument bank: no ADLIB- signature");
+        return fail(errc::bad_format, core::tr("adlib_files.instrument_bank_no_adlib_signature"));
     r.skip(2); // how many are used
     const std::size_t count = r.u16();
     const std::size_t names = r.u32();
@@ -36,7 +38,7 @@ core::result<instrument_bank> parse_instrument_bank(core::byte_view file) {
         bank.instruments.push_back(std::move(ins));
     }
     if (!r.ok())
-        return fail(errc::bad_format, "instrument bank: a record lies outside the file");
+        return fail(errc::bad_format, core::tr("adlib_files.instrument_bank_record_lies_outside"));
     return bank;
 }
 
@@ -45,7 +47,7 @@ core::result<song> parse_song(core::byte_view file) {
     core::byte_reader r(file);
     const auto major = r.u16(), minor = r.u16();
     if (major != 0 || minor != 4)
-        return fail(errc::bad_format, "song: not a version 0.4 file");
+        return fail(errc::bad_format, core::tr("adlib_files.song_not_version_0_4"));
     r.skip(40); // a signature
     song s;
     s.ticks_per_beat = r.u16();
@@ -92,7 +94,7 @@ core::result<song> parse_song(core::byte_view file) {
         s.voices.push_back(std::move(voice));
     }
     if (!r.ok() || r.remaining() != 0)
-        return fail(errc::bad_format, "song: the tracks do not end where the file does");
+        return fail(errc::bad_format, core::tr("adlib_files.song_tracks_do_not_end"));
     return s;
 }
 

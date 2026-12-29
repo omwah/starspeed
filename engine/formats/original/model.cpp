@@ -1,5 +1,7 @@
 #include "formats/original/model.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <string>
 
@@ -51,7 +53,7 @@ core::result<std::vector<model_command>> parse_list(core::byte_view data, std::s
     for (int guard = 0; guard < 100000; ++guard) {
         const std::uint8_t op = c.u8();
         if (!c.ok())
-            return fail(errc::bad_format, "model: a drawing list runs off the end of the file");
+            return fail(errc::bad_format, core::tr("model.model_drawing_list_runs_off"));
         model_command cmd;
         if (op == 0xFF) {
             cmd.what = model_command::kind::end;
@@ -80,7 +82,7 @@ core::result<std::vector<model_command>> parse_list(core::byte_view data, std::s
         }
         out.push_back(std::move(cmd));
     }
-    return fail(errc::bad_format, "model: a drawing list does not end");
+    return fail(errc::bad_format, core::tr("model.model_drawing_list_does_not"));
 }
 
 core::result<model> parse_model(core::byte_view data, std::size_t offset) {
@@ -90,7 +92,7 @@ core::result<model> parse_model(core::byte_view data, std::size_t offset) {
     m.radius = c.u16();
     m.part_count = c.u16();
     if (m.part_count == 0 || m.part_count > 16)
-        return fail(errc::bad_format, "model: implausible part count");
+        return fail(errc::bad_format, core::tr("model.model_implausible_part_count"));
     for (int i = 1; i < m.part_count; ++i) {
         model::part_link p;
         p.angle_slot = c.u8();
@@ -132,7 +134,7 @@ core::result<model> parse_model(core::byte_view data, std::size_t offset) {
         face.distance = c.i32();
         m.faces.push_back(std::move(face));
         if (!c.ok())
-            return fail(errc::bad_format, "model: face records run off the end of the file");
+            return fail(errc::bad_format, core::tr("model.model_face_records_run_off"));
     }
     for (auto& face : m.faces) {
         const int n = c.u8();
@@ -167,13 +169,13 @@ core::result<model> parse_model(core::byte_view data, std::size_t offset) {
         m.edges.push_back({static_cast<std::uint8_t>(w & 0xFF), static_cast<std::uint8_t>(w >> 8)});
     }
     if (!c.ok())
-        return fail(errc::bad_format, "model: the model runs off the end of the file");
+        return fail(errc::bad_format, core::tr("model.model_model_runs_off_end"));
     if (m.face_count != 0) {
         std::vector<std::uint16_t> lists;
         for (int f = 0; f < faces; ++f)
             lists.push_back(c.u16());
         if (!c.ok())
-            return fail(errc::bad_format, "model: the face table runs off the end of the file");
+            return fail(errc::bad_format, core::tr("model.model_face_table_runs_off"));
         for (int f = 0; f < faces; ++f) {
             m.faces[static_cast<std::size_t>(f)].list = lists[static_cast<std::size_t>(f)];
             auto list = parse_list(data, lists[static_cast<std::size_t>(f)]);
@@ -196,13 +198,12 @@ core::result<model_catalog> parse_model_catalog(core::byte_view unpacked) {
     cursor head(unpacked);
     const std::uint16_t count = head.u16();
     if (!head.ok() || count == 0 || count > 256)
-        return fail(errc::bad_format, "model catalog: implausible object count");
+        return fail(errc::bad_format, core::tr("model.model_catalog_implausible_object_count"));
     model_catalog catalog;
     for (int i = 0; i < count; ++i) {
         const std::uint16_t table = head.u16();
         if (!head.ok())
-            return fail(errc::bad_format,
-                        "model catalog: the object table runs off the end of the file");
+            return fail(errc::bad_format, core::tr("model.model_catalog_object_table_runs"));
         cursor t(unpacked, table);
         model_object object;
         for (int guard = 0; guard < 16; ++guard) {
@@ -210,12 +211,11 @@ core::result<model_catalog> parse_model_catalog(core::byte_view unpacked) {
             lod.limit = t.u16();
             lod.offset = t.u16();
             if (!t.ok())
-                return fail(errc::bad_format,
-                            "model catalog: a detail table runs off the end of the file");
+                return fail(errc::bad_format, core::tr("model.model_catalog_detail_table_runs"));
             auto body = parse_model(unpacked, lod.offset);
             if (!body)
-                return fail(body.error().code, "model catalog: object " + std::to_string(i) + ": " +
-                                                   body.error().message);
+                return fail(body.error().code, core::tr("model.model_catalog_object",
+                                                        {std::to_string(i), body.error().message}));
             lod.body = std::move(*body);
             const bool last = lod.limit >= 0x8000;
             object.detail.push_back(std::move(lod));

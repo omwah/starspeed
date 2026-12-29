@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 
+#include "core/words.h"
 #include "games/common/campaign/built_behaviours_json.h"
 #include "games/common/combat/placed_ship.h"
 #include "games/common/json_whole.h"
@@ -28,8 +29,8 @@ std::string name_of(const json& value, const std::string& field) {
     const auto name = value.get<std::string>();
     if (name.empty() || name.front() < 'a' || name.front() > 'z' ||
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
-        throw std::runtime_error("\"" + field +
-                                 "\" must be a name of small letters, digits and underscores");
+        throw std::runtime_error(
+            core::tr("game_data_files.must_name_small_letters_digits", {field}));
     return name;
 }
 
@@ -48,7 +49,7 @@ std::string strip_name(const json& value, const std::string& field) {
         (name.front() < 'a' || name.front() > 'z' ||
          name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") != std::string::npos))
         throw std::runtime_error(
-            "\"" + field + "\" must be a name of small letters, digits, underscores and dots");
+            core::tr("game_data_files.must_name_small_letters_digits_underscores", {field}));
     return name;
 }
 
@@ -66,14 +67,14 @@ T one_of(const json& value, const std::string& field, const std::pair<const char
             return meant;
         all += (all.empty() ? "" : ", ") + std::string(name);
     }
-    throw std::runtime_error("\"" + field + "\" must be one of " + all);
+    throw std::runtime_error(core::tr("game_data_files.must_one", {field, all}));
 }
 
 attack_rule read_attack_rule(const json& entry, const hooks::species_layout& layout) {
     using kind = attack_rule::kind;
     using compare = attack_rule::compare;
     if (!entry.is_object() || !entry.contains("what"))
-        throw std::runtime_error("an attack rule needs \"what\"");
+        throw std::runtime_error(core::tr("game_data_files.attack_rule_needs_what"));
     static constexpr std::pair<const char*, kind> kinds[] = {{"always", kind::always},
                                                              {"never", kind::never},
                                                              {"chance", kind::chance},
@@ -86,19 +87,18 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
     attack_rule rule;
     rule.what = one_of(entry.at("what"), "what", kinds);
     if (rule.what == kind::standing)
-        fields_of(entry, "a rule of standing", {"what", "value"},
+        fields_of(entry, core::tr("game_data_files.rule_standing").c_str(), {"what", "value"},
                   {"offset", "field", "test", "chance"});
     else if (rule.what == kind::chance)
-        fields_of(entry, "a rule of chance", {"what", "chance"});
+        fields_of(entry, core::tr("game_data_files.rule_chance").c_str(), {"what", "chance"});
     else
-        fields_of(entry, "a rule that is always or never", {"what"});
+        fields_of(entry, core::tr("game_data_files.rule_always_never").c_str(), {"what"});
     int least = -128, most = 127; // (what the byte of a record holds, read as a signed one)
     if (entry.contains("offset") && entry.contains("field"))
-        throw std::runtime_error("a rule of standing gives \"offset\" or \"field\", not both");
+        throw std::runtime_error(core::tr("game_data_files.rule_standing_gives_offset_field"));
     if (entry.contains("offset")) {
         if (!layout.positional)
-            throw std::runtime_error(
-                "the game's species have no positions: name \"field\" instead of \"offset\"");
+            throw std::runtime_error(core::tr("game_data_files.games_species_have_no_positions"));
         rule.offset = static_cast<unsigned>(
             whole(entry.at("offset"), "offset", 0, static_cast<int>(layout.record_size) - 1));
     }
@@ -107,7 +107,7 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
                             ? layout.field(entry.at("field").get<std::string>())
                             : nullptr;
         if (!f)
-            throw std::runtime_error("\"field\" must name a field of the game's species");
+            throw std::runtime_error(core::tr("game_data_files.field_must_name_field_games"));
         rule.offset = f->offset;
         least = f->least, most = f->most;
         // (A positional record's byte is compared as a signed one, so a value of 128 or more could
@@ -117,7 +117,7 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
     }
     if (!layout.positional) {
         if (rule.what == kind::standing && !entry.contains("field"))
-            throw std::runtime_error("a rule of standing needs \"field\"");
+            throw std::runtime_error(core::tr("game_data_files.rule_standing_needs_field"));
         rule.whole_values = true; // (a declared field is a whole number, not a byte)
         if (rule.what == kind::standing)
             least = layout.field_at(rule.offset)->least, most = layout.field_at(rule.offset)->most;
@@ -139,13 +139,13 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
         fields_of(chance, "\"chance\"", {"mask", "accept"});
         rule.chance.mask = whole(chance.at("mask"), "mask", 0, 0x7fff);
         if (!chance.at("accept").is_array())
-            throw std::runtime_error("\"accept\" must be a list");
+            throw std::runtime_error(core::tr("game_data_files.accept_must_list"));
         for (const auto& left : chance.at("accept")) {
             const int accepted = whole(left, "accept", 0, rule.chance.mask);
             if ((accepted & rule.chance.mask) != accepted)
-                throw std::runtime_error("\"accept\" has " + std::to_string(accepted) +
-                                         ", which no number under the mask " +
-                                         std::to_string(rule.chance.mask) + " makes");
+                throw std::runtime_error(
+                    core::tr("game_data_files.accept_has_which_no_number",
+                             {std::to_string(accepted), std::to_string(rule.chance.mask)}));
             rule.chance.accept.push_back(accepted);
         }
     }
@@ -154,17 +154,17 @@ attack_rule read_attack_rule(const json& entry, const hooks::species_layout& lay
 
 bool true_or_false(const json& value, const std::string& field) {
     if (!value.is_boolean())
-        throw std::runtime_error("\"" + field + "\" must be true or false");
+        throw std::runtime_error(core::tr("game_data_files.must_true_false", {field}));
     return value.get<bool>();
 }
 
 void read_presentation(const json& value, hooks::presentation_traits& shown) {
     if (!value.is_object())
-        throw std::runtime_error("\"presentation\" must be an object");
+        throw std::runtime_error(core::tr("game_data_files.presentation_must_object"));
     for (const auto& [key, field] : value.items()) {
         if (key == "fleet_files") {
             if (!field.is_array())
-                throw std::runtime_error("\"" + key + "\" must be a list of file names");
+                throw std::runtime_error(core::tr("game_data_files.must_list_file_names", {key}));
             shown.fleet_files.clear();
             for (const auto& file : field)
                 shown.fleet_files.push_back(name_of(file, key));
@@ -184,25 +184,27 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
             shown.viewer_lights = whole(field, key, 0, 0xFF);
         else if (key == "viewer_model_lights") {
             if (!field.is_object())
-                throw std::runtime_error("\"" + key + "\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.must_object", {key}));
             shown.viewer_model_lights.clear();
             for (const auto& [model, lights] : field.items()) {
                 int at = -1;
                 const auto end = model.data() + model.size();
                 const auto read = std::from_chars(model.data(), end, at);
                 if (read.ec != std::errc() || read.ptr != end || at < 0 || at > 0xFF)
-                    throw std::runtime_error("\"" + key + "\" has no model '" + model + "'");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.has_no_model", {key, model}));
                 shown.viewer_model_lights[at] = whole(lights, key, 0, 0xFF);
             }
         } else if (key == "viewer_models") {
             if (!field.is_array())
-                throw std::runtime_error("\"" + key + "\" must be a list of model numbers");
+                throw std::runtime_error(
+                    core::tr("game_data_files.must_list_model_numbers", {key}));
             shown.viewer_models.clear();
             for (const auto& model : field)
                 shown.viewer_models.push_back(whole(model, key, 0, 255));
         } else
-            throw std::runtime_error("the field \"" + key +
-                                     "\" of a species' presentation is not read");
+            throw std::runtime_error(
+                core::tr("game_data_files.field_species_presentation_not_read", {key}));
     }
 }
 
@@ -218,13 +220,13 @@ combat::outcome_effect read_outcome_effect(const json& entry, const std::string&
             continue;
         const auto& list = entry.at(field);
         if (!list.is_object() || list.size() > 16)
-            throw std::runtime_error("\"" + std::string(field) + "\" of \"" + end +
-                                     "\" must be an object of at most 16 variables");
+            throw std::runtime_error(core::tr("game_data_files.must_object_most_16_variables",
+                                              {std::string(field), end}));
         for (const auto& [name, value] : list.items()) {
             if (name.empty() || name.size() > 64 ||
                 name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") !=
                     std::string::npos)
-                throw std::runtime_error("\"" + name + "\" is not the name of a variable");
+                throw std::runtime_error(core::tr("game_data_files.not_name_variable", {name}));
             (*into)[name] = whole(value, name, -32768, 32767);
         }
     }
@@ -275,7 +277,7 @@ void read_species(const json& entry, hooks::species_traits& s,
             s.hits = one_of(value, key, effects);
         } else if (key == "attacks") {
             if (!value.is_object())
-                throw std::runtime_error("\"attacks\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.attacks_must_object"));
             s.attacks.clear();
             for (const auto& [cluster, rule] : value.items())
                 s.attacks[cluster_key(cluster)] = read_attack_rule(rule, layout);
@@ -289,7 +291,7 @@ void read_species(const json& entry, hooks::species_traits& s,
             s.contact_count = name_of(value, key);
         else if (key == "starting_record") {
             if (!value.is_object())
-                throw std::runtime_error("\"starting_record\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.starting_record_must_object"));
             s.starting_record.clear();
             for (const auto& [offset, byte] : value.items()) {
                 int at = -1;
@@ -299,25 +301,26 @@ void read_species(const json& entry, hooks::species_traits& s,
                     // (A field by its name; a game with no positions has no other way.)
                     const auto* f = layout.field(offset);
                     if (!f)
-                        throw std::runtime_error("\"starting_record\" has no field '" + offset +
-                                                 "'");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.starting_record_has_no_field", {offset}));
                     at = static_cast<int>(f->offset), least = f->least, most = f->most;
                 } else {
                     const auto end = offset.data() + offset.size();
                     const auto read = std::from_chars(offset.data(), end, at);
                     if (read.ec != std::errc() || read.ptr != end || at < 0 ||
                         at >= static_cast<int>(layout.record_size))
-                        throw std::runtime_error("\"starting_record\" has no byte '" + offset +
-                                                 "'");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.starting_record_has_no_byte", {offset}));
                 }
                 s.starting_record[at] = whole(byte, offset, least, most);
             }
         } else if (key == "rating") {
             if (!value.is_object())
-                throw std::runtime_error("\"rating\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.rating_must_object"));
             s.rating.clear();
             for (const auto& [cluster, weights] : value.items()) {
-                fields_of(weights, "a species' rating", {}, {"destroyed", "treaty"});
+                fields_of(weights, core::tr("game_data_files.species_rating").c_str(), {},
+                          {"destroyed", "treaty"});
                 auto& read = s.rating[cluster_key(cluster)];
                 if (weights.contains("destroyed"))
                     read.destroyed = whole(weights.at("destroyed"), "destroyed", -200, 200);
@@ -340,13 +343,13 @@ void read_species(const json& entry, hooks::species_traits& s,
             if (value.contains("paid"))
                 s.outcomes.paid = read_outcome_effect(value.at("paid"), "paid");
         } else
-            throw std::runtime_error("the field \"" + key + "\" of a species is not read");
+            throw std::runtime_error(core::tr("game_data_files.field_species_not_read", {key}));
     }
     if (!hooks::is_alien(s.number) || s.name.empty())
-        throw std::runtime_error("a species needs a \"number\" from 2 and a \"name\"");
+        throw std::runtime_error(core::tr("game_data_files.species_needs_number_from_2"));
     if (s.number > layout.last_species()) // (the world's variables hold no record for it)
-        throw std::runtime_error("no species can have a number past " +
-                                 std::to_string(layout.last_species()));
+        throw std::runtime_error(core::tr("game_data_files.no_species_can_have_number",
+                                          {std::to_string(layout.last_species())}));
 }
 
 void read_cluster(const json& entry, hooks::cluster_data& c, const hooks::species_layout& layout) {
@@ -355,23 +358,23 @@ void read_cluster(const json& entry, hooks::cluster_data& c, const hooks::specie
             c.number = whole(value, key, 0, 1000000);
         else if (key == "events") {
             if (!value.is_array())
-                throw std::runtime_error("\"events\" must be a list of names");
+                throw std::runtime_error(core::tr("game_data_files.events_must_list_names"));
             c.events.clear();
             for (const auto& event : value)
                 c.events.push_back(name_of(event, key));
         } else if (key == "unlisted_attacks")
             c.unlisted_attacks = read_attack_rule(value, layout);
         else
-            throw std::runtime_error("the field \"" + key + "\" of a cluster is not read");
+            throw std::runtime_error(core::tr("game_data_files.field_cluster_not_read", {key}));
     }
     if (c.number < 1)
-        throw std::runtime_error("a cluster needs a \"number\" from 1");
+        throw std::runtime_error(core::tr("game_data_files.cluster_needs_number_from_1"));
 }
 
 int whole(const json& value, const std::string& field, int least, int most) {
     if (!is_whole_in(value, least, most))
-        throw std::runtime_error("\"" + field + "\" must be a whole number from " +
-                                 std::to_string(least) + " to " + std::to_string(most));
+        throw std::runtime_error(core::tr("game_data_files.must_whole_number_from",
+                                          {field, std::to_string(least), std::to_string(most)}));
     return value.get<int>();
 }
 
@@ -380,21 +383,21 @@ int whole(const json& value, const std::string& field, int least, int most) {
 void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
                std::initializer_list<const char*> optional) {
     if (!object.is_object())
-        throw std::runtime_error(std::string(what) + " must be an object");
+        throw std::runtime_error(core::tr("game_data_files.must_object_2", {std::string(what)}));
     for (const char* name : required)
         if (!object.contains(name))
-            throw std::runtime_error(std::string(what) + " needs \"" + name + "\"");
+            throw std::runtime_error(core::tr("game_data_files.needs", {std::string(what), name}));
     for (const auto& [key, value] : object.items())
         if (std::find(required.begin(), required.end(), key) == required.end() &&
             std::find(optional.begin(), optional.end(), key) == optional.end())
-            throw std::runtime_error("the field \"" + key + "\" of " + what + " is not read");
+            throw std::runtime_error(core::tr("game_data_files.field_not_read", {key, what}));
 }
 
 /// A species' prices: for each of the game's items a price, as a list of the list's length or an
 /// object keyed by the items' ids (an item left out is not traded).
 trade::price_row read_price_row(const json& entry, const trade::item_table& items,
-                                const char* whose = "a species' prices") {
-    fields_of(entry, whose, {"sells", "buys"});
+                                const std::string& whose = core::tr("json.species_prices")) {
+    fields_of(entry, whose.c_str(), {"sells", "buys"});
     trade::price_row row(items.size());
     for (const auto& [field, into] :
          {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
@@ -405,17 +408,15 @@ trade::price_row read_price_row(const json& entry, const trade::item_table& item
             for (const auto& [id, price] : list.items()) {
                 const int item = items.find(id);
                 if (item < 0)
-                    throw std::runtime_error(std::string("\"") + field + "\" has no item '" + id +
-                                             "'");
+                    throw std::runtime_error(core::tr("game_data_files.has_no_item", {field, id}));
                 (*into)[static_cast<std::size_t>(item)] =
                     static_cast<std::uint8_t>(whole(price, id, 0, 127));
             }
             continue;
         }
         if (!list.is_array() || list.size() != into->size())
-            throw std::runtime_error(std::string("\"") + field + "\" must list " +
-                                     std::to_string(into->size()) +
-                                     " prices, or give the price of each item by its id");
+            throw std::runtime_error(core::tr("game_data_files.must_list_prices_give_price",
+                                              {field, std::to_string(into->size())}));
         for (std::size_t i = 0; i < into->size(); ++i)
             (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 127));
     }
@@ -426,12 +427,11 @@ trade::price_row read_price_row(const json& entry, const trade::item_table& item
 /// `sells` and `buys` by an item's id.
 trade::system_prices read_system_prices(const json& entry, const std::string& system,
                                         const trade::item_table& items) {
-    const std::string where = "the prices of the system \"" + system + "\"";
+    const std::string where = core::tr("game_data_files.prices_system", {system});
     fields_of(entry, where.c_str(), {}, {"change", "price"});
     if (entry.empty())
-        throw std::runtime_error(where + " give nothing: give \"change\" (added to the people's "
-                                         "price) or \"price\" (the price itself), for example "
-                                         "{\"change\": {\"buys\": {\"fuel\": 1}}}");
+        throw std::runtime_error(
+            core::tr("game_data_files.give_nothing_give_change_added", {where}));
     trade::system_prices out;
     for (const auto& [kind, sides] : entry.items()) {
         const bool change = kind == "change";
@@ -441,12 +441,12 @@ trade::system_prices read_system_prices(const json& entry, const std::string& sy
             auto& into = side == "sells" ? out.sells : out.buys;
             const std::string of = at + ", \"" + side + "\"";
             if (!list.is_object())
-                throw std::runtime_error(of + " must give a number for each item by its id, for "
-                                              "example {\"fuel\": 1}");
+                throw std::runtime_error(
+                    core::tr("game_data_files.must_give_number_each_item", {of}));
             for (const auto& [id, number] : list.items()) {
                 const int item = items.find(id);
                 if (item < 0)
-                    throw std::runtime_error(of + " has no item '" + id + "'");
+                    throw std::runtime_error(core::tr("game_data_files.has_no_item_2", {of, id}));
                 (change ? into.change : into.price)[item] =
                     whole(number, id, change ? -trade::largest_price : 0, trade::largest_price);
             }
@@ -455,29 +455,29 @@ trade::system_prices read_system_prices(const json& entry, const std::string& sy
     for (const auto* const side : {&out.sells, &out.buys})
         for (const auto& [item, by] : side->change)
             if (side->price.contains(item))
-                throw std::runtime_error(where + " give both a \"change\" and a \"price\" for '" +
-                                         items.at(item).id + "' on one side: give one of them");
+                throw std::runtime_error(core::tr("game_data_files.give_both_change_price_on",
+                                                  {where, items.at(item).id}));
     return out;
 }
 
 /// The list of items the object gives (`rules/items.json`).
 std::shared_ptr<const trade::item_table> read_items(const json& entry) {
-    fields_of(entry, "the file", {"items"});
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {"items"});
     const auto& list = entry.at("items");
     if (!list.is_array() || list.empty() || list.size() > trade::item_table::largest)
-        throw std::runtime_error("\"items\" must list 1 to " +
-                                 std::to_string(trade::item_table::largest) + " items");
+        throw std::runtime_error(core::tr("game_data_files.items_must_list_1_items",
+                                          {std::to_string(trade::item_table::largest)}));
     std::vector<trade::item> items;
     for (const auto& one : list) {
-        fields_of(one, "an item", {"id", "family", "kind"},
+        fields_of(one, core::tr("game_data_files.item").c_str(), {"id", "family", "kind"},
                   {"name", "currency", "formerly", "added_later", "outline"});
         trade::item it;
         const auto text = [&](const char* key, std::size_t longest) {
             const auto& v = one.at(key);
             if (!v.is_string() || v.get<std::string>().size() > longest)
-                throw std::runtime_error(std::string("\"") + key +
-                                         "\" of an item must be a string of at most " +
-                                         std::to_string(longest) + " characters");
+                throw std::runtime_error(
+                    core::tr("game_data_files.item_must_string_most_characters",
+                             {key, std::to_string(longest)}));
             return v.get<std::string>();
         };
         it.id = text("id", trade::item_table::longest_id);
@@ -486,7 +486,8 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
             it.name = text("name", trade::item_table::longest_name);
             if (std::any_of(it.name.begin(), it.name.end(),
                             [](unsigned char c) { return c < 0x20 || c == 0x7F; }))
-                throw std::runtime_error("\"name\" of an item has a control character");
+                throw std::runtime_error(
+                    core::tr("game_data_files.name_item_has_control_character"));
         }
         static constexpr std::pair<const char*, trade::item_kind> kinds[] = {
             {"fitted", trade::item_kind::fitted},
@@ -502,8 +503,7 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
             if (it.outline.empty() || !std::ranges::all_of(it.outline, [](char c) {
                     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
                 }))
-                throw std::runtime_error("\"outline\" of an item must be a plain name of small "
-                                         "letters, digits and '_', for example \"round\"");
+                throw std::runtime_error(core::tr("game_data_files.outline_item_must_plain_name"));
         }
         if (one.contains("formerly")) {
             const auto& former = one.at("formerly");
@@ -512,7 +512,7 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
                     return v.is_string() && !v.get<std::string>().empty() &&
                            v.get<std::string>().size() <= trade::item_table::longest_id;
                 }))
-                throw std::runtime_error("\"formerly\" of an item must be a list of at most 4 ids");
+                throw std::runtime_error(core::tr("game_data_files.formerly_item_must_list_most"));
             it.formerly = former.get<std::vector<std::string>>();
         }
         items.push_back(std::move(it));
@@ -524,7 +524,8 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
     for (const auto& one : items)
         for (const auto& former : one.formerly) {
             if (std::find(taken.begin(), taken.end(), former) != taken.end())
-                throw std::runtime_error("the former id \"" + former + "\" is another item's");
+                throw std::runtime_error(
+                    core::tr("game_data_files.former_id_another_items", {former}));
             taken.push_back(former);
         }
     auto made = trade::item_table::make(std::move(items));
@@ -536,7 +537,7 @@ std::shared_ptr<const trade::item_table> read_items(const json& entry) {
 /// Sets the rules the object names; the others stay as they are.
 void read_rules(const json& entry, hooks::rule_options& rules) {
     if (!entry.is_object())
-        throw std::runtime_error("\"rules\" must be an object");
+        throw std::runtime_error(core::tr("game_data_files.rules_must_object"));
     const std::pair<const char*, bool*> named[] = {
         {"parts_score_nothing", &rules.fight.parts_score_nothing},
         {"one_probe_at_a_time", &rules.fight.one_probe_at_a_time},
@@ -567,9 +568,9 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });
         if (at == std::end(named))
-            throw std::runtime_error("there is no rule \"" + key + "\"");
+            throw std::runtime_error(core::tr("game_data_files.there_no_rule", {key}));
         if (!value.is_boolean())
-            throw std::runtime_error("\"" + key + "\" must be true or false");
+            throw std::runtime_error(core::tr("game_data_files.must_true_false", {key}));
         *at->second = value.get<bool>();
     }
 }
@@ -587,7 +588,8 @@ void read_fights(const json& entry, hooks::fixed_fights& fights) {
     }
     if (entry.contains("development")) {
         if (!entry.at("development").is_array())
-            throw std::runtime_error("\"development\" must be a list of species names");
+            throw std::runtime_error(
+                core::tr("game_data_files.development_must_list_species_names"));
         fights.development.clear();
         for (const auto& name : entry.at("development"))
             fights.development.push_back(name_of(name, "development"));
@@ -608,13 +610,14 @@ void read_front(const json& entry, hooks::front_options& front) {
 /// a field of its own.
 void read_saved_variables(const json& names, std::map<std::string, std::string>& into) {
     if (!names.is_object())
-        throw std::runtime_error("\"saved_variables\" must be an object of variable names");
+        throw std::runtime_error(core::tr("game_data_files.saved_variables_must_object_variable"));
     for (const auto& [field, name] : names.items()) {
         if (field != "byte_b" && field != "byte_e" && field != "byte_f" && field != "long_h" &&
             field != "long_a")
-            throw std::runtime_error("\"saved_variables\" has no field \"" + field + "\"");
+            throw std::runtime_error(
+                core::tr("game_data_files.saved_variables_has_no_field", {field}));
         if (!name.is_string() || name.get<std::string>().empty())
-            throw std::runtime_error("\"saved_variables\" must name each variable");
+            throw std::runtime_error(core::tr("game_data_files.saved_variables_must_name_each"));
         into[field] = name.get<std::string>();
     }
 }
@@ -640,16 +643,16 @@ void read_program(const json& entry, hooks::program_data& program, hooks::specie
     if (entry.contains("save_layout")) {
         program.save_layout = whole(entry.at("save_layout"), "save_layout", 0, 3);
         if (program.save_layout == 2)
-            throw std::runtime_error("\"save_layout\" must be 0, 1 or 3");
+            throw std::runtime_error(core::tr("game_data_files.save_layout_must_0_1"));
     }
 }
 
 /// Sets the rule numbers the object gives (`rules/numbers.json`), and notes which they are.
 void read_numbers(const json& entry, trade::rule_numbers& numbers) {
-    fields_of(entry, "the file", {},
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {},
               {"tank", "craft_store", "component_places", "resource_places", "starting_pods"});
     if (entry.empty())
-        throw std::runtime_error("the file gives no number");
+        throw std::runtime_error(core::tr("game_data_files.file_gives_no_number"));
     using trade::rule_numbers;
     const struct {
         const char* key;
@@ -678,7 +681,8 @@ void read_numbers(const json& entry, trade::rule_numbers& numbers) {
 /// original games' layout: the aliens it has room for, and each field's name with its range. A
 /// game that gives this has no records, rows or positions.
 void read_species_fields(const json& entry, hooks::species_layout& layout) {
-    fields_of(entry, "the file", {"aliens", "fields"}, {"saved_variables"});
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {"aliens", "fields"},
+              {"saved_variables"});
     hooks::species_layout out;
     out.positional = false;
     out.record_size = out.row_size = 0;
@@ -688,18 +692,18 @@ void read_species_fields(const json& entry, hooks::species_layout& layout) {
     const auto& fields = entry.at("fields");
     if (!fields.is_object() || fields.empty() ||
         fields.size() > hooks::species_layout::most_declared_fields)
-        throw std::runtime_error("\"fields\" must be an object of 1 to " +
-                                 std::to_string(hooks::species_layout::most_declared_fields) +
-                                 " fields");
+        throw std::runtime_error(
+            core::tr("game_data_files.fields_must_object_1_fields",
+                     {std::to_string(hooks::species_layout::most_declared_fields)}));
     for (const auto& [name, range] : fields.items()) {
         (void)name_of(name, "fields");
-        fields_of(range, ("the field \"" + name + "\"").c_str(), {"min", "max"});
+        fields_of(range, (core::tr("game_data_files.field", {name})).c_str(), {"min", "max"});
         hooks::species_field f;
         f.name = name;
         f.least = whole(range.at("min"), name + ".min", -32768, 32767);
         f.most = whole(range.at("max"), name + ".max", -32768, 32767);
         if (f.least > f.most)
-            throw std::runtime_error("the field \"" + name + "\" has a \"min\" above its \"max\"");
+            throw std::runtime_error(core::tr("game_data_files.field_has_min_above_max", {name}));
         f.offset = static_cast<unsigned>(out.fields.size());
         out.fields.push_back(std::move(f));
     }
@@ -711,14 +715,14 @@ void read_species_fields(const json& entry, hooks::species_layout& layout) {
 /// Sets the fight's numbers the object gives (`rules/fight.json`), and notes which they are.
 void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
     if (!entry.is_object())
-        throw std::runtime_error("the file must be an object");
+        throw std::runtime_error(core::tr("game_data_files.file_must_object"));
     if (entry.empty())
-        throw std::runtime_error("the file gives no number");
+        throw std::runtime_error(core::tr("game_data_files.file_gives_no_number"));
     const auto fields = combat::fight_number_fields();
     for (const auto& [key, value] : entry.items())
         if (std::none_of(fields.begin(), fields.end(),
                          [&](const combat::fight_number_field& f) { return f.key == key; }))
-            throw std::runtime_error("\"" + key + "\" is not a number of a fight");
+            throw std::runtime_error(core::tr("game_data_files.not_number_fight", {key}));
     for (std::size_t i = 0; i < fields.size(); ++i) {
         const auto& f = fields[i];
         const std::string key(f.key);
@@ -730,7 +734,7 @@ void read_fight_numbers(const json& entry, combat::fight_numbers& numbers) {
     // (A random number of components is the least plus a mask's worth: the mask is one less than a
     // power of two.)
     if ((numbers.demand_spread_mask & (numbers.demand_spread_mask + 1)) != 0)
-        throw std::runtime_error("\"demand_spread_mask\" must be one less than a power of two");
+        throw std::runtime_error(core::tr("game_data_files.demand_spread_mask_must_one"));
 }
 
 std::string item_id_of(const json& value, const std::string& field);
@@ -741,16 +745,16 @@ std::string item_id_of(const json& value, const std::string& field);
 void read_fight_world(const json& entry, combat::fight_world& world) {
     using combat::fight_world;
     if (!entry.is_object())
-        throw std::runtime_error("the file must be an object");
+        throw std::runtime_error(core::tr("game_data_files.file_must_object"));
     if (!entry.contains("world"))
-        throw std::runtime_error("the file needs \"world\" (\"wide\" or \"narrow\")");
+        throw std::runtime_error(core::tr("game_data_files.file_needs_world_wide_narrow"));
     static constexpr std::pair<const char*, fight_world::kind> kinds[] = {
         {"narrow", fight_world::kind::narrow}, {"wide", fight_world::kind::wide}};
     const auto fields = combat::fight_world_fields();
     for (const auto& [key, value] : entry.items())
         if (key != "world" &&
             std::none_of(fields.begin(), fields.end(), [&](const auto& f) { return key == f.key; }))
-            throw std::runtime_error("the field \"" + key + "\" of the file is not read");
+            throw std::runtime_error(core::tr("game_data_files.field_file_not_read", {key}));
     fight_world made;
     made.world = one_of(entry.at("world"), "world", kinds);
     std::size_t place = 0;
@@ -762,19 +766,19 @@ void read_fight_world(const json& entry, combat::fight_world& world) {
         ++place;
     }
     if ((made.given != 0 || made.given_more != 0) && made.world == fight_world::kind::narrow)
-        throw std::runtime_error("the numbers of the wide world need \"world\": \"wide\"");
+        throw std::runtime_error(core::tr("game_data_files.numbers_wide_world_need_world"));
     if (made.recall_close_speed > made.recall_speed)
-        throw std::runtime_error("\"recall_close_speed\" must not be above \"recall_speed\"");
+        throw std::runtime_error(core::tr("game_data_files.recall_close_speed_must_not"));
     if (made.shake_least > made.shake_most)
-        throw std::runtime_error("\"shake_least\" must not be above \"shake_most\"");
+        throw std::runtime_error(core::tr("game_data_files.shake_least_must_not_above"));
     if ((made.hit_shake > 0 || made.hit_nudge > 0) && made.hit_effects == 0)
-        throw std::runtime_error("\"hit_shake\" and \"hit_nudge\" need \"hit_effects\" 1");
+        throw std::runtime_error(core::tr("game_data_files.hit_shake_hit_nudge_need"));
     if (made.hit_shake > 0 && made.shake_frames == 0)
-        throw std::runtime_error("\"hit_shake\" needs \"shake_frames\" above 0");
+        throw std::runtime_error(core::tr("game_data_files.hit_shake_needs_shake_frames"));
     if (made.blast_impulse > 0 && made.blast_radius <= 0)
-        throw std::runtime_error("\"blast_impulse\" needs a \"blast_radius\" above 0");
+        throw std::runtime_error(core::tr("game_data_files.blast_impulse_needs_blast_radius"));
     if (made.recoil_fraction > 0 && made.bolt_mass <= 0 && made.missile_mass <= 0)
-        throw std::runtime_error("\"recoil_fraction\" needs a \"bolt_mass\" or a \"missile_mass\"");
+        throw std::runtime_error(core::tr("game_data_files.recoil_fraction_needs_bolt_mass"));
     world = made;
 }
 
@@ -784,18 +788,17 @@ void plain_name(const std::string& name, const std::string& what) {
     if (name.empty() || name.size() > 32 || !letter(name.front()) ||
         !std::ranges::all_of(
             name, [&](char c) { return letter(c) || (c >= '0' && c <= '9') || c == '_'; }))
-        throw std::runtime_error(what + " is named '" + name +
-                                 "', and a name is 1 to 32 characters of a to z, 0 to 9 and _, "
-                                 "the first of them a letter, for example \"hammer\"");
+        throw std::runtime_error(
+            core::tr("game_data_files.named_name_1_32_characters", {what, name}));
 }
 
 /// A whole number, told of as the `field` of something deep in the file ("the ship \"spark\" of
 /// ...").
 int whole_of(const json& value, const char* field, const std::string& of, int least, int greatest) {
     if (!is_whole_in(value, least, greatest))
-        throw std::runtime_error("\"" + std::string(field) + "\" of " + of +
-                                 " must be a whole number from " + std::to_string(least) + " to " +
-                                 std::to_string(greatest));
+        throw std::runtime_error(
+            core::tr("game_data_files.must_whole_number_from_2",
+                     {std::string(field), of, std::to_string(least), std::to_string(greatest)}));
     return value.get<int>();
 }
 
@@ -803,26 +806,24 @@ int whole_of(const json& value, const char* field, const std::string& of, int le
 combat::fleet_behaviour read_fleet_behaviour(const json& entry, const std::string& ship) {
     constexpr std::size_t most_values = 64;
     constexpr int most = 1000000000;
-    const std::string of = "the behaviour of " + ship;
+    const std::string of = core::tr("game_data_files.behaviour", {ship});
     fields_of(entry, of.c_str(), {"name"}, {"version", "values"});
     combat::fleet_behaviour out;
     const auto& name = entry.at("name");
     if (name.is_string())
         out.name = name.get<std::string>();
     if (out.name.empty() || out.name.size() > 64)
-        throw std::runtime_error("\"name\" of " + of +
-                                 " must be the name a script registers a behaviour by, for example "
-                                 "\"my_pack.close_in\"");
+        throw std::runtime_error(core::tr("game_data_files.name_must_name_script_registers", {of}));
     if (entry.contains("version"))
         out.version = whole_of(entry.at("version"), "version", of, 1, 1000);
     if (!entry.contains("values"))
         return out;
     const auto& values = entry.at("values");
     if (!values.is_object() || values.size() > most_values)
-        throw std::runtime_error("\"values\" of " + of + " must be an object of at most " +
-                                 std::to_string(most_values) + " values by name");
+        throw std::runtime_error(core::tr("game_data_files.values_must_object_most_values",
+                                          {of, std::to_string(most_values)}));
     for (const auto& [called, value] : values.items()) {
-        plain_name(called, "a value of " + of);
+        plain_name(called, core::tr("game_data_files.value", {of}));
         if (value.is_boolean())
             out.values[called] = value.get<bool>();
         else if (value.is_string() && value.get_ref<const std::string&>().size() <= 64)
@@ -830,9 +831,8 @@ combat::fleet_behaviour read_fleet_behaviour(const json& entry, const std::strin
         else if (is_whole_in(value, -most, most))
             out.values[called] = value.get<std::int32_t>();
         else
-            throw std::runtime_error("The value \"" + called + "\" of " + of +
-                                     " must be a whole number, true, false or a name of at most 64 "
-                                     "letters");
+            throw std::runtime_error(
+                core::tr("game_data_files.value_must_whole_number_true", {called, of}));
     }
     return out;
 }
@@ -842,11 +842,10 @@ combat::fleet_behaviour read_fleet_behaviour(const json& entry, const std::strin
 void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
     constexpr std::size_t most_ships = 16, most_weapons = 8, most_fleets = 4;
     constexpr int most = 32767, farthest = 1000000;
-    fields_of(entry, "the file", {"peoples"}, {"behaviours"});
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {"peoples"}, {"behaviours"});
     const auto& peoples = entry.at("peoples");
     if (!peoples.is_object() || peoples.empty())
-        throw std::runtime_error("\"peoples\" must be an object with at least one people, each "
-                                 "under its name in species.json");
+        throw std::runtime_error(core::tr("game_data_files.peoples_must_object_least_one"));
     combat::fleet_ships made;
     if (entry.contains("behaviours"))
         made.behaviours = read_built_behaviours(entry.at("behaviours"));
@@ -856,16 +855,16 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
         combat::fleet_people people;
         if (given.contains("paced")) {
             if (!given.at("paced").is_boolean())
-                throw std::runtime_error("\"paced\" of " + who + " must be true or false");
+                throw std::runtime_error(core::tr("game_data_files.paced_must_true_false", {who}));
             people.paced = given.at("paced").get<bool>();
         }
         const auto& ships = given.at("ships");
         if (!ships.is_object() || ships.empty() || ships.size() > most_ships)
-            throw std::runtime_error("\"ships\" of " + who + " must be an object of 1 to " +
-                                     std::to_string(most_ships) + " kinds of ship by name");
+            throw std::runtime_error(core::tr("game_data_files.ships_must_object_1_kinds",
+                                              {who, std::to_string(most_ships)}));
         for (const auto& [kind, numbers] : ships.items()) {
-            plain_name(kind, "a ship of " + who);
-            const std::string ship_words = "the ship \"" + kind + "\" of " + who;
+            plain_name(kind, core::tr("game_data_files.ship", {who}));
+            const std::string ship_words = core::tr("game_data_files.ship_2", {kind, who});
             fields_of(numbers, ship_words.c_str(),
                       {"hull", "radius", "top_speed", "turn_rate", "model"},
                       {"accel", "mass", "hold_mass", "weapons", "behaviour"});
@@ -885,13 +884,13 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
             if (numbers.contains("weapons")) {
                 const auto& weapons = numbers.at("weapons");
                 if (!weapons.is_object() || weapons.size() > most_weapons)
-                    throw std::runtime_error("\"weapons\" of " + ship_words +
-                                             " must be an object of at most " +
-                                             std::to_string(most_weapons) + " weapons by name");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.weapons_must_object_most_weapons",
+                                 {ship_words, std::to_string(most_weapons)}));
                 for (const auto& [called, does] : weapons.items()) {
-                    plain_name(called, "a weapon of " + ship_words);
+                    plain_name(called, core::tr("game_data_files.weapon", {ship_words}));
                     const std::string weapon_words =
-                        "the weapon \"" + called + "\" of " + ship_words;
+                        core::tr("game_data_files.weapon_2", {called, ship_words});
                     fields_of(does, weapon_words.c_str(),
                               {"damage", "reach", "cooldown", "life", "model"}, {"speed"});
                     const auto part = [&](const char* field, int least, int greatest) {
@@ -911,21 +910,22 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
         }
         const auto& fleets = given.at("fleets");
         if (!fleets.is_array() || fleets.empty() || fleets.size() > most_fleets)
-            throw std::runtime_error("\"fleets\" of " + who + " must be a list of 1 to " +
-                                     std::to_string(most_fleets) +
-                                     " fleets, the smallest first, each a list of ships");
+            throw std::runtime_error(core::tr("game_data_files.fleets_must_list_1_fleets",
+                                              {who, std::to_string(most_fleets)}));
         for (std::size_t f = 0; f < fleets.size(); ++f) {
-            const std::string fleet_words = "fleet " + std::to_string(f + 1) + " of " + who;
+            const std::string fleet_words =
+                core::tr("game_data_files.fleet", {std::to_string(f + 1), who});
             const auto& fleet = fleets.at(f);
             if (!fleet.is_array() || fleet.empty() ||
                 fleet.size() > static_cast<std::size_t>(combat::most_placed_ships))
-                throw std::runtime_error(fleet_words + " must be a list of 1 to " +
-                                         std::to_string(combat::most_placed_ships) + " ships");
+                throw std::runtime_error(
+                    core::tr("game_data_files.must_list_1_ships",
+                             {fleet_words, std::to_string(combat::most_placed_ships)}));
             auto& starts = people.fleets.emplace_back();
             for (std::size_t s = 0; s < fleet.size(); ++s) {
                 const auto& one = fleet.at(s);
                 const std::string start_words =
-                    "ship " + std::to_string(s + 1) + " of " + fleet_words;
+                    core::tr("game_data_files.ship_3", {std::to_string(s + 1), fleet_words});
                 fields_of(one, start_words.c_str(), {"kind", "place"}, {"heading", "pitch"});
                 combat::fleet_start start;
                 if (!one.at("kind").is_string() ||
@@ -933,15 +933,14 @@ void read_fleet_ships(const json& entry, combat::fleet_ships& into) {
                     std::string kinds;
                     for (const auto& [kind, ship] : people.ships)
                         kinds += (kinds.empty() ? "" : ", ") + kind;
-                    throw std::runtime_error("\"kind\" of " + start_words +
-                                             " must be one of that people's ships: " + kinds);
+                    throw std::runtime_error(core::tr("game_data_files.kind_must_one_peoples_ships",
+                                                      {start_words, kinds}));
                 }
                 start.kind = one.at("kind").get<std::string>();
                 const auto& place = one.at("place");
                 if (!place.is_array() || place.size() != 3)
-                    throw std::runtime_error("\"place\" of " + start_words +
-                                             " must be three whole numbers (across, ahead and up), "
-                                             "for example [0, 9000, 0]");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.place_must_three_whole_numbers", {start_words}));
                 for (std::size_t axis = 0; axis < 3; ++axis)
                     start.place[axis] =
                         whole_of(place.at(axis), "place", start_words, -farthest, farthest);
@@ -966,9 +965,7 @@ std::vector<std::string> read_particle_names(const json& entry, const std::strin
         return out;
     const auto& list = entry.at("particles");
     const auto refuse = [&where] {
-        throw std::runtime_error(
-            where + ": \"particles\" must be a list of one to four names of kinds of particles in "
-                    "content/particles.json, for example [\"hit_sparks\"]");
+        throw std::runtime_error(core::tr("game_data_files.particles_must_list_one_four", {where}));
     };
     if (!list.is_array() || list.empty() || list.size() > 4)
         refuse();
@@ -987,8 +984,7 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     combat::hit_look look;
     const auto& list = entry.at("colours");
     if (!list.is_array() || list.empty() || list.size() > 8)
-        throw std::runtime_error(where +
-                                 ": \"colours\" must be a list of one to eight palette entries");
+        throw std::runtime_error(core::tr("game_data_files.colours_must_list_one_eight", {where}));
     for (const auto& c : list)
         look.colours.push_back(whole(c, "colours", 0, 255));
     look.life = whole(entry.at("life"), "life", 1, 600);
@@ -1002,10 +998,10 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
         look.picture = strip_name(entry.at("picture"), "picture");
     if (entry.contains("disc")) {
         if (!entry.at("disc").is_boolean())
-            throw std::runtime_error(where + ": \"disc\" must be true or false");
+            throw std::runtime_error(core::tr("game_data_files.disc_must_true_false", {where}));
         look.disc = entry.at("disc").get<bool>();
         if (!look.disc && look.picture.empty())
-            throw std::runtime_error(where + ": \"disc\" false needs a \"picture\"");
+            throw std::runtime_error(core::tr("game_data_files.disc_false_needs_picture", {where}));
     }
     look.particles = read_particle_names(entry, where);
     return look;
@@ -1024,12 +1020,11 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
     if (entry.contains("before"))
         look.before = whole(entry.at("before"), "before", 0, 60);
     if (look.before >= look.life)
-        throw std::runtime_error(where + ": \"before\" must be under \"life\"");
+        throw std::runtime_error(core::tr("game_data_files.before_must_under_life", {where}));
     const auto colours_of = [&](const json& part, const std::string& of) {
         const auto& list = part.at("colours");
         if (!list.is_array() || list.empty() || list.size() > 8)
-            throw std::runtime_error(
-                of + ": \"colours\" must be a list of one to eight palette entries");
+            throw std::runtime_error(core::tr("game_data_files.colours_must_list_one_eight", {of}));
         std::vector<int> out;
         for (const auto& c : list)
             out.push_back(whole(c, "colours", 0, 255));
@@ -1058,12 +1053,13 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
     if (const auto* p = part_of("pieces", {"pictures", "count", "speed", "size", "colour"})) {
         const auto& names = p->at("pictures");
         if (!names.is_array() || names.empty() || names.size() > 8)
-            throw std::runtime_error(where +
-                                     ".pieces: \"pictures\" must be a list of one to eight strips");
+            throw std::runtime_error(
+                core::tr("game_data_files.pieces_pictures_must_list_one", {where}));
         for (const auto& name : names) {
             look.pieces.push_back(strip_name(name, "pictures"));
             if (look.pieces.back().empty())
-                throw std::runtime_error(where + ".pieces: a strip of \"pictures\" has no name");
+                throw std::runtime_error(
+                    core::tr("game_data_files.pieces_strip_pictures_has_no", {where}));
         }
         look.piece_count = whole(p->at("count"), "count", 0, 64);
         look.piece_speed = whole(p->at("speed"), "speed", 0, 5000);
@@ -1091,7 +1087,7 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
         look.pop_size = whole(p->at("size"), "size", 0, 20000);
         look.pop_frames = whole(p->at("frames"), "frames", 0, 600);
         if (look.flash_colours.empty())
-            throw std::runtime_error(where + ": \"pops\" are drawn in the colours of \"flash\"");
+            throw std::runtime_error(core::tr("game_data_files.pops_drawn_colours_flash", {where}));
     }
     look.particles = read_particle_names(entry, where);
     return look;
@@ -1100,7 +1096,8 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
 /// Sets what the wide fights show where a blow strikes and on the window
 /// (`rules/fight_effects.json`).
 void read_fight_effects(const json& entry, combat::fight_effects& effects) {
-    fields_of(entry, "the file", {}, {"dealt", "taken", "viewport", "destroyed", "sheet"});
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {},
+              {"dealt", "taken", "viewport", "destroyed", "sheet"});
     static constexpr const char* weapons[] = {"bolt", "missile", "ram", "beam", "ray"};
     static constexpr const char* results[] = {"hull", "shield", "turned"};
     combat::fight_effects made;
@@ -1130,7 +1127,7 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
         out.damage_per_mark = whole(v.at("damage_per_mark"), "damage_per_mark", 1, 32767);
         // (A window that only flashes gives neither of the two.)
         if (v.contains("most_marks") != v.contains("life_frames"))
-            throw std::runtime_error("\"most_marks\" and \"life_frames\" need each other");
+            throw std::runtime_error(core::tr("game_data_files.most_marks_life_frames_need"));
         const auto opt = [&](const char* key, int& into, int least, int most) {
             if (v.contains(key))
                 into = whole(v.at(key), key, least, most);
@@ -1150,7 +1147,7 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
     if (entry.contains("destroyed")) {
         const auto& list = entry.at("destroyed");
         if (!list.is_array() || list.size() > 8)
-            throw std::runtime_error("\"destroyed\" must be a list of at most eight bursts");
+            throw std::runtime_error(core::tr("game_data_files.destroyed_must_list_most_eight"));
         for (std::size_t k = 0; k < list.size(); ++k) {
             made.destroyed.push_back(read_burst_look(list[k], "destroyed " + std::to_string(k)));
             // (A body takes the first that holds it: the list runs from the smallest.)
@@ -1158,8 +1155,7 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
                           (made.destroyed[k].radius_to != 0 &&
                            made.destroyed[k].radius_to <= made.destroyed[k - 1].radius_to)))
                 throw std::runtime_error(
-                    "\"destroyed\" must run from the smallest \"radius_to\" to "
-                    "the largest, one without it last");
+                    core::tr("game_data_files.destroyed_must_run_from_smallest"));
         }
     }
     if (entry.contains("sheet"))
@@ -1173,7 +1169,7 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
                 for (const auto& look : by_weapon)
                     named = named || !look.picture.empty();
         if (named)
-            throw std::runtime_error("a \"picture\" needs the file's \"sheet\"");
+            throw std::runtime_error(core::tr("game_data_files.picture_needs_files_sheet"));
     }
     made.given = true;
     effects = made;
@@ -1181,9 +1177,10 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
 
 /// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
 void read_fight_shape(const json& entry, combat::fight_shape& shape) {
-    fields_of(entry, "the file", {}, {"objects", "launch_types", "probe_item"});
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {},
+              {"objects", "launch_types", "probe_item"});
     if (entry.empty())
-        throw std::runtime_error("the file gives nothing");
+        throw std::runtime_error(core::tr("game_data_files.file_gives_nothing"));
     if (entry.contains("objects")) {
         shape.objects = whole(entry.at("objects"), "objects", combat::fight_shape::least_objects,
                               combat::fight_shape::most_objects);
@@ -1193,12 +1190,13 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
         const auto& list = entry.at("launch_types");
         if (!list.is_array() || list.empty() ||
             list.size() > static_cast<std::size_t>(combat::fight_shape::most_launch_types))
-            throw std::runtime_error("\"launch_types\" must be a list of one to " +
-                                     std::to_string(combat::fight_shape::most_launch_types) +
-                                     " kinds of craft");
+            throw std::runtime_error(
+                core::tr("game_data_files.launch_types_must_list_one",
+                         {std::to_string(combat::fight_shape::most_launch_types)}));
         std::vector<combat::launch_type> kinds;
         for (const auto& kind : list) {
-            fields_of(kind, "a kind of launched craft", {"damage", "parts", "guidance", "speed"},
+            fields_of(kind, core::tr("game_data_files.kind_launched_craft").c_str(),
+                      {"damage", "parts", "guidance", "speed"},
                       {"item", "launch_at", "eject_speed", "eject_frames", "eject_release_frames",
                        "model", "top_speed", "accel", "turn_rate", "turn_gain", "steer_after",
                        "missile_mass"});
@@ -1212,7 +1210,8 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
             if (kind.contains("launch_at")) {
                 const auto& at = kind.at("launch_at");
                 if (!at.is_array() || at.size() != 3)
-                    throw std::runtime_error("\"launch_at\" must be a list of three whole numbers");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.launch_must_list_three_whole"));
                 const int reach = combat::fight_shape::most_launch_reach;
                 made.launch_at = std::array<int, 3>{whole(at[0], "launch_at", -reach, reach),
                                                     whole(at[1], "launch_at", -reach, reach),
@@ -1232,11 +1231,12 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
             if (kind.contains("accel"))
                 made.accel = whole(kind.at("accel"), "accel", 1, 2000);
             if (kind.contains("top_speed") != kind.contains("accel"))
-                throw std::runtime_error("\"top_speed\" and \"accel\" are given together");
+                throw std::runtime_error(
+                    core::tr("game_data_files.top_speed_accel_given_together"));
             if (made.top_speed > 0 && made.top_speed < made.speed)
-                throw std::runtime_error("\"top_speed\" must not be below \"speed\"");
+                throw std::runtime_error(core::tr("game_data_files.top_speed_must_not_below"));
             if (made.top_speed > 0 && made.eject_frames > 0)
-                throw std::runtime_error("\"top_speed\" is not for a craft with \"eject_frames\"");
+                throw std::runtime_error(core::tr("game_data_files.top_speed_not_craft_eject"));
             if (kind.contains("turn_rate"))
                 made.turn_rate = whole(kind.at("turn_rate"), "turn_rate", 1, 65535);
             if (kind.contains("turn_gain"))
@@ -1257,9 +1257,9 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
 /// The id of an item as a ship's file names it: a plain name of at most the longest an id may be.
 std::string item_id_of(const json& value, const std::string& field) {
     if (!value.is_string())
-        throw std::runtime_error("\"" + field + "\" must be an item's id");
+        throw std::runtime_error(core::tr("game_data_files.must_items_id", {field}));
     if (value.get<std::string>().size() > trade::item_table::longest_id)
-        throw std::runtime_error("\"" + field + "\" is longer than an id may be");
+        throw std::runtime_error(core::tr("game_data_files.longer_than_id_may", {field}));
     return name_of(value, field);
 }
 
@@ -1268,14 +1268,14 @@ std::string item_id_of(const json& value, const std::string& field) {
 void read_ship_shape(const json& entry, const trade::item_table& items, combat::ship_shape& shape,
                      std::shared_ptr<const combat::ship_layout>& layout) {
     using combat::ship_shape;
-    fields_of(entry, "the file", {"bays"},
+    fields_of(entry, core::tr("game_data_files.file").c_str(), {"bays"},
               {"new_ship", "hit_table", "roles", "practice", "above_count", "refit_saved_ships",
                "numbers", "hull"});
     const auto& bays = entry.at("bays");
     if (!bays.is_array() || bays.empty() ||
         bays.size() > static_cast<std::size_t>(ship_shape::most_bays))
-        throw std::runtime_error("\"bays\" must list 1 to " +
-                                 std::to_string(ship_shape::most_bays) + " bays");
+        throw std::runtime_error(core::tr("game_data_files.bays_must_list_1_bays",
+                                          {std::to_string(ship_shape::most_bays)}));
     ship_shape made;
     int total = 0;
     for (const auto& one : bays) {
@@ -1283,27 +1283,28 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         ship_shape::bay bay;
         bay.name = name_of(one.at("name"), "name");
         if (bay.name.size() > trade::item_table::longest_id)
-            throw std::runtime_error("\"name\" of a bay is longer than a name may be");
+            throw std::runtime_error(core::tr("game_data_files.name_bay_longer_than_name"));
         for (const auto& other : made.bays)
             if (other.name == bay.name)
-                throw std::runtime_error("the bay \"" + bay.name + "\" is given twice");
+                throw std::runtime_error(core::tr("game_data_files.bay_given_twice", {bay.name}));
         const auto& sockets = one.at("sockets");
         if (!sockets.is_array() || sockets.empty() ||
             sockets.size() > static_cast<std::size_t>(ship_shape::most_sockets_in_bay))
-            throw std::runtime_error("\"sockets\" of a bay must list 1 to " +
-                                     std::to_string(ship_shape::most_sockets_in_bay) + " sockets");
+            throw std::runtime_error(core::tr("game_data_files.sockets_bay_must_list_1",
+                                              {std::to_string(ship_shape::most_sockets_in_bay)}));
         for (const auto& socket : sockets) {
             fields_of(socket, "a socket", {"takes"}, {"repeat"});
             const auto& takes = socket.at("takes");
             if (!takes.is_array() || takes.empty() ||
                 takes.size() > static_cast<std::size_t>(ship_shape::most_takes))
-                throw std::runtime_error("\"takes\" of a socket must list 1 to " +
-                                         std::to_string(ship_shape::most_takes) + " items");
+                throw std::runtime_error(core::tr("game_data_files.takes_socket_must_list_1",
+                                                  {std::to_string(ship_shape::most_takes)}));
             ship_shape::socket sock;
             for (const auto& id : takes) {
                 sock.takes.push_back(item_id_of(id, "takes"));
                 if (std::count(sock.takes.begin(), sock.takes.end(), sock.takes.back()) > 1)
-                    throw std::runtime_error("a socket takes \"" + sock.takes.back() + "\" twice");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.socket_takes_twice", {sock.takes.back()}));
             }
             const int repeat = socket.contains("repeat") ? whole(socket.at("repeat"), "repeat", 1,
                                                                  ship_shape::most_sockets_in_bay)
@@ -1311,22 +1312,22 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             for (int i = 0; i < repeat; ++i) {
                 bay.sockets.push_back(sock);
                 if (bay.sockets.size() > static_cast<std::size_t>(ship_shape::most_sockets_in_bay))
-                    throw std::runtime_error("a bay has more than " +
-                                             std::to_string(ship_shape::most_sockets_in_bay) +
-                                             " sockets");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.bay_has_more_than_sockets",
+                                 {std::to_string(ship_shape::most_sockets_in_bay)}));
             }
         }
         total += static_cast<int>(bay.sockets.size());
         if (total > ship_shape::most_sockets)
-            throw std::runtime_error("the ship has more than " +
-                                     std::to_string(ship_shape::most_sockets) + " sockets");
+            throw std::runtime_error(core::tr("game_data_files.ship_has_more_than_sockets",
+                                              {std::to_string(ship_shape::most_sockets)}));
         made.bays.push_back(std::move(bay));
     }
     const auto bay_number = [&](const std::string& name) {
         for (std::size_t i = 0; i < made.bays.size(); ++i)
             if (made.bays[i].name == name)
                 return static_cast<int>(i);
-        throw std::runtime_error("\"" + name + "\" is not a bay");
+        throw std::runtime_error(core::tr("game_data_files.not_bay", {name}));
     };
     made.fitted.resize(made.bays.size());
     if (entry.contains("new_ship")) {
@@ -1334,12 +1335,12 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         fields_of(fresh, "\"new_ship\"", {}, {"fitted", "spares", "plating"});
         if (fresh.contains("fitted")) {
             if (!fresh.at("fitted").is_object())
-                throw std::runtime_error("\"fitted\" must be an object of bays");
+                throw std::runtime_error(core::tr("game_data_files.fitted_must_object_bays"));
             for (const auto& [name, list] : fresh.at("fitted").items()) {
                 const auto at = static_cast<std::size_t>(bay_number(name));
                 if (!list.is_array() || list.size() > made.bays[at].sockets.size())
-                    throw std::runtime_error("the fitting of bay \"" + name +
-                                             "\" must be a list of at most its sockets");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.fitting_bay_must_list_most", {name}));
                 for (const auto& id : list)
                     made.fitted[at].push_back(id.is_null() ? std::string()
                                                            : item_id_of(id, "fitted"));
@@ -1347,10 +1348,11 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         }
         if (fresh.contains("spares")) {
             if (!fresh.at("spares").is_object())
-                throw std::runtime_error("\"spares\" must be an object of counts by item");
+                throw std::runtime_error(
+                    core::tr("game_data_files.spares_must_object_counts_item"));
             for (const auto& [id, count] : fresh.at("spares").items()) {
                 if (id.size() > trade::item_table::longest_id)
-                    throw std::runtime_error("\"spares\" names an id that is too long");
+                    throw std::runtime_error(core::tr("game_data_files.spares_names_id_too_long"));
                 made.spares[id] = whole(count, id, 0, ship_shape::most_count);
             }
         }
@@ -1360,12 +1362,11 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
     if (entry.contains("numbers")) {
         const auto& in = entry.at("numbers");
         if (!in.is_object() || in.size() > static_cast<std::size_t>(ship_shape::most_numbers))
-            throw std::runtime_error("\"numbers\" must be an object of at most " +
-                                     std::to_string(ship_shape::most_numbers) + " numbers");
+            throw std::runtime_error(core::tr("game_data_files.numbers_must_object_most_numbers",
+                                              {std::to_string(ship_shape::most_numbers)}));
         for (const auto& [name, value] : in.items()) {
             if (name.empty() || name.size() > trade::item_table::longest_id)
-                throw std::runtime_error(
-                    "\"numbers\" names a number with no name or too long a one");
+                throw std::runtime_error(core::tr("game_data_files.numbers_names_number_no_name"));
             made.numbers[name] = whole(value, name, 0, ship_shape::most_count);
         }
     }
@@ -1379,18 +1380,19 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             stock.craft = whole(in.at("craft"), "craft", 0, ship_shape::most_count);
         if (in.contains("stores")) {
             if (!in.at("stores").is_object())
-                throw std::runtime_error("\"stores\" must be an object of counts by item");
+                throw std::runtime_error(
+                    core::tr("game_data_files.stores_must_object_counts_item"));
             for (const auto& [id, count] : in.at("stores").items()) {
                 if (id.size() > trade::item_table::longest_id)
-                    throw std::runtime_error("\"stores\" names an id that is too long");
+                    throw std::runtime_error(core::tr("game_data_files.stores_names_id_too_long"));
                 stock.stores[id] = whole(count, id, 0, ship_shape::most_count);
             }
         }
         if (in.contains("without")) {
             const auto& list = in.at("without");
             if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_takes))
-                throw std::runtime_error("\"without\" must list at most " +
-                                         std::to_string(ship_shape::most_takes) + " items");
+                throw std::runtime_error(core::tr("game_data_files.without_must_list_most_items",
+                                                  {std::to_string(ship_shape::most_takes)}));
             for (const auto& id : list)
                 stock.without.push_back(item_id_of(id, "without"));
         }
@@ -1430,18 +1432,18 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
             whole(in.at("plating_percent"), "plating_percent", 1, ship_shape::full_hull);
         for (const auto& bay : made.bays)
             if (bay.name == "hull")
-                throw std::runtime_error("a ship with a \"hull\" may have no bay of that name");
+                throw std::runtime_error(core::tr("game_data_files.ship_hull_may_have_no"));
         made.hull = std::move(hull);
     }
     if (entry.contains("hit_table")) {
         const auto& table = entry.at("hit_table");
         if (!table.is_array() || table.empty() ||
             table.size() > static_cast<std::size_t>(ship_shape::most_hit_table))
-            throw std::runtime_error("\"hit_table\" must list 1 to " +
-                                     std::to_string(ship_shape::most_hit_table) + " bays");
+            throw std::runtime_error(core::tr("game_data_files.hit_table_must_list_1",
+                                              {std::to_string(ship_shape::most_hit_table)}));
         for (const auto& name : table) {
             if (!name.is_string())
-                throw std::runtime_error("\"hit_table\" must list the names of bays");
+                throw std::runtime_error(core::tr("game_data_files.hit_table_must_list_names"));
             made.hit_table.push_back(made.hull && name.get<std::string>() == "hull"
                                          ? ship_shape::bare_hull
                                          : bay_number(name.get<std::string>()));
@@ -1469,27 +1471,28 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
         if (in.contains("gauges")) {
             const auto& list = in.at("gauges");
             if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_gauges))
-                throw std::runtime_error("\"gauges\" must list at most " +
-                                         std::to_string(ship_shape::most_gauges) + " bays");
+                throw std::runtime_error(core::tr("game_data_files.gauges_must_list_most_bays",
+                                                  {std::to_string(ship_shape::most_gauges)}));
             for (const auto& name : list)
-                roles.gauges.push_back(
-                    name.is_null() ? -1
-                    : name.is_string()
-                        ? bay_number(name.get<std::string>())
-                        : throw std::runtime_error("\"gauges\" must list names of bays or null"));
+                roles.gauges.push_back(name.is_null() ? -1
+                                       : name.is_string()
+                                           ? bay_number(name.get<std::string>())
+                                           : throw std::runtime_error(core::tr(
+                                                 "game_data_files.gauges_must_list_names_bays")));
         }
         if (in.contains("lights")) {
             const auto& list = in.at("lights");
             if (!list.is_array() || list.size() > static_cast<std::size_t>(ship_shape::most_lights))
-                throw std::runtime_error("\"lights\" must list at most " +
-                                         std::to_string(ship_shape::most_lights) + " sockets");
+                throw std::runtime_error(core::tr("game_data_files.lights_must_list_most_sockets",
+                                                  {std::to_string(ship_shape::most_lights)}));
             for (const auto& at : list) {
                 const auto place = place_of(at, "a light");
                 if (std::find(roles.lights.begin(), roles.lights.end(), place) !=
                     roles.lights.end())
                     throw std::runtime_error(
-                        "the light of socket " + std::to_string(place.socket) + " of bay \"" +
-                        made.bays[static_cast<std::size_t>(place.bay)].name + "\" is given twice");
+                        core::tr("game_data_files.light_socket_bay_given_twice",
+                                 {std::to_string(place.socket),
+                                  made.bays[static_cast<std::size_t>(place.bay)].name}));
                 roles.lights.push_back(place);
             }
         }
@@ -1502,33 +1505,35 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                 turret.volley = whole(t.at("volley"), "volley", 1, 3);
             if (t.contains("cooled")) {
                 if (!t.at("cooled").is_boolean())
-                    throw std::runtime_error("\"cooled\" must be true or false");
+                    throw std::runtime_error(core::tr("game_data_files.cooled_must_true_false"));
                 turret.cooled = t.at("cooled").get<bool>();
             }
             if (t.contains("heavy")) {
                 const auto& list = t.at("heavy");
                 if (!list.is_array() ||
                     list.size() > static_cast<std::size_t>(ship_shape::most_heavy))
-                    throw std::runtime_error("\"heavy\" must list at most " +
-                                             std::to_string(ship_shape::most_heavy) + " items");
+                    throw std::runtime_error(core::tr("game_data_files.heavy_must_list_most_items",
+                                                      {std::to_string(ship_shape::most_heavy)}));
                 for (const auto& id : list) {
                     turret.heavy.push_back(item_id_of(id, "heavy"));
                     if (std::count(turret.heavy.begin(), turret.heavy.end(), turret.heavy.back()) >
                         1)
-                        throw std::runtime_error("the heavy part \"" + turret.heavy.back() +
-                                                 "\" is given twice");
+                        throw std::runtime_error(core::tr("game_data_files.heavy_part_given_twice",
+                                                          {turret.heavy.back()}));
                 }
             }
             if (t.contains("sockets")) {
                 const auto& list = t.at("sockets");
                 if (!list.is_array() || list.empty() || list.size() > 4)
-                    throw std::runtime_error("\"sockets\" of the turret must list 1 to 4 sockets");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.sockets_turret_must_list_1"));
                 for (const auto& socket : list) {
                     turret.sockets.push_back(
                         whole(socket, "sockets", 0, ship_shape::most_sockets_in_bay - 1));
                     if (std::count(turret.sockets.begin(), turret.sockets.end(),
                                    turret.sockets.back()) > 1)
-                        throw std::runtime_error("the turret names a socket twice");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.turret_names_socket_twice"));
                 }
             }
             if (t.contains("mind"))
@@ -1556,14 +1561,14 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                 const auto& list = r.at("bays");
                 if (!list.is_array() ||
                     list.size() > static_cast<std::size_t>(ship_shape::most_bays))
-                    throw std::runtime_error("\"bays\" of the refit must list at most " +
-                                             std::to_string(ship_shape::most_bays) + " bays");
+                    throw std::runtime_error(core::tr("game_data_files.bays_refit_must_list_most",
+                                                      {std::to_string(ship_shape::most_bays)}));
                 for (const auto& name : list) {
                     const int bay = bay_number(name_of(name, "bays"));
                     if (std::find(roles.refit.bays.begin(), roles.refit.bays.end(), bay) !=
                         roles.refit.bays.end())
-                        throw std::runtime_error("the bay \"" + name.get<std::string>() +
-                                                 "\" of the refit is given twice");
+                        throw std::runtime_error(core::tr("game_data_files.bay_refit_given_twice",
+                                                          {name.get<std::string>()}));
                     roles.refit.bays.push_back(bay);
                 }
             }
@@ -1571,15 +1576,15 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
                 const auto& list = r.at("spares");
                 if (!list.is_array() ||
                     list.size() > static_cast<std::size_t>(ship_shape::most_refit_spares))
-                    throw std::runtime_error("\"spares\" of the refit must list at most " +
-                                             std::to_string(ship_shape::most_refit_spares) +
-                                             " items");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.spares_refit_must_list_most",
+                                 {std::to_string(ship_shape::most_refit_spares)}));
                 for (const auto& id : list) {
                     roles.refit.spares.push_back(item_id_of(id, "spares"));
                     if (std::count(roles.refit.spares.begin(), roles.refit.spares.end(),
                                    roles.refit.spares.back()) > 1)
-                        throw std::runtime_error("the spare \"" + roles.refit.spares.back() +
-                                                 "\" of the refit is given twice");
+                        throw std::runtime_error(core::tr("game_data_files.spare_refit_given_twice",
+                                                          {roles.refit.spares.back()}));
                 }
             }
         }
@@ -1596,7 +1601,7 @@ void read_ship_shape(const json& entry, const trade::item_table& items, combat::
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' ||
         key.find_first_not_of("0123456789") != std::string::npos)
-        throw std::runtime_error("\"" + key + "\" is not a cluster's number");
+        throw std::runtime_error(core::tr("game_data_files.not_clusters_number", {key}));
     return std::stoi(key);
 }
 
@@ -1606,31 +1611,31 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
                                 const hooks::species_layout& layout) {
     constexpr int most = 0x7fff; // (the numbers drawn are of 15 bits)
     if (beneath)
-        fields_of(entry, "a cluster's encounters", {},
+        fields_of(entry, core::tr("game_data_files.clusters_encounters").c_str(), {},
                   {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius",
                    "default_species", "systems_looked_at", "leg_length", "meeting_seconds",
                    "meet_percent"});
     else
-        fields_of(entry, "a cluster's encounters",
+        fields_of(entry, core::tr("game_data_files.clusters_encounters").c_str(),
                   {"pick_modulus", "ranges", "near_from", "near_radius"},
                   {"meet_one_in", "meet_percent", "default_species", "systems_looked_at",
                    "leg_length", "meeting_seconds"});
     if (entry.empty())
-        throw std::runtime_error("a cluster's encounters give nothing");
+        throw std::runtime_error(core::tr("game_data_files.clusters_encounters_give_nothing"));
     encounter_table t = beneath ? *beneath : encounter_table{};
     const auto number = [&](const char* key, int low, int& into, int high = 0x7fff) {
         if (entry.contains(key))
             into = whole(entry.at(key), key, low, high);
     };
     if (entry.contains("meet_one_in") && entry.contains("meet_percent"))
-        throw std::runtime_error("give \"meet_one_in\" or \"meet_percent\", not both");
+        throw std::runtime_error(core::tr("game_data_files.give_meet_one_meet_percent"));
     if (!beneath && !entry.contains("meet_one_in") && !entry.contains("meet_percent"))
-        throw std::runtime_error("a cluster's encounters need \"meet_one_in\" or \"meet_percent\"");
+        throw std::runtime_error(core::tr("game_data_files.clusters_encounters_need_meet_one"));
     number("meet_one_in", 1, t.meet_one_in);
     if (entry.contains("meet_percent")) {
         number("meet_percent", 1, t.meet_percent);
         if (t.meet_percent > 100)
-            throw std::runtime_error("\"meet_percent\" must be a whole number from 1 to 100");
+            throw std::runtime_error(core::tr("game_data_files.meet_percent_must_whole_number"));
     }
     if (entry.contains("meet_one_in"))
         t.meet_percent = 0;
@@ -1642,11 +1647,11 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
     number("meeting_seconds", 1, t.meeting_seconds,
            600);                   // (the rule's answer is held to the same range)
     if (t.systems_looked_at > 256) // (a cluster has at most 256 systems)
-        throw std::runtime_error("\"systems_looked_at\" must be a whole number from 1 to 256");
+        throw std::runtime_error(core::tr("game_data_files.systems_looked_must_whole_number"));
     const json none = json::array();
     const json& ranges = entry.contains("ranges") ? entry.at("ranges") : none;
     if (!ranges.is_array())
-        throw std::runtime_error("\"ranges\" must be a list");
+        throw std::runtime_error(core::tr("game_data_files.ranges_must_list"));
     if (entry.contains("ranges"))
         t.ranges.clear();
     for (const auto& r : ranges) {
@@ -1657,7 +1662,7 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
              r.contains("when") ? std::optional<attack_rule>(read_attack_rule(r.at("when"), layout))
                                 : std::nullopt});
         if (t.ranges.back().low >= t.ranges.back().high)
-            throw std::runtime_error("a range's \"high\" must be more than its \"low\"");
+            throw std::runtime_error(core::tr("game_data_files.ranges_high_must_more_than"));
     }
     if (entry.contains("default_species")) {
         const auto& d = entry.at("default_species");
@@ -1672,7 +1677,7 @@ encounter_table read_encounters(const json& entry, const encounter_table* beneat
 /// The number an entry of a list goes by (0 if it gives none; reading the entry then refuses it).
 int number_of(const json& entry) {
     if (!entry.is_object())
-        throw std::runtime_error("an entry of a list must be an object");
+        throw std::runtime_error(core::tr("game_data_files.entry_list_must_object"));
     return entry.contains("number") ? whole(entry.at("number"), "number", 0, 1000000) : 0;
 }
 
@@ -1681,7 +1686,7 @@ int number_of(const json& entry) {
 template <class T, class Read>
 void merge(std::vector<T>& into, const json& file, const char* list, Read read) {
     if (!file.is_object() || file.size() != 1 || !file.contains(list) || !file.at(list).is_array())
-        throw std::runtime_error(std::string("the file must hold one list, \"") + list + "\"");
+        throw std::runtime_error(core::tr("game_data_files.file_must_hold_one_list", {list}));
     for (const auto& entry : file.at(list)) {
         const int number = number_of(entry);
         const auto at = std::lower_bound(into.begin(), into.end(), number,
@@ -1723,31 +1728,31 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     const auto only = [](const json& entry, std::initializer_list<const char*> fields) {
         for (const auto& [key, value] : entry.items())
             if (key != "number" && std::find(fields.begin(), fields.end(), key) == fields.end())
-                throw std::runtime_error("a mod cannot change the field \"" + key + "\" yet");
+                throw std::runtime_error(
+                    core::tr("game_data_files.mod_cannot_change_field_yet", {key}));
     };
     const auto has_cluster = [&](int number) {
         return std::any_of(data.clusters.begin(), data.clusters.end(),
                            [&](const hooks::cluster_data& c) { return c.number == number; });
     };
     if (file == "game.json" && parsed.is_object() && parsed.contains("program"))
-        throw std::runtime_error("a mod cannot change the field \"program\" yet");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_field_program"));
     if (file == "cues.json" && !data.cues.takes_layers())
-        throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
-                                 "mt32.json change how the drivers play them)");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_replace_games_sounds"));
     if (file == numbers_file || file == fight_file || file == fight_shape_file ||
         file == fight_world_file || file == fight_effects_file || file == ship_file ||
         file == fleet_ships_file)
-        throw std::runtime_error("a mod cannot change the game's numbers");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_games_numbers"));
     if (file == items_file)
-        throw std::runtime_error("a mod cannot change the game's items");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_games_items"));
     if (file == species_fields_file)
-        throw std::runtime_error("a mod cannot change the game's species' fields");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_games_species"));
     if (file == systems_file)
-        throw std::runtime_error("a mod cannot change the game's systems");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_games_systems"));
     if (file == new_game_file)
-        throw std::runtime_error("a mod cannot change where a new game starts");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_where_new"));
     if (file == saving_file)
-        throw std::runtime_error("a mod cannot change where the game may be saved");
+        throw std::runtime_error(core::tr("game_data_files.mod_cannot_change_where_game"));
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == talk_prices_file)
@@ -1757,7 +1762,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             for (const auto& [name, row] : parsed.at("species").items())
                 if (std::none_of(data.species_list.begin(), data.species_list.end(),
                                  [&](const hooks::species_traits& s) { return s.name == name; }))
-                    throw std::runtime_error("the game has no species '" + name + "'");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.game_has_no_species", {name}));
         return;
     }
     const char* list = file == "species.json" ? "species" : "clusters";
@@ -1765,7 +1771,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         return;
     const auto must_have_cluster = [&](const std::string& key) {
         if (!has_cluster(cluster_key(key)))
-            throw std::runtime_error("the game has no cluster " + key);
+            throw std::runtime_error(core::tr("game_data_files.game_has_no_cluster", {key}));
     };
     if (file == "encounters.json") {
         if (!parsed.at(list).is_object())
@@ -1781,7 +1787,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                 met.push_back(table.default_species->species);
             for (const int species : met)
                 if (!data.traits(species))
-                    throw std::runtime_error("the game has no species " + std::to_string(species));
+                    throw std::runtime_error(core::tr("game_data_files.game_has_no_species_2",
+                                                      {std::to_string(species)}));
         }
         return;
     }
@@ -1791,8 +1798,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         const int number = number_of(entry);
         if (file == "species.json") {
             if (!data.traits(number))
-                throw std::runtime_error("the game has no species " + std::to_string(number) +
-                                         ", and a mod cannot add one yet");
+                throw std::runtime_error(
+                    core::tr("game_data_files.game_has_no_species_mod", {std::to_string(number)}));
             only(entry, {"never_met_on_journeys",
                          "hailable",
                          "warrior",
@@ -1822,8 +1829,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                     must_have_cluster(key);
         } else {
             if (!has_cluster(number))
-                throw std::runtime_error("the game has no cluster " + std::to_string(number) +
-                                         ", and a mod cannot add one yet");
+                throw std::runtime_error(
+                    core::tr("game_data_files.game_has_no_cluster_mod", {std::to_string(number)}));
             only(entry, {"unlisted_attacks", "events"});
         }
     }
@@ -1841,7 +1848,7 @@ std::vector<std::string> experimental_parts(std::string_view file, std::string_v
     if (parsed.is_object())
         for (const auto& [key, value] : parsed.items())
             if (key != "rules")
-                parts.push_back("\"" + key + "\" in game.json");
+                parts.push_back(core::tr("game_data_files.game_json", {key}));
     return parts;
 }
 
@@ -1868,27 +1875,27 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
         hooks::game_data changed = data;
         // (The files with a size of their own are measured before they are parsed.)
         if (file == items_file && json_text.size() > 65536)
-            throw std::runtime_error("the file is too long to be a list of items");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_items"));
         if (file == numbers_file && json_text.size() > 4096)
-            throw std::runtime_error("the file is too long to be a list of numbers");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_numbers"));
         if (file == species_fields_file && json_text.size() > 65536)
-            throw std::runtime_error("the file is too long to describe species");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_describe_species"));
         if (file == fight_shape_file && json_text.size() > 4096)
-            throw std::runtime_error("the file is too long to be a shape");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_shape"));
         if (file == fight_effects_file && json_text.size() > 32768)
-            throw std::runtime_error("the file is too long to be a list of effects");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_effects"));
         if (file == fleet_ships_file && json_text.size() > 262144)
-            throw std::runtime_error("the file is too long to be a list of ships");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_ships"));
         if (file == fight_world_file && json_text.size() > 4096)
-            throw std::runtime_error("the file is too long to be a list of numbers");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_numbers"));
         if (file == ship_file && json_text.size() > 65536)
-            throw std::runtime_error("the file is too long to be a ship");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_ship"));
         if (file == saving_file && json_text.size() > 8192)
-            throw std::runtime_error("the file is too long to say where a game may be saved");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_say_where"));
         if (file == new_game_file && json_text.size() > 131072)
-            throw std::runtime_error("the file is too long to say where a new game starts");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_say_where_new"));
         if (file == fight_file && json_text.size() > 8192)
-            throw std::runtime_error("the file is too long to be a list of numbers");
+            throw std::runtime_error(core::tr("game_data_files.file_too_long_list_numbers"));
         const json parsed = json::parse(json_text);
         if (file == "species.json") {
             merge(changed.species_list, parsed, "species",
@@ -1901,37 +1908,37 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
                 read_cluster(e, c, changed.layout);
             });
         else if (file == "encounters.json") {
-            fields_of(parsed, "the file", {"clusters"});
+            fields_of(parsed, core::tr("game_data_files.file").c_str(), {"clusters"});
             if (!parsed.at("clusters").is_object())
-                throw std::runtime_error("\"clusters\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.clusters_must_object"));
             for (const auto& [key, value] : parsed.at("clusters").items()) {
                 const int cluster = cluster_key(key);
                 auto table = read_encounters(value, changed.encounters_of(cluster), changed.layout);
                 changed.encounters[cluster] = std::move(table);
             }
         } else if (file == "prices.json") {
-            fields_of(parsed, "the file", {"species"}, {"systems"});
+            fields_of(parsed, core::tr("game_data_files.file").c_str(), {"species"}, {"systems"});
             if (!parsed.at("species").is_object())
-                throw std::runtime_error("\"species\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.species_must_object"));
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row, *changed.items);
             if (parsed.contains("systems")) {
                 if (!parsed.at("systems").is_object())
-                    throw std::runtime_error("\"systems\" must be an object of systems by name");
+                    throw std::runtime_error(
+                        core::tr("game_data_files.systems_must_object_systems_name"));
                 std::set<std::string> given;
                 for (const auto& [name, prices] : parsed.at("systems").items()) {
                     const auto key = trade::system_key(name);
                     if (!given.insert(key).second)
-                        throw std::runtime_error("the system \"" + name +
-                                                 "\" is given twice (large and small letters count "
-                                                 "the same)");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.system_given_twice_large_small", {name}));
                     changed.system_prices[key] = read_system_prices(prices, name, *changed.items);
                 }
             }
         } else if (file == talk_prices_file) {
-            fields_of(parsed, "the file", {"tables"});
+            fields_of(parsed, core::tr("game_data_files.file").c_str(), {"tables"});
             if (!parsed.at("tables").is_object())
-                throw std::runtime_error("\"tables\" must be an object");
+                throw std::runtime_error(core::tr("game_data_files.tables_must_object"));
             for (const auto& [name, row] : parsed.at("tables").items()) {
                 // (A table's name is a plain word the dialogs name: lower case, digits, `_`.)
                 const bool plain_name =
@@ -1941,19 +1948,19 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
                     });
                 if (!plain_name)
                     throw std::runtime_error(
-                        "the table name '" + name +
-                        "' must be 1 to 32 characters of a to z, 0 to 9 and _");
+                        core::tr("game_data_files.table_name_must_1_32", {name}));
                 // (An offer may ask that both tables of the page be one deal.)
                 json plain = row;
                 bool one = false;
                 if (plain.is_object() && plain.contains("one_table")) {
                     if (!plain.at("one_table").is_boolean())
-                        throw std::runtime_error("\"one_table\" must be true or false");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.one_table_must_true_false"));
                     one = plain.at("one_table").get<bool>();
                     plain.erase("one_table");
                 }
-                changed.talk_prices[name] =
-                    read_price_row(plain, *changed.items, "a talk table's prices");
+                changed.talk_prices[name] = read_price_row(
+                    plain, *changed.items, core::tr("game_data_files.talk_tables_prices").c_str());
                 if (one)
                     changed.one_table_offers.insert(name);
                 else
@@ -1961,7 +1968,7 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
             }
         } else if (file == items_file) {
             if (!changed.prices.empty() || !changed.talk_prices.empty())
-                throw std::runtime_error("the items must be given before any prices");
+                throw std::runtime_error(core::tr("game_data_files.items_must_given_before_any"));
             changed.items = read_items(parsed);
             changed.gave_items = true;
         } else if (file == numbers_file) {
@@ -1976,7 +1983,7 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
             hooks::read_new_game(parsed, changed.new_game);
         } else if (file == species_fields_file) {
             if (!changed.species_list.empty())
-                throw std::runtime_error("it must be read before the species are");
+                throw std::runtime_error(core::tr("game_data_files.must_read_before_species"));
             read_species_fields(parsed, changed.layout);
         } else if (file == fight_shape_file) {
             read_fight_shape(parsed, changed.fight_shape);
@@ -1996,10 +2003,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
                 throw std::runtime_error(cues.error().message);
             changed.cues = std::move(*cues);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {}, {"rules", "talk", "fights", "front", "program"});
+            fields_of(parsed, core::tr("game_data_files.file").c_str(), {},
+                      {"rules", "talk", "fights", "front", "program"});
             if (parsed.empty())
-                throw std::runtime_error(
-                    "the file needs \"rules\", \"talk\", \"fights\" or \"front\"");
+                throw std::runtime_error(core::tr("game_data_files.file_needs_rules_talk_fights"));
             if (parsed.contains("rules"))
                 read_rules(parsed.at("rules"), changed.rules);
             if (parsed.contains("fights"))
@@ -2013,12 +2020,14 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
                 if (parsed.at("talk").contains("panels_mended_var")) {
                     const auto name = parsed.at("talk").at("panels_mended_var").get<std::string>();
                     if (name.empty()) // (a variable's name: it may have dots)
-                        throw std::runtime_error("\"panels_mended_var\" must name a variable");
+                        throw std::runtime_error(
+                            core::tr("game_data_files.panels_mended_var_must_name"));
                     changed.talk.panels_mended_var = name;
                 }
             }
         } else
-            return core::fail(core::errc::invalid, std::string(file) + " is not a data file");
+            return core::fail(core::errc::invalid,
+                              core::tr("game_data_files.not_data_file", {std::string(file)}));
         data = std::move(changed);
     } catch (const std::exception& e) {
         return core::fail(core::errc::invalid, std::string(file) + ": " + e.what());
@@ -2045,16 +2054,16 @@ core::result<void> check_game_data(const hooks::game_data& data,
     for (const auto& s : data.species_list) {
         const auto unknown = [&](const char* what, const std::string& name) {
             return core::fail(core::errc::invalid,
-                              "species '" + s.name + "': there is no " + what + " '" + name + "'");
+                              core::tr("game_data_files.species_there_no", {s.name, what, name}));
         };
         if (!s.fight.empty() && !makers.has(s.fight) && !makers.built_from_files(s.fight))
-            return unknown("species maker", s.fight);
+            return unknown(core::tr("game_data_files.species_maker").c_str(), s.fight);
         if (!s.stats.empty() && !stats.has(s.stats))
-            return unknown("entry in the ships' stats", s.stats);
+            return unknown(core::tr("game_data_files.entry_ships_stats").c_str(), s.stats);
         if (!s.stats.empty() && !s.fight.empty() && !stats.can_serve(s.stats, s.fight))
-            return core::fail(core::errc::invalid, "species '" + s.name + "': the ships' stats '" +
-                                                       s.stats + "' lack roles that '" + s.fight +
-                                                       "' asks for");
+            return core::fail(core::errc::invalid,
+                              core::tr("game_data_files.species_ships_stats_lack_roles",
+                                       {s.name, s.stats, s.fight}));
         if (!s.spared_base.empty() && !handlers.find_spared_base(s.spared_base))
             return unknown("handler", s.spared_base);
         if (!s.aftermath.empty() && !handlers.find_aftermath(s.aftermath))
@@ -2093,45 +2102,42 @@ core::result<void> check_game_data(const hooks::game_data& data,
                 continue;
             if (!made)
                 return core::fail(core::errc::invalid,
-                                  std::string(fight_world_file) + ": species '" + s.name +
-                                      "' (its fight '" + s.fight +
-                                      "') is built from the player's data files, which has no "
-                                      "rules for a wide fight");
+                                  core::tr("game_data_files.species_fight_built_from_players",
+                                           {std::string(fight_world_file), s.name, s.fight}));
             if (!made->flies_wide())
-                return core::fail(core::errc::invalid, std::string(fight_world_file) +
-                                                           ": species '" + s.name +
-                                                           "' (its fight '" + s.fight +
-                                                           "') has no rules for a wide fight");
+                return core::fail(core::errc::invalid,
+                                  core::tr("game_data_files.species_fight_has_no_rules",
+                                           {std::string(fight_world_file), s.name, s.fight}));
         }
     for (const auto& [name, people] : data.fleet_ships.peoples)
         if (data.species_of(name) == hooks::no_species)
-            return core::fail(core::errc::invalid, std::string(fleet_ships_file) +
-                                                       ": \"peoples\" names '" + name +
-                                                       "', which is no species of this game");
+            return core::fail(core::errc::invalid,
+                              core::tr("game_data_files.peoples_names_which_no_species",
+                                       {std::string(fleet_ships_file), name}));
     std::vector<std::string> fought = data.fights.development;
     fought.push_back(data.fights.cockpit);
     fought.push_back(data.fights.opening.species);
     for (const auto& name : fought)
         if (!name.empty() && data.species_of(name) == hooks::no_species)
             return core::fail(core::errc::invalid,
-                              "the fights name '" + name + "', which is no species of this game");
+                              core::tr("game_data_files.fights_name_which_no_species", {name}));
     std::set<std::string> taking;
     for (const auto& s : data.species_list)
         if (!s.stock.empty() && !taking.insert(s.stock).second)
             return core::fail(core::errc::invalid,
-                              "species '" + s.name + "': another species already takes stock by '" +
-                                  s.stock + "'");
+                              core::tr("game_data_files.species_another_species_already_takes",
+                                       {s.name, s.stock}));
     for (const auto& cluster : data.clusters)
         for (const auto& name : cluster.events)
             if (!handlers.find_story_event(name))
-                return core::fail(core::errc::invalid, "cluster " + std::to_string(cluster.number) +
-                                                           ": there is no story event '" + name +
-                                                           "'");
+                return core::fail(core::errc::invalid,
+                                  core::tr("game_data_files.cluster_there_no_story_event",
+                                           {std::to_string(cluster.number), name}));
     for (const auto& [name, row] : data.prices)
         if (std::none_of(data.species_list.begin(), data.species_list.end(),
                          [&](const hooks::species_traits& s) { return s.name == name; }))
-            return core::fail(core::errc::invalid, "there are prices for '" + name +
-                                                       "', which is no species of this game");
+            return core::fail(core::errc::invalid,
+                              core::tr("game_data_files.there_prices_which_no_species", {name}));
     for (const auto& [cluster, table] : data.encounters) {
         std::vector<int> met;
         for (const auto& r : table.ranges)
@@ -2141,9 +2147,8 @@ core::result<void> check_game_data(const hooks::game_data& data,
         for (const int species : met)
             if (!data.traits(species))
                 return core::fail(core::errc::invalid,
-                                  "the encounters of cluster " + std::to_string(cluster) +
-                                      " name species " + std::to_string(species) +
-                                      ", which the game does not have");
+                                  core::tr("game_data_files.encounters_cluster_name_species_which",
+                                           {std::to_string(cluster), std::to_string(species)}));
     }
     return {};
 }

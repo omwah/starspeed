@@ -1,5 +1,7 @@
 #include "wide/formats/gltf_read.h"
 
+#include "core/words.h"
+
 #define CGLTF_IMPLEMENTATION
 #include <algorithm>
 #include <cgltf.h>
@@ -31,7 +33,7 @@ struct gltf_deleter {
 };
 
 core::error bad(const std::string& why) {
-    return core::error{core::errc::bad_format, "bad glTF file: " + why};
+    return core::error{core::errc::bad_format, core::tr("gltf_read.bad_gltf_file", {why})};
 }
 
 /// Reads an accessor of `width` floats for each element.
@@ -101,9 +103,9 @@ core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
     try {
         return read_model(file);
     } catch (const std::bad_alloc&) {
-        return std::unexpected(bad("it needs more memory than the game allows"));
+        return std::unexpected(bad(core::tr("gltf_read.needs_more_memory_than_game")));
     } catch (const std::length_error&) {
-        return std::unexpected(bad("it needs more memory than the game allows"));
+        return std::unexpected(bad(core::tr("gltf_read.needs_more_memory_than_game")));
     }
 }
 
@@ -114,7 +116,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
     cgltf_data* raw = nullptr;
     if (const auto r = cgltf_parse(&options, file.data(), file.size(), &raw);
         r != cgltf_result_success)
-        return std::unexpected(bad("cannot be read"));
+        return std::unexpected(bad(core::tr("gltf_read.cannot_read")));
     std::unique_ptr<cgltf_data, gltf_deleter> data(raw);
     // (no base path is given, so that only the file's own data and data URIs are read, never
     // another file)
@@ -122,12 +124,12 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
         const cgltf_buffer& buffer = data->buffers[i];
         if (buffer.uri &&
             std::strncmp(buffer.uri, "data:", 5) != 0) // (no name: the file's own chunk)
-            return std::unexpected(bad("it names another file"));
+            return std::unexpected(bad(core::tr("gltf_read.names_another_file")));
     }
     if (const auto r = cgltf_load_buffers(&options, data.get(), nullptr); r != cgltf_result_success)
-        return std::unexpected(bad("its data cannot be read"));
+        return std::unexpected(bad(core::tr("gltf_read.data_cannot_read")));
     if (cgltf_validate(data.get()) != cgltf_result_success)
-        return std::unexpected(bad("its parts do not fit together"));
+        return std::unexpected(bad(core::tr("gltf_read.parts_do_not_fit_together")));
 
     gltf_model model;
     std::size_t triangles = 0, points = 0, image_bytes = 0;
@@ -149,26 +151,28 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                     continue;
                 if (attribute.type == cgltf_attribute_type_position &&
                     !read_floats<3>(attribute.data, mesh.positions))
-                    return std::unexpected(bad("a position cannot be read"));
+                    return std::unexpected(bad(core::tr("gltf_read.position_cannot_read")));
                 if (attribute.type == cgltf_attribute_type_normal &&
                     !read_floats<3>(attribute.data, mesh.normals))
-                    return std::unexpected(bad("a normal cannot be read"));
+                    return std::unexpected(bad(core::tr("gltf_read.normal_cannot_read")));
                 if (attribute.type == cgltf_attribute_type_texcoord &&
                     !read_floats<2>(attribute.data, mesh.uvs))
-                    return std::unexpected(bad("a texture coordinate cannot be read"));
+                    return std::unexpected(
+                        bad(core::tr("gltf_read.texture_coordinate_cannot_read")));
             }
             if (mesh.positions.empty())
                 continue;
             if (!mesh.normals.empty() && mesh.normals.size() != mesh.positions.size())
-                return std::unexpected(bad("normals and positions differ in number"));
+                return std::unexpected(bad(core::tr("gltf_read.normals_positions_differ_number")));
             if (!mesh.uvs.empty() && mesh.uvs.size() != mesh.positions.size())
-                return std::unexpected(bad("texture coordinates and positions differ in number"));
+                return std::unexpected(
+                    bad(core::tr("gltf_read.texture_coordinates_positions_differ_number")));
             points += mesh.positions.size();
             if (points > most_points)
-                return std::unexpected(bad("more points than the game reads"));
+                return std::unexpected(bad(core::tr("gltf_read.more_points_than_game_reads")));
             if (prim.indices) {
                 if (!prim.indices->buffer_view || prim.indices->count > 3 * most_triangles)
-                    return std::unexpected(bad("a mesh's indices cannot be read"));
+                    return std::unexpected(bad(core::tr("gltf_read.meshs_indices_cannot_read")));
                 mesh.indices.resize(prim.indices->count);
                 for (cgltf_size i = 0; i < prim.indices->count; ++i)
                     mesh.indices[i] =
@@ -179,13 +183,13 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                     mesh.indices[i] = static_cast<std::uint32_t>(i);
             }
             if (mesh.indices.size() % 3 != 0)
-                return std::unexpected(bad("a mesh's indices are not in threes"));
+                return std::unexpected(bad(core::tr("gltf_read.meshs_indices_not_threes")));
             for (const auto index : mesh.indices)
                 if (index >= mesh.positions.size())
-                    return std::unexpected(bad("an index is beyond the mesh's points"));
+                    return std::unexpected(bad(core::tr("gltf_read.index_beyond_meshs_points")));
             triangles += mesh.indices.size() / 3;
             if (triangles > most_triangles)
-                return std::unexpected(bad("more triangles than the game reads"));
+                return std::unexpected(bad(core::tr("gltf_read.more_triangles_than_game_reads")));
             // The node's place: points by the whole matrix, normals by its rotation part (as it is,
             // for a transform that does not stretch).
             for (auto& v : mesh.positions) {
@@ -203,20 +207,13 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
             // (What is painted by them takes them for numbers.)
             if (!all_finite(mesh.positions))
                 return std::unexpected(
-                    bad("a point of the mesh '" + mesh.name +
-                        "' has a coordinate that is infinite or not a number. Every coordinate "
-                        "must be a finite number once its node has moved and scaled it, for "
-                        "example 12.5"));
+                    bad(core::tr("gltf_read.point_mesh_has_coordinate_infinite", {mesh.name})));
             if (!all_finite(mesh.normals))
                 return std::unexpected(
-                    bad("a normal of the mesh '" + mesh.name +
-                        "' is infinite or not a number. Every normal must be three finite "
-                        "numbers, for example 0, 0, 1"));
+                    bad(core::tr("gltf_read.normal_mesh_infinite_not_number", {mesh.name})));
             if (!all_finite(mesh.uvs))
                 return std::unexpected(
-                    bad("a texture coordinate of the mesh '" + mesh.name +
-                        "' is infinite or not a number. Every one must be two finite numbers, for "
-                        "example 0.5, 0.25"));
+                    bad(core::tr("gltf_read.texture_coordinate_mesh_infinite_not", {mesh.name})));
             if (prim.material) {
                 if (prim.material->name)
                     mesh.material = prim.material->name;
@@ -243,7 +240,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                                 image.buffer_view->offset;
             image_bytes += image.buffer_view->size;
             if (image_bytes > most_image_bytes)
-                return std::unexpected(bad("more picture data than the game reads"));
+                return std::unexpected(bad(core::tr("gltf_read.more_picture_data_than_game")));
             bytes.assign(start, start + image.buffer_view->size);
         }
         model.images.push_back(std::move(bytes));

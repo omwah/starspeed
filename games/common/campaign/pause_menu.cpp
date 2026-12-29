@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
@@ -6,8 +7,9 @@
 /// The pause over a cockpit: the port's own, in the look of the original's menus.
 namespace starspeed::games::common {
 
-std::unique_ptr<ui::screen> campaign::make_pause_menu(
-    std::shared_ptr<screens::combat_screen::assets::pause_request> asked, bool practice, bool no_save) {
+std::unique_ptr<ui::screen>
+campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> asked,
+                          bool practice, bool no_save) {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
@@ -39,18 +41,19 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
     };
     add("Resume", close_with(choice::none));
     if (practice)
-        add("Leave practice", close_with(choice::leave));
+        add(core::tr("pause_menu.leave_practice"), close_with(choice::leave));
     else
-        for (const auto& [label, what] : {std::pair{"Save game", choice::save}, std::pair{"Load game", choice::load}}) {
+        for (const auto& [label, what] :
+             {std::pair{core::tr("pause_menu.save_game"), choice::save},
+              std::pair{core::tr("pause_menu.load_game"), choice::load}}) {
             // (Loading is refused only in a battle; saving also where the game declares that it
             // may not be saved.)
             if (asked->over_room && what == choice::load) {
                 add(label, load_from_here);
                 continue;
             }
-            if (!no_save &&
-                (what == choice::load ||
-                 (asked->over_room ? asked->may_save : may_save_on("cockpit")))) {
+            if (!no_save && (what == choice::load ||
+                             (asked->over_room ? asked->may_save : may_save_on("cockpit")))) {
                 add(label, close_with(what));
                 continue;
             }
@@ -60,32 +63,37 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
                 !no_save && !data().saving.refusal.empty()
                     ? data().saving.refusal
                     : (dialog_words_.size() > 3 ? dialog_words_[3] : std::string());
-            add(label, [refusal](screens::cockpit_menu_screen& menu) {
-                menu.set_note(refusal);
-                return ui::screen_action::none();
-            }, true);
+            add(
+                label,
+                [refusal](screens::cockpit_menu_screen& menu) {
+                    menu.set_note(refusal);
+                    return ui::screen_action::none();
+                },
+                true);
         }
     if (asked->may_photo)
-        add("Photo mode", close_with(choice::photo));
+        add(core::tr("pause_menu.photo_mode"), close_with(choice::photo));
     if (preferences_)
         add("Settings", [this](screens::cockpit_menu_screen&) {
             auto page = settings_page();
             return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
         });
     if (!practice)
-        add("Main menu", [this](screens::cockpit_menu_screen&) {
+        add(core::tr("pause_menu.main_menu"), [this](screens::cockpit_menu_screen&) {
             return ui::screen_action::push(std::make_unique<ui::confirm_prompt>(
-                "RETURN TO THE MAIN MENU?  Y/N", "ANYTHING NOT SAVED IS LOST",
+                core::tr("pause_menu.return_main_menu_y_n"),
+                core::tr("pause_menu.anything_not_saved_lost"),
                 [this] {
                     forget_game();
                     return ui::screen_action::restart(title_page());
                 },
                 false, content_of_game().window_pages().prompt));
         });
-    add("Quit game", [this](screens::cockpit_menu_screen&) {
+    add(core::tr("pause_menu.quit_game"), [this](screens::cockpit_menu_screen&) {
         return ui::ask_to_quit(false, content_of_game().window_pages().prompt);
     });
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("pause_menu", std::move(a), "Pause", std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "pause_menu", std::move(a), "Pause", std::move(items),
         [does = std::move(does), self](std::size_t i) { return does[i](**self); });
     *self = menu.get();
     menu->set_back(ui::screen_action::pop());

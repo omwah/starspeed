@@ -1,5 +1,6 @@
 #include "games/common/screens/cockpit_menu.h"
 
+#include "core/words.h"
 #include "games/common/flight/motion.h"
 #include "games/common/screens/bay_doors.h"
 #include "games/common/screens/window_backdrop.h"
@@ -11,14 +12,16 @@
 namespace starspeed::games::screens {
 
 namespace {
-// The rush: frames of four updates, the stars as at this speed for a while, then ten slower each frame.
+// The rush: frames of four updates, the stars as at this speed for a while, then ten slower each
+// frame.
 constexpr int rush_updates = 4, rush_speed = 150, rush_full_frames = 38, rush_slowing = 10;
 } // namespace
 
-cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items,
-                                         chosen on_choose, core::shared_rng chance)
-    : name_(std::move(name)), assets_(std::move(a)), title_(std::move(title)), items_(std::move(items)),
-      on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
+cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string title,
+                                         std::vector<item> items, chosen on_choose,
+                                         core::shared_rng chance)
+    : name_(std::move(name)), assets_(std::move(a)), title_(std::move(title)),
+      items_(std::move(items)), on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
     stars_->scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
 }
@@ -119,14 +122,16 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
         if (++rush_ticks_ < rush_updates)
             return screen_action::none();
         rush_ticks_ = 0;
-        const int speed = rush_speed - rush_slowing * std::max(0, rush_frame_ - rush_full_frames + 1);
+        const int speed =
+            rush_speed - rush_slowing * std::max(0, rush_frame_ - rush_full_frames + 1);
         if (speed < rush_slowing) {
             departing_ = false;
             rush_frame_ = -1;
             return std::move(after_);
         }
         const int w = assets_.layout.window.w - 1, h = assets_.layout.window.h - 1;
-        stars_->run_out(rng_, assets_.star_tables, speed, flight::measure_frame(rush_updates).rate, w, h, w, h);
+        stars_->run_out(rng_, assets_.star_tables, speed, flight::measure_frame(rush_updates).rate,
+                        w, h, w, h);
         ++rush_frame_;
         return screen_action::none();
     }
@@ -303,8 +308,10 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
                m.rule_centre - half, m.rule_y - raised_, m.rule_centre + half, m.rule_y - raised_);
     }
     if (capture_) {
-        line(m.first_y + m.capture_line * m.line_step, "Press a key or button", m.white);
-        line(m.first_y + m.capture_escape_line * m.line_step, "Escape cancels", m.green);
+        line(m.first_y + m.capture_line * m.line_step, core::tr("cockpit_menu.press_key_button"),
+             m.white);
+        line(m.first_y + m.capture_escape_line * m.line_step,
+             core::tr("cockpit_menu.escape_cancels"), m.green);
         return;
     }
     const auto first = plain_ ? 0 : first_;

@@ -1,5 +1,7 @@
 #include "audio/soundfont_check.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
@@ -37,7 +39,7 @@ bool chunks_of(std::span<const std::uint8_t> body,
 
 /// The answer for a bank that is refused, and why.
 core::result<void> refuse(const std::string& why) {
-    return core::fail(core::errc::invalid, "the SoundFont " + why);
+    return core::fail(core::errc::invalid, core::tr("soundfont_check.soundfont", {why}));
 }
 
 /// A list of records of `size` bytes, ending with a terminal one.
@@ -58,15 +60,16 @@ core::result<void> check_zones(const records& headers, std::size_t bag_at, const
                                const records& gens, const records& mods, std::string_view what) {
     for (std::size_t i = 0; i + 1 < headers.count(); ++i)
         if (headers.at(i, bag_at, 2) > headers.at(i + 1, bag_at, 2))
-            return refuse("has " + std::string(what) + " whose zones are out of order");
+            return refuse(
+                core::tr("soundfont_check.has_whose_zones_out_order", {std::string(what)}));
     if (headers.at(headers.count() - 1, bag_at, 2) >= bags.count())
-        return refuse("has " + std::string(what) + " with zones it does not hold");
+        return refuse(core::tr("soundfont_check.has_zones_does_not_hold", {std::string(what)}));
     for (std::size_t i = 0; i + 1 < bags.count(); ++i)
         if (bags.at(i, 0, 2) > bags.at(i + 1, 0, 2) || bags.at(i, 2, 2) > bags.at(i + 1, 2, 2))
-            return refuse("has zones whose generators are out of order");
+            return refuse(core::tr("soundfont_check.has_zones_whose_generators_out"));
     if (bags.at(bags.count() - 1, 0, 2) >= gens.count() ||
         bags.at(bags.count() - 1, 2, 2) >= mods.count())
-        return refuse("has zones with generators it does not hold");
+        return refuse(core::tr("soundfont_check.has_zones_generators_does_not"));
     return {};
 }
 
@@ -76,10 +79,10 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
     if (file.size() < 12 ||
         std::string_view(reinterpret_cast<const char*>(file.data()), 4) != "RIFF" ||
         std::string_view(reinterpret_cast<const char*>(file.data() + 8), 4) != "sfbk")
-        return refuse("is no SoundFont 2 bank");
+        return refuse(core::tr("soundfont_check.no_soundfont_2_bank"));
     const std::uint32_t size = le(file, 4, 4);
     if (size < 4 || size > file.size() - 8)
-        return refuse("is cut short");
+        return refuse(core::tr("soundfont_check.cut_short"));
     std::map<std::string, std::span<const std::uint8_t>> lists, sdta, pdta;
     std::size_t at = 12;
     const std::size_t end = 8 + size;
@@ -87,22 +90,22 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
         const std::string id(reinterpret_cast<const char*>(file.data() + at), 4);
         const std::uint32_t length = le(file, at + 4, 4);
         if (length > end - at - 8)
-            return refuse("is cut short");
+            return refuse(core::tr("soundfont_check.cut_short"));
         // (The synthesiser reads parts as they come, so each must be a list of an even length.)
         if (id != "LIST" || length < 4 || length % 2 != 0)
-            return refuse("has a part that is not a list of parts");
+            return refuse(core::tr("soundfont_check.has_part_not_list_parts"));
         if (!lists
                  .emplace(std::string(reinterpret_cast<const char*>(file.data() + at + 8), 4),
                           file.subspan(at + 12, length - 4))
                  .second)
-            return refuse("has a part twice");
+            return refuse(core::tr("soundfont_check.has_part_twice"));
         at += 8 + length;
     }
     if (at != end)
-        return refuse("is cut short");
+        return refuse(core::tr("soundfont_check.cut_short"));
     if (!lists.contains("sdta") || !lists.contains("pdta") || !chunks_of(lists["sdta"], sdta) ||
         !chunks_of(lists["pdta"], pdta) || !sdta.contains("smpl"))
-        return refuse("is cut short or has no samples");
+        return refuse(core::tr("soundfont_check.cut_short_has_no_samples"));
     const std::size_t samples = sdta["smpl"].size() / 2;
     const auto list = [&](const char* name, std::size_t record) -> records {
         const auto at_name = pdta.find(name);
@@ -116,9 +119,9 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
                   imod = list("imod", 10), igen = list("igen", 4), shdr = list("shdr", 46);
     for (const auto* r : {&phdr, &pbag, &pmod, &pgen, &inst, &ibag, &imod, &igen, &shdr})
         if (r->size == 0)
-            return refuse("lacks a part, or has one of the wrong size");
+            return refuse(core::tr("soundfont_check.lacks_part_has_one_wrong"));
     if (phdr.count() < 2 || inst.count() < 2 || shdr.count() < 2)
-        return refuse("has no preset, instrument or sample");
+        return refuse(core::tr("soundfont_check.has_no_preset_instrument_sample"));
     if (auto zones = check_zones(phdr, 24, pbag, pgen, pmod, "presets"); !zones)
         return zones;
     if (auto zones = check_zones(inst, 20, ibag, igen, imod, "instruments"); !zones)
@@ -153,9 +156,9 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
             const auto oper = gens->at(i, 0, 2);
             const auto amount = gens->at(i, 2, 2);
             if (gens == &pgen && oper == instrument && amount + 1 >= inst.count())
-                return refuse("names an instrument it does not have");
+                return refuse(core::tr("soundfont_check.names_instrument_does_not_have"));
             if (gens == &igen && oper == sample_id && amount + 1 >= shdr.count())
-                return refuse("names a sample it does not have");
+                return refuse(core::tr("soundfont_check.names_sample_does_not_have"));
         }
     // The synthesiser reads the sample after the one it plays, so a sample (and its loop) must end
     // at least two before the end of the data, however the generators move it, and not at its
@@ -166,14 +169,14 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
         const auto last = static_cast<std::int64_t>(samples) - 2;
         if (start > stop || loop_end > stop || loop_start > loop_end ||
             (loop_end > 0 && loop_start < start))
-            return refuse("has a sample outside its sample data");
+            return refuse(core::tr("soundfont_check.has_sample_outside_sample_data"));
         if (stop + end_moves.later > last || stop - end_moves.earlier < 1)
-            return refuse("has a sample that can end outside its sample data");
+            return refuse(core::tr("soundfont_check.has_sample_can_end_outside"));
         if (loop_end + loop_end_moves.later > last ||
             (loop_end_moves.earlier > 0 && loop_end - loop_end_moves.earlier < 1))
-            return refuse("has a loop that can end outside its sample data");
+            return refuse(core::tr("soundfont_check.has_loop_can_end_outside"));
         if (shdr.at(i, 36, 4) == 0)
-            return refuse("has a sample with no rate");
+            return refuse(core::tr("soundfont_check.has_sample_no_rate"));
     }
     return {};
 }

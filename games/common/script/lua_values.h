@@ -1,6 +1,8 @@
 #pragma once
 /// The structs of hooks/hook_points.h as Lua values and back. Both ways go raw, so that no code of
 /// a mod's runs.
+#include "core/words.h"
+
 #include <array>
 #include <cstdint>
 #include <lua.h>
@@ -55,7 +57,7 @@ template <class T> void push_value(lua_State* l, const T& value) {
 template <class T> bool read_value(lua_State* l, T& out, std::string& why) {
     if constexpr (std::is_same_v<T, bool>) {
         if (!lua_isboolean(l, -1)) {
-            why = "is not true or false";
+            why = core::tr("lua_values.not_true_false");
             return false;
         }
         out = lua_toboolean(l, -1) != 0;
@@ -63,29 +65,29 @@ template <class T> bool read_value(lua_State* l, T& out, std::string& why) {
         int whole = 0;
         const lua_Integer n = lua_type(l, -1) == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
         if (!whole || !std::in_range<T>(n)) {
-            why = "is not a whole number in range";
+            why = core::tr("lua_values.not_whole_number_range");
             return false;
         }
         out = static_cast<T>(n);
     } else if constexpr (std::is_same_v<T, std::string>) {
         if (lua_type(l, -1) != LUA_TSTRING) {
-            why = "is not a string";
+            why = core::tr("lua_values.not_string");
             return false;
         }
         std::size_t size = 0;
         const char* const text = lua_tolstring(l, -1, &size);
         if (size > longest_string) {
-            why = "is too long a string";
+            why = core::tr("lua_values.too_long_string");
             return false;
         }
         out.assign(text, size);
     } else {
         if (!lua_istable(l, -1)) {
-            why = "is not a table";
+            why = core::tr("lua_values.not_table");
             return false;
         }
         if (!lua_checkstack(l, 4)) {
-            why = "is nested too deep";
+            why = core::tr("lua_values.nested_too_deep");
             return false;
         }
         const auto element = [l, &why](lua_Integer i, auto& place) {
@@ -99,7 +101,7 @@ template <class T> bool read_value(lua_State* l, T& out, std::string& why) {
         if constexpr (detail::is_list<T>::value) {
             const lua_Unsigned size = lua_rawlen(l, -1);
             if (size > longest_list) {
-                why = "is too long a list";
+                why = core::tr("lua_values.too_long_list");
                 return false;
             }
             out.assign(static_cast<std::size_t>(size), {});

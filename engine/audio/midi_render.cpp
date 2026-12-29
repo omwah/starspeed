@@ -1,6 +1,7 @@
 #include "audio/midi_render.h"
 
 #include "audio/soundfont_check.h"
+#include "core/words.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -82,20 +83,22 @@ void send(tsf* synth, const core::byte_vector& data, std::uint32_t& tempo) {
 core::result<sample_clip> render_midi(const formats::midi_file& song,
                                       std::span<const std::uint8_t> soundfont, int rate) {
     if (soundfont.size() > largest_soundfont)
-        return core::fail(core::errc::invalid, "the SoundFont is larger than the game reads");
+        return core::fail(core::errc::invalid,
+                          core::tr("midi_render.soundfont_larger_than_game_reads"));
     if (rate <= 0 || song.division == 0)
-        return core::fail(core::errc::invalid, "the song has no time to it");
+        return core::fail(core::errc::invalid, core::tr("midi_render.song_has_no_time"));
     if (auto checked = check_soundfont(soundfont); !checked)
         return std::unexpected(checked.error());
     const std::unique_ptr<tsf, decltype(&tsf_close)> synth(
         tsf_load_memory(soundfont.data(), static_cast<int>(soundfont.size())), &tsf_close);
     if (!synth)
-        return core::fail(core::errc::invalid, "the SoundFont cannot be read");
+        return core::fail(core::errc::invalid, core::tr("midi_render.soundfont_cannot_read"));
     tsf_set_output(synth.get(), TSF_STEREO_INTERLEAVED, rate, 0.0f);
     // (A fixed number of voices: a note beyond them takes the place of one in its release, or is
     // not played, so neither the memory nor the time a render takes grows with the notes held.)
     if (!tsf_set_max_voices(synth.get(), most_midi_voices))
-        return core::fail(core::errc::invalid, "the synthesiser has no room for its voices");
+        return core::fail(core::errc::invalid,
+                          core::tr("midi_render.synthesiser_has_no_room_voices"));
     for (int channel = 0; channel < 16; ++channel)
         tsf_channel_set_presetnumber(synth.get(), channel, 0, channel == 9 ? 1 : 0);
 
@@ -137,14 +140,16 @@ core::result<sample_clip> render_midi(const formats::midi_file& song,
         return true;
     };
     if (events.size() > most_midi_events)
-        return core::fail(core::errc::invalid, "the song has more events than the game plays");
+        return core::fail(core::errc::invalid, core::tr("midi_render.song_has_more_events_than"));
     for (const auto& e : events) {
         if (!play_to(e.time))
-            return core::fail(core::errc::invalid, "the song is longer than ten minutes");
+            return core::fail(core::errc::invalid,
+                              core::tr("midi_render.song_longer_than_ten_minutes"));
         send(synth.get(), song.tracks[e.track].events[e.index].data, tempo);
     }
     if (!play_to(end))
-        return core::fail(core::errc::invalid, "the song is longer than ten minutes");
+        return core::fail(core::errc::invalid,
+                          core::tr("midi_render.song_longer_than_ten_minutes"));
     return out;
 }
 

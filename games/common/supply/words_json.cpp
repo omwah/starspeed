@@ -1,6 +1,7 @@
 #include "games/common/supply/words_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 
 #include <cstdint>
 #include <optional>
@@ -86,7 +87,7 @@ namespace {
 
 const char* kind_of(const json& value) {
     if (value.is_object())
-        return "an object";
+        return core::tr("words_json.object").c_str();
     if (value.is_array())
         return "a list";
     if (value.is_string())
@@ -123,21 +124,21 @@ core::result<void> check(const json& base, const json& patch, const std::string&
         return core::fail(core::errc::invalid, where + ": '" + path + "' " + why);
     };
     if (patch.is_null())
-        return bad("is null; a word is changed by giving its new value");
+        return bad(core::tr("words_json.null_word_changed_giving_new"));
     if (base.is_null()) { // (absent: whatever it is may be given, and is checked when it is read)
         if (patch.is_number() && !number_fits(name, patch))
-            return bad("must be a whole number in the range the game's table has");
+            return bad(core::tr("words_json.must_whole_number_range_games"));
         return {};
     }
     if (!same_kind(base, patch))
-        return bad(std::string("must be ") + kind_of(base) + ", not " + kind_of(patch));
+        return bad(core::tr("words_json.must_not", {kind_of(base), kind_of(patch)}));
     if (patch.is_number() && !number_fits(name, patch))
-        return bad("must be a whole number in the range the game's table has");
+        return bad(core::tr("words_json.must_whole_number_range_games"));
     if (patch.is_array()) {
         // A list is given whole, and may not be shorter than the game's, which the screens count
         // on.
         if (patch.size() < base.size())
-            return bad("must have at least " + std::to_string(base.size()) + " items");
+            return bad(core::tr("words_json.must_have_least_items", {std::to_string(base.size())}));
         for (std::size_t i = 0; i < patch.size(); ++i) {
             const auto at = path + "[" + std::to_string(i) + "]";
             if (i < base.size()) {
@@ -164,7 +165,7 @@ core::result<void> check(const json& base, const json& patch, const std::string&
             }
             if (!base.contains(key))
                 return core::fail(core::errc::invalid,
-                                  where + ": there is nothing called '" + at + "'");
+                                  core::tr("words_json.there_nothing_called", {where, at}));
             if (auto ok = check(base.at(key), value, where, at, key); !ok)
                 return ok;
         }
@@ -175,7 +176,7 @@ core::result<void> check(const json& base, const json& patch, const std::string&
 
 core::result<void> patch_words(json& base, const json& patch, const std::string& where) {
     if (!patch.is_object())
-        return core::fail(core::errc::invalid, where + ": must be an object");
+        return core::fail(core::errc::invalid, core::tr("words_json.must_object", {where}));
     if (auto ok = check(base, patch, where, {}, {}); !ok)
         return ok;
     base.merge_patch(patch);
@@ -199,10 +200,11 @@ core::result<void> apply(const vfs::vfs& files, const std::string& family, T& wo
         const std::string where = layer.origin + ": " + path;
         const auto patch = json::parse(layer.data.begin(), layer.data.end(), nullptr, false);
         if (patch.is_discarded())
-            return core::fail(core::errc::bad_format, where + " is not JSON" +
-                                core::json_fault_note(std::string_view(
-                                    reinterpret_cast<const char*>(layer.data.data()),
-                                    layer.data.size())));
+            return core::fail(core::errc::bad_format,
+                              core::tr("words_json.not_json",
+                                       {where, core::json_fault_note(std::string_view(
+                                                   reinterpret_cast<const char*>(layer.data.data()),
+                                                   layer.data.size()))}));
         if (auto ok = patch_words(form, patch, where); !ok)
             return ok;
     }
@@ -231,10 +233,9 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
                          const char* name) -> core::result<void> {
         if (list.size() <= most)
             return {};
-        return core::fail(core::errc::invalid, std::string("content/screen_words.json: '") + name +
-                                                   "' has " + std::to_string(list.size()) +
-                                                   " items, at most " + std::to_string(most) +
-                                                   " have a place");
+        return core::fail(core::errc::invalid,
+                          core::tr("words_json.content_screen_words_json_has",
+                                   {name, std::to_string(list.size()), std::to_string(most)}));
     };
     if (auto ok = fits(page.kinds, 3, "system_page.kinds"); !ok)
         return ok;
@@ -256,16 +257,16 @@ core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words
         return ok;
     for (std::size_t i = 0; i < words.ending.size(); ++i)
         if (words.ending[i].size() > 1000)
-            return core::fail(core::errc::invalid, "content/screen_words.json: 'ending' " +
-                                                       std::to_string(i) +
-                                                       " is longer than 1000 bytes");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("words_json.content_screen_words_json_ending", {std::to_string(i)}));
     if (auto ok = fits(words.rules, 64, "rules"); !ok)
         return ok;
     for (std::size_t i = 0; i < words.rules.size(); ++i)
         if (words.rules[i].size() > 200)
-            return core::fail(core::errc::invalid, "content/screen_words.json: 'rules' " +
-                                                       std::to_string(i) +
-                                                       " is longer than 200 bytes");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("words_json.content_screen_words_json_rules", {std::to_string(i)}));
     return {};
 }
 

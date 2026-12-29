@@ -1,6 +1,7 @@
 // `starspeed-pack sprite import`: writes the sprite an Aseprite file is, as the game reads it, as
 // `<name>.json` and its sheet `<name>.png`, to be seen and added to (layers, events, hit).
 #include "core/sha256.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
@@ -36,13 +37,16 @@ core::result<std::vector<std::uint8_t>> read_bytes(const fs::path& path, std::ui
     std::error_code error;
     const auto size = fs::file_size(path, error);
     if (error)
-        return core::fail(core::errc::not_found, path.generic_string() + ": cannot be read");
+        return core::fail(core::errc::not_found,
+                          core::tr("sprite_import.cannot_read", {path.generic_string()}));
     if (size > most)
-        return core::fail(core::errc::invalid, path.generic_string() + ": is larger than " +
-                                                   std::to_string(most) + " bytes");
+        return core::fail(core::errc::invalid,
+                          core::tr("sprite_import.larger_than_bytes",
+                                   {path.generic_string(), std::to_string(most)}));
     std::ifstream in(path, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::not_found, path.generic_string() + ": cannot be read");
+        return core::fail(core::errc::not_found,
+                          core::tr("sprite_import.cannot_read", {path.generic_string()}));
     return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(in),
                                      std::istreambuf_iterator<char>());
 }
@@ -55,7 +59,8 @@ core::result<void> write_bytes(const fs::path& path, const std::vector<std::uint
                   static_cast<std::streamsize>(bytes.size()));
     out.close();
     if (!out)
-        return core::fail(core::errc::io, path.generic_string() + ": cannot be written");
+        return core::fail(core::errc::io,
+                          core::tr("sprite_import.cannot_written", {path.generic_string()}));
     return {};
 }
 
@@ -109,10 +114,8 @@ std::string ledger_entry(const std::string& path, const std::vector<std::uint8_t
 core::result<std::string> import_sprite(const fs::path& ase, const sprite_import_options& options) {
     // (The game reads sprites/<name>.ase only: a file saved as .aseprite is renamed to be read.)
     if (ase.extension() != ".ase")
-        return core::fail(core::errc::invalid, ase.generic_string() +
-                                                   ": is not an Aseprite file named .ase (the game "
-                                                   "reads sprites/<name>.ase; rename a .aseprite "
-                                                   "file)");
+        return core::fail(core::errc::invalid, core::tr("sprite_import.not_aseprite_file_named_ase",
+                                                        {ase.generic_string()}));
     const auto pack = pack_of(ase);
     const std::string from = shown(ase, pack);
 
@@ -122,7 +125,8 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         const auto pal = read_palette(options.palette);
         if (!pal)
             return std::unexpected(pal.error());
-        palette = supply::game_palette{*pal, "that of " + options.palette.generic_string()};
+        palette = supply::game_palette{
+            *pal, core::tr("sprite_import.that_of", {options.palette.generic_string()})};
     } else if (pack) {
         // (Found as the game finds it, in the pack's files; a full-colour picture behind the menus
         // gives none, and the file keeps its own palette, as in the game.)
@@ -145,24 +149,23 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const fs::path png_path = folder / (name + ".png");
     std::string kept;
     if (std::error_code error; fs::is_regular_file(json_path, error)) {
-        // (What it holds by hand, its events, layers and "hit", and its tags' next and mirror_as, is kept: a file
-        // there before that cannot be read would lose them, so it refuses the import, as the room import does.)
+        // (What it holds by hand, its events, layers and "hit", and its tags' next and mirror_as,
+        // is kept: a file there before that cannot be read would lose them, so it refuses the
+        // import, as the room import does.)
         const auto lost = [&](const std::string& why) {
             return core::fail(core::errc::invalid,
-                              json_path.generic_string() + ": the sprite's JSON there before " + why +
-                                  ": what it holds by hand (its events, layers and \"hit\", its tags' next "
-                                  "and mirror_as) would be lost; mend it, or take it away, and import again; "
-                                  "nothing is written");
+                              core::tr("sprite_import.sprites_json_there_before_what",
+                                       {json_path.generic_string(), why}));
         };
         const auto old = read_bytes(json_path, 16u * 1024 * 1024);
         if (!old)
-            return lost("cannot be read (" + old.error().message + ")");
+            return lost(core::tr("sprite_import.cannot_read_2", {old.error().message}));
         kept.assign(old->begin(), old->end());
         const auto parsed = nlohmann::json::parse(kept, nullptr, false);
         if (parsed.is_discarded())
-            return lost("is not JSON");
+            return lost(core::tr("sprite_import.not_json"));
         if (!parsed.is_object())
-            return lost("is not an object");
+            return lost(core::tr("sprite_import.not_object"));
     }
     const std::string text = supply::sprite_json_text(*sprite, name + ".png", kept);
     const auto sheet = supply::sheet_of(*sprite);
@@ -200,10 +203,8 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         }
         const auto other_ase = read_bytes(where_from / (other + ".ase"), 64u * 1024 * 1024);
         if (!other_ase)
-            return core::fail(core::errc::invalid, "sprites/" + other +
-                                                       ".json: there is no such "
-                                                       "file (nor sprites/" +
-                                                       other + ".ase)");
+            return core::fail(core::errc::invalid,
+                              core::tr("sprite_import.sprites_json_there_no_such", {other}));
         auto read = supply::read_aseprite_sprite(*other_ase, "sprites/" + other + ".ase",
                                                  palette ? &*palette : nullptr);
         if (!read)
@@ -223,9 +224,8 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         },
         layer);
     if (!check)
-        return core::fail(core::errc::invalid, check.error().message +
-                                                   " (kept from the JSON there before; nothing is "
-                                                   "written)");
+        return core::fail(core::errc::invalid, core::tr("sprite_import.kept_from_json_there_before",
+                                                        {check.error().message}));
 
     std::error_code error;
     fs::create_directories(folder, error);
@@ -238,14 +238,14 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const auto told = [](std::size_t n, const std::string& what) {
         return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
     };
-    std::string out = "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
-                      told(sprite->frames.size(), "frame") + ", " +
-                      told(sprite->tags.size(), "tag") + ", " +
-                      told(sprite->points.size(), "point") + ", from " + from +
-                      (sheet.format == content::pixel_format::rgba8 ? " (in full colour)"
-                       : palette ? " (on the game's palette, " + palette->from + ")"
-                                 : std::string()) +
-                      "\n";
+    std::string out =
+        "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
+        told(sprite->frames.size(), "frame") + ", " + told(sprite->tags.size(), "tag") + ", " +
+        told(sprite->points.size(), "point") + ", from " + from +
+        (sheet.format == content::pixel_format::rgba8 ? core::tr("sprite_import.full_colour")
+         : palette ? core::tr("sprite_import.on_games_palette", {palette->from})
+                   : std::string()) +
+        "\n";
     if (options.ledger) {
         const std::string command =
             "starspeed-pack sprite import " + from +

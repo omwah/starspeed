@@ -1,5 +1,7 @@
 #include "games/common/screens/default_pages.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -53,8 +55,8 @@ chart_layout default_chart_layout(const default_metrics& m) {
     plain.list = {m.margin, m.margin + m.text + m.margin};
     plain.list_bottom = plain.help.y - m.margin;
     plain.list_step = m.row;
-    plain.title_words = "STAR CHART";
-    plain.help_words = chart_hint;
+    plain.title_words = core::tr("default_pages.star_chart");
+    plain.help_words = core::tr(chart_hint);
     plain.chosen_mark = "> ";
     plain.other_mark = "  ";
     // The chosen system's journey is told in the right half beside the list, from its top (a
@@ -148,7 +150,8 @@ bool draw_default_picture(render::renderer& r, const ui::theme& colours, const r
     ui::install_ui_palette(r);
     ui::draw_frame(r, {}, area, colours.frame);
     const int room_w = std::max(1, area.w - 2), room_h = std::max(1, area.h - 2);
-    int w = room_w, h = static_cast<int>(static_cast<long long>(room_w) * picture.height / picture.width);
+    int w = room_w,
+        h = static_cast<int>(static_cast<long long>(room_w) * picture.height / picture.width);
     if (h > room_h) {
         h = room_h;
         w = static_cast<int>(static_cast<long long>(room_h) * picture.width / picture.height);

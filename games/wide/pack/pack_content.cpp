@@ -1,6 +1,7 @@
 #include "games/wide/pack/pack_content.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/fight_shape.h"
@@ -109,23 +110,22 @@ core::result<content::star_system> read_system(const json& in, const std::string
                                         "surveyed", "visited",  "taken",   "deposits",
                                         "fields",   "id",       "retired", "formerly"};
     if (!in.is_object())
-        return std::unexpected(bad(where, "a system must be an object"));
+        return std::unexpected(bad(where, core::tr("pack_content.system_must_object")));
     for (const auto& [key, value] : in.items()) {
         if (std::ranges::none_of(known, [&](const char* k) { return key == k; }) ||
             (key == "fields" && layout.fields.empty()))
-            return std::unexpected(bad(where, "there is nothing called '" + key + "'"));
+            return std::unexpected(
+                bad(where, core::tr("pack_content.there_nothing_called", {key})));
     }
     content::star_system system;
     if (!in.contains("name") || !in.at("name").is_string() ||
         in.at("name").get<std::string>().empty())
-        return std::unexpected(bad(where, "a system needs a 'name'"));
+        return std::unexpected(bad(where, core::tr("pack_content.system_needs_name")));
     system.name = in.at("name").get<std::string>();
     // (What other files find it by, where that is not the name.)
     if (in.contains("id")) {
         if (!in.at("id").is_string() || in.at("id").get<std::string>().empty())
-            return std::unexpected(
-                bad(where, "'id' must be the name other files find the system by, for example "
-                           "\"harbour\", or be left out"));
+            return std::unexpected(bad(where, core::tr("pack_content.id_must_name_other_files")));
         system.id = in.at("id").get<std::string>();
     }
     if (in.contains("formerly")) {
@@ -134,29 +134,29 @@ core::result<content::star_system> read_system(const json& in, const std::string
                 return !one.is_string() || one.get<std::string>().empty();
             }))
             return std::unexpected(
-                bad(where, "'formerly' must be a list of the names the system was shown by "
-                           "before, for example [\"Harbour\"], or be left out"));
+                bad(where, core::tr("pack_content.formerly_must_list_names_system")));
         system.formerly = names.get<std::vector<std::string>>();
     }
     if (in.contains("retired")) {
         if (!in.at("retired").is_boolean())
-            return std::unexpected(bad(where, "'retired' must be true or false"));
+            return std::unexpected(bad(where, core::tr("pack_content.retired_must_true_false")));
         system.retired = in.at("retired").get<bool>();
     }
     if (!in.contains("position") || !in.at("position").is_array() || in.at("position").size() != 3)
-        return std::unexpected(bad(where, "'position' must be three numbers"));
+        return std::unexpected(bad(where, core::tr("pack_content.position_must_three_numbers")));
     std::array<std::int16_t*, 3> into{&system.x, &system.y, &system.z};
     for (std::size_t i = 0; i < 3; ++i) {
         const auto& v = in.at("position")[i];
         if (!whole(v, -32768, 32767))
             return std::unexpected(
-                bad(where, "'position' must be three whole numbers a signed 16-bit field holds"));
+                bad(where, core::tr("pack_content.position_must_three_whole_numbers")));
         *into[i] = static_cast<std::int16_t>(v.get<int>());
     }
     if (in.contains("species")) {
         const auto& v = in.at("species");
         if (!whole(v, 0, 255))
-            return std::unexpected(bad(where, "'species' must be a whole number from 0 to 255"));
+            return std::unexpected(
+                bad(where, core::tr("pack_content.species_must_whole_number_from")));
         system.species = static_cast<std::uint8_t>(v.get<int>());
     }
     system.trailer[5] = 0xFF;
@@ -168,14 +168,15 @@ core::result<content::star_system> read_system(const json& in, const std::string
         else if (kind == "colony")
             system.trailer[5] = 1;
         else if (kind != "empty")
-            return std::unexpected(bad(where, "'kind' must be \"home\", \"colony\" or \"empty\""));
+            return std::unexpected(
+                bad(where, core::tr("pack_content.kind_must_home_colony_empty")));
     }
     for (const auto& [key, at] :
          {std::pair{"visited", 1}, std::pair{"surveyed", 2}, std::pair{"taken", 3}}) {
         if (!in.contains(key))
             continue;
         if (!in.at(key).is_boolean())
-            return std::unexpected(bad(where, std::string("'") + key + "' must be true or false"));
+            return std::unexpected(bad(where, core::tr("pack_content.must_true_false", {key})));
         system.trailer[static_cast<std::size_t>(at)] = in.at(key).get<bool>() ? 1 : 0;
     }
     // The originals' form: eleven places, each null or a deposit of a kind by number 0 to 4. A
@@ -184,21 +185,22 @@ core::result<content::star_system> read_system(const json& in, const std::string
     if (layout.declared && in.contains("deposits")) {
         const auto& list = in.at("deposits");
         if (!list.is_array() || list.size() > layout.places)
-            return std::unexpected(bad(where, "'deposits' must be a list of at most " +
-                                                  std::to_string(layout.places) + " deposits"));
+            return std::unexpected(
+                bad(where, core::tr("pack_content.deposits_must_list_most_deposits",
+                                    {std::to_string(layout.places)})));
         for (const auto& d : list) {
             if (!d.is_object())
-                return std::unexpected(bad(where, "a deposit must be an object"));
+                return std::unexpected(bad(where, core::tr("pack_content.deposit_must_object")));
             for (const auto& [key, value] : d.items())
                 if (key != "type" && !(key == "mined" && value.is_boolean()))
                     return std::unexpected(
-                        bad(where, "a deposit has only 'type' and 'mined' (true or false)"));
+                        bad(where, core::tr("pack_content.deposit_has_only_type_mined")));
             const int kind = d.contains("type") && d.at("type").is_string()
                                  ? layout.kind_named(d.at("type").get<std::string>())
                                  : -1;
             if (kind < 0)
                 return std::unexpected(
-                    bad(where, "a deposit needs a 'type' that names one of the game's kinds"));
+                    bad(where, core::tr("pack_content.deposit_needs_type_names_one")));
             const bool mined =
                 d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
             system.deposits.push_back(static_cast<std::uint8_t>(kind + (mined ? 0x10 : 0)));
@@ -206,7 +208,8 @@ core::result<content::star_system> read_system(const json& in, const std::string
     } else if (in.contains("deposits")) {
         const auto& list = in.at("deposits");
         if (!list.is_array() || list.size() != system.deposits.size())
-            return std::unexpected(bad(where, "'deposits' must have 11 items"));
+            return std::unexpected(
+                bad(where, core::tr("pack_content.deposits_must_have_11_items")));
         for (std::size_t i = 0; i < list.size(); ++i) {
             if (list[i].is_null())
                 continue;
@@ -215,9 +218,10 @@ core::result<content::star_system> read_system(const json& in, const std::string
                 for (const auto& [key, value] : d.items())
                     if (key != "type" && !(key == "mined" && value.is_boolean()))
                         return std::unexpected(
-                            bad(where, "a deposit has only 'type' and 'mined' (true or false)"));
+                            bad(where, core::tr("pack_content.deposit_has_only_type_mined")));
             if (!d.is_object() || !d.contains("type") || !whole(d.at("type"), 0, 4))
-                return std::unexpected(bad(where, "a deposit needs a 'type' from 0 to 4"));
+                return std::unexpected(
+                    bad(where, core::tr("pack_content.deposit_needs_type_from_0")));
             const bool mined =
                 d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
             system.deposits[i] =
@@ -231,16 +235,16 @@ core::result<content::star_system> read_system(const json& in, const std::string
     if (in.contains("fields")) {
         const auto& given = in.at("fields");
         if (!given.is_object())
-            return std::unexpected(bad(where, "'fields' must be an object"));
+            return std::unexpected(bad(where, core::tr("pack_content.fields_must_object")));
         for (const auto& [name, value] : given.items()) {
             const auto* f = layout.field(name);
             if (!f)
                 return std::unexpected(
-                    bad(where, "the game's systems have no field '" + name + "'"));
+                    bad(where, core::tr("pack_content.games_systems_have_no_field", {name})));
             if (!whole(value, f->least, f->most))
-                return std::unexpected(bad(where, "'" + name + "' must be a whole number from " +
-                                                      std::to_string(f->least) + " to " +
-                                                      std::to_string(f->most)));
+                return std::unexpected(bad(
+                    where, core::tr("pack_content.must_whole_number_from",
+                                    {name, std::to_string(f->least), std::to_string(f->most)})));
             system.fields[name] = value.get<int>();
         }
     }
@@ -255,12 +259,9 @@ core::result<void> check_ids(const content::cluster& cluster, const std::string&
         for (std::size_t j = 0; j < all.size() && !all[i].id.empty(); ++j)
             if (i != j && trade::system_key(all[i].id) == trade::system_key(all[j].key()))
                 return std::unexpected(
-                    bad(path,
-                        "system " + std::to_string(i) + " ('" + all[i].name + "') has the 'id' \"" +
-                            all[i].id + "\", and other files find system " + std::to_string(j) +
-                            " ('" + all[j].name +
-                            "') by that name too (large and small letters count the same). Give "
-                            "one of them another id"));
+                    bad(path, core::tr("pack_content.system_has_id_other_files",
+                                       {std::to_string(i), all[i].name, all[i].id,
+                                        std::to_string(j), all[j].name})));
     return {};
 }
 
@@ -326,8 +327,9 @@ public:
             return std::unexpected(goods.error());
         if (*goods) {
             if (!table_)
-                return core::fail(core::errc::invalid,
-                                  goods_path + ": the game's list of items is not known here");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_content.games_list_items_not_known", {goods_path}));
             auto read = supply::read_starting_goods_json(**goods, goods_path, table_);
             if (!read)
                 return std::unexpected(read.error());
@@ -340,11 +342,9 @@ public:
             return std::unexpected(refusals.error());
         if (*refusals) {
             if (!table_)
-                return core::fail(core::errc::invalid,
-                                  refusals_path +
-                                      ": This file cannot be checked because the game's list of "
-                                      "items (rules/items.json) is not available. Correct any "
-                                      "error reported about the items or the rule numbers first.");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_content.file_cannot_checked_because_games", {refusals_path}));
             auto read = supply::read_trade_refusals_json(**refusals, refusals_path, *table_);
             if (!read)
                 return std::unexpected(read.error());
@@ -428,9 +428,8 @@ public:
                                    ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
                                    : !table_ || table_->find(id) >= 0;
             if (!known)
-                return core::fail(core::errc::invalid, path + ": bars[" + std::to_string(i) +
-                                                           "]: \"" + id +
-                                                           "\" is not an item of the game");
+                return core::fail(core::errc::invalid, core::tr("pack_content.bars_not_item_game",
+                                                                {path, std::to_string(i), id}));
         }
         // (A craft's place is for a kind of craft the game launches.)
         const std::size_t kinds =
@@ -438,11 +437,11 @@ public:
                                : static_cast<std::size_t>(combat::fight_shape::most_launch_types);
         for (std::size_t i = 0; i < read->crafts.size(); ++i)
             if (static_cast<std::size_t>(read->crafts[i].craft) >= kinds)
-                return core::fail(core::errc::invalid,
-                                  path + ": crafts[" + std::to_string(i) + "]: \"craft\" " +
-                                      std::to_string(read->crafts[i].craft) +
-                                      " is not one of the game's " + std::to_string(kinds) +
-                                      " kinds of craft");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_content.crafts_craft_not_one_games",
+                             {path, std::to_string(i), std::to_string(read->crafts[i].craft),
+                              std::to_string(kinds)}));
         // (And so is a compass's item.)
         for (int i = 0; i < read->dial_count; ++i) {
             const std::string id(read->dials[static_cast<std::size_t>(i)].item_id());
@@ -452,9 +451,8 @@ public:
                                    ? std::ranges::find(ship_->item_ids, id) != ship_->item_ids.end()
                                    : !table_ || table_->find(id) >= 0;
             if (!known)
-                return core::fail(core::errc::invalid, path + ": dials[" + std::to_string(i) +
-                                                           "]: \"" + id +
-                                                           "\" is not an item of the game");
+                return core::fail(core::errc::invalid, core::tr("pack_content.dials_not_item_game",
+                                                                {path, std::to_string(i), id}));
         }
         cockpit_layout_ = *read;
         return {};
@@ -480,17 +478,17 @@ public:
         for (const auto* name : {&names.backdrop, &names.sheet_a, &names.sheet_b, &names.fans})
             if (!name->empty() && !files_.exists("pictures/" + *name + ".png"))
                 return std::unexpected(
-                    bad(path, "there is no picture '" + *name + "' (pictures/" + *name + ".png)"));
+                    bad(path, core::tr("pack_content.there_no_picture_pictures_png", {*name})));
         if (!files_.exists("fonts/" + layout->text_font.name + ".json"))
-            return std::unexpected(bad(path, "there is no font '" + layout->text_font.name +
-                                                 "' (fonts/" + layout->text_font.name + ".json)"));
+            return std::unexpected(bad(
+                path, core::tr("pack_content.there_no_font_fonts_json", {layout->text_font.name})));
         // (A keepsake is an item of the game's list, where that is known.)
         if (table_)
             for (std::size_t i = 0; i < layout->keepsakes.slots.size(); ++i)
                 if (table_->find(layout->keepsakes.slots[i].item) < 0)
-                    return std::unexpected(bad(path, "keepsakes.slots[" + std::to_string(i) +
-                                                         "]: \"" + layout->keepsakes.slots[i].item +
-                                                         "\" is not an item of the game"));
+                    return std::unexpected(
+                        bad(path, core::tr("pack_content.keepsakes_slots_not_item_game",
+                                           {std::to_string(i), layout->keepsakes.slots[i].item})));
         room_ = supply::engine_room_content{std::move(*layout)};
         // (What the room is made from must load as well as be there: a picture that does not
         // decode, a backdrop without colours or a font index past the font's end stop the pack.)
@@ -564,13 +562,14 @@ public:
             if (box.font.empty())
                 continue;
             if (!files_.exists("fonts/" + box.font + ".json"))
-                return std::unexpected(bad(path, "'" + name + "': there is no font '" + box.font +
-                                                     "' (fonts/" + box.font + ".json)"));
+                return std::unexpected(bad(
+                    path, core::tr("pack_content.there_no_font_fonts_json_2", {name, box.font})));
             if (auto fonts = this->fonts(box.font); !fonts || fonts->empty())
                 return std::unexpected(
-                    bad(path, "'" + name + "': the font '" + box.font + "' cannot be had" +
-                                  (fonts ? std::string(": its file lists none")
-                                         : ": " + fonts.error().message)));
+                    bad(path, core::tr("pack_content.font_cannot_had",
+                                       {name, box.font,
+                                        (fonts ? core::tr("pack_content.file_lists_none")
+                                               : ": " + fonts.error().message)})));
         }
         boxes_ = std::move(*read);
         return {};
@@ -720,8 +719,8 @@ public:
             trade_.prices.emplace_back(items_);
         return {};
     }
-    /// Reads the buttons the pack adds to the default trading page, `layouts/trade_buttons.json`, if it
-    /// gives them.
+    /// Reads the buttons the pack adds to the default trading page, `layouts/trade_buttons.json`,
+    /// if it gives them.
     core::result<void> read_trade_buttons() {
         const std::string path = screens::trade_buttons_file;
         auto text = text_at(path);
@@ -928,16 +927,18 @@ public:
     core::result<std::vector<content::font>> fonts(std::string_view name) const override {
         const std::string path = "fonts/" + std::string(name) + ".json";
         if (!safe(name))
-            return core::fail(core::errc::invalid, "a font's name must be plain");
+            return core::fail(core::errc::invalid, core::tr("pack_content.fonts_name_must_plain"));
         const auto file = files_.read(path);
         if (!file)
             return std::unexpected(file.error());
         const auto list = json::parse(text_of(*file), nullptr, false);
         if (list.is_discarded())
-            return core::fail(core::errc::invalid,
-                              path + ": is not JSON" + core::json_fault_note(text_of(*file)));
+            return core::fail(
+                core::errc::invalid,
+                core::tr("pack_content.not_json", {path, core::json_fault_note(text_of(*file))}));
         if (!list.is_array() || list.empty())
-            return core::fail(core::errc::invalid, path + ": must be a list of fonts");
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_content.must_list_fonts", {path}));
         std::vector<content::font> out;
         // The finer finishes of fonts of the file (`fine_of`): the font each finishes, and the
         // record's place in the file.
@@ -952,21 +953,21 @@ public:
                                           : "";
             if (!safe(atlas))
                 return core::fail(core::errc::invalid,
-                                  path + ": a font needs the plain name of its 'atlas'");
+                                  core::tr("pack_content.font_needs_plain_name_atlas", {path}));
             // (the measures are numbers and a flat list of them: nothing nested)
             for (const auto& [key, value] : measures.items())
                 for (const auto& item : value)
                     if (item.is_structured())
-                        return core::fail(core::errc::invalid,
-                                          path + ": '" + key +
-                                              "' is nested more than a font's measures are");
+                        return core::fail(
+                            core::errc::invalid,
+                            core::tr("pack_content.nested_more_than_fonts_measures", {path, key}));
             const auto bytes = files_.read("fonts/" + atlas);
             if (!bytes)
                 return std::unexpected(bytes.error());
             const auto image = formats::decode_png(*bytes);
             if (!image)
                 return core::fail(image.error().code,
-                                  "fonts/" + atlas + ": " + image.error().message);
+                                  core::tr("pack_content.fonts", {atlas, image.error().message}));
             auto font = read_font_atlas(*image, measures.dump());
             if (!font)
                 return core::fail(font.error().code, path + ": " + font.error().message);
@@ -974,16 +975,15 @@ public:
             if (fine_of == measures.end()) {
                 if (!finer.empty())
                     return core::fail(core::errc::invalid,
-                                      path + ": the fonts that have a 'fine_of' come after all the "
-                                             "others");
+                                      core::tr("pack_content.fonts_have_fine_come_after", {path}));
                 out.push_back(std::move(*font));
                 continue;
             }
             if (!fine_of->is_number_integer() || fine_of->get<long long>() < 0 ||
                 fine_of->get<long long>() >= static_cast<long long>(out.size()))
-                return core::fail(core::errc::invalid,
-                                  path + ": 'fine_of' of '" + atlas +
-                                      "' must be the place of a font of the file that has none");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_content.fine_must_place_font_file", {path, atlas}));
             finer.emplace_back(fine_of->get<int>(), std::move(*font));
             finer_places.push_back(place - 1);
         }
@@ -991,14 +991,14 @@ public:
             auto& [target_at, fine] = finer[i];
             auto& target = out[static_cast<std::size_t>(target_at)];
             const std::string said =
-                path + ": the font at place " + std::to_string(finer_places[i]) + " ('fine_of' " +
-                std::to_string(target_at) + ")";
+                core::tr("pack_content.font_place_fine",
+                         {path, std::to_string(finer_places[i]), std::to_string(target_at)});
             if (target.detail != 1 || target.fine)
                 return core::fail(core::errc::invalid,
-                                  said + " finishes a font that has a 'detail' above 1 or "
-                                         "a finer finish already");
+                                  core::tr("pack_content.finishes_font_has_detail_above", {said}));
             if (fine.detail < 2)
-                return core::fail(core::errc::invalid, said + " needs a 'detail' of 2 or more");
+                return core::fail(core::errc::invalid,
+                                  core::tr("pack_content.needs_detail_2_more", {said}));
             const int d = fine.detail;
             bool alike = fine.first_char == target.first_char &&
                          fine.glyph_count == target.glyph_count && fine.soft() == target.soft() &&
@@ -1008,11 +1008,9 @@ public:
             for (std::size_t w = 0; alike && w < fine.widths.size(); ++w)
                 alike = fine.widths[w] == target.widths[w] * d;
             if (!alike)
-                return core::fail(core::errc::invalid,
-                                  said + " does not measure as its font does: 'first_char', "
-                                         "'glyphs', 'soft' and 'fixed_width' alike, and "
-                                         "height + descender, 'spacing' and every width " +
-                                         std::to_string(d) + " times as many pixels");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_content.does_not_measure_font_does", {said, std::to_string(d)}));
             target.fine = std::make_shared<const content::font>(std::move(fine));
         }
         return out;
@@ -1031,15 +1029,16 @@ public:
             return core::result<content::cluster>(std::unexpected(file.error()));
         const auto in = json::parse(text_of(*file), nullptr, false);
         if (in.is_discarded())
-            return core::result<content::cluster>(std::unexpected(
-                bad(path, "is not JSON" + core::json_fault_note(text_of(*file)))));
+            return core::result<content::cluster>(
+                std::unexpected(bad(path, core::tr("pack_content.not_json_2",
+                                                   {core::json_fault_note(text_of(*file))}))));
         if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array() ||
             in.size() != 1)
             return core::result<content::cluster>(
-                std::unexpected(bad(path, "must be {\"systems\": [...]}")));
+                std::unexpected(bad(path, core::tr("pack_content.must_systems"))));
         if (in.at("systems").size() > 256)
             return core::result<content::cluster>(
-                std::unexpected(bad(path, "has more than 256 systems")));
+                std::unexpected(bad(path, core::tr("pack_content.has_more_than_256_systems"))));
         const auto layout = read_pack_system_layout(files_);
         if (!layout)
             return core::result<content::cluster>(std::unexpected(layout.error()));
@@ -1052,10 +1051,9 @@ public:
             made.systems.push_back(std::move(*system));
         }
         if (!made.systems.empty() && made.systems.front().retired)
-            return core::result<content::cluster>(std::unexpected(
-                bad(path, "system 0 ('" + made.systems.front().name +
-                              "') is where a game in this cluster begins, so it cannot be "
-                              "\"retired\": true. Take 'retired' out of it")));
+            return core::result<content::cluster>(
+                std::unexpected(bad(path, core::tr("pack_content.system_0_where_game_cluster",
+                                                   {made.systems.front().name}))));
         if (auto one = check_ids(made, path); !one)
             return core::result<content::cluster>(std::unexpected(one.error()));
         return core::result<content::cluster>(std::move(made));
@@ -1097,13 +1095,14 @@ private:
     /// has none, the reader's failure (it names the file) if it is bad.
     core::result<formats::pan_file> read_animation(std::string_view name) const {
         if (!safe(name))
-            return core::fail(core::errc::not_found, "not a plain name");
+            return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
         const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
         if (!*text)
-            return core::fail(core::errc::not_found, path + ": there is no such file");
+            return core::fail(core::errc::not_found,
+                              core::tr("pack_content.there_no_such_file", {path}));
         return supply::read_flipbook_scene(
             **text, path, [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
@@ -1123,7 +1122,8 @@ private:
     core::result<std::shared_ptr<const animation::sprite_sheet>>
     read_sprite(const std::string& name, bool layers, std::string_view standing = {}) const {
         if (!safe(name))
-            return core::fail(core::errc::invalid, "'" + name + "' is not a plain name");
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_content.not_plain_name_2", {name}));
         const std::string path = std::string(supply::sprites_folder) + name + ".json";
         const auto text = text_at(path);
         if (!text)
@@ -1132,7 +1132,7 @@ private:
             const std::string drawn = std::string(supply::sprites_folder) + name + ".ase";
             if (!files_.exists(drawn))
                 return core::fail(core::errc::invalid,
-                                  path + ": there is no such file (nor " + drawn + ")");
+                                  core::tr("pack_content.there_no_such_file_nor", {path, drawn}));
             const auto bytes = files_.read(drawn);
             if (!bytes)
                 return core::fail(bytes.error().code, drawn + ": " + bytes.error().message);
@@ -1172,26 +1172,28 @@ private:
     /// not of kind "sprite", the reader's failure (it names the file) if it is bad.
     core::result<animation::sprite_speaker> read_sprite_speaker(std::string_view name) const {
         if (!safe(name))
-            return core::fail(core::errc::not_found, "not a plain name");
+            return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
         const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
         if (!*text || !supply::is_sprite_scene(**text))
-            return core::fail(core::errc::not_found, path + ": there is no sprite speaker");
+            return core::fail(core::errc::not_found,
+                              core::tr("pack_content.there_no_sprite_speaker", {path}));
         return supply::read_sprite_speaker(
             **text, path, [this](const std::string& sprite) { return read_sprite(sprite, true); });
     }
     /// The terrain scene `scenes/2d/<name>.json`, as `read_animation` tells of a flip-book.
     core::result<content::image> read_terrain(std::string_view name) const {
         if (!safe(name))
-            return core::fail(core::errc::not_found, "not a plain name");
+            return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
         const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
         const auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
         if (!*text)
-            return core::fail(core::errc::not_found, path + ": there is no such file");
+            return core::fail(core::errc::not_found,
+                              core::tr("pack_content.there_no_such_file", {path}));
         return supply::read_terrain_scene(
             **text, path, [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
@@ -1251,7 +1253,7 @@ private:
     mutable std::map<std::string, std::weak_ptr<const animation::sprite_sheet>> sprites_shown_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
-    std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known
+    std::shared_ptr<const trade::item_table> table_;  ///< its list, where that is known
     std::shared_ptr<const combat::ship_layout> ship_; ///< its ship, if it has one of its own shape
     std::size_t launch_kinds_ = 0; ///< how many kinds of craft it launches (0: not known)
 };

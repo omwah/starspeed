@@ -1,5 +1,6 @@
 // The campaign's 3D scenes: the screen of a scene a script plays, made from the game's models,
 // layout and pictures, with the scene's set file read and its bodies made.
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/hooks/scene3d_scripts.h"
@@ -69,20 +70,22 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
                     name = one.key();
         }
         if (name.empty())
-            return core::fail(core::errc::not_found,
-                              "no cluster of the game has a system called \"" + system.name + "\"");
+            return core::fail(
+                core::errc::not_found,
+                core::tr("campaign_scene3d.no_cluster_game_has_system", {system.name}));
         break;
     case at_kind::place: {
         const auto found = self->content_->cluster(system.cluster);
         if (!found || !*found)
-            return core::fail(core::errc::not_found,
-                              "the game has no cluster " + std::to_string(system.cluster));
+            return core::fail(
+                core::errc::not_found,
+                core::tr("campaign_scene3d.game_has_no_cluster", {std::to_string(system.cluster)}));
         if (static_cast<std::size_t>(system.index) >= (**found).systems.size())
-            return core::fail(core::errc::not_found,
-                              "cluster " + std::to_string(system.cluster) + " has " +
-                                  std::to_string((**found).systems.size()) +
-                                  " systems, and none at the place " +
-                                  std::to_string(system.index) + " (from 0)");
+            return core::fail(
+                core::errc::not_found,
+                core::tr("campaign_scene3d.cluster_has_systems_none_place",
+                         {std::to_string(system.cluster), std::to_string((**found).systems.size()),
+                          std::to_string(system.index)}));
         name = (**found).systems[static_cast<std::size_t>(system.index)].key();
         break;
     }
@@ -96,8 +99,7 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
             name = named_at(self->world_.get<location>(p).system);
         if (name.empty())
             return core::fail(core::errc::not_found,
-                              "'here' is the system the ship is at, and it is at none (or no "
-                              "game is being played)");
+                              core::tr("campaign_scene3d.here_system_ship_none_no"));
         break;
     case at_kind::bound:
         if (self->scene3d_stand_in_) {
@@ -109,22 +111,19 @@ wide_campaign_scenes::system_for_scene(campaign& game, const scene3d::system_rec
             name = named_at(self->travelling().journey().to);
         if (name.empty())
             return core::fail(core::errc::not_found,
-                              "'bound' is the system the ship's journey is bound for, and it is "
-                              "bound for none (or no game is being played)");
+                              core::tr("campaign_scene3d.bound_system_ships_journey_bound"));
         break;
     case at_kind::trigger: {
         if (!trigger)
             return core::fail(core::errc::not_found,
-                              "'trigger' is the system the scene was played for, its arguments' "
-                              "'system', and it was played with none");
+                              core::tr("campaign_scene3d.trigger_system_scene_played_arguments"));
         const auto found = *trigger >= 0 && *trigger <= 2147483647
                                ? self->system_key_of(static_cast<int>(*trigger))
                                : std::nullopt;
         if (!found)
             return core::fail(core::errc::not_found,
-                              "the scene was played for the system " + std::to_string(*trigger) +
-                                  " (its arguments' 'system'), and the cluster has no system at "
-                                  "that place");
+                              core::tr("campaign_scene3d.scene_played_system_arguments_system",
+                                       {std::to_string(*trigger)}));
         name = *found;
         break;
     }
@@ -152,15 +151,13 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     campaign* const self = &game;
     const std::string& name = script->name();
     if (self->data().fight_world.world != combat::fight_world::kind::wide) {
-        why = "3D scenes are played in the wide world, and the game's fights are not "
-              "(rules/fight_world.json)";
+        why = core::tr("campaign_scene3d.3d_scenes_played_wide_world");
         return nullptr;
     }
     const auto& ship = self->ship_part().ship_assets;
     if (!ship || !ship->trig || !self->fights_part().flight_math ||
         !self->fights_part().hit_boxes) {
-        why = "the game has not what a 3D scene is drawn with (its ships' models and the fights' "
-              "tables)";
+        why = core::tr("campaign_scene3d.game_has_not_what_3d");
         return nullptr;
     }
     // The set file, where the scene has one.
@@ -169,13 +166,11 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
         const std::string path = scene3d::set_path(*named);
         const auto bytes = self->files().read(path);
         if (!bytes) {
-            why = "the 3D scene '" + name + "' has no set file " + path +
-                  " (a scene without one says set = false)";
+            why = core::tr("campaign_scene3d.3d_scene_has_no_set", {name, path});
             return nullptr;
         }
-        auto read = scene3d::read_set(std::string_view(reinterpret_cast<const char*>(bytes->data()),
-                                                       bytes->size()),
-                                      path);
+        auto read = scene3d::read_set(
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
         if (!read) {
             why = read.error().message;
             return nullptr;
@@ -228,8 +223,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                 self->fights_part().cockpit = self->load_cockpit();
             if (!self->fights_part().cockpit)
                 return core::fail(core::errc::not_found,
-                                  "'layout' \"ship\" is the game's cockpit, and the game has "
-                                  "no cockpit picture");
+                                  core::tr("campaign_scene3d.layout_ship_games_cockpit_game"));
             a.picture = self->fights_part().cockpit;
             a.layout = game_layout;
             a.dial_sheets = self->dial_sheets_in_use();
@@ -242,7 +236,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
         const std::string path = "layouts/cockpits/" + c.layout_name + ".json";
         const auto bytes = self->files().read(path);
         if (!bytes)
-            return core::fail(core::errc::not_found, "the game has no " + path);
+            return core::fail(core::errc::not_found,
+                              core::tr("campaign_scene3d.game_has_no", {path}));
         auto layout = screens::read_cockpit_layout(
             std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
         if (!layout)
@@ -250,21 +245,21 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
         if (layout->space.width != game_layout.space.width ||
             layout->space.height != game_layout.space.height)
             return core::fail(core::errc::invalid,
-                              path + " is laid out in a space of " +
-                                  std::to_string(layout->space.width) + " by " +
-                                  std::to_string(layout->space.height) +
-                                  ", and the scene's picture is the game's cockpit's, " +
-                                  std::to_string(game_layout.space.width) + " by " +
-                                  std::to_string(game_layout.space.height));
+                              core::tr("campaign_scene3d.laid_out_space_scenes_picture",
+                                       {path, std::to_string(layout->space.width),
+                                        std::to_string(layout->space.height),
+                                        std::to_string(game_layout.space.width),
+                                        std::to_string(game_layout.space.height)}));
         if (!c.picture.empty()) {
             auto picture = self->content_->picture(c.picture);
             if (!picture)
-                return core::fail(core::errc::not_found,
-                                  "the game has no picture pictures/" + c.picture + ".png");
+                return core::fail(
+                    core::errc::not_found,
+                    core::tr("campaign_scene3d.game_has_no_picture_pictures", {c.picture}));
             if (!screens::cockpit_panel::fits(*picture, *layout))
-                return core::fail(core::errc::invalid, "pictures/" + c.picture +
-                                                           ".png is not the size of the space of " +
-                                                           path);
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("campaign_scene3d.pictures_png_not_size_space", {c.picture, path}));
             a.picture = std::move(picture);
         }
         for (int i = 0; i < layout->dial_count; ++i)
@@ -293,12 +288,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                 self->fights_part().missile_panel =
                     self->content_->picture(self->fights_part().bracket_picture_name);
             if (!whole(self->fights_part().missile_panel))
-                return core::fail(core::errc::not_found,
-                                  "'layout' \"craft\" is a craft's panel, and the game has no "
-                                  "missile's panel the size of its cockpit's space" +
-                                      (c.craft >= 0 ? " nor a panel of its own for craft " +
-                                                          std::to_string(c.craft)
-                                                    : std::string()));
+                return core::fail(
+                    core::errc::not_found,
+                    core::tr("campaign_scene3d.layout_craft_crafts_panel_game",
+                             {(c.craft >= 0 ? core::tr("campaign_scene3d.nor_panel_own_craft",
+                                                       {std::to_string(c.craft)})
+                                            : std::string())}));
             return look;
         }
         if (c.layout == scene3d::cockpit_record::layout_kind::none) {
@@ -313,10 +308,10 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
         look.eye = {l.eye.x, l.eye.y, l.eye.z};
         if (c.window >= 0) {
             if (c.window >= l.window_count)
-                return core::fail(core::errc::invalid,
-                                  "'window' " + std::to_string(c.window) +
-                                      " is no window of its layout, which has " +
-                                      std::to_string(l.window_count));
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("campaign_scene3d.window_no_window_layout_which",
+                             {std::to_string(c.window), std::to_string(l.window_count)}));
             const auto& w = l.windows[static_cast<std::size_t>(c.window)];
             combat::wide::view_window window;
             window.offset = {w.x, w.y, w.z};
@@ -382,8 +377,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     setup.has_font = [font_of](std::string_view font) { return font_of(font) != nullptr; };
     auto scene = std::make_unique<scene3d::director>(std::move(setup));
     if (auto taken = scene->take_set(set); !taken) {
-        why = scene3d::set_path(script->options().set.value_or(name)) + ": " +
-              taken.error().message;
+        why =
+            scene3d::set_path(script->options().set.value_or(name)) + ": " + taken.error().message;
         return nullptr;
     }
     scene3d::screen::assets a;
@@ -412,8 +407,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     if (!set.palette_species.empty()) {
         const auto species = self->data().species_of(set.palette_species);
         if (species == hooks::no_species) {
-            why = scene3d::set_path(*script->options().set) + ": 'palette_species' names \"" +
-                  set.palette_species + "\", which is no species of the game";
+            why = core::tr("campaign_scene3d.palette_species_names_which_no",
+                           {scene3d::set_path(*script->options().set), set.palette_species});
             return nullptr;
         }
         if (const auto fleet = self->load_fleet(species, 3))

@@ -1,5 +1,6 @@
 #include "games/common/ui/controls.h"
 
+#include "core/words.h"
 #include "games/common/ui/control_skin.h"
 #include "games/common/ui/scroll_bar.h"
 #include "games/common/ui/talk_boxes.h"
@@ -164,14 +165,14 @@ std::string mistake_in(const control_node& node, const std::string& path,
         const auto id = path.empty() ? name : path + "/" + name;
         if (takes_focus(n.kind) || n.kind == control_kind::scroll) {
             if (name.empty())
-                return "a control has no name";
+                return core::tr("controls.control_has_no_name");
             if (!seen.insert(id).second)
-                return "two controls are called '" + id + "'";
+                return core::tr("controls.two_controls_called", {id});
         }
         if (n.kind == control_kind::slider && (n.high <= n.low || n.step <= 0))
-            return "the slider '" + id + "' has no range";
+            return core::tr("controls.slider_has_no_range", {id});
         if ((n.kind == control_kind::choice || n.kind == control_kind::tabs) && n.parts.empty())
-            return "'" + id + "' has nothing to choose from";
+            return core::tr("controls.has_nothing_choose_from", {id});
         const bool named = n.kind == control_kind::panel || n.kind == control_kind::scroll;
         if (auto found = mistake_in(n, named && !name.empty() ? id : path, seen); !found.empty())
             return found;
@@ -262,9 +263,8 @@ void control_set::place_mark(placed_control& c, const control_skin& skin) const 
     }
     // (In the right half, or further left where it would not fit there: in a very narrow control as
     // far as its edge, so that it does not reach into what is beside it.)
-    const int x =
-        std::max(a.x, std::min(a.x + std::max(value_column(a.w, gutter_), 2 * pad_),
-                               a.x + a.w - pad_ - needed));
+    const int x = std::max(a.x, std::min(a.x + std::max(value_column(a.w, gutter_), 2 * pad_),
+                                         a.x + a.w - pad_ - needed));
     c.mark = {x, a.y + (a.h - high) / 2, wide, high};
 }
 
@@ -290,7 +290,9 @@ bool control_set::tip_repeats(const placed_control& c) const {
     if (tip.empty())
         return false;
     const auto& a = c.area;
-    const auto wide = [&](const std::string& words) { return measuring_->text_width(*font_, words); };
+    const auto wide = [&](const std::string& words) {
+        return measuring_->text_width(*font_, words);
+    };
     if (n.kind == control_kind::line) {
         std::string spaced, coloned;
         for (std::size_t i = 0; i < n.parts.size(); ++i) {

@@ -1,6 +1,7 @@
 // `starspeed-pack picture` and `starspeed-pack palette`: bringing a picture of any kind onto the
 // palette of a pack, and telling which pictures of a pack are not on it.
 #include "content/content.h"
+#include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/wide/supply/pack_palette.h"
 #include "pack/pack_tool.h"
@@ -47,15 +48,15 @@ picture_kind kind_of(const content::image& image) {
 std::string kind_words(picture_kind kind) {
     switch (kind) {
     case picture_kind::palette:
-        return "a palette picture";
+        return core::tr("picture.palette_picture");
     case picture_kind::grey:
-        return "a grey picture without a palette";
+        return core::tr("picture.grey_picture_without_palette");
     case picture_kind::rgba:
-        return "a full-colour picture with alpha";
+        return core::tr("picture.full_colour_picture_alpha");
     case picture_kind::full_colour:
         break;
     }
-    return "a full-colour picture";
+    return core::tr("picture.full_colour_picture");
 }
 
 std::vector<std::pair<int, int>> differing_entries(const content::palette& a,
@@ -73,7 +74,8 @@ namespace {
 core::result<std::vector<std::uint8_t>> read_file(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::not_found, path.generic_string() + ": cannot be read");
+        return core::fail(core::errc::not_found,
+                          core::tr("picture.cannot_read", {path.generic_string()}));
     return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(in),
                                      std::istreambuf_iterator<char>());
 }
@@ -101,9 +103,7 @@ core::result<content::palette> read_palette(const fs::path& path) {
         const auto list = json::parse(bytes->begin(), bytes->end(), nullptr, false);
         if (list.is_discarded() || !list.is_array() || list.empty() || list.size() > 256)
             return core::fail(core::errc::bad_format,
-                              path.generic_string() +
-                                  ": a palette file is a list of 1 to 256 colours, each "
-                                  "[red, green, blue] with 0 to 255 for each");
+                              core::tr("picture.palette_file_list_1_256", {path.generic_string()}));
         content::palette pal{};
         for (std::size_t i = 0; i < list.size(); ++i) {
             const auto& c = list[i];
@@ -112,8 +112,8 @@ core::result<content::palette> read_palette(const fs::path& path) {
                            v.get<long long>() <= 255;
                 }))
                 return core::fail(core::errc::bad_format,
-                                  path.generic_string() + ": colour " + std::to_string(i) +
-                                      " is not [red, green, blue] with 0 to 255 for each");
+                                  core::tr("picture.colour_not_red_green_blue",
+                                           {path.generic_string(), std::to_string(i)}));
             pal.colors[i] = {c[0].get<std::uint8_t>(), c[1].get<std::uint8_t>(),
                              c[2].get<std::uint8_t>()};
         }
@@ -124,9 +124,8 @@ core::result<content::palette> read_palette(const fs::path& path) {
         return std::unexpected(image.error());
     if (!image->pal)
         return core::fail(core::errc::invalid,
-                          path.generic_string() + ": is " + kind_words(kind_of(*image)) +
-                              ", and gives no palette; name a palette picture of the pack, or a "
-                              ".json list of colours");
+                          core::tr("picture.gives_no_palette_name_palette",
+                                   {path.generic_string(), kind_words(kind_of(*image))}));
     return *image->pal;
 }
 
@@ -195,9 +194,9 @@ std::vector<std::vector<std::pair<int, float>>> spans(int size, int to) {
 }
 
 /// `from` made `to_width` by `to_height` pixels by averaging the pixels each new pixel covers
-/// (in proportion to how much of each it covers), across and then down. Making a picture larger by a
-/// whole number of times repeats its pixels; by any other ratio the new pixels where two old ones meet are
-/// the average of both.
+/// (in proportion to how much of each it covers), across and then down. Making a picture larger by
+/// a whole number of times repeats its pixels; by any other ratio the new pixels where two old ones
+/// meet are the average of both.
 planes scaled(const planes& from, int to_width, int to_height) {
     const auto across = spans(from.width, to_width);
     planes wide;
@@ -295,7 +294,7 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
     if (!source)
         return std::unexpected(source.error());
     if (!source->valid() || source->width <= 0 || source->height <= 0)
-        return core::fail(core::errc::bad_format, in.generic_string() + ": is empty");
+        return core::fail(core::errc::bad_format, core::tr("picture.empty", {in.generic_string()}));
 
     // The entries a pixel may take.
     std::vector<int> allowed;
@@ -304,7 +303,7 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
             if (std::ranges::find(allowed, i) == allowed.end())
                 allowed.push_back(i);
     if (allowed.empty())
-        return core::fail(core::errc::invalid, "--entries names no entry from 1 to 255");
+        return core::fail(core::errc::invalid, core::tr("picture.entries_names_no_entry_from"));
 
     // The size of the new picture, and where the old one goes in it.
     const int width = options.width > 0 ? options.width : source->width;
@@ -417,10 +416,10 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
         file.close();
         return static_cast<bool>(file);
     };
-    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new, and a
-    // picture made in place is never half of one; the old picture's permissions go to the new one where
-    // they can. Where the part file cannot be made, in a folder that cannot be written to, the picture
-    // is written directly if it can be: nothing else is left beside it.)
+    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new,
+    // and a picture made in place is never half of one; the old picture's permissions go to the new
+    // one where they can. Where the part file cannot be made, in a folder that cannot be written
+    // to, the picture is written directly if it can be: nothing else is left beside it.)
     fs::path part = target;
     part += ".part";
     bool written = false;
@@ -446,15 +445,15 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
         }
     }
     if (!written)
-        return core::fail(core::errc::io, out.generic_string() + ": cannot be written");
+        return core::fail(core::errc::io,
+                          core::tr("picture.cannot_written", {out.generic_string()}));
 
     char error_text[32];
     std::snprintf(error_text, sizeof error_text, "%.1f",
                   opaque == 0 ? 0.0 : error_sum / static_cast<double>(opaque));
-    return "wrote " + out.generic_string() + ": " + std::to_string(width) + " by " +
-           std::to_string(height) + ", palette picture on " + options.palette.generic_string() +
-           ", " + std::to_string(used.size()) + " of " + std::to_string(allowed.size()) +
-           " entries used, mean error " + error_text;
+    return core::tr("picture.wrote_by_palette_picture_on",
+                    {out.generic_string(), width, height, options.palette.generic_string(),
+                     used.size(), allowed.size(), std::string_view(error_text)});
 }
 
 // ------------------------------------------------------------------------ the pack's pictures
@@ -488,7 +487,8 @@ std::vector<std::string> picture_files(const fs::path& dir) {
 core::result<std::string> palette_report(const fs::path& dir, const fs::path& reference) {
     std::error_code error;
     if (!fs::is_directory(dir, error))
-        return core::fail(core::errc::not_found, dir.generic_string() + ": is not a directory");
+        return core::fail(core::errc::not_found,
+                          core::tr("picture.not_directory", {dir.generic_string()}));
     const auto files = picture_files(dir);
 
     // The picture whose palette is the pack's: the one named, else the menu's background, else
@@ -512,13 +512,14 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
         const auto given = read_picture(reference_path);
         if (!given)
             return core::fail(given.error().code,
-                              "the reference picture: " + given.error().message);
+                              core::tr("picture.reference_picture", {given.error().message}));
         if (!given->pal)
-            return core::fail(core::errc::invalid, "the reference picture " + reference_path +
-                                                       " is " + kind_words(kind_of(*given)) +
-                                                       ", and gives no palette (" + said_by + ")");
+            return core::fail(core::errc::invalid,
+                              core::tr("picture.reference_picture_gives_no_palette",
+                                       {reference_path, kind_words(kind_of(*given)), said_by}));
         wanted = given->pal;
-        const std::string root = (dir / "").generic_string(); // (one slash, with or without the one typed)
+        const std::string root =
+            (dir / "").generic_string(); // (one slash, with or without the one typed)
         shown_reference =
             reference_path.starts_with(root) ? reference_path.substr(root.size()) : reference_path;
     } else {
@@ -526,24 +527,24 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
             if (picture && picture->pal) {
                 wanted = picture->pal;
                 shown_reference = file;
-                said_by = "the first palette picture, the pack's menus give no background";
+                said_by = core::tr("picture.first_palette_picture_packs_menus");
                 break;
             }
     }
     std::string text;
     if (!wanted)
-        return std::string("no picture of the pack has a palette: nothing to compare\n");
-    text += "reference palette: " + shown_reference + " (" + said_by + ")\n";
+        return core::tr("picture.no_picture_pack_has_palette");
+    text += core::tr("picture.reference_palette", {shown_reference, said_by});
     int same = 0, differ = 0, other = 0;
     for (const auto& [file, picture] : pictures) {
         if (!picture) {
-            text += file + ": cannot be read: " + picture.error().message + "\n";
+            text += core::tr("picture.cannot_read_2", {file, picture.error().message});
             ++other;
             continue;
         }
         const auto kind = kind_of(*picture);
         if (kind != picture_kind::palette) {
-            text += file + ": " + kind_words(kind) + ", not on the reference palette\n";
+            text += core::tr("picture.not_on_reference_palette", {file, kind_words(kind)});
             ++other;
             continue;
         }
@@ -552,17 +553,16 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
             ++same;
             continue;
         }
-        text += file + ": a palette picture whose palette differs from " + shown_reference +
-                " in entries " + runs_text(runs) + "\n";
+        text += core::tr("picture.palette_picture_whose_palette_differs",
+                         {file, shown_reference, runs_text(runs)});
         ++differ;
     }
-    text += std::to_string(pictures.size()) + " pictures: " + std::to_string(same) +
-            " on the reference palette, " + std::to_string(differ) + " with another palette, " +
-            std::to_string(other) + " not palette pictures\n";
+    text += core::tr("picture.pictures_on_reference_palette_another",
+                     {std::to_string(pictures.size()), std::to_string(same), std::to_string(differ),
+                      std::to_string(other)});
     if (other > 0 || differ > 0)
-        text += "bring a picture onto the palette with: starspeed-pack picture <in.png> <out.png> "
-                "--palette " +
-                (dir / shown_reference).generic_string() + " [--size WxH]\n";
+        text += core::tr("picture.bring_picture_onto_palette_starspeed",
+                         {(dir / shown_reference).generic_string()});
     return text;
 }
 

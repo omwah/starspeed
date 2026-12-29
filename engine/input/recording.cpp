@@ -1,5 +1,7 @@
 #include "input/recording.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -59,7 +61,7 @@ bool valid_mark_name(std::string_view name) {
 
 core::result<recording> parse_recording(std::string_view text, const std::string& what) {
     if (text.size() > max_recording_bytes)
-        return fail(errc::invalid, what + ": the recording is too large");
+        return fail(errc::invalid, core::tr("recording.recording_too_large", {what}));
     recording out;
     bool headed = false;
     bool ended = false; ///< an `end` line has been read
@@ -79,41 +81,40 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             continue;
         if (!headed) {
             if (w.size() != 2 || w[0] != "starspeed-input")
-                return bad("not a recording of input (the first line is `starspeed-input 1`)");
+                return bad(core::tr("recording.not_recording_input_first_line"));
             if (w[1] != "1")
-                return fail(errc::unsupported, what + ":" + std::to_string(line_number) +
-                                                   ": version " + std::string(w[1]) +
-                                                   " of the recording format is not known");
+                return fail(errc::unsupported,
+                            core::tr("recording.version_recording_format_not_known",
+                                     {what, std::to_string(line_number), std::string(w[1])}));
             headed = true;
             continue;
         }
         if (w[0] == "menus") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n) || (n != 0 && n != 1))
-                return bad("`menus` is 0 or 1, for example `menus 1` for the menus' new pages");
+                return bad(core::tr("recording.menus_0_1_menus_1"));
             out.new_menus = n == 1;
             continue;
         }
         if (w[0] == "map_turns") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n) || (n != 0 && n != 1))
-                return bad("`map_turns` is 0 or 1, for example `map_turns 0` for a star map that "
-                           "does not turn by itself");
+                return bad(core::tr("recording.map_turns_0_1_map"));
             out.map_turns = n == 1;
             continue;
         }
         if (w[0] == "seed" || w[0] == "intro") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n))
-                return bad("`" + std::string(w[0]) + "` takes one whole number");
+                return bad(core::tr("recording.takes_one_whole_number", {std::string(w[0])}));
             if (w[0] == "seed") {
                 if (n < 0 || n > 0xffffffffll)
-                    return bad("the seed is out of range (0 to 4294967295)");
+                    return bad(core::tr("recording.seed_out_range_0_4294967295"));
                 out.seed = static_cast<std::uint32_t>(n);
                 out.has_seed = true;
             } else {
                 if (n != 0 && n != 1)
-                    return bad("`intro` is 0 or 1");
+                    return bad(core::tr("recording.intro_0_1"));
                 out.intro = n == 1;
                 out.has_intro = true;
             }
@@ -121,36 +122,36 @@ core::result<recording> parse_recording(std::string_view text, const std::string
         }
         long long tick = 0;
         if (!whole_number(w[0], tick) || tick < 0)
-            return bad("expected a tick number, `seed` or `intro`");
+            return bad(core::tr("recording.expected_tick_number_seed_intro"));
         if (tick > static_cast<long long>(max_recording_tick))
-            return bad("the tick is past the limit of " + std::to_string(max_recording_tick));
+            return bad(core::tr("recording.tick_past_limit", {std::to_string(max_recording_tick)}));
         if (w.size() < 2)
-            return bad("a step needs a kind after its tick");
+            return bad(core::tr("recording.step_needs_kind_after_tick"));
         const auto when = static_cast<std::uint64_t>(tick);
         if (!out.steps.empty() && when < out.steps.back().tick)
-            return bad("steps must be in the order of their ticks");
+            return bad(core::tr("recording.steps_must_order_their_ticks"));
         if (ended && when < out.end)
-            return bad("a line before the tick of the `end` line above it");
+            return bad(core::tr("recording.line_before_tick_end_line"));
         if (ended && when > out.end)
-            return bad("a step after the `end` line's tick, when the run is over");
+            return bad(core::tr("recording.step_after_end_lines_tick"));
         const std::string_view kind = w[1];
         if (kind == "end") {
             if (w.size() != 2)
-                return bad("`end` takes nothing after it");
+                return bad(core::tr("recording.end_takes_nothing_after"));
             out.end = when;
             ended = true;
             continue;
         }
         if (out.steps.size() >= max_recording_steps)
-            return bad("too many steps (the limit is " + std::to_string(max_recording_steps) + ")");
+            return bad(
+                core::tr("recording.too_many_steps_limit", {std::to_string(max_recording_steps)}));
         recorded_step step;
         step.tick = when;
         if (kind == "down" || kind == "up" || kind == "repeat") {
             if (w.size() != 3)
-                return bad("`" + std::string(kind) + "` takes one input's code");
+                return bad(core::tr("recording.takes_one_inputs_code", {std::string(kind)}));
             if (!valid_code(w[2]))
-                return bad("`" + std::string(w[2]) +
-                           "` is not an input's code (such as key:return)");
+                return bad(core::tr("recording.not_inputs_code_such_key", {std::string(w[2])}));
             step.event.type = input_event::kind::button;
             step.event.code = std::string(w[2]);
             step.event.pressed = kind != "up";
@@ -158,35 +159,35 @@ core::result<recording> parse_recording(std::string_view text, const std::string
         } else if (kind == "pointer" || kind == "stick") {
             long long x = 0, y = 0;
             if (w.size() != 4 || !whole_number(w[2], x) || !whole_number(w[3], y))
-                return bad("`" + std::string(kind) + "` takes two whole numbers");
+                return bad(core::tr("recording.takes_two_whole_numbers", {std::string(kind)}));
             const long long lo = kind == "stick" ? -128 : -65536,
                             hi = kind == "stick" ? 127 : 65536;
             if (x < lo || x > hi || y < lo || y > hi)
-                return bad("a " + std::string(kind) + " position must be from " +
-                           std::to_string(lo) + " to " + std::to_string(hi));
+                return bad(core::tr("recording.position_must_from",
+                                    {std::string(kind), std::to_string(lo), std::to_string(hi)}));
             step.event.type =
                 kind == "stick" ? input_event::kind::stick : input_event::kind::pointer;
             step.event.x = static_cast<int>(x);
             step.event.y = static_cast<int>(y);
         } else if (kind == "mark") {
             if (w.size() != 3 || !valid_mark_name(w[2]))
-                return bad("`mark` takes a name of letters, digits, '_', '.' and '-' (up to " +
-                           std::to_string(max_recorded_name) + ")");
+                return bad(core::tr("recording.mark_takes_name_letters_digits",
+                                    {std::to_string(max_recorded_name)}));
             step.type = recorded_step::kind::mark;
             step.mark = std::string(w[2]);
         } else if (kind == "check") {
             const auto* const last = w.size() == 3 ? w[2].data() + w[2].size() : nullptr;
             if (w.size() != 3 || w[2].size() != 16 ||
                 std::from_chars(w[2].data(), last, step.hash, 16).ptr != last)
-                return bad("`check` takes a hash of 16 hex digits");
+                return bad(core::tr("recording.check_takes_hash_16_hex"));
             step.type = recorded_step::kind::check;
         } else
-            return bad("`" + std::string(kind) +
-                       "` is not a step (down, up, repeat, pointer, stick, mark, check or end)");
+            return bad(core::tr("recording.not_step_down_up_repeat", {std::string(kind)}));
         out.steps.push_back(std::move(step));
     }
     if (!headed)
-        return fail(errc::bad_format, what + ": empty (the first line is `starspeed-input 1`)");
+        return fail(errc::bad_format,
+                    core::tr("recording.empty_first_line_starspeed_input", {what}));
     if (!out.steps.empty())
         out.end = std::max(out.end, out.steps.back().tick);
     return out;

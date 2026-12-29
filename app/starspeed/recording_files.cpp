@@ -1,6 +1,7 @@
 // The files that go with a recording (see the header).
 #include "recording_files.h"
 
+#include "core/words.h"
 #include "platform/child_process.h"
 
 #include <charconv>
@@ -39,7 +40,7 @@ core::result<void> copy_saves(const fs::path& from, const fs::path& to) {
     fs::create_directories(to, error);
     if (error)
         return fail(errc::io,
-                    "The folder " + utf8(to) + " could not be made: " + error.message() + ".");
+                    core::tr("recording_files.folder_could_not_made", {utf8(to), error.message()}));
     if (!fs::is_directory(from, error))
         return {};
     for (fs::directory_iterator at(from, error), end; !error && at != end; at.increment(error)) {
@@ -55,13 +56,12 @@ core::result<void> copy_saves(const fs::path& from, const fs::path& to) {
                 fs::last_write_time(copy, written, one);
         }
         if (one)
-            return fail(errc::io, "The saved game " + utf8(at->path()) +
-                                      " could not be copied to " + utf8(to) + ": " + one.message() +
-                                      ".");
+            return fail(errc::io, core::tr("recording_files.saved_game_could_not_copied",
+                                           {utf8(at->path()), utf8(to), one.message()}));
     }
     if (error)
-        return fail(errc::io,
-                    "The folder " + utf8(from) + " could not be read: " + error.message() + ".");
+        return fail(errc::io, core::tr("recording_files.folder_could_not_read",
+                                       {utf8(from), error.message()}));
     return {};
 }
 
@@ -89,13 +89,11 @@ core::result<void> only_a_start(const fs::path& folder) {
         return {};
     for (fs::directory_iterator at(folder, error), end; !error && at != end; at.increment(error))
         if (const auto name = at->path().filename(); name != "save" && name != "settings.toml")
-            return fail(errc::invalid,
-                        "The folder " + utf8(folder) + " holds " + utf8(name) +
-                            ", which no recording put there. Record under another name, or move "
-                            "that folder away.");
+            return fail(errc::invalid, core::tr("recording_files.folder_holds_which_no_recording",
+                                                {utf8(folder), utf8(name)}));
     if (error)
-        return fail(errc::io,
-                    "The folder " + utf8(folder) + " could not be read: " + error.message() + ".");
+        return fail(errc::io, core::tr("recording_files.folder_could_not_read",
+                                       {utf8(folder), error.message()}));
     return {};
 }
 
@@ -151,18 +149,15 @@ core::result<void> new_recording::prepare(const fs::path& recording, const fs::p
     const auto next = with_ending(start, ".new"), before = with_ending(start, ".old");
     for (const auto& folder : {start, next, before}) {
         const auto refuse = [&folder](const std::string& what, const std::string& else_where) {
-            return fail(errc::invalid,
-                        what + " is inside " + utf8(folder) +
-                            ", where a recording keeps a copy of where it started, so recording "
-                            "would write over it. " +
-                            else_where + ", or record under another name.");
+            return fail(errc::invalid, core::tr("recording_files.inside_where_recording_keeps_copy",
+                                                {what, utf8(folder), else_where}));
         };
         if (is_within(save_dir, folder))
-            return refuse("The folder of saved games " + utf8(save_dir),
-                          "Name a folder elsewhere with --save-dir");
+            return refuse(core::tr("recording_files.folder_saved_games", {utf8(save_dir)}),
+                          core::tr("recording_files.name_folder_elsewhere_save_dir"));
         if (!settings_file.empty() && is_within(settings_file, folder))
-            return refuse("The settings file " + utf8(settings_file),
-                          "Name a file elsewhere with --settings");
+            return refuse(core::tr("recording_files.settings_file", {utf8(settings_file)}),
+                          core::tr("recording_files.name_file_elsewhere_settings"));
     }
     std::error_code error;
     // (An earlier run stopped half way through putting its start in place.)
@@ -180,8 +175,8 @@ core::result<void> new_recording::prepare(const fs::path& recording, const fs::p
         fs::copy_file(settings_file, next / "settings.toml", fs::copy_options::overwrite_existing,
                       error);
         if (error)
-            return fail(errc::io, "The settings " + utf8(settings_file) +
-                                      " could not be copied: " + error.message() + ".");
+            return fail(errc::io, core::tr("recording_files.settings_could_not_copied",
+                                           {utf8(settings_file), error.message()}));
     }
     return {};
 }
@@ -192,16 +187,15 @@ core::result<std::optional<fs::path>> new_recording::finish(const std::string& t
     const auto next = with_ending(start, ".new"), before = with_ending(start, ".old");
     const auto part = with_ending(recording_, ".part");
     const auto failed = [this](const std::string& why) {
-        return out(fail(errc::io, "The recording " + utf8(recording_) +
-                                      " could not be written: " + why +
-                                      ". Check that its folder can be written to and has room."));
+        return out(fail(errc::io, core::tr("recording_files.recording_could_not_written_check",
+                                           {utf8(recording_), why})));
     };
     {
         std::ofstream file(part, std::ios::binary);
         file << text;
         file.close();
         if (file.fail())
-            return failed("its file could not be filled");
+            return failed(core::tr("recording_files.file_could_not_filled"));
     }
     std::error_code error;
     const bool had = fs::exists(start, error);
@@ -228,10 +222,8 @@ core::result<std::optional<fs::path>> new_recording::finish(const std::string& t
         const auto old = with_ending(camera, ".old");
         fs::rename(camera, old, error);
         if (error)
-            return out(fail(
-                errc::io, "The recording was written, but the camera file " + utf8(camera) +
-                              " of the recording before it could not be moved: " + error.message() +
-                              ". Move or delete it before making a video."));
+            return out(fail(errc::io, core::tr("recording_files.recording_written_but_camera_file",
+                                               {utf8(camera), error.message()})));
         moved = old;
     }
     return moved;
@@ -247,7 +239,8 @@ core::result<fs::path> start_copy::make(const fs::path& saves) {
     std::error_code error;
     const auto base = fs::temp_directory_path(error);
     if (error)
-        return fail(errc::io, "No folder for working files was found: " + error.message() + ".");
+        return fail(errc::io,
+                    core::tr("recording_files.no_folder_working_files_found", {error.message()}));
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     clear_left_copies(base);
     made_ = base / (std::string(replay_folder_start) + std::to_string(platform::process_id()) +

@@ -1,5 +1,6 @@
 #include "games/common/campaign/default_rules.h"
 
+#include "core/words.h"
 #include "ext/event_bus.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/species.h"
@@ -32,11 +33,7 @@ namespace {
 
 inherited_rule_stop& stop_for_inherited_rule() {
     static inherited_rule_stop stop = [](std::string_view service) {
-        std::fprintf(stderr,
-                     "error: the game has its own rules, but has not replaced the rule \"%.*s\" of "
-                     "the original games, "
-                     "and the game has reached it\n",
-                     static_cast<int>(service.size()), service.data());
+        std::fputs(core::tr("default_rules.error_game_has_its_own", {service}).c_str(), stderr);
         std::abort();
     };
     return stop;
@@ -69,11 +66,8 @@ protected:
             return false;
         if (!told_) {
             told_ = true;
-            std::fprintf(stderr,
-                         "warning: the game has its own rules, but has not replaced the rule "
-                         "\"%.*s\" of the original games; it is refused (nothing is shown or "
-                         "fought) wherever the game reaches it\n",
-                         static_cast<int>(service_.size()), service_.data());
+            std::fputs(core::tr("default_rules.warning_game_has_its_own", {service_}).c_str(),
+                       stderr);
         }
         return true;
     }
@@ -96,21 +90,17 @@ public:
         reached();
         return journey_legs(distance);
     }
-    // (The four below are the program's own, driven by the game's data: a game with its own rules may use them
-    // as they are, in the flow of a journey, and so reaching them is no mistake.)
+    // (The four below are the program's own, driven by the game's data: a game with its own rules
+    // may use them as they are, in the flow of a journey, and so reaching them is no mistake.)
     encounter roll_encounter(const encounter_world& world) override {
         return common::roll_encounter(world);
     }
-    bool attacks(int, hooks::species_number species, const attack_rule& rule, const hooks::standing_fn& standing,
-                 const hooks::random15_fn& random) override {
+    bool attacks(int, hooks::species_number species, const attack_rule& rule,
+                 const hooks::standing_fn& standing, const hooks::random15_fn& random) override {
         return species_attacks(rule, species, standing, random);
     }
-    bool answers_hail(int, hooks::species_number, bool attacks) const override {
-        return !attacks;
-    }
-    int meeting_seconds(int, hooks::species_number, int seconds) const override {
-        return seconds;
-    }
+    bool answers_hail(int, hooks::species_number, bool attacks) const override { return !attacks; }
+    int meeting_seconds(int, hooks::species_number, int seconds) const override { return seconds; }
 };
 
 class original_trade_rules final : public hooks::trade_rules, public original_rule {
@@ -261,9 +251,9 @@ public:
         return campaign ? campaign->original_ending_outcome() : hooks::ending_outcome{};
     }
 
-    // The expedition is over when the page that tells of the goals met has been read (see the status page) and the
-    // ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony
-    // ship meets it there.
+    // The expedition is over when the page that tells of the goals met has been read (see the
+    // status page) and the ship then arrives at a system where a colony site, a deposit of the
+    // fifth kind, has been mined: the colony ship meets it there.
     bool ends_at(const entt::registry& world, entt::entity system) const override {
         reached();
         constexpr std::uint8_t mined_colony_site = 0x14;
@@ -272,7 +262,8 @@ public:
             read = read || world.get<variables>(p).get(world_var::congratulated) != 0;
         const auto* deposits = world.try_get<system_deposits>(system);
         return read && deposits &&
-               std::find(deposits->slots.begin(), deposits->slots.end(), mined_colony_site) != deposits->slots.end();
+               std::find(deposits->slots.begin(), deposits->slots.end(), mined_colony_site) !=
+                   deposits->slots.end();
     }
 };
 

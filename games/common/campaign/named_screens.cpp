@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/credits_screen.h"
@@ -79,7 +80,8 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         return args.numbers.contains("approach") ? make_system_cockpit(args.system)
                                                  : make_cockpit(args.system);
     }
-    if (name == "flat_flight") // (what a system page's Fly line opens: not a screen of the catalogue)
+    if (name ==
+        "flat_flight") // (what a system page's Fly line opens: not a screen of the catalogue)
         return has_subsystem(subsystem_names::fights) ? make_flying_page(args.system) : nullptr;
     if (name == "practice_fight")
         return make_practice(species, args.number("level", 3));
@@ -172,17 +174,16 @@ std::unique_ptr<ui::screen> campaign::screen_of_step(const hooks::flow_step& ste
                                                      std::string& why) {
     const auto names = screen_names();
     if (std::ranges::find(names, step.screen) == names.end()) {
-        why = "there is no screen named \"" + step.screen + "\"";
+        why = core::tr("named_screens.there_no_screen_named", {step.screen});
         return nullptr;
     }
     if (const auto owner = screen_left_out_by(step.screen); !owner.empty()) {
-        why = "the game has no " + std::string(owner) + ", which the screen \"" + step.screen +
-              "\" belongs to";
+        why = core::tr("named_screens.game_has_no_which_screen", {std::string(owner), step.screen});
         return nullptr;
     }
     auto screen = make_named(step.screen, step.args);
     if (!screen)
-        why = "the screen \"" + step.screen + "\" cannot be made as asked for";
+        why = core::tr("named_screens.screen_cannot_made_asked", {step.screen});
     return screen;
 }
 
@@ -195,8 +196,7 @@ std::unique_ptr<ui::screen> campaign::follow_flow(const hooks::flow_event& event
     if (auto screen = screen_of_step(*step, why))
         return screen;
     if (refused_screens_.insert(step->screen).second)
-        std::fprintf(stderr, "the game's flow names a screen that cannot be made: %s\n",
-                     why.c_str());
+        std::fputs(core::tr("named_screens.games_flow_names_screen_cannot", {why}).c_str(), stderr);
     return nullptr;
 }
 
@@ -214,7 +214,7 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
                                                      std::string& why) {
     using kind = hooks::script_request::kind;
     if (!mod_variables()) {
-        why = "no game is being played";
+        why = core::tr("named_screens.no_game_being_played");
         return nullptr;
     }
     switch (request.what) {
@@ -228,7 +228,7 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
                 if (info.index == request.system)
                     step.args.system = entity;
             if (step.args.system == entt::null) {
-                why = "there is no system " + std::to_string(request.system);
+                why = core::tr("named_screens.there_no_system", {std::to_string(request.system)});
                 return nullptr;
             }
         }
@@ -237,18 +237,19 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
     case kind::talk: {
         const entt::entity here = ship_system();
         if (here == entt::null) {
-            why = "the ship is at no system";
+            why = core::tr("named_screens.ship_no_system");
             return nullptr;
         }
         if (!has_talk_with(request.species)) {
-            why = "the game has no talk with species " + std::to_string(request.species);
+            why = core::tr("named_screens.game_has_no_talk_species",
+                           {std::to_string(request.species)});
             return nullptr;
         }
         // (Its scene is the system's: a home world's, or else a colony's.)
         auto talk = make_conversation(request.species,
                                       world_.get<star_system_info>(here).kind == 2 ? 2 : 1);
         if (!talk)
-            why = "no one answers";
+            why = core::tr("named_screens.no_one_answers");
         return talk;
     }
     case kind::flow:
@@ -276,7 +277,7 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
     case kind::music:
         break;
     }
-    why = "it opens nothing";
+    why = core::tr("named_screens.opens_nothing");
     return nullptr;
 }
 

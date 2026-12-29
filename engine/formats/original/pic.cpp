@@ -1,5 +1,6 @@
 #include "formats/original/pic.h"
 
+#include "core/words.h"
 #include "formats/original/lzw.h"
 
 #include <algorithm>
@@ -17,7 +18,7 @@ core::result<content::image> decode_image_block(byte_view body, bool four_bit) {
     const int height = r.u16();
     const int max_bits = r.u8();
     if (!r.ok())
-        return fail(errc::bad_format, "pic: image block too short");
+        return fail(errc::bad_format, core::tr("pic.pic_image_block_too_short"));
     auto raw = decode_lzw_rle(body.subspan(r.pos()), max_bits);
     if (!raw)
         return std::unexpected(raw.error());
@@ -36,7 +37,8 @@ core::result<content::image> decode_image_block(byte_view body, bool four_bit) {
             for (std::size_t half = 0; half < 2; ++half) {
                 const std::size_t at = 2 * i + half;
                 const std::size_t x = at % row_pixels, y = at / row_pixels;
-                if (row_pixels && x < static_cast<std::size_t>(width) && y < static_cast<std::size_t>(height))
+                if (row_pixels && x < static_cast<std::size_t>(width) &&
+                    y < static_cast<std::size_t>(height))
                     img.pixels[y * static_cast<std::size_t>(width) + x] =
                         half == 0 ? (*raw)[i] & 0x0F : (*raw)[i] >> 4;
             }
@@ -59,12 +61,12 @@ core::result<pic_file> parse_pic(byte_view file) {
 
         if (t0 == 'M') {
             if (body.size() < 2)
-                return fail(errc::bad_format, "pic: palette block too short");
+                return fail(errc::bad_format, core::tr("pic.pic_palette_block_too_short"));
             palette_range pal;
             pal.first = body[0];
             pal.last = body[1];
             if (pal.last < pal.first || body.size() < 2 + 3u * (pal.last - pal.first + 1)) {
-                return fail(errc::bad_format, "pic: palette block shorter than its range");
+                return fail(errc::bad_format, core::tr("pic.pic_palette_block_shorter_than"));
             }
             for (int i = pal.first; i <= pal.last; ++i) {
                 const auto* c = body.data() + 2 + 3 * (i - pal.first);
@@ -100,7 +102,7 @@ core::result<content::image> load_pic_image(byte_view file) {
     if (!pic)
         return std::unexpected(pic.error());
     if (!pic->image)
-        return fail(errc::bad_format, "pic: file contains no image");
+        return fail(errc::bad_format, core::tr("pic.pic_file_contains_no_image"));
     auto img = std::move(*pic->image);
     if (pic->palette) {
         img.pal = pic->palette->colors;

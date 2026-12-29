@@ -1,5 +1,6 @@
 #include "games/wide/pack/pack_front_end.h"
 
+#include "core/words.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_data_files.h"
@@ -57,8 +58,7 @@ std::unique_ptr<ui::screen> scene3d_named(common::campaign& game, std::string_vi
     std::string why;
     auto scene = game.make_scene3d(name, std::string(), why);
     if (!scene)
-        std::fprintf(stderr, "the 3D scene '%.*s' is not played: %s\n",
-                     static_cast<int>(name.size()), name.data(), why.c_str());
+        std::fputs(core::tr("pack_front_end.3d_scene_not_played", {name, why}).c_str(), stderr);
     return scene;
 }
 
@@ -73,8 +73,7 @@ std::unique_ptr<ui::screen> room_named(common::campaign& game, std::string_view 
     std::string why;
     auto room = game.make_room(name, std::string(), why, {std::string(entry), 0, nullptr});
     if (!room)
-        std::fprintf(stderr, "the room '%.*s' is not entered: %s\n", static_cast<int>(name.size()),
-                     name.data(), why.c_str());
+        std::fputs(core::tr("pack_front_end.room_not_entered", {name, why}).c_str(), stderr);
     return room;
 }
 
@@ -111,7 +110,7 @@ common::campaign::front_place_maker places_of(const std::shared_ptr<front_state>
                 if (const auto* const menus = kept->menus())
                     if (const auto* const page = menus->page(place.name))
                         return make_page(kept, *page);
-            why = "the pack has none of that name";
+            why = core::tr("pack_front_end.pack_has_none_name");
             return nullptr;
         };
 }
@@ -124,8 +123,9 @@ bool read_once(const std::shared_ptr<front_state>& shared, hooks::host_view& vie
         state.host = dynamic_cast<host::game_host*>(&view);
     auto* const game = state.campaign();
     if (!game) {
-        why = state.host && !state.host->why_no_campaign().empty() ? state.host->why_no_campaign()
-                                                                   : "the pack's game did not load";
+        why = state.host && !state.host->why_no_campaign().empty()
+                  ? state.host->why_no_campaign()
+                  : core::tr("pack_front_end.packs_game_did_not_load");
         return false;
     }
     if (!state.read) {
@@ -296,7 +296,7 @@ public:
             auto first = game.new_game_from_menu(1);
             if (!first)
                 return core::fail(core::errc::invalid,
-                                  "the pack has no first cluster (clusters/1.json)");
+                                  core::tr("pack_front_end.pack_has_no_first_cluster"));
             screens.push_back(std::move(first));
         }
         if (request.plays() && request.intro && files.has_title())
@@ -367,28 +367,28 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
             return std::unexpected(menus.error());
         for (const auto& name : menus->pictures())
             if (!pictures || !pictures(name))
-                return core::fail(core::errc::invalid, menus_path + ": there is no picture '" +
-                                                           name + "' (pictures/" + name + ".png)");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_front_end.there_no_picture_pictures_png", {menus_path, name}));
         for (const auto& [page_name, page] : menus->pages)
             for (std::size_t i = 0; i < page.choices.size(); ++i) {
                 const auto& choice = page.choices[i];
-                const auto where = menus_path + ": page '" + page_name + "', choice " +
-                                   std::to_string(i + 1) + ": ";
+                const auto where = core::tr("pack_front_end.page_choice",
+                                            {menus_path, page_name, std::to_string(i + 1)});
                 if (choice.what == menu_choice::action::settings && !settings_drawn)
-                    return core::fail(core::errc::invalid,
-                                      where + "this game cannot show the settings (they are drawn "
-                                              "in the cockpit, which its content does not have, or "
-                                              "as layouts/window_pages.json lays them out)");
+                    return core::fail(
+                        core::errc::invalid,
+                        core::tr("pack_front_end.game_cannot_show_settings_they", {where}));
                 if (choice.what != menu_choice::action::screen)
                     continue;
                 if (std::ranges::find(screens, choice.target) == screens.end())
-                    return core::fail(core::errc::invalid, where + "the screen '" + choice.target +
-                                                               "' is not one this game can show");
+                    return core::fail(
+                        core::errc::invalid,
+                        core::tr("pack_front_end.screen_not_one_game_can", {where, choice.target}));
                 if (!opens_from_a_menu(choice.target))
                     return core::fail(core::errc::invalid,
-                                      where + "the screen '" + choice.target +
-                                          "' cannot be opened from a menu (it needs a game being "
-                                          "played, or a system or species to show)");
+                                      core::tr("pack_front_end.screen_cannot_opened_from_menu",
+                                               {where, choice.target}));
             }
         wanted = menus->targets(menu_choice::action::sequence);
         out.menus = std::move(*menus);
@@ -413,13 +413,11 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
             wanted.push_back(place.name);
         } else if (place.what == hooks::new_game_place::kind::page &&
                    (!out.menus || !out.menus->page(place.name))) {
-            return core::fail(core::errc::invalid,
-                              start_path + ": a new game starts at the page '" + place.name +
-                                  "', and " + menus_path +
-                                  " has no page of that name. Name one of its pages, for example "
-                                  "{\"page\": \"" +
-                                  (out.menus ? out.menus->first : std::string("main_menu")) +
-                                  "\"}, or another place, for example {\"room\": \"quay\"}.");
+            return core::fail(
+                core::errc::invalid,
+                core::tr("pack_front_end.new_game_starts_page_has",
+                         {start_path, place.name, menus_path,
+                          (out.menus ? out.menus->first : std::string("main_menu"))}));
         }
     }
     if (files.exists(sequence_file(title_sequence)))
@@ -430,13 +428,12 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
         const auto path = sequence_file(name);
         if (!files.exists(path) && started.contains(name))
             return core::fail(core::errc::invalid,
-                              start_path + ": a new game starts with the sequence '" + name +
-                                  "', and there is no " + path +
-                                  ". Give that file, or name another place, for example "
-                                  "{\"room\": \"quay\"}.");
+                              core::tr("pack_front_end.new_game_starts_sequence_there",
+                                       {start_path, name, path}));
         if (!files.exists(path))
-            return core::fail(core::errc::invalid, menus_path + ": a line plays the sequence '" +
-                                                       name + "', and there is no " + path);
+            return core::fail(
+                core::errc::invalid,
+                core::tr("pack_front_end.line_plays_sequence_there_no", {menus_path, name, path}));
         const auto text = files.read(path);
         if (!text)
             return core::fail(text.error().code, path + ": " + text.error().message);
@@ -445,8 +442,9 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
             return std::unexpected(steps.error());
         for (const auto& picture : steps->pictures())
             if (!pictures || !pictures(picture))
-                return core::fail(core::errc::invalid, path + ": there is no picture '" + picture +
-                                                           "' (pictures/" + picture + ".png)");
+                return core::fail(
+                    core::errc::invalid,
+                    core::tr("pack_front_end.there_no_picture_pictures_png", {path, picture}));
         out.sequences.emplace(name, std::move(*steps));
     }
     return out;

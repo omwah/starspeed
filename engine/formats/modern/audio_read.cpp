@@ -1,5 +1,7 @@
 #include "formats/modern/audio_read.h"
 
+#include "core/words.h"
+
 #include <dr_flac.h>
 #include <dr_mp3.h>
 #include <dr_wav.h>
@@ -26,7 +28,7 @@ constexpr std::size_t chunk_frames = 4096;
 
 core::error refused(const char* what) {
     return core::error{core::errc::bad_format,
-                       std::string("a ") + what + " file of a size or kind the game does not read"};
+                       core::tr("audio_read.file_size_kind_game_does", {what})};
 }
 
 bool starts_with(std::span<const std::uint8_t> file, const char* tag, std::size_t at = 0) {
@@ -62,7 +64,7 @@ core::result<audio_clip> collect(int channels, int rate, const char* what, Read 
                             buffer.begin() + static_cast<std::ptrdiff_t>(got) * channels);
     }
     if (clip.samples.empty())
-        return core::fail(core::errc::bad_format, std::string("bad ") + what + " file");
+        return core::fail(core::errc::bad_format, core::tr("audio_read.bad_file", {what}));
     return clip;
 }
 
@@ -71,11 +73,11 @@ core::result<audio_clip> collect(int channels, int rate, const char* what, Read 
 core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
     if (file.size() > 256u * 1024u * 1024u ||
         file.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-        return core::fail(core::errc::bad_format, "an audio file of a size the game does not read");
+        return core::fail(core::errc::bad_format, core::tr("audio_read.audio_file_size_game_does"));
     if (starts_with(file, "RIFF") && starts_with(file, "WAVE", 8)) {
         drwav wav;
         if (!drwav_init_memory(&wav, file.data(), file.size(), nullptr))
-            return core::fail(core::errc::bad_format, "bad WAV file");
+            return core::fail(core::errc::bad_format, core::tr("audio_read.bad_wav_file"));
         if (wav.totalPCMFrameCount > most_frames) {
             drwav_uninit(&wav);
             return std::unexpected(refused("WAV"));
@@ -95,7 +97,7 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
                                           nullptr);
         }();
         if (!ogg)
-            return core::fail(core::errc::bad_format, "bad Ogg file");
+            return core::fail(core::errc::bad_format, core::tr("audio_read.bad_ogg_file"));
         const stb_vorbis_info info = stb_vorbis_get_info(ogg);
         auto clip =
             collect(info.channels, static_cast<int>(info.sample_rate), "Ogg",
@@ -113,7 +115,7 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
             return drflac_open_memory(file.data(), file.size(), nullptr);
         }();
         if (!flac)
-            return core::fail(core::errc::bad_format, "bad FLAC file");
+            return core::fail(core::errc::bad_format, core::tr("audio_read.bad_flac_file"));
         core::result<audio_clip> clip = std::unexpected(refused("FLAC"));
         if (flac->totalPCMFrameCount <= most_frames)
             clip = collect(static_cast<int>(flac->channels), static_cast<int>(flac->sampleRate),
@@ -128,7 +130,7 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
         (file.size() > 2 && file[0] == 0xFF && (file[1] & 0xE0) == 0xE0)) {
         drmp3 mp3;
         if (!drmp3_init_memory(&mp3, file.data(), file.size(), nullptr))
-            return core::fail(core::errc::bad_format, "bad MP3 file");
+            return core::fail(core::errc::bad_format, core::tr("audio_read.bad_mp3_file"));
         auto clip = collect(static_cast<int>(mp3.channels), static_cast<int>(mp3.sampleRate), "MP3",
                             [&](std::int16_t* out, std::size_t n) {
                                 return drmp3_read_pcm_frames_s16(&mp3, n, out);
@@ -136,7 +138,7 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
         drmp3_uninit(&mp3);
         return clip;
     }
-    return core::fail(core::errc::bad_format, "not a WAV, Ogg, FLAC or MP3 file");
+    return core::fail(core::errc::bad_format, core::tr("audio_read.not_wav_ogg_flac_mp3"));
 }
 
 } // namespace starspeed::formats

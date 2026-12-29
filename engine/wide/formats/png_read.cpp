@@ -1,5 +1,7 @@
 #include "wide/formats/png_read.h"
 
+#include "core/words.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -21,11 +23,10 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
         const unsigned error = lodepng_inspect(&width, &height, &state, file.data(), file.size());
         if (error)
             return core::fail(core::errc::bad_format,
-                              std::string("not a PNG file: ") + lodepng_error_text(error));
+                              core::tr("png_read.not_png_file", {lodepng_error_text(error)}));
         if (width == 0 || height == 0 || width > 16384 || height > 16384 ||
             static_cast<std::uint64_t>(width) * height > most_png_pixels)
-            return core::fail(core::errc::bad_format,
-                              "a PNG file of a size the game does not read");
+            return core::fail(core::errc::bad_format, core::tr("png_read.png_file_size_game_does"));
     }
     const LodePNGColorMode& mode =
         state.info_png.color; // (its palette is read after the decode, which makes it)
@@ -44,7 +45,7 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
             lodepng_decode(&data, &width, &height, &state, file.data(), file.size());
         if (error)
             return core::fail(core::errc::bad_format,
-                              std::string("bad PNG file: ") + lodepng_error_text(error));
+                              core::tr("png_read.bad_png_file", {lodepng_error_text(error)}));
         std::unique_ptr<unsigned char, void (*)(void*)> raw(data, [](void* p) { std::free(p); });
         out.format = content::pixel_format::indexed8;
         out.pixels.resize(static_cast<std::size_t>(width) * height);
@@ -79,7 +80,7 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
             lodepng::decode(rgba, width, height, colour, file.data(), file.size());
         error)
         return core::fail(core::errc::bad_format,
-                          std::string("bad PNG file: ") + lodepng_error_text(error));
+                          core::tr("png_read.bad_png_file", {lodepng_error_text(error)}));
     out.format = content::pixel_format::rgba8;
     out.pixels = std::move(rgba);
     return out;
@@ -214,10 +215,10 @@ core::result<content::image> describe_png(std::span<const std::uint8_t> file) {
     unsigned width = 0, height = 0;
     if (const unsigned error = lodepng_inspect(&width, &height, &state, file.data(), file.size()))
         return core::fail(core::errc::bad_format,
-                          std::string("not a PNG file: ") + lodepng_error_text(error));
+                          core::tr("png_read.not_png_file", {lodepng_error_text(error)}));
     if (width == 0 || height == 0 || width > 16384 || height > 16384 ||
         static_cast<std::uint64_t>(width) * height > most_png_pixels)
-        return core::fail(core::errc::bad_format, "a PNG file of a size the game does not read");
+        return core::fail(core::errc::bad_format, core::tr("png_read.png_file_size_game_does"));
     const auto& mode = state.info_png.color;
     const bool palette = mode.colortype == LCT_PALETTE;
     content::image out;
@@ -246,7 +247,7 @@ core::result<content::image> describe_png(std::span<const std::uint8_t> file) {
         }
         at += size + 12;
     }
-    return core::fail(core::errc::bad_format, "bad PNG file: it is cut short");
+    return core::fail(core::errc::bad_format, core::tr("png_read.bad_png_file_cut_short"));
 }
 
 } // namespace starspeed::formats

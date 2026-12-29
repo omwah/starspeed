@@ -2,6 +2,7 @@
 #include "pack/tiled_tiles.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/supply/pack_palette.h"
 #include "pack/palettes.h"
@@ -75,14 +76,14 @@ core::result<std::string> read_bounded(const fs::path& path, std::uintmax_t most
     std::error_code error;
     const auto size = fs::file_size(path, error);
     if (error)
-        return core::fail(core::errc::not_found, shown + ": cannot be read");
+        return core::fail(core::errc::not_found, core::tr("tiled_tiles.cannot_read", {shown}));
     if (size > most)
-        return core::fail(core::errc::invalid, shown + ": is larger than " +
-                                                   std::to_string(most >> 20) +
-                                                   " MiB (a technical ceiling of the import)");
+        return core::fail(core::errc::invalid,
+                          core::tr("tiled_tiles.larger_than_mib_technical_ceiling",
+                                   {shown, std::to_string(most >> 20)}));
     std::ifstream in(path, std::ios::binary);
     if (!in)
-        return core::fail(core::errc::not_found, shown + ": cannot be read");
+        return core::fail(core::errc::not_found, core::tr("tiled_tiles.cannot_read", {shown}));
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
@@ -127,7 +128,7 @@ public:
 
     core::result<json> run() {
         if (!games::room::utf8_text(text_))
-            return fault("is not text of UTF-8, as Tiled writes it");
+            return fault(core::tr("tiled_tiles.not_text_utf_8_tiled"));
         while (true) {
             at_ = text_.find('<', at_);
             if (at_ == std::string_view::npos)
@@ -140,8 +141,7 @@ public:
             else if (starts("<![CDATA["))
                 ok = skip_to("]]>");
             else if (starts("<!"))
-                return fault("declares a document type, which no tileset of Tiled's does, and "
-                             "which the import does not read");
+                return fault(core::tr("tiled_tiles.declares_document_type_which_no"));
             else if (starts("</"))
                 ok = close();
             else
@@ -151,10 +151,10 @@ public:
         }
         at_ = text_.size();
         if (!seen_)
-            return fault("holds no tileset");
+            return fault(core::tr("tiled_tiles.holds_no_tileset"));
         if (!inside_.empty())
-            return fault("ends inside its part '" + printable(inside_.back()) +
-                         "' (it is cut short)");
+            return fault(
+                core::tr("tiled_tiles.ends_inside_part_cut_short", {printable(inside_.back())}));
         return std::move(out_);
     }
 
@@ -168,13 +168,14 @@ private:
             1 + std::count(text_.begin(),
                            text_.begin() + static_cast<std::ptrdiff_t>(std::min(at_, text_.size())),
                            '\n');
-        return core::fail(core::errc::invalid, what + " (line " + std::to_string(line) + ")");
+        return core::fail(core::errc::invalid,
+                          core::tr("tiled_tiles.line", {what, std::to_string(line)}));
     }
 
     core::result<void> skip_to(std::string_view end) {
         const auto found = text_.find(end, at_);
         if (found == std::string_view::npos)
-            return fault("is not whole XML: a '" + std::string(end) + "' is missing");
+            return fault(core::tr("tiled_tiles.not_whole_xml_missing", {std::string(end)}));
         at_ = found + end.size();
         return {};
     }
@@ -199,8 +200,7 @@ private:
         const auto named = name();
         skip_spaces();
         if (inside_.empty() || inside_.back() != named || at_ >= text_.size() || text_[at_] != '>')
-            return fault("is not whole XML: '</" + printable(named) +
-                         ">' does not end the part it stands in");
+            return fault(core::tr("tiled_tiles.not_whole_xml_does_not", {printable(named)}));
         ++at_;
         inside_.pop_back();
         return {};
@@ -211,7 +211,7 @@ private:
         std::string out;
         for (std::size_t i = 0; i < raw.size(); ++i) {
             if (raw[i] == '<')
-                return fault("is not XML: a '<' stands in an attribute");
+                return fault(core::tr("tiled_tiles.not_xml_stands_attribute"));
             if (raw[i] != '&') {
                 out += raw[i];
                 continue;
@@ -235,8 +235,7 @@ private:
                 if (!word.starts_with("#") || digits.empty() || read.ec != std::errc() ||
                     read.ptr != digits.data() + digits.size() || code == 0 || code > 0x10FFFF ||
                     (code >= 0xD800 && code < 0xE000))
-                    return fault("has an '&' that starts none of &amp; &lt; &gt; &quot; &apos; or "
-                                 "a character's number, as &#38;");
+                    return fault(core::tr("tiled_tiles.has_starts_none_amp_lt"));
                 if (code < 0x80) {
                     out += static_cast<char>(code);
                 } else {
@@ -256,7 +255,7 @@ private:
         ++at_;
         const std::string named(name());
         if (named.empty())
-            return fault("is not XML: a '<' starts no part");
+            return fault(core::tr("tiled_tiles.not_xml_starts_no_part"));
         attributes has;
         bool whole = false;
         while (true) {
@@ -273,36 +272,31 @@ private:
             const std::string key(name());
             skip_spaces();
             if (key.empty() || at_ >= text_.size() || text_[at_] != '=')
-                return fault("is not whole XML: its part '" + printable(named) +
-                             "' is not written as <" + printable(named) + " name=\"value\">");
+                return fault(core::tr("tiled_tiles.not_whole_xml_part_not", {printable(named)}));
             ++at_;
             skip_spaces();
             const char quote = at_ < text_.size() ? text_[at_] : '\0';
             const auto end =
                 quote == '"' || quote == '\'' ? text_.find(quote, at_ + 1) : std::string_view::npos;
             if (end == std::string_view::npos)
-                return fault("is not whole XML: the value of '" + printable(key) +
-                             "' is not between quotes");
+                return fault(core::tr("tiled_tiles.not_whole_xml_value_not", {printable(key)}));
             auto value = plain(text_.substr(at_ + 1, end - at_ - 1));
             if (!value)
                 return std::unexpected(value.error());
             at_ = end + 1;
             if (has.size() >= 64 ||
                 std::ranges::any_of(has, [&](const auto& a) { return a.first == key; }))
-                return fault("gives '" + printable(key) +
-                             "' twice in one part, or gives a part "
-                             "more than 64 values");
+                return fault(core::tr("tiled_tiles.gives_twice_one_part_gives", {printable(key)}));
             has.emplace_back(key, std::move(*value));
         }
         if (inside_.empty() && (seen_ || named != "tileset"))
-            return fault("is not a tileset of Tiled's: its outer part is '" + printable(named) +
-                         "', and must be one 'tileset'");
+            return fault(core::tr("tiled_tiles.not_tileset_tileds_outer_part", {printable(named)}));
         if (auto ok = keep(named, has); !ok)
             return ok;
         if (!whole) {
             if (inside_.size() >= static_cast<std::size_t>(tile_ceilings::nesting))
-                return fault("has parts more than " + std::to_string(tile_ceilings::nesting) +
-                             " deep inside each other (a technical ceiling of the import)");
+                return fault(core::tr("tiled_tiles.has_parts_more_than_deep",
+                                      {std::to_string(tile_ceilings::nesting)}));
             inside_.push_back(named);
         }
         return {};
@@ -319,15 +313,15 @@ private:
             into = &(out_["tileoffset"] = json::object());
         } else if (inside_.size() == 1 && named == "tile") {
             if (out_["tiles"].size() >= tile_ceilings::tiles)
-                return fault("lists more than " + std::to_string(tile_ceilings::tiles) +
-                             " tiles one by one (a technical ceiling of the import)");
+                return fault(core::tr("tiled_tiles.lists_more_than_tiles_one",
+                                      {std::to_string(tile_ceilings::tiles)}));
             out_["tiles"].push_back(json::object());
             into = &out_["tiles"].back();
         } else if (named == "image" &&
                    (inside_.size() == 1 || (inside_.size() == 2 && inside_.back() == "tile"))) {
             json& of = inside_.size() == 1 ? out_ : out_["tiles"].back();
             if (of.contains("image"))
-                return fault("gives two pictures where there is one");
+                return fault(core::tr("tiled_tiles.gives_two_pictures_where_there"));
             of["image"] = "";
             for (const auto& [key, value] : has) {
                 if (key == "source")
@@ -348,8 +342,8 @@ private:
                 const auto* const end = value.data() + value.size();
                 const auto read = std::from_chars(value.data(), end, number);
                 if (value.empty() || read.ec != std::errc() || read.ptr != end)
-                    return fault("its '" + key + "' is '" + printable(value) +
-                                 "', which is not a whole number");
+                    return fault(
+                        core::tr("tiled_tiles.which_not_whole_number", {key, printable(value)}));
                 (*into)[key] = number;
             } else if (key == "name" || key == "tilerendersize") {
                 (*into)[key] = value;
@@ -446,9 +440,7 @@ public:
         if (grid_.full_colour)
             return std::move(out_);
         if (!palette_)
-            return refuse("(map)",
-                          "no palette is known to draw its tiles on: name a palette picture "
-                          "of the game with --palette, as --palette pictures/title.png");
+            return refuse("(map)", core::tr("tiled_tiles.no_palette_known_draw_tiles"));
         picture.pal = palette_;
         return std::move(out_);
     }
@@ -488,19 +480,17 @@ private:
         if (!list_)
             return {};
         if (list_->size() > tile_ceilings::tilesets)
-            return refuse("(map)", "has more than " + std::to_string(tile_ceilings::tilesets) +
-                                       " tilesets (a technical ceiling of the import)");
+            return refuse("(map)", core::tr("tiled_tiles.has_more_than_tilesets_technical",
+                                            {std::to_string(tile_ceilings::tilesets)}));
         for (std::size_t i = 0; i < list_->size(); ++i) {
             const auto& one = (*list_)[i];
             const std::string where = "tileset [" + std::to_string(i) + "]";
             const auto first = one.is_object() ? whole_number(one, "firstgid", 0) : std::nullopt;
             if (!first || *first < 1 || *first >= static_cast<long long>(turned_hexagon))
-                return refuse(where, "has no 'firstgid' (the number of its first tile, a whole "
-                                     "number from 1 up, as Tiled writes it)");
+                return refuse(where, core::tr("tiled_tiles.has_no_firstgid_number_first"));
             if (!first_.emplace(static_cast<std::uint32_t>(*first), i).second)
-                return refuse(where, "starts at the same number as another tileset (" +
-                                         std::to_string(*first) +
-                                         "): open the map in Tiled and save it again");
+                return refuse(where, core::tr("tiled_tiles.starts_same_number_another_tileset",
+                                              {std::to_string(*first)}));
         }
         return {};
     }
@@ -530,15 +520,11 @@ private:
                                   const std::string& told) const {
         if (named.empty() || named.size() > 4096 || !games::room::utf8_text(named) ||
             std::ranges::any_of(named, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
-            return refuse(told, "names no file (its path is empty, longer than 4096 bytes, or not "
-                                "plain words)");
+            return refuse(told, core::tr("tiled_tiles.names_no_file_path_empty"));
         const fs::path path = path_of_utf8(named);
         if (path.has_root_path())
-            return refuse(told, "names the file " + printable(named) +
-                                    " by its whole path, which is another on every machine: keep "
-                                    "it in the pack, beside the map (rooms/tiles/, say), and "
-                                    "choose it there in Tiled, which then writes a path as "
-                                    "tiles/harbour.png");
+            return refuse(told,
+                          core::tr("tiled_tiles.names_file_whole_path_which", {printable(named)}));
         return (folder / path).lexically_normal();
     }
 
@@ -553,10 +539,7 @@ private:
         const auto real = error ? fs::path() : fs::weakly_canonical(absolute, error);
         const auto in = real.lexically_relative(pack);
         if (error || in.empty() || *in.begin() == "..")
-            return refuse(told,
-                          "lies outside the pack, or is a link to a file outside it: copy the "
-                          "file itself into the pack (rooms/tiles/, say) and choose it there "
-                          "in Tiled");
+            return refuse(told, core::tr("tiled_tiles.lies_outside_pack_link_file"));
         return {};
     }
 
@@ -564,7 +547,7 @@ private:
     /// palette.
     core::result<const sheet*> picture(const std::string& named, const fs::path& folder,
                                        const std::string& of) {
-        const std::string told = of + ", its picture " + printable(named);
+        const std::string told = core::tr("tiled_tiles.picture", {of, printable(named)});
         const auto path = locate(named, folder, of);
         if (!path)
             return std::unexpected(path.error());
@@ -577,11 +560,10 @@ private:
         if (auto ok = contained(path, told); !ok)
             return std::unexpected(ok.error());
         if (sheets_.size() >= tile_ceilings::pictures)
-            return refuse(told, "is one more than the " + std::to_string(tile_ceilings::pictures) +
-                                    " pictures the tilesets of a map may have together (a "
-                                    "technical ceiling of the import)");
+            return refuse(told, core::tr("tiled_tiles.one_more_than_pictures_tilesets",
+                                         {std::to_string(tile_ceilings::pictures)}));
         if (!has_ending(path, ".png"))
-            return refuse(told, "is not a PNG file: save it as one, and choose that in Tiled");
+            return refuse(told, core::tr("tiled_tiles.not_png_file_save_one"));
         const auto text = read_bounded(path, 64u << 20, told);
         if (!text)
             return std::unexpected(text.error());
@@ -591,20 +573,18 @@ private:
         lodepng::State state;
         unsigned width = 0, height = 0;
         if (lodepng_inspect(&width, &height, &state, bytes.data(), bytes.size()) != 0)
-            return refuse(told, "is not a PNG picture (its name ends in .png, and what is in it "
-                                "does not begin as one)");
+            return refuse(told, core::tr("tiled_tiles.not_png_picture_name_ends"));
         const std::uint64_t pixels = static_cast<std::uint64_t>(width) * height;
         if (pixels > tile_ceilings::sheet_pixels ||
             sheet_pixels_ + pixels > tile_ceilings::sheet_pixels)
-            return refuse(told, "is " + std::to_string(width) + " by " + std::to_string(height) +
-                                    " pixels, which brings the pictures of the map's tilesets to "
-                                    "more than " +
-                                    std::to_string(tile_ceilings::sheet_pixels) +
-                                    " pixels together (a technical ceiling of the import)");
+            return refuse(told, core::tr("tiled_tiles.pixels_which_brings_pictures_maps",
+                                         {std::to_string(width), std::to_string(height),
+                                          std::to_string(tile_ceilings::sheet_pixels)}));
         sheet_pixels_ += pixels;
         auto image = formats::decode_png(bytes);
         if (!image)
-            return refuse(told, "is not a picture the game reads (" + image.error().message + ")");
+            return refuse(told,
+                          core::tr("tiled_tiles.not_picture_game_reads", {image.error().message}));
         auto made = std::make_unique<sheet>();
         made->width = image->width;
         made->height = image->height;
@@ -625,10 +605,8 @@ private:
         if (kind_of(*image) == picture_kind::palette && !palette_)
             palette_ = image->pal;
         if (!palette_)
-            return refuse(told, "is " + kind_words(kind_of(*image)) +
-                                    ", and no palette is known to bring it onto: name a palette "
-                                    "picture of the game with --palette, as --palette "
-                                    "pictures/title.png");
+            return refuse(told, core::tr("tiled_tiles.no_palette_known_bring_onto",
+                                         {kind_words(kind_of(*image))}));
         if (kind_of(*image) == picture_kind::palette &&
             differing_entries(*image->pal, *palette_).empty()) {
             made->pixels = std::move(image->pixels);
@@ -636,10 +614,9 @@ private:
             if (auto ok = onto_palette(bytes, *made, told); !ok)
                 return std::unexpected(ok.error());
             out_.notes.push_back(
-                "note: " + told + " is " +
-                (image->pal ? "on another palette than the game's" : kind_words(kind_of(*image))) +
-                ": each colour of it is drawn in the nearest one of the game's "
-                "palette (entries 1 to 239)");
+                core::tr("tiled_tiles.note_each_colour_drawn_nearest",
+                         {told, (image->pal ? core::tr("tiled_tiles.on_another_palette_than_games")
+                                            : kind_words(kind_of(*image)))}));
         }
         take_file(path);
         return sheets_.emplace(path, std::move(made)).first->second.get();
@@ -656,8 +633,8 @@ private:
         unsigned width = 0, height = 0;
         if (const unsigned error =
                 lodepng::decode(rgba, width, height, state, bytes.data(), bytes.size()))
-            return refuse(told, std::string("is not a picture the game reads (") +
-                                    lodepng_error_text(error) + ")");
+            return refuse(
+                told, core::tr("tiled_tiles.not_picture_game_reads", {lodepng_error_text(error)}));
         return rgba;
     }
 
@@ -712,7 +689,7 @@ private:
             return own_.emplace(index, std::move(made)).first->second.get();
         }
         if (!source->is_string())
-            return refuse(where, "its 'source' is not the name of a file");
+            return refuse(where, core::tr("tiled_tiles.source_not_name_file"));
         const auto named = source->get<std::string>();
         const auto path = locate(named, grid_.folder, where);
         if (!path)
@@ -725,16 +702,14 @@ private:
             return std::unexpected(ok.error());
         const bool xml = has_ending(*path, ".tsx");
         if (!xml && !has_ending(*path, ".tsj"))
-            return refuse(told, "is no tileset file the import reads: a tileset is a .tsx or a "
-                                ".tsj file, as Tiled saves it");
+            return refuse(told, core::tr("tiled_tiles.no_tileset_file_import_reads"));
         const auto text = read_bounded(*path, tile_ceilings::file_bytes, told);
         if (!text)
             return std::unexpected(text.error());
         file_bytes_ += text->size();
         if (file_bytes_ > tile_ceilings::all_file_bytes)
-            return refuse(told, "brings the tileset files of the map to more than " +
-                                    std::to_string(tile_ceilings::all_file_bytes >> 20) +
-                                    " MiB together (a technical ceiling of the import)");
+            return refuse(told, core::tr("tiled_tiles.brings_tileset_files_map_more",
+                                         {std::to_string(tile_ceilings::all_file_bytes >> 20)}));
         json& file = made->file;
         if (xml) {
             auto parts = tileset_of_xml(*text);
@@ -743,17 +718,14 @@ private:
             file = std::move(*parts);
         } else {
             if (depth_of(*text, tile_ceilings::nesting) > tile_ceilings::nesting)
-                return refuse(told, "its objects and lists go more than " +
-                                        std::to_string(tile_ceilings::nesting) +
-                                        " deep inside each other (a technical ceiling of the "
-                                        "import)");
+                return refuse(told, core::tr("tiled_tiles.objects_lists_go_more_than",
+                                             {std::to_string(tile_ceilings::nesting)}));
             file = json::parse(*text, nullptr, false);
             if (file.is_discarded())
-                return refuse(told,
-                              "is not JSON, as a .tsj file is" + core::json_fault_note(*text));
+                return refuse(told, core::tr("tiled_tiles.not_json_tsj_file",
+                                             {core::json_fault_note(*text)}));
             if (!file.is_object() || !file.contains("type") || file["type"] != "tileset")
-                return refuse(told, "is not a tileset of Tiled's (its 'type' is not "
-                                    "\"tileset\")");
+                return refuse(told, core::tr("tiled_tiles.not_tileset_tileds_type_not"));
         }
         made->in = &file;
         made->folder = path->parent_path();
@@ -768,10 +740,8 @@ private:
         if (const auto tiles = data.in->find("tiles"); tiles != data.in->end() && tiles->is_array())
             listed_ += tiles->size();
         if (listed_ > tile_ceilings::tiles)
-            return refuse(data.told, "brings the tiles that the map's tilesets list one by one to "
-                                     "more than " +
-                                         std::to_string(tile_ceilings::tiles) +
-                                         " (a technical ceiling of the import)");
+            return refuse(data.told, core::tr("tiled_tiles.brings_tiles_maps_tilesets_list",
+                                              {std::to_string(tile_ceilings::tiles)}));
         return {};
     }
 
@@ -804,8 +774,9 @@ private:
                                 long long high, int& into) -> core::result<void> {
             const auto v = whole_number(of, key, otherwise);
             if (!v || *v < low || *v > high)
-                return refuse(told, "its '" + std::string(key) + "' must be a whole number from " +
-                                        std::to_string(low) + " to " + std::to_string(high));
+                return refuse(
+                    told, core::tr("tiled_tiles.must_whole_number_from",
+                                   {std::string(key), std::to_string(low), std::to_string(high)}));
             into = static_cast<int>(*v);
             return {};
         };
@@ -828,7 +799,7 @@ private:
             return std::unexpected(ok.error());
         if (const auto image = in.find("image"); image != in.end()) {
             if (!image->is_string())
-                return refuse(told, "its 'image' is not the name of a picture");
+                return refuse(told, core::tr("tiled_tiles.image_not_name_picture"));
             const auto from = picture(image->get<std::string>(), folder, told);
             if (!from)
                 return std::unexpected(from.error());
@@ -844,37 +815,35 @@ private:
             if (!said || (*said != 0 && *said != out.columns))
                 return refuse(
                     told,
-                    "says it has " + (said ? std::to_string(*said) : std::string("no number of")) +
-                        " columns of tiles, and its picture, " + std::to_string(out.whole->width) +
-                        " pixels wide, has " + std::to_string(out.columns) + " (tiles of " +
-                        std::to_string(out.tile_width) + " pixels, spacing " +
-                        std::to_string(out.spacing) + ", margin " + std::to_string(out.margin) +
-                        "): open the tileset in Tiled and save it and the map again");
+                    core::tr("tiled_tiles.says_has_columns_tiles_picture",
+                             {(said ? std::to_string(*said) : core::tr("tiled_tiles.no_number")),
+                              std::to_string(out.whole->width), std::to_string(out.columns),
+                              std::to_string(out.tile_width), std::to_string(out.spacing),
+                              std::to_string(out.margin)}));
             return out;
         }
         const auto tiles = in.find("tiles");
         if (tiles == in.end() || !tiles->is_array())
-            return refuse(told, "has no picture");
+            return refuse(told, core::tr("tiled_tiles.has_no_picture"));
         for (const auto& one : *tiles) {
             if (!one.is_object() || !one.contains("image"))
                 continue;
             const auto id = whole_number(one, "id", -1);
             if (!id || *id < 0 || !one.at("image").is_string())
-                return refuse(told, "has a tile without a number ('id') or the name of a picture");
+                return refuse(told, core::tr("tiled_tiles.has_tile_without_number_id"));
             if (!out.listed.emplace(static_cast<std::uint32_t>(*id), &one).second)
-                return refuse(told + ", tile " + std::to_string(*id), "is there twice");
+                return refuse(core::tr("tiled_tiles.tile", {told, std::to_string(*id)}),
+                              core::tr("tiled_tiles.there_twice"));
         }
         if (out.listed.empty())
-            return refuse(told, "has no picture");
+            return refuse(told, core::tr("tiled_tiles.has_no_picture"));
         return out;
     }
 
     static core::result<void> clear_colour(const json& of, const std::string& told) {
         if (!of.contains("transparentcolor"))
             return {};
-        return refuse(told, "makes one colour of its picture clear (Tiled's 'Use transparent "
-                            "color'), which the import does not do: untick it in Tiled, and "
-                            "make those pixels clear in the picture itself");
+        return refuse(told, core::tr("tiled_tiles.makes_one_colour_picture_clear"));
     }
 
     /// The tile `id` of a collection, its picture read as it is first drawn; none where it has no
@@ -898,7 +867,7 @@ private:
                    h = whole_number(one, "height", c.from->height);
         if (!x || !y || !w || !h || *x < 0 || *y < 0 || *w < 1 || *h < 1 || *w > c.from->width ||
             *h > c.from->height || *x > c.from->width - *w || *y > c.from->height - *h)
-            return refuse(tile, "is a part of its picture that does not lie inside it");
+            return refuse(tile, core::tr("tiled_tiles.part_picture_does_not_lie"));
         c.x = static_cast<int>(*x), c.y = static_cast<int>(*y);
         c.w = static_cast<int>(*w), c.h = static_cast<int>(*h);
         return &of.tiles.emplace(id, c).first->second;
@@ -925,16 +894,15 @@ private:
                 if (number == 0)
                     continue;
                 const auto where = [&] {
-                    return layer.told + ", the tile at column " + std::to_string(cx) + ", row " +
-                           std::to_string(cy);
+                    return core::tr("tiled_tiles.tile_column_row",
+                                    {layer.told, std::to_string(cx), std::to_string(cy)});
                 };
                 if (cell & turned_hexagon)
-                    return refuse(where(), "is turned as a tile of a hexagonal map is, and a "
-                                           "room's map is orthogonal");
+                    return refuse(where(), core::tr("tiled_tiles.turned_tile_hexagonal_map_rooms"));
                 auto next = first_.upper_bound(number);
                 if (next == first_.begin())
-                    return refuse(where(), "is of no tileset of the map (its number is " +
-                                               std::to_string(number) + ")");
+                    return refuse(where(), core::tr("tiled_tiles.no_tileset_map_number",
+                                                    {std::to_string(number)}));
                 --next;
                 const auto from = set(next->second);
                 if (!from)
@@ -945,10 +913,9 @@ private:
                 if (t.whole) {
                     const auto column_count = static_cast<std::uint32_t>(t.columns);
                     if (t.columns < 1 || id / column_count >= static_cast<std::uint32_t>(t.rows))
-                        return refuse(where(), "is tile " + std::to_string(id) + " of the " +
-                                                   t.told + ", whose picture has " +
-                                                   std::to_string(t.columns * t.rows) +
-                                                   " tiles (the first is tile 0)");
+                        return refuse(where(), core::tr("tiled_tiles.tile_whose_picture_has_tiles",
+                                                        {std::to_string(id), t.told,
+                                                         std::to_string(t.columns * t.rows)}));
                     c = {t.whole,
                          t.margin +
                              static_cast<int>(id % column_count) * (t.tile_width + t.spacing),
@@ -960,21 +927,15 @@ private:
                     if (!one)
                         return std::unexpected(one.error());
                     if (!*one)
-                        return refuse(where(), "is tile " + std::to_string(id) + " of the " +
-                                                   t.told + ", which has no such tile");
+                        return refuse(where(), core::tr("tiled_tiles.tile_which_has_no_such",
+                                                        {std::to_string(id), t.told}));
                     c = **one;
                 }
                 if (t.fit_to_grid && (c.w != grid_.tile_width || c.h != grid_.tile_height))
-                    return refuse(t.told,
-                                  "has its Tile Render Size set to Map Grid Size, which makes its "
-                                  "tiles larger or smaller, and the import draws each tile at its "
-                                  "own size: set it to Tile Size in Tiled");
+                    return refuse(t.told, core::tr("tiled_tiles.has_tile_render_size_set"));
                 if ((cell & flipped_corner) && c.w != c.h)
-                    return refuse(where(), "is turned, and is " + std::to_string(c.w) + " by " +
-                                               std::to_string(c.h) +
-                                               " pixels: the import turns only square tiles. Turn "
-                                               "it in its picture, as a tile of its own (a tile "
-                                               "flipped across or down is drawn as it is)");
+                    return refuse(where(), core::tr("tiled_tiles.turned_pixels_import_turns_only",
+                                                    {std::to_string(c.w), std::to_string(c.h)}));
                 // (Tiled stands a tile of another size than the grid's on the bottom left corner of
                 // its cell.)
                 if (auto ok = draw(c, cx * grid_.tile_width + t.move_x,
@@ -995,9 +956,8 @@ private:
             return {};
         drawn_ += static_cast<std::uint64_t>(x1 - x0) * static_cast<std::uint64_t>(y1 - y0);
         if (drawn_ > tile_ceilings::drawn_pixels)
-            return refuse(where, "brings the pixels drawn for the map's layers to more than " +
-                                     std::to_string(tile_ceilings::drawn_pixels) +
-                                     " (a technical ceiling of the import)");
+            return refuse(where, core::tr("tiled_tiles.brings_pixels_drawn_maps_layers",
+                                          {std::to_string(tile_ceilings::drawn_pixels)}));
         for (int y = y0; y < y1; ++y)
             for (int x = x0; x < x1; ++x) {
                 // (Tiled flips a tile about its corner first, then across and down.)

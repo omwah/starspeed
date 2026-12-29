@@ -1,3 +1,4 @@
+#include "core/words.h"
 #include "games/common/audio/cue_names.h"
 #include "games/common/campaign/encounter_numbers.h"
 #include "games/common/campaign/game_internal.h"
@@ -68,15 +69,15 @@ campaign::blow_art_for(const combat::fight_effects& effects) {
         return nullptr;
     const auto tell = [&](const std::string& what) {
         if (missing_pictures_.insert("blow:" + what).second)
-            std::fprintf(stderr, "the sprites of a blow: %s\n", what.c_str());
+            std::fputs(core::tr("campaign_screens.sprites_blow", {what}).c_str(), stderr);
         return nullptr;
     };
     const auto picture = content_->picture(effects.sheet);
     if (!picture)
-        return tell("there is no picture pictures/" + effects.sheet + ".png");
+        return tell(core::tr("campaign_screens.there_no_picture_pictures_png", {effects.sheet}));
     const auto cuts = content_->picture_cuts(effects.sheet);
     if (!cuts)
-        return tell("there is no pictures/" + effects.sheet + ".cuts.json");
+        return tell(core::tr("campaign_screens.there_no_pictures_cuts_json", {effects.sheet}));
     const auto* const parts = wide_fight_parts();
     if (!parts)
         return nullptr;
@@ -84,9 +85,9 @@ campaign::blow_art_for(const combat::fight_effects& effects) {
     std::vector<std::string> lacks;
     auto art = parts->read_blow_art(*cuts, *picture, effects, wrong, lacks);
     if (!art)
-        return tell("pictures/" + effects.sheet + ".cuts.json: " + wrong);
+        return tell(core::tr("campaign_screens.pictures_cuts_json", {effects.sheet, wrong}));
     for (const auto& what : lacks)
-        tell("the cuts have no " + what);
+        tell(core::tr("campaign_screens.cuts_have_no", {what}));
     return art;
 }
 
@@ -302,7 +303,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 auto theirs = load_fleet(number, 0);
                 if (!theirs)
                     return nullptr;
-                screens::combat_screen::assets::ally ally{number, std::move(theirs->models), {}, {}};
+                screens::combat_screen::assets::ally ally{
+                    number, std::move(theirs->models), {}, {}};
                 if (const auto* traits = data().traits(number))
                     ally.traits = *traits;
                 if (const auto at = static_cast<std::size_t>(number - 2) * ally.salvage.size();
@@ -315,8 +317,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             peoples.push_back(std::move(one));
         }
         if (services_ && services_->has<screens::cockpit_maker>())
-            placed = ext::service_ref<screens::cockpit_maker>(*services_)->place_ships(
-                std::move(peoples), speaks);
+            placed = ext::service_ref<screens::cockpit_maker>(*services_)
+                         ->place_ships(std::move(peoples), speaks);
         if (!placed)
             return nullptr;
     }
@@ -381,9 +383,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                        vars.get(hooks::species_layout::named(species, "treaty")) != 0;
         // (A treaty keeps the peace of a mixed fight only where each of them has one.)
         for (const auto& ally : a.allies)
-            a.treaty = a.treaty &&
-                       (vars.get("treaty." + std::to_string(ally.species)) != 0 ||
-                        vars.get(hooks::species_layout::named(ally.species, "treaty")) != 0);
+            a.treaty =
+                a.treaty && (vars.get("treaty." + std::to_string(ally.species)) != 0 ||
+                             vars.get(hooks::species_layout::named(ally.species, "treaty")) != 0);
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
@@ -450,7 +452,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.system_names = ship_part().system_names;
     for (const auto entity : world_.view<trade::ship_cargo>()) {
         a.fuel = [this, entity] {
-            const auto* cargo = world_.valid(entity) ? world_.try_get<trade::ship_cargo>(entity) : nullptr;
+            const auto* cargo =
+                world_.valid(entity) ? world_.try_get<trade::ship_cargo>(entity) : nullptr;
             return cargo ? gauge_fuel(cargo->fuel) : 0;
         };
         a.missiles = world_.get<trade::ship_cargo>(entity).missiles;
@@ -540,7 +543,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (scratch)
         a.damage_unit = combat_service().damage_unit(current_cluster_, 0);
     for (const auto e : world_.view<variables>())
-        a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
+        a.damage_unit = combat_service().damage_unit(current_cluster_,
+                                                     world_.get<variables>(e).get("score.total"));
     if (travelling().drive_frames() > 0) {
         a.drive_frames = travelling().drive_frames();
         if (drive_arrival_)
@@ -741,8 +745,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             std::string why;
             auto made = make_room(room, std::string(), why, {entry, 0, nullptr});
             if (!made)
-                std::fprintf(stderr, "the room '%s' that the cockpit opens is not entered: %s\n",
-                             room.c_str(), why.c_str());
+                std::fputs(core::tr("campaign_screens.room_cockpit_opens_not_entered", {room, why})
+                               .c_str(),
+                           stderr);
             return made;
         };
     // (A ship that a docking port held as its last cockpit gave way to a talk or a page is still
@@ -774,7 +779,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.probe_reply = [this] { return probe_no_reply_text_; };
     a.hail_by_radio = data().rules.journey_meetings;
     a.hail_reply = [this] { return hail_no_reply_text_; };
-    // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).
+    // In a system's reach the probe reads it (one with a species is met only while nothing is
+    // hostile).
     if (system != entt::null) {
         // A game whose flow answers the probe has the page it names brought up by the probe; the
         // probe is then out already, and costs no item (unless every probe is paid for).
@@ -841,8 +847,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     // (A call a script offered rings in a cockpit that could hold it.)
     if (system != entt::null && holds_live_calls()) {
         a.ring = [this, system](bool fight) { return ring_call(system, fight); };
-        a.answer_offer = [this, system](screens::combat_screen& cockpit)
-            -> std::unique_ptr<screens::live_call> {
+        a.answer_offer =
+            [this, system](screens::combat_screen& cockpit) -> std::unique_ptr<screens::live_call> {
             const auto species = offered_call();
             if (!species)
                 return nullptr;
@@ -1189,9 +1195,10 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
 
     // (No trading while a fight is on, or a fleet is closing in: the trade page holds the game
     // still.)
-    conversation->close_offers("trade", [&cockpit, words = talks_part().talk_layout->call->no_trade_words] {
-        return cockpit.holds_a_fight() ? words : std::string();
-    });
+    conversation->close_offers("trade",
+                               [&cockpit, words = talks_part().talk_layout->call->no_trade_words] {
+                                   return cockpit.holds_a_fight() ? words : std::string();
+                               });
 
     screens::live_call::handlers told;
     told.speaker = screens::species_name(strings_, species);
@@ -1541,17 +1548,17 @@ std::unique_ptr<ui::screen> campaign::make_destroyed_page() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return title_page();
-    const auto said = [](const std::string& words, const char* otherwise) {
-        return words.empty() ? std::string(otherwise) : words;
+    const auto said = [](const std::string& words, const std::string& otherwise) {
+        return words.empty() ? otherwise : words;
     };
     std::vector<screens::cockpit_menu_screen::item> items{
-        {said(hull_text_.load, "Load game"), true},
-        {said(hull_text_.menu, "Main menu"), true},
-        {said(hull_text_.quit, "Quit game"), true}};
+        {said(hull_text_.load, core::tr("campaign_screens.load_game")), true},
+        {said(hull_text_.menu, core::tr("campaign_screens.main_menu")), true},
+        {said(hull_text_.quit, core::tr("campaign_screens.quit_game")), true}};
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        "destroyed", std::move(a), said(hull_text_.title, "Your ship is destroyed."),
-        std::move(items),
+        "destroyed", std::move(a),
+        said(hull_text_.title, core::tr("campaign_screens.your_ship_destroyed")), std::move(items),
         [this, self](std::size_t i) -> ui::screen_action {
             if (i == 1)
                 return ui::screen_action::restart(title_page());
@@ -1596,15 +1603,19 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     items.push_back({(*words)[1], true});
     items.push_back({(*words)[2], content_->has_cluster(2)});
     items.push_back({(*words)[3], true});
-    items.push_back({has_port_menus() ? "Practice Combat" : (*words)[4], fights});
     items.push_back(
-        {has_port_menus() ? "View Ships" : (*words)[5], ship_part().ship_assets.has_value()});
+        {has_port_menus() ? core::tr("campaign_screens.practice_combat") : (*words)[4], fights});
+    items.push_back({has_port_menus() ? core::tr("campaign_screens.view_ships") : (*words)[5],
+                     ship_part().ship_assets.has_value()});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("main_menu", std::move(a), (*words)[0], std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "main_menu", std::move(a), (*words)[0], std::move(items),
         [this, self](std::size_t i) -> ui::screen_action {
             switch (i) {
-            case 0: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 1)));
-            case 1: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 2)));
+            case 0:
+                return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 1)));
+            case 1:
+                return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 2)));
             case 2: {
                 auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
                 auto dialog = file_dialog_page(false, sink);
@@ -1615,14 +1626,17 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
             }
             case 3: {
                 auto picker = has_port_menus() ? make_practice_clusters() : make_alien_menu();
-                return picker ? ui::screen_action::push(std::move(picker)) : ui::screen_action::none();
+                return picker ? ui::screen_action::push(std::move(picker))
+                              : ui::screen_action::none();
             }
             default: {
                 auto viewer = has_port_menus() ? make_view_clusters() : make_ship_view();
-                return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
+                return viewer ? ui::screen_action::push(std::move(viewer))
+                              : ui::screen_action::none();
             }
             }
-        }, rng_);
+        },
+        rng_);
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
     *self = menu.get();
     set_menu_departure(*menu);
@@ -1640,7 +1654,7 @@ std::vector<hooks::menu_line> campaign::original_menu_lines(std::string_view men
                  auto page = settings_page();
                  return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
              }},
-            {{"Quit game", true},
+            {{core::tr("campaign_screens.quit_game"), true},
              [this] { return ui::ask_to_quit(false, content_->window_pages().prompt); }}};
 }
 
@@ -1704,8 +1718,8 @@ void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
 
 // Practice combat's second menu: which alien to fight (the first cluster's six species).
 // The original's save and load dialog, in the cockpit's dark view.
-std::unique_ptr<ui::screen> campaign::make_file_dialog(
-    bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+std::unique_ptr<ui::screen>
+campaign::make_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
     screens::cockpit_menu_screen::assets menu;
     if (!menu_assets(menu) || dialog_words_.size() < 11)
         return nullptr;
@@ -1741,27 +1755,31 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
                      ext ==
                          ".sav")) { // (typing a name that ends .SAV writes the original's format)
                     if (!export_original_save(file))
-                        return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
+                        return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2],
+                                nullptr};
                     return {};
                 }
                 if (file.extension() != ".json")
-                    file.replace_extension(".json"); // (a saved game of the original is not written over)
+                    file.replace_extension(
+                        ".json"); // (a saved game of the original is not written over)
                 // (A game that says where it may be saved has the cockpit's save resume there.)
                 hooks::screen_args at;
                 at.system = ship_system();
-                if (!(data().saving.declared
-                          ? (site ? save_from(site->screen, site->args, file, site->room,
-                                              site->room_over)
-                                  : save_from("cockpit", at, file))
-                          : save_to(file)))
-                    return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
+                if (!(data().saving.declared ? (site ? save_from(site->screen, site->args, file,
+                                                                 site->room, site->room_over)
+                                                     : save_from("cockpit", at, file))
+                                             : save_to(file)))
+                    return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2],
+                            nullptr};
                 return {};
             }
             auto loaded = load_from(file);
             if (!loaded) {
-                // A file that is not there cannot be opened; one that is there but is no saved game is a bad one.
+                // A file that is not there cannot be opened; one that is there but is no saved game
+                // is a bad one.
                 const bool there = std::filesystem::exists(file);
-                return {there && dialog_words_.size() > 8 ? dialog_words_[8] : dialog_words_[2], nullptr};
+                return {there && dialog_words_.size() > 8 ? dialog_words_[8] : dialog_words_[2],
+                        nullptr};
             }
             return {"", std::move(*loaded)};
         },
@@ -1850,7 +1868,8 @@ hooks::screen_args campaign::cockpit_resume(const screens::combat_screen& cockpi
                       {"start_z", journey.start[2]},
                       {"engage_at", warned->engage_at},
                       {"run", warned->frames}};
-        // (An open meeting keeps how long it lasts, as the rules said when it began, and whether a hail was made.)
+        // (An open meeting keeps how long it lasts, as the rules said when it began, and whether a
+        // hail was made.)
         if (warned->length > 0)
             at.numbers["length"] = warned->length;
         if (warned->hailed)
@@ -1901,10 +1920,13 @@ std::unique_ptr<ui::screen> campaign::make_alien_menu() {
     std::vector<screens::cockpit_menu_screen::item> items;
     for (std::size_t i = 7; i < 13; ++i)
         items.push_back({(*words)[i], true});
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("alien_menu", std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "alien_menu", std::move(a), (*words)[6], std::move(items),
+        [this](std::size_t i) -> ui::screen_action {
             auto fight = make_practice(static_cast<int>(i) + 2);
             return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
-        }, rng_);
+        },
+        rng_);
     menu->set_back(ui::screen_action::pop());
     return menu;
 }
@@ -1939,7 +1961,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
          }});
     // Not one of the original's menu entries: the fleet fight, named here.
     entries.push_back(
-        {"FLEET FIGHT",
+        {core::tr("campaign_screens.fleet_fight"),
          fights_part().hit_boxes && fights_part().fight_ready && ship_part().ship_assets &&
              fights_part().weapon_stats && first != hooks::no_species,
          [this, first]() -> ui::screen_action {
@@ -1949,15 +1971,15 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     for (const int level : {2, 0}) {
         if (second == hooks::no_species)
             break;
-        entries.push_back({screens::species_name(strings_, second) +
-                               (level == 2 ? " FIGHT" : " FLEET"),
-                           fights_part().hit_boxes && ship_part().ship_assets &&
-                               fights_part().flight_math && fights_part().weapon_stats,
-                           [this, level, second]() -> ui::screen_action {
-                               auto fight = make_combat(second, level);
-                               return fight ? ui::screen_action::push(std::move(fight))
-                                            : ui::screen_action::none();
-                           }});
+        entries.push_back(
+            {screens::species_name(strings_, second) + (level == 2 ? " FIGHT" : " FLEET"),
+             fights_part().hit_boxes && ship_part().ship_assets && fights_part().flight_math &&
+                 fights_part().weapon_stats,
+             [this, level, second]() -> ui::screen_action {
+                 auto fight = make_combat(second, level);
+                 return fight ? ui::screen_action::push(std::move(fight))
+                              : ui::screen_action::none();
+             }});
     }
     auto menu = std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
                                                         title_scene());
@@ -2008,14 +2030,15 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     auto movie = std::move(made.screen);
     const auto left = std::move(made.left);
     // The credits follow, in the cockpit as the bay's doors open, unless the title was cut short.
-    return std::make_unique<then_screen>(std::move(movie), [this, left]() -> std::unique_ptr<ui::screen> {
-        if (left->title_skipped)
-            return nullptr;
-        auto credits = make_credits();
-        if (credits && left->key_waiting)
-            credits->leave_at_next_page();
-        return credits;
-    });
+    return std::make_unique<then_screen>(std::move(movie),
+                                         [this, left]() -> std::unique_ptr<ui::screen> {
+                                             if (left->title_skipped)
+                                                 return nullptr;
+                                             auto credits = make_credits();
+                                             if (credits && left->key_waiting)
+                                                 credits->leave_at_next_page();
+                                             return credits;
+                                         });
 }
 
 std::unique_ptr<screens::credits_screen> campaign::make_credits() {
@@ -2056,7 +2079,8 @@ std::shared_ptr<content::image> campaign::load_bay_doors() {
 }
 
 // The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
-std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optional<std::uint32_t> chance) {
+std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home,
+                                                   std::optional<std::uint32_t> chance) {
     auto docking = make_docking(chance);
     if (!docking)
         return nullptr;
@@ -2109,7 +2133,8 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.glow_shades = fights_part().glow_shades;
     a.blink_tables = fights_part().blink_tables;
     a.bay_sounds = true;
-    // (A number of its own, if one is asked for: the caller's picture, apart from the game's stream.)
+    // (A number of its own, if one is asked for: the caller's picture, apart from the game's
+    // stream.)
     return openings->make(std::move(a), chance ? core::shared_rng(*chance) : rng_, true).screen;
 }
 

@@ -1,5 +1,6 @@
 #include "games/common/script/lua_hooks.h"
 
+#include "core/words.h"
 #include "games/common/hooks/combat_rules.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/hook_points.h"
@@ -11,6 +12,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/script/lua_values.h"
 #include "games/common/world/components.h"
+#include "script/lua_fail.h"
 
 #include <algorithm>
 #include <exception>
@@ -43,7 +45,7 @@ public:
         made->base_ = mod.make_function([weak = std::weak_ptr<layer>(made)](lua_State* l) {
             const auto self = weak.lock();
             if (!self || !self->serving_)
-                return luaL_error(l, "base is for the call it was given to");
+                return starspeed::script::lua_fail(l, "lua_hooks.base_call_given");
             return (*self->serving_)(l);
         });
         return made;
@@ -63,15 +65,15 @@ public:
         std::exception_ptr failed_below;
         std::function<int(lua_State*)> serve = [&](lua_State* l) {
             if (ran)
-                return luaL_error(l, "base is called once");
+                return starspeed::script::lua_fail(l, "lua_hooks.base_called_once");
             Args given{};
             std::string why;
             lua_settop(l, 1);
             if (!read_value(l, given, why))
-                return luaL_error(l, "%s", ("base's argument " + why).c_str());
+                return starspeed::script::lua_fail(l, "lua_hooks.bases_argument", {why});
             if (accept)
                 if (const std::string wrong = accept(given); !wrong.empty())
-                    return luaL_error(l, "%s", ("base's argument: " + wrong).c_str());
+                    return starspeed::script::lua_fail(l, "lua_hooks.bases_argument_2", {wrong});
             ran = true;
             try {
                 const lua_mod::program_work at_work(mod_);
@@ -108,13 +110,13 @@ public:
             if (std::is_same_v<Result, points::nothing> || read_value(l, answer, why))
                 why = check ? check(answer) : std::string();
             else
-                why = "its answer " + why;
+                why = core::tr("lua_hooks.answer", {why});
             lua_pop(l, 1);
             if (why.empty())
                 return answer;
             mod_.switch_off({mod_.id(),
                              starspeed::script::script_error_kind::runtime,
-                             "its override of " + name_ + ": " + why,
+                             core::tr("lua_hooks.override", {name_, why}),
                              {}});
         } else {
             mod_.switch_off(called.error());
@@ -147,7 +149,8 @@ public:
                         base().fuel_for(a.length, a.working_pairs)};
                 },
                 [](const auto& r) {
-                    return r.fuel < 0 || r.fuel > 0xFFFF ? "fuel is not 0 to 65535" : "";
+                    return r.fuel < 0 || r.fuel > 0xFFFF ? core::tr("lua_hooks.fuel_not_0_65535")
+                                                         : "";
                 })
             .fuel;
     }
@@ -172,7 +175,7 @@ public:
                         !r.legs.empty() && std::all_of(r.legs.begin(), r.legs.end(), [](int leg) {
                             return leg >= 0 && leg <= 0x7FFF;
                         });
-                    return good ? "" : "legs is not a list of lengths from 0 to 32767";
+                    return good ? "" : core::tr("lua_hooks.legs_not_list_lengths_from");
                 })
             .legs;
     }
@@ -233,10 +236,10 @@ public:
                 },
                 [this](const points::travel_roll_encounter_result& r) -> std::string {
                     if (r.species != common::no_meeting && !known(r.species))
-                        return "species is neither -1 nor one of the game's aliens";
+                        return core::tr("lua_hooks.species_neither_1_nor_one");
                     if (r.forced != 0 && !known(r.forced))
-                        return "forced is neither 0 nor one of the game's aliens";
-                    return r.level < 0 || r.level > 3 ? "level is not 0 to 3" : "";
+                        return core::tr("lua_hooks.forced_neither_0_nor_one");
+                    return r.level < 0 || r.level > 3 ? core::tr("lua_hooks.level_not_0_3") : "";
                 });
         if (world.forced)
             *world.forced = answer.forced;
@@ -304,7 +307,9 @@ public:
                         base().meeting_seconds(a.cluster, a.species, a.seconds)};
                 },
                 [](const auto& r) -> std::string {
-                    return r.seconds < 1 || r.seconds > 600 ? "seconds is not 1 to 600" : "";
+                    return r.seconds < 1 || r.seconds > 600
+                               ? core::tr("lua_hooks.seconds_not_1_600")
+                               : "";
                 })
             .seconds;
     }
@@ -335,12 +340,14 @@ public:
             [items](const points::trade_prices_result& r) -> std::string {
                 return r.sells.size() == items && r.buys.size() == items
                            ? ""
-                           : "sells and buys must each list " + std::to_string(items) + " prices";
+                           : core::tr("lua_hooks.sells_buys_must_each_list",
+                                      {std::to_string(items)});
             },
             [items](const points::trade_prices_args& a) -> std::string {
                 return a.sells.size() == items && a.buys.size() == items
                            ? ""
-                           : "sells and buys must each list " + std::to_string(items) + " prices";
+                           : core::tr("lua_hooks.sells_buys_must_each_list",
+                                      {std::to_string(items)});
             });
         return {answer.sells, answer.buys};
     }
@@ -397,21 +404,15 @@ public:
                 out.push_back({items->find(r.item), r.message});
             return out;
         };
-        const std::string example =
-            " An entry of \"refused\" looks like {item = \"hull\", message = \"NOT FOR ORE\"}.";
+        const std::string example = core::tr("lua_hooks.entry_refused_looks_like_item");
         const auto wrong = [&](const std::vector<points::trade_refusal>& list) -> std::string {
             for (std::size_t i = 0; i < list.size(); ++i) {
-                const std::string at = "Entry " + std::to_string(i + 1) + " of \"refused\"";
+                const std::string at = core::tr("lua_hooks.entry_refused", {std::to_string(i + 1)});
                 if (items->find(list[i].item) < 0)
-                    return at + " names the item \"" + list[i].item +
-                           "\", which is not an item of this game. \"item\" must be the id of an "
-                           "item in the game's list (rules/items.json)." +
-                           example;
+                    return core::tr("lua_hooks.names_item_which_not_item",
+                                    {at, list[i].item, example});
                 if (list[i].message.empty())
-                    return at +
-                           " has an empty \"message\". Give the words the player reads "
-                           "when the item is refused." +
-                           example;
+                    return core::tr("lua_hooks.has_empty_message_give_words", {at, example});
             }
             return "";
         };
@@ -432,13 +433,10 @@ public:
                 for (const auto* list : {&a.offered, &a.requested})
                     for (const auto& id : *list)
                         if (items->find(id) < 0)
-                            return std::string(list == &a.offered ? "\"offered\""
-                                                                  : "\"requested\"") +
-                                   " names the item \"" + id +
-                                   "\", which is not an item of this game. Both lists hold the "
-                                   "ids of items in the game's list (rules/items.json), for "
-                                   "example {\"hull\"}; pass on the lists this call was given, "
-                                   "or ids from that list.";
+                            return core::tr(
+                                "lua_hooks.names_item_which_not_item_game",
+                                {std::string(list == &a.offered ? "\"offered\"" : "\"requested\""),
+                                 id});
                 return wrong(a.refused);
             });
         return numbered(answer.refused);
@@ -463,7 +461,8 @@ public:
                 },
                 // (A fight divides by it.)
                 [](const auto& r) {
-                    return r.unit < 1 || r.unit > 0x7FFF ? "unit is not 1 to 32767" : "";
+                    return r.unit < 1 || r.unit > 0x7FFF ? core::tr("lua_hooks.unit_not_1_32767")
+                                                         : "";
                 });
         return static_cast<std::int16_t>(answer.unit);
     }
@@ -484,8 +483,9 @@ public:
                     return points::combat_hit_amount_result{base().hit_amount(a.species, a.amount)};
                 },
                 [](const auto& r) {
-                    return r.amount < -0x8000 || r.amount > 0x7FFF ? "amount is not -32768 to 32767"
-                                                                   : "";
+                    return r.amount < -0x8000 || r.amount > 0x7FFF
+                               ? core::tr("lua_hooks.amount_not_32768_32767")
+                               : "";
                 })
             .amount;
     }
@@ -522,7 +522,7 @@ public:
         const auto cargo_wrong = [carried](const std::vector<int>& list) -> std::string {
             return list.size() == carried
                        ? ""
-                       : "cargo must list " + std::to_string(carried) + " counts";
+                       : core::tr("lua_hooks.cargo_must_list_counts", {std::to_string(carried)});
         };
         // (Where no deposit is chosen there is nowhere to put a mined one.)
         const bool chosen = site.deposit != survey::no_deposit;
@@ -563,21 +563,21 @@ public:
             [&](const points::mining_mine_result& r) -> std::string {
                 if (std::find(std::begin(mining_words), std::end(mining_words), r.result) ==
                     std::end(mining_words))
-                    return "result is not one that mining comes to";
+                    return core::tr("lua_hooks.result_not_one_mining_comes");
                 if (r.result == mining_words[0] && !chosen)
-                    return "result is \"mined\" where no deposit was chosen";
+                    return core::tr("lua_hooks.result_mined_where_no_deposit");
                 if (const auto wrong = cargo_wrong(r.cargo); !wrong.empty())
                     return wrong;
                 return in_range(r.deposit, r.pods, r.stock)
                            ? ""
-                           : "deposit, pods or stock is out of range";
+                           : core::tr("lua_hooks.deposit_pods_stock_out_range");
             },
             [&](const points::mining_mine_args& a) -> std::string {
                 if (const auto wrong = cargo_wrong(a.cargo); !wrong.empty())
                     return wrong;
                 return in_range(a.deposit, a.pods, a.stock)
                            ? ""
-                           : "deposit, pods or stock is out of range";
+                           : core::tr("lua_hooks.deposit_pods_stock_out_range");
             });
         write(answer.deposit, answer.pods, answer.stock, answer.cargo);
         return static_cast<survey::mine_result>(
@@ -619,7 +619,7 @@ public:
                 [&](const auto& a) {
                     return a.system == index || system_at(world, a.system) != entt::null
                                ? ""
-                               : "there is no such system";
+                               : core::tr("lua_hooks.there_no_such_system");
                 })
             .ends;
     }
@@ -653,12 +653,12 @@ public:
             },
             [](const auto& r) {
                 return is_follow_up(r.follow_up) ? ""
-                                                 : "follow_up is not \"\", \"trade\", "
-                                                   "\"trade_special:<table>\" or \"ending\"";
+                                                 : core::tr("lua_hooks.follow_up_not_trade_trade");
             },
             // (The game's actions work on the species that is spoken to.)
             [&](const auto& a) {
-                return a.species == call.species ? "" : "species is not the one spoken to";
+                return a.species == call.species ? ""
+                                                 : core::tr("lua_hooks.species_not_one_spoken");
             });
         // An answer that agrees with the layer beneath keeps all of its fields; one that changes
         // the screen to follow starts with no arguments.
@@ -713,10 +713,9 @@ public:
                 const bool mixed_handled = !lua_isnil(l, -1);
                 lua_pop(l, 1);
                 if (mixed || mixed_handled)
-                    why = "open may not be given with handled or follow_up";
+                    why = core::tr("lua_hooks.open_may_not_given_handled");
                 else if (std::ranges::find(allowed, screen) == std::end(allowed))
-                    why = "open is not one of trade, engine_room, system_page, status_page, "
-                          "ship_view or ending";
+                    why = core::tr("lua_hooks.open_not_one_trade_engine");
                 else {
                     answer.handled = true;
                     answer.follow_up = std::string(screen);
@@ -727,14 +726,14 @@ public:
         if (opens) {
             // (answered above)
         } else if (!read_value(l, answer, why))
-            why = "its answer " + why;
+            why = core::tr("lua_hooks.answer", {why});
         else if (!is_follow_up(answer.follow_up))
-            why = "follow_up is not \"\", \"trade\", \"trade_special:<table>\" or \"ending\"";
+            why = core::tr("lua_hooks.follow_up_not_trade_trade");
         lua_pop(l, 1);
         if (!why.empty()) {
             mod_.switch_off({mod_.id(),
                              starspeed::script::script_error_kind::runtime,
-                             "its action " + name_ + ": " + why,
+                             core::tr("lua_hooks.action", {name_, why}),
                              {}});
             return base().run(view, call);
         }
@@ -769,7 +768,8 @@ public:
                     },
                     {},
                     [&](const points::talk_insert_args& a) {
-                        return a.species == species ? "" : "species is not the one spoken to";
+                        return a.species == species ? ""
+                                                    : core::tr("lua_hooks.species_not_one_spoken");
                     })
                 .text;
         };
@@ -792,7 +792,7 @@ public:
             },
             {},
             [](const auto& a) {
-                return a.time < 0 || a.time > 0x7FFF ? "time is not 0 to 32767" : "";
+                return a.time < 0 || a.time > 0x7FFF ? core::tr("lua_hooks.time_not_0_32767") : "";
             });
     }
 
@@ -817,7 +817,7 @@ public:
             [&](const auto& a) {
                 return a.system == index || system_at(view.world(), a.system) != entt::null
                            ? ""
-                           : "there is no such system";
+                           : core::tr("lua_hooks.there_no_such_system");
             });
     }
 
@@ -841,10 +841,10 @@ public:
                 {},
                 [&](const auto& a) -> std::string {
                     if (a.species != species && !is_known(data_, a.species))
-                        return "species is not one of the game's aliens";
+                        return core::tr("lua_hooks.species_not_one_games_aliens");
                     return a.level == level || (a.level >= 0 && a.level <= 3)
                                ? ""
-                               : "level is not 0 to 3";
+                               : core::tr("lua_hooks.level_not_0_3");
                 })
             .mend;
     }
@@ -886,7 +886,7 @@ public:
             [&](const auto& a) {
                 return a.species == species || is_known(data_, a.species)
                            ? ""
-                           : "species is not one of the game's aliens";
+                           : core::tr("lua_hooks.species_not_one_games_aliens");
             });
     }
 

@@ -3,8 +3,8 @@
 // it, the name in the top right corner, the picture made above the screen's size, and its saving.
 
 #include "games/common/screens/cinematic_layout.h"
-#include "games/wide/screens/view_banner.h"
 #include "games/common/ui/screen.h"
+#include "games/wide/screens/view_banner.h"
 #include "render/renderer.h"
 
 #include <functional>
@@ -13,10 +13,11 @@
 
 namespace starspeed::games::screens {
 
-/// The names flashed in the top right corner.
-inline constexpr std::string_view free_camera_name = "FREE CAMERA", photo_mode_name = "PHOTO MODE",
-                                  picture_saved_words = "PICTURE SAVED",
-                                  picture_failed_words = "PICTURE NOT SAVED";
+/// The keys of the names flashed in the top right corner.
+inline constexpr std::string_view free_camera_name = "photo.free_camera_name",
+                                  photo_mode_name = "photo.photo_mode_name",
+                                  picture_saved_words = "photo.picture_saved_words",
+                                  picture_failed_words = "photo.picture_failed_words";
 
 /// The ticks a held step key waits before it goes on by itself, and between its steps.
 inline constexpr int photo_step_wait = 24, photo_step_every = 4;
@@ -39,8 +40,8 @@ void draw_name(ui::screen_context& ctx, const view_banner& banner, const cinemat
 content::image picture_at(ui::screen_context& ctx, const core::layout_space& space, int per_unit,
                           const std::function<void(ui::screen_context&)>& draw);
 /// Saves a picture and puts up what came of it (why it failed goes to the error output).
-void keep_photo(const cinematic_choice& chosen, const content::image& picture,
-                view_banner& banner, const cinematic_banner& look);
+void keep_photo(const cinematic_choice& chosen, const content::image& picture, view_banner& banner,
+                const cinematic_banner& look);
 
 /// The part `part` (units) of a picture of `per_unit` pixels to a unit, made `width` by `height`
 /// pixels, each the blend of the four nearest.

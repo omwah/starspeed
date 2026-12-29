@@ -1,5 +1,7 @@
 #include "formats/modern/png.h"
 
+#include "core/words.h"
+
 #include <array>
 
 namespace starspeed::formats {
@@ -70,7 +72,7 @@ byte_vector zlib_stored(const byte_vector& raw) {
 
 core::result<byte_vector> encode_png(const content::image& img) {
     if (!img.valid() || img.width <= 0 || img.height <= 0) {
-        return fail(errc::invalid, "png: image is empty or its pixel data does not match its size");
+        return fail(errc::invalid, core::tr("png.png_image_empty_pixel_data"));
     }
     int color_type;
     int channels;

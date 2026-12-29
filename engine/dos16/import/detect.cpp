@@ -1,6 +1,7 @@
 #include "dos16/import/detect.h"
 
 #include "core/sha256.h"
+#include "core/words.h"
 
 namespace starspeed::import {
 
@@ -21,8 +22,8 @@ const std::vector<known_build>& known_builds() {
          "lightspd.ovl",
          "04bd7945532dc0cc34703f01c848bb63193ae00cc402f4abc957ecfc792b592f",
          "starspeed.lightspeed"},
-        // Two copies of Hyperspeed share a program file, which one of them names HYPER.EXE and the other
-        // HYPERSPD.EXE; their overlay files differ, so the pair identifies the build.
+        // Two copies of Hyperspeed share a program file, which one of them names HYPER.EXE and the
+        // other HYPERSPD.EXE; their overlay files differ, so the pair identifies the build.
         {game_id::hyperspeed,
          "hyperspeed-1991",
          "Hyperspeed",
@@ -47,7 +48,7 @@ namespace {
 
 /// "<what was wrong>" followed by the list of supported releases.
 std::string with_supported_list(std::string problem, std::span<const known_build> builds) {
-    problem += "Supported releases:\n";
+    problem += core::tr("detect.supported_releases");
     for (const auto& b : builds) {
         problem += "  " + b.description + " (" + b.exe_names.front() + " + " + b.ovl_name + ")\n";
     }
@@ -77,11 +78,11 @@ core::result<detection> detect_game(const vfs::vfs& files, std::span<const known
                 return std::unexpected(exe.error());
             const std::string hash = core::sha256_hex(*exe);
             if (hash != build.exe_sha256) {
-                note("  " + exe_name + " (SHA-256 " + hash + ") is not a supported version\n");
+                note(core::tr("detect.sha_256_not_supported_version", {exe_name, hash}));
                 continue;
             }
             if (!files.exists(build.ovl_name)) {
-                note("  " + exe_name + " is supported, but " + build.ovl_name + " is missing\n");
+                note(core::tr("detect.supported_but_missing", {exe_name, build.ovl_name}));
                 continue;
             }
             auto ovl = files.read(build.ovl_name);
@@ -89,8 +90,7 @@ core::result<detection> detect_game(const vfs::vfs& files, std::span<const known
                 return std::unexpected(ovl.error());
             const std::string ovl_hash = core::sha256_hex(*ovl);
             if (ovl_hash != build.ovl_sha256) {
-                note("  " + build.ovl_name + " (SHA-256 " + ovl_hash +
-                     ") is not a supported version\n");
+                note(core::tr("detect.sha_256_not_supported_version", {build.ovl_name, ovl_hash}));
                 continue;
             }
             return detection{&build, exe_name};
@@ -98,8 +98,8 @@ core::result<detection> detect_game(const vfs::vfs& files, std::span<const known
     }
 
     std::string problem = found.empty()
-                              ? "No Lightspeed or Hyperspeed program files were found here.\n"
-                              : "These game files are not a supported release:\n" + found;
+                              ? core::tr("detect.no_lightspeed_hyperspeed_program_files")
+                              : core::tr("detect.these_game_files_not_supported", {found});
     return fail(found.empty() ? errc::not_found : errc::unsupported,
                 with_supported_list(std::move(problem), builds));
 }

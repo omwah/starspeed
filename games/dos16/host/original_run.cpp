@@ -1,5 +1,6 @@
 #include "games/dos16/host/original_run.h"
 
+#include "core/words.h"
 #include "dos16/import/detect.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
@@ -50,9 +51,9 @@ public:
         // (A run with no window says nothing of the setting: its pictures never depend on it.)
         if (run.asked.per_unit > 0 || (run.setting && !run.headless))
             tell(std::string("graphics: the original games' models are drawn by the gpu only ") +
-                 (run.headless    ? "in a window"
-                  : run.recording ? "without --record"
-                                  : "where the renderer is not software") +
+                 (run.headless    ? core::tr("original_run.window")
+                  : run.recording ? core::tr("original_run.without_record")
+                                  : core::tr("original_run.where_renderer_not_software")) +
                  "; they are drawn as the original draws them");
         return false;
     }

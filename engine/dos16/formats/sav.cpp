@@ -1,5 +1,6 @@
 #include "dos16/formats/sav.h"
 
+#include "core/words.h"
 #include "dos16/formats/cluster.h"
 
 #include <algorithm>
@@ -14,11 +15,12 @@ struct shape {
     std::uint16_t size, count;
 };
 constexpr std::array<shape, original_save::field_count> shapes = {{
-    {2, 1}, {2, 1}, {2, 1}, {1, 1}, {1, 1}, {2, 1}, {2, 1}, {4, 1}, {2, 1}, {2, 1}, {2, 1}, {2, 1},
-    {2, 1}, {2, 1}, {2, 1}, {2, 3}, {46, 17}, {2, 14}, {2, 4}, {1, 11}, {1, 11}, {2, 33},
-    {29, 17}, {23, 17}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {30, 1}, {36, 1},
-    {39, 1}, {39, 1}, {21, 1}, {2, 8}, {16, 12}, {16, 13}, {16, 13}, {16, 7}, {16, 10}, {2, 1},
-    {4, 1}, {4, 1}, {2, 1}, {4, 1}, {2, 1}, {4, 1}, {2, 1}, {4, 1}, {4, 1}, {1, 1}, {2, 1},
+    {2, 1},   {2, 1},   {2, 1},   {1, 1},  {1, 1},   {2, 1},   {2, 1},  {4, 1},   {2, 1},
+    {2, 1},   {2, 1},   {2, 1},   {2, 1},  {2, 1},   {2, 1},   {2, 3},  {46, 17}, {2, 14},
+    {2, 4},   {1, 11},  {1, 11},  {2, 33}, {29, 17}, {23, 17}, {1, 1},  {1, 1},   {1, 1},
+    {1, 1},   {1, 1},   {1, 1},   {30, 1}, {36, 1},  {39, 1},  {39, 1}, {21, 1},  {2, 8},
+    {16, 12}, {16, 13}, {16, 13}, {16, 7}, {16, 10}, {2, 1},   {4, 1},  {4, 1},   {2, 1},
+    {4, 1},   {2, 1},   {4, 1},   {2, 1},  {4, 1},   {4, 1},   {1, 1},  {2, 1},
 }};
 static_assert(shapes.size() == original_save::field_count);
 
@@ -60,19 +62,21 @@ std::array<std::uint16_t, 2> sav_field_shape(field f, std::uint16_t version) {
 }
 
 core::result<original_save> parse_sav(core::byte_view file) {
-    using core::fail;
     using core::errc;
+    using core::fail;
     if (file.size() < 4)
-        return fail(errc::bad_format, "saved game: too short");
+        return fail(errc::bad_format, core::tr("sav.saved_game_too_short"));
     original_save out;
     out.version = u16(file, 0);
     if (out.version != 1 && out.version != 3)
-        return fail(errc::unsupported, "saved game: unknown version " + std::to_string(out.version));
+        return fail(errc::unsupported,
+                    core::tr("sav.saved_game_unknown_version", {std::to_string(out.version)}));
     const std::size_t count = u16(file, 2);
-    // The cluster's file is its count and the three tables; the save has the same after the version.
+    // The cluster's file is its count and the three tables; the save has the same after the
+    // version.
     const std::size_t cluster_bytes = 2 + count * 97;
     if (file.size() < 2 + cluster_bytes)
-        return fail(errc::bad_format, "saved game: cut short in the cluster");
+        return fail(errc::bad_format, core::tr("sav.saved_game_cut_short_cluster"));
     auto cluster = parse_cluster(file.subspan(2, cluster_bytes));
     if (!cluster)
         return std::unexpected(cluster.error());
@@ -83,7 +87,7 @@ core::result<original_save> parse_sav(core::byte_view file) {
     for (const auto& s : table) {
         const std::size_t n = static_cast<std::size_t>(s.size) * s.count;
         if (at + n > file.size())
-            return fail(errc::bad_format, "saved game: cut short");
+            return fail(errc::bad_format, core::tr("sav.saved_game_cut_short"));
         original_save::block b;
         b.size = s.size, b.count = s.count;
         b.bytes.assign(file.begin() + static_cast<std::ptrdiff_t>(at),
@@ -92,20 +96,24 @@ core::result<original_save> parse_sav(core::byte_view file) {
         at += n;
     }
     if (at != file.size())
-        return fail(errc::bad_format, "saved game: " + std::to_string(file.size() - at) + " bytes left over");
+        return fail(errc::bad_format,
+                    core::tr("sav.saved_game_bytes_left_over", {std::to_string(file.size() - at)}));
     return out;
 }
 
 core::result<core::byte_vector> write_sav(const original_save& save) {
-    using core::fail;
     using core::errc;
+    using core::fail;
     if (save.version != 1 && save.version != 3)
-        return fail(errc::unsupported, "saved game: cannot write version " + std::to_string(save.version));
+        return fail(errc::unsupported, core::tr("sav.saved_game_cannot_write_version",
+                                                {std::to_string(save.version)}));
     const std::span<const shape> table =
         save.version == 3 ? std::span<const shape>(later_shapes) : std::span<const shape>(shapes);
     if (save.blocks.size() != table.size())
-        return fail(errc::invalid, "saved game: a version " + std::to_string(save.version) + " save has " +
-                                       std::to_string(table.size()) + " blocks, not " + std::to_string(save.blocks.size()));
+        return fail(errc::invalid,
+                    core::tr("sav.saved_game_version_save_has",
+                             {std::to_string(save.version), std::to_string(table.size()),
+                              std::to_string(save.blocks.size())}));
     core::byte_vector out;
     out.push_back(static_cast<std::uint8_t>(save.version & 0xff));
     out.push_back(static_cast<std::uint8_t>(save.version >> 8));
@@ -114,7 +122,8 @@ core::result<core::byte_vector> write_sav(const original_save& save) {
     for (std::size_t i = 0; i < table.size(); ++i) {
         const auto& b = save.blocks[i];
         if (b.bytes.size() != static_cast<std::size_t>(table[i].size) * table[i].count)
-            return fail(errc::invalid, "saved game: block " + std::to_string(i) + " is not the size the format has");
+            return fail(errc::invalid,
+                        core::tr("sav.saved_game_block_not_size", {std::to_string(i)}));
         out.insert(out.end(), b.bytes.begin(), b.bytes.end());
     }
     return out;
@@ -123,8 +132,9 @@ core::result<core::byte_vector> write_sav(const original_save& save) {
 original_save blank_sav(std::uint16_t version) {
     original_save save;
     save.version = version;
-    const std::size_t count = version == 3 ? original_save::field_count + original_save::extra_blocks
-                                           : original_save::field_count;
+    const std::size_t count = version == 3
+                                  ? original_save::field_count + original_save::extra_blocks
+                                  : original_save::field_count;
     save.blocks.resize(count);
     for (std::size_t f = 0; f < count; ++f) {
         const auto [size, n] = sav_field_shape(static_cast<original_save::field>(f), version);
@@ -133,7 +143,8 @@ original_save blank_sav(std::uint16_t version) {
     return save;
 }
 
-void set_sav_word(original_save& save, original_save::field f, std::size_t index, std::uint16_t value) {
+void set_sav_word(original_save& save, original_save::field f, std::size_t index,
+                  std::uint16_t value) {
     auto& b = save.blocks[f].bytes;
     if (index * 2 + 1 >= b.size())
         return;
@@ -158,7 +169,8 @@ std::uint8_t original_save::byte(field f, std::size_t index) const {
 
 std::uint32_t original_save::dword(field f) const {
     const auto& b = blocks[static_cast<std::size_t>(f)].bytes;
-    return static_cast<std::uint32_t>(b[0] | (b[1] << 8) | (b[2] << 16) | (static_cast<std::uint32_t>(b[3]) << 24));
+    return static_cast<std::uint32_t>(b[0] | (b[1] << 8) | (b[2] << 16) |
+                                      (static_cast<std::uint32_t>(b[3]) << 24));
 }
 
 std::vector<std::uint8_t> original_save::ship_bytes() const {

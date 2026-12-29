@@ -2,6 +2,7 @@
 #include "games/wide/supply/lighting_json.h"
 
 #include "core/json_fault.h"
+#include "core/words.h"
 #include "games/wide/supply/textures_json.h"
 
 #include <array>
@@ -17,12 +18,12 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
     const auto bad = [&](const std::string& why) {
         return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
     };
-    const std::string form = "for example {\"sun\": 100, \"shade\": 80}";
+    const std::string form = core::tr("lighting_json.sun_100_shade_80");
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return bad("The file is not JSON" + core::json_fault_note(text));
+        return bad(core::tr("lighting_json.file_not_json", {core::json_fault_note(text)}));
     if (!in.is_object())
-        return bad("The file must hold an object, " + form + ", or {} for the usual look.");
+        return bad(core::tr("lighting_json.file_must_hold_object_usual", {form}));
     pack_lighting out;
     const std::array<std::pair<std::string_view, int*>, 7> strengths{
         {{"sun", &out.sun},
@@ -34,17 +35,16 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
          {"flight_shade", &out.flight_shade}}};
     for (const auto& [key, value] : in.items()) {
         if (key == "own_light") {
-            const std::string names = "Give a list of models, each as <set>:<mesh>, for example "
-                                      "{\"own_light\": [\"ships:far_world\"]}.";
+            const std::string names = core::tr("lighting_json.give_list_models_each_set");
             if (!value.is_array())
-                return bad("'own_light': The value " + core::json_told(value) +
-                           " is not accepted. " + names);
+                return bad(core::tr("lighting_json.own_light_value_not_accepted",
+                                    {core::json_told(value), names}));
             for (const auto& name : value) {
                 const auto* const text_of = name.get_ptr<const std::string*>();
                 const auto colon = text_of ? text_of->find(':') : std::string::npos;
                 if (colon == std::string::npos || colon == 0 || colon + 1 == text_of->size())
-                    return bad("'own_light': The model " + core::json_told(name) +
-                               " is not accepted. " + names);
+                    return bad(core::tr("lighting_json.own_light_model_not_accepted",
+                                        {core::json_told(name), names}));
                 out.own_light.push_back(*text_of);
             }
             continue;
@@ -59,9 +59,8 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
                 for (std::size_t k = 0; k < 3; ++k)
                     out.sun_from[k] = value[k].get<int>();
             if (!whole || out.sun_from == std::array<int, 3>{})
-                return bad("'sun_from': The value " + core::json_told(value) +
-                           " is not accepted. Give the way to the sun as three whole numbers, not "
-                           "all zero, for example {\"sun_from\": [-600, -500, 600]}.");
+                return bad(core::tr("lighting_json.sun_from_value_not_accepted",
+                                    {core::json_told(value)}));
             continue;
         }
         int* to = nullptr;
@@ -69,16 +68,11 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
             if (name == key)
                 to = at;
         if (!to)
-            return bad("The key '" + key +
-                       "' is not known here. The file may give 'sun', 'shade', 'lamps', 'shine', "
-                       "'particles', 'shadow_edge', 'flight_shade', 'own_light' and 'sun_from', " +
-                       form + ".");
+            return bad(core::tr("lighting_json.key_not_known_here_file", {key, form}));
         // (A negative number is not an unsigned one, so it is refused here too.)
         if (!value.is_number_unsigned() || value.get<unsigned long long>() > 200)
-            return bad("'" + key + "': The value " + core::json_told(value) +
-                       " is not accepted. Give a whole number from 0 to 200, in per cent of the "
-                       "usual strength, " +
-                       form + ".");
+            return bad(core::tr("lighting_json.value_not_accepted_give_whole",
+                                {key, core::json_told(value), form}));
         *to = value.get<int>();
     }
     return out;
@@ -89,33 +83,24 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
     const auto bad = [&](const std::string& why) {
         return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
     };
-    const std::string form = "for example {\"lamps\": {\"tug\": {\"lights\": [{\"id\": \"stern\", "
-                             "\"at\": [0, -520, 100], \"colour\": [255, 255, 255], \"reach\": 400}]}}}";
+    const std::string form = core::tr("lighting_json.lamps_tug_lights_id_stern");
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return bad("The file is not JSON" + core::json_fault_note(text));
-    const std::string shine_form =
-        "for example {\"parts\": {\"tug\": {\"tug_tank\": {\"shine\": 40}}}}";
-    const std::string emitter_form =
-        "for example {\"emitters\": {\"tug\": [{\"id\": \"valve\", \"effect\": \"vapour\", "
-        "\"at\": [-90, -200, 80], \"facing\": [-1, 0, 0]}]}}";
+        return bad(core::tr("lighting_json.file_not_json", {core::json_fault_note(text)}));
+    const std::string shine_form = core::tr("lighting_json.parts_tug_tug_tank_shine");
+    const std::string emitter_form = core::tr("lighting_json.emitters_tug_id_valve_effect");
     if (!in.is_object() || in.empty())
-        return bad("The file must hold an object with 'lamps', 'parts', 'emitters', 'marks' or "
-                   "'areas', or several of them, " +
-                   form + ", or " + shine_form + ".");
+        return bad(core::tr("lighting_json.file_must_hold_object_lamps", {form, shine_form}));
     for (const auto& [key, value] : in.items()) {
         if (key != "lamps" && key != "parts" && key != "emitters" && key != "marks" &&
             key != "areas" && key != "same_as")
-            return bad("The key '" + key +
-                       "' is not known here. The file may give 'lamps', 'parts', 'emitters', "
-                       "'marks', 'areas' and 'same_as', " +
-                       form + ", or " + shine_form + ".");
+            return bad(
+                core::tr("lighting_json.key_not_known_here_file_may", {key, form, shine_form}));
         if (!value.is_object())
-            return bad("'" + key + "' must hold an object with a key for each model, " +
-                       (key == "lamps"      ? form
-                        : key == "emitters" ? emitter_form
-                                            : shine_form) +
-                       ".");
+            return bad(core::tr("lighting_json.must_hold_object_key_each",
+                                {key, (key == "lamps"      ? form
+                                       : key == "emitters" ? emitter_form
+                                                           : shine_form)}));
     }
     // Three numbers, each from `low` to `high`.
     const auto three = [](const json& v, double low, double high, std::array<float, 3>& out) {
@@ -137,11 +122,9 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
     for (const auto& [model, parts] : parts_in.items()) {
         const auto where = "parts: '" + model + "': ";
         if (!parts.is_object() || parts.empty())
-            return bad(where + "A model is given an object with a key for each part, the name of "
-                               "a material of the model, " +
-                       shine_form + ".");
+            return bad(core::tr("lighting_json.model_given_object_key_each", {where, shine_form}));
         for (const auto& [part, look] : parts.items()) {
-            const auto of = where + "the part '" + part + "': ";
+            const auto of = core::tr("lighting_json.part", {where, part});
             if (auto read = read_part_look(look, part, file, of, out.parts[model][part]); !read)
                 return std::unexpected(read.error());
         }
@@ -150,28 +133,26 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
         const auto where = "lamps: '" + model + "': ";
         if (!look.is_object() || look.size() != 1 || !look.contains("lights") ||
             !look["lights"].is_array())
-            return bad(where + "A model is given an object with one key, 'lights', a list, " + form +
-                       ".");
+            return bad(core::tr("lighting_json.model_given_object_one_key", {where, form}));
         if (look["lights"].size() > most_model_lights)
-            return bad(where + "The model has " + std::to_string(look["lights"].size()) +
-                       " lights. A model may have " + std::to_string(most_model_lights) +
-                       " at most.");
+            return bad(core::tr(
+                "lighting_json.model_has_lights_model_may",
+                {where, std::to_string(look["lights"].size()), std::to_string(most_model_lights)}));
         std::set<std::string> ids;
         auto& lights = out.lamps[model];
         for (const auto& entry : look["lights"]) {
             if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_string() ||
                 entry["id"].get<std::string>().empty())
-                return bad(where + "Every light is an object with a name of its own as 'id', " +
-                           form + ".");
+                return bad(core::tr("lighting_json.every_light_object_name_own", {where, form}));
             model_light light;
             light.id = entry["id"].get<std::string>();
-            const auto of = where + "the light '" + light.id + "': ";
+            const auto of = core::tr("lighting_json.light", {where, light.id});
             if (!ids.insert(light.id).second)
-                return bad(of + "Two lights of the model have this 'id'. Give each its own.");
+                return bad(core::tr("lighting_json.two_lights_model_have_id", {of}));
             for (const auto& [key, value] : entry.items()) {
                 const auto refused = [&](const std::string& accepted) {
-                    return bad(of + "'" + key + "': The value " + core::json_told(value) +
-                               " is not accepted. Give " + accepted + ".");
+                    return bad(core::tr("lighting_json.value_not_accepted_give",
+                                        {of, key, core::json_told(value), accepted}));
                 };
                 const auto number = [&](double low, double high, float& to) {
                     if (!value.is_number() || value.get<double>() < low ||
@@ -185,48 +166,38 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                     continue;
                 } else if (key == "at") {
                     if (!three(value, -1e6, 1e6, light.at))
-                        return refused("the light's place on the model as three numbers (right, "
-                                       "ahead, up), for example [0, 530, 100]");
+                        return refused(core::tr("lighting_json.lights_place_on_model_three"));
                 } else if (key == "colour") {
                     if (!three(value, 0, 255, read))
-                        return refused("red, green and blue from 0 to 255, for example "
-                                       "[255, 236, 200]");
+                        return refused(core::tr("lighting_json.red_green_blue_from_0"));
                     for (std::size_t k = 0; k < 3; ++k)
                         light.colour[k] = static_cast<std::uint8_t>(std::lround(read[k]));
                 } else if (key == "reach") {
                     if (!number(1, 1e6, light.reach))
-                        return refused("how far the light reaches, a number from 1 to 1000000, "
-                                       "for example 400");
+                        return refused(core::tr("lighting_json.how_far_light_reaches_number"));
                 } else if (key == "strength") {
                     float strength = 0;
                     if (!number(0, 200, strength))
-                        return refused("a number from 0 to 200, in per cent of the usual "
-                                       "strength, for example 100");
+                        return refused(core::tr("lighting_json.number_from_0_200_per"));
                     light.strength = static_cast<int>(std::lround(strength));
                 } else if (key == "cone") {
                     if (!number(1, 90, light.cone))
-                        return refused("the degrees to each side of 'facing' that the light "
-                                       "shines, a number from 1 to 90, for example 40");
+                        return refused(core::tr("lighting_json.degrees_each_side_facing_light"));
                 } else if (key == "facing") {
                     if (!three(value, -1e6, 1e6, light.facing) ||
                         light.facing == std::array<float, 3>{})
-                        return refused("the way the cone points as three numbers (right, ahead, "
-                                       "up), not all zero, for example [0, 1, -0.2]");
+                        return refused(core::tr("lighting_json.way_cone_points_three_numbers"));
                 } else if (key == "halo") {
                     if (!number(0, 1000, light.halo))
-                        return refused("the radius of the glowing bead at the light, a number "
-                                       "from 0 to 1000 (0: none), for example 8");
+                        return refused(core::tr("lighting_json.radius_glowing_bead_light_number"));
                 } else {
-                    return bad(of + "The key '" + key +
-                               "' is not known here. A light may give 'id', 'at', 'colour', "
-                               "'reach', 'strength', 'cone', 'facing' and 'halo'.");
+                    return bad(core::tr("lighting_json.key_not_known_here_light", {of, key}));
                 }
             }
             if (!entry.contains("at") || !entry.contains("colour") || !entry.contains("reach"))
-                return bad(of + "A light must give 'at', 'colour' and 'reach', " + form + ".");
+                return bad(core::tr("lighting_json.light_must_give_colour_reach", {of, form}));
             if (entry.contains("cone") != entry.contains("facing"))
-                return bad(of + "'cone' and 'facing' go together: give both for a light that "
-                                "shines one way, or neither for one that shines all round.");
+                return bad(core::tr("lighting_json.cone_facing_go_together_give", {of}));
             lights.push_back(std::move(light));
         }
     }
@@ -234,11 +205,11 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
     for (const auto& [model, list] : emitters_in.items()) {
         const auto where = "emitters: '" + model + "': ";
         if (!list.is_array())
-            return bad(where + "A model is given a list of emitters, " + emitter_form + ".");
+            return bad(core::tr("lighting_json.model_given_list_emitters", {where, emitter_form}));
         if (list.size() > most_model_emitters)
-            return bad(where + "The model has " + std::to_string(list.size()) +
-                       " emitters. A model may have " + std::to_string(most_model_emitters) +
-                       " at most.");
+            return bad(core::tr(
+                "lighting_json.model_has_emitters_model_may",
+                {where, std::to_string(list.size()), std::to_string(most_model_emitters)}));
         std::set<std::string> ids;
         for (const auto& entry : list) {
             const auto name_of = [&entry](const char* key) {
@@ -249,36 +220,33 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
             model_emitter made;
             made.id = name_of("id");
             if (made.id.empty())
-                return bad(where + "Every emitter is an object with a name of its own as 'id', " +
-                           emitter_form + ".");
-            const auto of = where + "the emitter '" + made.id + "': ";
+                return bad(
+                    core::tr("lighting_json.every_emitter_object_name_own", {where, emitter_form}));
+            const auto of = core::tr("lighting_json.emitter", {where, made.id});
             if (!ids.insert(made.id).second)
-                return bad(of + "Two emitters of the model have this 'id'. Give each its own.");
+                return bad(core::tr("lighting_json.two_emitters_model_have_id", {of}));
             for (const auto& [key, value] : entry.items()) {
                 const auto refused = [&](const std::string& accepted) {
-                    return bad(of + "'" + key + "': The value " + core::json_told(value) +
-                               " is not accepted. Give " + accepted + ".");
+                    return bad(core::tr("lighting_json.value_not_accepted_give",
+                                        {of, key, core::json_told(value), accepted}));
                 };
                 if (key == "id") {
                     continue;
                 } else if (key == "effect") {
                     made.effect = name_of("effect");
                     if (made.effect.empty())
-                        return refused("the name of a kind of particles in " +
-                                       std::string(particles_path) + ", for example \"vapour\"");
+                        return refused(core::tr("lighting_json.name_kind_particles_vapour",
+                                                {std::string(particles_path)}));
                 } else if (key == "at") {
                     if (!three(value, -1e6, 1e6, made.at))
-                        return refused("the emitter's place on the model as three numbers (right, "
-                                       "ahead, up), for example [-90, -200, 80]");
+                        return refused(core::tr("lighting_json.emitters_place_on_model_three"));
                 } else if (key == "facing") {
                     if (!three(value, -1e6, 1e6, made.facing) ||
                         made.facing == std::array<float, 3>{})
-                        return refused("the way the particles leave as three numbers (right, "
-                                       "ahead, up), not all zero, for example [-1, 0, 0]");
+                        return refused(core::tr("lighting_json.way_particles_leave_three_numbers"));
                     // (Kept one long, however short or long it was given.)
-                    const double length =
-                        std::hypot(static_cast<double>(made.facing[0]), made.facing[1],
-                                   made.facing[2]);
+                    const double length = std::hypot(static_cast<double>(made.facing[0]),
+                                                     made.facing[1], made.facing[2]);
                     for (auto& part : made.facing)
                         part = static_cast<float>(part / length);
                 } else if (key == "nozzle") {
@@ -293,35 +261,26 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                     };
                     if (two ? !fits(value[0], reach[0]) || !fits(value[1], reach[1])
                             : !fits(value, reach[0]))
-                        return refused("the size of the nozzle the particles leave from, in the "
-                                       "model's units from 0.1 to 10000: the radius of a round "
-                                       "one, for example 30, or for one with corners how far it "
-                                       "reaches from its middle to each side and up and down, for "
-                                       "example [7, 20]");
+                        return refused(core::tr("lighting_json.size_nozzle_particles_leave_from"));
                     made.nozzle = {reach[0], two ? reach[1] : reach[0]};
                     made.square_nozzle = two;
                 } else if (key == "drive") {
                     if (!value.is_boolean())
-                        return refused("true for an emitter as strong as the ship's drive burns, "
-                                       "or false");
+                        return refused(core::tr("lighting_json.true_emitter_strong_ships_drive"));
                     made.drive = value.get<bool>();
                 } else if (key == "from_damage") {
                     if (!value.is_number_unsigned() || value.get<unsigned long long>() > 100)
-                        return refused("the hull's damage the emitter begins at, a whole number "
-                                       "from 0 to 100 in per cent, for example 40");
+                        return refused(core::tr("lighting_json.hulls_damage_emitter_begins_whole"));
                     made.from_damage = value.get<int>();
                 } else {
-                    return bad(of + "The key '" + key +
-                               "' is not known here. An emitter may give 'id', 'effect', 'at', "
-                               "'facing', 'nozzle', 'drive' and 'from_damage'.");
+                    return bad(core::tr("lighting_json.key_not_known_here_emitter", {of, key}));
                 }
             }
             if (made.effect.empty() || !entry.contains("at") || !entry.contains("facing"))
-                return bad(of + "An emitter must give 'effect', 'at' and 'facing', " +
-                           emitter_form + ".");
+                return bad(
+                    core::tr("lighting_json.emitter_must_give_effect_facing", {of, emitter_form}));
             if (made.drive && made.from_damage)
-                return bad(of + "'drive' and 'from_damage' cannot both be given: an emitter "
-                                "follows the drive or the hull's damage. Leave one of them out.");
+                return bad(core::tr("lighting_json.drive_from_damage_cannot_both", {of}));
             out.emitters[model].push_back(std::move(made));
         }
     }
@@ -335,26 +294,22 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
     const auto bad = [&](const std::string& why) {
         return std::unexpected(core::error{core::errc::invalid, file + ": " + why});
     };
-    const std::string form =
-        "for example {\"vapour\": {\"shape\": \"puff\", \"colours\": [[200, 210, 220]], "
-        "\"size\": [4, 20], \"life\": 1.5, \"speed\": [200, 300], \"spread\": 12, "
-        "\"rate\": 16}}";
+    const std::string form = core::tr("lighting_json.vapour_shape_puff_colours_200");
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
-        return bad("The file is not JSON" + core::json_fault_note(text));
+        return bad(core::tr("lighting_json.file_not_json", {core::json_fault_note(text)}));
     if (!in.is_object())
-        return bad("The file must hold an object with a key for each kind of particles, " + form +
-                   ".");
+        return bad(core::tr("lighting_json.file_must_hold_object_key", {form}));
     particle_effects out;
     for (const auto& [name, entry] : in.items()) {
         const auto of = "'" + name + "': ";
         if (!entry.is_object())
-            return bad(of + "A kind of particles is an object, " + form + ".");
+            return bad(core::tr("lighting_json.kind_particles_object", {of, form}));
         particle_effect made;
         for (const auto& [key, value] : entry.items()) {
             const auto refused = [&](const std::string& accepted) {
-                return bad(of + "'" + key + "': The value " + core::json_told(value) +
-                           " is not accepted. Give " + accepted + ".");
+                return bad(core::tr("lighting_json.value_not_accepted_give",
+                                    {of, key, core::json_told(value), accepted}));
             };
             const auto within = [](const json& v, double low, double high, float& to) {
                 if (!v.is_number() || v.get<double>() < low || v.get<double>() > high)
@@ -375,8 +330,7 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
                 else if (value == "puff")
                     made.form = shape::puff;
                 else
-                    return refused("\"dot\" (a hard speck), \"streak\" (a line along its flight) "
-                                   "or \"puff\" (a round cloud in three steps)");
+                    return refused(core::tr("lighting_json.dot_hard_speck_streak_line"));
             } else if (key == "colours") {
                 bool good = value.is_array() && !value.empty() && value.size() <= 6;
                 for (std::size_t i = 0; good && i < value.size(); ++i) {
@@ -390,49 +344,38 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
                     made.colours.push_back(colour);
                 }
                 if (!good)
-                    return refused("a list of 1 to 6 colours, the first as the particle leaves and "
-                                   "the last as it ends, each as red, green and blue from 0 to "
-                                   "255, for example [[255, 220, 150], [255, 120, 50]]");
+                    return refused(core::tr("lighting_json.list_1_6_colours_first"));
             } else if (key == "size") {
                 if (!two(0.1, 1000, made.size))
-                    return refused("two numbers from 0.1 to 1000, the particle's radius as it "
-                                   "leaves and as it ends, for example [4, 20]");
+                    return refused(core::tr("lighting_json.two_numbers_from_0_1"));
             } else if (key == "length") {
                 if (!within(value, 0, 10000, made.length))
-                    return refused("how long a streak is, a number from 0 to 10000, for example "
-                                   "40");
+                    return refused(core::tr("lighting_json.how_long_streak_number_from"));
             } else if (key == "life") {
                 if (!within(value, 0.05, 8, made.life))
-                    return refused("the seconds a particle lasts, a number from 0.05 to 8, for "
-                                   "example 1.5");
+                    return refused(core::tr("lighting_json.seconds_particle_lasts_number_from"));
             } else if (key == "speed") {
                 if (!two(0, 100000, made.speed) || made.speed[0] > made.speed[1])
-                    return refused("two numbers from 0 to 100000, the least and the most units a "
-                                   "second a particle leaves with, for example [200, 300]");
+                    return refused(core::tr("lighting_json.two_numbers_from_0_100000"));
             } else if (key == "spread") {
                 if (!within(value, 0, 180, made.spread))
-                    return refused("the degrees to each side of the emitter's way that particles "
-                                   "leave, a number from 0 to 180, for example 12");
+                    return refused(core::tr("lighting_json.degrees_each_side_emitters_way"));
             } else if (key == "rate") {
                 if (!within(value, 0.1, 200, made.rate))
-                    return refused("how many particles leave in a second, a number from 0.1 to "
-                                   "200, for example 16");
+                    return refused(core::tr("lighting_json.how_many_particles_leave_second"));
             } else if (key == "gusts") {
                 if (!within(value, 0.1, 20, made.gusts))
-                    return refused("how many times a second the particles may start or stop, a "
-                                   "number from 0.1 to 20, for example 4");
+                    return refused(core::tr("lighting_json.how_many_times_second_particles"));
             } else if (key == "burst") {
                 if (!value.is_number_unsigned() || value.get<unsigned long long>() < 1 ||
                     value.get<unsigned long long>() > most_of_an_emitter)
-                    return refused("how many particles leave at once in a burst, a whole number "
-                                   "from 1 to " +
-                                   std::to_string(most_of_an_emitter) + ", for example 24");
+                    return refused(core::tr("lighting_json.how_many_particles_leave_once",
+                                            {std::to_string(most_of_an_emitter)}));
                 made.burst = value.get<int>();
             } else if (key == "strength") {
                 if (!value.is_number_unsigned() || value.get<unsigned long long>() < 1 ||
                     value.get<unsigned long long>() > 100)
-                    return refused("how much a particle covers what is behind it, a whole number "
-                                   "from 1 to 100 in per cent, for example 60");
+                    return refused(core::tr("lighting_json.how_much_particle_covers_what"));
                 made.strength = value.get<int>();
             } else if (key == "fade") {
                 const auto part = [](const json& v) {
@@ -440,49 +383,32 @@ core::result<particle_effects> read_particles_json(std::string_view text, const 
                 };
                 if (!value.is_array() || value.size() != 2 || !part(value[0]) || !part(value[1]) ||
                     value[0].get<int>() + value[1].get<int>() > 100)
-                    return refused("two whole numbers of per cent that come to 100 at most, the "
-                                   "first part of a particle's life, over which it comes up, and "
-                                   "the last, over which it thins out, for example [20, 50]");
+                    return refused(core::tr("lighting_json.two_whole_numbers_per_cent"));
                 made.fade = {value[0].get<int>(), value[1].get<int>()};
             } else if (key == "fall") {
                 if (!within(value, -10000, 10000, made.fall))
-                    return refused("how much faster a particle falls each second in a room, in "
-                                   "units a second, a number from -10000 to 10000 (below 0 it "
-                                   "rises), for example 900 for a drip or -40 for steam");
+                    return refused(core::tr("lighting_json.how_much_faster_particle_falls"));
             } else if (key == "drag") {
                 if (!within(value, 0, 20, made.drag))
-                    return refused("how quickly the air of a room slows a particle, a number from "
-                                   "0 (not at all) to 20 (at once), for example 1.5");
+                    return refused(core::tr("lighting_json.how_quickly_air_room_slows"));
             } else if (key == "sway") {
                 if (!within(value, 0, 1000, made.sway))
-                    return refused("how many units a particle wanders to each side in the air of "
-                                   "a room, a number from 0 to 1000, for example 12");
+                    return refused(core::tr("lighting_json.how_many_units_particle_wanders"));
             } else {
-                return bad(of + "The key '" + key +
-                           "' is not known here. A kind of particles may give 'shape', 'colours', "
-                           "'size', 'length', 'life', 'speed', 'spread', 'rate', 'gusts', 'burst', "
-                           "'strength' and 'fade', and for rooms 'fall', 'drag' and 'sway'.");
+                return bad(core::tr("lighting_json.key_not_known_here_kind", {of, key}));
             }
         }
         for (const char* needed : {"shape", "colours", "size", "life"})
             if (!entry.contains(needed))
-                return bad(of +
-                           "A kind of particles must give 'shape', 'colours', 'size' and "
-                           "'life', " +
-                           form + ".");
+                return bad(core::tr("lighting_json.kind_particles_must_give_shape", {of, form}));
         if (made.rate <= 0 && made.burst == 0)
-            return bad(of + "A kind of particles must say how many there are: give 'rate' for an "
-                            "emitter that runs steadily, for example 16, 'burst' for a burst, for "
-                            "example 24, or both.");
+            return bad(core::tr("lighting_json.kind_particles_must_say_how", {of}));
         if (entry.contains("length") && made.form != particle_effect::shape::streak)
-            return bad(of + "'length' is for a \"streak\" alone. Leave it out, or give \"shape\": "
-                            "\"streak\".");
+            return bad(core::tr("lighting_json.length_streak_alone_leave_out", {of}));
         if (made.rate * made.life > static_cast<float>(most_of_an_emitter))
-            return bad(of + "The 'rate' times the 'life' comes to " +
-                       std::to_string(std::lround(made.rate * made.life)) +
-                       " particles at once. An emitter may have " +
-                       std::to_string(most_of_an_emitter) +
-                       " at most. Give a smaller 'rate' or a shorter 'life'.");
+            return bad(core::tr("lighting_json.rate_times_life_comes_particles",
+                                {of, std::to_string(std::lround(made.rate * made.life)),
+                                 std::to_string(most_of_an_emitter)}));
         out.emplace(name, std::move(made));
     }
     return out;
