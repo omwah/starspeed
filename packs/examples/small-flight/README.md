@@ -81,7 +81,7 @@ this pack looks for.
 ## Docking at Haven's depot
 
 Start a new game and press Return on Haven, where the chart begins: the courier comes to its own berth and, this first
-time, is towed in. Choose "Fly" on Haven's page. The courier is held at the depot's arm and the message line says what
+time, is towed in. Choose "Return to ship" on Haven's page. The courier is held at the depot's arm and the message line says what
 may be done: B goes aboard into the berth (Escape, or a click on the hatch, comes back), and U lets the courier go. The
 port pushes it straight back; tap throttle up (`=`) once and watch the readout: distance, angle and closing speed, with
 a lamp each for position, angle and speed. With all three lit for a moment the arm takes hold.

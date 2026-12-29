@@ -200,8 +200,11 @@ core::result<texture_list> read_textures_json(std::string_view text, const std::
 core::result<void> read_part_look(const json& look, const std::string& part,
                                   const std::string& file, const std::string& of,
                                   part_look& out) {
-    if (!look.is_object() || (!look.contains("shine") && !look.contains("texture")))
-        return bad(file, of + "A part is given an object with 'shine', 'texture' or both, " +
+    if (!look.is_object() ||
+        (!look.contains("shine") && !look.contains("texture") && !look.contains("glass")))
+        return bad(file, of +
+                             "A part is given an object with 'shine', 'texture' or both, or with "
+                             "'glass', " +
                              part_form + ".");
     texture_look worn;
     for (const auto& [key, value] : look.items()) {
@@ -216,13 +219,30 @@ core::result<void> read_part_look(const json& look, const std::string& part,
             out.shine = value.get<int>();
             continue;
         }
+        if (key == "glass") {
+            if (part == all_parts)
+                return bad(file, of + "'all' stands for every part and may give a texture alone. "
+                                      "Give 'glass' to each part that is to be glass.");
+            if (!value.is_number_unsigned() || value.get<unsigned long long>() < 1 ||
+                value.get<unsigned long long>() > most_glass)
+                return bad(file, of + "'glass': The value " + value.dump() +
+                                     " is not accepted. Give how much of what is behind the glass "
+                                     "its colour covers, a whole number from 1 (all but clear) "
+                                     "to 90 in per cent, for example 7.");
+            if (look.contains("texture") && !look["texture"].is_null())
+                return bad(file, of + "'glass': A part of glass is see-through and wears no "
+                                      "texture. Leave 'texture' out, or leave 'glass' out.");
+            out.glass = value.get<int>();
+            continue;
+        }
         const auto read = read_lay(key, value, file, of, worn);
         if (!read)
             return std::unexpected(read.error());
         if (!*read)
-            return bad(file, of + "The key '" + key +
-                                 "' is not known here. A part may give 'shine', 'texture', and "
-                                 "with a texture 'size', 'strength', 'turn', 'shift' and 'lay'.");
+            return bad(file,
+                       of + "The key '" + key +
+                           "' is not known here. A part may give 'shine', 'glass', 'texture', and "
+                           "with a texture 'size', 'strength', 'turn', 'shift' and 'lay'.");
         if (worn.texture.empty() && key != "texture" &&
             (!look.contains("texture") || look["texture"].is_null()))
             return bad(file, of + "'" + key + "' says how a texture is laid, and the part has "

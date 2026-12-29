@@ -644,11 +644,10 @@ TEST(long_ebb, the_display_settings_have_the_two_cinematic_lines_now_that_the_ga
     // The Display page as it was (the size, the card, the screen, the detail, the blows, the label
     // and the field of view), after them the three lines of a game that has cinematic views, the
     // line of a game that has rooms and that of one with a star map in three dimensions.
-    EXPECT_EQ(words,
-              (std::vector<std::string>{"Window size", "Graphics", "Full screen", "Detail",
-                                        "Hit effects", "View label", "Field of view",
-                                        "Cinematic views", "Automatic shots", "Free camera",
-                                        "Talks as menus", "Star map turns by itself"}));
+    EXPECT_EQ(words, (std::vector<std::string>{"Window size", "Graphics", "Full screen", "Detail",
+                                               "Hit effects", "View label", "Field of view",
+                                               "Cinematic views", "Automatic shots", "Free camera",
+                                               "Talks as menus", "Star map turns by itself"}));
 }
 
 TEST(long_ebb, the_display_settings_offer_a_field_of_view_from_sixty_to_one_hundred_and_twenty) {

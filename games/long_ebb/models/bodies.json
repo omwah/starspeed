@@ -23,9 +23,9 @@
   {"name": "shepherd_sun", "file": "shepherd_sun.glb", "scale": 100.0, "radius": 100, "closed": true, "ball": "shepherd_sun_ball.png"},
   {"name": "lowwater_sun", "file": "lowwater_sun.glb", "scale": 100.0, "radius": 100, "closed": true, "ball": "lowwater_sun_ball.png"},
   {"name": "harbour_world", "file": "harbour_world.glb", "scale": 100.0, "radius": 100, "ball": "harbour_world_ball.png"},
-  {"name": "lectern_station", "file": "lectern_station.glb", "scale": 100.0, "radius": 100, "levels": [{"file": "lectern_station_far.glb", "under": 40}]},
-  {"name": "anvil_station", "file": "anvil_station.glb", "scale": 100.0, "radius": 100, "levels": [{"file": "anvil_station_far.glb", "under": 40}]},
-  {"name": "shepherd_station", "file": "shepherd_station.glb", "scale": 100.0, "radius": 100}
+  {"name": "lectern_station", "file": "lectern_station.glb", "scale": 100.0, "radius": 100, "decal_gap": 0.004, "smooth": true, "levels": [{"file": "lectern_station_mid.glb", "under": 600}, {"file": "lectern_station_far.glb", "under": 180}, {"file": "lectern_station_tiny.glb", "under": 90}]},
+  {"name": "anvil_station", "file": "anvil_station.glb", "scale": 100.0, "radius": 100, "decal_gap": 0.004, "levels": [{"file": "anvil_station_mid.glb", "under": 200}, {"file": "anvil_station_far.glb", "under": 60}]},
+  {"name": "shepherd_station", "file": "shepherd_station.glb", "scale": 100.0, "radius": 100, "levels": [{"file": "shepherd_station_mid.glb", "under": 600}, {"file": "shepherd_station_far.glb", "under": 180}, {"file": "shepherd_station_tiny.glb", "under": 90}]}
  ],
  "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}
 }

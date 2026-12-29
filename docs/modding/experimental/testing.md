@@ -245,8 +245,8 @@ for each screen it can be asked for without a player:
 - `system_view`, for each system of the cluster;
 - `trade`, for each species that has a row of prices;
 - `talk`, for each species that has a conversation in the cluster;
-- `cockpit` (the empty cockpit, in the cluster's first system's open space), `flat_flight` (what the system page's `Fly`
-  line opens: the cockpit at the first system in a pack's game, the stand-in flight page in the original games) and
+- `cockpit` (the empty cockpit, in the cluster's first system's open space), `flat_flight` (what the system page's `fly`
+  line, `Return to ship` on the default page, opens: the cockpit at the first system in a pack's game, the stand-in flight page in the original games) and
   `engine_room`, each if the game has its subsystem (`fights` for the first two, `ship` for the third);
 - `ending`, if the game has the `ending` subsystem;
 - each [3D scene](scenes-3d.md#checking-scenes) a script registers, played to its end with no player, every branch
@@ -265,7 +265,7 @@ It prints a line for each, then a count:
 
 Each screen the walk makes is also drawn, alone, a few ticks in, and **a picture that is all one colour is `not made`**
 (`walk: system_view (Lantern): not made: the picture is a single colour over its whole 960 by 540 (palette entry 5):
-the screen draws nothing`): a screen that draws nothing a player can read is not a screen that works. `flat_flight` is `left out` when the game's system page has no `Fly` line
+the screen draws nothing`): a screen that draws nothing a player can read is not a screen that works. `flat_flight` is `left out` when the game's system page has no such line
 (the game has no `fights`, no ship's models, or its layout leaves `fly` out of `menu_without`).
 
 A screen can be `made`; `not made` with the reason, where the game can name one (the ending always can); `withheld

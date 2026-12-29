@@ -88,6 +88,7 @@ target_sources(starspeed_core_tests PRIVATE unit/display_clock_test.cpp) # the m
 target_sources(starspeed_wide_tests PRIVATE unit/between_ticks_test.cpp) # what a picture between the ticks keeps: the parts of a unit of a wide fight's places, a mesh placed by them, the dust seen from the eye as drawn; nothing changed at a tick
 target_sources(starspeed_wide_tests PRIVATE unit/render_clock_test.cpp) # the steady clock the views from outside the ship are drawn by: an even speed at any display rate and order of frames, never back, never past the newest frame, after a pause and a stall
 target_sources(starspeed_wide_tests PRIVATE unit/view_banner_test.cpp) # the name banner flashed when a view comes up: its time, its corner, its shadow and outline, its fade
+target_sources(starspeed_unit_tests PRIVATE unit/page_draw_test.cpp) # what those pages are drawn with, and the pictures built into the program
 target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for
 target_sources(starspeed_wide_tests PRIVATE unit/talk_boxes_test.cpp) # the talk page's boxes on their own, and the boxes of a pack's 3D scenes (layouts/boxes.json)
 target_sources(starspeed_core_tests PRIVATE unit/pack_quickstart_test.cpp) # the pack quickstart page: its size, links, paths and key codes
@@ -110,6 +111,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites 
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
+target_sources(starspeed_wide_tests PRIVATE unit/glass_test.cpp) # see-through glass: the looks, the panes, their drawing by the processor
 target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
 target_sources(starspeed_unit_tests PRIVATE unit/room_full_colour_test.cpp) # rooms over a backdrop in full colour: its pixels unchanged, what is drawn over it, a game of 256 colours
 target_sources(starspeed_unit_tests PRIVATE unit/new_game_test.cpp) # where a new game starts (rules/new_game.json): the file, each kind of place, the room with nothing under it, a save in it

@@ -30,7 +30,8 @@ using namespace starspeed;
 using namespace long_ebb_tests;
 using wide_world = games::combat::wide::wide_world;
 
-/// The frames of a second in a fight.
+/// The frames of a second the bounds below were written by. The fight runs at 15, so their times
+/// are in truth seven sixths as long and their rates six sevenths as fast.
 constexpr double frames_a_second = 17.5;
 
 /// A kind of ship, and where the fights have it: the fleet it comes in and the size of its bounding

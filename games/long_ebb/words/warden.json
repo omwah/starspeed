@@ -4,7 +4,7 @@
   "face": 3,
   "labels": [
     "What do we need?",
-    "What can I pay with?",
+    "How can I convince them to help?",
     "How long?",
     "Fuel",
     "Cast off.",
@@ -22,8 +22,6 @@
       "name": "brief",
       "prose": [
         "Good morning, {pilot}.",
-        "Standard protocol is a briefing before",
-        "you begin.",
         "You made it up from the airlock.",
         "The Patient Hand cannot move, and the Ebb is",
         "forty days out. When that dust comes in,",
@@ -36,26 +34,21 @@
     {
       "name": "needs",
       "prose": [
-        "Three things, each from one people only. A",
-        "tide chart from the Vellid at Lectern, to",
+        "Three things, each from one people only.",
+        "A tide chart from the Vellid at Lectern, to",
         "find the way out. A keel weld from the Orrow",
         "at Anvil, to hold her spine. A wake line from",
         "the Sesh at Shepherd, to pull her clear.",
-        "They lend. They do not give. Bring all three",
-        "home to me."
+        "Bring home all three."
       ],
       "right": ["Go on"]
     },
     {
       "name": "pay",
       "prose": [
-        "There is no money between peoples. A coin is",
-        "only as good as whoever stands behind it, and",
-        "nobody stands behind one across the whole",
-        "Shoal. We hardly deal with each other. So it",
-        "is goods for goods: the Marrow's parts, and",
-        "the last of our garden seed. Coils, lenses,",
-        "screens, a case of seed. Spend it carefully."
+        "We barter: coils, lenses and screens from",
+        "the Marrow, and the last of our garden seed.",
+        "Spend it carefully."
       ],
       "right": ["Go on"]
     },
@@ -113,8 +106,8 @@
     {
       "name": "pay_room",
       "prose": [
-        "Go and look over your engine room before you",
-        "fly. Key Tab."
+        "Look over your engine room before you fly.",
+        "Press Tab in the cockpit."
       ],
       "right": ["Go on"]
     },
@@ -136,30 +129,27 @@
     {
       "name": "hail_first",
       "prose": [
-        "Marrow. One of the three is in your hold.",
-        "I had not dared to count on it. Two remain,",
-        "and the days are fewer than they were."
+        "That is one of the three, {pilot}.",
+        "One more than I had let myself expect.",
+        "Two to go."
       ],
       "right": ["Go on"]
     },
     {
       "name": "hail_second",
       "prose": [
-        "Marrow. Two of the three are home. I have",
-        "kept this ark a long time, and I have not",
-        "hoped like this. One remains. Bring it to",
-        "me, {pilot}."
+        "Two of the three. I have kept this ark a",
+        "long time, and now I begin to hope.",
+        "Bring me the last, {pilot}."
       ],
       "right": ["Go on"]
     },
     {
       "name": "hail_aboard",
       "prose": [
-        "Marrow. All three are in your hold. You did",
-        "what I asked, and I am glad of it. Say the",
-        "word down the line, or come aboard and say",
-        "it to my face. It should be said on the",
-        "bridge."
+        "All three. Well flown, {pilot}.",
+        "Say cast off and we go. Or come up to the",
+        "bridge and say it to my face."
       ],
       "right": ["Leave"]
     },

@@ -9,8 +9,9 @@ A game that gives no `layouts/trade.json` is not left without a trading page: it
 laid out for the frame the game runs at ([the pages a pack gets by default](packs.md#the-pages-a-pack-gets-by-default)).
 This file is for a page a pack lays out itself, which has the two pages of the original games' (the parts and the tank's
 contents, then the goods, reached with the button to the other table) unless it says `"one_page": true` ([one
-page](#one-page-for-every-family), below). The default page has one page, with each list holding the items of every
-family under a heading, and so has a page laid out with that key. The default page's own pack-level setting is the one file
+page](#one-page-for-every-family), below). The default page has one page, with the items of every family under a
+heading each, and so has a page laid out with that key. Its words are the `trade_page` group of `content/screen_words.json`
+([schema](../schemas/screen_words.schema.json)). The default page's own pack-level setting is the one file
 `layouts/trade_buttons.json` ([extra buttons](#extra-buttons-a-page-or-an-action-for-the-pack)).
 
 The page is laid out in a space of its own (`"space": [across, down]`, from 16 to 4096 each, `"shape": "tall"` or
@@ -285,7 +286,7 @@ The rows are judged over the whole table after every change of it:
 
 A page of one page greys a picture with the `ramp` of `unwanted` where it has one, and otherwise with the nearest
 colours of the page's palette at half the lightness. The message is said where the page says its other refusals: in
-the caption below the table, or in the default page's message line. A pack needs `format = 7` to use the file
+the caption below the table, or in the default page's line over its buttons, where a refused item says it as soon as it is chosen. A pack needs `format = 7` to use the file
 ([pack formats](packs.md#which-starspeed-a-pack-needs)).
 
 A mod may decide more, such as what one species alone refuses, with the Lua rule

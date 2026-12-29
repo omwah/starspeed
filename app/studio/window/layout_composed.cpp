@@ -202,7 +202,8 @@ void layout_view::composed() {
                                ball.x + ball_radius(), ball.y + ball_radius());
         const ImRect inside(left_top.x + px(4), left_top.y + px(4), right_low.x - px(4),
                             right_low.y - px(4));
-        // (No name lies over a ship or a small sun; a world that fills the picture may be under one.)
+        // (No name lies over a ship or a small sun; a world that fills the picture may be under
+        // one.)
         const auto hold = [&](const vec3& place, double radius) {
             const auto seen = layout::see(s, place, radius);
             const float r = std::max(static_cast<float>(seen.radius) * by, px(6));

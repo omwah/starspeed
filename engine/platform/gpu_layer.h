@@ -31,10 +31,13 @@ static_assert(sizeof(glow_ring) == 56);
 std::vector<glow_ring> rings_of(const render::mesh_layer& layer);
 /// The layer's particles, in the passes' order.
 std::vector<render::gpu_particle> particles_of(const render::mesh_layer& layer);
+/// Its panes of glass, in the passes' order.
+std::vector<render::gpu_pane> panes_of(const render::mesh_layer& layer);
 /// What the buffer `gpu_layer_drawer::instances` is to hold for a layer: its glows' discs, then its
-/// particles.
+/// particles, then its panes.
 std::vector<std::byte> instances_of(std::span<const glow_ring> rings,
-                                    std::span<const render::gpu_particle> particles);
+                                    std::span<const render::gpu_particle> particles,
+                                    std::span<const render::gpu_pane> panes);
 
 class gpu_layer_drawer {
 public:
@@ -51,7 +54,7 @@ public:
     /// device that can add them up (blend on a target of half floats).
     bool draws(const render::mesh_layer& layer) const;
 
-    /// The buffer the layer's glows and particles are read from, which the caller fills with
+    /// The buffer the layer's glows, particles and panes are read from, which the caller fills with
     /// `instances_of` the layer before `record`; made to hold at least `bytes`.
     core::result<void> size_instances(std::uint32_t bytes);
     SDL_GPUBuffer* instances() const { return instances_; }
@@ -67,10 +70,10 @@ public:
     /// Records `layer`, the one `ready` was last called for, drawn on `texture()`: each pass's
     /// draws with a depth of the pass's own, then its glows. Of a layer of several samples, that
     /// for each of them, each then added to the sums of them, and the mean of the sums at the end.
-    /// Particles are drawn on a picture of their own, `particles()`, against the depths of their
-    /// pass: for compose.frag to lay over the layer, or, where `ready` was told so, laid over it
-    /// here last of all. A device that cannot draw them has them left out. It makes nothing on the
-    /// device (see `ready`).
+    /// Panes and particles are drawn on a picture of their own, `particles()`, against the depths
+    /// of their pass: for compose.frag to lay over the layer, or, where `ready` was told so, laid
+    /// over it here last of all. A device that cannot draw them has them left out. It makes nothing
+    /// on the device (see `ready`).
     core::result<void> record(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer);
 
     /// What the last layer recorded is on (at least 1 x 1): R8G8B8A8_UNORM, of the layer's size; of
@@ -79,8 +82,9 @@ public:
     /// Whether the alpha of `texture()` is the share of the pixel that is covered (a mean);
     /// otherwise a pixel with any alpha is wholly drawn.
     bool shares() const { return averaged_; }
-    /// The last layer's particles, their colour times their coverage, still to be laid over it: of
-    /// use inside `particles_box()` alone (0 wide: there are none, and this is any texture).
+    /// The last layer's panes and particles, their colour times their coverage, still to be laid
+    /// over it: of use inside `particles_box()` alone (0 wide: there are none, and this is any
+    /// texture).
     SDL_GPUTexture* particles() const { return particles_ ? particles_ : layer_; }
     const render::rect& particles_box() const { return box_; }
     /// What the particles were laid on before that was copied over the layer, right inside
@@ -97,10 +101,16 @@ private:
     void release_particles();
     /// Lays the last layer's particles over it, inside their box.
     core::result<void> lay_particles(SDL_GPUCommandBuffer* cmd);
-    /// Records the `count` particles that begin `at` bytes into the instances, drawn inside `cut`
-    /// against the depths the last pass left.
+    /// Some of the instances: `count` of them that begin `at` bytes into the buffer.
+    struct instance_run {
+        std::uint32_t at = 0, count = 0;
+    };
+    /// Has what panes are drawn with ready: false where the device cannot draw them.
+    bool ready_panes();
+    /// Records the panes and then the particles, drawn inside `cut` against the depths the last
+    /// pass left.
     core::result<void> record_particles(SDL_GPUCommandBuffer* cmd, const SDL_Rect& cut,
-                                        std::uint32_t at, std::uint32_t count);
+                                        const instance_run& panes, const instance_run& particles);
     /// Records the passes of sample `sample`, on a clear layer.
     core::result<void> record_sample(SDL_GPUCommandBuffer* cmd, const render::mesh_layer& layer,
                                      int sample);
@@ -122,6 +132,9 @@ private:
     SDL_GPUGraphicsPipeline* particle_ = nullptr;
     SDL_GPUGraphicsPipeline* lay_ = nullptr; ///< the particles laid over the layer
     bool no_particles_ = false;
+    /// The same for the panes of glass.
+    SDL_GPUGraphicsPipeline* pane_ = nullptr;
+    bool no_panes_ = false;
     SDL_GPUSampler* nearest_ = nullptr;
     SDL_GPUTexture* layer_ = nullptr;
     SDL_GPUTexture* depth_ = nullptr;
@@ -140,8 +153,8 @@ private:
     int particles_w_ = 0, particles_h_ = 0;
     bool lay_here_ = false;       ///< the layer's particles are to be laid over it here
     int without_ = 0;             ///< layers drawn since the last with particles
-    bool particles_clear_ = true; ///< no particle of this layer is recorded yet
-    render::rect box_{};          ///< round all the last layer's particles
+    bool particles_clear_ = true; ///< no pane or particle of this layer is recorded yet
+    render::rect box_{};          ///< round all the last layer's panes and particles
     SDL_GPUBuffer* instances_ = nullptr;
     std::uint32_t instances_size_ = 0;
 };

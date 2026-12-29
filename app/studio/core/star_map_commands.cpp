@@ -665,7 +665,8 @@ void add_star_map_commands(std::vector<command>& all) {
              {{"values", type::object, true,
                "the values to change: dots {shape, size, colours (sun or holder), picture, frame, "
                "frame_colour, depth}, lines {which (none, listed or near), colour, width, dashed}, "
-               "course {colour, width}, grid {show, shape (squares, disc or ring), level (lowest or "
+               "course {colour, width}, grid {show, shape (squares, disc or ring), level (lowest "
+               "or "
                "middle), colour, uprights}, dust {count, colour}, names {colour, chosen_colour}, "
                "turn {seconds, yaw, tilt, height_drawn, room {sides, above, below}}. null makes a "
                "value the usual one again"}}),

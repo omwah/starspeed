@@ -214,7 +214,7 @@ generator = "tools/pictures.py"
 command = "python3 tools/system_bodies.py . tools/build anvil && blender --background --factory-startup --python tools/rooms.py -- system_anvil tools/build && python3 tools/pictures.py tools/build . system_anvil"
 inputs = ["tools/rooms.py", "tools/systems.py", "tools/blend.py", "tools/quantise.py", "tools/palette.json", "tools/system_bodies.py", "tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py"]
 seed = 1310
-sha256 = "1545ad59f9b2b13a484dcd9878c09b376be26a9c666d79a103b0a518afbd6894"
+sha256 = "6d2ac7d0663198f68f557b6889aaa4e867ed61ab51af55ad2f3bfb49cfe78dbc"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1217,7 +1217,7 @@ path = "scenes/3d/first_sight.json"
 generator = "tools/scene_timelines.py"
 command = "python3 tools/scene_timelines.py"
 inputs = []
-sha256 = "9b6ad62f98bb40716922e311d7a4d9365c3b258de1cf4db05c13227f6bdd04f2"
+sha256 = "ddfc4cef9881d5b75705ec0f1e9d83ae48708f47cc7d55369ba1400e18e513ff"
 licence = "CC0-1.0"
 
 [[file]]

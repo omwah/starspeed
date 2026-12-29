@@ -33,13 +33,14 @@ std::string three(const json& value, int low, std::int16_t* out) {
     return {};
 }
 
-/// Reads one model's list of boxes at `place`.
+/// Reads one model's list of at most `most` boxes at `place`.
 core::result<std::vector<combat::hit_box>> read_boxes(const json& list, const std::string& where,
-                                                      const std::string& place) {
+                                                      const std::string& place, std::size_t most) {
     if (!list.is_array())
         return std::unexpected(bad(where, place + " must be a list of boxes"));
-    if (list.size() > hit_boxes_most_boxes)
-        return std::unexpected(bad(where, place + " has more than 64 boxes"));
+    if (list.size() > most)
+        return std::unexpected(
+            bad(where, place + " has more than " + std::to_string(most) + " boxes"));
     std::vector<combat::hit_box> out;
     for (std::size_t i = 0; i < list.size(); ++i) {
         const std::string here = place + " box " + std::to_string(i);
@@ -87,7 +88,8 @@ read_models(const json& models, const std::string& where, const std::string& pla
         return std::unexpected(bad(where, place + " has more than 128 models"));
     std::vector<std::vector<combat::hit_box>> out;
     for (std::size_t i = 0; i < models.size(); ++i) {
-        auto boxes = read_boxes(models[i], where, place + " model " + std::to_string(i));
+        auto boxes = read_boxes(models[i], where, place + " model " + std::to_string(i),
+                                hit_boxes_most_boxes);
         if (!boxes)
             return std::unexpected(boxes.error());
         out.push_back(std::move(*boxes));
@@ -97,9 +99,11 @@ read_models(const json& models, const std::string& where, const std::string& pla
 
 } // namespace
 
-core::result<std::vector<combat::hit_box>>
-read_hit_box_list(const nlohmann::json& list, const std::string& where, const std::string& place) {
-    return read_boxes(list, where, place);
+core::result<std::vector<combat::hit_box>> read_hit_box_list(const nlohmann::json& list,
+                                                             const std::string& where,
+                                                             const std::string& place,
+                                                             std::size_t most) {
+    return read_boxes(list, where, place, most);
 }
 
 core::result<combat::hit_boxes::lists> read_hit_boxes_json(std::string_view text,

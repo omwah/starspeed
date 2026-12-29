@@ -1092,8 +1092,19 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     play_sounds(ctx);
     if (d.leaving())
         return finish(ctx);
-    if (page)
+    if (page) {
+        // (A page that leaves the room in view draws it behind itself, without its words.)
+        page->opens_over({d.setup().space,
+                          [this](ui::screen_context& on) {
+                              picture_only_ = true;
+                              draw(on);
+                              picture_only_ = false;
+                          },
+                          [this](const ui::screen_context& on) -> const content::font& {
+                              return words_font(on);
+                          }});
         return ui::screen_action::push(std::move(page));
+    }
     return ui::screen_action::none();
 }
 

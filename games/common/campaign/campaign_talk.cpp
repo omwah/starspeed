@@ -1119,6 +1119,19 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     table->set_deal_rule(judge);
     if (const auto metrics = default_page_metrics()) {
         table->set_page_metrics(*metrics);
+        table->set_menu_scheme(menu_scheme());
+        table->set_words(content_->screens().trade_page);
+        // (Fuel is told where the game burns it, or these people sell it.)
+        const int tank = data().items ? data().items->tank_item() : trade::fuel_item;
+        table->set_tells_fuel(has_subsystem(subsystem_names::travel) ||
+                              (tank >= 0 && prices.sells[static_cast<std::size_t>(tank)] != 0));
+        table->set_item_pictures([this](const trade::item& one) {
+            return screens::find_named_picture(*content_, "goods", one.id);
+        });
+        std::vector<std::string> refusal_words;
+        for (const auto& row : content_->trading().refusals)
+            refusal_words.push_back(row.message);
+        table->set_refusal_words(refusal_words);
         table->set_refusals(refuses);
     }
     table->set_extra_buttons(content_->trading().default_extra_buttons, trade_button_ways(species));

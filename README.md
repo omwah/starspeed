@@ -150,6 +150,7 @@ viewer, Settings and Quit game.
 | `--antialias off\|4\|8` | the 3D scenes of a pack game drawn with their models' edges smoothed, by 4 or 8 samples a pixel, or not (`off`, the default); also `STARSPEED_ANTIALIAS`; overrides the settings; the flying views and the original games are never smoothed |
 | `--lights auto\|off\|medium\|high` | the lighting of a pack game that asks for it (`auto`, the default: `medium` with a graphics card, `off` without); overrides the settings |
 | `--surface-detail auto\|on\|off` | the patterns and markings on the models of a pack game that has them (`auto`, the default: `on` with a graphics card, `off` without; a picture made without a window has them unless told `off`); overrides the settings |
+| `--glass auto\|on\|off` | the see-through glass on the models of a pack game that has any (`auto`, the default: `on` with a graphics card, `off` without; a picture made without a window has it unless told `off`); overrides the settings |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -200,6 +201,8 @@ written by hand:
                            # --lights overrides it; only written when not "auto"
     surface_detail = "auto" # the patterns and markings on a pack game's models: "auto", "on" or "off";
                            # --surface-detail overrides it; only written when not "auto"
+    glass = "auto"         # the see-through glass on a pack game's models: "auto", "on" or "off"; --glass
+                           # overrides it; only written when not "auto"
     antialias = 0          # the 3D scenes of a pack game with their models' edges smoothed: 0 (off), 4 or 8
                            # samples a pixel; --antialias and STARSPEED_ANTIALIAS override it; only written
                            # when not 0 (Settings, Display, Scene anti-aliasing: in a window, of a game that
@@ -356,6 +359,8 @@ they are skipped without it.
 
 ## Licence
 
+[docs/credits.md](docs/credits.md) names the outside art, sound, fonts and code used, and who made each.
+
 The source of starspeed is under the MIT licence (see [LICENSE](LICENSE)). The OPL2 emulation in
 `third_party/ymfm` is ymfm by Aaron Giles, under the BSD 3-Clause licence (see `third_party/ymfm/LICENSE`).
 Lua, in `third_party/lua`, is by Lua.org, PUC-Rio, under the MIT licence (see `third_party/lua/LICENSE`). The
@@ -365,6 +370,7 @@ ImGui, in `third_party/imgui`, which the window of starspeed-studio is made with
 licence (see `third_party/imgui/LICENSE.txt`). The
 window's fonts, in `app/studio/fonts`, are Noto Sans, under the SIL Open Font License 1.1, and DejaVu Sans Mono,
 under the Bitstream Vera licence with DejaVu's changes in the public domain (the licence files are beside them). The
+pictures of the pages a pack gets by default, in `games/common/art`, are under CC0 (see `games/common/art/LICENSE`). The
 libraries the build finds or downloads (EnTT, toml++, nlohmann/json, GoogleTest, SDL3) have their own licences.
 libmt32emu, when the build has it, is under the GNU Lesser General Public License 2.1 or later and is linked as a
 shared library; a copy of the program passed on with it must come with that licence and say where its source is.

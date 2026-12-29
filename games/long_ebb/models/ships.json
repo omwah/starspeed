@@ -165,11 +165,21 @@
    "name": "lectern_station",
    "file": "lectern_station.glb",
    "scale": 1000.0,
-   "radius": 985,
+   "radius": 995,
+   "decal_gap": 0.004,
+   "smooth": true,
    "levels": [
     {
+     "file": "lectern_station_mid.glb",
+     "under": 600
+    },
+    {
      "file": "lectern_station_far.glb",
-     "under": 40
+     "under": 180
+    },
+    {
+     "file": "lectern_station_tiny.glb",
+     "under": 90
     }
    ]
   },
@@ -177,11 +187,16 @@
    "name": "anvil_station",
    "file": "anvil_station.glb",
    "scale": 1000.0,
-   "radius": 979,
+   "radius": 971,
+   "decal_gap": 0.004,
    "levels": [
     {
+     "file": "anvil_station_mid.glb",
+     "under": 200
+    },
+    {
      "file": "anvil_station_far.glb",
-     "under": 40
+     "under": 60
     }
    ]
   },
@@ -189,7 +204,21 @@
    "name": "shepherd_station",
    "file": "shepherd_station.glb",
    "scale": 1000.0,
-   "radius": 962
+   "radius": 971,
+   "levels": [
+    {
+     "file": "shepherd_station_mid.glb",
+     "under": 600
+    },
+    {
+     "file": "shepherd_station_far.glb",
+     "under": 180
+    },
+    {
+     "file": "shepherd_station_tiny.glb",
+     "under": 90
+    }
+   ]
   },
   {
    "name": "ark_unfurled",

@@ -45,17 +45,12 @@ struct default_metrics {
 default_metrics default_metrics_for(const default_page_frame& frame, const content::font& body);
 
 /// The words under a page that say its keys.
-inline constexpr const char* system_hint = "UP DOWN MOVE   RETURN CHOOSE   ESC BACK";
 inline constexpr const char* chart_hint = "UP DOWN CHOOSE   RETURN TRAVEL   ESC BACK";
-inline constexpr const char* trade_hint = "ARROWS MOVE   RETURN CHOOSE   ESC BACK";
 
-/// The system page's layout in `m`: the name above, the system's facts in a frame, the menu in a
-/// frame under them, room for the six lines the page can have, and a line of keys. With `picture`
-/// the facts take the left of their row and the system's picture, scaled to its area and framed,
-/// the right (in a narrow space it is left out). `descriptions` says whether the game describes
-/// its systems. With `fuel` the facts have a line more, for the fuel aboard.
-system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions,
-                                              bool picture = false, bool fuel = false);
+/// What the default system page (`system_screen::set_default_page`) keeps of a layout's record: its
+/// space, and that the menu leaves out what cannot apply. Its places are made from the words it has
+/// to show (default_system_page.cpp).
+system_view_layout default_system_view_layout(const default_metrics& m);
 
 /// The star chart as a list in `m`: a heading, the systems one to a line (the list scrolls where
 /// they are more than the page holds), and a line of keys. The chart is moved with the menu's keys.
@@ -92,37 +87,6 @@ struct default_talk_page {
 };
 default_talk_page default_talk_page_for(const default_metrics& m, const render::renderer& r,
                                         const content::font& font, const ui::answer_list& list);
-
-/// Where the default trade page puts its parts. In a wide space: the title in a bar, the two
-/// lists with a panel for the table between them, a rule, the buttons, the message in a bar, and
-/// the keys. In a narrow one: the title, the two lists, five lines of the table, the buttons.
-struct default_trade_geometry {
-    bool wide = false;
-    int top = 0, hint_y = 0, info_y = 0;
-    int button_y = 0, button_h = 0, button_w = 0;
-    int frame_w = 0, frame_h = 0;
-    int rows = 1; ///< lines of a list the frame holds
-    int rule_y = 0;
-    render::rect title_bar{}, middle{}, message_bar{}; ///< (wide only)
-    int middle_w = 0;
-    /// The left edge of the frame of the left list (`right` false) or the right one.
-    int list_x(const default_metrics& m, bool right) const {
-        if (!right)
-            return m.margin;
-        return m.margin + frame_w + m.margin + (wide ? middle_w + m.margin : 0);
-    }
-    /// The highlight's rectangle of the list's line `k` from its top, in the list at `x`.
-    render::rect row_band(const default_metrics& m, int x, int k) const {
-        return {x + m.pad, top + m.pad + m.row - 1 + k * m.row, frame_w - 2 * m.pad, m.row};
-    }
-    /// The rectangle of button `b` (0 to 2).
-    render::rect button(const default_metrics& m, int b) const {
-        return {m.margin + b * (button_w + m.margin), button_y, button_w, button_h};
-    }
-};
-/// `buttons` is how many buttons the row under the lists holds: the deal, the clear and a pack's extra buttons; they are
-/// as wide as three would be, or narrower where there are more.
-default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons = 2);
 
 /// Draws a panel: `area` filled in the theme's panel colour and framed, in the frame colour or
 /// (`lit`) the highlight.

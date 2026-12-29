@@ -104,6 +104,8 @@ struct system_record {
     std::map<std::string, int, std::less<>> turned;
     /// Bodies that turn do not turn.
     bool frozen = false;
+    /// Its bodies have the lamps of their models, as in flight.
+    bool lamps = false;
     /// A body's place in place of the pack's, by its id (no file of a scene gives it: a tool
     /// sets it).
     supply::body_places moved;

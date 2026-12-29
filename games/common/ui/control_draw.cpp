@@ -199,9 +199,16 @@ void control_set::draw(render::renderer& r, const content::font& font,
         const auto part = [&](std::string_view name, control_state s) {
             return skin.look(name, variant, s);
         };
+        const auto painted = [&](const state_look& look) {
+            if (n.options.paint)
+                n.options.paint({r, font, a, look.text.value_or(15), c.id == focus_, c.enabled});
+            return static_cast<bool>(n.options.paint);
+        };
         switch (n.kind) {
         case control_kind::words: {
             const auto look = part("words", state);
+            if (painted(look))
+                break;
             int y = a.y;
             for (const auto& line : wrap_text(r, font, n.name, a.w)) {
                 put(r, font, a.x, y, line, look);
@@ -239,6 +246,8 @@ void control_set::draw(render::renderer& r, const content::font& font,
             if (const int bar = part("line_chosen", control_state::normal).mark.value_or(-1);
                 chosen && bar >= 0)
                 r.fill_rect({}, pen_of(bar), {a.x, a.y + 2, 2, a.h - 4});
+            if (painted(look))
+                break;
             for (std::size_t i = 0; i < n.parts.size() && i < n.shares.size(); ++i) {
                 const auto cell = line_cell(n, i, a, pad, skin.gutter);
                 put(r, font, cell.x, ty, cut_to(r, font, n.parts[i], cell.room), look);
@@ -248,6 +257,8 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::button: {
             const auto look = part("button", state);
             draw_box(r, look, a);
+            if (painted(look))
+                break;
             const auto words = cut_to(r, font, n.name, a.w - 4 * pad);
             put(r, font, a.x + (a.w - r.text_width(font, words)) / 2, ty, words, look);
             break;

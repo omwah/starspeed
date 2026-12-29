@@ -773,7 +773,7 @@ TEST(long_ebb_cinematic,
 
 namespace {
 
-/// The body of scenery of a fight with that radius (the forge's 47,000, the ark's 17,000), or -1.
+/// The body of scenery of a fight with that radius (the forge's 59,000, the ark's 17,000), or -1.
 int scenery_of(wide::wide_world& world, int radius) {
     for (int i = 0; i < world.count; ++i)
         if (world.bodies[static_cast<std::size_t>(i)].category == 8 &&
@@ -875,7 +875,7 @@ hull_run fly_at_a_hull(quiet_fight& game, int large, int flown, const std::strin
     const auto layout = the_layout();
     auto& world = game.world();
     auto& screen = game.screen();
-    const auto big = world.bodies[static_cast<std::size_t>(large)];
+    const auto& big = world.bodies[static_cast<std::size_t>(large)]; // (it may turn)
     const auto* hull = world.scenery_hull(large);
     EXPECT_NE(hull, nullptr);
     if (!hull)
@@ -968,15 +968,15 @@ double kept_from(const screens::cinematic_view& view) {
 /// hornet, each in each of their views from outside: the camera is never in a hull, the body
 /// flown is within the field of view in every picture and nothing of the large body's hull is on
 /// the line between them (but for at most the ticks given where a view that turns about the body,
-/// skimming the forge's shaft, passes behind a thin part of it: 5 for the hornet's side view and
+/// skimming the forge's flat bottom, passes behind a part of it: 5 for the hornet's side view and
 /// 25 for the tug's stern, a view's place only just inside a part on its far side being kept just
 /// out of that side), the camera is never further from it than the view keeps it (and a
 /// twentieth for the chase's follow), and it moves in a tick by no more than the body flown and 48
-/// units for the tug (the most is 44, the stern's view turning under the shaft; the bow's camera,
+/// units for the tug (the stern's view turning under the forge moves most; the bow's camera,
 /// ahead of a tug that flies into the hull, is taken aside a little at each tick as the tug comes
-/// up to it) and 200 for the hornet (the most is 195, its side view turning about it under the
-/// shaft, whose place comes out from behind a thin part of the forge: the camera is kept out of
-/// hulls, not from behind them, and it is a cut).
+/// up to it) and 200 for the hornet (its side view turning about it under the forge moves most:
+/// where its place comes out from behind a part of the hull it is a cut, for the camera is kept
+/// out of hulls, not from behind them).
 void flights_keep_the_camera(const char* system, int radius,
                              const std::vector<hull_flight>& flights, bool hornet) {
     const auto layout = the_layout();
@@ -995,7 +995,7 @@ void flights_keep_the_camera(const char* system, int radius,
             EXPECT_GT(r.flew, hornet ? 1000.0 : 150.0) << where << ": it flew";
             EXPECT_EQ(r.in_hull, 0) << where;
             EXPECT_EQ(r.unseen, 0) << where;
-            // (The views that turn about the body, skimming the shaft, pass behind thin parts of
+            // (The views that turn about the body, skimming the bottom, pass behind parts of
             // it for at most these ticks.)
             const bool skims = f.gap < 0;
             const int behind_parts = skims && id == "craft_side" ? 5
@@ -1012,23 +1012,24 @@ void flights_keep_the_camera(const char* system, int radius,
 
 TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_hornet_at_the_forge) {
     SKIP_WITHOUT_LARGE_FILES();
-    // (The forge's axes: x right, y along the spine, z up; it is 50,701 x 90,240 x 53,115 units.
+    // (The forge's axes: x right, y along the spine, z up; it is 20,804 x 112,690 x 23,418 units.
     // Before the camera knew the station's own boxes, it kept out of a cube of its radius, 94,000
     // units on a side, and stood 17,000 to 80,000 units from the craft by its side.)
-    flights_keep_the_camera("Anvil", 47000,
+    flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 3000},
-                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 3000},
-                             {"under the shaft", {0, 5000, -11800}, {0, 25000, -11800}, -1}},
+                             {"over the works", {0, 0, 40000}, {0, 0, 0}, 3000},
+                             {"to the dock", {15000, -15074, -4391}, {6433, -15074, -4391}, 3000},
+                             {"under the bottom", {0, 5000, -7440}, {0, 25000, -7440}, -1}},
                             true);
 }
 
 TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_forge) {
     SKIP_WITHOUT_LARGE_FILES();
-    flights_keep_the_camera("Anvil", 47000,
+    flights_keep_the_camera("Anvil", 59000,
                             {{"from the right", {40000, 0, 0}, {0, 0, 0}, 900},
                              {"from the bow", {0, 60000, 0}, {0, 0, 0}, 900},
-                             {"to the dock", {17110, 32904, -6000}, {17110, 32904, -28}, 900},
-                             {"under the shaft", {0, 5000, -12330}, {0, 25000, -12330}, -1}},
+                             {"to the dock", {15000, -15074, -4391}, {6433, -15074, -4391}, 900},
+                             {"under the bottom", {0, 5000, -7640}, {0, 25000, -7640}, -1}},
                             false);
 }
 
@@ -1039,4 +1040,110 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_the_ark) {
                              {"from above", {0, 0, 20000}, {0, 0, 0}, 900},
                              {"from the bow", {0, 30000, 0}, {0, 0, 0}, 900}},
                             false);
+}
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_lecterns_rings) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The station's axes: x right, y ahead, z up out of the rings' plane; the gap between the
+    // outer ring and the middle one is 3,600 units wide and its middle 27,100 from the middle.)
+    flights_keep_the_camera(
+        "Lectern", 36000,
+        {{"into a dock and at its back wall", {60000, -330, -700}, {0, -330, -700}, 900},
+         {"at the outer ring", {-60000, 7000, 0}, {0, 0, 0}, 900},
+         {"at the dome", {0, 0, 40000}, {0, 0, 0}, 900},
+         {"down through a gap", {27100, 0, 700}, {27100, 0, -9000}, 900},
+         {"up through a gap", {0, 27100, -700}, {0, 27100, 9000}, 900},
+         {"to the dock", {45000, -330, -1303}, {33185, -330, -1303}, 900}},
+        false);
+}
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_shepherds_domes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The station's axes: z up its stalk, twelve domes about it, the dock in its foot.)
+    flights_keep_the_camera("Shepherd", 30000,
+                            {{"from the right", {60000, 0, 0}, {0, 0, 0}, 900},
+                             {"from the left", {-60000, 0, 0}, {0, 0, 0}, 900},
+                             {"from ahead", {0, 60000, 0}, {0, 0, 0}, 900},
+                             {"at the head", {0, 0, 60000}, {0, 0, 0}, 900},
+                             {"to the dock", {-8, 27, -45000}, {-8, 27, -26022}, 900}},
+                            false);
+}
+
+namespace {
+
+/// The tug put still on its way into the dock of `system` (a body of scenery of `radius`), `outs`
+/// units along `way` (the body's axes) from the mark and lying as the dock asks, the dock's view
+/// shown: at each the camera is in no hull, the tug is in the picture, and no part of the station
+/// is between the two.
+void the_dock_view_sees_the_tug(const char* system, const char* place, int radius,
+                                const std::array<std::int64_t, 3>& way,
+                                const std::vector<std::int64_t>& outs) {
+    SCOPED_TRACE(system);
+    const auto layout = the_layout();
+    quiet_fight game("starspeed_long_ebb_cinematic_dock_view", system);
+    ASSERT_TRUE(game.begin());
+    auto& world = game.world();
+    const int large = scenery_of(world, radius);
+    ASSERT_GE(large, 0);
+    const auto& station = world.bodies[static_cast<std::size_t>(large)]; // (Shepherd's turns)
+    const auto* const hull = world.scenery_hull(large);
+    ASSERT_NE(hull, nullptr);
+    const auto dock = json_of("content/cockpit.json")
+                          .at("scenery")
+                          .at("second")
+                          .at("places")
+                          .at(place)
+                          .at("dock");
+    const auto mark = dock.at("at").get<std::array<std::int64_t, 3>>();
+    const auto turn = dock.at("turn").get<std::array<int, 3>>();
+    const auto angle = [&](std::size_t k) {
+        return static_cast<wide::angle>(static_cast<std::uint16_t>(turn[k])) << 16;
+    };
+    const int index = index_of(layout, "dock");
+    const double half =
+        std::tan(layout.views[static_cast<std::size_t>(index)].fov * 3.14159265358979 / 360.0);
+    for (const std::int64_t out : outs) {
+        SCOPED_TRACE(out);
+        auto& tug = world.bodies[0];
+        tug.at = tug.previous = beside(
+            station, {mark[0] + way[0] * out, mark[1] + way[1] * out, mark[2] + way[2] * out});
+        tug.set_facing(
+            wide::multiply(station.facing, wide::from_angles(angle(0), angle(1), angle(2))));
+        tug.drift = {}, tug.spin = {}, tug.speed = 0;
+        ASSERT_TRUE(game.screen().show_cinematic(index));
+        for (int step = 0; step < 6; ++step) {
+            ASSERT_TRUE(game.hold(step < 3 ? 10 : 100));
+            const auto eye = game.screen().cinematic_eye();
+            const auto at = game.screen().drawn_at(0);
+            ASSERT_TRUE(eye && at);
+            EXPECT_TRUE(outside_the_hull(world, 0, *eye)) << step;
+            EXPECT_TRUE(outside_the_hull(world, large, *eye)) << step;
+            EXPECT_FALSE(line_through_boxes(*hull, station.at, station.facing, eye->at, *at))
+                << step << ": a part of the station is between the camera and the tug";
+            const auto rel =
+                wide::unrotate(eye->facing, wide::vec64{std::int64_t{at->x} - eye->at.x,
+                                                        std::int64_t{at->y} - eye->at.y,
+                                                        std::int64_t{at->z} - eye->at.z});
+            EXPECT_TRUE(rel.y > 0 && std::abs(double(rel.x)) < half * double(rel.y) &&
+                        std::abs(double(rel.z)) < half * 9 / 16 * double(rel.y))
+                << step << ": the tug is in the picture";
+        }
+        if (out == 0) {
+            const auto picture = game.walk->picture();
+            shoot(picture, std::string("dock_at_") + place + ".png");
+            EXPECT_GT(lit_in_the_middle(picture), 60000);
+        }
+    }
+}
+
+} // namespace
+
+TEST(long_ebb_cinematic, the_dock_view_sees_the_tug_at_every_dock_and_on_its_way_in) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (At the ark and in the side bays the tug goes in sideways, at Shepherd's foot nose up.)
+    const std::vector<std::int64_t> outs{5000, 3000, 2000, 1200, 600, 250, 0};
+    the_dock_view_sees_the_tug("Harbour", "harbour", 17000, {1, 0, 0}, {600, 250, 0});
+    the_dock_view_sees_the_tug("Lectern", "lectern", 36000, {1, 0, 0}, outs);
+    the_dock_view_sees_the_tug("Anvil", "anvil", 59000, {1, 0, 0}, outs);
+    the_dock_view_sees_the_tug("Shepherd", "shepherd", 30000, {0, 0, -1}, outs);
 }

@@ -134,6 +134,9 @@ struct dock_spec {
 /// A body of scenery as `add_scenery` takes it: a world, a sun, a ring, placed in the fight's
 /// space.
 struct scenery_spec {
+    /// The most boxes a body of scenery may have (a ship's model has 64, which its lost parts are
+    /// counted by).
+    static constexpr std::size_t most_hull_boxes = 192;
     vec at;                  ///< where its middle is (fine units)
     std::int32_t radius = 0; ///< its size, and the keep-out sphere's if it is solid (whole units)
     std::uint16_t model = 0; ///< which mesh is drawn for it (the screen's own numbering)
@@ -146,7 +149,8 @@ struct scenery_spec {
     /// The body's own hit boxes, in its own frame (the model's right, nose and up; whole units, as
     /// `hit_box` has them, each box may be turned). Given: a solid body keeps ships, craft and the
     /// player's ship out of these boxes (the hull's true shape, concave and with gaps) and not out
-    /// of the sphere of its radius. Empty: the sphere, as before. At most 64 boxes.
+    /// of the sphere of its radius. Empty: the sphere, as before. At most
+    /// `most_hull_boxes` boxes.
     std::vector<hit_box> hull;
     /// Each number of the boxes (corner and size) is this many units (1 to 64): a body larger than
     /// 16-bit boxes reach, such as a station, holds its boxes in units of 16. 1: as before. No box

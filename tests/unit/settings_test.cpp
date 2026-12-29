@@ -374,6 +374,28 @@ TEST(settings, the_surface_detail_is_automatic_unless_chosen_and_written_only_th
     EXPECT_EQ(parse_settings(*made)->video.surface_detail, detail_choice::on);
 }
 
+TEST(settings, the_glass_is_automatic_unless_chosen_and_written_only_then) {
+    using starspeed::settings::detail_choice;
+    EXPECT_EQ(parse_settings("")->video.glass, detail_choice::automatic);
+    EXPECT_EQ(parse_settings("[video]\nglass = \"Off\"")->video.glass, detail_choice::off);
+    const auto refused = parse_settings("[video]\nglass = \"tinted\"");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("glass = \"on\""), std::string::npos);
+    settings s;
+    EXPECT_EQ(to_toml(s).find("glass"), std::string::npos);
+    s.video.glass = detail_choice::off;
+    const auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.glass, detail_choice::off);
+    const std::string text = "[video]\nscale = 4\n";
+    const auto before = parse_settings(text);
+    auto on = *before;
+    on.video.glass = detail_choice::on;
+    const auto made = edit_settings(text, *before, on);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(parse_settings(*made)->video.glass, detail_choice::on);
+}
+
 TEST(settings, the_lighting_is_automatic_unless_chosen_and_written_only_then) {
     using starspeed::settings::lights_choice;
     using starspeed::settings::lights_drawn;

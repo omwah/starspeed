@@ -848,8 +848,7 @@ std::string take_trade_outlines(trade_page_layout& layout, const trade::item_tab
         const auto& item = items.items()[i];
         if (item.outline.empty())
             continue;
-        const auto at =
-            std::ranges::find(known, item.outline, &std::pair<std::string, int>::first);
+        const auto at = std::ranges::find(known, item.outline, &std::pair<std::string, int>::first);
         if (at == known.end()) {
             std::string names;
             for (const auto& [name, cut] : known)

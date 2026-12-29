@@ -1394,10 +1394,17 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     const auto& world = bodies.fight().world_ref();
     screens::lamp_gatherer lamps(world.view_eye_at(eye), assets_.lighting->lamps);
     const auto& glows = scene.setup().glows;
+    std::vector<render::lamp> of_system;
     for (int slot = 0; slot < world.count; ++slot) {
         if (!bodies.shown(slot))
             continue;
         const auto& b = world.bodies[static_cast<std::size_t>(slot)];
+        if (const auto* own = scene.system_lamps_of(slot)) {
+            const auto its =
+                screens::lamps_of_scenery(b, *own, world.view_eye_at(eye), assets_.lighting->lamps);
+            of_system.insert(of_system.end(), its.begin(), its.end());
+            continue;
+        }
         if (bodies.blast(slot)) {
             lamps.add_blast(b);
             continue;
@@ -1434,7 +1441,9 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     if (blows_shown())
         for (const auto& item : blows_.items())
             lamps.add_blow(item.where, item.age);
-    return lamps.take();
+    auto all = lamps.take();
+    all.insert(all.end(), of_system.begin(), of_system.end());
+    return all;
 }
 
 namespace {

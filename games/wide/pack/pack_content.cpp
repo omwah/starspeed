@@ -623,6 +623,9 @@ public:
         auto read = supply::read_model_looks_json(**text, path);
         if (!read)
             return std::unexpected(read.error());
+        for (const auto& [model, parts] : read->parts)
+            for (const auto& [part, look] : parts)
+                glazed_ = glazed_ || look.glass > 0;
         if (lighting_)
             lighting_->looks = std::move(read->lamps),
             lighting_->emitters = std::move(read->emitters);
@@ -784,6 +787,7 @@ public:
     std::optional<supply::pack_lighting> lighting() const override { return lighting_; }
     std::shared_ptr<const supply::star_map_look> star_map() const override { return star_map_; }
     bool textured() const override { return textured_; }
+    bool glazed() const override { return glazed_; }
     const supply::port_rules* ports() const override { return ports_ ? &*ports_ : nullptr; }
     bool gives_chart_layout() const override { return chart_layout_.has_value(); }
     bool gives_system_view() const override { return system_view_.has_value(); }
@@ -1222,7 +1226,7 @@ private:
     std::optional<screens::cinematic_layout> cinematic_;
     std::optional<supply::pack_lighting> lighting_;
     std::shared_ptr<const supply::star_map_look> star_map_;
-    bool textured_ = false;
+    bool textured_ = false, glazed_ = false;
     std::optional<supply::port_rules> ports_;
     screens::window_pages_layout window_pages_;
     std::shared_ptr<const screens::pilot_page> pilot_;

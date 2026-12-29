@@ -742,7 +742,7 @@ place. A very fast ship (a speed of thousands) among many boxes is swept along t
 |---|---|---|
 | world | 4,194,304 units from the origin on each axis (+-2^30 fine units) | a ship that leaves it is removed, and it counts as destroyed (its hull is scored and the fleet is one ship fewer: nothing tells a ship that left from one that was shot); the player's ship stays at the edge |
 | table | `objects` 3 to 64 | `allocate()` is -1 and no body is overwritten; sparks leave 8 places free |
-| boxes | 64 to a model, 128 models, a corner -32768 to 32767 and a size 0 to 32767 units | the file is refused; a side counts for at least one unit |
+| boxes | 64 to a model, 192 to a body of scenery's `hull`, 128 models, a corner -32768 to 32767 and a size 0 to 32767 units | the file is refused; a side counts for at least one unit |
 | mass | 1 to 65535 | a body with none has its hull for a mass |
 | parts of a frame | `substeps_most`, 1 to 256 | a frame is never cut finer |
 | the sweep of a pair | `pair_steps_most`, 1 to 65536 places a frame | a pair that needs more can pass through (it takes a closing travel of 2,000 times the thinnest side in a frame) |
@@ -838,7 +838,7 @@ it slides along the surface and is never stopped dead or caught. The nose speed 
 scenery, the ships' thinking does not see it, the target key skips it, and nothing the fight does removes it. The
 hash of a fight gains words only while bodies exist.
 
-A body may also be given hit boxes of its own (`hull`, up to 64 boxes in the body's frame, whole units, each box
+A body may also be given hit boxes of its own (`hull`, up to 192 boxes in the body's frame, whole units, each box
 optionally turned) and docking ports (`dock`, or a list `ports`; see [docking ports](ports.md)). With a hull the body keeps ships, craft and the player's ship out of
 its boxes and not out of the sphere: a body that overlaps a box is put out along the deepest overlap and loses the
 drift it had into the hull (it slides along it), so it passes through a gap between boxes and is stopped at a face

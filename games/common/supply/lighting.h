@@ -34,6 +34,9 @@ using model_lights = std::map<std::string, std::vector<model_light>>;
 /// How a part of a model looks: the part of it that has one material.
 struct part_look {
     int shine = 0; ///< how much it catches the light, 0 (dull) to 100
+    /// Of glass: how much of what is behind it its colour covers, looked at straight on, in per
+    /// cent (0: it is no glass).
+    int glass = 0;
     std::optional<texture_look> texture; ///< what it wears (none: nothing is said of it)
     friend bool operator==(const part_look&, const part_look&) = default;
 };

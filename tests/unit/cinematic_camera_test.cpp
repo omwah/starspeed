@@ -1614,6 +1614,39 @@ TEST(CinematicCamera, AvoidHullsTakesTheCameraAsideAsAShipFliesNoseFirstIntoAWal
     EXPECT_LE(long_steps, 1);
 }
 
+TEST(CinematicCamera, AvoidHullsDoesNotGoThroughAThinWallTheShipFliesAt) {
+    // As above, with a wall 300 units thick, far less than the view's distance: the view's place
+    // comes out on its far side while the ship is still 500 units short of it. The camera, held
+    // short of the wall by then, stays on the ship's side of it, and does not cut through. Flown
+    // back from it, the ship has the view's place again once the wall is not between them, which
+    // the camera goes to at 32 units a step and not at once.
+    walled_camera c({0, 1500, 300});
+    const combat::hit_box wall = box(-10000, 1000, -10000, 20000, 300, 20000);
+    wide::vec last{};
+    int long_steps = 0;
+    for (int step = 0; step < 430; ++step) {
+        const auto ship = plus_units(ship_at, 0, 2 * step - 600, 0);
+        const auto eye = c.step(ship, wide::identity(), wall);
+        EXPECT_LE((double(eye.y) - ship_at.y) / 256, 996.0) << step << ": this side of the wall";
+        EXPECT_GE(out_along_axes(eye, ship), 104.0) << step << ": out of the ship";
+        if (step > 0)
+            long_steps += units_apart(eye, last) > 2.0 + 20.0;
+        last = eye;
+    }
+    EXPECT_EQ(long_steps, 0);
+    // (Set down where the view's place is 200 units short of the wall.)
+    const auto clear = plus_units(ship_at, 0, -700, 0);
+    const auto wanted = plus_units(clear, 0, 1500, 300);
+    double off = units_apart(c.step(clear, wide::identity(), wall), wanted);
+    EXPECT_GT(off, 100.0);
+    for (int step = 0; step < 80 && off > 0; ++step) {
+        const double now = units_apart(c.step(clear, wide::identity(), wall), wanted);
+        EXPECT_NEAR(off - now, std::min(off, 32.0), 0.1) << step;
+        off = now;
+    }
+    EXPECT_EQ(c.step(clear, wide::identity(), wall), wanted);
+}
+
 TEST(CinematicCamera, AvoidHullsForgetsTheWayAboutTheShipWhenTheViewIsChosenAgain) {
     // A camera that has been put out about a ship (behind it and to its right, for a view there)
     // and then chosen again (for a view behind) stands as a new one does: it does not keep to the

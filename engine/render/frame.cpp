@@ -2,6 +2,7 @@
 
 #include "core/frame_stages.h"
 #include "core/work_pool.h"
+#include "render/panes.h"
 #include "render/particles.h"
 #include "render/raster.h"
 
@@ -100,27 +101,22 @@ void paint_pass(const mesh_layer::pass& p, std::uint8_t* rgba, int width, int he
 
 void mesh_layer::paint_particles_of(const pass& p, const std::vector<float>& depth,
                                     particle_picture& particles) const {
-    // (A pass that left no depths, one a GPU drew and gave back alone, has its particles left out:
-    // nothing would hide them.)
-    if (p.particles.empty() || (!p.particles_alone && depth.size() < picture_.pixels.size() / 4))
+    // (A pass that left no depths, one a GPU drew and gave back alone, has its panes and particles
+    // left out: nothing would hide them.)
+    if ((p.particles.empty() && p.panes.empty()) ||
+        (!p.particles_alone && depth.size() < picture_.pixels.size() / 4))
         return;
-    const auto box = particles_box(p.particles, p.scissor);
+    const auto box = around(panes_box(p.panes, p.scissor), particles_box(p.particles, p.scissor));
     if (box.w <= 0)
         return;
     if (particles.rgba.size() != picture_.pixels.size())
         particles.rgba.assign(picture_.pixels.size(), 0);
-    paint_particles(p.particles, p.scissor,
-                    p.particles_alone ? std::span<const float>() : std::span<const float>(depth),
-                    particles.rgba.data(), picture_.width, picture_.height);
-    auto& all = particles.box;
-    if (all.w <= 0) {
-        all = box;
-        return;
-    }
-    const int right = std::max(all.x + all.w, box.x + box.w),
-              bottom = std::max(all.y + all.h, box.y + box.h);
-    all.x = std::min(all.x, box.x), all.y = std::min(all.y, box.y);
-    all.w = right - all.x, all.h = bottom - all.y;
+    const auto hidden =
+        p.particles_alone ? std::span<const float>() : std::span<const float>(depth);
+    paint_panes(p.panes, p.scissor, hidden, particles.rgba.data(), picture_.width, picture_.height);
+    paint_particles(p.particles, p.scissor, hidden, particles.rgba.data(), picture_.width,
+                    picture_.height);
+    particles.box = around(particles.box, box);
 }
 
 void mesh_layer::lay_particles_of(particle_picture& particles, std::uint8_t* rgba) const {

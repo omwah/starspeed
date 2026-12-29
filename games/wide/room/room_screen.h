@@ -268,7 +268,7 @@ private:
     };
     std::unique_ptr<photo_state> photo_;
     screens::view_banner photo_banner_;
-    bool picture_only_ = false; ///< the room is being drawn for photo mode: no words on it
+    bool picture_only_ = false; ///< it is drawn for photo mode, or behind a page: no words
     ui::screen_action photo_update(ui::screen_context& ctx);
     void draw_photo(ui::screen_context& ctx);
     /// The room's picture alone, `per_unit` pixels to a unit.

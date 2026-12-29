@@ -937,6 +937,59 @@ TEST_F(gpu, draws_particles_once_over_the_layer_as_the_software_painter_does) {
     }
 }
 
+TEST_F(gpu, draws_glass_once_over_the_layer_as_the_software_painter_does) {
+    // A cube of glass about a small wall, turned, with particles before and behind; and the same
+    // where there are no particles. With one sample a pixel and with four.
+    const auto wall = test::square(4, {0.2f, 0.7f, 0.3f, 1});
+    auto cube = test::cube(9, {0.4f, 0.6f, 0.8f, 1});
+    cube.parts[0].material = "pane";
+    present::bound_mesh(cube);
+    present::glaze(cube, "pane", 0.3f, 0.8f);
+    const auto on = std::make_shared<const present::surface_detail>(present::surface_detail::on);
+    const auto off = std::make_shared<const present::surface_detail>(present::surface_detail::off);
+    const walled_particles scene;
+    const auto draw = [&](bool card, int samples, bool particles,
+                          const present::detail_choice& glass) {
+        const present::mesh_source source = [&](const present::model_ref& ref) {
+            return ref.object == 1 ? &cube : &wall;
+        };
+        render::mesh_layer layer;
+        layer.start(64 * 4, 40 * 4, samples);
+        rgba_canvas canvas(64, 40, 4);
+        auto target = canvas.target();
+        target.rgba = layer.pixels();
+        target.layer = &layer;
+        auto painter = card ? present::make_gpu_painter(source, device, nullptr, glass)
+                            : present::make_software_painter(source, nullptr, glass);
+        auto view = scene.view;
+        view.shaded = true;
+        view.light = {300, 400, 1000};
+        if (!particles)
+            view.particles.clear();
+        painter->begin(view, target);
+        painter->draw(test::object_at(0, 100, 0, test::identity_q15()));
+        auto object = test::object_at(0, 100, 0, test::identity_q15());
+        object.model.object = 1;
+        const double c = std::cos(0.6), s = std::sin(0.6);
+        object.real_orientation = games::space3d::real_mat3{{{c, 0, s}, {0, 1, 0}, {-s, 0, c}}};
+        painter->draw(object);
+        painter->end();
+        return layer.picture();
+    };
+    for (const int samples : {1, 4})
+        for (const bool particles : {false, true}) {
+            SCOPED_TRACE(std::to_string(samples) + (particles ? " with particles" : ""));
+            const auto drawn = draw(true, samples, particles, on);
+            const auto truth = draw(false, samples, particles, on);
+            const auto bare = draw(false, samples, particles, off);
+            EXPECT_FALSE(device->lost());
+            EXPECT_GT(channels_off(bare, truth), 5000u) << "the glass shows";
+            EXPECT_LT(channels_off(drawn, truth), channels_allowed)
+                << test::told_difference(drawn, truth);
+            EXPECT_LT(channels_off(draw(true, samples, particles, off), bare), channels_allowed);
+        }
+}
+
 TEST_F(gpu, a_layer_drawn_wrongly_is_told_with_the_step_that_went_wrong) {
     // What the test above says, for faults made here: a picture wrong only as it was read, a layer
     // spoilt on the device after it was drawn, and a picture of the software painter's that is wrong.

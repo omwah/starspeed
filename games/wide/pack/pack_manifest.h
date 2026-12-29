@@ -154,6 +154,10 @@ inline constexpr int new_game_format = 11;
 /// (`full_colour` of menus.json and layouts/window_pages.json).
 inline constexpr int full_colour_views_format = 11;
 
+/// The pack format that brought parts of glass (`glass` in `content/model_looks.json`): a pack that
+/// has one needs it, as a starspeed from before refuses the looks.
+inline constexpr int glass_format = 11;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

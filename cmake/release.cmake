@@ -39,6 +39,7 @@ foreach(vendored cgltf cute_aseprite dr_libs imgui lodepng lua stb_vorbis tinyso
   file(GLOB licence third_party/${vendored}/LICENSE*)
   install(FILES ${licence} DESTINATION licences/${vendored} COMPONENT starspeed)
 endforeach()
+install(FILES games/common/art/LICENSE DESTINATION licences/default_page_pictures COMPONENT starspeed)
 # Those of the libraries the build finds or downloads. Their texts are kept here, since a library found on the
 # system or through a package manager brings its own in no fixed place.
 set(found_libraries entt tomlplusplus nlohmann_json)
