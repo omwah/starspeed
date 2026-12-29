@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <exception>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -1178,7 +1179,7 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
 /// Sets the fight's shape the object gives (`rules/fight_shape.json`), and notes which parts it is.
 void read_fight_shape(const json& entry, combat::fight_shape& shape) {
     fields_of(entry, core::tr("game_data_files.file").c_str(), {},
-              {"objects", "launch_types", "probe_item"});
+              {"objects", "launch_types", "probe_item", "without"});
     if (entry.empty())
         throw std::runtime_error(core::tr("game_data_files.file_gives_nothing"));
     if (entry.contains("objects")) {
@@ -1252,6 +1253,31 @@ void read_fight_shape(const json& entry, combat::fight_shape& shape) {
     }
     if (entry.contains("probe_item"))
         shape.probe_item = item_id_of(entry.at("probe_item"), "probe_item");
+    if (entry.contains("without")) {
+        combat::weapons_left_out out;
+        const std::map<std::string, bool*, std::less<>> named{
+            {"gun", &out.gun},
+            {"turret", &out.turret},
+            {"kamikaze", &out.kamikaze},
+            {"guided_missile", &out.guided_missile},
+            {"fighter", &out.fighter}};
+        const auto& list = entry.at("without");
+        if (!list.is_array())
+            throw std::runtime_error(core::tr("game_data_files.without_must_list_weapons"));
+        for (const auto& one : list) {
+            const auto at = one.is_string() ? named.find(one.get<std::string>()) : named.end();
+            if (at == named.end())
+                throw std::runtime_error(core::tr("game_data_files.without_must_list_weapons"));
+            *at->second = true;
+        }
+        shape.without = out;
+    }
+    // (A ship that launches nothing need not say what it would launch: the fight has a table with
+    // one kind in it, which no key launches.)
+    if (shape.without.every_craft() && shape.launch_types.empty()) {
+        shape.launch_types.emplace_back();
+        shape.given |= 2;
+    }
 }
 
 /// The id of an item as a ship's file names it: a plain name of at most the longest an id may be.

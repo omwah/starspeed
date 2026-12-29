@@ -214,6 +214,24 @@ std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
     return faults;
 }
 
+void leave_out_weapon_actions(ui::action_registry& actions,
+                              const combat::weapons_left_out& without) {
+    if (without.kamikaze)
+        actions.leave_out("flight.kamikaze");
+    if (without.fighter)
+        actions.leave_out("flight.fighter");
+    if (without.guided_missile)
+        actions.set_label("flight.guided_missile", core::tr("ui.alt_save"));
+    if (!without.flown_craft())
+        return;
+    actions.leave_out("flight.missile_return");
+    actions.leave_out("flight.match_speed");
+    if (without.turret)
+        actions.leave_out("flight.view_next");
+    if (without.turret && without.gun)
+        actions.leave_out("flight.fire");
+}
+
 namespace {
 
 /// The textures of a pack (`textures/textures.json`), each read the first time a model wears it.

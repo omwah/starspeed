@@ -263,6 +263,23 @@ core::result<void> action_registry::set_defaults(std::string_view owner, const s
     return refused(core::tr("ui.codes_but_not_one_programs"));
 }
 
+void action_registry::leave_out(std::string_view action) {
+    for (auto& e : table_)
+        if (e.action == action)
+            e.unused = true, e.codes.clear();
+}
+
+void action_registry::set_label(std::string_view action, std::string label) {
+    for (auto& e : table_)
+        if (e.action == action)
+            e.label = std::move(label);
+}
+
+std::string action_registry::label_of(const std::string& action) const {
+    const auto at = std::ranges::find(table_, action, &binding_entry::action);
+    return at == table_.end() || at->label.empty() ? binding_label(action) : at->label;
+}
+
 input::bindings action_registry::defaults() const {
     input::bindings out;
     for (const auto& e : table_)
@@ -331,7 +348,7 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
     std::vector<std::string> out;
     for (const auto& e : table) {
         const auto& a = e.action;
-        if (!a.starts_with(group))
+        if (!a.starts_with(group) || e.unused)
             continue;
         if ((!offer.windows && a == "flight.window_next") ||
             (!offer.cinematic && a == "flight.cinematic_next") ||
@@ -352,7 +369,7 @@ std::vector<std::string> binding_conflicts(const input::bindings& b,
                                            const std::vector<binding_entry>& table) {
     std::map<std::string, int> where;
     for (const auto& e : table)
-        where[e.action] = e.where;
+        where[e.action] = e.unused ? 0 : e.where;
     std::vector<std::string> out;
     const auto& all = b.all();
     for (auto a = all.begin(); a != all.end(); ++a)
@@ -511,7 +528,7 @@ std::vector<std::string> actions_sharing(const input::bindings& b, const std::st
         where[e.action] = e.where;
     std::vector<std::string> out;
     for (const auto& e : table) {
-        if (e.action == action || (e.where & where[action]) == 0 ||
+        if (e.action == action || e.unused || (e.where & where[action]) == 0 ||
             meant_to_share(action, e.action, table))
             continue;
         const auto& theirs = b.codes(e.action);

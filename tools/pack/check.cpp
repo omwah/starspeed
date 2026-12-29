@@ -503,6 +503,11 @@ private:
             if (has_part("fights") && has_part("ship") && data.fight_shape.launch_types.empty())
                 add("rules/fight_shape.json", "launch_types",
                     core::tr("check.game_fights_ship_needs_least"));
+            if (!(data.fight_shape.without == games::combat::weapons_left_out{}) &&
+                manifest_->format < gp::weapons_left_out_format)
+                add("rules/fight_shape.json", "without",
+                    core::tr("check.without_needs_format",
+                             {std::to_string(gp::weapons_left_out_format)}));
             // (A game made of files flies its fights in the wide world only: without it no cockpit
             // is made.)
             if (has_part("fights") && has_part("ship") &&
@@ -4055,6 +4060,7 @@ private:
         // (The pack's own default keys, as the launcher gives them.)
         module_keys_ = host->actions()->defaults();
         key_faults_ = gp::apply_pack_bindings(host->actions_to_set(), *manifest_);
+        gp::leave_out_weapon_actions(host->actions_to_set(), host->data().fight_shape.without);
         // (The content as the game reads it whole, else a file at a time.)
         if (auto whole =
                 gp::read_pack_content(*game_files_, host->data().items, host->data().ship_layout))

@@ -91,7 +91,7 @@ const written_kind written[] = {
      "meeting_warn_frames meeting_engage_frames fighter_launch_in_hail turret_guided_launch "
      "turret_sight_range blaster_life_extra blaster_sight_range"},
     {"fight shape", "json_kinds.what_fight_shape", "fight_shape.schema.json",
-     "rules/fight_shape.json", false, "", "", "objects launch_types probe_item"},
+     "rules/fight_shape.json", false, "", "", "objects launch_types probe_item without"},
     {"fight world", "json_kinds.what_fight_world", "fight_world.schema.json",
      "rules/fight_world.json", false, "world", "",
      "world substeps_most pair_steps_most restitution friction scrape_speed spin_scale spin_cap "

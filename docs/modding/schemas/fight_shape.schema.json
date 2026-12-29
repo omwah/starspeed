@@ -5,6 +5,12 @@
   "type": "object",
   "minProperties": 1,
   "properties": {
+    "without": {
+      "description": "Optional. The weapons the game leaves out: their keys do nothing and are not offered in the Settings, the gun's meter and the missiles' crosses are not drawn in the cockpit, and there is no turret to look from. With all three craft left out, launch_types may be left out too.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["gun", "turret", "kamikaze", "guided_missile", "fighter"]}
+    },
     "objects": {
       "description": "Places in the table of objects, the first two the player's (original games: 30). The Lua `fight.size` reports it.",
       "type": "integer", "minimum": 3, "maximum": 64

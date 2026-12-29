@@ -44,9 +44,14 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
 }
 
 screens::cockpit_layout campaign::cockpit_layout_in_use() const {
-    if (auto layout = content_->cockpit_layout())
-        return std::move(*layout);
-    return screens::original_cockpit_layout();
+    auto layout = screens::original_cockpit_layout();
+    if (auto own = content_->cockpit_layout())
+        layout = std::move(*own);
+    // (A weapon the game leaves out has no instrument.)
+    const auto& without = data().fight_shape.without;
+    layout.meter_shown = layout.meter_shown && !without.gun;
+    layout.crosses_shown = layout.crosses_shown && !without.every_craft();
+    return layout;
 }
 
 bool campaign::cinematic_views_offered() const {

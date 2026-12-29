@@ -646,6 +646,20 @@ TEST(fight_shape, a_file_gives_the_table_and_the_craft_and_notes_which) {
     EXPECT_TRUE(data.fight_shape.complete());
 }
 
+TEST(fight_shape, a_game_may_leave_weapons_out_and_with_no_craft_need_not_give_any) {
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(data, common::fight_shape_file, R"({"objects": 12,
+        "without": ["turret", "kamikaze", "guided_missile", "fighter"]})"));
+    EXPECT_EQ(data.fight_shape.without, (combat::weapons_left_out{false, true, true, true, true}));
+    EXPECT_TRUE(data.fight_shape.complete());
+    for (const char* wrong : {R"({"without": "gun"})", R"({"without": ["laser"]})"}) {
+        const auto refused = common::add_game_data(data, common::fight_shape_file, wrong);
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("\"guided_missile\""), std::string::npos)
+            << refused.error().message;
+    }
+}
+
 TEST(fight_shape, a_kind_of_craft_and_the_probe_may_name_the_item_each_launch_spends) {
     hooks::game_data data;
     ASSERT_TRUE(common::add_game_data(
@@ -773,7 +787,7 @@ TEST(fight_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
     const auto schema = nlohmann::json::parse(in);
     const auto& keys = schema.at("properties");
     EXPECT_FALSE(schema.at("additionalProperties").get<bool>());
-    EXPECT_EQ(keys.size(), 3u);
+    EXPECT_EQ(keys.size(), 4u);
     EXPECT_EQ(keys.at("objects").at("minimum").get<int>(), combat::fight_shape::least_objects);
     EXPECT_EQ(keys.at("objects").at("maximum").get<int>(), combat::fight_shape::most_objects);
     EXPECT_EQ(keys.at("launch_types").at("maxItems").get<int>(),

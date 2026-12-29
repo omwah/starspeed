@@ -66,6 +66,18 @@ struct launch_type {
     friend bool operator==(const launch_type&, const launch_type&) = default;
 };
 
+/// The weapons a game leaves out (`without`): their keys do nothing and are not offered, and the
+/// cockpit has nothing of them.
+struct weapons_left_out {
+    bool gun = false;    ///< the main gun, fired from the ship's own view
+    bool turret = false; ///< the turret, and its view
+    bool kamikaze = false, guided_missile = false, fighter = false; ///< the launched craft, by key
+    /// Whether no craft that is flown is launched, and whether none is at all.
+    bool flown_craft() const { return kamikaze && fighter; }
+    bool every_craft() const { return flown_craft() && guided_missile; }
+    friend bool operator==(const weapons_left_out&, const weapons_left_out&) = default;
+};
+
 struct fight_shape {
     /// The original games' table of objects: 30, the first two the player's.
     static constexpr int original_objects = 30;
@@ -84,6 +96,7 @@ struct fight_shape {
     /// The id of the item a probe is: each launch of the probe spends one of it from the ship's
     /// spares, and with none no probe is launched (empty: the probe is not counted).
     std::string probe_item;
+    weapons_left_out without; ///< (none: the ship has them all, as in the original games)
     /// Which parts of the shape the game gave in a file: bit 0 the table's size, bit 1 the craft.
     unsigned given = 0;
     bool complete() const { return given == 3; }
