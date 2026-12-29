@@ -675,6 +675,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             } else if (const auto st = o->states.find(o->state); st != o->states.end()) {
                 tag = st->second.tag;
             }
+            if (set->scale && !o->actor && o->scaled)
+                percent = set->scale->at(o->y);
             bool flipped = false;
             const auto* frame = first_frame(*sheet, tag, flipped);
             if (!frame)

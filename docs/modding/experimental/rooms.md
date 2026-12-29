@@ -212,7 +212,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before `arrows` a set file of format 6 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
@@ -240,6 +240,7 @@ An object:
 | `baseline` | (format 2) the down it is drawn in the order of, among those of its layer, in place of its place's: a table whose baseline is its front edge is drawn over an actor whose feet are behind that edge (a walk-behind made of an object) | its place's down |
 | `walk_to` | (format 2) `[x, y]` of the room (not from `at`): where the player's actor walks to before the object is acted on (see [walking](#walking)) | none: acted on where the actor stands |
 | `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
+| `scaled` | (format 6) `true`: drawn at the room's `scale` for where it stands, about its `at`, smaller far off and larger near, as an [actor](#walking) is: a crate carried down a corridor, a drone, a cart. It is pointed at as it is drawn, and it changes as the script moves it; an `area` of its own stays the size it is given. The scale is in whole percents, stretched nearest-neighbour | `false`: at 100 percent |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
 | `exit` | (format 3) where acting on it takes the player, in place of its `on_click`: `"leave"`, or `{"room": name, "entry": name}`: see [entries and exits](#entries-and-exits) | none: its `on_click` runs |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
@@ -913,7 +914,7 @@ different depth lines at most, besides those in front of everything.
 A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, what its
 [windows](#windows) show, the objects
 and actors in their order with the walk-behinds and the [particles](#particles) that have a depth line among them (their sprites' frames, with their layers; see
-[sprites](sprites.md#drawing); an actor at its scale, stretched nearest-neighbour about its feet from where its frame's
+[sprites](sprites.md#drawing); an actor, or an object that is `scaled`, at its scale, stretched nearest-neighbour about its feet from where its frame's
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
 words scaled the same), the particles in front of everything, the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of

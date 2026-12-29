@@ -325,7 +325,7 @@ public:
             return in_.fail(where, core::tr("room_set.object_object_id"));
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing", "exit"},
+                       "area", "baseline", "walk_to", "facing", "exit", "scaled"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -341,6 +341,10 @@ public:
                                 core::tr("room_set.name_must_words_1_what", {text_ceiling()}));
             out.name = named->get<std::string>();
         }
+        if (one.contains("scaled") && format_ < 6)
+            return in_.fail(inside, core::tr("room_set.came_set_files_format_6", {"scaled"}));
+        if (!in_.flag(one, "scaled", out.scaled, inside))
+            return false;
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
             if (!sprite->is_string() || !sequence::plain_name(sprite->get<std::string>()))
                 return in_.fail(inside, core::tr("room_set.sprite_must_name_sprite_sprites"));

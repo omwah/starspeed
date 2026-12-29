@@ -148,7 +148,9 @@ int format_needed(const json& set) {
         need = 4;
     if (set.contains("emitters"))
         need = 5;
-    if (set.contains("arrows"))
+    if (set.contains("arrows") ||
+        std::ranges::any_of(set.value("objects", json::array()),
+                            [](const json& one) { return one.contains("scaled"); }))
         need = 6;
     return need;
 }

@@ -992,6 +992,23 @@ TEST(room_actor, an_actor_is_scaled_by_where_it_stands_and_walks_slower_so) {
     EXPECT_EQ(d->bounds(far), (render::rect{9, -2, 2, 2}));
     EXPECT_EQ(d->bounds(near), (render::rect{7, 115, 6, 6}));
     EXPECT_EQ(d->speaker_place(near), (std::pair{10, 120 - 5}));
+    // An object is as large everywhere, unless it says it is scaled: then as an actor is.
+    for (const bool scaled : {false, true}) {
+        const auto crate = room::read_object({{"id", scaled ? "scaled" : "plain"},
+                                              {"sprite", "captain"},
+                                              {"tag", "stand_s"},
+                                              {"name", "a crate"},
+                                              {"at", {60, 0}},
+                                              {"scaled", scaled}},
+                                             "t", "o");
+        ASSERT_TRUE(crate) << crate.error().message;
+        const auto put = d->add(*crate);
+        ASSERT_TRUE(put) << put.error().message;
+        EXPECT_EQ(d->bounds(*put)->w, scaled ? 2 : 4);
+        d->place(*put, 60, 120);
+        EXPECT_EQ(d->bounds(*put)->w, scaled ? 6 : 4);
+        EXPECT_EQ(d->hits(*put, 62, 118), scaled) << "pointed at as it is drawn";
+    }
     // A step a tick: half a unit far off, a unit and a half near.
     ASSERT_TRUE(d->walk(far, 100, 0, false));
     ASSERT_TRUE(d->walk(near, 100, 120, false));

@@ -119,7 +119,7 @@ or actors share one). A **custom property** is the set file's key of the same na
 |---|---|---|
 | `objects` | `name`, `sprite`, `facing`, `exit`, `tag`, `state` | string |
 |  | `layer`, `baseline` | int |
-|  | `shown` | bool |
+|  | `shown`, `scaled` | bool |
 |  | `walk_to`, `at` | a string `"x, y"`, or an object (a point of `marks`) |
 | `actors` | `name`, `costume`, `facing` | string |
 |  | `speed`, `layer` | int |
@@ -177,8 +177,8 @@ actor's place:
 
 ### The format, and what is written
 
-The set file is written with the lowest [format](rooms.md#the-set-file) that has what the room has: 3 where it has
-entries or an exit, 2 where it has walking (walkable areas, walk-behinds, a scale line, actors, or an object's
+The set file is written with the lowest [format](rooms.md#the-set-file) that has what the room has: 6 where the map says what
+the `arrows` do or an object is `scaled`, 3 where it has entries or an exit, 2 where it has walking (walkable areas, walk-behinds, a scale line, actors, or an object's
 `walk_to`, `facing` or `baseline`), else 1. Its keys are written in one order (`format`, `space`, `shape`,
 `backdrop`, `colour`, `outline`, `arrows`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`; an object's `id`,
 `name`, `sprite`, `costume`, `at`, `area`, `walk_to`, `facing`, `exit`, `layer`, `baseline`, `shown`, `tag`,

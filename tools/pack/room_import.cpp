@@ -172,7 +172,7 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
     static const std::map<std::string, std::vector<std::string>, std::less<>> allowed{
         {"objects",
          {"name", "sprite", "at", "layer", "shown", "baseline", "walk_to", "facing", "exit", "tag",
-          "state"}},
+          "state", "scaled"}},
         {"actors",
          {"name", "costume", "facing", "speed", "player", "layer", "shown", "scaled",
           "scale_speed"}},
@@ -1223,7 +1223,8 @@ private:
         if (doc.contains("entries") ||
             std::ranges::any_of(objects, [](const ordered& o) { return o.contains("exit"); }))
             format = 3;
-        if (doc.contains("arrows"))
+        if (doc.contains("arrows") ||
+            std::ranges::any_of(objects, [](const ordered& o) { return o.contains("scaled"); }))
             format = 6;
         doc["format"] = format;
 

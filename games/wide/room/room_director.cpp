@@ -468,7 +468,8 @@ std::vector<drawn> director::draw_list() const {
 
 int director::scale_of(int index) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
-    if (!o.record.actor || !o.record.actor->scaled || !scale_)
+    const bool scaled = o.record.actor ? o.record.actor->scaled : o.record.scaled;
+    if (!scaled || !scale_)
         return 100;
     return scale_->at(o.record.y);
 }
@@ -489,7 +490,7 @@ bool director::hits(int index, int x, int y) const {
         const int percent = scale_of(index);
         if (percent == 100)
             return o.figure->hits(x - o.record.x, y - o.record.y);
-        // (A scaled actor: inside its frame as drawn, and on the pixel of its frame that place
+        // (What is scaled: inside its frame as drawn, and on the pixel of its frame that place
         // comes from, rounded down.)
         const auto b = bounds(index);
         if (!b || x < b->x || y < b->y || x >= b->x + b->w || y >= b->y + b->h)
