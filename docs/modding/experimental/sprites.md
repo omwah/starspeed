@@ -14,7 +14,7 @@ The picture is a palette picture, whose pixels are there or not, or one
 shading, soft edges and a soft shadow on the floor.
 
 A [room](rooms.md)'s objects are sprites too, played in named states (small-trade's lamp wheel,
-`sprites/lamp_wheel.json`).
+`sprites/lamp_wheel.json`, in full colour).
 
 The example pack `packs/examples/small-flight` has one: the wardens' speaker at Ashgate
 (`scenes/2d/warden.json`). Both its sprites are Aseprite files in full colour painted by `tools/sprites.py`: the

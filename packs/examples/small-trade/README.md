@@ -235,11 +235,12 @@ stood (the room's function runs again, `r.loaded()` true, and counts no visit). 
 [rooms](../../../docs/modding/experimental/rooms.md#entries-and-exits).
 
 The backdrops and the wheel's sprite are drawn by `tools/room_art.py`, and the captain and Dobb by
-`tools/actor_art.py` (a figure of filled shapes, lit from the upper left, outlined, six frames to a walk; Dobb the same
-figure in other colours), on the pack's palette, in entries below 240 (in a room the game puts the toolkit's colours in
-240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a room and the
-trade page over it with format 6, the order book with format 7, and the talks' speakers, which are sprites in full colour, with
-format 11, which `game.toml` says.
+`tools/actor_art.py` (a figure of rounded shapes, lit from the upper left, six frames to a walk; Dobb the same figure
+in other colours). The three sprites are in full colour, with soft edges and a soft shadow on the floor, painted with
+`tools/soft.py`. The backdrops are on the pack's palette, in entries below 240 (in a room the game puts the toolkit's
+colours in 240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a
+room and the trade page over it with format 6, the order book with format 7, and the sprites in full colour (the
+rooms' and the talks' speakers) with format 11, which `game.toml` says.
 
 The store room's set file is made from a map of the [Tiled](https://www.mapeditor.org/) editor:
 `rooms/store_room.tmj`, which `tools/tiled_rooms.py` writes (open it in Tiled to see the room's floor, counter,

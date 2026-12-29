@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "d4a12383e5257f2eeae84b8c663570067be58fc4840b37f6a248bae94549afa7"
+sha256 = "165bd35aef63474d148d8bb695a4172d1794f96a8fb50bcf0c20ca735fbaa832"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "c8918ee30f409321eb4c83137445674c34a7c96f7b4038889e166efb79200b85"
+sha256 = "ad64e7b6525c452c06113b15bcbfd05ddbc3c69522e1e3c57d648c97153ffdcf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -566,48 +566,48 @@ licence = "CC0-1.0"
 path = "sprites/captain.json"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "fe0e43689b6f09ff318db4be66c2d6f8d28501de64eddd2d0ddafbc54f5e0e4b"
+inputs = ["tools/soft.py"]
+sha256 = "24b9872f275a6bb72675941fb9a922a09f75229a7f0f55ebdabfcfc12d51af66"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/captain.png"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "7272840ff8f61f6c0df66a7dfef0de1c2bbcc40395ad0df48c30249f96599a27"
+inputs = ["tools/soft.py"]
+sha256 = "62b03b547dc14c90307bd4d4d04cd5054a36369eef22e9d6f275c1fd2ff4d4b3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/keeper.json"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "215950078fd39deeb9793d4ca4b3de89bb77fa42bc3280a1990f67ef72b413db"
+inputs = ["tools/soft.py"]
+sha256 = "90b048dac8a76fe22faf7f2304352558d9317459dce3d619a9878c93c5997d90"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/keeper.png"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "b778caae22c71f8c5ee7f412777920774d31f9068814c96a257cd9edb0da1aba"
+inputs = ["tools/soft.py"]
+sha256 = "9389fb8d3705fbfda08df9a2e73ffa12ec875f50a5d34553701f4e97456da8b6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/lamp_wheel.json"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "7282046933b1aa32959009d222ef031e821de687aa67c3cfdadcc5564063ab12"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "0da3bbca51f3a7a06498cfdb41c26c919cfe9c6ae08eb10d0bcb8276da2a6f2d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/lamp_wheel.png"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "e77563adcecc1984144afe3e0242f0a99afa104131a88db8dd27cfa15bca6bac"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "4a419a25b3acc74b9ac38a8236e3a5d1819db5c012ba495c7eac2091b30d3ecb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -651,7 +651,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/actor_art.py"
 generator = "hand-written"
-sha256 = "26c182665bab83ce73179308b0f1aa713141856e68dbcd97579dfa59b178e64a"
+sha256 = "1d398ced39cb3f437c1b228758a28d3d9030c7fb56dbd65775e1e406ddc4e2dd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -669,7 +669,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "b9dc2c952ad820a58ea946dad0cd2caeb3731f48b4d6cc87529edd5eea31597d"
+sha256 = "3841310b21d91c6fccf1a522f8d1adb6b2750de89c83865f78bc776e01cae62a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -707,13 +707,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/room_art.py"
 generator = "hand-written"
-sha256 = "925c2bee451de22763765692d927acc14e1968ad4dadaccc18545f52ec994ee0"
+sha256 = "fc2c6bab75980390d3e4a6a865831adf7c156a3db001e078c5a8fbfc0351b9a3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/soft.py"
 generator = "hand-written"
-sha256 = "8724587f1cf2af4a8a78ad24a5c409cfd1a09359ce290a26e468376aeaf93350"
+sha256 = "cd86ab05530b5449cdf61b31b773929e76ca53d9c8f71a8e3edef9709073ed62"
 licence = "CC0-1.0"
 
 [[file]]

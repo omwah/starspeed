@@ -86,6 +86,25 @@ class Paint:
             t = thick / 2
             self._lay((min(ax, bx) - t, min(ay, by) - t, max(ax, bx) + t, max(ay, by) + t), far, colour, 0, 0, soft)
 
+    def limb(self, points, thick, colour, volume=1.0, shadow=0.0, soft=0.0):
+        """A stroke through the points, round at its ends, shaded as one shape."""
+        t = thick / 2
+
+        def far(x, y):
+            least = 1e9
+            for (ax, ay), (bx, by) in zip(points, points[1:]):
+                ex, ey = bx - ax, by - ay
+                at = max(0.0, min(1.0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey or 1)))
+                least = min(least, math.hypot(x - ax - ex * at, y - ay - ey * at))
+            return least - t
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        self._lay((min(xs) - t, min(ys) - t, max(xs) + t, max(ys) + t), far, colour, volume, shadow, soft)
+
+    def put(self, other, x, y):
+        """Lays another painting, of the same scale and solid all over, with its top left corner at (x, y)."""
+        for down, row in enumerate(other.at):
+            self.at[y * self.scale + down][x * self.scale:x * self.scale + other.w] = row
+
     def pixels(self):
         """The rows of the picture, each pixel (red, green, blue, how solid), 0 to 255."""
         out = []
@@ -100,3 +119,33 @@ class Paint:
 
 def side_by_side(frames):
     return [[p for f in frames for p in f[y]] for y in range(len(frames[0]))]
+
+
+def smaller(rows, n):
+    """The picture `n` times smaller each way, each pixel the mean of those it covers."""
+    out = []
+    for y in range(0, len(rows), n):
+        line = []
+        for x in range(0, len(rows[0]), n):
+            r = g = b = a = 0
+            for row in rows[y:y + n]:
+                for p in row[x:x + n]:
+                    r, g, b, a = r + p[0] * p[3], g + p[1] * p[3], b + p[2] * p[3], a + p[3]
+            line.append((0, 0, 0, 0) if a < n * n / 2 else (*(int(v / a + .5) for v in (r, g, b)), int(a / (n * n) + .5)))
+        out.append(line)
+    return out
+
+
+def on_floor(rows, cx, cy, rx, ry, dark):
+    """The picture with a soft shadow under it: black, `dark` solid at (cx, cy) and gone at `rx` across and `ry` down."""
+    out = []
+    for y, row in enumerate(rows):
+        line = []
+        for x, (r, g, b, a) in enumerate(row):
+            under = dark * (1 - between(math.hypot((x + .5 - cx) / rx, (y + .5 - cy) / ry), .35, 1.0))
+            over = a / 255
+            all_ = over + under * (1 - over)
+            n = int(all_ * 255 + .5)
+            line.append((0, 0, 0, 0) if n == 0 else (*(int(v * over / all_ + .5) for v in (r, g, b)), n))
+        out.append(line)
+    return out

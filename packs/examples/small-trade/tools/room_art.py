@@ -9,13 +9,14 @@ and the wheel's sprite.
     pictures/store_room.png    Pell's store room, behind the lamp hall, 640 by 360: the same wall lit by a
                                lantern, a doorway back to the hall on the left, shelves of crates, tea, lamp
                                oil and wire on the back wall, and the counter on the right with a ledger on it
-    sprites/lamp_wheel.png     the wheel's nine frames, 112 by 144 each, in a row: a cabinet with three lamps on
-                               its top, a window of three reels and a lever on its right side
+    sprites/lamp_wheel.png     the wheel's nine frames, 112 by 150 each, in a row, in full colour with soft edges
+                               (tools/soft.py): a cabinet with three lamps on its top, a window of three reels and a
+                               lever on its right side, a soft shadow on the floor under it
     sprites/lamp_wheel.json    the sprite: its frames, their ticks, and the tags idle (its lamps chase), spin (the
                                reels turn, the lever down), win (three lamps, the lights flashing, firing
                                "chime") and lose (the reels stopped on no match, the lights dark)
 
-Both use the pack's one palette (tools/palette.py), and only entries below 240: in a room the game puts the
+The backdrops use the pack's one palette (tools/palette.py), and only entries below 240: in a room the game puts the
 toolkit's colours in entries 240 to 255 (the names it shows over what is pointed at are drawn in them). The
 wood and the plaster are the scenic entries nearest the colours asked for. Nothing here is random: the same
 files come out on every run.
@@ -27,6 +28,8 @@ import sys
 sys.dont_write_bytecode = True
 
 import palette
+import pngio
+import soft
 from art import Canvas
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,53 +199,74 @@ def store_backdrop():
 
 # --------------------------------------------------------------------------------------------------- wheel
 
-FW, FH = 112, 144
+FW, FH = 112, 150
 ORIGIN = (56, 143)
+FINER = 4  # painted so many times finer each way than the sheet
 LAMP, CUP, LEAF = 0, 1, 2
+C = {name: value[1:4] for name, value in palette.UI.items()}
+# (Dark to light, as the backdrops' wood is.)
+PLANK = ((52, 32, 22), (78, 48, 30), (104, 66, 38), (132, 86, 50), (160, 110, 66))
+METAL = ((110, 82, 30), (176, 132, 54), (226, 186, 96))
 
 
-def symbol(c, kind, x, y):
+def symbol(p, kind, x, y):
     """A reel's symbol, 16 by 20, its top left corner at (x, y)."""
     if kind == LAMP:
-        c.rect(x + 5, y + 14, 6, 4, E["grey_3"])
-        c.ellipse(x + 8, y + 9, 5, 6, E["amber"])
-        c.ellipse(x + 8, y + 10, 2.5, 3.5, E["amber_light"])
+        p.rect(x + 5, y + 14, 6, 4, C["grey_3"], .9)
+        p.ellipse(x + 8, y + 9, 5, 6, C["amber"], .9)
+        p.ellipse(x + 8, y + 10, 2.5, 3.5, C["amber_light"], 0, soft=.6)
     elif kind == CUP:
-        c.polygon([(x + 2, y + 4), (x + 14, y + 4), (x + 11, y + 15), (x + 5, y + 15)], E["teal"])
-        c.rect(x + 6, y + 15, 4, 2, E["teal_dark"])
-        c.rect(x + 4, y + 17, 8, 2, E["teal"])
-        c.rect(x + 4, y + 6, 2, 6, E["white"])
+        p.rect(x + 4, y + 17, 8, 2, C["teal"], .7)
+        p.rect(x + 6, y + 14.5, 4, 3, C["teal_dark"], .7)
+        p.polygon([(x + 2.5, y + 4.5), (x + 13.5, y + 4.5), (x + 11, y + 15), (x + 5, y + 15)], C["teal"], .9, round_=.6)
+        p.line([(x + 5, y + 6.5), (x + 6.2, y + 12)], C["white"], 1.2, .4)
     else:
-        c.polygon([(x + 8, y + 2), (x + 14, y + 9), (x + 8, y + 18), (x + 2, y + 9)], E["green"])
-        c.line(x + 8, y + 4, x + 8, y + 17, E["green_dark"])
+        p.polygon([(x + 8, y + 2), (x + 12.4, y + 6), (x + 13.6, y + 10), (x + 8, y + 18), (x + 2.4, y + 10), (x + 3.6, y + 6)],
+                  C["green"], .9, round_=.5)
+        p.line([(x + 8, y + 4), (x + 8, y + 18)], C["green_dark"], .9)
+        for down in (8, 12):
+            p.line([(x + 8, y + down + 2), (x + 11, y + down - .5)], C["green_dark"], .6)
+            p.line([(x + 8, y + down + 2), (x + 5, y + down - .5)], C["green_dark"], .6)
 
 
 def wheel(lamps, reels, offset=0, lever_down=False, dim=False):
     """A frame: which of the three top lamps are lit, the three reels' symbols (each turned on by
     `offset` of a symbol's height, in sixths), the lever, and all its lights dark."""
-    c = Canvas(FW, FH)
+    p = soft.Paint(FW, FH, FINER)
+    # The lever's mount and its rod, behind the cabinet's side; up, or pulled down.
+    p.rect(96, 73, 8, 12, METAL[0], .9)
+    end = 106 if lever_down else 44
+    p.limb([(102.5, 79), (102.5, end)], 3, C["grey_3"], .9)
+    p.ellipse(102.5, end, 5, 5, C["red"], 1.1)
+    p.ellipse(100.9, end - 1.8, 1.3, 1.1, C["white"], 0, soft=.5)
     # The cabinet, with an arched top and feet.
-    c.rect(14, 40, 84, 96, WOOD[2])
-    c.ellipse(56, 40, 42, 22, WOOD[2])
-    c.rect(14, 40, 4, 96, WOOD[3])
-    c.rect(94, 40, 4, 96, WOOD[1])
-    c.rect(14, 132, 84, 4, WOOD[0])
-    c.rect(18, 136, 10, 8, WOOD[0])
-    c.rect(84, 136, 10, 8, WOOD[0])
+    for x in (18, 84):
+        p.rect(x, 133, 10, 10.5, PLANK[0], .8)
+    p.ellipse(56, 40, 42, 22, PLANK[2], .8)
+    p.rect(14, 38, 84, 98, lambda nx, ny: soft.mixed(PLANK[3], PLANK[1], soft.between(nx, -1.1, 1.3)), .25, round_=1)
+    p.ellipse(56, 41, 39, 19, PLANK[3], .5, soft=.8)
+    p.rect(17, 41, 78, 92, lambda nx, ny: soft.mixed(PLANK[2], PLANK[1], soft.between(nx + ny * .4, -.4, 1.6)), 0, round_=1)
+    for i in range(1, 6):                                   # the boards' seams and their grain
+        p.line([(17 + i * 13, 86), (17 + i * 13, 132)], PLANK[1], .7, .3)
+        p.line([(12 + i * 13, 90 + i * 5 % 9), (12.6 + i * 13, 126 - i * 7 % 11)], PLANK[1], .4, .5)
+    p.rect(14, 131, 84, 5, PLANK[0], .8, .3)
     # The three lamps on its top.
     for i, x in enumerate((36, 56, 76)):
         lit = lamps[i] and not dim
-        c.ellipse(x, 30, 6, 6, BRASS[0])
-        c.ellipse(x, 30, 4, 4, E["amber_light"] if lit else E["amber_dark"])
         if lit:
-            c.dot(x - 1, 28, E["white"])
+            p.ellipse(x, 30, 8, 8, soft.mixed(PLANK[3], C["amber"], .5), 0, soft=2.5)
+        p.ellipse(x, 30, 6, 6, METAL[1], 1.1, .35)
+        p.ellipse(x, 30, 4.2, 4.2, C["amber_light"] if lit else soft.mixed(C["amber_dark"], C["ink"], .35), .3 if lit else .9)
+        p.ellipse(x - 1.2, 28.6, 1.5 if lit else .8, 1.2 if lit else .6, C["white"] if lit else C["amber"], 0, soft=.5)
     # The window of the reels.
-    c.rect(22, 50, 68, 34, BRASS[1])
-    c.rect(25, 53, 62, 28, E["ink"])
+    p.rect(22, 50, 68, 34, METAL[1], .9, .4, round_=1.5)
+    p.rect(25, 53, 62, 28, C["ink"], 0, round_=.8)
+    paper = C["grey_4"] if not dim else C["grey_2"]
     for i in range(3):
-        # (Each reel drawn by itself and laid in its place, so that a symbol turning past the
-        # window's edge is cut there.)
-        reel = Canvas(18, 26, E["grey_4"] if not dim else E["grey_2"])
+        # (Each reel painted by itself and laid in its place, so that a symbol turning past the
+        # window's edge is cut there. It is round: darker at its top and its bottom.)
+        reel = soft.Paint(18, 26, FINER)
+        reel.rect(-2, -2, 22, 30, lambda nx, ny: soft.mixed(paper, C["ink"], .55 * soft.between(abs(ny), .35, 1.0)), 0)
         kind = reels[i]
         if offset:
             shift = offset * 4
@@ -250,27 +274,16 @@ def wheel(lamps, reels, offset=0, lever_down=False, dim=False):
             symbol(reel, (kind + 1) % 3, 1, 26 - shift)
         else:
             symbol(reel, kind, 1, 3)
-        c.paste(reel, 27 + i * 20, 54)
-    c.rect(25, 53, 62, 1, E["ink"])
-    c.rect(25, 80, 62, 1, E["ink"])
+        p.put(reel, 27 + i * 20, 54)
     # The brass plate under it, and the tray the tokens fall into.
-    c.rect(26, 92, 60, 12, BRASS[0])
-    c.rect(28, 94, 56, 8, BRASS[1])
+    p.rect(26, 92, 60, 12, METAL[0], .9, .35, round_=1.2)
+    p.rect(28, 94, 56, 8, METAL[1], .6, round_=.8)
     for x in range(32, 82, 8):
-        c.dot(x, 98, BRASS[2] if not dim else BRASS[0])
-    c.rect(34, 112, 44, 12, E["ink"])
-    c.rect(34, 112, 44, 2, WOOD[0])
-    # The lever on its right side: up, or pulled down.
-    c.rect(98, 74, 6, 10, BRASS[0])
-    if lever_down:
-        c.rect(101, 82, 3, 22, E["grey_3"])
-        c.ellipse(102, 106, 5, 5, E["red"])
-        c.dot(101, 104, E["white"])
-    else:
-        c.rect(101, 46, 3, 30, E["grey_3"])
-        c.ellipse(102, 44, 5, 5, E["red"])
-        c.dot(101, 42, E["white"])
-    return c
+        p.ellipse(x + .5, 98, 1.3, 1.3, METAL[2] if not dim else METAL[0], .8)
+    p.rect(33, 111, 46, 14, PLANK[0], .5, .2, round_=1.2)
+    p.rect(34.5, 113, 43, 11, C["ink"], 0, round_=1)
+    p.line([(36, 123.4), (76, 123.4)], PLANK[2], .8, .4)
+    return soft.on_floor(soft.smaller(p.pixels(), FINER), 57, 142, 54, 7.5, .6)
 
 
 def sprite():
@@ -285,10 +298,8 @@ def sprite():
         ("win", wheel((0, 0, 0), (LAMP, LAMP, LAMP)), 9),
         ("lose", wheel((0, 0, 0), (CUP, LAMP, LEAF), 0, False, True), 70),
     ]
-    sheet = Canvas(FW * len(frames), FH)
-    for i, (_, frame, _) in enumerate(frames):
-        sheet.paste(frame, i * FW, 0)
-    sheet.save(os.path.join(OUT, "sprites/lamp_wheel.png"))
+    pngio.write_rgba(os.path.join(OUT, "sprites/lamp_wheel.png"), FW * len(frames), FH,
+                     soft.side_by_side([frame for _, frame, _ in frames]))
     tags = {}
     for i, (tag, _, _) in enumerate(frames):
         tags.setdefault(tag, [i, i])[1] = i

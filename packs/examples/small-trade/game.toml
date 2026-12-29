@@ -12,7 +12,7 @@ subsystems = ["chart", "travel", "trade", "talks", "ending"]
 # who walks in them (an actor) with format 5, and the rooms' entries and exits, saving in a room
 # (rules/saving.json) and the trade page over a room with format 6. The script also gives the order book, a form (a
 # page of controls: scripts/order_book.lua, layouts/controls/order_book.json), which came with format 7.
-# The talks' speakers are sprites in full colour, which came with format 11.
+# The rooms' sprites and the talks' speakers are in full colour, which came with format 11.
 script = "scripts/wheel.lua"
 
 # The conversations the game has: dialog/conversations.json lists each one's graph, words and scene.
