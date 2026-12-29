@@ -349,18 +349,19 @@ result list_emitters(studio_session& on, const std::string&, const json& args) {
 /// The keys an emitter may have, on a model or in a room.
 core::result<void> known_keys(const json& of, bool room) {
     const std::vector<std::string_view> known =
-        room
-            ? std::vector<std::string_view>{"id", "effect", "at", "facing", "area", "baseline"}
-            : std::vector<std::string_view>{"id", "effect", "at", "facing", "drive", "from_damage"};
+        room ? std::vector<std::string_view>{"id", "effect", "at", "facing", "area", "baseline"}
+             : std::vector<std::string_view>{"id",     "effect", "at",         "facing",
+                                             "nozzle", "drive",  "from_damage"};
     for (const auto& [key, value] : of.items())
         if (std::ranges::find(known, key) == known.end())
-            return refuse("An emitter " + std::string(room ? "of a room" : "of a model") +
-                          " has nothing named '" + key + "'. It takes " +
-                          (room ? "id, effect, at, facing, area and baseline, for example "
-                                  "{\"effect\": \"steam\", \"at\": [440, 270]}."
-                                : "id, effect, at, facing, drive and from_damage, for example "
-                                  "{\"effect\": \"wake\", \"at\": [0, -150, 0], \"facing\": [0, "
-                                  "-1, 0]}."));
+            return refuse(
+                "An emitter " + std::string(room ? "of a room" : "of a model") +
+                " has nothing named '" + key + "'. It takes " +
+                (room ? "id, effect, at, facing, area and baseline, for example "
+                        "{\"effect\": \"steam\", \"at\": [440, 270]}."
+                      : "id, effect, at, facing, nozzle, drive and from_damage, for example "
+                        "{\"effect\": \"wake\", \"at\": [0, -150, 0], \"facing\": [0, "
+                        "-1, 0]}."));
     return {};
 }
 
@@ -610,7 +611,9 @@ void add_particle_commands(std::vector<command>& all) {
                "on a model as {\"at\": [right, ahead, up], \"effect\": \"wake\", "
                "\"facing\": [0, -1, 0], \"drive\": true, \"id\": \"wake\"}, with "
                "\"from_damage\": 40 in place of drive for one that starts when the hull is "
-               "damaged; in a room as {\"at\": [440, 270], \"effect\": \"steam\", "
+               "damaged, and \"nozzle\": 30 (a radius) or [7, 20] (to each side, up and down) "
+               "where they leave from a whole nozzle; in a room as {\"at\": [440, 270], "
+               "\"effect\": \"steam\", "
                "\"facing\": [0, -1], \"area\": {\"box\": [0, 0, 60, 8]}, \"baseline\": "
                "300}; only at is needed"}}),
          change_emitter});

@@ -43,6 +43,10 @@ std::array<std::uint8_t, 4> colour_at(const supply::particle_effect& e, double t
 std::vector<render::gpu_particle> particle_marks(const view3d& view, const paint_target& target,
                                                  int most);
 
+/// The edges of an emitter's nozzle from its middle, to the side and up, in the model's axes and
+/// units (nothing where it has none): square to the way it faces.
+std::array<std::array<double, 3>, 2> nozzle_edges(const supply::model_emitter& emitter);
+
 /// Where the emitters of a scene were over the last seconds, and the bursts let off.
 class particle_sources {
 public:
@@ -53,6 +57,10 @@ public:
     struct moment {
         vec at{}, facing{};
         float level = 0;
+        /// The nozzle its particles leave from anywhere in: from `at` as far as these to both sides
+        /// (nothing: all from `at`), in the world's axes; with corners, or round.
+        vec across{}, up{};
+        bool square = false;
     };
 
     /// `ticks_per_second` of the ticks below; `effects` are those the names stand for, and are to

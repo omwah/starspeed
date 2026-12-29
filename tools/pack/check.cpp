@@ -1648,13 +1648,41 @@ private:
         check_emitters(file, *looks);
     }
 
-    /// Each emitter gives off a kind of particles that the pack has and that has a rate.
+    /// The radius of the largest of the models `name` stands for (0: none is known).
+    double largest_radius(const std::string& name) {
+        double largest = 0;
+        for (const auto& [set, mesh] : models_named(name)) {
+            const std::string path = "models/" + set + ".json";
+            const auto text = files_.read(path);
+            const auto list = text ? games::supply::read_mesh_list_json(
+                                         std::string(text->begin(), text->end()), path)
+                                   : core::fail(core::errc::not_found, path);
+            if (list)
+                for (const auto& entry : list->entries)
+                    if (entry.name == mesh)
+                        largest = std::max(largest, static_cast<double>(entry.radius));
+        }
+        return largest;
+    }
+
+    /// Each emitter gives off a kind of particles that the pack has and that has a rate, from a
+    /// nozzle no larger than its model.
     void check_emitters(const std::string& file, const games::supply::model_looks& looks) {
         const auto kinds = particle_kinds();
         if (!kinds)
             return;
         for (const auto& [name, emitters] : looks.emitters)
             for (const auto& emitter : emitters) {
+                if (const auto largest = largest_radius(name);
+                    largest > 0 && std::max(emitter.nozzle[0], emitter.nozzle[1]) > largest)
+                    add_warning(file, "emitters",
+                                "'" + name + "': the emitter '" + emitter.id +
+                                    "': the 'nozzle' "
+                                    "is larger than the whole model, whose radius is " +
+                                    short_of(static_cast<float>(largest)) +
+                                    ". Give the nozzle's own radius in the model's units, or "
+                                    "for one with corners how far it reaches from its middle to "
+                                    "each side and up and down.");
                 const std::string whose = "'" + name + "': the emitter '" + emitter.id + "': ";
                 if (const auto wrong = effect_fault(*kinds, emitter.effect); !wrong.empty())
                     add(file, "emitters", whose + wrong);

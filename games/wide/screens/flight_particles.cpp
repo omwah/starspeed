@@ -33,6 +33,10 @@ vec turned(const wide::mat& facing, const std::array<float, 3>& v) {
             static_cast<double>(out.z) / 256};
 }
 
+std::array<float, 3> in_floats(const std::array<double, 3>& v) {
+    return {static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2])};
+}
+
 /// `v` made a thousand long.
 std::array<float, 3> made_long(const std::array<double, 3>& v) {
     const double length = std::hypot(v[0], v[1], v[2]);
@@ -143,10 +147,14 @@ void flight_particles::note(const wide::wide_world& world, std::int64_t frame, i
                     ? leak_level(*e.from_damage, i == 0 ? ship_damage : hull_damage(world, i))
                     : 100;
             const auto place = turned(b.facing, e.at);
+            const auto edges = present::nozzle_edges(e);
             const moment now{
                 {b.at.x / 256.0 + place[0], b.at.y / 256.0 + place[1], b.at.z / 256.0 + place[2]},
                 turned(b.facing, made_long({e.facing[0], e.facing[1], e.facing[2]})),
-                static_cast<float>(level)};
+                static_cast<float>(level),
+                turned(b.facing, in_floats(edges[0])),
+                turned(b.facing, in_floats(edges[1])),
+                e.square_nozzle};
             const auto name = std::to_string(i) + "/" + e.id;
             if (made)
                 sources_->begin(name, e.effect, frame, now, i);

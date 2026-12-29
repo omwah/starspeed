@@ -132,6 +132,10 @@ TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
                     {"id", "valve"},
                     {"values", {{"from_damage", nullptr}, {"drive", true}}}},
                    looks);
+    const auto wide =
+        there_and_back(on, "emitter.set",
+                       {{"model", "courier"}, {"id", "wake"}, {"values", {{"nozzle", 12}}}}, looks);
+    EXPECT_EQ(wide["emitters"]["courier"][0]["nozzle"], 12);
     const auto first = there_and_back(on, "emitter.add",
                                       {{"model", "buoy"}, {"emitter", {{"at", {0, 0, 0}}}}}, looks);
     EXPECT_EQ(first["emitters"]["buoy"][0]["facing"].dump(), "[0,0,1]");

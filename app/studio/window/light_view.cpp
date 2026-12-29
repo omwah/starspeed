@@ -399,6 +399,44 @@ void app::lights_inspector() {
     }
 }
 
+namespace {
+
+/// What the particles of `emitter` leave from: one place, or a nozzle and its size. What is changed
+/// goes into `values`.
+void nozzle_inspector(const json& emitter, json& values) {
+    const std::string has = !emitter.contains("nozzle")    ? "none"
+                            : emitter["nozzle"].is_array() ? "square"
+                                                           : "round";
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour::dim), "%s",
+                       tr("particles.nozzle").c_str());
+    ImGui::SameLine(std::min(px(150), ImGui::GetContentRegionAvail().x * .5f));
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##nozzle", tr("particles.nozzle." + has).c_str())) {
+        for (const std::string form : {"none", "round", "square"})
+            if (ImGui::Selectable(tr("particles.nozzle." + form).c_str(), has == form) &&
+                has != form) {
+                // (As large as it was, where it was one of the other form.)
+                const json size = has == "none"     ? json(20)
+                                  : has == "square" ? emitter["nozzle"][0]
+                                                    : emitter["nozzle"];
+                values["nozzle"] = form == "none"    ? json()
+                                   : form == "round" ? size
+                                                     : json::array({size, size});
+            }
+        ImGui::EndCombo();
+    }
+    if (has == "none")
+        return;
+    json size = emitter["nozzle"];
+    const bool square = has == "square";
+    if (number_slider(tr(square ? "particles.nozzle_sides" : "particles.nozzle_radius").c_str(),
+                      size, square ? 2 : 1, 0.1f, 1000, true))
+        values["nozzle"] = size;
+}
+
+} // namespace
+
 /// The emitters of the body chosen: what each gives off, where and when.
 void app::emitters_inspector() {
     if (!lit() || lights_.model.empty())
@@ -481,6 +519,7 @@ void app::emitters_inspector() {
         json facing = emitter["facing"];
         if (three_numbers(tr("particles.facing").c_str(), facing, 0.01f, "%.2f"))
             values["facing"] = facing;
+        nozzle_inspector(emitter, values);
         json at = emitter["at"];
         if (three_numbers(tr("particles.at").c_str(), at, 1, "%.0f"))
             values["at"] = at;

@@ -870,6 +870,7 @@ off, on a model (`content/model_looks.json`) or [in a room](rooms.md#particles) 
 ```
 starspeed-studio my-pack particle.set name=steam values={}
 starspeed-studio my-pack emitter.add model=tug emitter='{"id": "valve", "at": [-90, -200, 80], "effect": "steam", "from_damage": 40}'
+starspeed-studio my-pack emitter.set model=tug id=wake values='{"nozzle": 30}'
 starspeed-studio my-pack emitter.add room=berth emitter='{"at": [420, 57], "effect": "steam", "facing": [0, 1]}'
 ```
 
@@ -1204,7 +1205,8 @@ In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
   right-drag slides, Shift with a right-drag turns, and the wheel comes nearer.
 - Below the lights are the model's emitters of particles, with **Add an emitter**. They are the diamonds over the
   picture, moved and turned as the lights are. Choose one to say what it gives off, with a small moving picture of each
-  kind, and when it runs: all the time, with the drive, or once the hull is damaged.
+  kind, when it runs (all the time, with the drive, or once the hull is damaged), and what it leaves from: one place, or
+  a round nozzle or one with corners, with its size.
 - In a timeline scene, right-click a body's effects to turn one of its lights or emitters up or down.
 
 **Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the

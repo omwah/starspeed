@@ -31,23 +31,25 @@ std::array<float, 3> units(const vec64& v) {
             static_cast<float>(v.z) / 256};
 }
 
+/// `v` of a body's axes, in whole units, in the world's.
+vec turned(const wide::mat& facing, const vec& v) {
+    const auto out = wide::rotate(facing, {static_cast<std::int64_t>(v[0] * 256.0),
+                                           static_cast<std::int64_t>(v[1] * 256.0),
+                                           static_cast<std::int64_t>(v[2] * 256.0)});
+    return {static_cast<double>(out.x) / 256, static_cast<double>(out.y) / 256,
+            static_cast<double>(out.z) / 256};
+}
+
 /// `at` on a body and the way `facing` from there, both in the body's axes, in the world's.
-moment on_body(const wide::vec& body, const wide::mat& turned, const std::array<float, 3>& at,
+moment on_body(const wide::vec& body, const wide::mat& how, const std::array<float, 3>& at,
                const std::array<float, 3>& facing, float level) {
-    const auto turn = [&turned](const std::array<float, 3>& v) {
-        const auto out = wide::rotate(turned, {static_cast<std::int64_t>(v[0] * 256.0),
-                                               static_cast<std::int64_t>(v[1] * 256.0),
-                                               static_cast<std::int64_t>(v[2] * 256.0)});
-        return vec{static_cast<double>(out.x) / 256, static_cast<double>(out.y) / 256,
-                   static_cast<double>(out.z) / 256};
-    };
-    const auto place = turn(at);
+    const auto place = turned(how, {at[0], at[1], at[2]});
     const auto here = units(body);
     // (The way is made a thousand long first: it may be given as short as may be.)
     const float length = std::hypot(facing[0], facing[1], facing[2]);
     const float by = length > 0 ? 1000 / length : 0;
     return {{here[0] + place[0], here[1] + place[1], here[2] + place[2]},
-            turn({facing[0] * by, facing[1] * by, facing[2] * by}),
+            turned(how, {facing[0] * by, facing[1] * by, facing[2] * by}),
             level};
 }
 
@@ -86,10 +88,12 @@ void emitters::note(const director& scene, std::int64_t tick) {
         for (const auto& e : *on_model) {
             if (followed++ >= most_emitters)
                 break;
-            sources_.note(bodies.id_of(slot) + "/" + e.id, e.effect, tick,
-                          on_body(b.at, b.facing, e.at, e.facing,
-                                  static_cast<float>(scene.emitting(slot, e))),
-                          jumped);
+            auto now = on_body(b.at, b.facing, e.at, e.facing,
+                               static_cast<float>(scene.emitting(slot, e)));
+            const auto edges = present::nozzle_edges(e);
+            now.across = turned(b.facing, edges[0]), now.up = turned(b.facing, edges[1]);
+            now.square = e.square_nozzle;
+            sources_.note(bodies.id_of(slot) + "/" + e.id, e.effect, tick, now, jumped);
         }
     }
     were_ = std::move(are);

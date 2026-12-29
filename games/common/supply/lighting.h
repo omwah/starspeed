@@ -78,7 +78,11 @@ struct model_emitter {
     std::string id;
     std::string effect; ///< its name among the `particle_effects`
     std::array<float, 3> at{}, facing{};
-    bool drive = false; ///< as strong as the drive burns
+    /// The nozzle about `at`, square to `facing`, that they leave from anywhere in: how far it
+    /// reaches to each side (level on the model) and up and down, in units (0: all from `at`).
+    std::array<float, 2> nozzle{};
+    bool square_nozzle = false; ///< it has corners (else it is round)
+    bool drive = false;         ///< as strong as the drive burns
     /// The hull's damage, in per cent, it begins at (none: it runs from the start). In a 3D scene
     /// one with this is off until the script turns it on.
     std::optional<int> from_damage;

@@ -95,6 +95,13 @@
             "effect": {"description": "The kind of particles, by its name in content/particles.json.", "type": "string", "minLength": 1},
             "at": {"description": "Where on the model, in its units: right, ahead, up.", "type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
             "facing": {"description": "The way the particles leave: right, ahead, up; not all zero.", "type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
+            "nozzle": {
+              "description": "The nozzle about 'at' that the particles leave from anywhere in, square to 'facing', in the model's units: the radius of a round one, or for one with corners how far it reaches from its middle to each side and up and down. Without it they all leave from 'at'.",
+              "oneOf": [
+                {"type": "number", "minimum": 0.1, "maximum": 10000},
+                {"type": "array", "items": {"type": "number", "minimum": 0.1, "maximum": 10000}, "minItems": 2, "maxItems": 2}
+              ]
+            },
             "drive": {"description": "true: it runs as strongly as the ship's drive burns.", "type": "boolean"},
             "from_damage": {"description": "The hull's damage it begins at, per cent. In a 3D scene an emitter with this key is off until the scene turns it on.", "type": "integer", "minimum": 0, "maximum": 100}
           }

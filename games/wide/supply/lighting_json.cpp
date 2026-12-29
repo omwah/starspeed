@@ -281,6 +281,25 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                                    made.facing[2]);
                     for (auto& part : made.facing)
                         part = static_cast<float>(part / length);
+                } else if (key == "nozzle") {
+                    std::array<float, 2> reach{};
+                    const bool two = value.is_array() && value.size() == 2;
+                    const auto fits = [](const json& one, float& into) {
+                        if (!one.is_number() || !(one.get<double>() >= 0.1) ||
+                            !(one.get<double>() <= 10000))
+                            return false;
+                        into = one.get<float>();
+                        return true;
+                    };
+                    if (two ? !fits(value[0], reach[0]) || !fits(value[1], reach[1])
+                            : !fits(value, reach[0]))
+                        return refused("the size of the nozzle the particles leave from, in the "
+                                       "model's units from 0.1 to 10000: the radius of a round "
+                                       "one, for example 30, or for one with corners how far it "
+                                       "reaches from its middle to each side and up and down, for "
+                                       "example [7, 20]");
+                    made.nozzle = {reach[0], two ? reach[1] : reach[0]};
+                    made.square_nozzle = two;
                 } else if (key == "drive") {
                     if (!value.is_boolean())
                         return refused("true for an emitter as strong as the ship's drive burns, "
@@ -294,7 +313,7 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                 } else {
                     return bad(of + "The key '" + key +
                                "' is not known here. An emitter may give 'id', 'effect', 'at', "
-                               "'facing', 'drive' and 'from_damage'.");
+                               "'facing', 'nozzle', 'drive' and 'from_damage'.");
                 }
             }
             if (made.effect.empty() || !entry.contains("at") || !entry.contains("facing"))

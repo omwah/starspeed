@@ -138,6 +138,28 @@ TEST(lighting_check, a_scenes_own_strengths_need_the_packs_lighting) {
     EXPECT_TRUE(has(told(R"({"shade": 140})"), "the pack does not ask for lighting"));
 }
 
+TEST(lighting_check, a_nozzle_larger_than_its_model_is_warned_of) {
+    const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "nozzles";
+    fs::remove_all(pack);
+    fs::create_directories(pack.parent_path());
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", pack,
+             fs::copy_options::recursive);
+    const auto warned = [&](const std::string& size) {
+        std::ofstream(pack / "content/model_looks.json", std::ios::binary)
+            << R"({"emitters": {"courier": [{"id": "wake", "effect": "wake", "at": [0, -138, 0],
+                "facing": [0, -1, 0], "nozzle": )" +
+                   size + "}]}}";
+        const auto found = check_pack(pack);
+        return std::ranges::any_of(found, [](const auto& one) {
+            return format(one).find("the 'nozzle' is larger than the whole model") !=
+                   std::string::npos;
+        });
+    };
+    EXPECT_FALSE(warned("20"));
+    EXPECT_TRUE(warned("2000"));
+    EXPECT_TRUE(warned("[4, 2000]"));
+}
+
 TEST(lighting_check, a_blow_lets_off_kinds_of_particles_the_pack_has_in_a_burst) {
     const fs::path pack = starspeed::test_files::temp_root() / "lighting_check" / "blows";
     fs::remove_all(pack);

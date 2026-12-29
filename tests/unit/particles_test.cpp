@@ -100,6 +100,50 @@ TEST(particles, are_the_same_at_a_moment_however_it_is_reached) {
     EXPECT_GT(followed, 40u);
 }
 
+TEST(particles, they_leave_from_anywhere_on_a_nozzle_and_as_many_as_from_one_place) {
+    const auto effects = kinds();
+    supply::model_emitter e;
+    e.facing = {0, -1, 0};
+    EXPECT_EQ(starspeed::games::present::nozzle_edges(e), (std::array<std::array<double, 3>, 2>{}));
+    const auto given = [&](bool square) {
+        particle_sources s(effects, 70);
+        const auto edges = starspeed::games::present::nozzle_edges(e);
+        for (int t = 0; t <= 140; ++t)
+            s.note("ship/a", "puffs", t, {{0, 0, 0}, {0, -1, 0}, 100, edges[0], edges[1], square});
+        return s.at(140, {}, 1);
+    };
+    const auto point = given(false);
+    e.nozzle = {20, 5};
+    const auto edges = starspeed::games::present::nozzle_edges(e);
+    EXPECT_NEAR(std::abs(edges[0][0]), 20, 1e-6) << "to the side";
+    EXPECT_NEAR(std::abs(edges[1][2]), 5, 1e-6) << "up";
+    for (const bool square : {false, true}) {
+        const auto spread = given(square);
+        ASSERT_EQ(spread.size(), point.size());
+        std::array<int, 4> quarters{};
+        int corners = 0;
+        for (const auto& p : spread) {
+            const auto from =
+                std::ranges::find_if(point, [&](const auto& q) { return q.rank == p.rank; });
+            ASSERT_NE(from, point.end());
+            const double x = (p.at[0] - from->at[0]) / 20, z = (p.at[2] - from->at[2]) / 5;
+            EXPECT_NEAR(p.at[1], from->at[1], 1e-6);
+            EXPECT_LE(std::abs(x), 1 + 1e-6);
+            EXPECT_LE(std::abs(z), 1 + 1e-6);
+            corners += std::hypot(x, z) > 1 + 1e-6;
+            ++quarters[(x > 0 ? 1U : 0U) + (z > 0 ? 2U : 0U)];
+        }
+        EXPECT_EQ(corners > 0, square);
+        for (const int count : quarters)
+            EXPECT_GT(count, static_cast<int>(spread.size()) / 10);
+    }
+    // One that faces straight up has a nozzle too.
+    e.facing = {0, 0, 1};
+    const auto over = starspeed::games::present::nozzle_edges(e);
+    EXPECT_NEAR(std::abs(over[0][0]), 20, 1e-6);
+    EXPECT_NEAR(std::abs(over[1][1]), 5, 1e-6);
+}
+
 TEST(particles, a_steady_emitter_begins_as_if_it_had_been_running_and_one_put_elsewhere_too) {
     const auto effects = kinds();
     particle_sources s(effects, 70);
@@ -340,6 +384,13 @@ TEST(particles, a_models_emitters_are_read_and_what_is_wrong_is_refused) {
     EXPECT_EQ(failure("{" + whole + R"(, "drive": true})"), "");
     EXPECT_NE(failure("{" + whole + R"(, "drive": true, "from_damage": 1})").find("cannot both"),
               std::string::npos);
+    EXPECT_EQ(failure("{" + whole + R"(, "nozzle": 30})"), "");
+    EXPECT_EQ(failure("{" + whole + R"(, "nozzle": [7, 20]})"), "");
+    for (const char* size : {"0", "-4", "[4]", "[4, 0]", "[4, 5, 6]", "\"wide\"", "20000"})
+        EXPECT_NE(failure("{" + whole + R"(, "nozzle": )" + size + "}")
+                      .find("the radius of a round one, for example 30"),
+                  std::string::npos)
+            << size;
     EXPECT_NE(failure("{" + whole + "}, {" + whole + "}").find("this 'id'"), std::string::npos);
     EXPECT_NE(failure(R"({"id": "a"})").find("must give 'effect', 'at' and 'facing'"),
               std::string::npos);

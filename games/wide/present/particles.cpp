@@ -40,7 +40,7 @@ std::uint32_t mixed(std::uint32_t h) {
 }
 
 /// What each scattered number of a particle is for.
-enum use : std::uint32_t { rank, moment_of, turn, lean, fast, large, gust };
+enum use : std::uint32_t { rank, moment_of, turn, lean, fast, large, gust, side, height };
 
 vec scaled(const vec& v, double by) {
     return {v[0] * by, v[1] * by, v[2] * by};
@@ -72,6 +72,31 @@ double scattered(std::uint32_t number, std::int64_t k, std::uint32_t use) {
     const auto h = mixed(number + 0x9E3779B9u * use) ^
                    mixed(static_cast<std::uint32_t>(static_cast<std::uint64_t>(k)) + 0x632BE5ABu);
     return mixed(h) / 4294967296.0;
+}
+
+namespace {
+
+/// Where on its nozzle the particle `k` leaves, as parts of the way from the middle to the edge
+/// (-1 to 1): as many on each part of the nozzle.
+std::array<double, 2> place_on_nozzle(std::uint32_t number, std::int64_t k, bool square) {
+    const double a = scattered(number, k, side), b = scattered(number, k, height);
+    if (square)
+        return {2 * a - 1, 2 * b - 1};
+    const double out = std::sqrt(a), about = 2 * std::numbers::pi * b;
+    return {out * std::cos(about), out * std::sin(about)};
+}
+
+} // namespace
+
+std::array<std::array<double, 3>, 2> nozzle_edges(const supply::model_emitter& e) {
+    if (e.nozzle[0] <= 0)
+        return {};
+    // (Level on the model; where it faces straight up or down, from the model's left to right.)
+    const auto facing = unit({e.facing[0], e.facing[1], e.facing[2]});
+    auto across = unit(cross(facing, {0, 0, 1}));
+    if (across == vec{})
+        across = {1, 0, 0};
+    return {scaled(across, e.nozzle[0]), scaled(cross(across, facing), e.nozzle[1])};
 }
 
 double strength_at(const particle_effect& e, double through) {
@@ -163,8 +188,9 @@ void particle_sources::note(std::string_view name, const std::string& effect, st
                                    static_cast<double>(kind->second.life) * ticks_))) {
         for (std::int64_t k = 1; k < gone; ++k) {
             const double part = static_cast<double>(k) / static_cast<double>(gone);
-            last->moments.push_back(
-                {sum(scaled(was, 1 - part), scaled(now.at, part)), now.facing, 0});
+            auto between = now;
+            between.at = sum(scaled(was, 1 - part), scaled(now.at, part)), between.level = 0;
+            last->moments.push_back(between);
         }
         last->moments.push_back(now);
         last->strongest = std::max(last->strongest, now.level);
@@ -282,6 +308,14 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
         p.from = since < 0 ? sum(a.at, scaled(p.going, since / ticks_))
                            : sum(scaled(a.at, 1 - part), scaled(b.at, part));
         p.facing = sum(scaled(a.facing, 1 - part), scaled(b.facing, part));
+        // (From a place of its own on the nozzle.)
+        if (a.across != vec{} || a.up != vec{}) {
+            const auto [right, over] = place_on_nozzle(t.number, k, a.square);
+            const auto edge = [&](const vec& from, const vec& to, double by) {
+                return scaled(sum(scaled(from, 1 - part), scaled(to, part)), by);
+            };
+            p.from = sum(p.from, sum(edge(a.across, b.across, right), edge(a.up, b.up, over)));
+        }
         p.age = (now - left) / ticks_;
         p.rank = own / share;
         out.push_back(flown(e, p, eye));

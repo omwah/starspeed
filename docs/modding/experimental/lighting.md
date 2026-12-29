@@ -131,7 +131,7 @@ there are, by name (its keys are in [the particles schema](../schemas/particles.
 
 ```json
 {"emitters": {"tug": [
-  {"id": "wake", "effect": "wake", "at": [0, -490, 26], "facing": [0, -1, 0], "drive": true},
+  {"id": "wake", "effect": "wake", "at": [0, -490, 26], "facing": [0, -1, 0], "nozzle": 30, "drive": true},
   {"id": "valve", "effect": "vapour", "at": [-90, -200, 80], "facing": [-1, 0, 0], "from_damage": 40}
 ]}}
 ```
@@ -144,6 +144,10 @@ Particles are drawn where the pack has `content/lighting.json` too, in its [3D s
 - An emitter runs all the time, at 100 per cent. One with `drive` runs as strongly as the ship's drive burns
   (`b:glow`). One with `from_damage` waits for damage: a 3D scene turns it on with `b:emit(id, level)`, more as the hull
   gets worse. `b:emit` works on every emitter; on a timeline it is a clip of the kind `particles`.
+- `nozzle` has the particles leave from anywhere on a nozzle about `at`, square to `facing`, and not all from one place.
+  A number is the radius of a round one, in the model's units; `[7, 20]` is one with corners that reaches 7 to each side
+  of its middle and 20 up and down. It gives off no more for being large. Give each nozzle of a ship an emitter of its
+  own, a little inside its rim.
 - `fade` is the first and the last part of a particle's life, in per cent, over which it comes up and thins out: `[0, 50]`
   without the key.
 - `gusts` has them come in short gusts, as sparks from a cable do. `burst` is how many leave at once with `s.burst`.
