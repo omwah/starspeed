@@ -237,6 +237,7 @@ public:
     /// What a script asks for is opened over the page as a page is: it holds nothing of its own
     /// that one could leave behind (what it opens, it opens over itself or in its place).
     bool takes_requests() const override { return true; }
+    void ask_to_save() override { file_keys_.ask_to_save(name(), system_); }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
@@ -1663,6 +1664,9 @@ public:
     bool takes_pages() const override { return can_pause(); }
     /// (What a script asked for is opened only over a cockpit with no fight on, as a page is.)
     bool takes_requests() const override { return can_pause() && !holds_a_fight() && !call_; }
+    /// (At rest alone, whatever the game says of where it may be saved: with no fleet about, no
+    /// craft or probe out and no drive.)
+    void ask_to_save() override;
     /// A fight is on from the first shot (the ships of another species have turned on the ship, or
     /// it on them), or from the moment the attack is decided (a fleet's warning has started its
     /// countdown, or a meeting has a frame it engages at), until it has ended or is called off; a

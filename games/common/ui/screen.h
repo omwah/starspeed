@@ -141,6 +141,10 @@ public:
     /// Whether what a script asked to be opened (hooks/script_requests.h) may be opened over the
     /// screen now, with `open_page`: a safe point (the star chart; a cockpit with no fight on).
     virtual bool takes_requests() const { return false; }
+    /// Asks for a save of the game as the screen stands, as its save key does, where the screen is
+    /// at rest (what the key opens its dialog with is called, and no dialog comes of it while the
+    /// campaign makes its automatic save). A screen that has no such key does nothing.
+    virtual void ask_to_save() {}
     /// Whether a fight is on in the screen: from the first shot, or from the moment the attack is
     /// decided (a fleet's warning has started its countdown, or a meeting's fleet will engage),
     /// until it has ended or is called off (a practice fight from its start; ships that

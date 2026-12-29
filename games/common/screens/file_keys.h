@@ -54,6 +54,12 @@ public:
         return std::nullopt;
     }
 
+    /// The save key's asking, with no key pressed (see `ui::screen::ask_to_save`).
+    void ask_to_save(std::string_view screen, entt::entity system) const {
+        if (open_)
+            open_(true, screen, system, nullptr);
+    }
+
 private:
     opener open_;
     std::string refusal_;

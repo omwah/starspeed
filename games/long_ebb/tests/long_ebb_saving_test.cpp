@@ -705,6 +705,42 @@ TEST(long_ebb_saving, no_save_is_made_in_the_drive) {
     EXPECT_TRUE(game.run.game->saved_names().empty());
 }
 
+TEST(long_ebb_saving, a_scripts_save_waits_out_the_drive_and_replaces_only_itself) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_automatic");
+    ASSERT_TRUE(game.begin());
+    auto* const map =
+        dynamic_cast<games::screens::starmap_screen*>(game.run.session->screens().top());
+    ASSERT_NE(map, nullptr);
+    ASSERT_TRUE(map->select(game.system(1)));
+    ASSERT_TRUE(press(*game.walk, "key:return"));
+    ASSERT_TRUE(skip_scenes(*game.walk));
+    const auto cockpit = [&] {
+        return dynamic_cast<games::screens::combat_screen*>(game.run.session->screens().top());
+    };
+    for (int i = 0; i < 60 && !(cockpit() && cockpit()->driving()); ++i)
+        game.walk->run_ticks(5);
+    ASSERT_TRUE(cockpit() && cockpit()->driving());
+    auto& requests = *game.run.host->requests();
+    requests.ask_save("m");
+    game.walk->run_ticks(30);
+    ASSERT_TRUE(cockpit() && cockpit()->driving());
+    EXPECT_TRUE(requests.save_waiting()) << "nothing is saved in the drive";
+    EXPECT_TRUE(game.run.game->saved_names().empty());
+    for (int wait = 0; wait < 800 && requests.save_waiting(); ++wait)
+        game.walk->run_ticks(5);
+    ASSERT_EQ(game.run.game->saved_names(), std::vector<std::string>{"autosave"});
+    ASSERT_TRUE(cockpit()) << "no dialog came of it";
+    requests.ask_save("m");
+    for (int wait = 0; wait < 40 && requests.save_waiting(); ++wait)
+        game.walk->run_ticks(5);
+    EXPECT_FALSE(requests.save_waiting());
+    EXPECT_EQ(game.run.game->saved_names().size(), 1u);
+    auto loaded = game.run.game->load_from(game.run.game->save_file_named("autosave"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ((*loaded)->name(), "cockpit");
+}
+
 TEST(long_ebb_saving, no_save_is_made_while_a_probe_is_out) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_probe_out");

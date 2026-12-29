@@ -1162,6 +1162,16 @@ void lua_mod_loader::give_requests(lua_mod& mod,
         }
         return ask(l, std::move(request));
     });
+    mod.define("autosave", [this, &mod, unsettled](lua_State* l) {
+        unsettled("autosave");
+        if (mod.loading())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.request_not_mods_main_chunk");
+        const bool playing = sources_.variables && sources_.variables() != nullptr;
+        if (playing)
+            sources_.requests->ask_save(mod.id());
+        lua_pushboolean(l, playing);
+        return 1;
+    });
     mod.define("talk.open", [ask](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::talk;

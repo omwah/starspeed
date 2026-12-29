@@ -1762,13 +1762,7 @@ campaign::make_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::scre
                 if (file.extension() != ".json")
                     file.replace_extension(
                         ".json"); // (a saved game of the original is not written over)
-                // (A game that says where it may be saved has the cockpit's save resume there.)
-                hooks::screen_args at;
-                at.system = ship_system();
-                if (!(data().saving.declared ? (site ? save_from(site->screen, site->args, file,
-                                                                 site->room, site->room_over)
-                                                     : save_from("cockpit", at, file))
-                                             : save_to(file)))
+                if (!save_at_site(site, file))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2],
                             nullptr};
                 return {};

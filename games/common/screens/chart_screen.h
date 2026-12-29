@@ -34,6 +34,7 @@ public:
     /// (A system's information is a page of its own, shown by the chart.)
     bool takes_pages() const override { return true; }
     bool takes_requests() const override { return true; }
+    void ask_to_save() override { file_keys_.ask_to_save(name(), selected()); }
     std::string_view name() const override { return informing_ ? "system_page" : "chart"; }
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
     /// The chart laid out as `layout` says (the original games' chart unless told otherwise).

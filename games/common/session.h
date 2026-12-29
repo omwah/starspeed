@@ -194,6 +194,11 @@ private:
     void hold_for_placed_scene(std::uint64_t this_tick);
     /// Makes what is asked (null where it cannot be, said on the error stream).
     std::unique_ptr<ui::screen> make_asked(const hooks::script_request& asked);
+    /// Has the save a script asked for made (hooks/script_requests.h), where the screen on top can
+    /// be saved as it stands.
+    void make_save_asked();
+    std::uint64_t settled_top_ = 0; ///< the screen on top as the last tick ended
+    std::uint64_t save_tried_ = 0, saved_ = 0; ///< the ticks it was last tried and made (0: never)
     /// The last 3D scene a moment placed that was opened: another placed waits while it is on top.
     std::uint64_t placed_serial_ = 0;
 

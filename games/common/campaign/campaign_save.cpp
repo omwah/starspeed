@@ -275,6 +275,49 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
     return saved;
 }
 
+core::result<void> campaign::save_at_site(const std::optional<resume_point>& site,
+                                          const std::filesystem::path& file) {
+    if (!data().saving.declared)
+        return save_to(file);
+    // (A game that says where it may be saved has the cockpit's save resume there.)
+    if (site)
+        return save_from(site->screen, site->args, file, site->room, site->room_over);
+    hooks::screen_args at;
+    at.system = ship_system();
+    return save_from("cockpit", at, file);
+}
+
+void campaign::make_autosave() {
+    const auto site = std::exchange(save_site_, std::nullopt);
+    // (Written beside the last one and put in its place whole, so that a program stopped in the
+    // middle leaves the last.)
+    auto file = save_dir_ / autosave_name;
+    file += ".json";
+    auto part = file;
+    part += ".part";
+    autosaved_ = save_at_site(site, part);
+    std::error_code ec;
+    if (*autosaved_) {
+        std::filesystem::rename(part, file, ec);
+        if (ec)
+            autosaved_ = fail(errc::io, core::tr("campaign_save.cannot_write", {file.string()}));
+    }
+    if (!*autosaved_)
+        std::filesystem::remove(part, ec);
+}
+
+bool campaign::autosave_over(ui::screen& shown, std::string& why) {
+    autosaved_.reset();
+    autosaving_ = true;
+    shown.ask_to_save();
+    autosaving_ = false;
+    if (!autosaved_)
+        return false;
+    if (!*autosaved_)
+        why = autosaved_->error().message;
+    return true;
+}
+
 nlohmann::json campaign::mod_state_now() {
     nlohmann::json out = absent_mod_states_;
     if (mod_states_) {

@@ -512,6 +512,12 @@ bool combat_screen::craft_out() const {
     return sim_->viewpoint() != 0 || probe_flying_ || sim_->status().probe_out;
 }
 
+void combat_screen::ask_to_save() {
+    if (assets_.on_file_dialog && takes_requests() && !practice_ && !save_refused() &&
+        !underway() && !craft_out() && !hull_gone())
+        assets_.on_file_dialog(true, loaded_, *this);
+}
+
 /// The save key while the ship is in the drive, going into it or coming out of it: no dialog opens,
 /// and the refusal line is put up. @return whether it was the save key.
 bool combat_screen::refuse_save_underway(screen_context& ctx) {

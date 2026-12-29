@@ -508,6 +508,11 @@ function starspeed.dock_ship(port) end
 ---@field ring? integer how long it rings, in ticks (default 2100)
 ---@field again? integer how long after an unanswered story call it rings again, in ticks (default 4200)
 
+---Asks for the game's automatic save ("autosave" in the load dialog), made at the next moment the game may be saved.
+---True, or false with no game being played. Not in the main chunk.
+---@return boolean asked
+function starspeed.autosave() end
+
 ---Has a call from a species ring in the cockpit when it can: the player answers it with the hail key. One is offered
 ---at a time. True, or false and a sentence saying why not. Events: `call_missed` {species, story}, `call_hung_up`
 ---{species, how = "key"|"dropped"|"drive"}.

@@ -914,6 +914,10 @@ std::unique_ptr<ui::screen> campaign::settings_page() {
 
 std::unique_ptr<ui::screen> campaign::file_dialog_page(bool saving,
                                                        hooks::port_pages::screen_sink sink) {
+    if (saving && autosaving_) { // (the screen was asked by a script's save: no dialog)
+        make_autosave();
+        return nullptr;
+    }
     auto seen = view();
     return port_pages_service().file_dialog(seen, saving, std::move(sink));
 }

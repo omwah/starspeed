@@ -17,6 +17,7 @@ does not is told in the terminal.
 | `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
+| `autosave()` | asks for the game's [automatic save](saves.md#the-automatic-save-a-script-asks-for), made at the next moment the game may be saved; true, or false with no game being played |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |
 | `offer_call(species, opts)` | a [call](#calls) from the species rings in the cockpit when it can; true, or false and why not |
 | `offered_call()` | the number of the species whose call is offered, or nil |
@@ -292,7 +293,7 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `sound` and `music` are requests: nothing is
+`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
 done as they are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk, a flow's event, a [3D scene](scenes-3d.md) or a [room](rooms.md) is opened at the next safe point: when the screen on display takes requests (the
@@ -323,6 +324,8 @@ done as they are called (and none may be made by the main script). Each is queue
   of plain values; none: an empty one), entered by the entry `opts.entry` where one is given. With `opts.here = true`
   the request is dropped, and not kept waiting, once a fight is on or the ship has left the system it was asked at. A
   room takes no request itself: what its script asks for waits until it is left.
+- `autosave()`: the game is saved at the end of the first tick at which it may be, ahead of whatever else waits: see
+  [the automatic save](saves.md#the-automatic-save-a-script-asks-for).
 - `sound(cue)` and `music(cue)` play at the end of the tick they were asked in, in a fight too. They are only heard:
   nothing the game keeps depends on them, and with the sound off nothing plays. A name the game's `cues.json` does
   not have plays nothing, and the log says so once.

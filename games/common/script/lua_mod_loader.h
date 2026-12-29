@@ -20,7 +20,8 @@
 ///   given a copy, made in its own state under its limits (one it has no room for is not told);
 ///   the counts of a tick are bounded by `most_queued_a_tick` and `most_copied_a_tick`;
 /// - `ss.screen.open(name, with)`, `ss.talk.open(species)`, `ss.flow.raise(name)`, `ss.sound(cue)`,
-///   `ss.music(cue)`: requests, queued (hooks/script_requests.h);
+///   `ss.music(cue)`: requests, queued (hooks/script_requests.h); `ss.autosave()`: the game's
+///   automatic save, made at the next moment the game may be saved;
 /// - `ss.override(rule, fn)`: lays `fn(base, args)` over one of the game's rules (lua_hooks.h,
 ///   hooks/hook_points.h);
 /// - `ss.page(name, fn)`, `ss.menu_line(menu, {label=, opens=})` and a fourth argument of

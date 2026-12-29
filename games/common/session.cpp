@@ -169,6 +169,7 @@ void session::settle(ui::screen_context& ctx) {
                      : asked.name);
     if (!make_requested_)
         return;
+    make_save_asked();
     // (Each is opened over the screen then on top, while it takes them; what opening one asks for
     // waits for the next tick. A scene placed at a moment is opened over whatever is on top, one
     // at a time.)
@@ -195,6 +196,34 @@ void session::settle(ui::screen_context& ctx) {
         stack_.apply(top->open_page(ctx, std::move(made)));
         tell_screens();
     }
+}
+
+void session::make_save_asked() {
+    // (Only of a screen that was on top a tick ago as well: one uncovered in this tick has yet to
+    // do what the page over it left to be done, such as the attack a talk ended in.)
+    auto* const top = stack_.top();
+    const auto last_top = std::exchange(settled_top_, top ? top->screen_serial() : 0);
+    const auto* const waits = requests_->save_waiting();
+    if (!waits || !top || top->screen_serial() != last_top || requests_->fight_on())
+        return;
+    // (A screen that is no place for it is asked again a few times a second, and the file is
+    // written once a second at the most.)
+    constexpr std::uint64_t between_tries = 14, between_saves = 70;
+    if ((ticks_ - save_tried_ < between_tries && save_tried_ != 0) ||
+        (ticks_ - saved_ < between_saves && saved_ != 0))
+        return;
+    save_tried_ = ticks_;
+    requests_->make_save([&](const hooks::script_request& waiting) {
+        auto asked = waiting;
+        asked.over = top->shown_screen();
+        asked.not_here = std::make_shared<bool>(false);
+        make_asked(asked);
+        if (*asked.not_here)
+            return false;
+        save_tried_ = 0;
+        saved_ = ticks_;
+        return true;
+    });
 }
 
 std::unique_ptr<ui::screen> session::make_asked(const hooks::script_request& asked) {

@@ -643,6 +643,9 @@ public:
                                  const std::filesystem::path& file,
                                  const std::optional<nlohmann::json>& room = std::nullopt,
                                  const std::string& room_over = {});
+    /// The name of the game's automatic save, which a script asks for (`starspeed.autosave`), as
+    /// the load dialog lists it.
+    static constexpr const char* autosave_name = "autosave";
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -1251,6 +1254,13 @@ private:
                                                                      bool fight);
     /// The next line left for the console, taken (empty: none).
     std::string take_notice();
+    /// Writes the automatic save where the screen `autosave_over` asked resumes (`save_site_`).
+    void make_autosave();
+    /// Has the screen ask for the automatic save. False: it is no place or time for one. `why`:
+    /// it could not be written.
+    bool autosave_over(ui::screen& shown, std::string& why);
+    bool autosaving_ = false; ///< a screen is being asked for the automatic save
+    std::optional<core::result<void>> autosaved_; ///< what came of it (none: not made)
     /// The call the cockpit `cockpit` places to `system` (null: none can be placed).
     std::unique_ptr<screens::live_call> make_live_call(entt::entity system,
                                                        screens::combat_screen& cockpit,
@@ -1316,6 +1326,9 @@ private:
     entt::entity cockpit_system_ = entt::null;
     /// Where the save dialog being made saves from (empty: the cockpit); taken by the dialog.
     std::optional<resume_point> save_site_;
+    /// Saves the game to `file` from where `site` says (none: the cockpit), as the save dialog does.
+    core::result<void> save_at_site(const std::optional<resume_point>& site,
+                                    const std::filesystem::path& file);
     /// The `mod_state` of the game as it is now.
     nlohmann::json mod_state_now();
     /// What a save writes, as a document (the world, the ship, the prices and the mods' state).

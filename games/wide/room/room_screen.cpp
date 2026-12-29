@@ -791,6 +791,12 @@ nlohmann::json screen::kept() const {
             {"state", kept_json(assets_.room->kept())}};
 }
 
+void screen::ask_to_save() {
+    std::string refusal;
+    if (assets_.files && at_rest())
+        assets_.files(true, kept(), nullptr, refusal);
+}
+
 std::optional<ui::screen_action> screen::file_keys(ui::screen_context& ctx) {
     if (!assets_.files)
         return std::nullopt;

@@ -25,6 +25,10 @@
 ///   page. Only on the tick it was asked in: one that waited (for a fight's end, or for another
 ///   scene) holds nothing back and replaces nothing, and is opened over whatever is on top.
 ///
+/// - A save (`ss.autosave`) is no screen and has a place of its own beside the queue: one waits at
+///   the most. It is made at the end of the first tick at which the screen on top can be saved as
+///   it stands, with no fight on, ahead of what waits to be opened.
+///
 /// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
 /// among themselves (`ss.emit`) is delivered by then, and where it is asked whether a fight is on.
 #include "games/common/hooks/events.h"
@@ -36,11 +40,16 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace starspeed::games::ui {
+class screen;
+}
 
 namespace starspeed::games::hooks {
 
@@ -55,6 +64,7 @@ struct script_request {
         scene3d, ///< the 3D scene `name`, given `texts["arguments"]` (JSON; none: nothing), and
                  ///< not again in a game that has seen it where `numbers["once"]` is not 0
         room,    ///< the room `name`, given `texts["arguments"]` (JSON; none: nothing)
+        save,    ///< the game's automatic save, of the screen `over`
     };
     kind what = kind::screen;
     std::string name;
@@ -72,6 +82,10 @@ struct script_request {
     /// For one that is only wanted where it was asked (a room's `here`): whether the ship is still
     /// there. It is dropped, and not kept waiting, once this says no or a fight is on.
     std::function<bool()> still{};
+    /// For a save: the screen on display, and whether it was no place or time to save (set by who
+    /// is asked: the save then goes on waiting).
+    ui::screen* over = nullptr;
+    std::shared_ptr<bool> not_here{};
 };
 
 class script_requests {
@@ -134,11 +148,37 @@ public:
             return r.still && (fight_on() || !r.still());
         });
     }
-    /// Drops what waits to be opened (a saved game is being loaded).
-    void drop_openings() { openings_.clear(); }
+    /// Asks for the automatic save. One waits at the most: asked again meanwhile, it is the same
+    /// one. What is asked while a save is being made (by a handler of its events) is not taken.
+    void ask_save(std::string mod) {
+        if (!saving_ && !save_)
+            save_ = script_request{.what = script_request::kind::save,
+                                   .name = "autosave",
+                                   .mod = std::move(mod),
+                                   .tick = ticks_};
+    }
+    /// The save that waits (null: none).
+    const script_request* save_waiting() const { return save_ ? &*save_ : nullptr; }
+    /// Has `make` make the save that waits. It goes on waiting where that answers false.
+    void make_save(const std::function<bool(const script_request&)>& make) {
+        if (!save_)
+            return;
+        saving_ = true;
+        const bool done = make(*save_);
+        saving_ = false;
+        if (done)
+            save_.reset();
+    }
+    /// Drops what waits to be opened, and a save (a saved game is being loaded).
+    void drop_openings() {
+        openings_.clear();
+        save_.reset();
+    }
     /// Drops what waits to be opened that was asked before this tick (the screens start afresh).
     void drop_earlier_openings() {
         std::erase_if(openings_, [this](const script_request& r) { return r.tick < ticks_; });
+        if (save_ && save_->tick < ticks_)
+            save_.reset();
     }
 
     /// Where it is asked whether a fight is on (the session's topmost cockpit holds one): the
@@ -167,6 +207,8 @@ public:
 private:
     std::deque<script_request> openings_;
     std::deque<script_request> presentation_;
+    std::optional<script_request> save_;
+    bool saving_ = false;
     std::function<void()> settle_;
     std::function<bool()> fight_probe_;
     std::uint64_t ticks_ = 0;
@@ -191,6 +233,8 @@ inline const char* request_kind_name(script_request::kind what) {
         return "scene3d";
     case script_request::kind::room:
         return "room";
+    case script_request::kind::save:
+        return "save";
     }
     return "request";
 }

@@ -273,6 +273,10 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
             request.name, arguments == request.texts.end() ? std::string() : arguments->second, why,
             {entry == request.texts.end() ? std::string() : entry->second, 0, nullptr});
     }
+    case kind::save:
+        if (request.over && !autosave_over(*request.over, why) && request.not_here)
+            *request.not_here = true;
+        return nullptr;
     case kind::sound:
     case kind::music:
         break;
