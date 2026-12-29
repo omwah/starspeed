@@ -8,13 +8,16 @@
 #include "formats/modern/wav.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -431,6 +434,153 @@ TEST(cue_player, tells_the_tune_asked_for_until_something_ends_it_and_reads_one_
     EXPECT_EQ(player.tune(), "music.flight") << "nothing was turned";
     player.set_enabled(true, true);
     EXPECT_EQ(player.tune(), "");
+}
+
+/// Has `player` tick until `done` says so (false: it did not within ten seconds).
+template <class Done> bool tick_until(audio::cue_player& player, Done done) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!done()) {
+        if (std::chrono::steady_clock::now() > until)
+            return false;
+        player.tick();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return true;
+}
+
+/// A player that decodes its tunes in the background, with nothing decoded yet.
+struct decoding_behind {
+    audio::cue_map map = map_of(R"({"cues": {
+        "music.flight": {"sources": [{"recording": "flight.wav", "loop": true}]},
+        "music.fight": {"sources": [{"recording": "fight.wav", "loop": true}]},
+        "music.broken": {"sources": [{"recording": "broken.wav"}, {"recording": "fight.wav", "loop": true}]},
+        "music.missing": {"sources": [{"recording": "missing.wav"}, {"driver": "any", "effect": 9}]},
+        "music.end": {"closing": true, "sources": [{"recording": "end.wav", "length_ticks": 3}]},
+        "control.silence": {"sources": [{"driver": "any", "effect": 2}]},
+        "effect.ui.confirm": {"sources": [{"recording": "confirm.wav"}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    std::vector<std::string> trouble;
+    audio::cue_player player{map, driver};
+
+    decoding_behind() {
+        game.held["flight.wav"] = wav_of({5});
+        game.held["fight.wav"] = wav_of({8});
+        game.held["broken.wav"] = {'R', 'I', 'F', 'F'};
+        game.held["end.wav"] = wav_of(std::vector<std::int16_t>(50, 3));
+        game.held["confirm.wav"] = wav_of({100});
+        player.on_trouble([this](std::string_view what) { trouble.emplace_back(what); });
+        player.play_recordings(mixed, game.reader());
+        player.set_stop("control.stop");
+        player.set_music_off("control.silence");
+        player.decode_in_background(true);
+    }
+    /// What is heard now.
+    std::int16_t sample() { return left(pull(mixed, 1, 1000)).front(); }
+    /// Ticks until `done` says so (false: it did not within ten seconds).
+    bool tick_until(const std::function<bool()>& done) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!done()) {
+            if (std::chrono::steady_clock::now() > until)
+                return false;
+            player.tick();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return true;
+    }
+    bool tick_until_heard() {
+        return tick_until([this] { return mixed.music_playing(); });
+    }
+};
+
+TEST(cue_player, a_tune_decoded_in_the_background_starts_at_the_tick_that_finds_it_done) {
+    decoding_behind on;
+    auto& player = on.player;
+    // Read ahead, asking does not wait for the decoding: only a tick keeps what was decoded.
+    player.prepare("music.flight");
+    player.prepare("music.fight");
+    player.prepare("music.flight");
+    EXPECT_EQ(on.game.asked, (std::vector<std::string>{"flight.wav", "fight.wav"}));
+    EXPECT_EQ(player.clip_bytes(), 0u);
+    // Asked for before that, the tune is told of at once and heard from a later tick.
+    player.play("music.flight");
+    EXPECT_EQ(player.tune(), "music.flight");
+    EXPECT_FALSE(on.mixed.music_playing());
+    ASSERT_TRUE(on.tick_until_heard());
+    EXPECT_EQ(on.sample(), 5);
+    // One decoded already starts at once, and neither file was read again.
+    ASSERT_TRUE(on.tick_until([&] { return player.clip_bytes() == 4u; }));
+    player.play("music.fight");
+    EXPECT_EQ(on.sample(), 8);
+    EXPECT_EQ(on.game.asked.size(), 2u);
+    // Let go of for room, a tune is decoded again; the one before it plays until then.
+    player.set_clip_budget(0);
+    player.play("effect.ui.confirm"); // (an effect is heard at once, as ever)
+    EXPECT_EQ(on.sample(), 108);
+    player.play("music.flight");
+    EXPECT_EQ(on.game.asked.size(), 4u);
+    EXPECT_EQ(on.sample(), 8);
+    ASSERT_TRUE(on.tick_until([&] { return on.sample() == 5; }));
+}
+
+TEST(cue_player, what_ends_a_tune_ends_the_wait_for_one_being_decoded) {
+    using ending = std::function<void(audio::cue_player&)>;
+    const std::vector<ending> ends{
+        [](auto& p) { p.play("control.stop"); },
+        [](auto& p) { p.play("control.silence"); },
+        [](auto& p) { p.silence_recorded_music(); },
+        [](auto& p) { p.fade_out_music(1.0); },
+        [](auto& p) { p.stop(); },
+        [](auto& p) { p.set_enabled(false, true), p.set_enabled(true, true); },
+    };
+    for (std::size_t i = 0; i < ends.size(); ++i) {
+        decoding_behind on;
+        on.player.play("music.flight");
+        ends[i](on.player);
+        EXPECT_EQ(on.player.tune(), "") << i;
+        ASSERT_TRUE(on.tick_until([&] { return on.player.clip_bytes() > 0; })) << i;
+        on.player.tick();
+        EXPECT_FALSE(on.mixed.music_playing()) << i;
+    }
+    // Of two asked for, the last is heard.
+    decoding_behind on;
+    on.player.play("music.flight");
+    on.player.play("music.fight");
+    ASSERT_TRUE(on.tick_until_heard());
+    EXPECT_EQ(on.sample(), 8);
+    EXPECT_EQ(on.player.tune(), "music.fight");
+}
+
+TEST(cue_player, a_tune_that_cannot_be_decoded_in_the_background_gives_way_to_the_next_source) {
+    decoding_behind on;
+    on.player.play("music.broken");
+    ASSERT_TRUE(on.tick_until_heard());
+    EXPECT_EQ(on.sample(), 8);
+    ASSERT_EQ(on.trouble.size(), 1u);
+    EXPECT_NE(on.trouble[0].find("broken.wav"), std::string::npos) << on.trouble[0];
+    on.player.play("music.missing");
+    EXPECT_EQ(on.driver.played, (std::vector<std::pair<int, int>>{{9, 0}}));
+    EXPECT_EQ(on.trouble.size(), 2u);
+}
+
+TEST(cue_player, a_closing_tune_is_decoded_as_it_is_asked_for_and_so_are_all_with_no_background) {
+    // (The game waits for its end, which must not hang on how long the decoding takes.)
+    decoding_behind on;
+    on.player.play("music.end");
+    EXPECT_EQ(on.sample(), 3);
+    EXPECT_FALSE(on.player.closing_tune_done());
+    for (int i = 0; i < 3; ++i)
+        on.player.tick();
+    EXPECT_TRUE(on.player.closing_tune_done());
+    // Switched off with a file under way, it is waited for and not read twice. (And a player that
+    // goes with one under way waits for it too.)
+    on.player.prepare("music.flight");
+    on.player.prepare("music.fight");
+    on.player.decode_in_background(false);
+    on.player.play("music.fight");
+    EXPECT_EQ(on.sample(), 8);
+    EXPECT_EQ(on.game.asked, (std::vector<std::string>{"end.wav", "flight.wav", "fight.wav"}));
 }
 
 TEST(cue_player, the_screens_starting_afresh_silence_a_recorded_tune_as_the_music_off_cue_does) {

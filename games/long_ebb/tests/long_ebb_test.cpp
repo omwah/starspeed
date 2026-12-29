@@ -30,6 +30,7 @@
 #include "vfs/vfs.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -41,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -492,6 +494,52 @@ TEST(long_ebb, the_cockpit_plays_the_music_of_its_stage_and_begins_it_again_afte
     ASSERT_TRUE(fight->holds_a_fight());
     EXPECT_EQ(sound.player.tune(), "music.fight.late");
     EXPECT_TRUE(sound.mixed.music_playing());
+}
+
+TEST(long_ebb, the_cockpit_goes_the_same_whether_its_music_is_decoded_beside_the_game_or_in_it) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // What the game came to at each tick, and the tune it was told of.
+    using course = std::vector<std::pair<std::uint64_t, std::string>>;
+    const auto fly = [](bool background, const char* dir, course& out) {
+        long_ebb_run run(fresh_dir(dir));
+        ASSERT_TRUE(run.start());
+        std::vector<std::string> warnings;
+        ASSERT_TRUE(games::pack::read_pack_cues(run.files, run.host->data_to_set(), warnings));
+        games::headless_run walk(*run.session);
+        ASSERT_TRUE(through_the_title(walk));
+        sounded sound(run);
+        sound.player.decode_in_background(background);
+        ASSERT_TRUE(new_game(walk));
+        ASSERT_TRUE(leave_the_talk(walk, *run.session));
+        const auto ticks = [&](int count) {
+            for (int i = 0; i < count; ++i) {
+                ASSERT_TRUE(walk.run_ticks(1));
+                sound.player.tick();
+                out.emplace_back(run.game->state_hash(), sound.player.tune());
+            }
+        };
+        ticks(100);
+        // (A fight at once, its tune not read ahead.)
+        run.session->screens().push(run.game->make_combat(4, 1, false));
+        ticks(1);
+        auto* const fight =
+            dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+        ASSERT_TRUE(fight);
+        wide_world_of(*fight).phase = 2;
+        ticks(100);
+        // The fight's tune is heard, a moment late if need be.
+        EXPECT_EQ(sound.player.tune(), "music.fight.early");
+        for (int i = 0; i < 10000 && !sound.mixed.music_playing(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            sound.player.tick();
+        }
+        EXPECT_TRUE(sound.mixed.music_playing());
+    };
+    course in_it, beside;
+    fly(false, "starspeed_long_ebb_music_in", in_it);
+    fly(true, "starspeed_long_ebb_music_beside", beside);
+    EXPECT_EQ(in_it.size(), 201u);
+    EXPECT_TRUE(in_it == beside);
 }
 
 TEST(long_ebb, a_game_loaded_from_a_talk_fades_the_talks_tune) {

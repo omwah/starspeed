@@ -1883,6 +1883,9 @@ int launch(int argc, char** argv) {
     std::uint64_t tick_stats_told = 0;
 
     (*plat)->set_audio_source(&mixed);
+    // (A pack's tunes are decoded beside the game, which they would hold up for a moment. An
+    // original game keeps to what it does.)
+    player.decode_in_background(!policy->pack_id().empty());
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());

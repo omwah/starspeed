@@ -23,7 +23,8 @@ struct audio_clip {
 };
 
 /// Decodes a recording; which kind it is the file's own bytes say. A file of none of them, or one
-/// cut short, or of more than ten minutes at 48000 frames a second, is refused.
+/// cut short, or of more than ten minutes at 48000 frames a second, is refused. May be called on
+/// several threads at once.
 core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file);
 
 } // namespace starspeed::formats

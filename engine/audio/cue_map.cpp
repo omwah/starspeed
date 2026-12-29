@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -539,6 +540,7 @@ void cue_player::stop_recordings_for(std::string_view name) {
         if (mixer_)
             mixer_->stop_all();
         closing_left_.reset();
+        waiting_.reset();
         tune_.clear();
     } else if (!music_off_.empty() && name == music_off_) {
         // (A music-off cue that says to fade fades the tune over a second, on the MT-32 as from a
@@ -554,6 +556,7 @@ void cue_player::stop_recordings_for(std::string_view name) {
                 mixer_->stop_music();
         }
         closing_left_.reset();
+        waiting_.reset();
         tune_.clear();
     }
 }
@@ -579,28 +582,76 @@ void cue_player::fade_out_music(double seconds) {
     if (mixer_)
         mixer_->fade_music(seconds);
     closing_left_.reset();
+    waiting_.reset();
     tune_.clear();
 }
 
 void cue_player::prepare(std::string_view name) {
-    const auto* const c = map_.find(name);
-    if (!c || !music_on_)
-        return;
-    for (const auto& source : c->sources) {
+    if (const auto* const c = map_.find(name); c && music_on_)
+        ready(*c);
+}
+
+bool cue_player::ready(const cue& c) {
+    for (const auto& source : c.sources) {
         if (const auto* t = std::get_if<mt32_source>(&source)) {
             if (driver_.mt32_music() && mt32_read_ && mt32_music_of(t->file))
-                return;
-        } else if (const auto* r = std::get_if<recording_source>(&source)) {
-            if (mixer_ && recording(r->file))
-                return;
-        } else if (const auto* m = std::get_if<midi_source>(&source)) {
-            if (mixer_ && music_of(m->file))
-                return;
-        } else if (const auto* d = std::get_if<driver_source>(&source);
-                   d && (d->device == "any" || d->device == driver_.device())) {
-            return; // (the driver has its tunes already)
+                return true;
+            continue;
         }
+        if (const auto* d = std::get_if<driver_source>(&source)) {
+            if (d->device == "any" || d->device == driver_.device())
+                return true; // (the driver has its tunes already)
+            continue;
+        }
+        if (!mixer_)
+            continue;
+        const auto* const r = std::get_if<recording_source>(&source);
+        const std::string& file = r ? r->file : std::get<midi_source>(source).file;
+        if (!background_) {
+            if (clip_of(source))
+                return true;
+            continue;
+        }
+        if (const auto* k = find_kept(file)) {
+            if (k->clip)
+                return true;
+            continue; // (it cannot be played: the next source is)
+        }
+        if (std::any_of(jobs_.begin(), jobs_.end(), [&](const job& j) { return j.file == file; }))
+            return false;
+        // (The file is read here, as every other of the game's is; only the decoding is long.)
+        if (auto work = r ? read_recording(file) : read_music(file)) {
+            jobs_.push_back({file, std::move(work), {}});
+            begin_job();
+            return false;
+        }
+        keep(file, nullptr);
     }
+    return true; // (nothing to wait for: no source can play)
+}
+
+void cue_player::begin_job() {
+    if (jobs_.empty() || jobs_.front().result.valid())
+        return;
+    auto& first = jobs_.front();
+    first.result = std::async(std::launch::async, [work = std::move(first.work)]() -> decoded {
+        try {
+            return work();
+        } catch (const std::exception& e) {
+            return {nullptr, e.what()};
+        }
+    });
+}
+
+bool cue_player::collect_decoded() {
+    if (jobs_.empty() ||
+        jobs_.front().result.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        return false;
+    auto done = std::move(jobs_.front());
+    jobs_.pop_front();
+    begin_job();
+    take(done.file, done.result.get());
+    return true;
 }
 
 voice_id cue_player::play_voice(std::string_view name, double fade_in) {
@@ -641,7 +692,7 @@ void cue_player::set_ambience(std::string_view name) {
         const auto* const r = std::get_if<recording_source>(&source);
         if (!r)
             continue;
-        auto clip = recording(r->file);
+        auto clip = clip_of(source);
         if (!clip || clip->frames() == 0)
             continue;
         voice_settings how;
@@ -662,8 +713,15 @@ void cue_player::send(const cue& c, voice_id* voice, double fade_in) {
                          "so a request for it by name plays nothing.");
         return;
     }
-    if (c.kind == cue_class::music)
+    if (c.kind == cue_class::music) {
         tune_ = c.name;
+        waiting_.reset();
+        if (background_ && !c.closing && !ready(c)) {
+            waiting_ = {c.name, fade_in}; // (`tick` starts it)
+            closing_left_.reset();
+            return;
+        }
+    }
     for (const auto& source : c.sources)
         if (start(c, source, voice, fade_in))
             return;
@@ -675,6 +733,8 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, 
             return false;
         if (c.kind == cue_class::music)
             stop_mt32_tune();
+        if (c.kind == cue_class::control && c.when_recorded != cue::follow::none)
+            waiting_.reset();
         if (c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
             stop_mt32_tune();
         if (c.kind == cue_class::control && c.when_recorded == cue::follow::fade_out)
@@ -700,10 +760,10 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, 
     how.priority = c.priority;
     how.fade_in = fade_in;
     std::optional<std::uint32_t> length;
+    clip = clip_of(source);
+    if (!clip)
+        return false;
     if (const auto* r = std::get_if<recording_source>(&source)) {
-        clip = recording(r->file);
-        if (!clip)
-            return false;
         how.loop = r->loop;
         how.loop_start = static_cast<std::size_t>(static_cast<std::uint64_t>(r->loop_start_ms) *
                                                   static_cast<std::uint64_t>(clip->rate) / 1000u);
@@ -716,9 +776,6 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, 
         length = r->length_ticks;
     } else {
         const auto& m = std::get<midi_source>(source);
-        clip = music_of(m.file);
-        if (!clip)
-            return false;
         how.loop = m.loop;
         length = m.length_ticks;
     }
@@ -729,6 +786,7 @@ bool cue_player::start(const cue& c, const cue_source& source, voice_id* voice, 
         return true;
     }
     // A tune (or a control given a recording, which plays as one).
+    waiting_.reset();
     if (driver_tune_ && !music_off_.empty())
         if (const auto* off = map_.find(music_off_))
             for (const auto& s : off->sources)
@@ -798,30 +856,52 @@ core::result<core::byte_vector> read_bounded(const cue_player::file_reader& read
 
 } // namespace
 
-std::shared_ptr<const sample_clip> cue_player::recording(const std::string& file) {
+std::shared_ptr<const sample_clip> cue_player::take(const std::string& file, decoded made) {
+    if (!made.trouble.empty())
+        trouble(file + ": " + made.trouble);
+    return keep(file, std::move(made.clip)); // (one that cannot be played is not tried again)
+}
+
+std::shared_ptr<const sample_clip> cue_player::clip_of(const cue_source& source) {
+    const auto* const r = std::get_if<recording_source>(&source);
+    const std::string& file = r ? r->file : std::get<midi_source>(source).file;
     if (const auto* k = find_kept(file))
         return k->clip;
-    std::shared_ptr<const sample_clip> made;
-    if (auto bytes = read_bounded(read_, file, largest_file); !bytes)
+    const auto at =
+        std::find_if(jobs_.begin(), jobs_.end(), [&](const job& j) { return j.file == file; });
+    if (at != jobs_.end()) {
+        auto wanted = std::move(*at);
+        jobs_.erase(at);
+        auto made = wanted.result.valid() ? wanted.result.get() : wanted.work();
+        begin_job();
+        return take(file, std::move(made));
+    }
+    const auto work = r ? read_recording(file) : read_music(file);
+    return work ? take(file, work()) : keep(file, nullptr);
+}
+
+cue_player::decoding cue_player::read_recording(const std::string& file) {
+    auto bytes = read_bounded(read_, file, largest_file);
+    if (!bytes) {
         trouble(file + ": " + bytes.error().message);
-    else if (auto clip = formats::decode_audio(*bytes); !clip)
-        trouble(file + ": " + clip.error().message);
-    else if (clip->channels > 2)
-        trouble(file + ": it has " + std::to_string(clip->channels) +
-                " channels, and the game plays one or two");
-    else {
+        return {};
+    }
+    return [held = std::move(*bytes)]() -> decoded {
+        auto clip = formats::decode_audio(held);
+        if (!clip)
+            return {nullptr, clip.error().message};
+        if (clip->channels > 2)
+            return {nullptr, "it has " + std::to_string(clip->channels) +
+                                 " channels, and the game plays one or two"};
         auto out = std::make_shared<sample_clip>();
         out->rate = clip->rate;
         out->channels = clip->channels;
         out->samples = std::move(clip->samples);
-        made = std::move(out);
-    }
-    return keep(file, std::move(made)); // (one that cannot be read is not tried again)
+        return {std::move(out), {}};
+    };
 }
 
-std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file) {
-    if (const auto* k = find_kept(file))
-        return k->clip;
+cue_player::decoding cue_player::read_music(const std::string& file) {
     if (!soundfont_) {
         soundfont_.emplace();
         if (map_.soundfont().empty())
@@ -831,18 +911,23 @@ std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file)
         else
             *soundfont_ = std::move(*bank);
     }
-    std::shared_ptr<const sample_clip> made;
-    if (soundfont_->empty()) {
-        // (told above)
-    } else if (auto bytes = read_bounded(read_, file, largest_file); !bytes)
+    if (soundfont_->empty())
+        return {}; // (told above)
+    auto bytes = read_bounded(read_, file, largest_file);
+    if (!bytes) {
         trouble(file + ": " + bytes.error().message);
-    else if (auto song = formats::decode_midi(*bytes); !song)
-        trouble(file + ": " + song.error().message);
-    else if (auto clip = render_midi(*song, *soundfont_, midi_render_rate); !clip)
-        trouble(file + ": " + clip.error().message);
-    else
-        made = std::make_shared<const sample_clip>(std::move(*clip));
-    return keep(file, std::move(made));
+        return {};
+    }
+    // (The SoundFont is read once and never changed, so another thread may read it.)
+    return [held = std::move(*bytes), &bank = *soundfont_]() -> decoded {
+        const auto song = formats::decode_midi(held);
+        if (!song)
+            return {nullptr, song.error().message};
+        auto clip = render_midi(*song, bank, midi_render_rate);
+        if (!clip)
+            return {nullptr, clip.error().message};
+        return {std::make_shared<const sample_clip>(std::move(*clip)), {}};
+    };
 }
 
 bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
@@ -864,6 +949,7 @@ bool cue_player::start_on_mt32(const cue& c, const mt32_source& source) {
         return false;
     }
     stop_mt32_tune();
+    waiting_.reset();
     if (mixer_)
         mixer_->stop_music();
     if (driver_tune_ && !music_off_.empty())
@@ -919,10 +1005,16 @@ void cue_player::stop() {
         mixer_->stop_all(), mixer_->stop_ambience(0);
     driver_tune_ = false;
     closing_left_.reset();
+    waiting_.reset();
     tune_.clear();
 }
 
 void cue_player::tick() {
+    if (collect_decoded() && waiting_) {
+        const auto wanted = std::move(*waiting_);
+        if (const auto* c = map_.find(wanted.name))
+            send(*c, nullptr, wanted.fade_in); // (it waits on if its own file is not done)
+    }
     driver_.tick();
     if (closing_left_ && *closing_left_ > 0)
         --*closing_left_;
@@ -935,8 +1027,10 @@ bool cue_player::closing_tune_done() const {
 }
 
 void cue_player::set_enabled(bool music, bool effects) {
-    if (music != music_on_)
+    if (music != music_on_) {
         tune_.clear(); // (stopped by the switch, or never heard for it)
+        waiting_.reset();
+    }
     music_on_ = music, effects_on_ = effects;
     if (!music)
         stop_mt32_tune();

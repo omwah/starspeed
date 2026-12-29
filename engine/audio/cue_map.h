@@ -12,7 +12,9 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -180,6 +182,15 @@ public:
     /// mixer too. The tunes keep their time by the audio rendered, not by `tick`.)
     void play_mt32(file_reader read);
 
+    /// Whether tunes from recordings and MIDI files are decoded on a thread of their own (off at
+    /// first), so that a long one does not hold the game up. `prepare` then only has the decoding
+    /// begun, and a tune asked for before it is decoded starts at the `tick` that finds it done, a
+    /// moment late; what played before it plays until then. `tune` tells of it at once either way,
+    /// and closing tunes, whose end the game waits for, are decoded as they are asked for, so no
+    /// answer of the player's depends on how long the decoding takes. For a game played in a
+    /// window: a video, whose sound must come out the same each time, leaves it off.
+    void decode_in_background(bool on) { background_ = on; }
+
     /// Plays the cue of this name, a recording or a MIDI file rising over `fade_in` seconds (the
     /// driver's and the MT-32's start at once).
     void play(std::string_view name, double fade_in = 0);
@@ -196,8 +207,9 @@ public:
     /// turned (empty: none). It is told whether or not anything could be heard of it, so that who
     /// keeps a tune playing asks again only after something has ended it.
     std::string_view tune() const { return tune_; }
-    /// Reads and decodes what `play` would play for this cue now, so that starting it later does
-    /// not hold the game up. Nothing for a name with no cue or with the music switched off.
+    /// Reads and decodes what `play` would play for this cue now (or has that begun: see
+    /// `decode_in_background`), so that starting it later does not hold the game up. Nothing for a
+    /// name with no cue or with the music switched off.
     void prepare(std::string_view name);
     /// Fades the voice `play_voice` returned out over `fade_seconds` (20 to 40 ms keeps it from
     /// clicking) and stops it; at once for 0 or less. A voice that has ended is left alone.
@@ -217,8 +229,9 @@ public:
     void set_ambience(std::string_view name);
     /// The background sound asked for last (empty: none).
     std::string_view ambience() const { return ambience_; }
-    /// One simulation tick: the driver steps, a tune on the MT-32 plays on by one tick, and the ticks
-    /// of a closing tune from a recording or MIDI are counted.
+    /// One simulation tick: a tune decoded meanwhile starts if it is waited for, the driver steps,
+    /// a tune on the MT-32 plays on by one tick, and the ticks of a closing tune from a recording
+    /// or MIDI are counted.
     void tick();
     /// Whether the closing tune that was started has played to its end.
     bool closing_tune_done() const;
@@ -253,10 +266,29 @@ private:
     /// Plays a cue from one source; false if it cannot play now.
     bool start(const cue& c, const cue_source& source, voice_id* voice = nullptr,
                double fade_in = 0);
-    /// A recording read and decoded (once), or null if it cannot be.
-    std::shared_ptr<const sample_clip> recording(const std::string& file);
-    /// A MIDI file played on the SoundFont (once), or null if it cannot be.
-    std::shared_ptr<const sample_clip> music_of(const std::string& file);
+    /// A clip decoded, or why it could not be.
+    struct decoded {
+        std::shared_ptr<const sample_clip> clip;
+        std::string trouble;
+    };
+    /// What decodes a file whose bytes are read already. It uses nothing that changes, so it may
+    /// run on another thread for as long as the player lives.
+    using decoding = std::function<decoded()>;
+    /// Reads a recording's file; empty, and told of, if it cannot be read.
+    decoding read_recording(const std::string& file);
+    /// Reads a MIDI file (and the SoundFont, once); empty, and told of, if they cannot be read.
+    decoding read_music(const std::string& file);
+    /// The clip of a recording or MIDI source (the file decoded once), or null if it cannot be
+    /// played. One being decoded in the background is waited for.
+    std::shared_ptr<const sample_clip> clip_of(const cue_source& source);
+    /// Whether `play` would start this cue without decoding anything. If not, its file is decoded:
+    /// here, or in the background, where false says that it is not done yet.
+    bool ready(const cue& c);
+    /// Keeps what was decoded of a file, telling of one that could not be.
+    std::shared_ptr<const sample_clip> take(const std::string& file, decoded made);
+    /// Keeps the clip decoded in the background if it is done, and has the next begun. Returns
+    /// whether one was done.
+    bool collect_decoded();
     /// Stops the recordings a stop or silencing cue of this name stops.
     void stop_recordings_for(std::string_view name);
     /// Tells of a name with no cue, once.
@@ -275,6 +307,21 @@ private:
     /// The player of tunes the tune on the MT-32 plays on, if the device is still the one it began
     /// on (a device that was changed has taken the tune with it).
     mt32_music_player* mt32_player();
+
+    /// A file to be decoded in the background: one at a time, in the order asked for, so that a
+    /// machine of few cores keeps the others for the game.
+    struct job {
+        std::string file;
+        decoding work;               ///< (until it is begun)
+        std::future<decoded> result; ///< (once it is begun)
+    };
+    /// Begins the first job, if it is not begun.
+    void begin_job();
+    /// A tune asked for that is not decoded yet.
+    struct waiting_tune {
+        std::string name;
+        double fade_in = 0;
+    };
 
     const cue_map& map_;
     sound_driver& driver_;
@@ -307,6 +354,9 @@ private:
     bool effects_on_ = true; ///< the effects' switch, which the background sound follows
     bool driver_tune_ = false;                  ///< the last tune went to the driver
     std::optional<std::uint32_t> closing_left_; ///< ticks left of a closing tune from a recording
+    bool background_ = false;                   ///< tunes are decoded in the background
+    std::optional<waiting_tune> waiting_;       ///< the tune to start once it is decoded
+    std::deque<job> jobs_; ///< (last, so that the one under way is waited for before the rest goes)
 };
 
 } // namespace starspeed::audio

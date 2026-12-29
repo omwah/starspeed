@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <stb_vorbis.c>
 #include <string>
 #include <vector>
@@ -31,6 +32,14 @@ core::error refused(const char* what) {
 bool starts_with(std::span<const std::uint8_t> file, const char* tag, std::size_t at = 0) {
     const std::size_t n = std::strlen(tag);
     return file.size() >= at + n && std::memcmp(file.data() + at, tag, n) == 0;
+}
+
+/// Held as a decoder is opened: the Ogg one fills a table and the FLAC one asks what the processor
+/// can do as they open, for the whole program, and files may be decoded on several threads. (What
+/// is read after that is each decoder's own, or never written again.)
+std::mutex& opening() {
+    static std::mutex one;
+    return one;
 }
 
 /// Reads a decoder's frames a chunk at a time, so that no more than `most_frames` are ever held:
@@ -80,8 +89,11 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
     }
     if (starts_with(file, "OggS")) {
         int error = 0;
-        stb_vorbis* const ogg =
-            stb_vorbis_open_memory(file.data(), static_cast<int>(file.size()), &error, nullptr);
+        stb_vorbis* const ogg = [&] {
+            const std::lock_guard lock(opening());
+            return stb_vorbis_open_memory(file.data(), static_cast<int>(file.size()), &error,
+                                          nullptr);
+        }();
         if (!ogg)
             return core::fail(core::errc::bad_format, "bad Ogg file");
         const stb_vorbis_info info = stb_vorbis_get_info(ogg);
@@ -96,7 +108,10 @@ core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
         return clip;
     }
     if (starts_with(file, "fLaC")) {
-        drflac* const flac = drflac_open_memory(file.data(), file.size(), nullptr);
+        drflac* const flac = [&] {
+            const std::lock_guard lock(opening());
+            return drflac_open_memory(file.data(), file.size(), nullptr);
+        }();
         if (!flac)
             return core::fail(core::errc::bad_format, "bad FLAC file");
         core::result<audio_clip> clip = std::unexpected(refused("FLAC"));

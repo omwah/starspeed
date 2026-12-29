@@ -183,8 +183,11 @@ sixteen channels at most: a channel number above 16 cannot be written in one.)
 
 ## Limits
 
-A recording is read whole (a file of at most 256 MB) and decoded when it first plays, which can make the game pause
-for a moment on a long one; it may last at most ten minutes at 48000 frames a second. A recording of more than two
+A recording is read whole (a file of at most 256 MB) and decoded when it first plays. In a pack's game played in a
+window a tune (a `music` cue, from a recording or a MIDI file) is decoded beside the game, so a long one starts a moment
+late, and what played before it plays until then. A cue of another kind, a tune with `"closing": true`, and any
+recording of a mod on an original game are decoded at once, which can make the game pause for a moment on a long
+one. A recording may last at most ten minutes at 48000 frames a second. A recording of more than two
 channels is refused when it first plays, and the next source is tried. Decoded recordings and played MIDI files are
 kept for the run up to 128 MB; past that, the least recently used that is not playing is let go and read again
 when next asked for.
