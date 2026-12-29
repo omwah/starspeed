@@ -61,7 +61,7 @@ struct instrument_readings {
     int gun_delay = 0; ///< the delay of the shot it is the rest of (0: not told)
     compass_reading compass; ///< what the compass dial shows
     clock_reading clock;     ///< what a dial of the source `ebb_days` shows
-    variable_reading variable; ///< what a source `variable` shows (null: 0)
+    variable_reading variable{}; ///< what a source `variable` shows (null: 0)
     int thrust_use = 0;      ///< what a dial of the source `thrusters` shows (0 to 1000)
     /// What a slider with `true_speed` shows (none: the slider shows `speed` and no mark).
     std::optional<true_speed_reading> true_speed;

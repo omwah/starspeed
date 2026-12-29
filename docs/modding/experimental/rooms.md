@@ -164,7 +164,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `set` | the name of its set file in `rooms/` (named as a room is: 1 to 24 lower case letters, digits and `_`, starting with a letter), or `false`: it has none, and makes its objects itself (`r.object{...}`) | the room's name |
 | `music` | the tune as it is entered: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
 | `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"` | `"keep"` |
-| `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
+| `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`), or `"game"`: taken from the game's random numbers as the room is entered (see [time and numbers](#time-numbers-and-saving)) | 1 |
 | `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does. With `"script"`, a room that never calls `r.leave` (or whose script stops before it does) gives the player no way out but closing the program: give such a room a door, an object whose `on_click` calls `r.leave`, as small-trade's has, and leave it reachable at every moment | `"key"` |
 | `skip` | `function(r, args)`, for a room that is watched: called when the player presses the leave key, the act key or clicks, which then do nothing else. It cannot wait; it may call `r.go_to` or `r.leave`, and what the room plays goes on if it calls neither | none |
 | `skip_hint` | words, for a room with a `skip`: a small line at the foot of the picture, `%s` in it being the name of the leave key, or of the pad's control where a pad was used last, for example `"%s to skip."` | none |
@@ -299,8 +299,9 @@ else.
 | `r.random(n)` | a whole number from 0 to `n - 1` (`n` from 1 to 32767), from the room's own numbers |
 | `r.space()` | the room's space, across and down |
 
-A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a room: the game's
-numbers are never drawn by a room.
+A wait inside `pcall` or `xpcall` works. `starspeed.random` and `random15` raise an error inside a room: its
+script never draws the game's numbers, as how often it asks would then change what the game meets after it. `r.random`
+is for that, with `seed = "game"` where each game is to have its own.
 
 ### Over the picture, and sounds
 
@@ -678,6 +679,11 @@ pointer is told in the room's units, never in the window's pixels, so a recordin
 and nothing reads the wall clock. A room's own numbers (`r.random`) are seeded, as it is entered, from its script's
 `seed`, its set file's and the number of times the game has entered it (the game's variable `room.<name>.entered`,
 kept with the game): the same in a replay, and others at each entry. Nothing of the game's own numbers is drawn.
+
+So the first entry of a room plays the same numbers in every game, and the second its own same ones: enough for sparks,
+and not for a game of chance. A room with `seed = "game"` has two of the game's random numbers drawn as it is entered,
+and seeds its own with them: it plays others in every game, and still the same in a replay of the same one. A save made
+in the room keeps where its numbers stand, so loading it does not deal again.
 
 A game begun or loaded drops a room that is up, with its threads. What its script wrote to the game's variables and
 store is in any save made after.

@@ -1624,7 +1624,11 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                 return starspeed::script::lua_fail(l, "lua_room.music_after_must_keep_stop",
                                                    {call});
             room.options.music_stops_after = after == "stop";
-            room.options.seed = whole_field(l, 2, "seed", 0, 2147483647, call).value_or(1);
+            room.options.seed_of_game = field(l, 2, "seed") == LUA_TSTRING &&
+                                        std::string_view(lua_tostring(l, -1)) == "game";
+            lua_pop(l, 1);
+            if (!room.options.seed_of_game)
+                room.options.seed = whole_field(l, 2, "seed", 0, 2147483647, call).value_or(1);
             const auto leave = string_field(l, 2, "leave", call).value_or("key");
             if (leave != "key" && leave != "script")
                 return starspeed::script::lua_fail(l, "lua_room.leave_must_key_script", {call});

@@ -293,7 +293,13 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     if (auto* const vars = self->mod_variables())
         if (const auto at = vars->find("room." + room_name + ".entered"); at != vars->end())
             entered = at->second;
-    setup.seed = room_seed(script->options().seed, set.seed, entered);
+    auto own_seed = script->options().seed;
+    // (Drawn as it is entered alone: a load puts the room's numbers back where they stood.)
+    if (script->options().seed_of_game && !how.kept) {
+        const std::int64_t high = self->rng_.next15();
+        own_seed = (high << 15) | self->rng_.next15();
+    }
+    setup.seed = room_seed(own_seed, set.seed, entered);
     // (Each sprite read once a room, however many of its objects show it.)
     setup.sprite =
         [self, read = std::make_shared<std::map<

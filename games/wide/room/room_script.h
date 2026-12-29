@@ -39,6 +39,9 @@ struct room_options {
     /// The tune as it is left: kept, or stopped.
     bool music_stops_after = false;
     std::int64_t seed = 1; ///< its own random numbers' (`r.random`), with the set's
+    /// `seed` is `"game"`: two numbers of the game's are drawn as it is entered, for its seed, so
+    /// that it plays other numbers in another game.
+    bool seed_of_game = false;
     /// Whether the leave key (Escape, a pad's East) leaves it; otherwise only `r.leave` does.
     bool leave_by_key = true;
     /// Whether it gives a `skip`: the leave key, the act key and a click then call that

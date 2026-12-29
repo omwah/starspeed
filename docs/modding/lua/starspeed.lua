@@ -660,7 +660,7 @@ function starspeed.control_schemes() end
 ---@field set? string|false its set file's name in rooms/ (named as a room is; default: the room's name), or false: none
 ---@field music? string "keep" (the default), "silence" or a cue of cues.json: the tune as it is entered
 ---@field music_after? "keep"|"stop" the tune as it is left (default "keep")
----@field seed? integer its own random numbers' seed, 0 to 2147483647 (default 1)
+---@field seed? integer|"game" its own random numbers' seed, 0 to 2147483647 (default 1), or taken from the game's numbers as it is entered
 ---@field leave? "key"|"script" "key" (the default): the leave key leaves it; "script": only r.leave does
 ---@field skip? fun(r: starspeed.room, args: table) called when the player presses the leave or act key, or clicks, which then do nothing else; it cannot wait
 ---@field skip_hint? string for a room with a `skip`: a small line at the foot of the picture, "%s" in it being the control that skips
