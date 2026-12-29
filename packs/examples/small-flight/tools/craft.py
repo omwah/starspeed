@@ -94,7 +94,7 @@ def buoy(_, middle, normal, uv):
         return "trim"
     if uv[1] > 0.9:
         return "dark"
-    return "burn" if normal[1] > 0.9 else "hull"
+    return "burn" if normal[1] > 0.9 else "steel"
 
 
 CRAFT = {"metal": "hull", "metalDark": "steel", "metalRed": "trim"}

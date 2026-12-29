@@ -63,7 +63,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "10f2f7a4d58a826f7560b48c235b1bc604920012521f05554080b55126272690"
+sha256 = "c27968f0b63c4c9e5d9a25987c30c5aedded064a24724f74b0f7af9487673a25"
 licence = "CC0-1.0"
 
 [[file]]
@@ -197,7 +197,7 @@ path = "models/buoy.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
 inputs = ["tools/kenney/buoy.glb"]
-sha256 = "3b0b8f49d300413d83a1147d23706ab45e56db50fd953d178a1fc6b8786f161a"
+sha256 = "de1c71e6620916420202f466ec0cd908d548c99ffaae543b908c2e5b351e534f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -599,7 +599,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/craft.py"
 generator = "hand-written"
-sha256 = "52cc0b5076999eeaf67f6ab66c0093124cb64e0d4c1d5b4b6eef6a272575d794"
+sha256 = "15073612bea4b126caf719233111340accf2cd2dfd902d9520bfb486875b4239"
 licence = "CC0-1.0"
 
 [[file]]

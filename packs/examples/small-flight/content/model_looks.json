@@ -7,7 +7,7 @@
   {"id": "valve", "effect": "vapour", "at": [67, -100, -8], "facing": [1, -0.2, 0.3], "from_damage": 40}
 ]},
  "parts": {
-  "courier": {"hull": {"shine": 45, "texture": "panels", "strength": 60}, "steel": {"shine": 30, "texture": "panels", "strength": 60},
+  "courier": {"hull": {"shine": 50, "texture": "panels", "strength": 60}, "steel": {"shine": 30, "texture": "panels", "strength": 60},
               "trim": {"texture": "paint", "strength": 75}, "dark": {"texture": "panels", "size": 2}, "glass": {"shine": 80}},
   "dart": {"hull": {"shine": 45, "texture": "panels", "size": 1, "strength": 50}, "steel": {"texture": "panels", "size": 1, "strength": 50},
            "trim": {"texture": "paint", "size": 1, "strength": 50}, "glass": {"shine": 80}},
