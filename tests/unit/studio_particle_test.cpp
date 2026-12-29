@@ -121,9 +121,9 @@ TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
         {{"model", "ships:courier"}, {"emitter", {{"at", {0, -90, 0}}, {"effect", "wake"}}}},
         looks);
     ASSERT_EQ(more["emitters"].size(), 1U);
-    ASSERT_EQ(more["emitters"]["courier"].size(), 3U);
-    EXPECT_EQ(more["emitters"]["courier"][2]["id"], "emitter3");
-    EXPECT_EQ(more["emitters"]["courier"][2]["facing"].dump(), "[0,-1,0]") << "away from the hull";
+    ASSERT_EQ(more["emitters"]["courier"].size(), 4U);
+    EXPECT_EQ(more["emitters"]["courier"][3]["id"], "emitter4");
+    EXPECT_EQ(more["emitters"]["courier"][3]["facing"].dump(), "[0,-1,0]") << "away from the hull";
     EXPECT_EQ(more["lamps"], now_in(on, looks)["lamps"]);
     there_and_back(on, "emitter.set",
                    {{"model", "courier"},
@@ -166,14 +166,15 @@ TEST(StudioParticles, WhatThereIsIsTold) {
     EXPECT_EQ(run(on, "particle.show", {{"name", "drip"}})["values"]["fall"], 740);
     const json ship = run(on, "emitter.list", {{"model", "ships:courier"}});
     EXPECT_EQ(ship["model"], "courier");
-    EXPECT_EQ(ship["emitters"].size(), 2U);
+    EXPECT_EQ(ship["emitters"].size(), 3U);
     EXPECT_EQ(ship["scenes"], json::array({"ashgate_hail"}));
     EXPECT_EQ(run(on, "emitter.list", {{"room", "berth"}})["emitters"].size(), 2U);
     const json all = run(on, "emitter.list");
-    EXPECT_EQ(all["models"][0]["emitters"], json::array({"wake", "valve"}));
+    EXPECT_EQ(all["models"][0]["emitters"], json::array({"wake", "wake_right", "valve"}));
     EXPECT_EQ(all["rooms"][0]["emitters"], json::array({"seal", "pipe"}));
     const json lit = run(on, "lighting.show", {{"scene", "ashgate_hail"}});
-    EXPECT_EQ(lit["bodies"][0]["emitters"], json::array({"wake", "valve"})) << lit.dump();
+    EXPECT_EQ(lit["bodies"][0]["emitters"], json::array({"wake", "wake_right", "valve"}))
+        << lit.dump();
     const json done =
         run(on, "emitter.add",
             {{"model", "courier"}, {"emitter", {{"at", {0, 0, 9}}}}, {"preview", true}});
@@ -210,7 +211,7 @@ TEST(StudioParticles, WhatCannotBeIsRefusedInWords) {
             {{"model", "courier"}, {"id", "valve"}, {"values", {{"drive", true}}}},
             "cannot both be given");
     refused(on, "emitter.set", {{"model", "courier"}, {"id", "bow"}, {"values", json::object()}},
-            "Its emitters are wake, valve.");
+            "Its emitters are wake, wake_right, valve.");
     refused(on, "emitter.set", {{"model", "courier"}, {"id", "valve"}, {"values", {{"id", "bow"}}}},
             "cannot be changed");
     refused(on, "emitter.set",
@@ -353,7 +354,8 @@ TEST(StudioParticles, AClipNamesAnEmitterTheBodyHas) {
         return json{{"scene", "leak"}, {"clip", out}};
     };
     refused(on, "clip.add", clip({{"emitter", "vlave"}}),
-            "the body 'courier' has no emitter named 'vlave'. Its emitters are wake, valve.");
+            "the body 'courier' has no emitter named 'vlave'. Its emitters are wake, wake_right, "
+            "valve.");
     refused(on, "clip.add", clip({{"emitter", nullptr}}), "for example \"wake\"");
     refused(on, "clip.add", clip({{"emitter", 4}}), "must name an emitter");
     refused(on, "clip.add", clip({{"body", "buoy"}}), "The command emitter.add puts one");

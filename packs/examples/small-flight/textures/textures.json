@@ -1,4 +1,7 @@
 {"textures": {
   "plate": {"kind": "detail", "title": "Hull plates", "size": 4, "tags": ["metal", "plates"]},
-  "chevron": {"kind": "mark", "title": "Two strokes to the bow", "tags": ["stripe"]}
+  "panels": {"kind": "detail", "title": "Ship's plating", "size": 4, "tags": ["metal", "plates", "rivets"]},
+  "paint": {"kind": "detail", "title": "Worn paint", "size": 4, "tags": ["paint", "worn"]},
+  "chevron": {"kind": "mark", "title": "Two strokes to the bow", "tags": ["stripe"]},
+  "claws": {"kind": "mark", "title": "Three slashes", "tags": ["raiders"]}
 }}

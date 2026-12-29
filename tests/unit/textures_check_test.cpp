@@ -88,13 +88,14 @@ TEST(textures_check, what_models_wear_is_judged_by_name_and_kind) {
                      "there is no texture 'plaid' in textures/textures.json. It has: plate, "
                      "round, seven."));
     EXPECT_TRUE(told(one("chrome", R"({"texture": "plate"})"), "the model has no part 'chrome'"));
-    EXPECT_TRUE(told(one("glass", R"({"texture": "plate"})"),
-                     "the part 'glass' is a lamp, which wears no texture"));
+    EXPECT_TRUE(told(one("burn", R"({"texture": "plate"})"),
+                     "the part 'burn' is a lamp, which wears no texture"));
     EXPECT_TRUE(told(one("hull", R"({"texture": "seven"})"), "Put it in 'marks'"));
     EXPECT_TRUE(told(one("hull", R"({"texture": "plate", "lay": "round"})"), "needs six squares"));
     EXPECT_TRUE(told(one("hull", R"({"texture": "round", "lay": "faces"})"),
                      "is six squares one under another"));
-    EXPECT_TRUE(told(one("hull", R"({"texture": "plate", "size": 0.01})"), "look like noise", true));
+    EXPECT_TRUE(
+        told(one("hull", R"({"texture": "plate", "size": 0.01})"), "look like noise", true));
     EXPECT_TRUE(told(pack.looks(R"({"parts": {"frigate": {"all": {"texture": "plate"}}}})"),
                      "'frigate' is not the name of a model"));
 }
@@ -112,7 +113,7 @@ TEST(textures_check, a_marking_that_falls_on_nothing_is_told_with_where_the_mode
     EXPECT_TRUE(told(found, "The model reaches from ["));
     // (Two in one place: the second is under the first wherever it falls.)
     const std::string there =
-        R"({"texture": "seven", "at": [1.6, 3.9, 0], "facing": "right", "size": [1.6, 1.6]})";
+        R"({"texture": "seven", "at": [1.4, 3.3, -0.4], "facing": "right", "size": [1.6, 1.6]})";
     const auto twice = pack.looks(R"({"marks": {"courier": [)" + there + "," + there + "]}}");
     EXPECT_TRUE(told(twice, "entry 2: the marking 'seven' is not seen", true));
     EXPECT_FALSE(told(twice, "entry 1: the marking", true));

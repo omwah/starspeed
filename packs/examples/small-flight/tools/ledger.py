@@ -27,7 +27,6 @@ PAINTED = {
     "pictures/title.png": "title",
     "pictures/cockpit.png": "cockpit",
     "pictures/systems/haven.png": "depot",
-    "pictures/chart_table.png": "navmap",
 }
 PICTURES = "python3 tools/pictures.py <folder of the four generated pictures>"
 IMPORT = "starspeed-pack sprite import"
@@ -36,6 +35,7 @@ IMPORT_COMMAND = "starspeed-pack sprite import sprites/warden.ase"
 RULES = [
     ("tools/palette.json", "tools/pictures.py", PICTURES, ["tools/prompts.json"], "CC0-1.0"),
     ("pictures/room_*.png", "tools/room.py", PICTURES, ["tools/palette.json"], "CC0-1.0"),
+    ("pictures/chart_table.png", "tools/chart_table.py", "python3 tools/chart_table.py", ["tools/palette.json"], "CC0-1.0"),
     ("pictures/berth.png", "tools/berth.py", "python3 tools/berth.py", ["tools/palette.json"], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/room.py", PICTURES, [], "CC0-1.0"),
     ("sprites/*.ase", "tools/sprites.py", "python3 tools/sprites.py", ["tools/palette.json"], "CC0-1.0"),
@@ -44,6 +44,14 @@ RULES = [
     ("sprites/warden.png", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
     ("pictures/suns/ashgate.png", "tools/suns.py", "blender --background --factory-startup --python tools/suns.py", [],
      "CC0-1.0"),
+    ("tools/kenney/*.glb", "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt", None, [],
+     "CC0-1.0"),
+    ("tools/kenney/LICENSE.txt", "hand-written", None, [], "CC0-1.0"),
+    ("models/courier.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/craft_speederA.glb"], "CC0-1.0"),
+    ("models/raider.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/craft_miner.glb"], "CC0-1.0"),
+    ("models/dart.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/craft_racer.glb"], "CC0-1.0"),
+    ("models/missile.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/ammo_rocketModern.glb"], "CC0-1.0"),
+    ("models/buoy.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/buoy.glb"], "CC0-1.0"),
     ("models/*", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("textures/*.png", "tools/textures.py", "python3 tools/textures.py", [], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
@@ -90,7 +98,7 @@ def text():
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-flight --provenance",
              "# packs/examples/small-flight/ASSETS.toml`.",
              "#",
-             "# The four painted pictures were generated for this pack with an image-generation tool, each from the prompt",
+             "# The three painted pictures were generated for this pack with an image-generation tool, each from the prompt",
              "# written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far",
              "# larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures",
              "# the pack holds. They are released under CC0-1.0 with the rest of the pack.",

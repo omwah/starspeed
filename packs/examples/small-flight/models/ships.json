@@ -4,19 +4,21 @@
    "name": "dart",
    "file": "dart.glb",
    "scale": 24,
-   "radius": 21
+   "radius": 21,
+   "closed": true
   },
   {
    "name": "courier",
    "file": "courier.glb",
    "scale": 24,
-   "radius": 160
+   "radius": 161,
+   "closed": true
   },
   {
    "name": "missile",
    "file": "missile.glb",
    "scale": 24,
-   "radius": 29
+   "radius": 27
   },
   {
    "name": "foe_bolt",

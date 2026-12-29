@@ -1,0 +1,9 @@
+The models in this folder were made by Kenney (www.kenney.nl) and are released under Creative Commons Zero, CC0 1.0
+(http://creativecommons.org/publicdomain/zero/1.0/). They are as published.
+
+  craft_speederA.glb, craft_miner.glb, craft_racer.glb   Space Kit 2.0
+  ammo_rocketModern.glb                                  Weapon Pack 1.0
+  buoy.glb                                               Watercraft Kit 2.1
+
+"This content is free to use in personal, educational and commercial projects. Support us by crediting Kenney or
+www.kenney.nl (this is not mandatory)."
