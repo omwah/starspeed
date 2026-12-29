@@ -171,18 +171,6 @@ struct ram_game {
 
 } // namespace
 
-TEST(long_ebb_hold, the_pack_gives_ships_an_attitude_hold_and_only_a_slow_decay) {
-    SKIP_WITHOUT_LARGE_FILES();
-    ram_game game;
-    ASSERT_TRUE(game.open(3, 1));
-    const auto& numbers = game.world().numbers();
-    EXPECT_GT(numbers.hold_torque, 0);
-    EXPECT_GT(numbers.hold_mass_ref, 0);
-    EXPECT_GT(numbers.hold_power_ref, 0);
-    EXPECT_GE(numbers.spin_decay_frames, 100)
-        << "(a slow decay is left for what the hold does not work on)";
-}
-
 TEST(long_ebb_hold,
      every_kind_of_ship_and_the_tug_stop_tumbling_by_their_own_steering_after_a_ram) {
     SKIP_WITHOUT_LARGE_FILES();

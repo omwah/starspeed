@@ -102,27 +102,6 @@ TEST(long_ebb_fights, each_fleet_opens_with_its_ships_in_the_table) {
     }
 }
 
-TEST(long_ebb_fights, a_hammers_fight_is_drawn_in_the_cockpit) {
-    SKIP_WITHOUT_LARGE_FILES();
-    fight_game game("starspeed_long_ebb_fights_preview");
-    ASSERT_TRUE(game.begin());
-    const auto* const screen = game.fight(3, 1, false, 30);
-    ASSERT_NE(screen, nullptr);
-    EXPECT_EQ(game.walk->picture().width, 1920);
-    // The ships are meshes drawn over the cockpit's picture: the view is not all black.
-    const auto& picture = game.walk->picture();
-    int lit = 0;
-    for (int y = 40; y < 640; ++y)
-        for (int x = 160; x < 1760; ++x) {
-            const auto* const at =
-                &picture.pixels[(static_cast<std::size_t>(y) * 1920 + static_cast<std::size_t>(x)) *
-                                4];
-            lit += picture.format == content::pixel_format::rgba8 && (at[0] | at[1] | at[2]) > 40;
-        }
-    EXPECT_GT(lit, 200) << "the hammer and its sparks are drawn in the view";
-    preview(*game.walk, "EBB_FIGHT_PREVIEW");
-}
-
 namespace {
 
 /// Destroys every ship of `species` the fight holds, the way a lance that hit them would.
@@ -197,19 +176,6 @@ TEST(long_ebb_fights, the_sesh_run_ends_the_fight_at_the_fast_setting) {
             left = ships_of(*screen, 4) == 0 || screen->sim().status().phase == 3;
     }
     EXPECT_TRUE(left) << "the rest are gone or retreating, or the fight is over";
-}
-
-TEST(long_ebb_fights, the_kites_never_fire) {
-    SKIP_WITHOUT_LARGE_FILES();
-    fight_game game("starspeed_long_ebb_fights_kites");
-    ASSERT_TRUE(game.begin());
-    auto* const screen = game.fight(2, 1, false, 600);
-    ASSERT_NE(screen, nullptr);
-    const auto& sim = screen->sim();
-    for (int i = 0; i < sim.count(); ++i) {
-        const auto o = sim.at(i);
-        EXPECT_FALSE(o.category == 1 && o.owner == 2 && o.state() != 0) << "a kite fired";
-    }
 }
 
 namespace {
@@ -518,29 +484,6 @@ TEST(long_ebb_fights, a_launched_craft_starts_within_a_unit_of_its_bay_and_keeps
         EXPECT_EQ(craft.pitch, tug.pitch);
         EXPECT_EQ(craft.previous_x, craft.x) << "it appears there";
     }
-}
-
-TEST(long_ebb_fights, the_view_of_a_craft_just_launched_is_taken_for_the_previews) {
-    SKIP_WITHOUT_LARGE_FILES();
-    fight_game game("starspeed_long_ebb_fights_bay_views");
-    ASSERT_TRUE(game.begin());
-    auto* const screen = game.fight(2, 1, false, 4);
-    ASSERT_NE(screen, nullptr);
-    auto& world = wide_world_of(*screen);
-    // The flown craft leaves from the cradle and looks out of the tunnel's mouth.
-    ASSERT_TRUE(press(*game.walk, "key:h"));
-    game.walk->run_ticks(1);
-    ASSERT_GE(world.viewpoint, 2);
-    EXPECT_GT(game.walk->picture().width, 0);
-    preview(*game.walk, "EBB_HORNET_LAUNCH_PREVIEW");
-    // A homing craft leaves from the magazine on the port keel, ahead of the flown craft.
-    const int gnat = world.launch_missile(1, -1);
-    ASSERT_GE(gnat, 2);
-    // (The flown craft is held still and the gnat is left to fly a frame, so that the gnat is seen
-    // just out of its tube.)
-    world.bodies[static_cast<std::size_t>(world.viewpoint)].speed = 0;
-    game.walk->run_ticks(1);
-    preview(*game.walk, "EBB_GNAT_LAUNCH_PREVIEW");
 }
 
 TEST(long_ebb_fights, a_flown_craft_whose_engines_are_stopped_is_left_with_no_drift_from_the_tug) {

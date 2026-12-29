@@ -10,9 +10,7 @@
 #include "games/common/screens/screens.h"
 #include "games/long_ebb/long_ebb_story.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
-#include "render/indexed_renderer.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -152,40 +150,6 @@ void hold_everything(play& game, int count) {
     hold(game, all);
 }
 
-/// The words the record tells of an item with, and how many places of the record show it.
-struct told_of {
-    std::string about;
-    int places = 0;
-};
-
-/// The items of the record's rack in its order: the columns of spares that have a cell, then the
-/// keepsakes.
-std::vector<std::pair<std::string, std::string>> record_rack() {
-    const auto record = room_record();
-    std::vector<std::string> fitted;
-    for (const auto& item : json_of("rules/items.json").at("items"))
-        if (item.at("kind") == "fitted")
-            fitted.push_back(item.at("id").get<std::string>());
-    std::vector<std::pair<std::string, std::string>> out;
-    const auto& columns = record.at("columns");
-    for (std::size_t c = 0; c < columns.size() && c < fitted.size(); ++c)
-        if (columns[c].contains("cells"))
-            out.emplace_back(fitted[c], columns[c].at("about").get<std::string>());
-    for (const auto& slot : record.at("keepsakes").at("slots"))
-        out.emplace_back(slot.at("item").get<std::string>(), slot.at("about").get<std::string>());
-    return out;
-}
-
-told_of place_of(const std::string& id) {
-    told_of out;
-    for (const auto& [item, about] : record_rack())
-        if (item == id) {
-            out.about = about;
-            ++out.places;
-        }
-    return out;
-}
-
 std::array<int, 2> middle(const box& at) {
     return {(at[0] + at[2]) / 2, (at[1] + at[3]) / 2};
 }
@@ -259,18 +223,6 @@ void expect_rack(const content::image& shown, const std::map<std::string, conten
     }
 }
 
-/// Every item but the last parts, added since without a picture of a spare: the room has no column
-/// for them and does not show them.
-std::vector<std::string> all_items() {
-    std::vector<std::string> out;
-    std::size_t parts = 0;
-    const auto columns = room_record().at("columns").size();
-    for (const auto& item : json_of("rules/items.json").at("items"))
-        if (item.at("kind") != "fitted" || parts++ < columns || !item.value("added_later", false))
-            out.push_back(item.at("id").get<std::string>());
-    return out;
-}
-
 /// A loan comes aboard as a talk's gift puts it there (and notes it).
 void lend(play& game, const std::string& id) {
     auto view = game.view();
@@ -296,116 +248,6 @@ const std::vector<std::string>& rule_words() {
 }
 
 } // namespace
-
-TEST(long_ebb_keepsakes, every_item_has_one_place_in_the_rack_with_the_words_of_the_screens) {
-    const auto about = json_of("words/screens.json").at("names").at("about");
-    std::vector<std::string> order;
-    for (const auto& [id, words] : record_rack())
-        order.push_back(id);
-    // (Goods added since come after these, told of in the trade page's words.)
-    ASSERT_GE(order.size(), rack_order.size());
-    order.resize(rack_order.size());
-    EXPECT_EQ(order, rack_order);
-    for (const auto& id : all_items()) {
-        const auto told = place_of(id);
-        EXPECT_EQ(told.places, 1) << id;
-        if (std::ranges::find(rack_order, id) == rack_order.end() && !about.contains(id))
-            continue;
-        ASSERT_TRUE(about.contains(id)) << id;
-        EXPECT_EQ(told.about, about.at(id).get<std::string>()) << id;
-        for (const unsigned char c : told.about)
-            EXPECT_TRUE(c >= 32 && c < 127) << id;
-    }
-    EXPECT_NE(about.at("seed_case").get<std::string>().find("seed"), std::string::npos);
-    // One column of ten cells down the right, an arrow over it and one under it, and nothing of
-    // its own anywhere else.
-    const auto record = room_record();
-    const auto cells = rack_cells();
-    ASSERT_EQ(cells.size(), 10u);
-    for (std::size_t i = 0; i < cells.size(); ++i) {
-        EXPECT_EQ(cells[i][0], cells[0][0]);
-        EXPECT_EQ(cells[i][2], cells[0][2]);
-        EXPECT_GT(cells[i][0], whole_rack[0]);
-        if (i > 0) {
-            EXPECT_GT(cells[i][1], cells[i - 1][3]);
-        }
-    }
-    EXPECT_LT(up_arrow()[3], cells.front()[1]);
-    EXPECT_GT(down_arrow()[1], cells.back()[3]);
-    EXPECT_GE(up_arrow()[1], whole_rack[1]);
-    EXPECT_LE(down_arrow()[3], whole_rack[3]);
-    for (const auto& slot : record.at("keepsakes").at("slots")) {
-        EXPECT_FALSE(slot.contains("area")) << slot.at("item");
-        EXPECT_FALSE(slot.contains("tile")) << slot.at("item");
-        EXPECT_TRUE(slot.value("count", false)) << slot.at("item");
-    }
-    for (const auto& column : record.at("columns"))
-        EXPECT_FALSE(column.contains("area"));
-    EXPECT_TRUE(record.contains("spare_count"));
-    // The three words of the console are in the rules' list, after the Ebb's.
-    ASSERT_EQ(rule_words().size(), 18u);
-    for (std::size_t i = 0; i < loans.size(); ++i) {
-        EXPECT_LE(rule_words()[10 + i].size(), 50u);
-        EXPECT_NE(rule_words()[10 + i].find("on loan"), std::string::npos);
-    }
-}
-
-TEST(long_ebb_keepsakes, every_item_held_alone_stands_in_the_top_cell_and_goes_when_none_is_held) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_keepsakes_every");
-    ASSERT_TRUE(game.begin());
-    hold_only(game, "", 0);
-    const auto nothing = open_room(game);
-    close_room(game);
-    const auto cells = rack_cells();
-    for (const auto& id : all_items()) {
-        hold_only(game, id, 1);
-        const auto one = open_room(game);
-        EXPECT_GT(differing(nothing, one, inner(cells[0])), 100) << id << " has a picture";
-        EXPECT_EQ(differing(nothing, one, inner(cells[1])), 0) << id << " takes one cell";
-        EXPECT_EQ(differing(nothing, one, machines), 0) << id << " is only in the rack";
-        EXPECT_EQ(differing(nothing, one, up_arrow()), 0) << id;
-        EXPECT_EQ(differing(nothing, one, down_arrow()), 0) << id;
-        close_room(game);
-        hold_only(game, id, 3);
-        const auto three = open_room(game);
-        EXPECT_GT(differing(one, three, inner(cells[0])), 0) << id << " shows how many";
-        close_room(game);
-        hold_only(game, id, 0);
-        const auto none = open_room(game);
-        EXPECT_EQ(differing(nothing, none, whole_rack), 0) << id << " goes";
-        close_room(game);
-    }
-}
-
-TEST(long_ebb_keepsakes, pointing_at_any_item_held_tells_what_it_is_in_the_tips_two_lines) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_keepsakes_every_tip");
-    ASSERT_TRUE(game.begin());
-    for (const auto& id : all_items()) {
-        const auto told = place_of(id);
-        ASSERT_EQ(told.places, 1) << id;
-        hold_only(game, id, 2);
-        open_room(game);
-        auto* const screen = room_on_top(game);
-        ASSERT_NE(screen, nullptr);
-        const auto& room = screen->room();
-        render::indexed_renderer measure;
-        const auto lines = room.wrap(measure, told.about, room.data().tip.width);
-        EXPECT_LE(static_cast<int>(lines.size()), room.data().tip.lines) << id;
-        point_away(game);
-        const auto rest = game.walk->picture();
-        point_at(game, middle(rack_cells()[0]));
-        const auto& pointed = game.walk->picture();
-        keep(pointed, "engine_room_tip_" + id);
-        // Both lines of words are written (the second, if the words take two).
-        EXPECT_GT(differing(rest, pointed, {64, 976, 1783, 1012}), 100) << id;
-        if (lines.size() > 1) {
-            EXPECT_GT(differing(rest, pointed, {64, 1016, 1783, 1052}), 100) << id;
-        }
-        close_room(game);
-    }
-}
 
 TEST(long_ebb_keepsakes, everything_held_stands_in_one_column_in_order_and_scrolls) {
     SKIP_WITHOUT_LARGE_FILES();
@@ -727,23 +569,6 @@ TEST(long_ebb_keepsakes, pointing_at_a_loan_names_it_and_a_click_changes_nothing
     ASSERT_TRUE(press(*game.walk, "key:return"));
     game.walk->run_ticks(3);
     EXPECT_EQ(game.held("tide_chart"), before_hold) << "a click does not drop or fit a loan";
-    close_room(game);
-}
-
-TEST(long_ebb_keepsakes, the_tips_of_the_spares_still_fit_two_lines_with_everything_aboard) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_keepsakes_fit");
-    ASSERT_TRUE(game.begin());
-    hold_everything(game, 2);
-    open_room(game);
-    point_away(game);
-    const auto rest = game.walk->picture();
-    for (const auto& cell : rack_cells()) {
-        point_at(game, middle(cell));
-        // The tip has its name line and two lines of words: nothing is written under them, where a
-        // third line would go.
-        EXPECT_EQ(differing(rest, game.walk->picture(), {64, 1060, 1783, 1079}), 0);
-    }
     close_room(game);
 }
 

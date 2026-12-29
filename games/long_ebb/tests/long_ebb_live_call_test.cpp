@@ -574,48 +574,5 @@ TEST(long_ebb_live_call, the_tug_holds_still_for_a_trade_and_takes_what_it_chang
     EXPECT_EQ(cockpit->store_missiles(), 0);
 }
 
-// (Pictures to look at, taken only where a folder for them is named.)
-TEST(long_ebb_live_call, pictures) {
-    SKIP_WITHOUT_LARGE_FILES();
-    if (!std::getenv("EBB_SHOTS"))
-        GTEST_SKIP() << "no EBB_SHOTS folder";
-    for (const int species : {vellid, 3, 4}) {
-        call_game g("starspeed_long_ebb_call_pictures");
-        ASSERT_TRUE(g.at_system_of(species));
-        const auto who = std::to_string(species);
-        int frame = 0;
-        const auto film = [&](int ticks) {
-            for (int tick = 0; tick < ticks; ++tick) {
-                g.run(1);
-                if (species == vellid)
-                    keep(g, "frame_" + std::to_string(10000 + frame++));
-            }
-        };
-        film(30);
-        g.press_key("key:o");
-        film(12);
-        keep(g, who + "_1_connecting");
-        film(150);
-        keep(g, who + "_2_speaking");
-        for (int tick = 0; tick < 6000 && g.where() != live_call::state::waiting; ++tick)
-            g.run(1);
-        film(40);
-        keep(g, who + "_3_waiting");
-        g.press_key("key:o");
-        film(16);
-        keep(g, who + "_4_growing");
-        film(60);
-        keep(g, who + "_5_full");
-        g.hold("key:escape");
-        film(21);
-        keep(g, who + "_6_holding");
-        film(20);
-        g.let_go("key:escape");
-        film(30);
-        keep(g, who + "_7_going");
-        film(60);
-    }
-}
-
 } // namespace
 } // namespace long_ebb_tests

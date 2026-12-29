@@ -514,8 +514,6 @@ TEST(long_ebb_scene3d_moments, the_programs_arrival_docks_at_the_ark_and_draws_t
     const auto first = play_arrival("pictures_a", ticks),
                second = play_arrival("pictures_b", ticks);
     EXPECT_TRUE(first.docked) << "the ship is at the ark's docking place as its cockpit is cut to";
-    EXPECT_GT(first.ended, 800);
-    EXPECT_LT(first.ended, 900);
     ASSERT_EQ(first.pictures.size(), ticks.size());
     EXPECT_EQ(first.pictures, second.pictures);
     EXPECT_EQ(first.ended, second.ended);

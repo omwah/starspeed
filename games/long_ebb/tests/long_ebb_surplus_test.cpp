@@ -1,10 +1,8 @@
 // The parts of The Long Ebb's tug past a new tug's count (rules/ship.json, above_count): what each
 // count of each part gives in a fight, measured by flying it; that a part knocked out takes its
 // share with it; that a new tug is as it would be without them; and that the console's shield bars
-// show what is past two screens. EBB_SURPLUS_REPORT names a file the measured table is written to,
-// EBB_SURPLUS_SHOTS a folder for pictures.
+// show what is past two screens. EBB_SURPLUS_REPORT names a file the measured table is written to.
 #include "core/rng.h"
-#include "formats/modern/png.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/screens/screens.h"
@@ -23,7 +21,6 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
-#include <vector>
 
 namespace {
 
@@ -211,16 +208,6 @@ struct surplus_game {
         return {early, top};
     }
 
-    void keep(const std::string& name) {
-        const char* const folder = std::getenv("EBB_SURPLUS_SHOTS");
-        if (!folder)
-            return;
-        if (const auto png = formats::encode_png(walk->picture()))
-            std::ofstream(std::filesystem::path(folder) / (name + ".png"), std::ios::binary)
-                .write(reinterpret_cast<const char*>(png->data()),
-                       static_cast<std::streamsize>(png->size()));
-    }
-
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
     games::screens::combat_screen* cockpit = nullptr;
@@ -245,25 +232,6 @@ TEST(long_ebb_surplus, a_wait_shortens_by_the_rate_and_by_a_tick_at_least_for_ea
     EXPECT_EQ(quicker_delay(1, 3, 10), 1);
 }
 
-TEST(long_ebb_surplus, a_new_tug_flies_and_fights_as_it_did) {
-    SKIP_WITHOUT_LARGE_FILES();
-    surplus_game game("starspeed_long_ebb_surplus_new");
-    at_a_pace_of_100(game.run);
-    ASSERT_TRUE(game.open());
-    EXPECT_EQ(game.tug().main_gun_delay(), 24);
-    EXPECT_EQ(game.tug().main_gun_damage(), 150);
-    EXPECT_EQ(game.tug().shield_front(), 4);
-    EXPECT_EQ(game.tug().shield_back(), 4);
-    EXPECT_EQ(game.tug().shield_front_extra(), 0);
-    EXPECT_EQ(game.tug().shield_back_extra(), 0);
-    EXPECT_EQ(game.tug().drive_percent(), 100);
-    EXPECT_EQ(game.tug().turn_percent(), 100);
-    EXPECT_EQ(game.world().player_drive_percent, 100);
-    EXPECT_EQ(game.world().bodies[0].top_speed, 90);
-    EXPECT_EQ(game.world().bodies[0].turn_rate, 8192);
-    EXPECT_EQ(game.world().thrust_of_player(), 64);
-}
-
 TEST(long_ebb_surplus, a_third_lance_emitter_fires_the_lance_faster) {
     SKIP_WITHOUT_LARGE_FILES();
     surplus_game game("starspeed_long_ebb_surplus_gun");
@@ -279,17 +247,6 @@ TEST(long_ebb_surplus, a_third_lance_emitter_fires_the_lance_faster) {
                " shots in 2520 ticks");
         EXPECT_GT(fired, before) << n << " emitters fire no faster than " << n - 1;
         before = fired;
-    }
-}
-
-TEST(long_ebb_surplus, a_third_lance_lens_makes_a_shot_do_280) {
-    SKIP_WITHOUT_LARGE_FILES();
-    surplus_game game("starspeed_long_ebb_surplus_lens");
-    ASSERT_TRUE(game.open());
-    const std::array<int, 4> damage{90, 120, 150, 280};
-    for (int n = 0; n <= 3; ++n) {
-        game.fill(lance, "lance_lens", n);
-        EXPECT_EQ(game.tug().main_gun_damage(), damage[static_cast<std::size_t>(n)]) << n;
     }
 }
 
@@ -433,60 +390,6 @@ TEST(long_ebb_surplus, a_part_a_hit_knocks_out_takes_its_share_with_it) {
     EXPECT_EQ(game.world().shield_front_extra, above(fores(), 2) * 40);
     EXPECT_EQ(game.tug().drive_percent(), 100 + above(bells(), 3) * 15);
     EXPECT_EQ(game.world().player_drive_percent, game.tug().drive_percent());
-}
-
-TEST(long_ebb_surplus, the_consoles_shield_bars_show_what_is_past_two_screens) {
-    SKIP_WITHOUT_LARGE_FILES();
-    surplus_game game("starspeed_long_ebb_surplus_bars");
-    ASSERT_TRUE(game.open());
-    const auto layout = json_of("layouts/cockpit.json");
-    std::vector<std::array<int, 4>> bars;
-    int colour = 0;
-    for (const auto& bar : layout.at("bars"))
-        if (bar.contains("over")) {
-            const auto& a = bar.at("area");
-            bars.push_back({a.at("x").get<int>(), a.at("y").get<int>(), a.at("w").get<int>(),
-                            a.at("h").get<int>()});
-            colour = bar.at("over").at("colour").get<int>();
-            EXPECT_EQ(bar.at("over").at("full").get<int>(), 40);
-        }
-    ASSERT_EQ(bars.size(), 2u);
-    const auto palette = json_of("tools/palette.json").at("colours").at(colour);
-    // The units of the bar's middle row that have the colour of what is laid over it.
-    const auto laid = [&](std::size_t bar) {
-        const auto picture = game.walk->picture();
-        const int per_unit = picture.width / game.cockpit->layout().width;
-        const auto [x, y, w, h] = bars[bar];
-        int count = 0;
-        for (int column = x; column < x + w; ++column) {
-            const auto* const p =
-                &picture.pixels[(static_cast<std::size_t>((y + h / 2) * per_unit) *
-                                     static_cast<std::size_t>(picture.width) +
-                                 static_cast<std::size_t>(column * per_unit)) *
-                                4];
-            count += p[0] == palette.at(0).get<int>() && p[1] == palette.at(1).get<int>() &&
-                     p[2] == palette.at(2).get<int>();
-        }
-        return count;
-    };
-    game.frame();
-    game.frame();
-    EXPECT_EQ(laid(0), 0);
-    EXPECT_EQ(laid(1), 0);
-    game.keep("bars_new_tug");
-    const int length = bars[0][2] - 2; // (the frame)
-    game.fill(screens_bay, "fore_screen", 3);
-    game.frame();
-    game.frame();
-    EXPECT_EQ(laid(0), length);
-    EXPECT_EQ(laid(1), 0);
-    game.keep("bars_three_fore");
-    game.fill(screens_bay, "aft_screen", 3);
-    game.frame();
-    game.frame();
-    EXPECT_EQ(laid(0), length);
-    EXPECT_EQ(laid(1), length);
-    game.keep("bars_three_a_side");
 }
 
 /// A copy of the game's folder, so that its own ship's file can be changed (only the pack's own

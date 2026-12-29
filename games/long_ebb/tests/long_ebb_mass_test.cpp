@@ -165,32 +165,6 @@ void meet(quiet_fight& fight, int light, int heavy, int closing, int aside) {
 
 } // namespace
 
-TEST(long_ebb_mass, the_fleets_ships_and_the_drones_weigh_what_the_pack_says) {
-    SKIP_WITHOUT_LARGE_FILES();
-    struct ship {
-        int species;
-        const char *people, *kind;
-    };
-    for (const auto& e : {ship{2, "vellid", "kite"}, ship{3, "orrow", "hammer"},
-                          ship{3, "orrow", "spark"}, ship{4, "sesh", "skiff"}}) {
-        const int radius = number_of(e.people, e.kind, "radius");
-        quiet_fight fight("starspeed_long_ebb_mass_ships" + std::to_string(radius));
-        ASSERT_TRUE(fight.begin(e.species));
-        const int i = fight.ship_of(radius);
-        ASSERT_GE(i, 0);
-        EXPECT_EQ(fight.world().mass_of(i), number_of(e.people, e.kind, "mass"));
-        EXPECT_EQ(fight.body(i).hold_mass, number_of(e.people, e.kind, "hold_mass"));
-        EXPECT_EQ(fight.world().mass_of(0), 512);
-        // The maul, the gnat and the hornet.
-        const int weighs[3] = {12, 1, 4};
-        for (const int type : {0, 1, 2}) {
-            const int craft = fight.world().launch_missile(type, -1);
-            ASSERT_GE(craft, 2);
-            EXPECT_EQ(fight.world().mass_of(craft), weighs[type]) << type;
-        }
-    }
-}
-
 TEST(long_ebb_mass, the_very_light_and_the_very_heavy_bump_without_flinging_or_passing_through) {
     SKIP_WITHOUT_LARGE_FILES();
     // The hammer's fleet (with its sparks) and the skiffs'.

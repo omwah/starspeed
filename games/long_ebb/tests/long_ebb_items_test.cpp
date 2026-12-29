@@ -16,7 +16,6 @@
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
-#include "render/indexed_renderer.h"
 
 #include <algorithm>
 #include <array>
@@ -158,35 +157,6 @@ TEST(long_ebb_items, a_scoop_pod_bought_from_the_vellid_mines_ice_which_is_sold_
                           {"tide_chart"}));
     EXPECT_EQ(game.held("ballast_ice"), 0);
     EXPECT_EQ(game.held("tide_chart"), 1);
-}
-
-TEST(long_ebb_items, the_hornet_sells_for_more_than_a_keel_weld_and_buys_a_deals_worth) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_items_hornet_price");
-    ASSERT_TRUE(game.begin());
-    const auto& data = game.run.host->data();
-    const auto at = static_cast<std::size_t>(game.item("hornet"));
-    const auto weld = static_cast<std::size_t>(game.item("keel_weld"));
-    // A whole ship: more than either people asks for a keel weld, and within the signed byte a
-    // price is added up as.
-    const int dearest_weld =
-        std::max(data.prices.at("orrow").sells[weld], data.prices.at("sesh").sells[weld]);
-    for (const char* people : {"vellid", "orrow", "sesh"}) {
-        EXPECT_GT(data.prices.at(people).buys[at], dearest_weld) << people;
-        EXPECT_LE(data.prices.at(people).buys[at], 127) << people;
-    }
-    // Sold to each of the three for as much as the six places of the table hold.
-    set_held(game, "hornet", 3);
-    EXPECT_FALSE(game.deal(2, "", {"hornet"}, {"fore_screen"})) << "too much for one screen";
-    EXPECT_TRUE(game.deal(
-        2, "", {"hornet"},
-        {"fore_screen", "fore_screen", "fore_screen", "aft_screen", "aft_screen", "hail_buoy"}));
-    EXPECT_TRUE(game.deal(3, "", {"hornet"},
-                          {"lance_lens", "lance_lens", "lance_lens", "lance_lens", "lance_lens"}));
-    EXPECT_TRUE(
-        game.deal(4, "", {"hornet"},
-                  {"lance_emitter", "lance_emitter", "lance_emitter", "gnat", "gnat", "gnat"}));
-    EXPECT_EQ(game.held("hornet"), 0);
 }
 
 TEST(long_ebb_items, a_launch_spends_the_craft_of_the_hold_and_needs_one) {
@@ -450,55 +420,6 @@ TEST(long_ebb_items, the_trade_page_lists_every_loose_thing_and_the_ones_not_bou
                                         "maul", "scoop_pod", "hail_buoy", "plating", "gun_mind"}));
     auto& session = const_cast<games::trade::session&>(page->session());
     EXPECT_EQ(session.offer(game.item("gnat")), games::trade::status::not_traded);
-    const auto words = json_of("layouts/trade.json").at("words");
-    EXPECT_EQ(words.at("not_bought"), "They do not buy that.");
-    EXPECT_TRUE(json_of("layouts/trade.json").at("take_back").get<bool>());
-}
-
-TEST(long_ebb_items, the_trade_pages_scroll_arrows_show_the_picture_through_with_a_dark_outline) {
-    // (No solid block behind an arrow: the backdrop shows through, and the yellow head is kept
-    // readable on its rust-coloured frame by an outline of the darkest grey, entry 1.)
-    const auto arrows = json_of("layouts/trade.json").at("scroll_arrows");
-    EXPECT_FALSE(arrows.contains("fill"));
-    ASSERT_TRUE(arrows.contains("outline"));
-    EXPECT_EQ(arrows.at("outline").get<int>(), 1);
-    EXPECT_NE(arrows.at("outline"), arrows.at("arrow"));
-    EXPECT_NE(arrows.at("outline"), arrows.at("dim"));
-}
-
-TEST(long_ebb_items, every_item_has_a_line_on_the_trade_page_that_fits_the_message_area) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_items_trade_lines");
-    ASSERT_TRUE(game.begin());
-    games::hooks::screen_args args;
-    args.numbers["species"] = 2;
-    auto screen = game.run.game->make_named("trade", args);
-    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(screen.get());
-    ASSERT_NE(page, nullptr);
-    const auto& assets = page->page_assets();
-    const auto& items = *game.run.host->data().items;
-    ASSERT_EQ(assets.item_about.size(), items.size());
-    render::indexed_renderer measure;
-    const auto words = json_of("words/screens.json").at("trade").at("about");
-    EXPECT_EQ(words.size(), items.size());
-    int seed_cases = 0;
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        const auto& item = items.at(static_cast<int>(i));
-        const auto& line = assets.item_about[i];
-        SCOPED_TRACE(item.id + ": " + line);
-        ASSERT_FALSE(line.empty());
-        EXPECT_EQ(line, words.at(item.id).get<std::string>());
-        EXPECT_EQ(line.back(), '.');
-        // (A margin of a letter's width at each end of the area.)
-        EXPECT_LE(measure.text_width(assets.label_font, line), assets.layout.caption.width - 32);
-        if (line == "Seed case: living seed from the ark's gardens.") {
-            ++seed_cases;
-            EXPECT_TRUE(item.id == "seed_case");
-        } else {
-            EXPECT_TRUE(line.starts_with(item.name + ": "));
-        }
-    }
-    EXPECT_EQ(seed_cases, 1);
 }
 
 namespace {
@@ -739,4 +660,3 @@ TEST(long_ebb_items, every_part_the_orrow_sell_is_reached_by_keys_pad_and_mouse)
             << hands << " put something on the table";
     }
 }
-

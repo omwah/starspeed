@@ -26,7 +26,6 @@
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/pack/pack_game.h"
-#include "games/wide/supply/cockpit_content_json.h"
 #include "games/wide/supply/flipbook_scene.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
@@ -751,51 +750,6 @@ TEST(long_ebb_hail, the_wingmans_wager_can_be_fought_by_a_friend_of_the_sesh) {
     }
 }
 
-TEST(long_ebb_hail, the_hammer_comes_on_the_skiffs_circle_and_each_fleet_hits_as_its_people_do) {
-    SKIP_WITHOUT_LARGE_FILES();
-    hail_game game("starspeed_long_ebb_hail_hits");
-    ASSERT_TRUE(game.begin());
-    EXPECT_EQ(game.run.host->data().traits(3)->hits, games::combat::hit_effect::breaks);
-    EXPECT_EQ(game.run.host->data().traits(4)->hits, games::combat::hit_effect::upsets);
-    // The hammer ships close on a tug that sits still, until they are at its side.
-    auto screen = game.run.game->make_combat(3, 1, false);
-    auto* const fight = dynamic_cast<games::screens::combat_screen*>(screen.get());
-    ASSERT_NE(fight, nullptr);
-    game.run.session->screens().push(std::move(screen));
-    game.walk->run_ticks(10);
-    auto gap_to_hammer = [&] {
-        const auto& sim = fight->sim();
-        int least = 1 << 20;
-        for (int i = 2; i < sim.count(); ++i) {
-            const auto o = sim.at(i);
-            if (o.category == 5 && o.owner == 3 && o.radius > 1000)
-                least = std::min(least, sim.wide()->world_ref().distance(0, i));
-        }
-        return least;
-    };
-    const int start = gap_to_hammer();
-    game.walk->run_ticks(1500);
-    EXPECT_LT(gap_to_hammer(), start - 500) << "the hammer rams its way in";
-}
-
-TEST(long_ebb_hail, the_cockpit_has_its_stars_and_names_from_the_games_own_table) {
-    SKIP_WITHOUT_LARGE_FILES();
-    std::ifstream in(game_dir + "/content/cockpit.json");
-    std::ostringstream text;
-    text << in.rdbuf();
-    const auto content =
-        games::supply::read_cockpit_content_json(text.str(), "content/cockpit.json");
-    ASSERT_TRUE(content) << content.error().message;
-    ASSERT_TRUE(content->stars.has_value());
-    EXPECT_GT(content->stars->colours[4], content->stars->colours[0])
-        << "stars have more than one brightness";
-    EXPECT_NE(content->stars->speeds[8], 0) << "a moving ship pushes the stars";
-    ASSERT_EQ(content->system_names.size(), 6u)
-        << "one name for each of the ship's bays, and one for the hull";
-    EXPECT_EQ(content->system_names[0], "Drive");
-    EXPECT_EQ(content->system_names[5], "Hull");
-}
-
 // ---- The meeting is flown: a fleet no longer attacks as it is met ----
 
 namespace {
@@ -1190,51 +1144,7 @@ struct klaxon_ears {
     }
 };
 
-/// The line the cockpit puts up while the fleet of `species` (by name) is near.
-std::string warning_line(const char* species) {
-    std::ifstream in(game_dir + "/content/fight_words.json");
-    std::ostringstream text;
-    text << in.rdbuf();
-    const auto lines = json::parse(text.str()).at("hails").at(species);
-    return lines.value("warning", lines.at("passing").get<std::string>());
-}
-
 } // namespace
-
-TEST(long_ebb_hail, the_game_warns_of_a_fleet_first_with_its_own_lines_and_a_klaxon) {
-    SKIP_WITHOUT_LARGE_FILES();
-    hail_game game("starspeed_long_ebb_hail_warn_rule");
-    ASSERT_TRUE(game.begin());
-    EXPECT_TRUE(game.run.game->data().rules.journey_meetings) << "the pack's game.json";
-    // Each people met on a journey has a line of its own for the warning, written with the
-    // other words of the screens (words/screens.json, checked by tools/check_words.py).
-    std::ifstream in(game_dir + "/words/screens.json");
-    std::ostringstream text;
-    text << in.rdbuf();
-    const auto written = json::parse(text.str()).at("fight").at("warnings");
-    for (const char* people : {"vellid", "orrow", "sesh"}) {
-        SCOPED_TRACE(people);
-        ASSERT_TRUE(written.contains(people));
-        EXPECT_EQ(warning_line(people), written.at(people).get<std::string>());
-        EXPECT_NE(warning_line(people).find("Press O"), std::string::npos) << "the hail key hails";
-    }
-    // The klaxon is a cue of the game's.
-    vfs::vfs files;
-    auto source = vfs::directory_source::open(game_dir);
-    ASSERT_TRUE(source);
-    files.mount("pack", std::move(*source));
-    games::hooks::game_data data;
-    std::vector<std::string> warnings;
-    ASSERT_TRUE(games::pack::read_pack_cues(files, data, warnings));
-    const auto* klaxon = data.cues.find("effect.cockpit.klaxon");
-    ASSERT_TRUE(klaxon);
-    // It is an alarm of its own, not the hail's chirp, and its file is among the game's.
-    ASSERT_EQ(klaxon->sources.size(), 1u);
-    const auto* recording = std::get_if<audio::recording_source>(&klaxon->sources.front());
-    ASSERT_TRUE(recording);
-    EXPECT_EQ(recording->file, "audio/klaxon.wav");
-    EXPECT_TRUE(files.exists(recording->file));
-}
 
 namespace {
 

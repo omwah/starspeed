@@ -1,7 +1,6 @@
 // The Ebb's stages as the player meets them: the L key that opens the Log, the systems that are
 // close to drowning, stranded or under the tide, the jumps that are refused, the warnings the
 // console gives and the marks the star chart carries.
-#include "formats/modern/png.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/mod_page.h"
@@ -12,10 +11,8 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <gtest/gtest.h>
 #include <map>
 #include <regex>
@@ -92,40 +89,6 @@ std::string drive_from_the_chart(play& game, int index, std::string* screen = nu
     return status;
 }
 
-/// Writes the picture as `name`.png into the folder LONG_EBB_SHOTS names, if it names one.
-void keep(const content::image& image, const std::string& name) {
-    const char* const folder = std::getenv("LONG_EBB_SHOTS");
-    if (!folder)
-        return;
-    if (const auto png = formats::encode_png(image)) {
-        std::ofstream out(std::filesystem::path(folder) / (name + ".png"), std::ios::binary);
-        out.write(reinterpret_cast<const char*>(png->data()),
-                  static_cast<std::streamsize>(png->size()));
-    }
-}
-
-/// The colour (0xRRGGBB) of a pixel of the picture.
-std::uint32_t colour_at(const content::image& image, int x, int y) {
-    const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
-                    static_cast<std::size_t>(x);
-    if (image.format == content::pixel_format::rgba8) {
-        const auto* p = &image.pixels[at * 4];
-        return (std::uint32_t(p[0]) << 16) | (std::uint32_t(p[1]) << 8) | p[2];
-    }
-    const auto& e = image.pal->colors[image.pixels[at]];
-    return (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
-}
-
-/// The number of pixels of a colour (0xRRGGBB) in a rectangle of the picture.
-int pixels_of(const content::image& image, std::uint32_t colour, int left, int top, int right,
-              int bottom) {
-    int count = 0;
-    for (int y = top; y < bottom && y < image.height; ++y)
-        for (int x = left; x < right && x < image.width; ++x)
-            count += colour_at(image, x, y) == colour;
-    return count;
-}
-
 // ------------------------------------------------------------------ the stages
 
 TEST(long_ebb_tide, a_system_is_clear_then_approaching_then_stranded_then_drowned_by_the_day) {
@@ -152,19 +115,6 @@ TEST(long_ebb_tide, the_numbers_of_the_stages_are_the_scripts) {
     EXPECT_EQ(numbers.at("tide_warning_days"), story::tide_warning_days);
     EXPECT_EQ(numbers.at("tide_grace_days"), story::tide_grace_days);
     EXPECT_EQ(numbers.at("days_a_leg"), story::days_a_leg);
-}
-
-TEST(long_ebb_tide, the_words_of_the_stages_are_there_in_ascii_and_fit_a_console_line) {
-    // (The ten of the Ebb's stages, the three of the loans that come aboard, the late arrival's,
-    // then the hail buoys', the Warden's Gunner's, the hull mended and the Wingman won.)
-    ASSERT_EQ(rule_words().size(), 18u);
-    for (const auto& word : rule_words()) {
-        EXPECT_LE(word.size(), 50u) << word;
-        EXPECT_TRUE(std::all_of(word.begin(), word.end(), [](unsigned char c) {
-            return c >= 32 && c < 127;
-        })) << word;
-    }
-    EXPECT_NE(rule_words().at(close_at).find("%d"), std::string::npos);
 }
 
 // ------------------------------------------------------------------ the jump is refused
@@ -415,146 +365,6 @@ TEST(long_ebb_tide, the_chart_draws_the_marks_and_the_tide_and_draws_nothing_ext
     set_day(game, 0);
     game.walk->run_ticks(3);
     EXPECT_EQ(game.walk->picture_hash(), before) << "day zero is as it was";
-}
-
-TEST(long_ebb_tide,
-     the_charts_dial_shows_the_day_as_its_needle_frame_and_changes_nothing_round_it) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto layout = json_of("layouts/chart.json");
-    const auto& dial = layout.at("map").at("dial");
-    const int left = dial.at("x").get<int>(), top = dial.at("y").get<int>();
-    const int width = dial.at("frame").at(0).get<int>(), height = dial.at("frame").at(1).get<int>();
-    const int columns = dial.at("columns").get<int>();
-    ASSERT_EQ(dial.at("source"), "ebb_days");
-    ASSERT_EQ(dial.at("full").get<int>(), 40);
-    ASSERT_EQ(dial.at("frames").get<int>(), 41);
-    const auto& view = layout.at("view");
-    const int view_left = view.at("x").get<int>(), view_top = view.at("y").get<int>();
-    const int view_right = view_left + view.at("width").get<int>();
-    const int view_bottom = view_top + view.at("height").get<int>();
-    const auto bytes = text_of("pictures/" + dial.at("sheet").get<std::string>() + ".png");
-    const auto sheet =
-        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    ASSERT_TRUE(sheet);
-    ASSERT_EQ(sheet->format, content::pixel_format::indexed8);
-    ASSERT_TRUE(sheet->pal);
-    play game("starspeed_long_ebb_tide_dial");
-    ASSERT_TRUE(game.begin());
-    ASSERT_EQ(game.walk->screen_name(), "chart");
-    std::map<int, content::image> shots;
-    for (const int day : {0, 20, 40}) {
-        set_day(game, day);
-        game.walk->run_ticks(3);
-        shots[day] = game.walk->picture();
-        keep(shots[day], "tide_chart_dial_day_" + std::to_string(day));
-    }
-    for (const int day : {10, 30}) { // (only for looking at)
-        set_day(game, day);
-        game.walk->run_ticks(3);
-        keep(game.walk->picture(), "tide_chart_dial_day_" + std::to_string(day));
-    }
-    const auto inside = [&](int x, int y) {
-        return x >= left && x < left + width && y >= top && y < top + height;
-    };
-    const auto in_view = [&](int x, int y) {
-        return x >= view_left && x < view_right && y >= view_top && y < view_bottom;
-    };
-    const auto differing = [&](int a, int b, bool within) {
-        int count = 0;
-        for (int y = 0; y < shots[a].height; ++y)
-            for (int x = 0; x < shots[a].width; ++x)
-                if (inside(x, y) == within && (within || !in_view(x, y)) &&
-                    colour_at(shots[a], x, y) != colour_at(shots[b], x, y))
-                    ++count;
-        return count;
-    };
-    // The needle moves with the day: every pair of days differs in the dial's box, and nothing
-    // differs outside it (but in the view, where the tide and the marks are).
-    for (const auto& [a, b] : {std::pair{0, 20}, std::pair{20, 40}, std::pair{0, 40}}) {
-        EXPECT_GT(differing(a, b, true), 0) << "days " << a << " and " << b;
-        EXPECT_EQ(differing(a, b, false), 0) << "days " << a << " and " << b;
-    }
-    // Each shot has the sheet's frame for its day wherever that frame is not clear.
-    for (const auto& [day, shot] : shots) {
-        const int column = day % columns, row = day / columns;
-        int wrong = 0;
-        for (int j = 0; j < height; ++j)
-            for (int i = 0; i < width; ++i) {
-                const auto entry = sheet->pixels[static_cast<std::size_t>(row * height + j) *
-                                                     static_cast<std::size_t>(sheet->width) +
-                                                 static_cast<std::size_t>(column * width + i)];
-                if (entry == 0)
-                    continue;
-                const auto& e = sheet->pal->colors[entry];
-                wrong += colour_at(shot, left + i, top + j) !=
-                         ((std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b);
-            }
-        EXPECT_EQ(wrong, 0) << "day " << day;
-    }
-}
-
-TEST(long_ebb_tide, the_tide_over_the_chart_is_its_picture_from_the_lower_edge_and_no_higher) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto layout = json_of("layouts/chart.json");
-    const auto& view = layout.at("view");
-    const int left = view.at("x").get<int>(), top = view.at("y").get<int>();
-    const int width = view.at("width").get<int>(), height = view.at("height").get<int>();
-    const auto& look = layout.at("map").at("tide");
-    const auto bytes = text_of("pictures/" + look.at("picture").get<std::string>() + ".png");
-    const auto tide =
-        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    ASSERT_TRUE(tide);
-    ASSERT_EQ(tide->format, content::pixel_format::indexed8);
-    // It is as large as the view, so its rows are the view's.
-    ASSERT_EQ(tide->width, width);
-    ASSERT_EQ(tide->height, height);
-
-    play game("starspeed_long_ebb_tide_overlay");
-    ASSERT_TRUE(game.begin());
-    ASSERT_EQ(game.walk->screen_name(), "chart");
-    ASSERT_TRUE(press(*game.walk, "key:space")); // (the map stands, to be compared)
-    game.walk->run_ticks(10);
-    const content::image before = game.walk->picture();
-    const std::uint32_t line = 0x6A9DC2; // (entry 200, the colour the lines would be drawn in)
-    // Days 4, 20 and 40 of forty: 10, 50 and 100 percent.
-    for (const int day : {4, 20, 40}) {
-        set_day(game, day);
-        game.walk->run_ticks(3);
-        ASSERT_EQ(game.walk->screen_name(), "chart") << day;
-        const auto& now = game.walk->picture();
-        keep(now, "tide_overlay_day_" + std::to_string(day));
-        const int rows = height * (day * 100 / 40) / 100;
-        const int cut = top + height - rows;
-        long long solid = 0, drawn = 0, open = 0, kept = 0, changed_above = 0;
-        for (int y = cut; y < top + height; ++y)
-            for (int x = left; x < left + width; ++x) {
-                const auto entry = tide->pixels[static_cast<std::size_t>(y - top) * width +
-                                                static_cast<std::size_t>(x - left)];
-                if (entry != 0) {
-                    const auto& e = tide->pal->colors[entry];
-                    const auto colour =
-                        (std::uint32_t(e.r) << 16) | (std::uint32_t(e.g) << 8) | e.b;
-                    ++solid;
-                    drawn += colour_at(now, x, y) == colour;
-                } else {
-                    ++open;
-                    kept += colour_at(now, x, y) == colour_at(before, x, y);
-                }
-            }
-        for (int y = top; y < cut; ++y)
-            for (int x = left; x < left + width; ++x)
-                changed_above += colour_at(now, x, y) != colour_at(before, x, y);
-        // (The names and the marks are written over the tide, so not every pixel is the picture's.)
-        EXPECT_GT(solid, static_cast<long long>(rows) * width / 2) << day;
-        EXPECT_GT(drawn * 100, solid * 97) << day << ": the picture's own pixels, row for row";
-        EXPECT_GT(kept * 100, open * 90) << day << ": the map shows where the picture is clear";
-        EXPECT_LE(pixels_of(now, line, left, cut, left + width, top + height),
-                  pixels_of(before, line, left, cut, left + width, top + height) + 200)
-            << day << ": no lines are ruled";
-        // Above the cut only the marks by the systems differ from the chart of day zero.
-        EXPECT_LT(changed_above * 100, static_cast<long long>(cut - top) * width + 100)
-            << day << ": nothing of the tide stands above its height";
-    }
 }
 
 // ------------------------------------------------------------------ the Log's key

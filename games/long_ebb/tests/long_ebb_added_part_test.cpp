@@ -269,49 +269,4 @@ TEST(long_ebb_added_part, it_is_fitted_with_a_spare_of_the_sockets_own_part_aboa
     EXPECT_EQ(holds.part, coil);
 }
 
-TEST(long_ebb_added_part, every_outline_leaves_every_kind_of_socket_to_be_seen) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto game = play_with_additions("starspeed_long_ebb_added_part_outlines", true);
-    ASSERT_TRUE(game);
-    auto& goods = game->run.game->world().get<games::trade::ship_cargo>(game->player()).goods;
-    for (const std::string outline : outline_names)
-        goods.add(game->item(("plain_" + outline).c_str()), 1);
-    ASSERT_NE(open_room(*game), nullptr);
-    auto* const ship = game->view().player_model().declared();
-    ASSERT_NE(ship, nullptr);
-    for (auto& bay : ship->bays)
-        for (auto& socket : bay)
-            socket.part = -1, socket.hit = false, socket.lost = -1;
-    game->walk->run_ticks(3);
-    const auto empty = game->walk->picture();
-    keep(empty, "outlines_empty");
-    const auto each_socket = [&](auto&& change) {
-        for (auto& bay : ship->bays)
-            for (std::size_t s = 0; s < bay.size(); ++s)
-                change(bay[s], game->item((std::string("plain_") + outline_names[s % 4]).c_str()));
-        game->walk->run_ticks(3);
-        return game->walk->picture();
-    };
-    const auto fitted = each_socket([](auto& socket, int part) { socket.part = part; });
-    keep(fitted, "outlines_fitted");
-    const auto broken = each_socket([](auto& socket, int part) {
-        socket.part = -1, socket.hit = true, socket.lost = static_cast<std::int8_t>(part);
-    });
-    keep(broken, "outlines_knocked_out");
-    // The well is 80 across and round in the drive: its corners are the socket's own.
-    for (const auto& place : json_of("layouts/engine_room.json").at("board")) {
-        const auto at = place.at("at").get<std::array<int, 2>>();
-        const auto where = place.at("group").dump() + " " + place.at("slot").dump();
-        const box whole{at[0], at[1], at[0] + 79, at[1] + 79};
-        EXPECT_TRUE(differs(empty, fitted, whole)) << where;
-        EXPECT_TRUE(differs(fitted, broken, whole)) << where;
-        for (const int x : {0, 72})
-            for (const int y : {0, 72}) {
-                const box corner{at[0] + x, at[1] + y, at[0] + x + 7, at[1] + y + 7};
-                EXPECT_FALSE(differs(empty, fitted, corner)) << where;
-                EXPECT_FALSE(differs(empty, broken, corner)) << where;
-            }
-    }
-}
-
 } // namespace

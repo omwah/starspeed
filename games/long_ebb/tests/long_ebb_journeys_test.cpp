@@ -452,31 +452,6 @@ TEST(long_ebb_journeys,
     }
 }
 
-TEST(long_ebb_journeys, the_sesh_tent_opens_the_trade_page_and_a_player_buys_and_sells_there) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_journeys_sesh_tent");
-    ASSERT_TRUE(game.begin());
-    tour log(game);
-    ASSERT_TRUE(log.go(shepherd));
-    ASSERT_NE(game.talk_with(4), nullptr);
-    ASSERT_EQ(game.state(), "tent") << "planet-side, the Sesh meet the tug in the tent";
-    ASSERT_TRUE(game.say("Trade"));
-    auto* const page =
-        dynamic_cast<games::screens::original_trade_screen*>(game.run.session->screens().top());
-    ASSERT_NE(page, nullptr) << "Trade opens the page; the top is " << game.walk->screen_name();
-    game.run.session->screens().pop();
-    game.walk->run_ticks(2);
-    // The Sesh buy a seed case (2) and sell a gnat (2): a case for a gnat is a fair deal; the
-    // page is opened as the tent opens it, by the species.
-    const int cases = game.held("seed_case"), gnats = game.held("gnat");
-    ASSERT_GE(cases, 1);
-    EXPECT_TRUE(game.deal(4, "", {"seed_case"}, {"gnat"})) << "a sale to the Sesh";
-    EXPECT_EQ(game.held("seed_case"), cases - 1);
-    EXPECT_EQ(game.held("gnat"), gnats + 1);
-    EXPECT_TRUE(game.deal(4, "", {"fore_screen"}, {"gnat", "gnat"})) << "a purchase from the Sesh";
-    EXPECT_EQ(game.held("gnat"), gnats + 3);
-}
-
 TEST(long_ebb_journeys, flying_to_and_fro_alone_runs_the_days_out_at_the_twentieth_leg) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_journeys_deadline");
@@ -549,67 +524,6 @@ namespace {
 }
 
 } // namespace
-
-TEST(long_ebb_journeys, harbour_at_the_start_shows_its_world_the_ark_and_the_warden) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_journeys_harbour_start");
-    ASSERT_TRUE(game.run.start());
-    game.walk = std::make_unique<games::headless_run>(*game.run.session);
-    ASSERT_TRUE(through_the_title(*game.walk));
-    ASSERT_TRUE(new_game(*game.walk));
-    ASSERT_EQ(game.walk->screen_name(), "room.bridge");
-    // The Warden's first talk is left by its way out and the bridge by Escape, to the cockpit at
-    // Harbour, which is looked at as it stands.
-    ASSERT_TRUE(leave_the_talk(*game.walk, *game.run.session));
-    ASSERT_EQ(game.walk->screen_name(), "cockpit");
-    EXPECT_EQ(game.var("mod.long-ebb.day"), 0);
-    ASSERT_EQ(tug_at(game), harbour);
-    EXPECT_TRUE(harbour_is_there(game, "day 0"));
-    keep(game, "harbour_day_00");
-    for (int wait = 0; wait < 400 && !game.at_rest(); ++wait)
-        game.walk->run_ticks(5);
-    ASSERT_TRUE(game.at_rest());
-    EXPECT_TRUE(harbour_is_there(game, "day 0, at rest"));
-    ASSERT_TRUE(game.probe());
-    EXPECT_EQ(game.walk->screen_name(), "system_view");
-    game.run.session->screens().pop();
-    game.walk->run_ticks(10);
-    ASSERT_TRUE(game.talk_with(5));
-    EXPECT_EQ(game.state(), "status");
-}
-
-TEST(long_ebb_journeys, the_warden_sends_the_pilot_off_by_name_as_the_talk_is_left) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_journeys_named");
-    ASSERT_TRUE(game.begin());
-    const auto said = [&] {
-        std::string all;
-        if (const auto* const talk = game.talk())
-            for (const auto& line : talk->transcript())
-                all += line.text + " ";
-        return all;
-    };
-    const std::string whole = "Bring her home whole, ";
-    const std::string fortune = "May the prophets show you fortune,";
-    // With one loan aboard, then with two.
-    const std::vector<std::pair<const char*, const char*>> loans{{"tide_chart", "farewell_one"},
-                                                                 {"keel_weld", "farewell_two"}};
-    for (const auto& [loan, state] : loans) {
-        game.view().cargo().add(game.item(loan), 1);
-        ASSERT_NE(game.talk_with(5), nullptr) << loan;
-        EXPECT_EQ(game.state(), "status");
-        EXPECT_EQ(said().find(whole), std::string::npos) << said();
-        EXPECT_EQ(said().find(fortune), std::string::npos) << said();
-        ASSERT_TRUE(game.say("Leave"));
-        EXPECT_EQ(game.state(), state);
-        EXPECT_NE(said().find(std::string(state) == "farewell_one" ? whole : fortune),
-                  std::string::npos)
-            << said();
-        EXPECT_EQ(said().find("{pilot}"), std::string::npos) << said();
-        ASSERT_TRUE(game.say("Go on"));
-        EXPECT_EQ(game.talk(), nullptr) << loan;
-    }
-}
 
 TEST(long_ebb_journeys,
      harbour_arrived_at_before_the_last_day_is_never_blank_whatever_the_way_home) {

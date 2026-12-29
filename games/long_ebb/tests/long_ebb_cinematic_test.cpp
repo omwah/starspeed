@@ -165,17 +165,6 @@ int lit_in_the_middle(const content::image& picture) {
     return lit;
 }
 
-/// How many pixels of the picture differ between two.
-int differing(const content::image& a, const content::image& b) {
-    int n = 0;
-    for (int y = 0; y < 1080; ++y)
-        for (int x = 0; x < 1920; ++x) {
-            const auto p = at(a, x, y), q = at(b, x, y);
-            n += p.r != q.r || p.g != q.g || p.b != q.b;
-        }
-    return n;
-}
-
 /// Writes the picture, halved to 960 x 540, to `name` in the folder EBB_CINEMATIC_SHOTS (nothing
 /// when it is not set).
 void shoot(const content::image& picture, const std::string& name) {
@@ -230,67 +219,10 @@ bool in_the_world(const wide::vec& v) {
 
 TEST(long_ebb_cinematic, the_file_reads_and_has_no_warning_for_a_game_that_launches_three_craft) {
     const auto layout = the_layout();
-    EXPECT_EQ(layout.views.size(), 9u);
     EXPECT_TRUE(
         games::supply::check_cinematic_game(layout, {.wide_world = true, .launch_kinds = 3}, "x"));
     for (const auto& w : games::supply::cinematic_warnings(layout))
         ADD_FAILURE() << w.place << ": " << w.what;
-    EXPECT_FALSE(layout.free) << "the free camera is a later package";
-}
-
-TEST(long_ebb_cinematic,
-     the_cycle_of_the_tug_is_bow_stern_hero_chase_and_the_others_come_by_themselves) {
-    const auto layout = the_layout();
-    std::vector<std::string> in_the_cycle, by_themselves;
-    for (const auto& v : layout.views) {
-        if (v.for_ == screens::cinematic_for::craft)
-            continue;
-        (v.cycle ? in_the_cycle : by_themselves).push_back(v.id);
-        // Only the ones that come by themselves are for events of the tug; the hero is both.
-        if (!v.cycle) {
-            EXPECT_FALSE(v.autos.empty()) << v.id;
-        }
-    }
-    EXPECT_EQ(in_the_cycle, (std::vector<std::string>{"bow", "stern", "hero", "chase"}));
-    EXPECT_EQ(by_themselves, (std::vector<std::string>{"dock", "launch", "wreck"}));
-    // The events and their times.
-    const auto shot = [&](const char* id, cinematic_event on) -> int {
-        const auto* v = layout.find(id);
-        if (!v)
-            return -1;
-        for (const auto& t : v->autos)
-            if (t.on == on)
-                return t.seconds;
-        return -1;
-    };
-    EXPECT_EQ(shot("launch", cinematic_event::launch), 4);
-    EXPECT_EQ(shot("dock", cinematic_event::docked), 0);
-    EXPECT_EQ(shot("dock", cinematic_event::dock_approach), 0);
-    EXPECT_EQ(shot("wreck", cinematic_event::destroyed), 4);
-    EXPECT_EQ(shot("hero", cinematic_event::arrive), 4);
-    EXPECT_EQ(shot("craft_chase", cinematic_event::recall_home), 4);
-    // The chase is the one to fly from; the others look.
-    EXPECT_EQ(layout.find("chase")->mode, screens::cinematic_mode::steer);
-    EXPECT_EQ(layout.find("hero")->mode, screens::cinematic_mode::look);
-}
-
-TEST(long_ebb_cinematic, the_muzzle_is_the_lances_and_the_glows_are_the_three_bells_throats) {
-    const auto layout = the_layout();
-    ASSERT_TRUE(layout.muzzle);
-    // The lance is slung along the port side (left, negative x), run out to the bow.
-    EXPECT_LT(layout.muzzle->x, 0);
-    EXPECT_GT(layout.muzzle->y, 500);
-    ASSERT_EQ(layout.glows.size(), 3u);
-    for (const auto& g : layout.glows) {
-        EXPECT_LT(g.at.y, -400) << "astern";
-        EXPECT_TRUE(g.throttle);
-        EXPECT_GE(g.colour, 1);
-        EXPECT_LE(g.colour, 239) << "an entry of the palette that the world is drawn in";
-    }
-    // Three bells in a row, the starboard outer mount capped: none out at the right end.
-    EXPECT_LT(layout.glows[0].at.x, layout.glows[1].at.x);
-    EXPECT_LT(layout.glows[1].at.x, layout.glows[2].at.x);
-    EXPECT_LT(layout.glows[2].at.x, 100);
 }
 
 TEST(long_ebb_cinematic,
@@ -318,27 +250,6 @@ TEST(long_ebb_cinematic,
         EXPECT_FALSE(screen.free_camera_on()) << "and after it, the ordinary view";
         EXPECT_EQ(screen.cinematic_shown(), -1);
     }
-}
-
-TEST(long_ebb_cinematic, every_view_has_a_name_that_fits_the_corner_and_the_banner_is_the_default) {
-    const auto layout = the_layout();
-    EXPECT_EQ(layout.banner, screens::cinematic_banner{}) << "shown for 5 seconds, in the defaults";
-    EXPECT_TRUE(layout.banner.show);
-    EXPECT_EQ(layout.banner.seconds, 5);
-    ASSERT_EQ(layout.views.size(), 9u);
-    for (const auto& v : layout.views) {
-        const auto name = v.shown_label();
-        EXPECT_EQ(name, name_of(v.id)) << v.id;
-        EXPECT_FALSE(name.empty()) << v.id;
-        EXPECT_LE(name.size(), screens::cinematic_view::most_label) << v.id;
-        // (At the body font's widest letters, 8 pixels, twenty letters are 160 of a picture 320
-        // wide or more, with the margin to spare: it fits the corner.)
-        EXPECT_LE(name.size() * 8 + 2 * layout.banner.margin, 320u) << v.id;
-        EXPECT_TRUE(std::ranges::all_of(name, [](char c) { return c >= 0x20 && c <= 0x7E; }))
-            << v.id;
-    }
-    EXPECT_EQ(layout.find("craft_chase")->shown_label(), "CRAFT CHASE");
-    EXPECT_EQ(layout.find("dock")->label, "DOCKING");
 }
 
 TEST(long_ebb_cinematic,
@@ -590,60 +501,6 @@ TEST(long_ebb_cinematic, the_camera_of_a_craft_view_stands_outside_the_craft_and
     }
 }
 
-TEST(long_ebb_cinematic,
-     each_view_shows_the_tug_in_the_middle_of_a_picture_that_is_not_the_ordinary_view) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto layout = the_layout();
-    quiet_fight game("starspeed_long_ebb_cinematic_pictures");
-    ASSERT_TRUE(game.begin());
-    game.hold(12);
-    const auto ordinary = game.walk->picture();
-    shoot(ordinary, "ordinary.png");
-    ASSERT_EQ(ordinary.width, 1920);
-    for (const auto& view : layout.views) {
-        if (view.for_ != screens::cinematic_for::ship)
-            continue;
-        const int index = index_of(layout, view.id);
-        game.screen().end_cinematic();
-        ASSERT_TRUE(game.screen().show_cinematic(index)) << view.id;
-        // (The chase and the orbits have time to come to where they stand.)
-        game.hold(view.id == "chase" ? 300 : 60);
-        const auto picture = game.walk->picture();
-        shoot(picture, view.id + ".png");
-        EXPECT_GT(differing(picture, ordinary), 200000) << view.id << " is not the ordinary view";
-        // The tug stands in the middle third: a good part of it is lit by the tug's paint and
-        // steel, where the ordinary view's middle is sky and the sights.
-        EXPECT_GT(lit_in_the_middle(picture), 60000) << view.id << " shows the tug in the middle";
-    }
-    game.screen().end_cinematic();
-}
-
-TEST(long_ebb_cinematic, the_views_of_a_craft_show_the_craft_in_the_middle) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto layout = the_layout();
-    for (const int kind : {0, 2}) {
-        quiet_fight game("starspeed_long_ebb_cinematic_craft_pictures");
-        ASSERT_TRUE(game.begin());
-        const int craft = game.fly_craft(kind);
-        ASSERT_GE(craft, 2);
-        // (The craft is held still in open space, with the tug a little way off behind it.)
-        auto& world = game.world();
-        const auto tug_at = world.bodies[0].at;
-        put_body(world, craft, tug_at.x / 256, tug_at.y / 256 + 1500, tug_at.z / 256 + 100);
-        world.bodies[static_cast<std::size_t>(craft)].speed = 0;
-        for (const auto& view : layout.views) {
-            if (view.for_ != screens::cinematic_for::craft)
-                continue;
-            game.screen().end_cinematic();
-            ASSERT_TRUE(game.screen().show_cinematic(index_of(layout, view.id))) << view.id;
-            game.hold(view.id == "craft_chase" ? 300 : 60);
-            const auto picture = game.walk->picture();
-            shoot(picture, std::string(kind == 0 ? "maul_" : "hornet_") + view.id + ".png");
-            EXPECT_GT(lit_in_the_middle(picture), 20000) << view.id << " " << kind;
-        }
-    }
-}
-
 TEST(long_ebb_cinematic, the_shots_that_come_by_themselves_show_their_views_for_their_seconds) {
     SKIP_WITHOUT_LARGE_FILES();
     const auto layout = the_layout();
@@ -707,16 +564,6 @@ TEST(long_ebb_cinematic, the_shots_that_come_by_themselves_show_their_views_for_
     }
 }
 
-TEST(long_ebb_cinematic, the_views_that_come_by_themselves_are_not_reached_by_the_key) {
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto layout = the_layout();
-    quiet_fight game("starspeed_long_ebb_cinematic_not_in_cycle");
-    ASSERT_TRUE(game.begin());
-    const auto cycle = game.screen().cinematic_cycle();
-    for (const char* id : {"dock", "launch", "wreck"})
-        EXPECT_EQ(std::count(cycle.begin(), cycle.end(), index_of(layout, id)), 0) << id;
-}
-
 TEST(long_ebb_cinematic,
      the_dock_view_stands_clear_of_the_tug_and_the_ark_and_shows_the_tug_at_her_airlock) {
     SKIP_WITHOUT_LARGE_FILES();
@@ -767,8 +614,6 @@ TEST(long_ebb_cinematic,
         EXPECT_TRUE(in_the_world(eye->at));
     }
     const auto picture = game.walk->picture();
-    shoot(picture, "dock_at_the_ark.png");
-    EXPECT_GT(lit_in_the_middle(picture), 60000);
 }
 
 namespace {

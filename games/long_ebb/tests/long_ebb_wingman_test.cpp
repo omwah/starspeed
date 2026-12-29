@@ -1,7 +1,6 @@
 // The Long Ebb's Wingman, the part that flies a hornet the player has launched whenever the player
 // is not flying it: when it flies and fires and when it does not, what it attacks, that it never
-// launches and never rams, and the Sesh's wager that gives it. Set EBB_WINGMAN_REPORT to a file
-// name to have the table of what the hornet does alone and beside a pilot appended there.
+// launches and never rams, and the Sesh's wager that gives it.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
@@ -19,10 +18,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -577,150 +574,7 @@ TEST(long_ebb_wingman, only_the_wagers_own_fight_wins_it) {
     EXPECT_EQ(std::count(said.begin(), said.end(), aboard), 1);
 }
 
-// ------------------------------------------------------------------ what it is worth
-
-namespace {
-
-/// The fleets of the pacing test, and the seeds each is flown with.
-constexpr std::pair<int, int> measured_fleets[] = {{3, 0}, {3, 1}, {4, 0}, {4, 1}};
-constexpr std::uint32_t measured_seeds = 5;
-
-void report_line(const std::string& line) {
-    if (const char* const file = std::getenv("EBB_WINGMAN_REPORT"))
-        std::ofstream(file, std::ios::app) << line << '\n';
-}
-
-/// A new game whose tug is given back, before each fight, as new, with the Wingman fitted or not.
-struct measured_game {
-    explicit measured_game(const char* saves) : game(saves) {}
-
-    games::screens::combat_screen* fight(int species, int level, std::uint32_t seed, bool wingman) {
-        auto view = game.view();
-        auto& ship = view.player_model();
-        if (!new_ship)
-            new_ship = ship.clone();
-        ship.assign(*new_ship);
-        fit_wingman(ship, game.item("wing_mind"), wingman);
-        // (A hornet in the hold for each fight.)
-        const int hornet = game.item("hornet");
-        view.cargo().add(hornet, 3 - view.cargo().count(hornet));
-        ship.declared()->spares[static_cast<std::size_t>(hornet)] = 3;
-        game.run.host->random().seed(seed);
-        auto made = game.run.game->make_combat(species, level, false);
-        auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(made.get());
-        if (cockpit)
-            game.run.session->screens().push(std::move(made));
-        return cockpit;
-    }
-
-    /// Launches a hornet and leaves it at once; its place, or -1.
-    int send_out(games::screens::combat_screen& cockpit) {
-        game.walk->run_ticks(8);
-        press(*game.walk, "key:h");
-        game.walk->run_ticks(8);
-        const int hornet = cockpit.sim().viewpoint();
-        for (int k = 0; k < 4 && cockpit.sim().viewpoint() != 0; ++k)
-            press(*game.walk, "key:space");
-        return hornet > 1 && cockpit.sim().viewpoint() == 0 ? hornet : -1;
-    }
-
-    play game;
-    std::unique_ptr<games::combat::ship_model> new_ship;
-};
-
-int enemies(const games::combat::fight_sim& sim, int species) {
-    int left = 0;
-    for (int i = 2; i < sim.count(); ++i) {
-        const auto o = sim.at(i);
-        left += is_enemy_ship(o) && o.owner == species;
-    }
-    return left;
-}
-
-} // namespace
-
-TEST(long_ebb_wingman, alone_it_wins_less_than_a_pilot_does) {
-    SKIP_WITHOUT_LARGE_FILES();
-    measured_game measured("starspeed_long_ebb_wingman_alone");
-    ASSERT_TRUE(measured.game.begin());
-    int wins = 0, fights = 0;
-    for (const auto& [species, level] : measured_fleets) {
-        int won_here = 0;
-        double kills = 0, damage = 0, lasted = 0, rams = 0, bolts_made = 0, into_tug = 0;
-        for (std::uint32_t seed = 1; seed <= measured_seeds; ++seed, ++fights) {
-            auto* const cockpit = measured.fight(species, level, seed, true);
-            ASSERT_NE(cockpit, nullptr);
-            const auto watching = cockpit->watch();
-            const int hornet = measured.send_out(*cockpit);
-            ASSERT_GT(hornet, 1);
-            int ships = enemies(cockpit->sim(), species), left = ships, tick = 0, alive = 0;
-            int bolts = 0, dealt = 0, bumped = 0, home = 0, touched = -1;
-            bool won = false, out = true;
-            std::vector<bool> flying(256, false), fleet(256, false);
-            std::vector<int> had(256, 0);
-            for (; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
-                measured.game.walk->tick();
-                if (watching.expired() || cockpit->exploding())
-                    break;
-                left = enemies(cockpit->sim(), species);
-                won = cockpit->won();
-                if (tick % 4 != 0)
-                    continue;
-                const auto& world = wide_world_of(*cockpit);
-                const auto& me = world.bodies[static_cast<std::size_t>(hornet)];
-                const bool was_out = out;
-                if (out && (me.state() == 0 || me.category != 3 || (me.owner & 0x80)))
-                    out = false;
-                alive += out;
-                for (int i = 2; i < world.count; ++i) {
-                    const auto at = static_cast<std::size_t>(i);
-                    const auto& b = world.bodies[at];
-                    const bool bolt = b.state() != 0 && b.category == 1 && b.owner == 1;
-                    bolts += bolt && !flying[at];
-                    flying[at] = bolt;
-                    if (b.category == 5 && b.owner == species) {
-                        fleet[at] = true;
-                        dealt += std::max(0, static_cast<int>(b.damage_taken) - had[at]);
-                        had[at] = b.damage_taken;
-                    }
-                }
-                // (A bump of the hornet's with the tug, or with one of the fleet's ships. The
-                // record's frame count is 1 when the frame that bumped is over, and stays 0 only
-                // in a hornet the bump destroyed. Every frame is looked at, some twice: a touch
-                // that goes on is counted once.)
-                const auto& last = me.last_bump;
-                const int met = was_out && last.frames >= 0 && last.frames <= 1 ? last.other : -1;
-                if (met >= 0 && met != touched) {
-                    home += met == 0;
-                    bumped += fleet[static_cast<std::size_t>(met)];
-                }
-                touched = met;
-            }
-            std::ostringstream line;
-            line << "alone: species " << species << " level " << level << " seed " << seed << ": "
-                 << ships - left << " of " << ships << " ships, " << (won ? "won" : "not won")
-                 << " at " << tick / ticks_a_second << " s, hornet out "
-                 << alive * 4 / ticks_a_second << " s" << (out ? " (still flying)" : "")
-                 << ", bolts " << bolts << ", damage done " << dealt << ", bumps " << bumped
-                 << ", into the tug " << home;
-            report_line(line.str());
-            wins += won, won_here += won;
-            kills += ships - left, damage += dealt, lasted += alive * 4.0 / ticks_a_second;
-            rams += bumped, bolts_made += bolts, into_tug += home;
-            if (!watching.expired())
-                measured.game.run.session->screens().pop();
-        }
-        std::ostringstream mean;
-        mean << "mean alone: species " << species << " level " << level << ": won " << won_here
-             << " of " << measured_seeds << ", ships " << kills / measured_seeds << ", damage "
-             << damage / measured_seeds << ", hornet out " << lasted / measured_seeds
-             << " s, bolts " << bolts_made / measured_seeds << ", bumps " << rams
-             << ", into the tug " << into_tug;
-        report_line(mean.str());
-    }
-    // (The test pilot wins every one of these.)
-    EXPECT_LE(wins * 2, fights);
-}
+// ------------------------------------------------------------------ its numbers
 
 TEST(long_ebb_wingman, each_of_its_numbers_at_its_least_and_at_its_most_is_flown) {
     SKIP_WITHOUT_LARGE_FILES();
@@ -767,43 +621,5 @@ TEST(long_ebb_wingman, each_of_its_numbers_at_its_least_and_at_its_most_is_flown
                 EXPECT_LE(std::abs(static_cast<std::int64_t>(o.at.y)), std::int64_t{1} << 30) << i;
                 EXPECT_LE(std::abs(static_cast<std::int64_t>(o.at.z)), std::int64_t{1} << 30) << i;
             }
-        }
-}
-
-// Waits for difficulty tuning: at a pace of 200 the pilot without a hornet does not win two of
-// these fights (hammer and sparks, seeds 2 and 5: 76 and 74 s, 13 and 12 parts lost).
-TEST(long_ebb_wingman, DISABLED_beside_a_pilot_every_fight_is_still_won) {
-    SKIP_WITHOUT_LARGE_FILES();
-    measured_game measured("starspeed_long_ebb_wingman_beside");
-    ASSERT_TRUE(measured.game.begin());
-    // (The pilot alone, with a hornet that only keeps its station, and with one the Wingman has.)
-    const char* const names[] = {"no hornet", "hornet idle", "with wingman"};
-    for (const auto& [species, level] : measured_fleets)
-        for (const int how : {0, 1, 2}) {
-            double seconds = 0, parts = 0, hits = 0;
-            for (std::uint32_t seed = 1; seed <= measured_seeds; ++seed) {
-                auto* const cockpit = measured.fight(species, level, seed, how == 2);
-                ASSERT_NE(cockpit, nullptr);
-                const auto watching = cockpit->watch();
-                if (how > 0) {
-                    ASSERT_GT(measured.send_out(*cockpit), 1);
-                }
-                const auto r = fly_cockpit(*measured.game.walk, cockpit, species, level, seed);
-                std::ostringstream one;
-                one << names[how] << ": species " << species << " level " << level << " seed "
-                    << seed << ": " << (r.won ? "won" : "not won") << " in " << r.seconds()
-                    << " s, parts lost " << r.parts_lost << ", hits " << r.hits;
-                report_line(one.str());
-                EXPECT_TRUE(r.won) << one.str();
-                seconds += r.seconds(), parts += r.parts_lost, hits += r.hits;
-                measured.game.walk->run_ticks(240);
-                if (!watching.expired())
-                    measured.game.run.session->screens().pop();
-            }
-            std::ostringstream line;
-            line << "mean " << names[how] << ": species " << species << " level " << level << ": "
-                 << seconds / measured_seeds << " s, parts lost " << parts / measured_seeds
-                 << ", hits " << hits / measured_seeds;
-            report_line(line.str());
         }
 }

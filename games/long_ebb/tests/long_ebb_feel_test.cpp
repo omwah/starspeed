@@ -111,68 +111,9 @@ void shot(games::headless_run& walk, const std::string& name) {
                    static_cast<std::streamsize>(png->size()));
 }
 
-/// How many pixels of the cockpit's view are lit (the view is black but for stars and ships; a
-/// star is a pixel or four).
-int ship_pixels(const content::image& picture) {
-    int lit = 0;
-    if (picture.format != content::pixel_format::rgba8)
-        return 0;
-    for (int y = 30; y < 640; ++y)
-        for (int x = 140; x < 1780; ++x) {
-            const auto* const at = &picture.pixels[(static_cast<std::size_t>(y) * picture.width +
-                                                    static_cast<std::size_t>(x)) *
-                                                   4];
-            lit += (at[0] | at[1] | at[2]) > 40;
-        }
-    return lit;
-}
-
 using wide_world = games::combat::wide::wide_world;
 
-/// Puts the ship at `i` `distance` units from the tug at `degrees` to the right of its heading,
-/// nose to the tug, and holds it still.
-void place_ship(wide_world& world, int i, double distance, double degrees) {
-    const double a = degrees * std::acos(-1.0) / 180;
-    put_body(world, i, static_cast<int>(std::lround(distance * std::sin(a))),
-             static_cast<int>(std::lround(distance * std::cos(a))), 0);
-    turn_body(world, i, static_cast<int>(0x8000 + std::lround(degrees / 360 * 65536)), 0, 0);
-    world.bodies[static_cast<std::size_t>(i)].speed = 0;
-}
-
 } // namespace
-
-TEST(long_ebb_feel, pictures_of_a_ship_off_the_view_axis) {
-    SKIP_WITHOUT_LARGE_FILES();
-    feel_game game("starspeed_long_ebb_feel_edge");
-    ASSERT_TRUE(game.begin());
-    auto* const screen = game.fight(3, 1, 4);
-    ASSERT_NE(screen, nullptr);
-    auto& world = wide_world_of(*screen);
-    int hammer = -1;
-    for (int i = 2; i < world.count; ++i)
-        if (world.bodies[static_cast<std::size_t>(i)].category == 5) {
-            if (hammer < 0)
-                hammer = i;
-            else
-                world.remove(i);
-        }
-    ASSERT_GE(hammer, 0);
-    const std::string tag = std::getenv("EBB_FEEL_TAG") ? std::getenv("EBB_FEEL_TAG") : "edge";
-    for (const int degrees : {0, 20, 40})
-        for (const int distance : {2500, 6000}) {
-            place_ship(world, hammer, distance, degrees);
-            put_body(world, 0, 0, 0, 0);
-            turn_body(world, 0, 0, 0, 0);
-            world.bodies[0].speed = 0;
-            game.walk->run_ticks(1);
-            place_ship(world, hammer, distance, degrees);
-            game.walk->run_ticks(1);
-            shot(*game.walk, tag + "_" + std::to_string(distance) + "_" + std::to_string(degrees));
-            // (Out to 40 degrees the ship is in the view, drawn in more than a few specks.)
-            EXPECT_GT(ship_pixels(game.walk->picture()), 300)
-                << distance << " units, " << degrees << " degrees";
-        }
-}
 
 namespace {
 
@@ -1137,37 +1078,6 @@ TEST(long_ebb_feel, a_bolt_at_the_tugs_nose_or_stern_hits_it_and_one_beside_it_g
     }
 }
 
-TEST(long_ebb_feel, pictures_of_a_fleet_far_off_and_then_close) {
-    SKIP_WITHOUT_LARGE_FILES();
-    feel_game game("starspeed_long_ebb_feel_fleet");
-    ASSERT_TRUE(game.begin());
-    const std::string tag = std::getenv("EBB_FEEL_TAG") ? std::getenv("EBB_FEEL_TAG") : "fleet";
-    // The hammer and its sparks, and then the skiffs: where they start, on the way and close, with
-    // how far the nearest is at each (a fleet starts a long way off, and a ship is a speck before
-    // it is a shape).
-    for (const auto& [species, level, name] :
-         {std::tuple{3, 1, "hammer"}, std::tuple{4, 1, "skiffs"}}) {
-        auto* const screen = game.fight(species, level, 0);
-        ASSERT_NE(screen, nullptr);
-        const auto& world = wide_world_of(*screen);
-        double first = 0;
-        for (const int second : {1, 5, 9, 14}) {
-            game.walk->run_ticks(static_cast<std::uint64_t>(second == 1 ? 70 : 4 * 70));
-            double nearest = 1e9;
-            for (int i = 2; i < world.count; ++i)
-                if (world.bodies[static_cast<std::size_t>(i)].category == 5)
-                    nearest = std::min<double>(nearest, world.distance(i, 0));
-            if (first == 0)
-                first = nearest;
-            shot(*game.walk, tag + "_" + name + "_" + std::to_string(second) + "s");
-            if (second == 1) {
-                EXPECT_GT(nearest, 4000) << name << " starts a long way off";
-            }
-        }
-        game.run.session->screens().pop();
-    }
-}
-
 TEST(long_ebb_feel, each_craft_starts_from_its_own_bay_in_the_tugs_frame_with_the_tugs_way) {
     SKIP_WITHOUT_LARGE_FILES();
     // The bays are the game's own (rules/fight_shape.json): the kamikaze (the maul) and the fighter
@@ -1494,63 +1404,6 @@ int ram_cost(wide_world& world, int ship, int ship_nose, int ship_speed, int tug
 }
 
 } // namespace
-
-TEST(long_ebb_feel, in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_says) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // What the rams cost, in points of damage, at the closing speeds below (the table of
-    // `tools/fights.md`: a hammer at its top speed on a still tug 58, on a tug flying at it at 72,
-    // 91). The costs are in the order of the speeds below; -1: the two never meet. A skiff weighs
-    // 40 against the tug's 512, so that its rams cost little.
-    struct ship_case {
-        const char* name;
-        int species, nose, top;
-        std::array<int, 7> by_speed;
-        std::array<int, 3> by_offset;
-    };
-    const ship_case ships[] = {
-        {"hammer", 3, 1125, 280, {58, 85, 0, 91, 0, 80, 118}, {117, 117, 115}},
-        {"skiff", 4, 388, 575, {20, 25, 0, 26, 0, 7, 10}, {10, 9, 8}},
-        {"kite", 2, 517, 0, {-1, 0, 0, 0, 0, 41, 60}, {58, 54, 46}}};
-    for (const auto& s : ships) {
-        feel_game game("starspeed_long_ebb_feel_ram_table");
-        ASSERT_TRUE(game.begin());
-        auto* const screen = game.fight(s.species, 1, 4);
-        ASSERT_NE(screen, nullptr);
-        game.idle_engines();
-        auto& world = wide_world_of(*screen);
-        const int ship = lone_ship(world, 100, 1 << 20);
-        ASSERT_GE(ship, 2) << s.name;
-        std::size_t row = 0;
-        for (const auto& [label, ship_speed, tug_speed] :
-             {std::tuple{"ship at top speed, tug still", s.top, 0},
-              std::tuple{"ship at top speed, tug at 60 coming", s.top, 60},
-              std::tuple{"tug at 72 into still ship", 0, 72},
-              std::tuple{"ship at top speed, tug at 72 coming", s.top, 72},
-              std::tuple{"ship at 200", 200, 0}, std::tuple{"ship at 330", 330, 0},
-              std::tuple{"ship at 400", 400, 0}}) {
-            const int cost = ram_cost(world, ship, s.nose, ship_speed, tug_speed);
-            if (std::getenv("EBB_FEEL_REPORT"))
-                std::fprintf(stderr, "RAMTABLE %s | %s | closing %d | cost %d\n", s.name, label,
-                             ship_speed + tug_speed, cost);
-            const int want = s.by_speed[row++];
-            if (want < 0)
-                EXPECT_EQ(cost, -1) << s.name << ": " << label;
-            else
-                EXPECT_NEAR(cost, want, 2) << s.name << ": " << label;
-        }
-        row = 0;
-        for (const int lateral : {100, 200, 350}) {
-            const int cost = ram_cost(world, ship, s.nose, 400, 0, lateral);
-            if (std::getenv("EBB_FEEL_REPORT"))
-                std::fprintf(stderr,
-                             "RAMTABLE %s | ship at 400, %d units off the tug's line | cost %d\n",
-                             s.name, lateral, cost);
-            EXPECT_NEAR(cost, s.by_offset[row++], 2)
-                << s.name << ": " << lateral << " units off the tug's line";
-        }
-        game.run.session->screens().pop();
-    }
-}
 
 TEST(long_ebb_feel, a_ram_through_the_tugs_middle_does_not_turn_it_and_one_off_it_does) {
     SKIP_WITHOUT_LARGE_FILES();

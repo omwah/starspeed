@@ -252,22 +252,3 @@ TEST(long_ebb_captions, the_list_of_what_was_said_opens_over_the_talk_and_closes
     EXPECT_FALSE(talk->review_open());
     EXPECT_EQ(talk->transcript().size(), 7u) << "four speeches and three replies";
 }
-
-TEST(long_ebb_captions, pictures_of_each_people_where_asked) {
-    if (!std::getenv("EBB_CAPTION_SHOTS"))
-        GTEST_SKIP() << "EBB_CAPTION_SHOTS names no folder";
-    SKIP_WITHOUT_LARGE_FILES();
-    caption_game game("starspeed_long_ebb_captions_shots");
-    ASSERT_TRUE(game.begin());
-    for (const auto& who : peoples) {
-        if (who.species != 5) {
-            ASSERT_TRUE(game.open(who.species));
-        }
-        ASSERT_TRUE(game.walk->run_ticks(30));
-        game.shot(std::string(who.name) + "_talk");
-        auto* const talk = game.talk();
-        while (talk->caption_page() + 1 < talk->caption_pages())
-            ASSERT_TRUE(game.key_and_wait("key:right"));
-        game.shot(std::string(who.name) + "_last_page");
-    }
-}
