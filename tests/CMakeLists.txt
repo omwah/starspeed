@@ -1,5 +1,10 @@
 include(GoogleTest)
 
+# (The program is optimised with STARSPEED_FAST_CHECKS; the tests' own code compiles faster as it is.)
+if(STARSPEED_FAST_CHECKS AND NOT MSVC)
+  add_compile_options(-O0)
+endif()
+
 # The unit tests, one program for each layer of the libraries (cmake/layers.cmake), so that the link shows each side
 # needs no other: starspeed_core_tests links only the core, starspeed_dos16_tests the core and the original games'
 # side, starspeed_wide_tests the core and the wide side (the configure checks it, starspeed_check_layered_programs);
@@ -492,3 +497,10 @@ if(TARGET starspeed::studio_stage)
   starspeed_copy_runtime_dlls(starspeed_studio_window_tests)
   gtest_discover_tests(starspeed_studio_window_tests PROPERTIES LABELS wide)
 endif()
+
+# The tests named in overnight_tests.txt carry the label "overnight" too: `ctest -LE overnight` leaves them out, as the
+# everyday tools/check.sh does. A name there that is no test's fails overnight_tests.are_tests.
+if(UNIX)
+  add_test(NAME overnight_tests.are_tests COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/overnight_tests_test.sh ${PROJECT_SOURCE_DIR})
+endif()
+add_subdirectory(overnight)

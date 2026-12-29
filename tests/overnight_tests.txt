@@ -1,0 +1,35 @@
+# The tests that only `tools/check.sh --all` runs, one name a line: the everyday `tools/check.sh` leaves them out. Put a
+# test's name in to leave it out every day, take it out to have it run every day; nothing is built again for it. Lines
+# that begin with # say why. (The random walks of the original games are not here: every day they run with
+# STARSPEED_WALKS=1, one seed from each start, and with --all with all their seeds.)
+
+# The example packs' recordings from end to end, on each renderer. Every day the packs' screens and the wardens' talk of
+# small-flight, a short recording, are drawn on each.
+long_ebb_frames.the_example_packs_recordings_come_out_the_same_from_their_frames
+long_ebb_gpu_frames.the_example_packs_recordings_come_out_on_the_gpu
+
+# Many fights flown for what they come to on the whole: balance, which is tuned, and not a thing that breaks.
+long_ebb_wingman_tug.the_tug_takes_less_damage_from_the_hammers_with_it_than_coasting
+long_ebb_wingman_tug.the_gunner_aims_as_well_from_a_tug_that_the_wingman_turns
+long_ebb_wingman.alone_it_wins_less_than_a_pilot_does
+long_ebb_gunner.alone_it_wins_no_fight_in_three_minutes
+long_ebb_cockpit.fights_with_the_ark_in_the_arena_leave_no_ship_inside_her_and_none_stuck
+long_ebb_cockpit.fights_with_a_world_in_the_arena_leave_no_ship_inside_it_and_none_stuck
+long_ebb_pacing.the_hammers_are_the_hard_fight_and_the_skiffs_a_nuisance
+long_ebb_pacing.the_first_hit_does_not_come_before_about_six_seconds
+long_ebb_pacing.rams_are_rare_the_hammer_touches_the_tug_once_at_most_and_the_rest_never
+long_ebb_pacing.the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes
+long_ebb_pacing.the_hammer_makes_one_pass_after_another_for_ten_minutes_and_never_touches_a_still_tug
+long_ebb_pacing.what_a_fight_costs_the_hull_is_reported_for_a_new_and_a_full_tug
+
+# Whole runs from the title to an ending, for how long they take a player.
+long_ebb_timing.a_fair_wind_run_from_the_title_to_the_ending
+long_ebb_timing.a_cast_off_run_from_the_title_to_the_ending
+long_ebb_timing.a_wintering_run_from_the_title_to_the_ending
+
+# The benchmark run as a program. (Its tests that only read files or refuse something take no time, and run every day.)
+benchmark_program.runs_each_profile_and_what_smooth_motion_costs
+benchmark_program.the_executor_path_is_measured_off_screen
+benchmark_program.a_profile_takes_standards_result_only_where_the_picture_does_not_change
+benchmark_program.presents_in_a_window_where_asked
+benchmark_program.a_recording_with_the_pointer_plays_the_same_at_another_size
