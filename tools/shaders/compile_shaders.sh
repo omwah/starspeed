@@ -1,14 +1,15 @@
 #!/bin/bash
-# Compiles every shader of the GPU path (engine/platform/shaders/*.vert and *.frag) to SPIR-V with the pinned
-# glslang release, checks each with spirv-val, and writes engine/platform/shaders/shaders.h, which is committed: no
+# Compiles every shader of the GPU path (engine/platform/shaders/*.vert and *.frag) to SPIR-V with a pinned
+# glslang release (any of those in `pinned`, which write the same header), checks each with spirv-val, and writes
+# engine/platform/shaders/shaders.h, which is committed: no
 # build needs a shader compiler. A shader NAME.vert is the array NAME_vertex there, NAME.frag NAME_fragment; one that
 # asks whether PATTERNED is defined is there a second time with it defined, NAME_patterned_vertex, and one that asks
 # for SHARP again with that, NAME_sharp_fragment and NAME_patterned_sharp_fragment. Needs glslang and spirv-tools (on Ubuntu the packages glslang-tools and spirv-tools).
 # Usage: tools/shaders/compile_shaders.sh [path to glslang]
 #        tools/shaders/compile_shaders.sh --check [path to glslang]
 # With --check nothing is written: the header is made in a temporary place and compared with the committed one, word
-# for word; exit status 1 where they differ (a shader changed and the header not written again). Where the pinned
-# glslang or spirv-val is not installed, --check says so and passes (exit status 0): the header is then not checked.
+# for word; exit status 1 where they differ (a shader changed and the header not written again). Where no pinned glslang or
+# no spirv-val is installed, --check says so and ends with exit status 77: the header is then not checked.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 check=0
@@ -16,24 +17,24 @@ if [ "${1:-}" = "--check" ]; then
     check=1
     shift
 fi
-pinned="16.2.0"
+pinned="16.2.0 16.4.0"
 glslang="${1:-glslang}"
 header=engine/platform/shaders/shaders.h
 version=$("$glslang" --version 2>/dev/null | sed -n 's/^Glslang Version: *[0-9]*:\([0-9.]*\).*/\1/p' || true)
 if [ -z "$version" ] || ! command -v spirv-val > /dev/null; then
     if [ $check = 1 ]; then
-        echo "shaders: not checked (glslang $pinned and spirv-val are needed: glslang-tools and spirv-tools on Ubuntu)"
-        exit 0
+        echo "shaders: not checked (glslang (one of $pinned) and spirv-val are needed: glslang-tools and spirv-tools on Ubuntu)"
+        exit 77
     fi
     echo "compile_shaders: no glslang at '$glslang', or no spirv-val" >&2
     exit 1
 fi
-if [ "$version" != "$pinned" ]; then
+if [[ " $pinned " != *" $version "* ]]; then
     if [ $check = 1 ]; then
-        echo "shaders: not checked (glslang $pinned is wanted, '$glslang' is '$version')"
-        exit 0
+        echo "shaders: not checked (glslang, one of $pinned, is wanted, '$glslang' is '$version')"
+        exit 77
     fi
-    echo "compile_shaders: glslang $pinned is wanted, '$glslang' is '$version'" >&2
+    echo "compile_shaders: glslang, one of $pinned, is wanted, '$glslang' is '$version'" >&2
     exit 1
 fi
 out=$(mktemp -d)

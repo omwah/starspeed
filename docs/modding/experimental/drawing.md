@@ -160,7 +160,7 @@ The path is chosen before the window is made: the original games never open a GP
 The GPU path's shaders are written in GLSL (`engine/platform/shaders/*.vert` and `*.frag`; the mesh painter's are
 `mesh.vert` and `mesh.frag`). Their SPIR-V, `shaders.h`, is committed, so building the game needs no shader compiler.
 Change a shader by editing the GLSL and running `tools/shaders/compile_shaders.sh`, which compiles every shader there
-with glslang 16.2.0, checks each with `spirv-val` and rewrites the header (commit the header with the GLSL). That needs glslang and the SPIRV tools; on
+with glslang 16.2.0 or 16.4.0 (which write the same header), checks each with `spirv-val` and rewrites the header (commit the header with the GLSL). That needs glslang and the SPIRV tools; on
 Ubuntu they are the packages `glslang-tools` and `spirv-tools` (`glslang-dev` is the library and headers, which is not
 what is wanted).
 
