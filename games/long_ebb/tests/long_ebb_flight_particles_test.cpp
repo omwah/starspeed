@@ -175,6 +175,64 @@ TEST(long_ebb_flight_particles, a_blow_and_a_blast_let_off_bursts_that_end) {
     EXPECT_GT(f.about_the_enemy(6000), 20) << "the blast's";
 }
 
+TEST(long_ebb_flight_particles, a_hull_hides_the_wreck_behind_it_unless_the_lights_are_off) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // The middle of the picture, looking at the ship she was docked at, with another destroyed far
+    // behind that and with none.
+    const auto middle = [](choice level, bool wreck) {
+        std::vector<std::vector<std::uint8_t>> out;
+        flight f("starspeed_flight_particles_hidden", level);
+        if (!f.open())
+            return out;
+        const auto port = f.world().clamped_to();
+        if (!port || !f.world().release_clamp())
+            return out;
+        int other = -1;
+        for (int i = 2; i < f.world().count && other < 0; ++i)
+            if (i != f.enemy && f.world().bodies[static_cast<std::size_t>(i)].category == 5)
+                other = i;
+        if (other < 0)
+            return out;
+        for (int n = 0; n < 4; ++n) {
+            f.stand_still();
+            put_body(f.world(), f.enemy, -900000, 900000, 0);
+            const auto eye = f.world().view_eye_at(0);
+            const auto hull = f.world().bodies[static_cast<std::size_t>(port->body)].at;
+            f.world().bodies[0].set_facing(wide::wide_world::aimed_eye(0, eye, hull).facing);
+            if (wreck) {
+                const auto behind = [](std::int32_t from, std::int32_t to) {
+                    return static_cast<int>((std::int64_t{to} * 4 - std::int64_t{from} * 3) / 256);
+                };
+                put_body(f.world(), other, behind(eye.x, hull.x), behind(eye.y, hull.y),
+                         behind(eye.z, hull.z));
+                auto& b = f.world().bodies[static_cast<std::size_t>(other)];
+                b.speed = b.want_speed = 0;
+                b.radius = 800;
+                if (n == 0) {
+                    b.set_state(0x8000);
+                    b.timer = f.world().env().numbers.explosion_life;
+                }
+            }
+            f.walk->run_ticks(4);
+            f.run.session->draw();
+            const auto& picture = f.walk->picture();
+            auto& kept = out.emplace_back();
+            const int cx = picture.width / 2, cy = picture.height / 3;
+            for (int y = cy - 12; y < cy + 12; ++y)
+                for (int x = cx - 12; x < cx + 12; ++x)
+                    for (int c = 0; c < 3; ++c)
+                        kept.push_back(
+                            picture.pixels[static_cast<std::size_t>(y * picture.width + x) * 4 +
+                                           static_cast<std::size_t>(c)]);
+        }
+        return out;
+    };
+    const auto lit = middle(choice::medium, false);
+    ASSERT_EQ(lit.size(), 4u);
+    EXPECT_EQ(middle(choice::medium, true), lit);
+    EXPECT_NE(middle(choice::off, true), middle(choice::off, false));
+}
+
 TEST(long_ebb_flight_particles, photo_mode_flies_them_on_and_gives_them_back) {
     SKIP_WITHOUT_LARGE_FILES();
     flight f("starspeed_flight_particles_photo", choice::medium);

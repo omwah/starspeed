@@ -17,6 +17,7 @@
 #include "games/wide/screens/blow_art.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/hull_cover.h"
 #include "render/frame.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -1502,5 +1503,77 @@ TEST(hit_effects, effects_kept_for_a_gpu_come_out_as_drawn_and_lie_under_what_fo
         }
         EXPECT_GT(kept_strokes, 50);
         EXPECT_GT(shifted, 10);
+    }
+}
+
+namespace {
+
+/// A hull `ahead` units ahead over the left half of a picture of 320 x 200 units.
+class half_hidden final : public present::mesh_depths {
+public:
+    explicit half_hidden(double ahead) : ahead_(ahead) {}
+    int width() const override { return 320 * 2; }
+    int height() const override { return 200 * 2; }
+    int per_unit() const override { return 2; }
+    void over(const render::rect& pixels, std::vector<float>& depths) const override {
+        depths.clear();
+        for (int y = 0; y < pixels.h; ++y)
+            for (int x = 0; x < pixels.w; ++x)
+                depths.push_back(pixels.x + x < 320 ? at(ahead_) : 0.0f);
+    }
+    float at(double ahead) const override { return static_cast<float>(1 / ahead); }
+
+private:
+    double ahead_;
+};
+
+} // namespace
+
+TEST(hit_effects, hulls_in_front_hide_bursts_and_flashes_and_hulls_behind_do_not) {
+    // A burst and a blow 2000 units ahead in the middle of the window.
+    auto effects = std::make_shared<fight_effects>(*test_effects());
+    effects->destroyed = {test_burst()};
+    screens::burst_effects bursts;
+    bursts.set_effects(effects);
+    screens::hit_effects blows;
+    blows.set_effects(effects);
+    strike blow;
+    blow.what = strike::result::hull, blow.ours = true, blow.victim = 2;
+    for (int f = 0; f < 4; ++f) {
+        SCOPED_TRACE(f);
+        bursts.step({{2, 20 - f, {0, 0, 0}, {0, 0, 0}, 60}});
+        if (f == 0)
+            blows.add(blow, {0, 0, 0});
+        else
+            blows.step();
+        for (const bool a_burst : {true, false}) {
+            // The lit pixels left and right of the hull's edge, with a hull `ahead` (0: none).
+            const auto lit = [&](double ahead) {
+                render::two_plane_renderer r(2, core::layout_space{320, 200});
+                std::vector<content::rgb> white(256, content::rgb{255, 255, 255});
+                white[0] = {0, 0, 0};
+                r.set_palette(0, white);
+                r.clear(0, 0);
+                screens::hull_cover hulls;
+                if (ahead > 0)
+                    hulls.take(std::make_shared<half_hidden>(ahead));
+                if (a_burst)
+                    bursts.draw(r, {0, -2000 * 256, 0}, flight::identity(), clip_window, true,
+                                nullptr, false, &hulls);
+                else
+                    blows.draw_flash(r, {0, -2000 * 256, 0}, flight::identity(), clip_window, true,
+                                     false, &hulls);
+                const auto picture = r.screen_image();
+                std::array<int, 2> count{};
+                for (std::size_t i = 0; i < picture.pixels.size(); i += 4)
+                    count[i / 4 % 640 >= 320] += picture.pixels[i] != 0;
+                return count;
+            };
+            const auto bare = lit(0), before = lit(1000), after = lit(4000);
+            ASSERT_GT(bare[0], 0);
+            ASSERT_GT(bare[1], 0);
+            EXPECT_EQ(before, (std::array{0, bare[1]})) << "burst " << a_burst;
+            EXPECT_EQ(after, bare) << "burst " << a_burst;
+        }
     }
 }

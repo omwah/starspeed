@@ -14,6 +14,11 @@
 
 namespace starspeed::games::screens {
 
+class hull_cover;
+namespace effect {
+struct brush;
+}
+
 /// What the screen of a wide fight shows where a body was destroyed, when the pack's effects give
 /// a burst for a body of its size (`combat::burst_look`): a short flash, a thin shell of gas, the
 /// pieces of the hull and the glowing ones flying off, sparks, and small flashes among them. The
@@ -67,13 +72,18 @@ public:
     /// `combat::wide::mat`) that turns them into the world's, for a view from outside the body
     /// they are laid out about. With `in_particles` the picture has particles, and a look that
     /// names some (`burst_look::particles`) has them in place of its dots and lines: its flashes
-    /// and the pictures of its pieces are drawn alone.
+    /// and the pictures of its pieces are drawn alone. What the view's `hulls` hide of any of it
+    /// is left out (null: all of it is drawn over them).
     void draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
               const flight::matrix& camera, const space3d::view_window& window,
               bool square_pixels = false, const std::array<std::int32_t, 9>* body_axes = nullptr,
-              bool in_particles = false) const;
+              bool in_particles = false, hull_cover* hulls = nullptr) const;
 
 private:
+    void paint(effect::brush& draw, const std::array<std::int32_t, 3>& eye_at,
+               const flight::matrix& camera, const space3d::view_window& window, bool square_pixels,
+               const std::array<std::int32_t, 9>* body_axes, bool in_particles) const;
+
     std::shared_ptr<const combat::fight_effects> effects_;
     std::shared_ptr<const blow_art> art_;
     std::vector<item> items_;

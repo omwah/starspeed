@@ -145,10 +145,18 @@ void burst_effects::step(const std::vector<blast>& blasts) {
 void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                          const flight::matrix& camera, const space3d::view_window& window,
                          bool square_pixels, const std::array<std::int32_t, 9>* body_axes,
-                         bool in_particles) const {
+                         bool in_particles, hull_cover* hulls) const {
     if (!effects_ || !effects_->given || items_.empty())
         return;
-    brush draw(r, window);
+    effect::behind(r, window, hulls, [&](brush& draw) {
+        paint(draw, eye_at, camera, window, square_pixels, body_axes, in_particles);
+    });
+}
+
+void burst_effects::paint(brush& draw, const std::array<std::int32_t, 3>& eye_at,
+                          const flight::matrix& camera, const space3d::view_window& window,
+                          bool square_pixels, const std::array<std::int32_t, 9>* body_axes,
+                          bool in_particles) const {
     const int across = window.right - window.left + 1;
     struct seen {
         int x = 0, y = 0;
@@ -176,8 +184,10 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                                                 window.focal, square_pixels);
         return s;
     };
-    // (What is drawn about a place is drawn by a GPU at its finer place.)
-    const auto about = [&](const seen& s) {
+    // (What is drawn about a place is drawn by a GPU at its finer place; and it is hidden by what
+    // is nearer than the place, or than `before` units before it.)
+    const auto about = [&](const seen& s, std::int64_t before = 0) {
+        draw.at_depth(s.ahead - before);
         if (s.fine.in_front)
             draw.shift_to(s.fine.x, s.fine.y, s.x, s.y, window.centre_x, window.centre_y);
         else
@@ -203,6 +213,9 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
             continue;
         // A length given in thousandths of the body's radius, in units.
         const auto part = [&](int per_mille) { return std::int64_t{it.radius} * per_mille / 1000; };
+        // (A burst laid out about a body is of a hull that is still drawn while it breaks up: its
+        // flashes are on that hull, not inside it.)
+        const std::int64_t before = body_axes ? it.radius : 0;
         // A piece that left the middle along `way` at `speed` (fine units a frame), `frames` on,
         // having begun `out` thousandths of the radius from the middle.
         const auto flown = [&](const std::array<int, 3>& way, std::int64_t speed, int frames,
@@ -235,7 +248,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                     continue;
                 const auto s = see(flown(way_of(3u, k), 0, 0, 450));
                 if (s.ok)
-                    about(s);
+                    about(s, before);
                 if (s.ok)
                     glow(draw, window, s.x, s.y,
                          std::max(2 - age, std::min(most, pixels(part(look.pop_size), s.ahead)) *
@@ -394,7 +407,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
                 continue;
             const auto s = see(piece_at(0x7F4Au, k, look.piece_speed));
             if (s.ok)
-                about(s);
+                about(s, before);
             if (s.ok)
                 glow(draw, window, s.x, s.y,
                      std::max(1,
@@ -406,7 +419,7 @@ void burst_effects::draw(render::renderer& r, const std::array<std::int32_t, 3>&
         if (t < look.flash_frames && !look.flash_colours.empty()) {
             const int f = look.flash_frames, togo = f - t;
             const int full = std::min(most, pixels(part(look.flash_size), mid.ahead));
-            about(mid);
+            about(mid, before);
             glow(draw, window, mid.x, mid.y,
                  std::max({1, full * togo * togo / (f * f), look.flash_least * togo / f}),
                  look.flash_colours);

@@ -1704,6 +1704,7 @@ void screen::draw(ui::screen_context& ctx) {
                                 lamps_of_scene(from, r.palette()));
             view3d.particles = particles_of_scene(from, ctx.sub_tick);
             view3d.most_particles = screens::most_particles(lit_at);
+            view3d.keep_depths = !(bursts_.items().empty() && blows_.items().empty());
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
@@ -1754,6 +1755,7 @@ void screen::draw(ui::screen_context& ctx) {
         view_.draw_objects(fight, from, view3d, target,
                            {seen.seen, seen.beams, seen.ray ? &*seen.ray : nullptr, seen.glare},
                            window, 0, false, burns ? &burns : nullptr);
+        hulls_.take(painter_->take_depths());
         // The target turning in the panel's display.
         if (panel && !readings->target.empty())
             if (const int shown = scene.bodies().slot_of(readings->target);
@@ -1787,9 +1789,12 @@ void screen::draw(ui::screen_context& ctx) {
         // the marks on the window of the body looked out of, over all of it.
         const auto eye_at = world_now.view_eye_at(from);
         const auto camera = fight.view_projection(from);
-        bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+        bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models, nullptr,
+                     false, &hulls_);
         if (blows_shown() && !(photo_ && photo_->held))
-            blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+            blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models,
+                              false, &hulls_);
+        hulls_.clear();
         if (!layered)
             draw_glows(r, from, window);
         if (looked_out && eye == marked_ && blows_shown())

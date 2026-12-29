@@ -189,7 +189,8 @@ Blows and blasts let off bursts where `rules/fight_effects.json` names them (see
 They leave the hull away from the side that was struck, with the speed the hull has, and a hull hides what is behind it.
 With particles drawn they take the place of the look's sparks; the flash and its picture stay. A destroyed body's
 `particles` take the place of its shell, sparks and smallest pieces. So keep both: a player with "Lights and particles"
-off sees the sparks as ever. A 3D scene draws its blows and blasts without particles (it has `s.burst`). In photo mode the
+off sees the sparks as ever. At Medium and High a hull hides the flashes and the painted pieces that are behind it too,
+in fights and in 3D scenes; with Off they are drawn over everything, as they always were. A 3D scene draws its blows and blasts without particles (it has `s.burst`). In photo mode the
 particles stand still with the moment and fly on as it is stepped; the game goes on from where it was.
 
 ## The player's choice

@@ -31,6 +31,7 @@
 #include "games/wide/screens/drive_burn.h"
 #include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/hull_cover.h"
 #include "games/wide/screens/view_banner.h"
 #include "games/wide/screens/view_lights.h"
 #include "games/wide/screens/wide_view_painter.h"
@@ -425,6 +426,9 @@ private:
     /// on a frame each four ticks.
     screens::hit_effects blows_;
     screens::burst_effects bursts_;
+    /// The hulls of the picture being drawn, which hide what of those is behind them (none where
+    /// the lights are off).
+    screens::hull_cover hulls_;
     int marked_ = -1;
     /// The bodies the blows' effects and the marks are of: each one's slot and its serial there,
     /// so that what the slot holds after the body is gone takes none of them.

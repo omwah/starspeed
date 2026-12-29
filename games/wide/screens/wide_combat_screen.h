@@ -11,6 +11,7 @@
 #include "games/wide/screens/flight_particles.h"
 #include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/hull_cover.h"
 #include "games/wide/screens/outside_view.h"
 #include "games/wide/screens/render_clock.h"
 #include "games/wide/screens/smoothed_places.h"
@@ -529,6 +530,12 @@ private:
 
     /// The bursts of the ship breaking up.
     burst_effects death_burst_;
+    /// The hulls of the picture being drawn, which hide what of those is behind them (none where
+    /// the lights are off: all of it is then drawn over the ships).
+    mutable hull_cover hulls_;
+    /// Whether that picture has the fight's particles in it: where it has none, though there are
+    /// some, blows and blasts keep their dots and lines.
+    bool in_particles_ = false;
 };
 
 /// What makes the cockpits of a game that flies the wide world only (a pack). A fight whose assets

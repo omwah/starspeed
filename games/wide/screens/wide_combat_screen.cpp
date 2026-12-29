@@ -345,11 +345,13 @@ void wide_combat_screen::death_bursts_step() {
 }
 
 void wide_combat_screen::draw_death(render::renderer& r, const space3d::view_window& window) const {
+    // (The last of the picture that ships hide.)
+    auto hulls = std::exchange(hulls_, {});
     if (dying_ < 0 || !assets_.math)
         return;
     // (The bursts are placed before the eye, whichever way it looks.)
     death_burst_.draw(r, {}, flight::matrix_from_angles(*assets_.math, 0, 0, 0), window,
-                      assets_.layout.square_models, nullptr, particles_on());
+                      assets_.layout.square_models, nullptr, in_particles_, &hulls);
 }
 
 bool wide_combat_screen::film_possible() const {
@@ -1036,9 +1038,8 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
     // (A destroyed body's burst is how the fight shows its end, not a blow's mark: the player's
     // switch does not take it away.)
     const bool square = assets_.layout.square_models;
-    const bool in_particles = particles_on();
     burst_view_.draw(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square, nullptr,
-                     in_particles);
+                     in_particles_, &hulls_);
     if (!hit_effects_shown())
         return;
     // (In a view from outside the bodies are drawn between the frames, a frame late: a mark follows
@@ -1056,7 +1057,7 @@ void wide_combat_screen::draw_hit_effects(render::renderer& r, int eye,
         }
     }
     blow_view_.draw_flash(r, {at.x, at.y, at.z}, wide.view_projection(eye), window, square,
-                          in_particles);
+                          in_particles_, &hulls_);
     if (follows) {
         std::size_t k = 0;
         for (auto& it : blow_view_.items())
@@ -1854,8 +1855,9 @@ void wide_combat_screen::draw_cinematic_scene(screen_context& ctx) {
         const auto& body = world.bodies[static_cast<std::size_t>(viewer)];
         death_burst_.draw(r, {eye.x - body.at.x, eye.y - body.at.y, eye.z - body.at.z},
                           sim_->wide()->view_projection(viewer), whole,
-                          assets_.layout.square_models, &body.facing, particles_on());
+                          assets_.layout.square_models, &body.facing, in_particles_, &hulls_);
     }
+    hulls_.clear();
     // What is drawn over the picture: the docking readout where the ship nears a port, and the
     // name of the view that has come up.
     if (viewer == 0 && cinematic_now_ >= 0 && !photo_ && !film_)

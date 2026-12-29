@@ -384,14 +384,20 @@ void wide_combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int
             view_lights_.draw_beads(item, drawn, painter);
         };
     scene_view_.particles.clear();
-    if (target.layer && particles_on()) {
+    in_particles_ = target.layer && particles_on() && back == 0;
+    if (in_particles_) {
         scene_view_.particles = particles_seen(eye);
         scene_view_.most_particles = most_particles(view_lights_.level());
     }
+    scene_view_.keep_depths = target.layer &&
+                              view_lights_.level() != settings::lights_choice::off &&
+                              !(burst_view_.items().empty() && blow_view_.items().empty() &&
+                                death_burst_.items().empty());
     wide_view_.draw_objects(
         *sim_->wide(), eye, scene_view_, target,
         {view.wide_seen, view.beams, view.ray ? &*view.ray : nullptr, view.glare}, window, back,
         plain, beads ? &beads : nullptr);
+    hulls_.take(painter_->take_depths());
 }
 
 /// The marks of the radar for a wide fight seen from `eye` (see `wide_view_painter::radar_marks`).

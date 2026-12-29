@@ -14,6 +14,11 @@
 
 namespace starspeed::games::screens {
 
+class hull_cover;
+namespace effect {
+struct brush;
+}
+
 /// What the screen of a wide fight shows where a blow struck (`combat::strike`): a flash and
 /// sparks at the place, in the palette entries the pack names, and marks on the cockpit's window
 /// when the ship's own hull is struck. Only drawn, never part of the fight: nothing here is read
@@ -68,14 +73,20 @@ public:
     /// Draws the flashes and sparks as seen from `eye_at` (fine units) through `camera` in
     /// `window`, over what is already drawn. `square_pixels` as for `flight::project_point`. With
     /// `in_particles` the picture has particles, and a look that names some
-    /// (`hit_look::particles`) has them in place of its sparks.
+    /// (`hit_look::particles`) has them in place of its sparks. What the view's `hulls` hide of a
+    /// flash is left out (null: all of it is drawn over them).
     void draw_flash(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                     const flight::matrix& camera, const space3d::view_window& window,
-                    bool square_pixels = false, bool in_particles = false) const;
+                    bool square_pixels = false, bool in_particles = false,
+                    hull_cover* hulls = nullptr) const;
     /// Draws the window's flash and marks over `window`.
     void draw_window(render::renderer& r, const space3d::view_window& window) const;
 
 private:
+    void paint_flash(effect::brush& draw, const std::array<std::int32_t, 3>& eye_at,
+                     const flight::matrix& camera, const space3d::view_window& window,
+                     bool square_pixels, bool in_particles) const;
+
     std::shared_ptr<const combat::fight_effects> effects_;
     std::shared_ptr<const blow_art> art_;
     std::vector<item> items_;

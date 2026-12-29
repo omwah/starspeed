@@ -33,6 +33,10 @@ using effect::brush;
 using effect::pixels_of;
 using effect::scatter;
 
+/// How far before the place struck a flash reaches at least, in units: the hull's own plates stand
+/// out from the boxes blows are reckoned on by less.
+constexpr int least_flash = 100;
+
 } // namespace
 
 void hit_effects::clear() {
@@ -122,10 +126,17 @@ int hit_effects::mark_window(const combat::strike& blow) {
 
 void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t, 3>& eye_at,
                              const flight::matrix& camera, const space3d::view_window& window,
-                             bool square_pixels, bool in_particles) const {
-    if (!has_effects())
+                             bool square_pixels, bool in_particles, hull_cover* hulls) const {
+    if (!has_effects() || items_.empty())
         return;
-    brush draw(r, window);
+    effect::behind(r, window, hulls, [&](brush& draw) {
+        paint_flash(draw, eye_at, camera, window, square_pixels, in_particles);
+    });
+}
+
+void hit_effects::paint_flash(brush& draw, const std::array<std::int32_t, 3>& eye_at,
+                              const flight::matrix& camera, const space3d::view_window& window,
+                              bool square_pixels, bool in_particles) const {
     for (const auto& it : items_) {
         const auto& look = effects_->look(it.weapon, it.result, it.ours);
         if (!look.shown())
@@ -149,6 +160,9 @@ void hit_effects::draw_flash(render::renderer& r, const std::array<std::int32_t,
             draw.shift_x = draw.shift_y = 0;
         const std::int64_t ahead =
             std::max<std::int64_t>(1, flight::camera_vector(camera, d[0], d[1], d[2]).ahead >> 16);
+        // (A flash is a ball about the place struck, on the hull it is on: only what is nearer than
+        // all of it hides it.)
+        draw.at_depth(ahead - std::max(look.size, least_flash));
         const int left = look.life - it.age;
         // (A blow very near the eye would fill the window: the flash and sparks stay within a
         // sixth of its width.)
