@@ -3521,6 +3521,7 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     made.glow = part.glow;
     made.raised = part.raised;
     made.lit_by = part.lit_by;
+    made.glass = part.glass;
     made.pattern = part.pattern, made.mark = part.mark;
     made.lay = part.lay, made.strength = part.strength;
     std::map<std::uint32_t, std::uint32_t> kept;
