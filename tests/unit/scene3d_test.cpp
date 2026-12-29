@@ -696,10 +696,11 @@ TEST(scene3d_emitters, follow_their_bodies_and_the_scene_is_the_same_with_them_o
     run(80);
     const auto wake = count();
     EXPECT_GT(wake, 30u);
-    // (The ship flies along x, and gives its wake off to one side, across a nozzle 40 wide.)
+    // (The ship flies along x, and gives its wake off to one side, across a nozzle 40 high to each
+    // side of its middle.)
     double least = 1e9, most = -1e9;
     for (const auto& p : trails.at(static_cast<double>(with.shown_tick()), {}, 1))
-        least = std::min(least, p.at[2]), most = std::max(most, p.at[2]);
+        least = std::min(least, p.at[1]), most = std::max(most, p.at[1]);
     EXPECT_GT(most - least, 50);
     EXPECT_LE(most - least, 80 + 1);
     with.emit(slot, "leak", 100), without.emit(slot, "leak", 100);

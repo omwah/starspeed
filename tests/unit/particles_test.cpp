@@ -122,12 +122,12 @@ TEST(particles, they_leave_from_anywhere_on_a_nozzle_and_as_many_as_from_one_pla
         ASSERT_EQ(spread.size(), point.size());
         std::array<int, 4> quarters{};
         int corners = 0;
-        for (const auto& p : spread) {
+        for (const auto& p : spread) { // (In the painters' axes: right, up, and behind.)
             const auto from =
                 std::ranges::find_if(point, [&](const auto& q) { return q.rank == p.rank; });
             ASSERT_NE(from, point.end());
-            const double x = (p.at[0] - from->at[0]) / 20, z = (p.at[2] - from->at[2]) / 5;
-            EXPECT_NEAR(p.at[1], from->at[1], 1e-6);
+            const double x = (p.at[0] - from->at[0]) / 20, z = (p.at[1] - from->at[1]) / 5;
+            EXPECT_NEAR(p.at[2], from->at[2], 1e-6);
             EXPECT_LE(std::abs(x), 1 + 1e-6);
             EXPECT_LE(std::abs(z), 1 + 1e-6);
             corners += std::hypot(x, z) > 1 + 1e-6;
