@@ -28,6 +28,8 @@ struct picture_look {
     std::optional<content::rgb> tint{}; ///< every colour of it is this one (a mark's shape)
     int strength = 100;                 ///< percent
     bool mirrored = false;              ///< its left at the right
+    /// Whether entry 0 of a picture with a palette is clear, as it is in a sprite.
+    bool clear_first = false;
     /// For a picture made for square pixels: a page's pixels' height in hundredths of their width.
     int tall = 100;
     std::optional<render::rect> part{}; ///< the part of the picture that is drawn, in its pixels
@@ -62,9 +64,9 @@ private:
     std::map<key, one> made_;
 };
 
-/// `picture` in full colour, made from its palette's colours where it has one; entry 0 is black, as
-/// a page shows it.
-content::image in_full_colour(const content::image& picture);
+/// `picture` in full colour, made from its palette's colours where it has one; entry 0 is as the
+/// palette has it, or (`clear_first`) clear.
+content::image in_full_colour(const content::image& picture, bool clear_first = false);
 
 /// `part` of `picture` (in full colour) laid in a picture of `w` by `h` pixels, smoothed; `tall` is
 /// how many hundredths of its height a pixel of the page stands for (120 on the original games'

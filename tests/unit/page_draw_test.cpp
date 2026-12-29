@@ -128,3 +128,29 @@ TEST(page_draw, words_are_cut_at_a_letter_and_the_last_line_says_that_there_is_m
     EXPECT_TRUE(two[1].ends_with("...")) << two[1];
     EXPECT_LE(r.text_width(font, two[1]), 60);
 }
+
+TEST(page_draw, entry_0_of_a_palette_picture_is_clear_where_it_is_asked_for) {
+    // A good drawn on a palette, its ground entry 0 (black in the palette, as a PNG has it).
+    content::image picture;
+    picture.width = 16, picture.height = 16;
+    picture.pixels.assign(256, 0);
+    for (int y = 4; y < 12; ++y)
+        for (int x = 4; x < 12; ++x)
+            picture.pixels[static_cast<std::size_t>(y * 16 + x)] = 5;
+    picture.pal = content::palette{};
+    picture.pal->colors[5] = {250, 20, 20};
+    EXPECT_EQ(screens::in_full_colour(picture).pixels[3], 255);
+    EXPECT_EQ(screens::in_full_colour(picture, true).pixels[3], 0);
+    EXPECT_EQ(screens::in_full_colour(picture, true).pixels[(8 * 16 + 8) * 4 + 3], 255);
+    render::indexed_renderer r;
+    screens::install_page_palette(r, {});
+    r.clear(0, 200);
+    screens::kept_pictures kept;
+    screens::picture_look look;
+    look.clear_first = true;
+    kept.draw(r, picture, {0, 0, 16, 16}, look);
+    EXPECT_EQ(r.get_pixel(0, 1, 1), 200) << "the ground of the page shows round it";
+    EXPECT_NE(r.get_pixel(0, 8, 8), 200);
+    kept.draw(r, picture, {20, 0, 16, 16});
+    EXPECT_NE(r.get_pixel(0, 21, 1), 200) << "a picture that fills its place keeps its entry 0";
+}

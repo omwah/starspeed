@@ -967,6 +967,7 @@ void trade_screen::draw_item_picture(render::renderer& r, int item, const rect& 
     picture_look look;
     look.strength = dim ? 35 : 100;
     look.tall = layout().shape == core::layout_space::pixel_shape::tall ? 120 : 100;
+    look.clear_first = true;
     page_->kept.draw(r, *picture, area, look);
 }
 

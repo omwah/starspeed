@@ -972,7 +972,7 @@ first:
   of the item's id, or else of its family: `books`, `bottle`, `bread`, `bucket`, `canvas`, `cheese`, `chest`, `coins`,
   `crate`, `crystal`, `fish`, `fuel`, `hammer`, `lantern`, `letters`, `oil`, `part`, `planks`, `rope`, `stone` or `tar`; else the fuel for
   a `tank` item, a machine's part for a `fitted` one and a crate for any other. A picture is fitted to its place in
-  proportion; a square of 96 pixels or more with a clear ground (`rgba`) looks best;
+  proportion; a square of 96 pixels or more with a clear ground (`rgba`, or entry 0 of a palette PNG) looks best;
 - a system: `pictures/systems/<name>.png`; without one, one of the planets before stars, always the same for the system.
 
 The chart and the talk page are drawn with plain panels: a picture the pack has is drawn scaled to fit its panel, in
@@ -1217,7 +1217,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
 - **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
-  palette and no entry numbers, and the screens below do not draw it. The backdrop of a
+  palette and no entry numbers, and the screens below do not draw it. The pictures of the default system and trade pages and the backdrop of a
   [room](rooms.md#a-backdrop-in-full-colour) may be either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
@@ -1226,7 +1226,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | Picture | Without a palette picture |
   |---|---|
   | `background` of a page of `menus.json` | the page's words are drawn in the colours the last screen left (often near black) |
-  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | the system page shows no picture |
+  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | a system page of the pack's own layout shows no picture; the default page looks for `pictures/systems/<system>.png` and shows it in full colour as well |
   | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |

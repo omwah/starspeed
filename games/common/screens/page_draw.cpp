@@ -11,7 +11,7 @@
 
 namespace starspeed::games::screens {
 
-content::image in_full_colour(const content::image& picture) {
+content::image in_full_colour(const content::image& picture, bool clear_first) {
     if (picture.format == content::pixel_format::rgba8)
         return picture;
     content::image out;
@@ -20,7 +20,9 @@ content::image in_full_colour(const content::image& picture) {
     out.pixels.reserve(picture.pixels.size() * 4);
     for (const auto i : picture.pixels) {
         const auto c = picture.pal ? picture.pal->colors[i] : content::rgb{i, i, i};
-        out.pixels.insert(out.pixels.end(), {c.r, c.g, c.b, 255});
+        out.pixels.insert(
+            out.pixels.end(),
+            {c.r, c.g, c.b, static_cast<std::uint8_t>(clear_first && i == 0 ? 0 : 255)});
     }
     return out;
 }
@@ -200,13 +202,13 @@ void kept_pictures::draw(render::renderer& r, const content::image& picture,
                 per_unit,
                 tint,
                 static_cast<std::uint32_t>(part.x) << 16 | static_cast<std::uint32_t>(part.y),
-                (look.strength * 1000 + tall) * 8 + static_cast<int>(look.how) +
-                    (look.mirrored ? 4 : 0)};
+                (look.strength * 1000 + tall) * 16 + static_cast<int>(look.how) +
+                    (look.mirrored ? 4 : 0) + (look.clear_first ? 8 : 0)};
     auto& made = at(k, [&] {
         const content::image* from = &picture;
         content::image full;
         if (picture.format != content::pixel_format::rgba8)
-            full = in_full_colour(picture), from = &full;
+            full = in_full_colour(picture, look.clear_first), from = &full;
         auto out =
             scaled_picture(*from, part, area.w * per_unit, area.h * per_unit, look.how, tall);
         if (look.mirrored)
