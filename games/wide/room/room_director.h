@@ -222,6 +222,7 @@ public:
         std::size_t leg = 0;          ///< the point it walks to now
         std::int64_t walk = 0;        ///< the walk it is on (0: none)
         bool walk_reaches = false;    ///< whether the walk ends at the place asked for
+        bool steered = false;         ///< the walk is one the keys steer (`steer`)
         walk_point walk_goal{0, 0};   ///< the place asked for
         /// The ground about its feet that other actors' walks go round, half its size across and
         /// down at a scale of 100 percent (0: none).
@@ -264,6 +265,11 @@ public:
     /// (`take_walk_end`). Why not (the walk it was on going on): not an actor, no walkable areas,
     /// or past the ceilings of ways found in a tick and of their work.
     core::result<std::int64_t> walk(int index, int x, int y, bool waited);
+    /// The keys walk the actor a way: `across` and `down` each -1, 0 or 1. Asked at every tick they
+    /// are held, it goes on that way, along a wall it comes to and no farther where there is no way
+    /// on; it stops as both are 0 (a walk the keys do not steer then goes on). Nothing, in a room
+    /// with no walkable areas, and past the ceiling of the work of the ways found in a tick.
+    void steer(int index, int across, int down);
     /// The actor keeps the ground about its feet, `across` and `down` to each side of them (0 and
     /// 0: none, as it is made): the walks of the others go round it. A saved game does not keep it.
     void keep_ground(int index, int across, int down);

@@ -148,6 +148,8 @@ int format_needed(const json& set) {
         need = 4;
     if (set.contains("emitters"))
         need = 5;
+    if (set.contains("arrows"))
+        need = 6;
     return need;
 }
 

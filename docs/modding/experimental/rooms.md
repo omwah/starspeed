@@ -5,7 +5,8 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file of format 3), a
 menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or saving in rooms
 says `format = 6`, one with [windows](#windows) (a set file of format 4) `format = 7`, and one with
-[particles](#particles) (a set file of format 5) `format = 8` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
+[particles](#particles) (a set file of format 5) `format = 8`, and one with a set file of format 6 (the arrows that
+walk) `format = 11` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
 The words, choices and talks of rooms came later under format 4 too: they are a script's calls, options and an event,
 and the names of two boxes. A starspeed from before them switches the script off as it loads where its main chunk uses
 them (a room's `talks` in `starspeed.room`'s options, `on("room_choice", ...)`), saying so in its log; otherwise it
@@ -211,11 +212,12 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, and one from before emitters a set file of format 5 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before `arrows` a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
+| `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"things"`: they go from one thing to the next | `"things"` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
@@ -535,13 +537,29 @@ In a room with a player's actor and walkable areas:
   its `on_click` runs. Where it stands there already, the object is acted on at once.
 - **An object without a `walk_to`** is acted on at once, wherever the actor is (small-trade's door and rules).
 - **The keys and a pad** walk the actor only to things: they go through the objects and act on them, walking the
-  actor to each one's `walk_to`. To walk to a place of the floor, point at it. (Walking by the arrows is not offered:
-  the arrows go through the objects.)
+  actor to each one's `walk_to`. To walk to a place of the floor, point at it, or have the room give the arrows to
+  walking (next).
 
 While a handler that blocks runs, no click walks the player's actor; a script may walk it (`r.player():walk_to(...)`).
 A hidden player's actor (`o:hide`) is walked by no click: a click on the floor does nothing, and an object with a
 `walk_to` is acted on at once, where the actor is. Where the walk a click asks for is refused (past a ceiling of the
 walks in a tick, below), the click does nothing at all: the actor does not walk, and the object is not acted on.
+
+#### Walking with the arrow keys
+
+`"arrows": "walk"` in the set file (format 6) gives the arrow keys and a pad's directions (`ui.left`, `ui.right`, `ui.up`
+and `ui.down`) to walking, in a room with a player's actor and walkable areas:
+
+- While one is held the actor walks that way, two together walk it aslant, and it stops as they are let go. It goes its
+  own speed, at its scale. At a wall that is not square to its way it goes along it; where there is no way on it
+  stands, facing the wall. It goes round the ground another actor keeps only as far as it is a small step aside.
+- Tab (with Shift: back) and a pad's shoulders go through the things. The act key with nothing pointed at points at
+  the thing nearest to the actor (by its `walk_to`, else its middle), and pressed again acts on it.
+- An arrow pressed on the way to a thing lets that thing go: it is not acted on.
+- The mouse works as in any room. While a handler that blocks runs or a choice is up, the arrows walk nobody.
+- With the player's actor hidden, or none in the room, the arrows go through the things as in any room.
+
+Without the key, or with `"things"`, a room is played as before.
 
 ### Calls
 
@@ -647,7 +665,7 @@ from before format 6 says the action is one nothing knows, and does nothing.
 |---|---|
 | the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it. What is under it is found again at every tick, so an object that moves under a still pointer, shows, hides or changes its frame is pointed at or let go as it does, and as a handler that blocks ends |
 | a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs (where the room has a player's actor and the object a `walk_to`, as the actor arrives there: [walking](#the-players-actor)). A click on nothing walks the player's actor there, in a room with one; otherwise it does nothing |
-| Tab, the arrows, a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
+| Tab, the arrows (but where they [walk the player's actor](#walking-with-the-arrow-keys)), a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
 | Return, Space, a pad's South (`room.act`) | acts on the object pointed at; with none, points at the first |
 | Escape, a pad's East (`room.leave`) | leaves the room, whatever runs (unless it was registered with `leave = "script"`) |
 

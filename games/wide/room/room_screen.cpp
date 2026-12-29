@@ -616,6 +616,49 @@ void screen::walk_player(int x, int y) {
         drop_pending();
 }
 
+bool screen::walk_by_arrows(const ui::screen_context& ctx) {
+    auto& d = *assets_.room;
+    const int player = walking_player();
+    if (!assets_.arrows_walk || player < 0)
+        return false;
+    // (Held, or pressed and let go within the tick.)
+    const auto& in = ctx.input;
+    const auto held = [&in](const char* action) {
+        return in.down(action) || in.pressed(action) ? 1 : 0;
+    };
+    const int across = held("ui.right") - held("ui.left");
+    const int down = held("ui.down") - held("ui.up");
+    if (across != 0 || down != 0) {
+        drop_pending();
+        // (What was pointed at is let go: the act key then finds what the actor has come to.)
+        pointed_ = -1;
+        by_keys_ = true;
+    }
+    d.steer(player, across, down);
+    return true;
+}
+
+int screen::nearest_thing() const {
+    const auto& d = *assets_.room;
+    const int player = walking_player();
+    if (player < 0)
+        return -1;
+    const auto& me = d.at(player).record;
+    int nearest = -1;
+    long long least = 0;
+    for (const int index : d.key_order()) {
+        const auto& to = d.at(index).record.walk_to;
+        const auto b = d.bounds(index);
+        if (index == player || (!to && !b))
+            continue;
+        const long long dx = (to ? to->first : b->x + b->w / 2) - static_cast<long long>(me.x);
+        const long long dy = (to ? to->second : b->y + b->h / 2) - static_cast<long long>(me.y);
+        if (const auto far = dx * dx + dy * dy; nearest < 0 || far < least)
+            nearest = index, least = far;
+    }
+    return nearest;
+}
+
 void screen::act(int index) {
     auto& d = *assets_.room;
     if (index < 0 || index >= d.count() || !d.pointable(index))
@@ -733,13 +776,15 @@ void screen::point(ui::screen_context& ctx) {
         by_keys_ = false;
     if (!by_keys_)
         pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+    const bool arrows_walk = walk_by_arrows(ctx);
     // The keys go from one thing to the next (Shift with Tab: back).
     int way = 0;
     if (in.pressed("room.next"))
         way = in.code_down("key:left_shift") || in.code_down("key:right_shift") ? -1 : 1;
-    else if (in.pressed("room.previous") || in.pressed("ui.left") || in.pressed("ui.up"))
+    else if (in.pressed("room.previous") ||
+             (!arrows_walk && (in.pressed("ui.left") || in.pressed("ui.up"))))
         way = -1;
-    else if (in.pressed("ui.right") || in.pressed("ui.down"))
+    else if (!arrows_walk && (in.pressed("ui.right") || in.pressed("ui.down")))
         way = 1;
     if (way != 0 && !order.empty()) {
         const auto at = std::ranges::find(order, pointed_);
@@ -766,8 +811,9 @@ void screen::point(ui::screen_context& ctx) {
     } else if (pointed_ >= 0 && d.pointable(pointed_)) {
         act(pointed_);
     } else if (!order.empty()) {
-        // (With nothing chosen, the key chooses the first.)
-        pointed_ = order.front();
+        // (With nothing chosen, the key chooses the first, or, where the arrows walk, the nearest.)
+        const int near = arrows_walk ? nearest_thing() : -1;
+        pointed_ = near >= 0 ? near : order.front();
         by_keys_ = true;
     }
 }
@@ -1044,6 +1090,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return finish(ctx);
     }
     if (!d.leaving()) {
+        // (The arrows walk nobody while they are another's: a handler's, or a choice's.)
+        if (const int player = d.player(); player >= 0 && (script.blocking() || d.choice()))
+            d.steer(player, 0, 0);
         if (d.choice() && assets_.answers) {
             answer_alone();
         } else if (script.blocking() && !assets_.answers && point_at_pages(ctx)) {

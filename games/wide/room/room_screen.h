@@ -4,6 +4,9 @@
 // the objects' sprites on a tick; it draws the backdrop, the objects in their order, the captions,
 // and over what is pointed at its name (with a frame about it where the keys chose it).
 //
+// (Where the set file gives the arrows to walking, they walk the player's actor while they are
+// held, and Tab and a pad's shoulders alone go through the things.)
+//
 // The pointer points at what is under it, and a click acts on it (its `on_click`); Tab and the
 // arrows (a pad's shoulders and its pad) go from one thing pointed at to the next, and Return (a
 // pad's South) acts on the one chosen. While a handler that blocks runs, nothing is pointed at
@@ -82,6 +85,9 @@ public:
             outside;
         /// Whether what the keys or a pad chose has a frame about it (its name shows either way).
         bool outline = true;
+        /// Whether the arrows walk the player's actor, where the room has one that walks (else they
+        /// go from one thing to the next).
+        bool arrows_walk = false;
         /// Told once as the room is entered (before its script first runs), as an object is
         /// clicked or chosen (its id), and once as it is left.
         std::function<void()> entered;
@@ -299,6 +305,12 @@ private:
     void act_now(int index);
     /// The player's actor that clicks walk: shown, in a room with walkable areas (-1: none).
     int walking_player() const;
+    /// The arrows held walk the player's actor (`assets::arrows_walk`): whether they are the
+    /// actor's now, and so go through no things.
+    bool walk_by_arrows(const ui::screen_context& ctx);
+    /// The thing pointed at nearest to the player's actor (-1: nothing is pointed at, or no actor
+    /// walks).
+    int nearest_thing() const;
     /// The player's actor is sent to (`x`, `y`) of the room, where the room has one that walks.
     void walk_player(int x, int y);
     /// The walk to an object to act on has ended: it is acted on, unless the walk was stopped.

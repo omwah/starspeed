@@ -367,6 +367,10 @@ the bottom of the room takes the pointer, the arrows, Tab and the shoulders (to 
 Space or South (to take one). A talk shown in a room is answered the same way; Settings, Display, Talks as menus
 (offered by a game with rooms) shows such talks on their own page instead.
 
+A pack may have the arrows and a gamepad's directional pad walk the captain in its rooms instead, for as long as they
+are held ([rooms](modding/experimental/rooms.md#walking-with-the-arrow-keys)): Tab and the shoulder buttons then go from
+one thing to the next, and Return or South chooses the nearest, then acts on it.
+
 ## Pausing and leaving
 
 In a cockpit that is taking orders, Escape (without Shift) or a gamepad's Start button opens the Pause menu:

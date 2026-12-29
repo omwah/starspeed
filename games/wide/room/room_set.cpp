@@ -50,7 +50,7 @@ int depth_of(std::string_view text, int most) {
 }
 
 /// The latest format of a set file this program reads (a script's objects are read as of it).
-constexpr int latest_format = 5;
+constexpr int latest_format = 6;
 
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
@@ -800,7 +800,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     if (!in.keys(doc,
                  {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
                   "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "emitters",
-                  "made_by", "made_print", "improved_from", "base_print"},
+                  "arrows", "made_by", "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -818,6 +818,18 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
+    for (const char* key : {"arrows"})
+        if (doc.contains(key) && out.format < 6) {
+            in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
+            return bad();
+        }
+    if (const auto arrows = doc.find("arrows"); arrows != doc.end()) {
+        if (*arrows != "walk" && *arrows != "things") {
+            in.fail("", core::tr("room_set.arrows_must_walk_things"));
+            return bad();
+        }
+        out.arrows_walk = *arrows == "walk";
+    }
     // (What made the file and what a person has made of it since, for the studio's and the
     // generator's sake: the game does nothing with these.)
     for (const char* key : {"made_by", "made_print", "improved_from", "base_print"})

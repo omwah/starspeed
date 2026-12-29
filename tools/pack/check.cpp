@@ -5038,6 +5038,13 @@ private:
                     add(std::string(gp::manifest_file), "format",
                         core::tr("check.rooms_set_file_has_emitters",
                                  {rm::set_path(name), std::to_string(gp::room_emitters_format)}));
+        // (And one from before the arrows walked a set file of format 6.)
+        if (manifest_ && manifest_->format < gp::room_arrows_format)
+            for (const auto& [name, set] : read_sets)
+                if (set.format >= 6)
+                    add(std::string(gp::manifest_file), "format",
+                        core::tr("check.rooms_set_file_format_6",
+                                 {rm::set_path(name), std::to_string(gp::room_arrows_format)}));
         // (A starspeed from before entries and exits refuses a set file of format 3 as its room is
         // entered, and a menu or a sequence that enters a room, or a room inside a checkpoint, as
         // the game starts.)
