@@ -3269,58 +3269,102 @@ void light_evenly(mesh_model& model) {
     const auto evened = [](const mesh_model::part& part) {
         return !part.lamp && !part.run.empty();
     };
-    // (Of a station's some hundred thousand points, looked up twice each. A place with a zero below
-    // nought is the same as with one above.)
-    struct place_hash {
-        std::size_t operator()(const place& at) const {
-            std::uint64_t h = 0;
-            for (const float v : at)
-                h = (h ^ std::bit_cast<std::uint32_t>(v == 0 ? 0.0f : v)) * 0x9E3779B97F4A7C15u,
-                h ^= h >> 32;
-            return static_cast<std::size_t>(h);
-        }
+    // The points by their place, in each place by their normals, and those that have one normal in
+    // the order of the parts: a station has some hundred thousand. (Places are told apart by a
+    // number made of them first. One with a zero below nought is the same as with one above.)
+    const auto number_of = [](const place& at) {
+        std::uint64_t h = 0;
+        for (const float v : at)
+            h = (h ^ std::bit_cast<std::uint32_t>(v == 0 ? 0.0f : v)) * 0x9E3779B97F4A7C15u,
+            h ^= h >> 32;
+        return h;
     };
-    std::unordered_map<place, meeting, place_hash> meetings;
+    struct turned_point {
+        std::uint64_t number = 0;
+        place at{}, n{};
+        std::uint32_t order = 0;
+        render::gpu_vertex* point = nullptr;
+    };
+    std::vector<turned_point> points;
+    std::size_t most = 0;
     for (const auto& part : model.parts)
-        if (evened(part))
-            for (const auto& p : part.points) {
-                const auto n = way(p);
-                if (!finite(p) || n == place{})
-                    continue;
-                auto& here = meetings[{p.x, p.y, p.z}];
-                here.add(n, {n[0], n[1], n[2]});
-                if (!here.grouped && here.normals.size() > most_apart) {
-                    const auto had = std::exchange(here.normals, {});
-                    here.grouped = true;
-                    for (const auto& [one, of] : had)
-                        here.add(one, of.sum);
-                }
-            }
-    for (auto& [at, here] : meetings)
-        for (auto& [key, of] : here.normals) {
-            const auto a = unit(of.sum);
-            std::array<double, 3> sum{};
-            for (const auto& [other, one] : here.normals) {
-                const auto b = unit(one.sum);
-                if (&one == &of || a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.5f)
-                    for (std::size_t k = 0; k < 3; ++k)
-                        sum[k] += one.sum[k];
-            }
-            of.mean = unit(sum);
-        }
+        most += evened(part) ? part.points.size() : 0;
+    points.reserve(most);
     for (auto& part : model.parts) {
         if (!evened(part))
             continue;
         part.smooth = true;
         for (auto& p : part.points) {
-            auto n = way(p);
+            const auto n = way(p);
             if (finite(p) && n != place{}) {
-                const auto& here = meetings.at({p.x, p.y, p.z});
-                if (const auto& mean = here.normals.at(here.key(n)).mean; mean != place{})
-                    n = mean;
+                const place at{p.x, p.y, p.z};
+                points.push_back(
+                    {number_of(at), at, n, static_cast<std::uint32_t>(points.size()), &p});
             }
             p.nx = n[0], p.ny = n[1], p.nz = n[2];
         }
+    }
+    std::ranges::sort(points, [](const turned_point& a, const turned_point& b) {
+        if (a.number != b.number)
+            return a.number < b.number;
+        return std::tie(a.at, a.n, a.order) < std::tie(b.at, b.n, b.order);
+    });
+    const auto put = [](render::gpu_vertex& p, const place& mean) {
+        if (mean != place{})
+            p.nx = mean[0], p.ny = mean[1], p.nz = mean[2];
+    };
+    // The mean of those of `normals` (each with a `sum`) turned to within 60 degrees of each.
+    const auto set_means = [&unit](auto& normals, auto&& of) {
+        for (auto& one : normals) {
+            const auto a = unit(of(one).sum);
+            std::array<double, 3> sum{};
+            for (auto& other : normals) {
+                const auto b = unit(of(other).sum);
+                if (&one == &other || a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.5f)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        sum[k] += of(other).sum[k];
+            }
+            of(one).mean = unit(sum);
+        }
+    };
+    std::vector<normal> apart;
+    for (auto from = points.begin(); from != points.end();) {
+        const auto to = std::find_if(from, points.end(),
+                                     [&](const turned_point& p) { return p.at != from->at; });
+        apart.clear();
+        for (auto p = from; p != to; ++p) {
+            if (p == from || p->n != (p - 1)->n)
+                apart.emplace_back();
+            for (std::size_t k = 0; k < 3; ++k)
+                apart.back().sum[k] += p->n[k];
+        }
+        if (apart.size() <= most_apart) {
+            set_means(apart, [](normal& n) -> normal& { return n; });
+            std::size_t which = 0;
+            for (auto p = from; p != to; ++p) {
+                if (p != from && p->n != (p - 1)->n)
+                    ++which;
+                put(*p->point, apart[which].mean);
+            }
+            from = to;
+            continue;
+        }
+        std::sort(from, to,
+                  [](const turned_point& a, const turned_point& b) { return a.order < b.order; });
+        meeting here;
+        for (auto p = from; p != to; ++p) {
+            here.add(p->n, {p->n[0], p->n[1], p->n[2]});
+            if (!here.grouped && here.normals.size() > most_apart) {
+                const auto had = std::exchange(here.normals, {});
+                here.grouped = true;
+                for (const auto& [one, of] : had)
+                    here.add(one, of.sum);
+            }
+        }
+        set_means(here.normals, [](auto& n) -> normal& { return n.second; });
+        for (auto p = from; p != to; ++p)
+            put(*p->point, here.normals.at(here.key(p->n)).mean);
+        from = to;
     }
 }
 
@@ -3600,19 +3644,29 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     made.glass = part.glass;
     made.pattern = part.pattern, made.mark = part.mark;
     made.lay = part.lay, made.strength = part.strength;
-    std::map<std::uint32_t, std::uint32_t> kept;
+    // (Each point's place now, by its place in the part: in a table where the piece is a good share
+    // of the part, which a station's hull is, else in a map.)
+    constexpr auto none = static_cast<std::uint32_t>(-1);
+    std::vector<std::uint32_t> table;
+    std::unordered_map<std::uint32_t, std::uint32_t> few;
+    if (firsts.size() * 30 >= part.points.size())
+        table.assign(part.points.size(), none);
     std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
+    made.indices.reserve(firsts.size() * 3);
     for (const std::size_t t : firsts) {
-        first_now[t] = static_cast<std::uint32_t>(made.indices.size());
+        if (!part.lamps.empty())
+            first_now[t] = static_cast<std::uint32_t>(made.indices.size());
         for (std::size_t n = 0; n < 3; ++n) {
             const auto index = part.indices[t + n];
-            const auto [at, added] =
-                kept.try_emplace(index, static_cast<std::uint32_t>(made.points.size()));
-            if (added)
+            auto& now = table.empty() ? few.try_emplace(index, none).first->second : table[index];
+            if (now == none) {
+                now = static_cast<std::uint32_t>(made.points.size());
                 made.points.push_back(part.points[index]);
-            made.indices.push_back(at->second);
+            }
+            made.indices.push_back(now);
         }
     }
+    made.points.shrink_to_fit(); // (it is kept for the run)
     for (const auto& lamp : part.lamps) {
         if (lamp.triangles.empty() || !first_now.contains(lamp.triangles.front()))
             continue;
@@ -3652,6 +3706,10 @@ std::size_t raise_decals(mesh_model& model, double gap) {
     if (!(gap > 0))
         return 0;
     std::vector<model_face> faces;
+    std::size_t most = 0;
+    for (const auto& part : model.parts)
+        most += part.indices.size() / 3;
+    faces.reserve(most);
     for (std::size_t pi = 0; pi < model.parts.size(); ++pi) {
         const auto& part = model.parts[pi];
         if (!well_formed(part))
@@ -3703,12 +3761,26 @@ std::size_t raise_decals(mesh_model& model, double gap) {
         return static_cast<std::uint64_t>(x) << 42 | static_cast<std::uint64_t>(y) << 21 |
                static_cast<std::uint64_t>(z);
     };
-    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> grid;
+    // (Two faces that face the same way, as near as is asked, are as near in how far their normals
+    // go along any one line: `along`, on a line that lies along nothing models are built along. In
+    // a cell the faces are in that order, and each is tried against those just after it: a station
+    // has some hundred thousand faces, and tens of millions of pairs that share a cell.)
+    constexpr double same_way = 0.9999, nearly = 0.01415; // (the root of 2 - 2 * 0.9999, and over)
+    struct placed_face {
+        std::uint64_t cell = 0;
+        double along = 0;
+        std::uint32_t face = 0;
+        bool operator<(const placed_face& o) const {
+            return std::tie(cell, along, face) < std::tie(o.cell, o.along, o.face);
+        }
+    };
+    std::vector<placed_face> grid;
+    grid.reserve(faces.size() * 4);
     std::vector<std::uint32_t> large;
-    // (What nearly every pair is told apart by, close together in memory: a station has some
-    // hundred thousand faces, and tens of millions of pairs are tried.)
+    // (What nearly every pair is told apart by, close together in memory.)
     struct face_reach {
         vec3 n{}, lo{}, hi{};
+        double along = 0;
         std::size_t part = 0;
         std::array<std::int64_t, 3> from{}; ///< the first cell of its widened box
     };
@@ -3721,7 +3793,8 @@ std::size_t raise_decals(mesh_model& model, double gap) {
             to[k] = cell_of(faces[i].hi[k] + gap, k);
             reach *= to[k] - from[k] + 1;
         }
-        reaches[i] = {faces[i].n, faces[i].lo, faces[i].hi, faces[i].part, from};
+        reaches[i] = {faces[i].n,    faces[i].lo, faces[i].hi, dot3(faces[i].n, {0.36, 0.48, 0.8}),
+                      faces[i].part, from};
         if (reach > 64) {
             large.push_back(static_cast<std::uint32_t>(i));
             continue;
@@ -3729,14 +3802,15 @@ std::size_t raise_decals(mesh_model& model, double gap) {
         for (auto x = from[0]; x <= to[0]; ++x)
             for (auto y = from[1]; y <= to[1]; ++y)
                 for (auto z = from[2]; z <= to[2]; ++z)
-                    grid[key(x, y, z)].push_back(static_cast<std::uint32_t>(i));
+                    grid.push_back({key(x, y, z), reaches[i].along, static_cast<std::uint32_t>(i)});
     }
+    std::ranges::sort(grid, std::less{});
     std::size_t tried = 0;
     std::vector<std::vector<std::size_t>> under(faces.size());
     const auto try_pair = [&](std::size_t i, std::size_t j) {
         ++tried;
         const auto &f = reaches[i], &g = reaches[j];
-        if (f.part == g.part || dot3(f.n, g.n) < 0.9999)
+        if (f.part == g.part || dot3(f.n, g.n) < same_way)
             return;
         bool f_over = true, g_over = true;
         for (std::size_t k = 0; k < 3; ++k) {
@@ -3748,37 +3822,31 @@ std::size_t raise_decals(mesh_model& model, double gap) {
         if (g_over && lies_over(faces[j], faces[i], gap))
             under[j].push_back(i);
     };
-    for (const auto& [at, list] : grid)
-        for (std::size_t a = 0; a < list.size(); ++a)
-            for (std::size_t b = a + 1; b < list.size(); ++b) {
-                const auto& f = reaches[list[a]].from;
-                const auto& g = reaches[list[b]].from;
-                if (key(std::max(f[0], g[0]), std::max(f[1], g[1]), std::max(f[2], g[2])) != at) {
-                    ++tried;
-                    continue;
-                }
-                try_pair(list[a], list[b]);
+    for (auto a = grid.begin(); a != grid.end(); ++a)
+        for (auto b = a + 1; b != grid.end() && b->cell == a->cell && b->along - a->along <= nearly;
+             ++b) {
+            const auto &f = reaches[a->face].from, &g = reaches[b->face].from;
+            if (key(std::max(f[0], g[0]), std::max(f[1], g[1]), std::max(f[2], g[2])) != a->cell) {
+                ++tried;
+                continue;
             }
+            try_pair(a->face, b->face);
+        }
+    std::vector<placed_face>().swap(grid); // (some megabytes, before the parts are made anew)
     std::vector<bool> is_large(faces.size(), false);
     for (const auto i : large)
         is_large[i] = true;
-    // (Most faces face another way than a large one: told by their normals alone, roughly, which
-    // lie closer together still.)
-    std::vector<std::array<float, 3>> ways;
+    std::vector<std::pair<double, std::uint32_t>> by_way;
     if (!large.empty())
-        for (const auto& f : faces)
-            ways.push_back({static_cast<float>(f.n[0]), static_cast<float>(f.n[1]),
-                            static_cast<float>(f.n[2])});
-    for (const auto i : large) {
-        const auto way = ways[i];
-        for (std::size_t j = 0; j < faces.size(); ++j) {
-            const auto& w = ways[j];
-            if (way[0] * w[0] + way[1] * w[1] + way[2] * w[2] < 0.999f)
-                ++tried;
-            else if (j != i && (!is_large[j] || j > i))
+        for (std::size_t i = 0; i < faces.size(); ++i)
+            by_way.emplace_back(reaches[i].along, static_cast<std::uint32_t>(i));
+    std::ranges::sort(by_way);
+    for (const auto i : large)
+        for (auto at = std::ranges::lower_bound(by_way, reaches[i].along - nearly, {},
+                                                &std::pair<double, std::uint32_t>::first);
+             at != by_way.end() && at->first <= reaches[i].along + nearly; ++at)
+            if (const auto j = at->second; j != i && (!is_large[j] || j > i))
                 try_pair(i, j);
-        }
-    }
     // Each face's layer: one above the highest of those it lies over (at most `most_raised`).
     std::vector<int> layer(faces.size(), 0);
     for (int round = 0; round < most_raised; ++round) {
