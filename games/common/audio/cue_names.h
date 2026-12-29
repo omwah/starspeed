@@ -73,4 +73,10 @@ inline constexpr name call_ringing = "effect.call.ringing"; ///< a call is offer
 /// The tune of a conversation with a species is this, followed by the species' name.
 inline constexpr std::string_view talk_prefix = "music.talk.";
 
+/// The cockpit's own tunes, for a game whose rules say what stage it is at
+/// (`world_events::music_stage`) and whose cues have them: these, followed by the stage's word. The
+/// first plays while no fight is on, the second while one is.
+inline constexpr std::string_view flight_prefix = "music.flight.";
+inline constexpr std::string_view fight_prefix = "music.fight.";
+
 } // namespace starspeed::games::cues

@@ -6,9 +6,8 @@ harmonics, and a SoundFont of them alone.
     python3 tools/bank.py --check bank.sf2    checks a bank against a careful reader's rules
 
 The game's SoundFont, music/ebb.sf2, is written by gm_bank.py: a General MIDI bank with these
-three instruments on bank 1. The same samples and envelopes are used by tune.py to record the
-tune, so the bank and the recording sound alike. Standard library only; the output is the same
-bytes on every run.
+three instruments on bank 1. (They were made for a placeholder tune the game no longer has: no piece plays
+them now.) Standard library only; the output is the same bytes on every run.
 """
 import math
 import os
@@ -21,7 +20,7 @@ sys.dont_write_bytecode = True
 # of 512 frames the D two octaves below it (key 38), within a two-hundredth of a cent.
 SAMPLE_RATE = 37589
 
-# One instrument a voice of the tune. `harmonics` are the steady amplitudes of harmonics
+# One instrument a voice of the tune they were made for. `harmonics` are the steady amplitudes of harmonics
 # 1, 2, 3, ...; `bright` is how much stronger the upper harmonics start (they settle over
 # the lead-in cycles before the loop); `level` is the sample's peak, of full scale, which
 # sets the balance of the three and the loudness of the whole. The envelope is the

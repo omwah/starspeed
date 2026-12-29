@@ -16,7 +16,9 @@ and loops, and fewer samples across the keys (tools/audio.md, "The bank"). Its b
 made by tools/bank.py, is CC0 1.0 like the rest of this directory.
 
 The recordings of the composed pieces, audio/title_gm.ogg, audio/talk_vellid_gm.ogg, audio/talk_orrow_gm.ogg,
-audio/talk_sesh_gm.ogg and audio/talk_warden_gm.ogg, are under the same MIT licence: each is the piece's General
+audio/talk_sesh_gm.ogg, audio/talk_warden_gm.ogg, audio/ending_wintering_gm.ogg, audio/ending_cast_off_gm.ogg,
+audio/ending_fair_wind_gm.ogg, audio/flight_early_gm.ogg, audio/flight_middle_gm.ogg, audio/flight_late_gm.ogg,
+audio/fight_early_gm.ogg, audio/fight_middle_gm.ogg and audio/fight_late_gm.ogg, are under the same MIT licence: each is the piece's General
 MIDI file played on MuseScore's "MS Basic" bank (the whole bank, with the notices above, in LICENSE-MS-BASIC.md,
 which goes with every copy of them), cut to one pass and levelled by tools/music_import.py (tools/audio.md, "The
 composed music"). The pieces' MIDI files (music/*_mt32.mid, music/*_gm.mid) are original music written for this

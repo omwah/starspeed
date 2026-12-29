@@ -351,6 +351,46 @@ void combat_screen::play_waiting(screen_context& ctx) {
     cues_.clear();
 }
 
+void combat_screen::step_music(screen_context& ctx) {
+    constexpr int fade_ticks = 70; // (a second)
+    if (!assets_.music_stage || !ctx.sound)
+        return;
+    // (A call has a tune of its own, and the ship's end has none.)
+    if (call_ || dying_ >= 0 || pod_phase_ >= 0) {
+        music_wait_ = 0;
+        return;
+    }
+    const bool fight = holds_a_fight();
+    const bool changed = music_.empty() || fight != music_of_fight_;
+    if (!changed && music_wait_ == 0 && ctx.tune() == music_)
+        return;
+    if (changed || music_wait_ == 0) {
+        // (The stage is asked here only: a tune playing is not changed by the days.)
+        const auto stage = assets_.music_stage();
+        if (stage.empty()) {
+            assets_.music_stage = {}; // (a game with no stages is not asked again)
+            return;
+        }
+        music_of_fight_ = fight;
+        music_ = std::string(fight ? cues::fight_prefix : cues::flight_prefix) + stage;
+        if (!ctx.has_cue(music_) || ctx.tune() == music_) {
+            music_wait_ = 0;
+            return;
+        }
+        if (music_wait_ == 0) {
+            ctx.fade_music(1.0);
+            music_wait_ = fade_ticks;
+        }
+        ctx.prepare(music_);
+        // (With ships near, a fight's tune is read now too, not as the first shot is fired.)
+        if (armed_ && !fight)
+            ctx.prepare(std::string(cues::fight_prefix) + stage);
+        return;
+    }
+    if (--music_wait_ == 0)
+        ctx.play(music_);
+}
+
 void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates& rates) {
     if (!rates.yaw && !rates.pitch && !rates.roll)
         return;
@@ -1890,6 +1930,7 @@ screen_action combat_screen::update(screen_context& ctx) {
         ctx.play(cues::drive_spin_down);
     // (A screen that stays on top is drawn next: the original draws each frame as it is run.)
     if (action.what == screen_action::kind::none) {
+        step_music(ctx);
         step_outside_views();
         settle_view();
     } else {

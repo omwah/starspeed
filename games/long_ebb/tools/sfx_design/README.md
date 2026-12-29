@@ -1,6 +1,6 @@
 # The effects' design
 
-The game's sound effects (`audio/*.wav`, all but the tune's `ebb.wav`) are made with the sound-effects skill
+The game's sound effects (`audio/*.wav`) are made with the sound-effects skill
 (owoevan-dev/sfx-skill, version 0.5.0) from the design in this folder:
 
 | File | What it is |

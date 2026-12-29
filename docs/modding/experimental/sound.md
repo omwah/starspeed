@@ -214,8 +214,16 @@ once as the rush ends or is left. A game with none of them hears nothing of the 
 
 ## Music for a screen
 
+The cockpit has a tune of its own in a game whose C++ rules name the stage the game is at
+([`music_stage`](game-flow.md)): `music.flight.<stage>` while no fight is on and `music.fight.<stage>` while one is
+(from the moment an attack is decided or the first shot is fired, until the fight is over). What played before has a
+second to fade and then the tune starts, from its beginning: as the cockpit comes up, as a fight begins or ends, and
+whenever something has stopped it (the pause, a page, a call). The stage is asked only then, so a tune that plays is
+not changed by it. A stage whose cue the game's `cues.json` lacks starts nothing, and a game whose rules name no
+stage, the original games among them, has no such tune.
+
 The program plays no tune of its own for the star chart, the system's page or the trading page (only the title,
-the opening, a talk's `music.talk.<species>` and the ending have theirs). A game's script gives them one with the
+the opening, a talk's `music.talk.<species>`, the cockpit above and the ending have theirs). A game's script gives them one with the
 events the screens tell and the `music` request ([what a handler may ask for](README.md#what-a-handler-may-ask-for)).
 `screen_opened` is told as a screen comes on display, with its `name`; `screen_closed` as one leaves. A pack's star
 chart is `chart`, the page of a system `system_view`, the trading page `trade` and a talk `talk` (the cockpit is

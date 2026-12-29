@@ -1312,6 +1312,10 @@ public:
         std::function<void()> on_toggle;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
+        /// The word of the stage the game is at, which ends the names of the cockpit's tunes
+        /// (`cues::flight_prefix`, `cues::fight_prefix`); without one, or with an empty word, the
+        /// cockpit has no tune of its own.
+        std::function<std::string()> music_stage;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
         /// frames (the ship picking up speed from 10 toward 190), then `after_drive`'s screen replaces it.
         int drive_frames = 0;
@@ -2067,6 +2071,13 @@ protected:
     bool hostile_ = false;      ///< there has been shooting (`on_hostilities` was called)
     void hold_end_told(bool hold); ///< `assets::hold_end_told`, where it is given
     bool fight_done_ = false;   ///< the fight has ended (or the cockpit given up its ship)
+    /// Keeps the cockpit's tune playing, a game's that has one: the flight's, or the fight's while
+    /// a fight is on. It is begun, a second after what played before it has been faded, as the
+    /// cockpit comes up, as a fight begins or ends, and whenever something has ended it.
+    void step_music(screen_context& ctx);
+    std::string music_;           ///< the tune the cockpit wants (empty: not chosen yet)
+    bool music_of_fight_ = false; ///< it is the fight's
+    int music_wait_ = 0;          ///< ticks until it starts (0: none is about to)
     void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;
     /// Whether the cockpit is taking orders, so that it can be paused.

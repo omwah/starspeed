@@ -118,6 +118,13 @@ public:
         (void)view;
         return {};
     }
+    /// The word of the stage the game is at, which chooses the cockpit's tunes (`early`, say, for
+    /// the cues `music.flight.early` and `music.fight.early`); empty: the cockpit has no tune.
+    /// Asked as a cockpit's tune is about to start. Draws nothing, changes nothing.
+    virtual std::string music_stage(campaign_view& view) {
+        (void)view;
+        return {};
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -168,6 +175,7 @@ public:
     screens::clock_reading cockpit_clock(campaign_view& view) override {
         return next_->cockpit_clock(view);
     }
+    std::string music_stage(campaign_view& view) override { return next_->music_stage(view); }
 
 protected:
     /// The rules underneath.

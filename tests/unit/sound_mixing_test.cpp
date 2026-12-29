@@ -383,6 +383,56 @@ TEST(cue_player, a_music_off_cue_that_says_to_fade_fades_the_tune_over_a_second)
     EXPECT_FALSE(mixed.music_playing());
 }
 
+TEST(cue_player, tells_the_tune_asked_for_until_something_ends_it_and_reads_one_ahead) {
+    const auto map = map_of(R"({"cues": {
+        "music.flight": {"sources": [{"recording": "flight.wav", "loop": true}]},
+        "effect.ui.confirm": {"sources": [{"recording": "confirm.wav"}]}
+    }})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["flight.wav"] = wav_of({5, 6});
+    game.held["confirm.wav"] = wav_of({7});
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_stop("control.stop");
+    player.set_music_off("control.silence");
+    // Read ahead, the file is read and nothing plays; it is not read again as it starts.
+    player.prepare("music.flight");
+    player.prepare("music.no_such");
+    EXPECT_EQ(game.asked, std::vector<std::string>{"flight.wav"});
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_EQ(player.tune(), "");
+    player.play("music.flight");
+    EXPECT_EQ(game.asked.size(), 1u);
+    EXPECT_EQ(player.tune(), "music.flight");
+    player.play("effect.ui.confirm"); // (an effect is no tune)
+    EXPECT_EQ(player.tune(), "music.flight");
+    // Each thing that ends a tune.
+    for (const char* cut : {"control.stop", "control.silence"}) {
+        player.play("music.flight");
+        player.play(cut);
+        EXPECT_EQ(player.tune(), "") << cut;
+    }
+    player.play("music.flight");
+    player.fade_out_music(1.0);
+    EXPECT_EQ(player.tune(), "");
+    player.play("music.flight");
+    player.stop();
+    EXPECT_EQ(player.tune(), "");
+    // The switch: told of again once it is turned, so that who keeps the tune asks once more.
+    player.play("music.flight");
+    player.set_enabled(false, true);
+    EXPECT_EQ(player.tune(), "");
+    player.play("music.flight");
+    EXPECT_EQ(player.tune(), "music.flight");
+    EXPECT_FALSE(mixed.music_playing());
+    player.set_enabled(false, true);
+    EXPECT_EQ(player.tune(), "music.flight") << "nothing was turned";
+    player.set_enabled(true, true);
+    EXPECT_EQ(player.tune(), "");
+}
+
 TEST(cue_player, the_screens_starting_afresh_silence_a_recorded_tune_as_the_music_off_cue_does) {
     files game;
     game.held["audio/title.wav"] = wav_of({1000});

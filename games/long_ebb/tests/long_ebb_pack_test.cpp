@@ -72,9 +72,21 @@ bool is_art_or_audio(const std::string& path, const std::vector<rule>& rules) {
 /// pieces' recordings, played on MS Basic's samples. The ledger allows both, so this is what holds MIT
 /// to those files.
 std::string licence_for(const std::string& path) {
-    constexpr std::string_view mit[] = {"music/ebb.sf2",           "audio/title_gm.ogg",
-                                        "audio/talk_vellid_gm.ogg", "audio/talk_orrow_gm.ogg",
-                                        "audio/talk_sesh_gm.ogg",   "audio/talk_warden_gm.ogg"};
+    constexpr std::string_view mit[] = {"music/ebb.sf2",
+                                        "audio/title_gm.ogg",
+                                        "audio/talk_vellid_gm.ogg",
+                                        "audio/talk_orrow_gm.ogg",
+                                        "audio/talk_sesh_gm.ogg",
+                                        "audio/talk_warden_gm.ogg",
+                                        "audio/ending_wintering_gm.ogg",
+                                        "audio/ending_cast_off_gm.ogg",
+                                        "audio/ending_fair_wind_gm.ogg",
+                                        "audio/flight_early_gm.ogg",
+                                        "audio/flight_middle_gm.ogg",
+                                        "audio/flight_late_gm.ogg",
+                                        "audio/fight_early_gm.ogg",
+                                        "audio/fight_middle_gm.ogg",
+                                        "audio/fight_late_gm.ogg"};
     return std::ranges::find(mit, path) != std::end(mit) ? "MIT" : "CC0-1.0";
 }
 
@@ -139,9 +151,10 @@ TEST(long_ebb_pack, lists_every_file_in_its_provenance_ledger_with_the_hash_it_h
 TEST(long_ebb_pack, takes_art_and_audio_by_directory_and_extension) {
     const auto rules = rules_of(game);
     EXPECT_FALSE(rules.empty());
-    for (const char* art : {"pictures/cockpit.png", "pictures/systems/harbour.png", "scenes/2d/warden.png",
-                            "fonts/body.png", "models/hammer.glb", "audio/lance.wav", "music/ebb.mid",
-                            "music/bank.sf2", "pictures/UPPER.PNG"})
+    for (const char* art :
+         {"pictures/cockpit.png", "pictures/systems/harbour.png", "scenes/2d/warden.png",
+          "fonts/body.png", "models/hammer.glb", "audio/lance.wav", "music/title_gm.mid",
+          "music/bank.sf2", "pictures/UPPER.PNG"})
         EXPECT_TRUE(is_art_or_audio(art, rules)) << art;
     for (const char* other : {"README.md", "LICENSE", "ASSETS.toml", "tests/long_ebb_pack_test.cpp",
                               "tools/pictures.py", "tools/palette.json", "tools/art_and_audio.toml",

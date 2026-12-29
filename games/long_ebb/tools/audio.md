@@ -1,13 +1,13 @@
 # Sounds and music: how they are made
 
-The tune, its MIDI file and its three Ebb instruments are written by the scripts beside this file, from numbers in
-those scripts: nothing in them is recorded or sampled. The game's SoundFont, `music/ebb.sf2`, holds those three
-instruments on bank 1 and a General MIDI bank on banks 0 and 128, cut down from MuseScore's sampled "MS Basic" bank
-(MIT; see *The bank* below). The effects (`audio/*.wav` but `ebb.wav`) are designed in
+The game's SoundFont, `music/ebb.sf2`, holds a General MIDI bank on banks 0 and 128, cut down from MuseScore's sampled
+"MS Basic" bank (MIT; see *The bank* below), and three instruments of the game's own on bank 1, made from numbers by
+`bank.py` (nothing in them is recorded or sampled). The effects (`audio/*.wav`) are designed in
 `tools/sfx_design/` and rendered with the sound-effects skill (owoevan-dev/sfx-skill, 0.5.0): most of each is
 synthesis (oscillators, FM, noise, struck modes, filters, envelopes), and some layer field recordings under the
 synthesis, all of them CC0 recordings of FSD50K from Freesound (see *The recordings* below for which, and in which
-effects). The composed music, the title theme and the four peoples' talk themes, is written for the Roland MT-32
+effects). The composed music (the title theme, the four peoples' talk themes, the three endings, and the flight and
+fight music of the run's three stages) is written for the Roland MT-32
 outside this repository and brought in by `tools/music_import.py` (see *The composed music* below). All of it is
 CC0 1.0 but the SoundFont and the composed pieces' recordings, which are under MS Basic's MIT licence
 (`LICENSE-MS-BASIC.md`, `LICENSE`). The files and their hashes are in `ledger/audio.toml`, which names each
@@ -20,17 +20,14 @@ From this game's directory:
     python3 tools/sfx_design/ship.py RENDER   # audio/<effect>.wav from a render of tools/sfx_design/project.json
                                               # (how to render it: tools/sfx_design/README.md)
     python3 tools/gm_bank.py --source "$MS_BASIC"      # music/ebb.sf2 ($MS_BASIC: the source, see *The bank*)
-    python3 tools/tune.py                     # music/ebb.mid
-    python3 tools/tune.py --render            # audio/ebb.wav
     python3 tools/music_import.py             # the composed pieces, from their folders (The composed music)
-    python3 tools/tune.py --check             # the tune's rules and note counts
     python3 tools/gm_bank.py --check          # the bank against a careful reader's rules
     python3 tools/check_levels.py             # measures audio/*.wav and checks form, loudness and the drive's joins
     python3 tools/check_ledger_audio.py       # hashes, unlisted files, the files cues.json names
 
-`bank.py` and the MIDI file of `tune.py` need only Python's standard library; `gm_bank.py` needs numpy, scipy and
+`bank.py` needs only Python's standard library; `gm_bank.py` needs numpy, scipy and
 SoX with Ogg Vorbis (`sox`, to decode the source's samples), and the same source and tools give the same bytes (checked:
-two runs gave the same file); `ship.py`, `tune.py --render` and
+two runs gave the same file); `ship.py` and
 `check_levels.py` need numpy, and a render needs the skill and its library of recordings. The same render gives the
 same bytes from `ship.py`, and the same project the same render (checked: a second render of the committed
 `project.json` gave every shipped file byte for byte). Another machine's mathematics library could differ in a last
@@ -46,7 +43,7 @@ retired: it still writes them, for comparison, but only into a directory given w
 A worn salvage tug in a cold, thin, patched-together world: heavy, mechanical, dull metal. Weight is unpitched
 (thumps falling in pitch, low noise, rumbles) and metal is damped soon (recorded hits, struck modes with a short
 ring), so nothing reads as a bell; only the radio's chirp, the menu notes and the deal are tonal, on notes of D
-dorian, the tune's key. One small steel cabin is the shared space of the fight's sounds (a room of size 0.5 with a
+dorian. One small steel cabin is the shared space of the fight's sounds (a room of size 0.5 with a
 0.45 s decay, at a tenth), with a darker balance (-2 dB tilt); the interface, the bay and the drive have their own
 rooms or none. The set is levelled to one loudness, -18 LUFS (ITU-R BS.1770, a one-shot by its loudest 200 ms, a
 loop by its whole), under a true-peak ceiling of -1 dB for each file, each sound moved from it by its `trim_db`; the
@@ -184,35 +181,6 @@ in a game that has `effect.drive.run`:
   one that was would fade it as the screen is covered.
 - A game without `effect.drive.run` hears nothing of this, and nothing is asked for that it does not have.
 
-## The tune (`music/ebb.mid`, `audio/ebb.wav`)
-
-- D dorian (D E F G A B C), no note outside the scale, so no passing tones needed marking. Three beats to the bar,
-  48 bars, a quarter note of 486 ms: 69.984 s. One chord a bar; the plan is in `CHORDS` in `tune.py`: a figure of
-  eight bars closing on A minor, its answer closing on D minor, a higher middle of sixteen bars, the figure again,
-  and a close of eight bars ending A minor to D minor with the bass falling A to D and the upper voice E to D.
-- Three voices on channels 1 to 3 with presets 0 to 2 of bank 1: the upper (D4 to G5) on the reed, the middle (F3 to G4) on
-  the glass, the lower (F2 to A3) on the pipe. The upper and lower voices are written out by hand in `MELODY` and
-  `BASS`; the middle voice is worked out by rule (a rest, then two notes of the bar's chord lying between the other
-  two and moving least).
-- `tune.py --check` proves: every note in the scale and within a singer's range (C4-A5, F3-C5, D2-D4), the voices
-  never cross, no fifths or octaves in parallel between the outer voices on any pair of beats (the join of the loop
-  included), every bass and middle note and every first beat of the upper voice in the bar's chord, other upper
-  notes reached and left by step (or the next note come early), and the close as described.
-- Note counts (by pitch): upper 89 (C 12, D 13, E 14, F 8, G 10, A 19, B 13), middle 96 (C 24, D 16, E 5, F 12,
-  G 7, A 21, B 11), lower 48 (C 6, D 13, E 2, F 7, G 9, A 9, B 2). The MIDI file has 232 notes, not 233: the middle
-  voice's last note falls in the silent last beat and is left out.
-- **The loop.** The last bar's notes stop after two beats, so the last beat (486 ms) is the notes dying away and then
-  silence, and both the MIDI file's tracks and the recording end exactly at the end of bar 48. Either can be looped
-  from its start with no `loop_start_ms`.
-- The MIDI file is format 1: a tempo track and one track a voice, 480 ticks to the quarter note, each track ending
-  at tick 69,120. It sets each channel's bank (1, controller 0), preset and place from left to right (64, 76, 56)
-  and nothing else.
-- All three voices strike their keys about equally hard (80 to 92 of 127). The balance of the voices and the
-  loudness of the whole are in the bank's samples (`level` in `bank.py`), because players differ in how they turn
-  key strength and a bank's attenuation into loudness.
-- Since the composed pieces came in, the tune is heard only in the three endings (`music.ending.outcome_1` to `_3`),
-  which have no pieces of their own yet.
-
 ## The composed music
 
 Original music for this game, written note by note for the Roland MT-32 with the music-production skill and an
@@ -220,7 +188,8 @@ MT-32 plugin of it, each piece in a working folder of its own outside this repos
 `~/Devel/long_ebb_music/<folder>`, a Git repository each, with its score script, notes, review answers and builds).
 The General MIDI version of each piece is derived from the MT-32 file's notes (programs and drums mapped to General
 MIDI, written with sparse drums, or none, for a bank like this game's), and recorded on MuseScore's MS Basic bank
-with FluidSynth 2.4.8. The pieces in the game are each folder's current deliverables, approved by the owner or not:
+with FluidSynth (2.4.8 the title and the talks, 2.6.0 the others). The pieces in the game are each folder's current
+deliverables; the endings, the flight and the fight music are approved by the owner:
 
 | Piece | Cue | Folder | Version | Length | `length_ticks` | Files here |
 |---|---|---|---|---|---|---|
@@ -229,10 +198,30 @@ with FluidSynth 2.4.8. The pieces in the game are each folder's current delivera
 | the Orrow's talk | `music.talk.orrow` | `talk_orrow` | v2 | 54.545 s | 3819 | `music/talk_orrow_mt32.mid`, `music/talk_orrow_gm.mid`, `audio/talk_orrow_gm.ogg` |
 | the Sesh's talk | `music.talk.sesh` | `talk_sesh` | v2 | 51.429 s | 3601 | `music/talk_sesh_mt32.mid`, `music/talk_sesh_gm.mid`, `audio/talk_sesh_gm.ogg` |
 | the Warden's talk | `music.talk.warden` | `talk_warden` | v2 | 68.571 s | 4801 | `music/talk_warden_mt32.mid`, `music/talk_warden_gm.mid`, `audio/talk_warden_gm.ogg` |
+| the ending Wintering | `music.ending.outcome_1` | `ending_wintering` | v1 | 53.333 s | 3734 | `music/ending_wintering_mt32.mid`, `music/ending_wintering_gm.mid`, `audio/ending_wintering_gm.ogg` |
+| the ending Cast off | `music.ending.outcome_2` | `ending_cast_off` | v1 | 48.000 s | 3360 | `music/ending_cast_off_mt32.mid`, `music/ending_cast_off_gm.mid`, `audio/ending_cast_off_gm.ogg` |
+| the ending Fair wind | `music.ending.outcome_3` | `ending_fair_wind` | v1 | 50.526 s | 3537 | `music/ending_fair_wind_mt32.mid`, `music/ending_fair_wind_gm.mid`, `audio/ending_fair_wind_gm.ogg` |
+| flight, early days | `music.flight.early` | `flight_early` | v1 | 137.143 s | 9601 | `music/flight_early_mt32.mid`, `music/flight_early_gm.mid`, `audio/flight_early_gm.ogg` |
+| flight, middle days | `music.flight.middle` | `flight_middle` | v1 | 138.947 s | 9727 | `music/flight_middle_mt32.mid`, `music/flight_middle_gm.mid`, `audio/flight_middle_gm.ogg` |
+| flight, late days | `music.flight.late` | `flight_late` | v1 | 137.143 s | 9601 | `music/flight_late_mt32.mid`, `music/flight_late_gm.mid`, `audio/flight_late_gm.ogg` |
+| fight, early days | `music.fight.early` | `fight_early` | v1 | 60.952 s | 4267 | `music/fight_early_mt32.mid`, `music/fight_early_gm.mid`, `audio/fight_early_gm.ogg` |
+| fight, middle days | `music.fight.middle` | `fight_middle` | v1 | 58.182 s | 4073 | `music/fight_middle_mt32.mid`, `music/fight_middle_gm.mid`, `audio/fight_middle_gm.ogg` |
+| fight, late days | `music.fight.late` | `fight_late` | v1 | 54.857 s | 3840 | `music/fight_late_mt32.mid`, `music/fight_late_gm.mid`, `audio/fight_late_gm.ogg` |
 
 How each piece is made, and why, is in its folder's `NOTES.md`; the four-note figure the title states, and the
-endings are to quote, in the folders' `FIGURE.md`. Not composed yet: the three endings (on the placeholder tune) and
-the flight and fight music (no cues).
+endings quote, in the folders' `FIGURE.md`.
+
+**The cockpit's music.** While no fight is on the cockpit plays `music.flight.<stage>`, and while one is on (from the
+moment an attack is decided, or the first shot, until it is over) `music.fight.<stage>`. The stage is the count of
+systems the Ebb has drowned, by the day (`mod.long-ebb.day`) and each system's `drowns_on` in `clusters/1.json`:
+`early` with none (days 0 to 15), `middle` with one (16 to 29, Lowwater gone), `late` with two (30 to 39, Margin gone
+too). `story::music_stage` answers it (the rules' `music_stage`, `docs/modding/experimental/game-flow.md`). What
+played before has a second to fade, and then the tune starts from its beginning: as the cockpit comes up, as a fight
+begins or ends, and after anything has cut it (the pause, the engine room, a page opened over the cockpit that stops
+the sound, a call, a talk). The stage is asked only as a tune starts, so a tune playing is not changed. Each leg of a
+journey, and each arrival, is a cockpit of its own, which stops the sound as it is left: the tune starts again in the
+next one. A call has its people's tune while it lasts, and the tug's end has none. The star chart opened over the
+cockpit does not stop the sound, so the tune goes on under it.
 
 **Bringing a piece in.** `python3 tools/music_import.py [piece ...]` (`--from DIR`, or `$LONG_EBB_MUSIC`, for
 another place; `--list` says what each piece is and its `length_ticks`) copies the MT-32 and General MIDI files of
@@ -253,14 +242,17 @@ so it is under MS Basic's MIT licence (`LICENSE-MS-BASIC.md`); the MIDI files ar
 **The recordings.** The render on MS Basic runs on past the piece's end until every note has died away (2 to 10 s
 more), and FluidSynth's default gain leaves it quiet (-32 to -34.5 LUFS). `music_import.py` cuts it to exactly one
 pass (the MT-32 file's length: its tempo and the end of its longest track), lays what rang on past the end over the
-start, as a second pass hears the first's last notes, so that the recording loops without a step, and turns it to
+start, as a second pass hears the first's last notes, so that the recording loops without a step (not for the three
+endings, which play once: what is left of them past the end is under -90 dB, and is left out), and turns it to
 the loudness of the same piece on the MT-32 (`LOUDNESS` in the script: the one-pass render on the 1.07 control
-ROM, measured with ffmpeg's ebur128: title -23.0, Vellid -25.9, Orrow -26.8, Sesh -26.2, Warden -26.2 LUFS), so that
-the cue's volume means the same on both devices, and the music sits 5 to 9 dB under the effects (-18 LUFS) before
-the cue volumes (0.9 and 0.7) and the player's sliders. It is encoded as Ogg Vorbis (quality 5, 44,100 Hz, stereo):
-the five are 4.5 MB, against 54 MB as WAV; the game decodes Ogg Vorbis to the frame, and the test
+ROM, measured with ffmpeg's ebur128: title -23.0, Vellid -25.9, Orrow -26.8, Sesh -26.2, Warden -26.2, Wintering -26.2, Cast off -24.2,
+Fair wind -24.7, flight -27.2, -27.6 and -27.7, fights -23.9, -23.2 and -24.5 LUFS), so that
+the cue's volume means the same on both devices, and the music sits 5 to 10 dB under the effects (-18 LUFS) before
+the cue volumes (0.9 the title and the endings, 0.8 the fights, 0.7 the talks and the flight) and the player's
+sliders. It is encoded as Ogg Vorbis (quality 5, 44,100 Hz, stereo):
+the fourteen are 16.9 MB, against 179 MB as WAV; the game decodes Ogg Vorbis to the frame, and the test
 `long_ebb.each_composed_piece_plays_on_the_mt32_then_from_its_recording_then_on_the_bank` holds each recording to
-exactly one pass of its MT-32 file. Peaks after the gain: -9.3 to -12.5 dB.
+exactly one pass of its MT-32 file. Peaks after the gain: -8.9 to -14.2 dB.
 
 **Proved by the tests.** That test also reads each MT-32 file as the game does (no ROM is needed for that) and holds
 its length, holds each General MIDI file to the same length and plays it on the game's bank (it is not silent),
@@ -269,8 +261,12 @@ holds each people's `talk_tune` to its own cue, opens a new game's talk with the
 sounding as the launcher sounds them (the title's tune not playing), finds a tune playing, leaves the talk and finds
 it still heard half a second on and gone after the second; `long_ebb.a_game_loaded_from_a_talk_fades_the_talks_tune`
 loads a game saved at the cockpit from the Warden's talk with the load key and finds the talk's tune faded the
-same way. The pack
+same way; and `long_ebb.the_cockpit_plays_the_music_of_its_stage_and_begins_it_again_after_a_cut` holds the flight's
+and the fight's music to the days, to the pause and to a fight. The pack
 checker reads the MT-32 files as well.
+
+The General MIDI files use only programs of bank 0 and, on channel 10 (the title, the Orrow's talk and the fights),
+only keys the bank's kit has (the fights: 36, 38, 41, 42, 43, 45 and 49).
 
 **Not known.** Nobody has heard any of it in the game: how the pieces sound, on the MT-32 or from the recordings;
 whether the General MIDI files sound right on this game's cut-down bank (the folders rendered them on the whole MS
@@ -281,7 +277,7 @@ smaller than the 99.9th percentile of the steps inside it, in both channels); an
 ## The bank (`music/ebb.sf2`, 24,875,526 bytes)
 
 A General MIDI bank, so that the music written for the MT-32 and given a General MIDI version can be played by
-everyone else, and the placeholder tune's three instruments beside it. 132 presets, 173 instruments, 828 mono
+everyone else, and three instruments of the game's own beside it. 132 presets, 173 instruments, 828 mono
 16-bit samples:
 
 - **Bank 0, programs 0 to 127**: every General MIDI melodic program, with MS Basic's names (0 "Grand Piano" ...
@@ -293,8 +289,8 @@ everyone else, and the placeholder tune's three instruments beside it. 132 prese
 - **Bank 1, programs 0 to 2**: "Ebb Reed", "Ebb Glass", "Ebb Pipe", made by `bank.py` as before (one zone over all
   keys, one mono sample at 37,589 Hz: a few lead-in cycles in which the upper harmonics start stronger and settle,
   then a loop of whole cycles, 128 frames a cycle at key 62 for the reed and the glass, 512 at key 38 for the pipe;
-  the zone gives the loudness envelope and the loop mode). `music/ebb.mid` selects bank 1 (controller 0) before
-  its programs. A player without bank 1 plays bank 0's programs 0 to 2 instead, as a General MIDI player would.
+  the zone gives the loudness envelope and the loop mode). They were made for a placeholder tune the game no longer
+  has, and no piece plays them now.
 
 **The source.** MuseScore's "MS Basic.sf3" (MuseScore_General 0.2, a scaled-down MuseScore_General_HQ, after FluidR3Mono and FluidR3), at
 MuseScore's commit 32f0a26e5b70d784a891a3637f32124431abed6f,
@@ -348,7 +344,7 @@ kit's hi-hats and cymbals are up to 2 dB quieter (their highest frequencies are 
 **Time.** The game reads the bank once, and plays each MIDI file through it once, when first asked for, keeping the
 result. Measured in a Release build on the development machine (the game's `render_midi` alone, three runs): the
 synthesiser reads and checks the bank in about 25 ms (it does so again for each file played, which is not worth
-keeping across files), `music/ebb.mid` (70 s) takes 73 ms in all (54 ms on the three-instrument bank) and the title
+keeping across files), and the title
 theme's General MIDI file (48 s) 87 ms. So the title's start costs about 0.1 s of rendering on the calling thread, and
 reading 24 MB from disk.
 
@@ -384,7 +380,6 @@ loudness of the loudest 200 ms, or of the whole for `drive_loop.wav` and `drive_
 | drive_slowing.wav | 1.211 | -9.75 | -26.8 | -31.0 | -15.4 | -22.0 | 0 | 1.0 | 20.0 | 853 | 0.0000 | 0.0000 |
 | drive_spin_down.wav | 1.744 | -13.24 | -22.0 | -37.5 | -18.0 | -20.7 | 0 | 0.0 | 20.0 | 98 | 0.1578 | 0.0000 |
 | drive_spin_up.wav | 3.000 | -11.90 | -20.4 | -36.1 | -18.0 | -20.4 | 0 | 0.4 | 0.0 | 95 | 0.0000 | 0.1572 |
-| ebb.wav | 69.984 | -12.00 | -22.5 | -27.6 | -18.2 | - | 0 | 0.3 | 306.3 | 414 | 0.0000 | 0.0000 |
 | engine_room_open.wav | 0.530 | -3.58 | -22.0 | -37.0 | -12.1 | -20.0 | 0 | 0.5 | 20.0 | 128 | 0.0000 | 0.0000 |
 | explosion.wav | 1.322 | -4.03 | -21.9 | -34.8 | -11.9 | -18.0 | 0 | 0.2 | 19.9 | 154 | 0.0000 | 0.0000 |
 | gun_ready.wav | 0.152 | -5.62 | -20.4 | -22.5 | -15.6 | -22.0 | 0 | 0.4 | 20.0 | 659 | 0.0000 | 0.0000 |
@@ -434,21 +429,6 @@ A join's step and change of step are shares of the largest inside the loop: 1 or
 loop's own frames. "Played together" is the peak of the sum of effects the game sounds in one tick, at their cue
 volumes, from a common start.
 
-The MIDI file played on the bank, measured when these files were made:
-
-| Player | Length s | Peak dB | RMS dB | Notes |
-|---|---|---|---|---|
-| the game's own MIDI player and bank check, built into a small test program | 69.984 | -12.00 | -22.2 | the bank passes the check; the last 200 samples are silent |
-| `fluidsynth -ni -g 1 -F out.wav -r 44100 music/ebb.sf2 music/ebb.mid` (2.4.8) | 71.986 | -17.93 | -28.8 | loads, with no warning; quieter by its own gain and with its reverb |
-| Polyphone, export of the bank to SFZ from the command line | | | | loads and writes 132 presets and 828 samples |
-
-The FluidSynth and Polyphone rows were measured again on the General MIDI bank, with the tune selecting bank 1:
-FluidSynth's render is the same, sample for sample, as that of the three-instrument bank before it. The game's
-player row is from the three-instrument bank; it chooses the same three presets now, and was not measured again.
-
-The game's player and `audio/ebb.wav` agree: in five bands (to 150 Hz, 400, 1000, 3000, above) their energy is
-within 0.5 dB, and their loudness over time correlates at 0.985.
-
 ## The cues (`cues.json`)
 
 The game's `cues.json`, of the form in `docs/modding/experimental/sound.md`, is changed by hand or in the studio's
@@ -469,8 +449,10 @@ README's table (*The sounds' names*) has both:
   effect 240, plays nothing in this game, which has no original driver, and is there for the number). The ending
   and the ship viewer ask for `control.silence` by name as they end, and so fade their tune too; and a game loaded
   (from a talk, say), or the main menu chosen, fades a tune playing as `control.silence` does.
-- `music.ending.won` (`music.ending.outcome_1`, `_2` and `_3`) is a closing tune of 2,800 ticks (40 s at 70 ticks a second, bar 27 or so of the tune), each
-  source with its `length_ticks`.
+- `music.ending.outcome_1`, `_2` and `_3` (Wintering, Cast off, Fair wind) are closing tunes at 0.9, played once: the
+  ending waits for the length its source gives (`length_ticks`, one pass).
+- `music.flight.early`, `.middle` and `.late` (0.7) and `music.fight.early`, `.middle` and `.late` (0.8) loop: the
+  cockpit's own (*The cockpit's music*, above).
 - The fight and the trade, as before the redesign (each cue keeps its priority and volume): `effect.fight.lance` (the
   program's `effect.cockpit.main_gun`, at full volume), `effect.fight.blaster` (0.8; the number 3, a bolt leaving a
   barrel, the turret's too), `effect.fight.bump` (0.7) and `effect.fight.bump_heavy` (1.0) (the numbers 10 and 15),
@@ -509,8 +491,7 @@ README's table (*The sounds' names*) has both:
   does not keep (MP3 pads its ends), and the test reading the cues expects the `.wav` names. FLAC would hold the same
   frames in about half the size but would need `check_levels.py` to decode it. The 48 kHz is what the masters are
   rendered at; the mixer's resampling to 44.1 kHz is a straight-line interpolation either way.
-- **The size.** The effects are 4.1 MB (34 files) against 0.74 MB for the earlier 17 at 22,050 Hz; with the tune
-  (3.1 MB) `audio/` is 7.2 MB, against 3.8 MB before. The largest effect is `drive_run.wav`, 480 kB.
+- **The size.** The effects are 4.1 MB (34 files) against 0.74 MB for the earlier 17 at 22,050 Hz. The largest effect is `drive_run.wav`, 480 kB.
 - **One variant ships.** The design has two to four variants of the sounds heard often (the guns, the hits, the bumps,
   the menu step), for listening; the game's mixer has no random choice among a cue's sources, so the first ships
   (`VARIANTS` in `ship.py` can name another).
@@ -522,7 +503,6 @@ README's table (*The sounds' names*) has both:
 - The drive's note is 147 Hz, not D3's 146.83 Hz, so that a 2.0 s loop has whole cycles.
 - `drive_run.wav` repeats the other two files' frames (480 kB): the mixer has no way to start one recording at the
   frame another ends, and a loop start within one file does that.
-- `audio/ebb.wav` stays 22,050 Hz mono (3.1 MB): the tune is not part of this redesign.
 - The ledger check is `tools/check_ledger_audio.py`, named for its area so that it does not collide with another
   area's.
 

@@ -22,6 +22,7 @@
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/long_ebb/long_ebb_module.h"
+#include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/pack/pack_game.h"
 #include "render/raster.h"
@@ -314,12 +315,23 @@ TEST(long_ebb, each_composed_piece_plays_on_the_mt32_then_from_its_recording_the
         const char* name;
         double seconds;
         std::uint32_t ticks;
+        bool loops = true; ///< (an ending plays once, and the ending waits for it)
     };
-    constexpr piece pieces[] = {{"music.title", "title", 48.0, 3360},
-                                {"music.talk.vellid", "talk_vellid", 55.862069, 3911},
-                                {"music.talk.orrow", "talk_orrow", 54.545455, 3819},
-                                {"music.talk.sesh", "talk_sesh", 51.428571, 3601},
-                                {"music.talk.warden", "talk_warden", 68.571429, 4801}};
+    constexpr piece pieces[] = {
+        {"music.title", "title", 48.0, 3360},
+        {"music.talk.vellid", "talk_vellid", 55.862069, 3911},
+        {"music.talk.orrow", "talk_orrow", 54.545455, 3819},
+        {"music.talk.sesh", "talk_sesh", 51.428571, 3601},
+        {"music.talk.warden", "talk_warden", 68.571429, 4801},
+        {"music.ending.outcome_1", "ending_wintering", 53.333333, 3734, false},
+        {"music.ending.outcome_2", "ending_cast_off", 48.0, 3360, false},
+        {"music.ending.outcome_3", "ending_fair_wind", 50.526316, 3537, false},
+        {"music.flight.early", "flight_early", 137.142857, 9601},
+        {"music.flight.middle", "flight_middle", 138.947368, 9727},
+        {"music.flight.late", "flight_late", 137.142857, 9601},
+        {"music.fight.early", "fight_early", 60.952381, 4267},
+        {"music.fight.middle", "fight_middle", 58.181818, 4073},
+        {"music.fight.late", "fight_late", 54.857143, 3840}};
     for (const auto& p : pieces) {
         SCOPED_TRACE(p.cue);
         const auto* cue = data.cues.find(p.cue);
@@ -333,7 +345,10 @@ TEST(long_ebb, each_composed_piece_plays_on_the_mt32_then_from_its_recording_the
         EXPECT_EQ(mt32->file, "music/" + name + "_mt32.mid");
         EXPECT_EQ(recording->file, "audio/" + name + "_gm.ogg");
         EXPECT_EQ(midi->file, "music/" + name + "_gm.mid");
-        EXPECT_TRUE(mt32->loop && recording->loop && midi->loop);
+        EXPECT_EQ(mt32->loop, p.loops);
+        EXPECT_EQ(recording->loop, p.loops);
+        EXPECT_EQ(midi->loop, p.loops);
+        EXPECT_EQ(cue->closing, !p.loops);
         EXPECT_EQ(mt32->length_ticks, p.ticks);
         EXPECT_EQ(recording->length_ticks, p.ticks);
         EXPECT_EQ(midi->length_ticks, p.ticks);
@@ -369,6 +384,9 @@ TEST(long_ebb, each_composed_piece_plays_on_the_mt32_then_from_its_recording_the
         const auto played = audio::render_midi(*gm, *bank, 22050);
         ASSERT_TRUE(played);
         EXPECT_TRUE(std::ranges::any_of(played->samples, [](std::int16_t s) { return s != 0; }));
+        EXPECT_TRUE(std::ranges::none_of(played->samples, [](std::int16_t s) {
+            return s == 32767;
+        })) << "it is not too loud for the bank's player";
     }
     // A talk asks for its people's tune by the number in species.json, and for the silence by the
     // number of control.silence's source, which fades the tune out.
@@ -412,6 +430,68 @@ TEST(long_ebb, a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left) {
     EXPECT_TRUE(sound.mixed.music_playing()) << "the tune fades, and is not cut";
     sound.hear(0.6);
     EXPECT_FALSE(sound.mixed.music_playing()) << "the tune is faded out when the talk is left";
+}
+
+TEST(long_ebb, the_cockpit_plays_the_music_of_its_stage_and_begins_it_again_after_a_cut) {
+    SKIP_WITHOUT_LARGE_FILES();
+    long_ebb_run run(fresh_dir("starspeed_long_ebb_flight_music"));
+    ASSERT_TRUE(run.start());
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(run.files, run.host->data_to_set(), warnings));
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(through_the_title(walk));
+    sounded sound(run);
+    ASSERT_TRUE(new_game(walk));
+    ASSERT_TRUE(leave_the_talk(walk, *run.session));
+    ASSERT_EQ(walk.screen_name(), "cockpit");
+    const auto set_day = [&](std::int64_t day) {
+        auto& world = run.game->world();
+        for (const auto e : world.view<games::player_tag, games::variables>())
+            world.get<games::variables>(e).values["mod.long-ebb.day"] = day;
+    };
+    // What played before (the talk's tune) has a second to fade, and then the flight's begins.
+    ASSERT_TRUE(walk.run_ticks(30));
+    EXPECT_EQ(sound.player.tune(), "");
+    ASSERT_TRUE(walk.run_ticks(60));
+    EXPECT_EQ(sound.player.tune(), "music.flight.early");
+    EXPECT_TRUE(sound.mixed.music_playing());
+    // The days do not change a tune that plays.
+    set_day(16);
+    ASSERT_TRUE(walk.run_ticks(100));
+    EXPECT_EQ(sound.player.tune(), "music.flight.early");
+    // The pause cuts it, and the cockpit begins one again: the stage's, as the days now have it.
+    press(walk, "key:escape");
+    ASSERT_NE(walk.screen_name(), "cockpit");
+    EXPECT_EQ(sound.player.tune(), "");
+    EXPECT_FALSE(sound.mixed.music_playing());
+    press(walk, "key:escape");
+    ASSERT_EQ(walk.screen_name(), "cockpit");
+    ASSERT_TRUE(walk.run_ticks(80));
+    EXPECT_EQ(sound.player.tune(), "music.flight.middle");
+    // Each stage begins on the day a system drowns (clusters/1.json), and a cut of any kind is
+    // made good.
+    for (const auto& [day, name] : {std::pair{0, "music.flight.early"},
+                                    {15, "music.flight.early"},
+                                    {16, "music.flight.middle"},
+                                    {29, "music.flight.middle"},
+                                    {30, "music.flight.late"},
+                                    {39, "music.flight.late"}}) {
+        set_day(day);
+        sound.player.play("control.silence");
+        ASSERT_TRUE(walk.run_ticks(80));
+        EXPECT_EQ(sound.player.tune(), name) << "day " << day;
+        EXPECT_TRUE(sound.mixed.music_playing()) << "day " << day;
+    }
+    // Ships near that keep the peace leave the flight's tune; the first shot brings the fight's.
+    run.session->screens().push(run.game->make_combat(4, 1, false));
+    ASSERT_TRUE(walk.run_ticks(3));
+    auto* const fight = dynamic_cast<games::screens::combat_screen*>(run.session->screens().top());
+    ASSERT_TRUE(fight);
+    wide_world_of(*fight).phase = 2;
+    ASSERT_TRUE(walk.run_ticks(80));
+    ASSERT_TRUE(fight->holds_a_fight());
+    EXPECT_EQ(sound.player.tune(), "music.fight.late");
+    EXPECT_TRUE(sound.mixed.music_playing());
 }
 
 TEST(long_ebb, a_game_loaded_from_a_talk_fades_the_talks_tune) {
@@ -596,7 +676,7 @@ TEST(long_ebb, its_general_midi_bank_plays_every_program_the_kit_and_the_ebb_ins
         EXPECT_GT(most, 300) << "second " << second;
     }
 
-    // The three Ebb instruments the placeholder tune plays are on bank 1: chosen there they
+    // The three Ebb instruments are on bank 1: chosen there they
     // sound, and not as bank 0's pianos do.
     const auto one_note = [&](int bank_number, int program) {
         formats::midi_track part;

@@ -254,13 +254,29 @@ seed = 1207
 sha256 = "f21768f5bd009b1a929ccad0360921d6095243a46a110156a1161b3065ca1fca"
 licence = "CC0-1.0"
 
+# origin: the Cast off ending (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (ending_cast_off/out/ending_cast_off_gm.wav), cut to one pass (it plays once: nothing laid over its start) and levelled by tools/music_import.py
 [[file]]
-path = "audio/ebb.wav"
-generator = "tools/tune.py"
-command = "python3 tools/tune.py --render"
-inputs = ["tools/bank.py"]
-sha256 = "c1c06059b7f4a1371980cb94e880283b6f340133beab69c6d48ddbd631bc240e"
-licence = "CC0-1.0"
+path = "audio/ending_cast_off_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py cast_off"
+sha256 = "da475357f017a1ce9583c3e7209d7e918224350f49d0cb26d5d262145989251b"
+licence = "MIT"
+
+# origin: the Fair wind ending (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (ending_fair_wind/out/ending_fair_wind_gm.wav), cut to one pass (it plays once: nothing laid over its start) and levelled by tools/music_import.py
+[[file]]
+path = "audio/ending_fair_wind_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fair_wind"
+sha256 = "31f7b04860ec4cc1aae3fcf1d0a586b55477035d3d7af9b91bca2ed94aa43759"
+licence = "MIT"
+
+# origin: the Wintering ending (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (ending_wintering/out/ending_wintering_gm.wav), cut to one pass (it plays once: nothing laid over its start) and levelled by tools/music_import.py
+[[file]]
+path = "audio/ending_wintering_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py wintering"
+sha256 = "6b06ef56b369e9597936283f448879a208b32c01983cdd15867f635030eea7d9"
+licence = "MIT"
 
 # recording: fsd50k-dev/48980 (Lunardrive, CC0-1.0)
 # recording: fsd50k-dev/219488 (JarredGibb, CC0-1.0)
@@ -283,6 +299,54 @@ inputs = ["tools/sfx_design/project.json", "tools/sfx_design/build.py"]
 seed = 1207
 sha256 = "f0f17e1d693b1c83f78a62b5200ab5239b026e146b04e7d1af772d0244731bc0"
 licence = "CC0-1.0"
+
+# origin: the fight music of the early days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (fight_early/out/fight_early_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/fight_early_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_early"
+sha256 = "806212b6cf301fbb7c2666b7946bc26fe471e1d3172e8ddc7ee6ce147f9a7a1a"
+licence = "MIT"
+
+# origin: the fight music of the late days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (fight_late/out/fight_late_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/fight_late_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_late"
+sha256 = "333fdd54dbed4cab2e998f28e9edcee1f106648eae2215e9caf5cf1435ad0518"
+licence = "MIT"
+
+# origin: the fight music of the middle days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (fight_middle/out/fight_middle_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/fight_middle_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_middle"
+sha256 = "f4c5ff09fb99bae3a1cb6f3dae86e590ade77c6f11e8107d1a0ada4b1bc244be"
+licence = "MIT"
+
+# origin: the flight music of the early days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (flight_early/out/flight_early_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/flight_early_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_early"
+sha256 = "da3ae0c17bdf1d867d53d88936029f00f495b8e8670a3e969a6b46a29eec3eee"
+licence = "MIT"
+
+# origin: the flight music of the late days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (flight_late/out/flight_late_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/flight_late_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_late"
+sha256 = "145ec9d27dcaa9b9ac908407fe1e51db12a004514abb7b80acbda09d702e08fe"
+licence = "MIT"
+
+# origin: the flight music of the middle days (v1), recorded: the General MIDI file played on MuseScore's MS Basic bank (MIT, LICENSE-MS-BASIC.md) by FluidSynth 2.6.0 (flight_middle/out/flight_middle_gm.wav), cut to one pass with its ringing laid over its start and levelled by tools/music_import.py
+[[file]]
+path = "audio/flight_middle_gm.ogg"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_middle"
+sha256 = "7a3e8359c0e0c6a78d67a622a3b5fe764ebbf9a3b51886d3de2b2d98627e9aa3"
+licence = "MIT"
 
 # recording: fsd50k-dev/386203 (ldezem, CC0-1.0)
 [[file]]
@@ -1357,20 +1421,156 @@ sha256 = "b935140b90fa15c388c311fdcdd214f84094651d47aa680557580c81bf9ea439"
 licence = "CC0-1.0"
 
 [[file]]
-path = "music/ebb.mid"
-generator = "tools/tune.py"
-command = "python3 tools/tune.py"
-inputs = ["tools/bank.py"]
-sha256 = "cddaf1dae1c0f990b2f16322f7bfe3797d1a9dabb2b4579f0250aa0eb0557d99"
-licence = "CC0-1.0"
-
-[[file]]
 path = "music/ebb.sf2"
 generator = "tools/gm_bank.py"
 command = "python3 tools/gm_bank.py --source \"$MS_BASIC\""
 inputs = ["tools/bank.py"]
 sha256 = "b5edd4b38c9bccbaba6092784c16a0879d1179958149c7a48563015c32b4e9f9"
 licence = "MIT"
+
+# origin: the Cast off ending (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; ending_cast_off/out/ending_cast_off_gm.mid, copied byte for byte
+[[file]]
+path = "music/ending_cast_off_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py cast_off"
+sha256 = "cbb5b6473b156efc4efe0099da37f3b03efff637adef000cf406597e72be3f79"
+licence = "CC0-1.0"
+
+# origin: the Cast off ending (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; ending_cast_off/out/ending_cast_off_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/ending_cast_off_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py cast_off"
+sha256 = "435c499eeadfa847c626b75d2e9505734244701f38a96ab39d52b39b5e6af405"
+licence = "CC0-1.0"
+
+# origin: the Fair wind ending (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; ending_fair_wind/out/ending_fair_wind_gm.mid, copied byte for byte
+[[file]]
+path = "music/ending_fair_wind_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fair_wind"
+sha256 = "3fc3496386ea382be5c9e1f03ec82c459eae2ad289299f93dadacc169001d33a"
+licence = "CC0-1.0"
+
+# origin: the Fair wind ending (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; ending_fair_wind/out/ending_fair_wind_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/ending_fair_wind_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fair_wind"
+sha256 = "b3d956f6aa1c751cb94745eade27d5b18a27d4f6861ca58261f9e2859e77972b"
+licence = "CC0-1.0"
+
+# origin: the Wintering ending (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; ending_wintering/out/ending_wintering_gm.mid, copied byte for byte
+[[file]]
+path = "music/ending_wintering_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py wintering"
+sha256 = "cad7156b31d83ad1dce4a4377109a480aa2ca85bf7b475a9fb4996da5358c92f"
+licence = "CC0-1.0"
+
+# origin: the Wintering ending (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; ending_wintering/out/ending_wintering_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/ending_wintering_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py wintering"
+sha256 = "cedeb79d072048730223ac739e00e987f67eccb2d1d4ae4f6ef0275abc2f7df8"
+licence = "CC0-1.0"
+
+# origin: the fight music of the early days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; fight_early/out/fight_early_gm.mid, copied byte for byte
+[[file]]
+path = "music/fight_early_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_early"
+sha256 = "24b38ad8a224084fc0f35b61d7fb3020104a0da4aa4c3c42182ad92fed5dd61c"
+licence = "CC0-1.0"
+
+# origin: the fight music of the early days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; fight_early/out/fight_early_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/fight_early_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_early"
+sha256 = "2f598752a9467a98979ba26437ef50c8ec61ce0b7c9a542284d266e7f5cf7b8a"
+licence = "CC0-1.0"
+
+# origin: the fight music of the late days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; fight_late/out/fight_late_gm.mid, copied byte for byte
+[[file]]
+path = "music/fight_late_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_late"
+sha256 = "3b86f12ee1bfb1768d53b8e0f907921601e94f1fecac787240e3e5064e4c7a85"
+licence = "CC0-1.0"
+
+# origin: the fight music of the late days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; fight_late/out/fight_late_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/fight_late_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_late"
+sha256 = "0a8aa747aefc07c4f36f89ef2051c854429cdff74d0dc96fc1ac1bdcad790e4c"
+licence = "CC0-1.0"
+
+# origin: the fight music of the middle days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; fight_middle/out/fight_middle_gm.mid, copied byte for byte
+[[file]]
+path = "music/fight_middle_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_middle"
+sha256 = "251af1de3a530d56100b89d4f11ff1ead79b9d55b50ef100aa6765d39d71d5b8"
+licence = "CC0-1.0"
+
+# origin: the fight music of the middle days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; fight_middle/out/fight_middle_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/fight_middle_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py fight_middle"
+sha256 = "5b21f3973ad89a6ff47b29d6e075db87a4d26333b66527066376718c2c8ea978"
+licence = "CC0-1.0"
+
+# origin: the flight music of the early days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; flight_early/out/flight_early_gm.mid, copied byte for byte
+[[file]]
+path = "music/flight_early_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_early"
+sha256 = "e1f9d635b28a0c2fef818d9a0c69b5a47091a9da7a131bd8cca4735fd2609295"
+licence = "CC0-1.0"
+
+# origin: the flight music of the early days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; flight_early/out/flight_early_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/flight_early_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_early"
+sha256 = "bb2be2c681bcd41ca6375aee2bfd32c2a032725656e34cded6d2c1d084b973af"
+licence = "CC0-1.0"
+
+# origin: the flight music of the late days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; flight_late/out/flight_late_gm.mid, copied byte for byte
+[[file]]
+path = "music/flight_late_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_late"
+sha256 = "e474c0728a62f6646295d44452517422cc5a980665a03d7c013f8edc5e5dba09"
+licence = "CC0-1.0"
+
+# origin: the flight music of the late days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; flight_late/out/flight_late_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/flight_late_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_late"
+sha256 = "b4b12b446b94c8431541d845d45ee572de556e7f6f325e192a4742abf24ff4c3"
+licence = "CC0-1.0"
+
+# origin: the flight music of the middle days (v1), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; flight_middle/out/flight_middle_gm.mid, copied byte for byte
+[[file]]
+path = "music/flight_middle_gm.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_middle"
+sha256 = "afebf4bf27b3974c1a8dfba1214eecbf936c7143d3835b31206b60e44247e441"
+licence = "CC0-1.0"
+
+# origin: the flight music of the middle days (v1): an original composition for this game, written note by note for the Roland MT-32 with the music-production skill and an MT-32 plugin of it; flight_middle/out/flight_middle_mt32.mid of the music's working folders, copied byte for byte
+[[file]]
+path = "music/flight_middle_mt32.mid"
+generator = "tools/music_import.py"
+command = "python3 tools/music_import.py flight_middle"
+sha256 = "39b81a9fbd6c386ab03f56d5afefa7da739cd504515f90eec9ad119f6eb07a77"
+licence = "CC0-1.0"
 
 # origin: the Orrow's talk theme (v2), General MIDI version: the same notes as the MT-32 file, its programs and drums mapped to General MIDI by the plugin's mt32-to-gm; talk_orrow/out/talk_orrow_gm.mid, copied byte for byte
 [[file]]

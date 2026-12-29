@@ -275,10 +275,20 @@ TEST(StudioSounds, ASwapKeepsWhatIsTheSoundsAndDropsWhatWasTheOldFiles) {
     EXPECT_EQ(run_of["volume"], 0.5);
     refused(on, "effect.drive.run", {{"loop_start_ms", 2500}}, "2 seconds long");
 
-    // (A tune the game waits for is counted anew; the MIDI file before it is still played first.)
+    // (A tune the game waits for is counted anew; the MT-32's file before it is still played
+    // there.)
     const json end = set(on, "music.ending.outcome_1", {{"recording", "audio/hum.wav"}});
     EXPECT_EQ(cues(on)["cues"]["music.ending.outcome_1"]["sources"][1]["length_ticks"], 140);
-    EXPECT_TRUE(says(end, "music/ebb.mid first"));
+    EXPECT_TRUE(says(end, "on an MT-32 hear music/ending_wintering_mt32.mid"));
+    // (So is a MIDI file that stands before the recording, by everyone.)
+    auto before = opened("swap_midi_first");
+    record(before.pack.dir() / "audio/hum.wav", 2.0);
+    auto changed = cues(before);
+    auto& sources = changed["cues"]["music.ending.outcome_1"]["sources"];
+    sources = json::array({sources[2], sources[1]});
+    std::ofstream(before.pack.dir() / "cues.json") << changed.dump(2);
+    EXPECT_TRUE(says(set(before, "music.ending.outcome_1", {{"recording", "audio/hum.wav"}}),
+                     "music/ending_wintering_gm.mid first"));
     const json title = set(on, "music.title", {{"recording", "audio/hum.wav"}, {"mt32", nullptr}});
     EXPECT_FALSE(says(title, "MT-32"));
     EXPECT_EQ(cues(on)["cues"]["music.title"]["sources"].size(), 2u);
@@ -328,8 +338,8 @@ TEST(StudioSounds, WhatTheGameCannotPlayIsRefusedInASentence) {
     refused(on, gun, {{"recording", "audio/none.wav"}}, "There is no file audio/none.wav");
     refused(on, gun, {{"recording", "audio/six.wav"}}, "one or two");
     refused(on, gun, {{"recording", "audio/broken.wav"}}, "WAV, OGG, FLAC and MP3");
-    refused(on, gun, {{"recording", "music/ebb.mid"}}, "audio/door.wav");
-    refused(on, gun, {{"mt32", "music/ebb.mid"}}, "Only music");
+    refused(on, gun, {{"recording", "music/title_gm.mid"}}, "audio/door.wav");
+    refused(on, gun, {{"mt32", "music/title_gm.mid"}}, "Only music");
     refused(on, gun, {{"recording", nullptr}}, "nothing left to play");
     refused(on, gun, {{"volume", 70}}, "for example 0.7");
     refused(on, gun, {{"priority", 101}}, "from 0 to 100");
@@ -340,7 +350,7 @@ TEST(StudioSounds, WhatTheGameCannotPlayIsRefusedInASentence) {
     refused(on, "music.title", {{"priority", 2}}, "Only an effect");
     refused(on, "music.ending.outcome_1", {{"loop", true}}, "waits for the end");
     refused(on, "ambience.bay", {{"loop", false}}, "always starts again");
-    refused(on, "ambience.bay", {{"midi", "music/ebb.mid"}}, "must be a recording");
+    refused(on, "ambience.bay", {{"midi", "music/title_gm.mid"}}, "must be a recording");
     refused(on, "control.silence", {{"volume", 1}}, "not one to hear");
     refused(on, "music.opening.next", {{"recording", "audio/lance.wav"}}, "never asks");
     refused(on, "effect.cockpit.man_gun", {{"recording", "audio/lance.wav"}},

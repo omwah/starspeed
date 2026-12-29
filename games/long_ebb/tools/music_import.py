@@ -15,7 +15,8 @@ piece this script
 - makes audio/<name>_gm.ogg (the cue's `recording` source) from <name>_gm.wav: cut to exactly one pass
   of the piece (the length of the MT-32 file, read from its tempo and its tracks' ends), with what
   rings on past the end (the render runs on until every note has died away) laid over the start, as a
-  second pass would hear it, so that the recording loops with no step; turned to LOUDNESS[piece] (the
+  second pass would hear it, so that the recording loops with no step (a piece of PLAYED_ONCE, an
+  ending, has nothing laid over its start: it is over before its last bar ends); turned to LOUDNESS[piece] (the
   loudness of the piece played on the MT-32, so that the two sound at one level and the cue's volume
   means the same on both); and encoded as Ogg Vorbis (quality QUALITY, 44,100 Hz, stereo), which the
   game loops exactly.
@@ -57,13 +58,29 @@ PIECES = {
     "orrow": ("music.talk.orrow", "talk_orrow", "talk_orrow"),
     "sesh": ("music.talk.sesh", "talk_sesh", "talk_sesh"),
     "warden": ("music.talk.warden", "talk_warden", "talk_warden"),
+    "wintering": ("music.ending.outcome_1", "ending_wintering", "ending_wintering"),
+    "cast_off": ("music.ending.outcome_2", "ending_cast_off", "ending_cast_off"),
+    "fair_wind": ("music.ending.outcome_3", "ending_fair_wind", "ending_fair_wind"),
+    "flight_early": ("music.flight.early", "flight_early", "flight_early"),
+    "flight_middle": ("music.flight.middle", "flight_middle", "flight_middle"),
+    "flight_late": ("music.flight.late", "flight_late", "flight_late"),
+    "fight_early": ("music.fight.early", "fight_early", "fight_early"),
+    "fight_middle": ("music.fight.middle", "fight_middle", "fight_middle"),
+    "fight_late": ("music.fight.late", "fight_late", "fight_late"),
 }
+
+# The pieces that play once and do not loop: nothing of their end is laid over their start.
+PLAYED_ONCE = {"wintering", "cast_off", "fair_wind"}
 
 # The integrated loudness (ITU-R BS.1770, LUFS) each recording is turned to: that of the piece's
 # render on the MT-32 (1.07 control ROM, one pass), as measured with ffmpeg's ebur128 from the
-# folders' renders when the pieces were brought in (2026-12-14). The General MIDI renders on MS Basic
-# are 6 to 11.5 dB quieter (FluidSynth's default gain).
-LOUDNESS = {"title": -23.0, "vellid": -25.9, "orrow": -26.8, "sesh": -26.2, "warden": -26.2}
+# folders' renders when the pieces were brought in (the title and the talks 2026-12-14; the others
+# 2026-12-28, from each folder's NOTES.md, "Measurements"). The General MIDI renders on MS Basic are
+# 6 to 11.5 dB quieter (FluidSynth's default gain).
+LOUDNESS = {"title": -23.0, "vellid": -25.9, "orrow": -26.8, "sesh": -26.2, "warden": -26.2,
+            "wintering": -26.2, "cast_off": -24.2, "fair_wind": -24.7,
+            "flight_early": -27.2, "flight_middle": -27.6, "flight_late": -27.7,
+            "fight_early": -23.9, "fight_middle": -23.2, "fight_late": -24.5}
 CEILING_DB = -1.0  # no recording peaks above this
 
 
@@ -138,8 +155,9 @@ def loudness(path):
     return float(found[-1])
 
 
-def make_recording(wav_path, seconds, target, out_path):
-    """The looping recording: one pass, its ringing laid over its start, at `target` LUFS, as Ogg Vorbis."""
+def make_recording(wav_path, seconds, target, out_path, loops):
+    """The recording: one pass, at `target` LUFS, as Ogg Vorbis; of a piece that loops, its ringing laid
+    over its start."""
     import numpy as np
 
     with wave.open(wav_path, "rb") as f:
@@ -152,7 +170,7 @@ def make_recording(wav_path, seconds, target, out_path):
     if len(audio) < length:
         raise SystemExit(f"{wav_path}: shorter than one pass ({len(audio)} < {length} frames)")
     loop = audio[:length].copy()
-    tail = audio[length:]
+    tail = audio[length:] if loops else audio[:0]
     while len(tail):  # (a ring longer than a pass wraps more than once)
         part = tail[:length]
         loop[:len(part)] += part
@@ -220,7 +238,8 @@ def main(argv):
         shutil.copyfile(files["mt32.mid"], os.path.join(ROOT, "music", f"{name}_mt32.mid"))
         shutil.copyfile(files["gm.mid"], os.path.join(ROOT, "music", f"{name}_gm.mid"))
         frames, gain_db, peak_db = make_recording(files["gm.wav"], seconds, LOUDNESS[piece],
-                                                  os.path.join(ROOT, "audio", f"{name}_gm.ogg"))
+                                                  os.path.join(ROOT, "audio", f"{name}_gm.ogg"),
+                                                  piece not in PLAYED_ONCE)
         print(f"{piece}: {cue}, {seconds:.3f} s ({frames} frames), length_ticks {ticks}; recording "
               f"{gain_db:+.1f} dB to {LOUDNESS[piece]} LUFS, peak {peak_db:.1f} dB")
     return 0

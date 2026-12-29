@@ -28,7 +28,12 @@ NEEDED = ("path", "generator", "command", "inputs", "sha256", "licence")
 # MuseScore's MS Basic, keeps that bank's MIT licence, and so do the composed pieces' recordings, which
 # are played on MS Basic's samples.
 LICENCES = {"music/ebb.sf2": "MIT", "audio/title_gm.ogg": "MIT", "audio/talk_vellid_gm.ogg": "MIT",
-            "audio/talk_orrow_gm.ogg": "MIT", "audio/talk_sesh_gm.ogg": "MIT", "audio/talk_warden_gm.ogg": "MIT"}
+            "audio/talk_orrow_gm.ogg": "MIT", "audio/talk_sesh_gm.ogg": "MIT", "audio/talk_warden_gm.ogg": "MIT",
+            "audio/ending_wintering_gm.ogg": "MIT", "audio/ending_cast_off_gm.ogg": "MIT",
+            "audio/ending_fair_wind_gm.ogg": "MIT", "audio/flight_early_gm.ogg": "MIT",
+            "audio/flight_middle_gm.ogg": "MIT", "audio/flight_late_gm.ogg": "MIT",
+            "audio/fight_early_gm.ogg": "MIT", "audio/fight_middle_gm.ogg": "MIT",
+            "audio/fight_late_gm.ogg": "MIT"}
 
 
 def check(area):

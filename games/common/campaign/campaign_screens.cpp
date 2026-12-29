@@ -619,6 +619,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         auto seen = view();
         return world_event_service().cockpit_clock(seen);
     };
+    a.music_stage = [this] {
+        auto seen = view();
+        return world_event_service().music_stage(seen);
+    };
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };

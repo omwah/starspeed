@@ -299,6 +299,19 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
                 by_number(number, name, when);
     }
 
+    // The cockpit's own tunes, one for each stage the game's rules tell of.
+    if (has("cockpit"))
+        for (const auto& name : cues.names())
+            for (const auto& [prefix, when] :
+                 {std::pair{names::flight_prefix, "In the cockpit while no fight is on"},
+                  std::pair{names::fight_prefix, "In the cockpit while a fight is on"}})
+                if (name.size() > prefix.size() && name.starts_with(prefix)) {
+                    auto& one = entry(name);
+                    one.heard.push_back(std::string(when) + ", at the stage of the game called " +
+                                        name.substr(prefix.size()) + ".");
+                    one.loops = true;
+                }
+
     // The peoples' talks, each with its tune.
     std::set<int> talking;
     if (const auto text = on.pack.read("dialog/conversations.json"); text && *text)
