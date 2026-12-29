@@ -15,6 +15,7 @@
 #include "render/indexed_renderer.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <array>
 #include <cstdint>
@@ -513,6 +514,17 @@ std::vector<std::uint8_t> tick_and_draw(ui::screen& talk, render::indexed_render
     return r.screen_image().pixels;
 }
 
+/// Gives `r` small-flight's palette, as the pages before a talk leave it: a sprite in full colour is
+/// drawn in the nearest of the renderer's colours.
+void take_flight_palette(render::indexed_renderer& r) {
+    std::ifstream in(source / "packs/examples/small-flight/pictures/title.png", std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), {});
+    const auto title = formats::decode_png(
+        {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(title && title->pal);
+    r.set_palette(0, title->pal->colors);
+}
+
 } // namespace
 
 TEST(sprite_talk, the_plain_talk_page_draws_the_wardens_sprite_talking_then_resting) {
@@ -525,6 +537,7 @@ TEST(sprite_talk, the_plain_talk_page_draws_the_wardens_sprite_talking_then_rest
     const auto* speaker = talk->speaker_sprite();
     ASSERT_NE(speaker, nullptr) << "the conversation's pan is a sprite speaker";
     render::indexed_renderer r;
+    take_flight_palette(r);
     // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
     std::vector<std::uint8_t> talking;
     for (int t = 0; t < 14; ++t)
@@ -614,6 +627,7 @@ TEST(sprite_talk, a_speaker_drawn_in_an_aseprite_file_is_read_as_it_is_and_drawn
     EXPECT_TRUE(speaker->speaker().sheet->layers.empty());
     EXPECT_EQ(speaker->speaker().sheet->frames.size(), 8u);
     render::indexed_renderer r;
+    take_flight_palette(r);
     // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
     std::vector<std::uint8_t> talking;
     for (int t = 0; t < 14; ++t)

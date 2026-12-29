@@ -651,9 +651,8 @@ TEST(menu_screen, a_picture_in_full_colour_is_drawn_over_the_page_where_there_is
         screen.draw(ctx);
         const auto& shown = r.screen_image();
         if (shown.format == content::pixel_format::indexed8)
-            return std::pair{int{r.palette().colors[shown.pixels.back()].r}, 0};
-        return std::pair{int{shown.pixels[shown.pixels.size() - 4]},
-                         int{shown.pixels[shown.pixels.size() - 3]}};
+            return std::pair{int{r.palette().colors[shown.pixels.front()].r}, 0};
+        return std::pair{int{shown.pixels[0]}, int{shown.pixels[1]}};
     };
     render::two_plane_renderer full(2, page.space);
     EXPECT_EQ(corner(full), (std::pair{0, 90}));
