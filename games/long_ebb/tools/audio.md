@@ -254,8 +254,7 @@ the fourteen are 16.9 MB, against 179 MB as WAV; the game decodes Ogg Vorbis to 
 `long_ebb.each_composed_piece_plays_on_the_mt32_then_from_its_recording_then_on_the_bank` holds each recording to
 exactly one pass of its MT-32 file. Peaks after the gain: -8.9 to -14.2 dB.
 
-**Proved by the tests.** That test also reads each MT-32 file as the game does (no ROM is needed for that) and holds
-its length, holds each General MIDI file to the same length and plays it on the game's bank (it is not silent),
+**Proved by the tests.** That test also reads each MT-32 file as the game does (no ROM is needed for that) and holds each General MIDI file to the same length and plays it on the game's bank (it is not silent),
 and holds the cues' order (MT-32, recording, bank) and `length_ticks`. `long_ebb.a_talk_plays_its_peoples_tune_and_fades_it_when_it_is_left`
 holds each people's `talk_tune` to its own cue, opens a new game's talk with the Warden with the game's cues
 sounding as the launcher sounds them (the title's tune not playing), finds a tune playing, leaves the talk and finds

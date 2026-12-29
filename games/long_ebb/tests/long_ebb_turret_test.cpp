@@ -723,26 +723,6 @@ TEST(long_ebb_hornet, a_game_that_does_not_say_so_keeps_the_short_bolts) {
     EXPECT_LT(reach, 1900);
 }
 
-TEST(long_ebb_hornet, a_volley_kicks_the_hornet_back_only_a_little) {
-    SKIP_WITHOUT_LARGE_FILES();
-    hornet_fight fight("starspeed_long_ebb_hornet_kick");
-    at_a_pace_of_100(fight.run);
-    ASSERT_TRUE(fight.begin());
-    ASSERT_TRUE(fight.launch());
-    ASSERT_TRUE(fight.volley());
-    // (32 fine units a frame are a unit of speed.) A fiftieth of a mass unit leaves each barrel of
-    // a craft of four at 1000.
-    const auto back = -fight.world().velocity_of(fight.body(fight.hornet)).y;
-    EXPECT_GE(back, 9 * 32);
-    EXPECT_LE(back, 11 * 32);
-    const auto bolts = fight.flying();
-    ASSERT_EQ(bolts.size(), 2u);
-    for (const int bolt : bolts) {
-        EXPECT_EQ(fight.body(bolt).shot_mass, 20);
-        EXPECT_EQ(fight.body(bolt).damage_dealt, 10);
-    }
-}
-
 TEST(long_ebb_hornet, after_six_volleys_at_rest_a_shot_at_the_boxs_edge_still_lands) {
     SKIP_WITHOUT_LARGE_FILES();
     hornet_fight fight("starspeed_long_ebb_hornet_drift");

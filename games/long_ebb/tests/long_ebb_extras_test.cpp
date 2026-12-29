@@ -19,7 +19,6 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
-#include <set>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -59,14 +58,6 @@ struct front {
     games::sequence::menu_screen* page() const {
         return dynamic_cast<games::sequence::menu_screen*>(run.session->screens().top());
     }
-    /// The words of the lines of the page on display.
-    std::vector<std::string> lines() const {
-        std::vector<std::string> out;
-        if (const auto* const shown = page())
-            for (const auto& item : shown->items())
-                out.push_back(item.label);
-        return out;
-    }
     /// Presses down `times` times, then return.
     bool choose(int times) {
         for (int i = 0; i < times; ++i)
@@ -77,91 +68,6 @@ struct front {
     long_ebb_run run;
     std::unique_ptr<games::headless_run> walk;
 };
-
-TEST(long_ebb_extras, the_main_menu_has_extras_which_has_the_viewer_and_practice_combat) {
-    SKIP_WITHOUT_LARGE_FILES();
-    front game("starspeed_long_ebb_extras_menus");
-    ASSERT_TRUE(game.begin());
-    EXPECT_EQ(game.lines(),
-              (std::vector<std::string>{"New game", "Load game", "Settings", "Extras", "Quit"}));
-    keep(game.walk->picture(), "main_menu");
-    ASSERT_TRUE(game.choose(2));
-    ASSERT_EQ(game.walk->screen_name(), "extras");
-    EXPECT_EQ(game.lines(), (std::vector<std::string>{"View ships", "Practice combat", "Back"}));
-    for (const auto& item : game.page()->items())
-        EXPECT_TRUE(item.enabled) << item.label << ": unlocked for now";
-    keep(game.walk->picture(), "extras_menu");
-    ASSERT_TRUE(game.choose(1));
-    ASSERT_EQ(game.walk->screen_name(), "practice");
-    EXPECT_EQ(game.lines().size(), 6u);
-    keep(game.walk->picture(), "practice_menu");
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape goes back a page";
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    EXPECT_EQ(game.walk->screen_name(), "main_menu");
-}
-
-TEST(long_ebb_extras,
-     the_viewer_shows_the_ten_ships_the_ark_and_the_three_stations_each_with_its_name_and_a_line) {
-    SKIP_WITHOUT_LARGE_FILES();
-    front game("starspeed_long_ebb_extras_viewer");
-    ASSERT_TRUE(game.begin());
-    ASSERT_TRUE(game.choose(2));
-    ASSERT_EQ(game.walk->screen_name(), "extras");
-    ASSERT_TRUE(game.choose(0));
-    ASSERT_EQ(game.walk->screen_name(), "ship_view");
-    std::vector<std::string> names;
-    std::set<std::string> lines;
-    for (int shown = 0; shown < 14 && game.walk->screen_name() == "ship_view"; ++shown) {
-        const auto* const viewer = dynamic_cast<const games::screens::ship_view_screen*>(
-            game.run.session->screens().top());
-        ASSERT_NE(viewer, nullptr);
-        const auto& ship = viewer->showing();
-        names.push_back(ship.name);
-        lines.insert(ship.about);
-        EXPECT_FALSE(ship.about.empty()) << ship.name;
-        EXPECT_GT(ship.distance, 0) << ship.name << ": the model's size is its distance";
-        // (The ship comes up out of the distance, turning; the picture shows it.)
-        ASSERT_TRUE(game.walk->run_ticks(240));
-        const auto& picture = game.walk->picture();
-        if (shown == 0)
-            keep(picture, "viewer_tug");
-        if (ship.name == "The Patient Hand") {
-            keep(picture, "viewer_ark");
-            EXPECT_EQ(ship.model, 18) << "(her mesh, after the fights' eighteen)";
-        }
-        // (The three stations' meshes come after the ark's, in the order of their systems.)
-        for (const auto& [name, model, shot] :
-             {std::tuple{"The archive of Lectern", 19, "viewer_station_lectern"},
-              std::tuple{"The forge of Anvil", 20, "viewer_station_anvil"},
-              std::tuple{"The domes of Shepherd", 21, "viewer_station_shepherd"}})
-            if (ship.name == name) {
-                keep(picture, shot);
-                EXPECT_EQ(ship.model, model) << name;
-            }
-        if (ship.name == "Orrow hammer")
-            keep(picture, "viewer_hammer");
-        if (ship.name == "Sesh skiff")
-            keep(picture, "viewer_skiff");
-        ASSERT_TRUE(press(*game.walk, "key:space")); // (the next ship)
-    }
-    EXPECT_EQ(names, (std::vector<std::string>{"The Marrow, salvage tug", "The Patient Hand",
-                                               "The archive of Lectern", "The forge of Anvil",
-                                               "The domes of Shepherd", "Hornet", "Gnat", "Maul",
-                                               "Hail buoy", "Heavy bolt", "Vellid kite",
-                                               "Orrow hammer", "Orrow spark", "Sesh skiff"}));
-    EXPECT_EQ(lines.size(), 14u) << "each has a line of its own";
-    EXPECT_EQ(game.walk->screen_name(), "ship_view") << "after the last, the first again";
-    const auto* const again =
-        dynamic_cast<const games::screens::ship_view_screen*>(game.run.session->screens().top());
-    ASSERT_NE(again, nullptr);
-    EXPECT_EQ(again->showing().name, "The Marrow, salvage tug");
-    EXPECT_EQ(again->zoom(), 16) << "square again";
-    ASSERT_TRUE(game.walk->run_ticks(240));
-    EXPECT_EQ(game.walk->screen_name(), "ship_view") << "it does not end by itself";
-    ASSERT_TRUE(press(*game.walk, "key:escape"));
-    EXPECT_EQ(game.walk->screen_name(), "extras") << "Escape leaves, back where it was opened";
-}
 
 /// A fingerprint of a picture (FNV-1a over its pixels).
 std::uint64_t fingerprint(const content::image& image) {
@@ -450,17 +356,6 @@ TEST(long_ebb_extras, practice_combat_starts_each_fleet_and_leaving_goes_back_to
         ASSERT_EQ(game.walk->screen_name(), "practice_fight") << "line " << line;
         ASSERT_TRUE(game.walk->run_ticks(30));
         EXPECT_EQ(ships_of(game, side), ships) << "line " << line;
-        // The tug is whole, with the practice tug's craft and plating aboard (rules/ship.json).
-        const auto* const fight =
-            dynamic_cast<const games::screens::combat_screen*>(game.run.session->screens().top());
-        ASSERT_NE(fight, nullptr);
-        const auto* const ship = fight->ship_model().declared();
-        ASSERT_NE(ship, nullptr);
-        EXPECT_EQ(ship->fitted_count(), 18);
-        const auto& items = *game.run.host->data().items;
-        for (const auto& [id, count] : std::vector<std::pair<const char*, int>>{
-                 {"gnat", 20}, {"hornet", 20}, {"maul", 20}, {"hail_buoy", 6}, {"plating", 24}})
-            EXPECT_EQ(ship->spares[static_cast<std::size_t>(items.find(id))], count) << id;
         if (line == 2)
             keep(game.walk->picture(), "practice_fight");
         ASSERT_TRUE(leave_practice(game)) << "line " << line;

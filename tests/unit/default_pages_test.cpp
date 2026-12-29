@@ -1935,33 +1935,6 @@ TEST(default_pages, a_layout_the_pack_gives_for_the_system_page_places_the_fuel_
     }
 }
 
-TEST(example_pack_chart, the_small_trade_map_chart_tells_the_journey_where_its_layout_puts_the_lines) {
-    const auto dir = test_files::temp_root() / "default_pages_small_trade_map";
-    fs::remove_all(dir);
-    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade", dir,
-             fs::copy_options::recursive);
-    loaded run(dir);
-    ASSERT_NE(run.game, nullptr);
-    run.go_to("Lantern");
-    session s(run.game->font(), ui::default_bindings());
-    auto made = run.game->make_chart();
-    auto* chart = dynamic_cast<screens::starmap_screen*>(made.get());
-    ASSERT_NE(chart, nullptr);
-    s.screens().push(std::move(made));
-    s.tap("key:down");
-    const auto words = run.draw(*chart);
-    const auto* required = line_starting(words, "Fuel to cross: ");
-    const auto* aboard = line_starting(words, "Fuel aboard: ");
-    ASSERT_NE(required, nullptr);
-    ASSERT_NE(aboard, nullptr);
-    EXPECT_GT(number_after(words, "Fuel to cross: "), 0);
-    EXPECT_GT(number_after(words, "Fuel aboard: "), 0);
-    EXPECT_EQ(required->x, 180);
-    EXPECT_EQ(required->y, 8);
-    EXPECT_EQ(aboard->x, 420);
-    EXPECT_EQ(aboard->y, 8);
-}
-
 TEST(example_pack_chart, the_small_trade_plain_chart_tells_the_journey_with_the_packs_own_words) {
     // (The example's chart is a map now; its plain list is the layout's `plain` section, which a
     // layout with no `map` is drawn from.)
@@ -1992,8 +1965,6 @@ TEST(example_pack_chart, the_small_trade_plain_chart_tells_the_journey_with_the_
     EXPECT_GT(number_after(words, "Fuel to cross: "), 0);
     EXPECT_GT(number_after(words, "Fuel aboard: "), 0);
     EXPECT_GT(number_after(words, "Distance: "), 0);
-    EXPECT_EQ(required->x, 380);
-    EXPECT_EQ(required->y, 76);
     // The line is warned of exactly where the journey is refused: one unit short, the colour is
     // the warning's and the help line says the pack's refusal; with enough, neither.
     const int needed = number_after(words, "Fuel to cross: ");

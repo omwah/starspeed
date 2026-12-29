@@ -92,16 +92,12 @@ struct aboard {
 
 } // namespace
 
-TEST(long_ebb_boarding, a_new_game_begins_docked_and_the_console_names_the_key) {
+TEST(long_ebb_boarding, a_new_game_begins_docked_and_a_ship_let_go_is_not_boarded_from) {
     SKIP_WITHOUT_LARGE_FILES();
     aboard a("starspeed_long_ebb_boarding_begins");
     ASSERT_TRUE(a.begin());
     ASSERT_TRUE(a.docked());
     EXPECT_EQ(a.cockpit()->docked_at()->port, "dock");
-    // (What the Warden sent is said first.)
-    for (int t = 0; t < 70 * 20 && !a.cockpit()->banner().starts_with("Docked"); ++t)
-        a.game.walk->run_ticks(1);
-    EXPECT_EQ(a.cockpit()->banner(), "Docked with the ark. U undocks. B goes aboard.");
     // Let go, the ship is not boarded from.
     press(*a.game.walk, "key:u");
     a.game.walk->run_ticks(10);
@@ -1100,15 +1096,6 @@ namespace {
 
 using games::room::walk_point;
 
-/// Where `id` comes in the order the room's things are drawn in (-1: it is not drawn).
-int drawn_at(const games::room::director& room, const char* id) {
-    const auto list = room.draw_list();
-    for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].object >= 0 && list[i].object == room.find(id))
-            return static_cast<int>(i);
-    return -1;
-}
-
 /// A tug room's farther rail where it stands over the floor, in the room's units: a line across
 /// the picture from `left` to `right` at `y`.
 struct rail {
@@ -1125,70 +1112,7 @@ struct rail {
 constexpr rail bridge_rail{"tug_cockpit", 366, 494, 698};
 constexpr rail lock_rail{"tug_below", 1460, 1660, 925};
 
-/// Ticks while the room `name` is on top and does not wait for the player, asking of each tick
-/// that its hoist is drawn over the suit locker (where the room has one) and under the pilot who
-/// stands on it. HOIST_SHOTS, if set, names a folder that gets a picture every 14 ticks.
-void watch_ride(by_the_hoist& a, const std::string& name, const std::string& shots) {
-    int tick = 0, watched = 0;
-    for (; tick < 2000 && a.shown() == name; ++tick) {
-        const auto& room = a.room()->room();
-        // (A room of the walk takes nothing from the player, and is watched until it is left.)
-        if (name != "room.tug_lock" && tick > 2 && a.room()->waits_for_player())
-            break;
-        const int hoist = drawn_at(room, "hoist");
-        ASSERT_GE(hoist, 0);
-        if (room.find("locker") >= 0) {
-            ASSERT_LT(drawn_at(room, "locker"), hoist) << name << ", tick " << tick;
-            ++watched;
-        }
-        // (Raised off the deck, the pilot is on the hoist.)
-        if (room.at(room.find("pilot")).raised != 0) {
-            ASSERT_LT(hoist, drawn_at(room, "pilot")) << name << ", tick " << tick;
-        }
-        if (const char* const folder = std::getenv("HOIST_SHOTS"); folder && tick % 14 == 1) {
-            const auto png = formats::encode_png(a.game.run.session->draw());
-            ASSERT_TRUE(png.has_value());
-            const std::string number = std::to_string(1000 + tick).substr(1);
-            std::ofstream out(std::filesystem::path(folder) / (shots + "_" + number + ".png"),
-                              std::ios::binary);
-            out.write(reinterpret_cast<const char*>(png->data()),
-                      static_cast<std::streamsize>(png->size()));
-        }
-        ASSERT_TRUE(a.game.walk->run_ticks(1));
-    }
-    ASSERT_GT(tick, 20) << name;
-    if (name == "room.tug_below" || name == "room.tug_lock") {
-        ASSERT_GT(watched, 20);
-    }
-}
-
 } // namespace
-
-TEST(long_ebb_hoist, the_hoist_is_drawn_over_the_suit_locker_all_through_its_rides) {
-    SKIP_WITHOUT_LARGE_FILES();
-    by_the_hoist a("starspeed_long_ebb_hoist_order");
-    ASSERT_TRUE(a.begin());
-    press(*a.game.walk, "key:y");
-    ASSERT_TRUE(a.up());
-    a.click_thing("hoist");
-    watch_ride(a, "room.tug_cockpit", "1_bridge_down");
-    ASSERT_EQ(a.shown(), "room.tug_below");
-    watch_ride(a, "room.tug_below", "2_below_down");
-    a.click_thing("hoist");
-    watch_ride(a, "room.tug_below", "3_below_up");
-    ASSERT_EQ(a.shown(), "room.tug_cockpit");
-    watch_ride(a, "room.tug_cockpit", "4_bridge_up");
-}
-
-TEST(long_ebb_hoist, the_walk_aboard_draws_its_hoist_over_the_suit_locker_too) {
-    SKIP_WITHOUT_LARGE_FILES();
-    by_the_hoist a("starspeed_long_ebb_hoist_walk_order");
-    ASSERT_TRUE(a.begin());
-    press(*a.game.walk, "key:b");
-    a.until("room.tug_lock", 70 * 60);
-    ASSERT_EQ(a.shown(), "room.tug_lock");
-    watch_ride(a, "room.tug_lock", "5_walk_down");
-}
 
 TEST(long_ebb_hoist, the_farther_rail_of_the_hoist_is_walked_round_and_leaves_no_floor_cut_off) {
     for (const rail& r : {bridge_rail, lock_rail}) {

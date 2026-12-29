@@ -68,9 +68,9 @@ Meeting a fleet on a journey (all three species are `hailable`; the program's ow
 - The target's display and the view from a launched craft draw the ships' meshes; the display looks down on the chosen target.
 - The ships of the fleets are drawn one and a half times the size of their models (`ENEMY` in `fight_tables.py`).
 
-How long a fight lasts (flown by `tests/long_ebb_pacing_test.cpp`, which steers the starting tug through the real cockpit
+How long a fight lasts (as measured with the pilot of `tests/long_ebb_pacing_test.cpp`, which steers the starting tug through the real cockpit
 with the keys: it stands still, turns to the ship nearest its sights, leads it and fires; the seed sets its reaction
-time and how true its aim must be; set `EBB_PACING_REPORT` to a file to have the table written there):
+time and how true its aim must be; no test holds these numbers):
 
 | Fleet | Length (seconds) | Parts lost of the tug's 22 (mean) | Notes |
 |---|---|---|---|

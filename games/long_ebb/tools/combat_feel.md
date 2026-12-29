@@ -104,7 +104,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   at once. `spin_decay_frames` is 120 (about 7 seconds), kept only for what the
   hold does not work on (a craft, wreckage): the hold, not the decay, ends the tumble of a ship. Before the ships flew by thrust the
   hammer's fight was sensitive to how quickly it stops turning after a ram (a hammer that stops sooner holds off fewer times against a tug that sits still), so a harder hold
-  than this one breaks `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds). The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts. The tug and the enemy
+  than this one has it hold off too seldom. The drift is true inertia (`drift_decay` 0): a thrown tug drifts until the player thrusts. The tug and the enemy
   ships take a blow's speed away with their own engines (see below); `thrust_cancel` 800 is for a ship that does not fly
   by thrust. A ship that cannot thrust at all (its top speed
   is 0: a kite, whose script holds it still, or the tug once its power cells are gone and its engines give nothing)
@@ -145,8 +145,8 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   units a frame) the thrust bends the velocity at most 0.25 units a frame a frame: a turn of the velocity has a radius of
   at least 506 units (20 m), and takes about 70 frames (4.7 s) for 90 degrees. A ram of a still kite at top speed slows
   the tug to about 40 of 90 and it is back at its top speed about 30 frames
-  on, under full throttle in either setting. Other values were tried against
-  `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` (it replaced a one-seed test whose six-bolt bound held on only 3 of 8 seeds), which is sensitive to what the tug does after a ram:
+  on, under full throttle in either setting. Other values were tried in
+  a two-minute fight with the hammer (a test since taken out), which is sensitive to what the tug does after a ram:
   of the values from 24 to 800 with `thrust_power_ref` 80 only 24 and 200 passed at the old top speed (the test is
   chaotic); it holds with 64 and the top speed of 90.
   The tug's bolts carry its velocity (`shots_inherit_velocity` 1), and with the velocity its own this is true in the air:
@@ -174,8 +174,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   which cannot thrust, drifts on from every knock like anything else that cannot.
   (`bolt_mass` was 0.7 when the ships weighed many times what they do. With the skiffs and sparks light, bolts of that
   weight set them tumbling under fire, past what their steering turns them.)
-  `the_hammer_charges_and_holds_off_whatever_the_seed_of_its_two_minutes` is chaotic: it asks five bolts in all of
-  every seed (it asked six until the ships were weighed in tonnes). A hammer's charge lasts 300 frames at most, and it
+  A hammer's charge lasts 300 frames at most, and it
   comes about only with the tug 3000 off (see `fights.md`). A destroyed ship pushes the ships near it away
   (`blast_impulse` 3000 thousandths of a speed unit times the dead ship's mass at its middle, falling to nothing at
   `blast_radius` 3000 units), each body by the share its size takes (`blast_by_size` 1: the square of its radius against
@@ -187,8 +186,7 @@ docs/modding/experimental/fight-world.md). The bump above is the original world'
   reference ram (a reduced mass of 441 at 330) takes out, and a head-on ram through the centres costs what it did by speed
   and reduced mass, to a point; one that turns the ship or strikes slanted takes less out and costs less (a kite at 400 that
   meets the tug 350 units off its line costs 46 where a square one costs 60). The hammer's rams stay in the band
-  decided for them: 57 at its top speed (280) on a still tug, and about 100 at 370 on a tug flying at it
-  (`long_ebb_feel.in_play_rams_of_the_tug_and_each_ship_cost_what_the_table_says` prints the table with `EBB_FEEL_REPORT`).
+  decided for them: 57 at its top speed (280) on a still tug, and about 100 at 370 on a tug flying at it.
 - The bodies of a system pull ships and craft by formula (`gravity_constant` 2, thousandths; `gravity_feel` 3 and
   `gravity_between` 0, as the defaults have them: ships and craft feel it, only the sky pulls). The masses are in
   `content/cockpit.json`: the world `world_mass` 12,000,000, the sun `sun_mass` 2,000,000,000 and Harbour's ark
@@ -313,8 +311,7 @@ world and for the sun (`scenery.sky` in `content/cockpit.json`; the owner may ch
 The pull at the arrival is kept as it was: the mass of each body is the flat one (world 12,000,000 and sun
 2,000,000,000 mass units) times the square of the ratio of its true distance to the flat one, so that mass over the square
 of the distance is what it was (up to the mantissa's rounding, 2^-48): at Harbour a coasting tug gains about 3.9 fine units a
-second each second as before (the flat and the sky packs' tugs agree to a hundredth,
-`long_ebb_cockpit.the_pull_of_the_worlds_and_suns_at_arrival_is_what_the_flat_bodies_gave`). What changed is that the
+second each second as before (the flat and the sky packs' tugs agreed to a hundredth). What changed is that the
 distance to a body no longer shrinks as the tug flies toward it, for the fight's space is a few million units across and a
 world is hundreds of millions off: the pull changes by the share of the true distance the tug has flown (at the farthest
 point of the space, about a half of one percent at Harbour). Flying toward the world no longer brings it near: it can be

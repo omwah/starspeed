@@ -15,7 +15,6 @@
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/scene3d/scene3d_screen.h"
-#include "games/wide/screens/drive_burn.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
@@ -534,169 +533,6 @@ TEST(long_ebb_scene3d, the_drives_burn_is_hidden_by_the_hull_ahead_of_it_and_see
     EXPECT_GT(pixels_differing(pictures[2], pictures[3]), 2000u) << "the burn is seen from behind";
 }
 
-TEST(long_ebb_scene3d, the_drives_burn_glows_once_a_nozzle_about_its_middle) {
-    // The burn's lamps glow one to a lamp (layouts/cinematic.json's burn_glow): its white-hot
-    // throat is one lamp for each glow, whose middle is the glow's point on the nozzle's axis, so
-    // its glow is about the middle of the nozzle from whichever side it is seen (a glow to each of
-    // its triangles in sight gathered toward the side that faced the eye, off the nozzle).
-    const auto layout = games::supply::read_cinematic_layout(text_of("layouts/cinematic.json"),
-                                                             "layouts/cinematic.json");
-    ASSERT_TRUE(layout) << layout.error().message;
-    ASSERT_EQ(layout->glows.size(), 3u);
-    EXPECT_TRUE(layout->burn_glow.each_lamp);
-    for (const int level : {20, 100})
-        for (int phase = 0; phase < games::screens::drive_burn_phases; ++phase) {
-            auto burn = games::screens::drive_burn(layout->glows, level, phase, {});
-            games::present::glow_each_lamp(burn);
-            // (Six parts to a flame, the throat first.)
-            ASSERT_EQ(burn.parts.size(), layout->glows.size() * 6);
-            for (std::size_t g = 0; g < layout->glows.size(); ++g) {
-                const auto& throat = burn.parts[g * 6];
-                ASSERT_TRUE(throat.lamp);
-                ASSERT_EQ(throat.lamps.size(), 1u) << "one lamp a throat";
-                EXPECT_EQ(throat.lamps[0].triangles.size(), throat.indices.size() / 3);
-                float lo_x = 1e9f, hi_x = -1e9f, lo_y = 1e9f, hi_y = -1e9f;
-                for (const auto& p : throat.points) {
-                    lo_x = std::min(lo_x, p.x), hi_x = std::max(hi_x, p.x);
-                    lo_y = std::min(lo_y, p.y), hi_y = std::max(hi_y, p.y);
-                }
-                // (The ship's x across and z up are the model's x and y.)
-                const auto& at = layout->glows[g].at;
-                EXPECT_NEAR((lo_x + hi_x) / 2, at.x, 0.5) << "glow " << g;
-                EXPECT_NEAR((lo_y + hi_y) / 2, at.z, 0.5) << "glow " << g;
-            }
-        }
-}
-
-TEST(long_ebb_scene3d, the_lamps_glow_softly_and_the_same_in_every_list_of_meshes) {
-    // One look for every lamp of the game: tools/lamp_glow.json, which the tools write into every
-    // list of meshes, and the burn's in layouts/cinematic.json; softer than the full glow, one to a
-    // lamp, and held near the lamp.
-    const auto look = json_of("tools/lamp_glow.json");
-    const render::glow_look expected{look.at("strength").get<int>(), look.at("reach").get<int>(),
-                                     look.at("most").get<int>()};
-    EXPECT_LT(expected.strength, 100);
-    EXPECT_GT(expected.strength, 0);
-    EXPECT_LT(expected.reach, 100);
-    EXPECT_GT(expected.most, 0);
-    EXPECT_EQ(look.at("each"), "lamp");
-    for (const char* file : {"models/ships.json", "models/bodies.json", "models/fleet.kites.json",
-                             "models/fleet.hammers.json", "models/fleet.skiffs.json"}) {
-        const auto list = games::supply::read_mesh_list_json(text_of(file), file);
-        ASSERT_TRUE(list) << list.error().message;
-        EXPECT_EQ(list->lamp_glow.look, expected) << file;
-        EXPECT_TRUE(list->lamp_glow.each_lamp) << file;
-    }
-    const auto layout = games::supply::read_cinematic_layout(text_of("layouts/cinematic.json"),
-                                                             "layouts/cinematic.json");
-    ASSERT_TRUE(layout) << layout.error().message;
-    EXPECT_EQ(layout->burn_glow.look, expected);
-    EXPECT_TRUE(layout->burn_glow.each_lamp);
-}
-
-TEST(long_ebb_scene3d, each_lamp_of_the_tug_has_its_glass_and_no_window_of_the_ark_is_one) {
-    // Near and far: a glass each, of the lamp's own colour. The ark's lamps shine from beside her
-    // and off her hull: none of her windows goes dark with them.
-    SKIP_WITHOUT_LARGE_FILES();
-    const auto looks = games::supply::read_model_looks_json(text_of("content/model_looks.json"),
-                                                            "content/model_looks.json");
-    ASSERT_TRUE(looks) << looks.error().message;
-    const auto list =
-        games::supply::read_mesh_list_json(text_of("models/ships.json"), "models/ships.json");
-    ASSERT_TRUE(list) << list.error().message;
-    for (const auto& entry : list->entries) {
-        const auto* const lamps = games::supply::look_of(looks->lamps, "ships:" + entry.name);
-        if (!lamps)
-            continue;
-        std::vector<std::string> files{entry.file};
-        for (const auto& level : entry.levels)
-            files.push_back(level.file);
-        for (const auto& file : files) {
-            SCOPED_TRACE(entry.name + " " + file);
-            const auto bytes = text_of("models/" + file);
-            const auto model = formats::decode_gltf(
-                {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-            ASSERT_TRUE(model);
-            auto mesh = games::present::make_mesh_model(*model, entry.scale);
-            std::vector<games::present::lamp_place> places;
-            for (const auto& l : *lamps)
-                places.push_back({{l.at[0], l.at[2], -l.at[1]}, static_cast<int>(places.size())});
-            games::present::find_glass(mesh, places);
-            const bool tug = entry.name.starts_with("tug");
-            for (std::size_t k = 0; k < lamps->size(); ++k) {
-                SCOPED_TRACE((*lamps)[k].id);
-                const auto is_its = [k](const auto& part) {
-                    return part.lit_by == std::uint32_t{1} << k;
-                };
-                ASSERT_EQ(std::ranges::count_if(mesh.parts, is_its), tug ? 1 : 0);
-                if (!tug)
-                    continue;
-                const auto& glass = *std::ranges::find_if(mesh.parts, is_its);
-                const auto& c = (*lamps)[k].colour;
-                EXPECT_EQ(std::ranges::max_element(c) - c.begin(),
-                          std::ranges::max_element(glass.colour.begin(), glass.colour.begin() + 3) -
-                              glass.colour.begin())
-                    << "its strongest colour";
-            }
-        }
-    }
-}
-
-TEST(long_ebb_scene3d, the_arks_windows_lie_over_her_hull_and_are_raised_over_it) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // Her windows and lamps stand thousandths of a unit out of her hull, which the depth of a view
-    // from tens of thousands of units cannot tell apart: each of her meshes gives a decal_gap past
-    // the largest of those, and the faces that lie so are raised over the hull, as the game reads
-    // her. The lit windows (emissive) and the dark ones (the darkest grey) are among them.
-    for (const auto& [file, name] :
-         {std::pair{"models/bodies.json", "ark"},
-          std::pair{"models/bodies.json", "ark_chart_weld_line"},
-          std::pair{"models/ships.json", "ark"}, std::pair{"models/ships.json", "ark_unfurled"}}) {
-        SCOPED_TRACE(std::string(file) + " " + name);
-        const auto list = games::supply::read_mesh_list_json(text_of(file), file);
-        ASSERT_TRUE(list) << list.error().message;
-        const auto entry =
-            std::ranges::find_if(list->entries, [&](const auto& e) { return e.name == name; });
-        ASSERT_NE(entry, list->entries.end());
-        EXPECT_GE(entry->decal_gap, 0.003);
-        EXPECT_LE(entry->decal_gap, 0.005);
-        const auto bytes = text_of("models/" + entry->file);
-        const auto model = formats::decode_gltf(
-            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-        ASSERT_TRUE(model);
-        auto mesh = games::present::make_mesh_model(*model, entry->scale);
-        games::present::glow_each_lamp(mesh);
-        const auto parts = mesh.parts.size();
-        games::present::raise_decals(mesh, entry->decal_gap * entry->scale);
-        EXPECT_GT(mesh.parts.size(), parts) << "parts split by their layers";
-        std::size_t raised_faces = 0, raised_lamps = 0, raised_dark = 0;
-        int highest = 0;
-        for (const auto& part : mesh.parts) {
-            if (part.raised == 0)
-                continue;
-            highest = std::max(highest, part.raised);
-            raised_faces += part.indices.size() / 3;
-            raised_lamps += part.lamp ? 1 : 0;
-            raised_dark += part.colour[0] < 0.12f && part.colour[0] > 0.1f ? 1 : 0;
-        }
-        EXPECT_GT(raised_faces, 300u);
-        EXPECT_GT(raised_lamps, 0u);
-        EXPECT_GT(raised_dark, 0u);
-        EXPECT_LE(highest, games::present::most_raised);
-        // (Each lamp is raised whole: no lamp has triangles in two parts.)
-        std::size_t lamps = 0;
-        for (const auto& part : mesh.parts)
-            if (part.lamp) {
-                lamps += part.lamps.size();
-                std::size_t own = 0;
-                for (const auto& lamp : part.lamps)
-                    own += lamp.triangles.size();
-                EXPECT_EQ(own, part.indices.size() / 3);
-            }
-        EXPECT_GT(lamps, 0u);
-    }
-}
-
 // ---- words and choices ------------------------------------------------------------------------------
 
 /// A variable the fixture's mod writes.
@@ -870,7 +706,6 @@ TEST(long_ebb_scene3d, words_and_choices_play_the_same_each_time_with_the_same_k
     for (std::size_t i = 1; i < first.pictures.size(); ++i)
         EXPECT_NE(first.pictures[i], first.pictures[i - 1]) << i;
 }
-
 
 TEST(long_ebb_scene3d, photo_mode_stands_the_scene_still_and_goes_back_to_where_it_was) {
     SKIP_WITHOUT_LARGE_FILES();

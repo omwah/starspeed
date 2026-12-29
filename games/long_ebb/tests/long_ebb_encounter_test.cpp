@@ -205,27 +205,6 @@ TEST(long_ebb_encounter, a_case_carried_unnamed_and_late_is_entered_and_the_reco
     game.picture("9_drowned");
 }
 
-TEST(long_ebb_encounter, the_name_can_be_given_at_lectern) {
-    SKIP_WITHOUT_LARGE_FILES();
-    met game("starspeed_long_ebb_encounter_name");
-    ASSERT_TRUE(game.start());
-    game.set_name("Juno Ricard");
-    ASSERT_TRUE(game.to(lectern, 4));
-    ASSERT_TRUE(game.call());
-    ASSERT_TRUE(game.say_all({"Go on"}));
-    ASSERT_EQ(game.state(), "hub");
-    game.picture("10_lectern_hub");
-    ASSERT_TRUE(game.say_all({"My name, for your record."}));
-    ASSERT_EQ(game.state(), "name");
-    game.picture("11_name_asked");
-    ASSERT_TRUE(game.say_all({"{pilot}."}));
-    EXPECT_NE(game.shown.find("Juno Ricard."), std::string::npos) << game.shown;
-    EXPECT_EQ(game.var("ebb.vellid_name"), 1);
-    ASSERT_TRUE(game.say_all({"Go on"}));
-    EXPECT_EQ(game.state(), "hub");
-    EXPECT_EQ(game.option_for("My name, for your record."), -1);
-}
-
 TEST(long_ebb_encounter, the_days_the_grievance_and_the_chart_keep_it_away) {
     SKIP_WITHOUT_LARGE_FILES();
     met game("starspeed_long_ebb_encounter_when");

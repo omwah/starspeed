@@ -418,8 +418,7 @@ The ships have no `extras` and are drawn as they are.
 - **The ark in the fight's space, a frame:** she is drawn in the ships' pass, large, and her model went from 1,448
   triangles to 3,153 when her windows were made a window each (3,136 now that a plate built with a face each
   way is written once: below). What a frame's whole picture takes in software
-  (1920 x 1080, a release build, the mean of 40; `long_ebb_cockpit.the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`
-  prints it with `EBB_PROBE_REPORT` set), in milliseconds, with her model before, with it now, and without her:
+  (1920 x 1080, a release build, the mean of 40), in milliseconds, with her model before, with it now, and without her:
 
   | The tug | Before | Now | Without her |
   |---|---|---|---|

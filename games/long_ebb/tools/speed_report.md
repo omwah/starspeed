@@ -8,8 +8,9 @@ never rebalanced for the fast regime and are far too fast at 1150. The setting a
 it stay, and the fast regime stays available as an option (set `ship_speed_percent` to 1150 in
 `rules/fight_world.json`, and see "Turning it on" below): it is for a later design with two speeds,
 one for the fights and one for the long flights between bases. Every time below but the runs at the
-bases' hulls (marked) is measured by flying the tug of the game's own fight in the wide world
-(`tests/long_ebb_speed_test.cpp`), frame by frame, not worked out by a formula.
+bases' hulls (marked) was measured by flying the tug of the game's own fight in the wide world,
+frame by frame, not worked out by a formula. No test holds these times any more (2026-12-29): the test
+that measured them, and the balance tests named below, were taken out, as balance is not tested.
 
 ## The numbers as shipped (100)
 
@@ -263,14 +264,3 @@ shipped): the thruster is held for 1,174 frames, 67 seconds, at each.
   of the skiffs', in three minutes against the skiffs, which come within 258 units of the tug and
   pass): they are the fights to rebalance for it, and the reason the game ships at 100. The kites'
   fight is won as before.
-
-## How to regenerate
-
-The tables above are printed by the test. From a build with the large files:
-
-    EBB_SPEED_REPORT=1 build/<dir>/tests/starspeed_unit_tests --gtest_filter='long_ebb_speed.*'
-
-(The game's files are found by the build; `STARSPEED_REQUIRE_DATA` and the data variables are the
-ones the other tests need.) The test asserts every number, so a change that moves one fails it and
-says what the new figures are: copy them into the constants at the top of the test and the tables
-here.

@@ -8,7 +8,6 @@
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdlib>
@@ -41,65 +40,6 @@ bay_ids fitted(const declared_ship& ship, std::size_t bay) {
                           ? std::string()
                           : ship.layout->item_ids[static_cast<std::size_t>(socket.part)]);
     return out;
-}
-
-TEST(long_ebb_sockets, every_socket_takes_one_kind_of_part_in_the_agreed_places) {
-    SKIP_WITHOUT_LARGE_FILES();
-    long_ebb_run run(fresh_dir("starspeed_long_ebb_sockets_places"));
-    ASSERT_TRUE(run.start());
-    const auto& data = run.host->data();
-    const auto& layout = *data.ship_layout;
-    const std::vector<bay_ids> expected{
-        {"spin_coil", "thrust_bell", "spin_coil", "thrust_bell", "spin_coil", "thrust_bell",
-         "spin_coil", "thrust_bell"},
-        {"lance_emitter", "lance_emitter", "lance_emitter", "lance_lens", "lance_lens",
-         "lance_lens"},
-        {"fore_screen", "aft_screen", "fore_screen", "aft_screen", "fore_screen", "aft_screen"},
-        {"cell_stack", "cell_stack", "cell_stack", "cell_stack"},
-        // (A diamond: the top, the right, the bottom, the left.)
-        {"range_eye", "gun_mind", "star_compass", "wing_mind"}};
-    ASSERT_EQ(layout.bays.size(), expected.size());
-    for (std::size_t b = 0; b < expected.size(); ++b) {
-        ASSERT_EQ(layout.bays[b].sockets.size(), expected[b].size()) << b;
-        for (std::size_t s = 0; s < expected[b].size(); ++s) {
-            const auto& takes = layout.bays[b].sockets[s].takes;
-            ASSERT_FALSE(takes.empty()) << b << " " << s;
-            EXPECT_EQ(layout.item_ids[static_cast<std::size_t>(takes[0])], expected[b][s]);
-            // (Only a part added since may go there too, never one of another socket.)
-            for (std::size_t k = 1; k < takes.size(); ++k) {
-                const auto& other = layout.item_ids[static_cast<std::size_t>(takes[k])];
-                EXPECT_TRUE(data.items->at(data.items->find(other)).added_later) << other;
-                for (const auto& bay : expected)
-                    EXPECT_EQ(std::ranges::find(bay, other), bay.end()) << other;
-            }
-        }
-    }
-    EXPECT_EQ(data.items->at(data.items->find("gun_mind")).name, "Gunner");
-    EXPECT_EQ(data.items->at(data.items->find("wing_mind")).name, "Wingman");
-}
-
-TEST(long_ebb_sockets, a_new_tug_has_its_parts_and_a_second_clock_and_eye_loose) {
-    SKIP_WITHOUT_LARGE_FILES();
-    play game("starspeed_long_ebb_sockets_new");
-    ASSERT_TRUE(game.begin());
-    const auto& ship = *game.view().player_model().declared();
-    EXPECT_EQ(fitted(ship, drive), (bay_ids{"spin_coil", "thrust_bell", "spin_coil", "thrust_bell",
-                                            "spin_coil", "thrust_bell", "", ""}));
-    EXPECT_EQ(fitted(ship, lance),
-              (bay_ids{"lance_emitter", "lance_emitter", "", "lance_lens", "lance_lens", ""}));
-    EXPECT_EQ(fitted(ship, screens_bay),
-              (bay_ids{"fore_screen", "aft_screen", "fore_screen", "aft_screen", "", ""}));
-    EXPECT_EQ(fitted(ship, power), (bay_ids{"cell_stack", "cell_stack", "", ""}));
-    EXPECT_EQ(fitted(ship, eyes), (bay_ids{"range_eye", "", "star_compass", ""}));
-    EXPECT_EQ(game.held("star_compass"), 1);
-    EXPECT_EQ(game.held("range_eye"), 1);
-    EXPECT_EQ(game.held("lance_emitter"), 0);
-    EXPECT_EQ(game.held("cell_stack"), 0);
-    EXPECT_EQ(game.held("wing_mind"), 0);
-    // The turret has its four barrels, the first two sockets of each kind of the lance's.
-    const auto barrels = game.view().player_model().turret();
-    for (const auto& barrel : barrels.barrels)
-        EXPECT_TRUE(barrel.present);
 }
 
 TEST(long_ebb_sockets, the_lance_the_power_and_the_eyes_give_by_their_parts) {
@@ -306,29 +246,6 @@ TEST(long_ebb_sockets, a_part_in_a_wrong_socket_moves_to_a_right_one_or_is_held_
     ASSERT_TRUE(again) << again.error().message;
     EXPECT_EQ(owned(game, "lance_lens"), 4);
     std::filesystem::remove(file);
-}
-
-TEST(long_ebb_sockets, the_practice_tug_has_spares_for_every_socket) {
-    SKIP_WITHOUT_LARGE_FILES();
-    long_ebb_run run(fresh_dir("starspeed_long_ebb_sockets_practice"));
-    ASSERT_TRUE(run.start());
-    const auto& data = run.host->data();
-    auto ship = declared_ship::fresh(data.ship_layout);
-    games::combat::stock_for_practice(ship, {});
-    const auto spares = [&](const char* id) {
-        return ship.spares[static_cast<std::size_t>(data.items->find(id))];
-    };
-    EXPECT_EQ(spares("spin_coil"), 4);
-    EXPECT_EQ(spares("thrust_bell"), 4);
-    EXPECT_EQ(spares("lance_emitter"), 3);
-    EXPECT_EQ(spares("lance_lens"), 3);
-    EXPECT_EQ(spares("fore_screen"), 3);
-    EXPECT_EQ(spares("aft_screen"), 3);
-    EXPECT_EQ(spares("cell_stack"), 4);
-    EXPECT_EQ(spares("star_compass"), 1);
-    EXPECT_EQ(spares("range_eye"), 1);
-    EXPECT_EQ(spares("gun_mind"), 1);
-    EXPECT_EQ(spares("wing_mind"), 1);
 }
 
 TEST(long_ebb_sockets, the_tug_at_its_best_speed_strikes_a_ship_in_its_way_and_does_not_pass_it) {

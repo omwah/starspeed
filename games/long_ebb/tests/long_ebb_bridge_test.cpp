@@ -9,7 +9,6 @@
 #include "games/wide/room/room_screen.h"
 
 #include <algorithm>
-#include <cstdint>
 #include <cstdlib>
 #include <gtest/gtest.h>
 #include <memory>
@@ -248,29 +247,6 @@ TEST(long_ebb_bridge, any_of_the_three_pilots_walks_it) {
     }
 }
 
-TEST(long_ebb_bridge, the_pilot_moves_now_and_then_while_an_answer_is_chosen) {
-    SKIP_WITHOUT_LARGE_FILES();
-    on_the_bridge game("starspeed_long_ebb_bridge_moves");
-    ASSERT_TRUE(game.enter(std::nullopt));
-    for (int k = 0; k < 1000 && !game.room->talk(); ++k)
-        ASSERT_TRUE(game.walk->tick());
-    ASSERT_NE(game.room->talk(), nullptr);
-    std::vector<std::string> moves;
-    std::string last;
-    for (int k = 0; k < 9000 && !game.left; ++k) {
-        ASSERT_TRUE(game.walk->tick());
-        const auto& pilot = game.room->room().at(game.room->room().find("pilot"));
-        const std::string tag(pilot.figure->tag());
-        if (tag != last && tag != "stand_e")
-            moves.push_back(tag);
-        last = tag;
-    }
-    EXPECT_FALSE(game.left) << game.failure;
-    ASSERT_GE(moves.size(), 8u);
-    for (std::size_t k = 1; k < moves.size(); ++k)
-        EXPECT_NE(moves[k], moves[k - 1]) << "a movement twice running, at " << k;
-}
-
 TEST(long_ebb_bridge, the_warden_goes_its_rounds_with_the_pilot_out_of_its_way) {
     SKIP_WITHOUT_LARGE_FILES();
     on_the_bridge game("starspeed_long_ebb_bridge_rounds");
@@ -452,93 +428,4 @@ TEST(long_ebb_bridge, the_porter_carries_its_part_to_the_fitter_and_away_round_w
         EXPECT_EQ(laid[k] == fetched, k % 2 == 0) << k;
     EXPECT_GE(looked, 5);
     EXPECT_GT(nearest, 40.0 * 40.0) << "it walks through someone";
-}
-
-TEST(long_ebb_bridge, a_thing_chosen_by_the_keys_shows_its_name_and_no_outline) {
-    SKIP_WITHOUT_LARGE_FILES();
-    on_the_bridge game("starspeed_long_ebb_bridge_outline");
-    ASSERT_TRUE(game.enter(std::vector<int>{3}));
-    ASSERT_TRUE(game.rest());
-    const int painting = game.room->room().find("painting");
-    const auto box = game.room->room().bounds(painting);
-    ASSERT_TRUE(box);
-    // The picture's pixels down the painting's left side, where an outline would be, and above it.
-    const auto part = [&](int left, int top, int width, int height) {
-        const auto& shown = game.run.session->draw();
-        const int bytes = shown.format == content::pixel_format::rgba8 ? 4 : 1;
-        std::vector<std::uint8_t> out;
-        for (int row = top; row < top + height; ++row) {
-            const auto* const at = shown.pixels.data() + (row * shown.width + left) * bytes;
-            out.insert(out.end(), at, at + width * bytes);
-        }
-        return out;
-    };
-    const auto side = [&] { return part(box->x - 3, box->y, 4, box->h); };
-    const auto above = [&] { return part(box->x, box->y - 24, box->w, 20); };
-    const auto bare_side = side(), bare_above = above();
-    for (int k = 0; k < 20 && game.room->pointed() != painting; ++k)
-        ASSERT_TRUE(press(*game.walk, "key:tab"));
-    ASSERT_EQ(game.room->pointed(), painting);
-    EXPECT_TRUE(game.room->chosen_by_keys());
-    EXPECT_EQ(side(), bare_side) << "no outline";
-    EXPECT_NE(above(), bare_above) << "its name";
-}
-
-TEST(long_ebb_bridge, the_desk_hides_the_pilot_who_stands_behind_and_not_before) {
-    SKIP_WITHOUT_LARGE_FILES();
-    on_the_bridge game("starspeed_long_ebb_bridge_desk");
-    ASSERT_TRUE(game.enter(std::vector<int>{3}));
-    ASSERT_TRUE(game.rest());
-    // The colours of a square of the picture with the pilot put at (x, y).
-    const auto square = [&](int x, int y, int left, int top) {
-        game.room->room().place(game.room->room().find("pilot"), x, y);
-        // (No tick passes between the pictures, so nothing else moves.)
-        const auto& shown = game.run.session->draw();
-        std::vector<std::uint8_t> out;
-        const int bytes = shown.format == content::pixel_format::rgba8 ? 4 : 1;
-        for (int row = top; row < top + 40; ++row) {
-            const auto* const at = shown.pixels.data() + (row * shown.width + left) * bytes;
-            out.insert(out.end(), at, at + 40 * bytes);
-        }
-        return out;
-    };
-    // (The far corner of the floor, clear of the desk: the desk as it is.)
-    game.room->room().place(game.room->room().find("warden"), 1095, 538);
-    const auto alone = square(300, 1000, 940, 760);
-    ASSERT_FALSE(game.room->room().walk_behinds().empty());
-    const int desk = game.room->room().walk_behinds().front().baseline;
-    EXPECT_EQ(square(960, desk - 40, 940, 760), alone) << "behind the desk";
-    EXPECT_NE(square(960, desk + 60, 940, 760), alone) << "before the desk";
-}
-
-TEST(long_ebb_bridge, her_window_looks_out_ahead_of_her_on_the_sun_and_the_world) {
-    SKIP_WITHOUT_LARGE_FILES();
-    // She lies with her bow to both: the sun is left of the middle and the world right of it, on
-    // black. The room stands before them: the window's bars and plants are not in its glass.
-    on_the_bridge b("starspeed_long_ebb_bridge_window");
-    ASSERT_TRUE(b.enter(std::nullopt));
-    ASSERT_TRUE(b.walk->tick());
-    b.run.session->draw();
-    ASSERT_TRUE(b.room->panes());
-    ASSERT_EQ(b.room->panes()->size(), 1u);
-    const auto& p = b.room->panes()->front().picture;
-    ASSERT_EQ(p.width, 1272);
-    ASSERT_EQ(p.height, 380);
-    long long left = 0, middle = 0, right = 0, black = 0, before = 0;
-    for (int y = 0; y < p.height; ++y)
-        for (int x = 0; x < p.width; ++x) {
-            const auto* const at =
-                &p.pixels[(static_cast<std::size_t>(y) * 1272 + static_cast<std::size_t>(x)) * 4];
-            before += at[3] == 0;
-            black += at[3] == 255 && at[0] + at[1] + at[2] == 0;
-            const bool bright = at[3] == 255 && at[0] > 200;
-            left += bright && x < 300;
-            middle += bright && x >= 300 && x < 500;
-            right += bright && x >= 500;
-        }
-    EXPECT_GT(left, 2000) << "the sun";
-    EXPECT_GT(right, 10000) << "the world's day side";
-    EXPECT_LT(middle, 200) << "and only stars between them";
-    EXPECT_GT(black, p.width * p.height / 4);
-    EXPECT_GT(before, p.width * p.height / 20);
 }

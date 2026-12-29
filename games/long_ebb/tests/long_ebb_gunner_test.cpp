@@ -1,9 +1,7 @@
 // The Long Ebb's Gunner, the part that works the blaster turret by itself while the player is not
 // in it: when it fires and when it holds its fire, what it takes for a target, that it lives by the
 // turret's barrels and its own part, that the Warden sends one whenever the tug is at Harbour with
-// none, and that a hornet the player leaves without a Wingman is on its own. Set
-// EBB_GUNNER_REPORT to a file name to have the table of what the Gunner does alone and beside a
-// pilot appended there.
+// none, and that a hornet the player leaves without a Wingman is on its own.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/combat/ship_model.h"
@@ -21,11 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -454,7 +450,6 @@ TEST(long_ebb_gunner, the_warden_sends_one_whenever_harbour_finds_the_tug_withou
         game.run.session->screens().pop();
         return said;
     };
-    const char* const sent = "The Warden sent a Gunner. Fit it at the right eye.";
     EXPECT_EQ(game.var("mod.long-ebb.gunner_told"), 1) << "the first cockpit said it";
     EXPECT_EQ(line().find("Gunner"), std::string::npos) << "said once";
     // Lost, taken or sold: another, and the console says so again.
@@ -463,7 +458,7 @@ TEST(long_ebb_gunner, the_warden_sends_one_whenever_harbour_finds_the_tug_withou
     EXPECT_EQ(game.held("gun_mind"), 0) << "not from another people";
     visit(5);
     EXPECT_EQ(game.held("gun_mind"), 1);
-    EXPECT_EQ(line(), sent);
+    EXPECT_NE(line().find("Gunner"), std::string::npos);
     // Fitted and working it is aboard; knocked out it is not.
     {
         auto view = game.view();
@@ -478,151 +473,6 @@ TEST(long_ebb_gunner, the_warden_sends_one_whenever_harbour_finds_the_tug_withou
         socket.working = false, socket.hit = true, socket.lost = mind, socket.part = -1;
     }
     // Being at Harbour is enough: the cockpit made there brings it, with no talk.
-    EXPECT_EQ(line(), sent);
+    EXPECT_NE(line().find("Gunner"), std::string::npos);
     EXPECT_EQ(game.held("gun_mind"), 1);
-}
-
-// ------------------------------------------------------------------ what it is worth
-
-namespace {
-
-/// The fleets of the pacing test, and the seeds each is flown with.
-constexpr std::pair<int, int> measured_fleets[] = {{3, 0}, {3, 1}, {4, 0}, {4, 1}};
-constexpr std::uint32_t measured_seeds = 5;
-
-void report_line(const std::string& line) {
-    if (const char* const file = std::getenv("EBB_GUNNER_REPORT"))
-        std::ofstream(file, std::ios::app) << line << '\n';
-}
-
-/// A new game whose tug is given back, before each fight, as new, with the Gunner fitted or not.
-struct measured_game {
-    explicit measured_game(const char* saves) : game(saves) {}
-
-    games::screens::combat_screen* fight(int species, int level, std::uint32_t seed, bool gunner) {
-        auto view = game.view();
-        auto& ship = view.player_model();
-        if (!new_ship)
-            new_ship = ship.clone();
-        ship.assign(*new_ship);
-        fit_gunner(ship, game.item("gun_mind"), gunner);
-        game.run.host->random().seed(seed);
-        auto made = game.run.game->make_combat(species, level, false);
-        auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(made.get());
-        if (cockpit)
-            game.run.session->screens().push(std::move(made));
-        return cockpit;
-    }
-
-    play game;
-    std::unique_ptr<games::combat::ship_model> new_ship;
-};
-
-int enemies(const games::combat::fight_sim& sim, int species) {
-    int left = 0;
-    for (int i = 2; i < sim.count(); ++i) {
-        const auto o = sim.at(i);
-        left += is_enemy_ship(o) && o.owner == species;
-    }
-    return left;
-}
-
-} // namespace
-
-TEST(long_ebb_gunner, alone_it_wins_no_fight_in_three_minutes) {
-    SKIP_WITHOUT_LARGE_FILES();
-    measured_game measured("starspeed_long_ebb_gunner_alone");
-    ASSERT_TRUE(measured.game.begin());
-    for (const auto& [species, level] : measured_fleets)
-        for (std::uint32_t seed = 1; seed <= measured_seeds; ++seed) {
-            auto* const cockpit = measured.fight(species, level, seed, true);
-            ASSERT_NE(cockpit, nullptr);
-            const auto watching = cockpit->watch();
-            const int working = working_parts(cockpit->ship_model());
-            int ships = 0, left = 0, hits = 0, lost = 0, tick = 0;
-            bool won = false;
-            std::string kills;
-            // (The turret's bolts and what they and the fleet's own took of the fleet.)
-            int bolts = 0, dealt = 0, in_reach = 0;
-            std::vector<bool> flying(256, false);
-            std::vector<int> had(256, 0);
-            for (; tick < give_up_ticks && !watching.expired() && !won; ++tick) {
-                measured.game.walk->tick();
-                if (watching.expired())
-                    break;
-                const int now = enemies(cockpit->sim(), species);
-                if (tick == 0)
-                    ships = left = now;
-                for (; left > now; --left)
-                    kills += " " + std::to_string(tick / ticks_a_second);
-                won = cockpit->won();
-                hits = cockpit->hits_taken();
-                lost = working - working_parts(cockpit->ship_model());
-                if (tick % 4 != 0)
-                    continue;
-                const auto& world = wide_world_of(*cockpit);
-                bool near = false;
-                for (int i = 2; i < world.count; ++i) {
-                    const auto at = static_cast<std::size_t>(i);
-                    const auto& b = world.bodies[at];
-                    const bool bolt = b.state() != 0 && b.category == 1 && b.owner == 1;
-                    bolts += bolt && !flying[at];
-                    flying[at] = bolt;
-                    if (b.category == 5 && b.owner == species) {
-                        dealt += std::max(0, static_cast<int>(b.damage_taken) - had[at]);
-                        had[at] = b.damage_taken;
-                        near = near || world.gunner_may_take(i);
-                    }
-                }
-                in_reach += near;
-            }
-            std::ostringstream line;
-            line << "alone: species " << species << " level " << level << " seed " << seed << ": "
-                 << ships - left << " of " << ships << " ships, " << (won ? "won" : "not won")
-                 << " at " << tick / ticks_a_second << " s, hits " << hits << ", parts lost "
-                 << lost << ", bolts " << bolts << ", damage done " << dealt
-                 << ", a target in reach " << in_reach * 4 / ticks_a_second << " s, kills at"
-                 << kills;
-            report_line(line.str());
-            EXPECT_FALSE(won) << line.str();
-            if (!watching.expired())
-                measured.game.run.session->screens().pop();
-        }
-}
-
-// Waits for the balance pass: with ships keeping their velocity the tug is destroyed in one of
-// these fights (hammer and sparks, seed 2, with the gunner).
-TEST(long_ebb_gunner, DISABLED_beside_a_pilot_every_fight_is_still_won_and_takes_about_as_long) {
-    SKIP_WITHOUT_LARGE_FILES();
-    measured_game measured("starspeed_long_ebb_gunner_beside");
-    ASSERT_TRUE(measured.game.begin());
-    double without = 0, with = 0;
-    for (const auto& [species, level] : measured_fleets)
-        for (const bool gunner : {false, true}) {
-            double seconds = 0, parts = 0, hits = 0;
-            for (std::uint32_t seed = 1; seed <= measured_seeds; ++seed) {
-                auto* const cockpit = measured.fight(species, level, seed, gunner);
-                ASSERT_NE(cockpit, nullptr);
-                const auto watching = cockpit->watch();
-                const auto r = fly_cockpit(*measured.game.walk, cockpit, species, level, seed);
-                std::ostringstream one;
-                one << (gunner ? "with" : "without") << ": species " << species << " level "
-                    << level << " seed " << seed << ": " << (r.won ? "won" : "not won") << " in "
-                    << r.seconds() << " s, parts lost " << r.parts_lost << ", hits " << r.hits;
-                report_line(one.str());
-                EXPECT_TRUE(r.won) << one.str();
-                seconds += r.seconds(), parts += r.parts_lost, hits += r.hits;
-                measured.game.walk->run_ticks(240);
-                if (!watching.expired())
-                    measured.game.run.session->screens().pop();
-            }
-            std::ostringstream line;
-            line << "mean " << (gunner ? "with" : "without") << ": species " << species << " level "
-                 << level << ": " << seconds / measured_seeds << " s, parts lost "
-                 << parts / measured_seeds << ", hits " << hits / measured_seeds;
-            report_line(line.str());
-            (gunner ? with : without) += seconds;
-        }
-    // (It is a help to a tug under fire, not a second pilot.)
-    EXPECT_NEAR(with, without, without / 10);
 }

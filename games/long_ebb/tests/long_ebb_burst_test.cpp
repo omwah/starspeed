@@ -202,22 +202,6 @@ struct ended {
     return ::testing::AssertionSuccess();
 }
 
-/// The frames of a ship's end, kept as pictures for a person to look at (EBB_BURST_FRAMES). With
-/// a `radius` the ship ends as a body of that size does (a missile's is 25).
-void film(const char* name, int species, int away, int drift, int frames, int radius = 0) {
-    staged_fight fight(std::string("starspeed_long_ebb_burst_film_") + name);
-    ASSERT_TRUE(fight.begin(species, 1, away));
-    fight.frame();
-    fight.keep(name, 0);
-    if (radius > 0)
-        wide_world_of(*fight.screen).bodies[static_cast<std::size_t>(fight.victim)].radius = radius;
-    fight.destroy(drift);
-    for (int f = 1; f <= frames; ++f) {
-        fight.frame();
-        fight.keep(name, f);
-    }
-}
-
 } // namespace
 
 TEST(long_ebb_burst,
@@ -278,17 +262,4 @@ TEST(long_ebb_burst, a_kites_burst_goes_on_with_the_velocity_the_kite_had) {
     // at ninety degrees: about ninety pixels to the right.)
     EXPECT_GT(carried.mean_x - at_rest.mean_x, 60);
     EXPECT_LT(carried.mean_x - at_rest.mean_x, 130);
-}
-
-TEST(long_ebb_burst, the_frames_of_a_ships_end_are_kept_for_a_person) {
-    SKIP_WITHOUT_LARGE_FILES();
-    if (!std::getenv("EBB_BURST_FRAMES"))
-        GTEST_SKIP() << "EBB_BURST_FRAMES names no directory";
-    film("hammer_near", 3, 9000, 0, 46);
-    film("hammer_far", 3, 60000, 0, 46);
-    film("skiff_near", 4, 3000, 0, 30);
-    film("skiff_far", 4, 24000, 0, 30);
-    film("kite_near", 2, 5000, 0, 36);
-    film("kite_moving", 2, 5000, 150, 36);
-    film("missile", 4, 1500, 0, 14, 25);
 }
