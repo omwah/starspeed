@@ -60,10 +60,10 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 /// whose picture is `width` x `height` pixels, each screen at the whole pixels to a unit that fill
 /// it. Without `truecolour` (or without a `[display]`) the presentation is left as the game's
 /// modules made it; but where a room of `files` is over a backdrop in full colour, or a sprite of
-/// them is in full colour, what it draws with can show the picture's own colours, and everything else is drawn as before. Call once the
-/// modules have loaded.
-/// With `files` (which must outlive the game) the meshes the pack lists in `models/<set>.json` are
-/// drawn where its screens draw a model of that set.
+/// them is in full colour, what it draws with can show the picture's own colours, and everything
+/// else is drawn as before. Call once the modules have loaded. With `files` (which must outlive the
+/// game) the meshes the pack lists in `models/<set>.json` are drawn where its screens draw a model
+/// of that set.
 void apply_display(ext::registry& services, const pack_manifest& manifest,
                    const vfs::vfs* files = nullptr);
 

@@ -16,8 +16,9 @@ inline constexpr std::uint64_t most_png_pixels = 64ull * 1024 * 1024;
 /// Decodes a PNG file.
 ///
 ///  - A picture with a palette and at most 8 bits to a pixel becomes an indexed8 image of its
-///    indices, with its palette (a colour the file gives twice stays two entries, so that a later change of one entry
-///    changes only the pixels that name it); colours beyond the file's palette are black;
+///    indices, with its palette (a colour the file gives twice stays two entries, so that a later
+///    change of one entry changes only the pixels that name it); colours beyond the file's palette
+///    are black;
 ///  - a grey picture becomes an indexed8 image of its values, without a palette;
 ///  - anything else becomes an rgba8 image.
 ///

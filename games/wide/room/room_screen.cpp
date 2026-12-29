@@ -954,8 +954,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             if (d.may_skip()) {
                 d.skip_held();
                 d.skip_lines();
-            } else if (auto opened = open_pause();
-                       opened.what != ui::screen_action::kind::none) {
+            } else if (auto opened = open_pause(); opened.what != ui::screen_action::kind::none) {
                 return opened;
             }
         } else if (ctx.input.pressed("room.leave") && script.options().leave_by_key) {

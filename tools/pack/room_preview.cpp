@@ -298,9 +298,9 @@ public:
     /// A sprite's frame in full colour, blended; (`x`, `y`) is where its origin goes, in units.
     void draw_full_frame(const anim::sprite_frame& frame, int x, int y, int percent, bool flipped) {
         const auto& part = frame.picture;
-        const int left = flipped ? -(frame.w - 1 - frame.origin_x) + frame.w - frame.part_x -
-                                       part.width
-                                 : frame.part_x - frame.origin_x;
+        const int left = flipped
+                             ? -(frame.w - 1 - frame.origin_x) + frame.w - frame.part_x - part.width
+                             : frame.part_x - frame.origin_x;
         const auto drawn = games::screens::resized(part, left, frame.part_y - frame.origin_y,
                                                    percent * s_, 100, flipped);
         for (int dy = 0; dy < drawn.picture.height; ++dy)

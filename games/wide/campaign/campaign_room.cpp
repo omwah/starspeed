@@ -72,8 +72,7 @@ room::pilot_worn worn_by(const screens::pilot_page& page, const screens::pilot_c
     for (std::size_t i = 0; i < page.suits.size(); ++i) {
         const auto& suit = page.suits[i];
         if (i == chosen.suit || !out.dyes.contains(suit.costume))
-            out.dyes[suit.costume] =
-                screens::pilot_dye(suit, i == chosen.suit ? chosen.scheme : 0);
+            out.dyes[suit.costume] = screens::pilot_dye(suit, i == chosen.suit ? chosen.scheme : 0);
     }
     out.costume = page.suits[chosen.suit].costume;
     return out;
@@ -354,8 +353,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     a.arguments = arguments;
     a.chain = how.chain;
     a.alone = how.alone;
-    a.go = [self, unsaved = how.unsaved, over = how.over, alone = how.alone](const room::going_on& next, int chain,
-                                         std::string& why_not) {
+    a.go = [self, unsaved = how.unsaved, over = how.over,
+            alone = how.alone](const room::going_on& next, int chain, std::string& why_not) {
         return self->make_room(next.room, next.args, why_not,
                                {next.entry, chain, nullptr, unsaved, over, alone});
     };

@@ -129,9 +129,8 @@ TEST(pack_walk, the_walk_reaches_the_chart_and_the_trade_page_of_each_species) {
 
 TEST(pack_walk, the_walk_opens_each_place_a_new_game_starts_at) {
     const auto pack = copy_of_example("small-trade");
-    write(pack / "rules/new_game.json",
-          "{\"starts\": [{\"sequence\": \"credits\"}, "
-          "{\"room\": \"store_room\", \"entry\": \"hall\"}]}");
+    write(pack / "rules/new_game.json", "{\"starts\": [{\"sequence\": \"credits\"}, "
+                                        "{\"room\": \"store_room\", \"entry\": \"hall\"}]}");
     std::string said;
     EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
     EXPECT_NE(said.find("walk: new game (sequence credits): made"), std::string::npos) << said;

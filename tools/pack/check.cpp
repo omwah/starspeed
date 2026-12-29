@@ -3859,8 +3859,8 @@ private:
         std::string first_full; // (the first sprite in full colour, which needs a later format)
         const auto full_colour = [&](const std::string& path,
                                      const games::animation::sprite_sheet& sprite) {
-            if (first_full.empty() && sprite.frames.front().picture.format ==
-                                          content::pixel_format::rgba8)
+            if (first_full.empty() &&
+                sprite.frames.front().picture.format == content::pixel_format::rgba8)
                 first_full = path;
         };
         for (const auto& path : in_folder("sprites", ".json")) {
@@ -5117,9 +5117,9 @@ private:
                                    s.scene + (s.entry.empty() ? std::string() : ":" + s.entry));
         for (const auto& [place, start] : new_game_places())
             if (start.what == games::hooks::new_game_place::kind::room)
-                named.emplace_back(
-                    std::string(games::common::new_game_file), place,
-                    start.name + (start.entry.empty() ? std::string() : ":" + start.entry));
+                named.emplace_back(std::string(games::common::new_game_file), place,
+                                   start.name +
+                                       (start.entry.empty() ? std::string() : ":" + start.entry));
         const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
             if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
                 return false;
@@ -5400,8 +5400,10 @@ private:
                          ? std::string("The scripts register no room at all: register it, for "
                                        "example starspeed.room(\"") +
                                name + "\", function(r, args) end)."
-                         : "The rooms registered are " + all + ": name one of them, for example "
-                               "{\"room\": \"" + registered.front() + "\"}."));
+                         : "The rooms registered are " + all +
+                               ": name one of them, for example "
+                               "{\"room\": \"" +
+                               registered.front() + "\"}."));
             return;
         }
         if (entry.empty() || (set && set->entry(entry)))

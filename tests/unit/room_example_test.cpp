@@ -1,9 +1,10 @@
-// The example pack small-rooms (packs/examples/small-rooms), the sprite and room layer in one place, played by its
-// recordings through the game's real screens: a new game starting on the quay with nothing under it, the way through
-// the chandlery's door and out again, the Pause menu on Escape, Maren's talk shown in the
-// room and changing it (room_state:), the trade page over the room and Maren told of the deal, the workshop by an
-// exit (the key taken, the lantern's shutter chosen), the tide clock wound and chiming, the save in a room and the
-// load back into it; and the same pictures and state in every replay.
+// The example pack small-rooms (packs/examples/small-rooms), the sprite and room layer in one
+// place, played by its recordings through the game's real screens: a new game starting on the quay
+// with nothing under it, the way through the chandlery's door and out again, the Pause menu on
+// Escape, Maren's talk shown in the room and changing it (room_state:), the trade page over the
+// room and Maren told of the deal, the workshop by an exit (the key taken, the lantern's shutter
+// chosen), the tide clock wound and chiming, the save in a room and the load back into it; and the
+// same pictures and state in every replay.
 #include "games/common/campaign/campaign.h"
 #include "games/long_ebb/tests/long_ebb_run.h"
 #include "games/wide/room/room_director.h"
