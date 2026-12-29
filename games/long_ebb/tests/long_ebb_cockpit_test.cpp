@@ -4262,7 +4262,7 @@ TEST(long_ebb_cockpit, no_way_leads_through_shepherds_domes_or_passageways) {
                                                          {0.9732, -0.1326, 0.1876},
                                                          {-0.6015, -0.7765, 0.1876},
                                                          {-0.3717, 0.9092, 0.1876}}};
-    int inside = 0, tried = 0, beyond = 0, far = 0;
+    int inside = 0, tried = 0, beyond = 0;
     for (const double sign : {1.0, -1.0})
         for (std::size_t n = 0; n < ways.size(); ++n) {
             const std::array<double, 3> up{sign * ways[n][0], sign * ways[n][1], sign * ways[n][2]};
@@ -4282,7 +4282,7 @@ TEST(long_ebb_cockpit, no_way_leads_through_shepherds_domes_or_passageways) {
                         return solid(p[0], p[1], p[2]);
                     };
                     ++tried, inside += point(radius * 0.85);
-                    ++far, beyond += point(radius * 1.25);
+                    beyond += point(radius * 1.25);
                 }
             // The passageway, from the stalk to the socket under the dome's foot.
             for (int k = 1; k <= 9; ++k) {

@@ -247,7 +247,8 @@ TEST(glass, a_pane_the_eye_is_inside_of_is_cut_and_one_outside_the_picture_is_le
     for (auto& p : m.panes[0].points)
         p.z = p.y, p.y = -3;
     present::bound_mesh(m);
-    m.box->lo = {-50, -3, -50}, m.box->hi = {50, -3, 50};
+    // (A mesh all of glass has no box of its own.)
+    m.box = present::mesh_model::mesh_box{{-50, -3, -50}, {50, -3, 50}, 71};
     std::vector<render::gpu_pane> out;
     present::add_panes(
         m, present::place_mesh(view, test::object_at(0, 0, 0, test::identity_q15()), 256, 160, 4),
