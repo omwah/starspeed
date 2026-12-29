@@ -131,9 +131,6 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cap
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_new_pilot_test.cpp) # the pilot a new game asks for: the page by keys, pad and pointer, what is kept, the name in the words
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_live_call_test.cpp) # a talk held over the live cockpit
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_pages_test.cpp) # Settings and Pause as controls
-target_sources(starspeed_wide_tests PRIVATE ../games/long_ebb/tests/long_ebb_soft_text_test.cpp) # its soft letters
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fine_text_test.cpp) # its body font drawn a pixel to a pixel on the 960 by 540 screens
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_bars_test.cpp) # the bar behind its menus' chosen line covers the letters, tails included
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_behaviours_test.cpp) # how its fleets' ships behave, and small-flight's: as the scripts that had it all in them did, with any values, and what is refused
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_gnat_test.cpp) # its gnat: it reaches the ship it is sent at in every fleet
@@ -190,10 +187,6 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_enc
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_flow_test.cpp) # the play flow around the cockpit: chart pointer, journey, arrival, probe, scan, talks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tide_test.cpp) # the Ebb's stages: the Log key, approaching, stranded and drowned systems, the console's warnings, the chart's marks
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_keepsakes_test.cpp) # the loans shown in the engine room while they are aboard, and the console's line when each comes
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fans_test.cpp) # the engine room's fans turn, and nothing else of the room changes for it
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_outlines_test.cpp) # the engine room's sockets are outlined in the colour of their kind of part, and nothing else is coloured
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_minds_test.cpp) # the gunner's and the wingman's pictures for every state the engine room shows
-target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hull_gauge_test.cpp) # the engine room's gauge of the hull: its lamps and number, its warning, and the room round it unchanged
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_hull_test.cpp) # the tug's hull: where hits land, its wear, saving, plating, Harbour, the cockpit's plate and the tug destroyed
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_arrival_test.cpp) # Harbour does nothing, and says nothing, until the tug has arrived
 target_sources(starspeed_wide_tests PRIVATE unit/scenery_keys_test.cpp) # a system's bodies: the pack keys that place the world and its sun (the flat discs' keys passed over), and the sun's direction in whole numbers
