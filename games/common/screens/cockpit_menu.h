@@ -43,6 +43,7 @@ public:
         window_pages_layout layout;      ///< where everything is (the original's by default)
         std::shared_ptr<const content::image>
             backdrop; ///< the layout's backdrop, when not the cockpit
+        std::shared_ptr<const content::image> view; ///< the layout's picture in full colour, if any
     };
     using chosen = std::function<screen_action(std::size_t index)>;
     cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items, chosen on_choose,

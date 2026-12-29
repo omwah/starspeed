@@ -157,6 +157,9 @@ struct window_pages_layout {
     render::rect window{0x20, 1, 256, 106}; ///< the view the pages are drawn in
     /// "cockpit", the name of a picture drawn at the space's top left corner, or nothing.
     std::string backdrop{cockpit};
+    /// The name of a picture in full colour drawn over the backdrop, as large as the space, where
+    /// the game draws full colour (empty: none; never over the cockpit).
+    std::string full_colour;
     int clear = 0; ///< the colour behind everything without the cockpit
     menu_layout menu;
     menu_controls_layout menu_controls;

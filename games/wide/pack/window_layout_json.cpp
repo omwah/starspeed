@@ -347,8 +347,8 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
                           file + ": is not JSON" + core::json_fault_note(text));
     screens::window_pages_layout out;
     if (!read.keys(in,
-                   {"space", "shape", "window", "backdrop", "clear", "menu", "menu_controls",
-                    "file_dialog", "status_page", "mod_page", "quit_prompt"},
+                   {"space", "shape", "window", "backdrop", "full_colour", "clear", "menu",
+                    "menu_controls", "file_dialog", "status_page", "mod_page", "quit_prompt"},
                    ""))
         return std::unexpected(read.error());
     if (!read.space(in, out.space, ""))
@@ -370,6 +370,18 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
     if (in.contains("backdrop") && !out.over_cockpit() && !out.backdrop.empty() &&
         !sequence::plain_name(out.backdrop)) {
         read.fail("", "'backdrop' must be \"cockpit\", or the plain name of a picture");
+        return std::unexpected(read.error());
+    }
+    if (!read.words(in, "full_colour", out.full_colour, ""))
+        return std::unexpected(read.error());
+    if (!out.full_colour.empty() &&
+        (out.over_cockpit() || !sequence::plain_name(out.full_colour))) {
+        read.fail("", out.over_cockpit()
+                          ? "'full_colour' is drawn over a backdrop that is a picture, and this "
+                            "layout is over the cockpit: name a picture as the backdrop too, for "
+                            "example \"backdrop\": \"title\""
+                          : "'full_colour' must be the plain name of a picture, for example "
+                            "\"title_full\" for pictures/title_full.png");
         return std::unexpected(read.error());
     }
     if (out.over_cockpit() && (out.space.width != 320 || out.space.height != 200)) {

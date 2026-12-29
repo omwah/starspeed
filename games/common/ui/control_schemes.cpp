@@ -483,6 +483,28 @@ control_theme theme_in(const page_scheme& scheme, const content::palette& palett
     return theme;
 }
 
+std::vector<int> put_scheme_colours(std::string_view name, const std::optional<scheme_colours>& own,
+                                    std::span<const bool, 256> used, content::palette& palette) {
+    const auto* const scheme = own ? &*own : colours_of_scheme(name);
+    std::vector<rgb> colours;
+    if (scheme)
+        for (const auto& c : scheme_colour_names)
+            colours.push_back(scheme->*c.colour);
+    else
+        colours.assign(default_scheme_colours().begin(), default_scheme_colours().end());
+    std::vector<int> put;
+    int entry = 255;
+    for (std::size_t i = colours.size(); i-- > 0;) {
+        while (entry > 0 && used[static_cast<std::size_t>(entry)])
+            --entry;
+        if (entry <= 0)
+            break;
+        palette.colors[static_cast<std::size_t>(entry)] = colours[i];
+        put.push_back(entry--);
+    }
+    return put;
+}
+
 const control_theme& scheme_finder::in(const content::palette& palette) {
     if (!of_ || of_->colors != palette.colors) {
         of_ = palette;

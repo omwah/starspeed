@@ -49,7 +49,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), reported in the same way |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`) |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -1074,7 +1074,7 @@ dark background): a picture's colours take the other entries ([the game's palett
        "main_menu": {
          "background": "title",
          "words": [{"text": "MY GAME", "x": 160, "y": 30, "align": "centre"}],
-         "lines": {"x": 120, "y": 80, "width": 80, "step": 12},
+         "buttons": {"x": 100, "y": 70, "width": 120},
          "choices": [
            {"label": "New game", "action": "new_game", "cluster": 1},
            {"label": "Load game", "action": "load_game"},
@@ -1082,10 +1082,20 @@ dark background): a picture's colours take the other entries ([the game's palett
            {"label": "Quit", "action": "quit"}]}}}
 
 A page has `choices` (1 to 32 lines), and may have a `background` picture drawn at its corner with its colours, a
-colour to `clear` to, `words` to show, where its `lines` go and their `colours`, and what backing out (Escape) does:
+colour to `clear` to, `words` to show, where its `buttons` go, or its `lines` and their `colours`, and what backing
+out (Escape) does:
 `quit` (the question whether to end the game; the first page's way out unless it says otherwise), `back` (the
 others') or `none`. `first` names the page the game starts at (`main_menu` unless it says otherwise). The screen of a
 page reports the page's name, as the screen of a sequence reports `sequence.<name>`.
+
+The lines are **buttons** on a panel, as those of Settings and Pause are, each with its words in its middle, in the
+colours of those menus ([`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus)). `buttons` says where
+the panel goes: the corner `x` and `y`, and its `width`, each of which may be left out (the page then puts the panel in
+the middle, below the `words` in its upper half, as wide as the longest line needs). The panel is as high as the lines
+need, and scrolls where the page has no room for them all. The keys, a pad and the pointer work as in those menus.
+
+A page that says `lines` or `colours` has its lines as **words** instead, laid out by those two, with a bar behind the
+chosen one. The rest of this part is about such pages.
 
 Where the lines are more than there is room for from `lines.y` to the bottom of the page, as many as fit are shown,
 the chosen one always among them, with a scroll bar beside them (left of the lines, or to their right where there is
@@ -1099,7 +1109,8 @@ tails end at row 32, on a `step` of 30), the tails would hang out below the bar.
 line's top to the top of the bar, default -1) so that the bar covers the rows with ink, and if the letters need fewer
 rows than `step`, `lines.bar_height` (default 0: `step`; never more than `step`) to make the bar shorter. Where the
 rows with ink are more than `step` the lines are too close together for a bar to cover a whole line: raise `step`.
-The pointer is over a line where its bar is.
+The pointer is over a line where its bar is. The words stand at the bar's left; `"align": "centre"` in `lines` puts them
+in the middle of its width.
 
 | Action | What choosing the line does |
 |---|---|
@@ -1251,6 +1262,13 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
   in palette effects ([drawing](drawing.md)).
+- **A full-colour picture behind the menus.** A page of `menus.json`, and `layouts/window_pages.json`
+  (Settings, Pause, the save and load window), may name one with `full_colour` beside its palette picture
+  (`background` or `backdrop`): `"background": "title", "full_colour": "title_full"`. It is an RGB or RGBA PNG,
+  drawn over the palette picture and as large as the page, so one of twice the page's size (1280 by 720 for a page of
+  640 by 360) shows every pixel in a window that large. The page's words take their colours from the palette picture all
+  the same, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]` and
+  `format = 11`; `check` says what is missing.
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
   layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`
   lists the pictures that differ.

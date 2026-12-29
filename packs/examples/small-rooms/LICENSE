@@ -6,7 +6,7 @@ Universal, whose legal code follows. The Lua script scripts/rooms.lua and the Py
 under the same terms. The font files made from DejaVu fonts are under the licence in fonts/LICENSE-DejaVu.txt.
 ASSETS.toml lists every file with its licence, what made it and its SHA-256.
 
-The rooms' tiles (rooms/tiles/), the backdrops drawn from them, and the sprites of the rooms (sprites/)
+The rooms' tiles (rooms/tiles/), the backdrops drawn from them, the menus' pictures and the sprites of the rooms (sprites/)
 are rendered by the scripts in tools/render/. Most of what is seen in them, the captain and Maren
 among it, is models and textures made by Kenney (www.kenney.nl), who released them under CC0 1.0 Universal too; the
 tide clock, the key, the fire, the stove and some of the tools are shapes those scripts make. The kits used are the

@@ -42,6 +42,7 @@
 #include "games/wide/pack/pack_front_end.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
+#include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/surface_looks.h"
@@ -71,8 +72,8 @@
 #include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
 #include "pack/pack_tool.h"
-#include "pack/tiled_tiles.h"
 #include "pack/palettes.h"
+#include "pack/tiled_tiles.h"
 #include "render/pattern.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
@@ -2400,6 +2401,55 @@ private:
         check_toolkit_entries(file, place, path);
     }
 
+    /// A picture drawn in full colour over a page's background: there, in full colour, in the
+    /// page's shape and fine enough, over a background that gives the page its colours, in a game
+    /// that draws full colour and says the pack format that brought it.
+    void check_full_colour_view(const std::string& file, const std::string& place,
+                                const std::string& name, const std::string& under,
+                                const char* under_key, const core::layout_space& space) {
+        need_picture(file, place, name);
+        const std::string path = "pictures/" + name + ".png";
+        if (under.empty())
+            add(file, place,
+                "'full_colour' names " + path + ", and there is no '" + under_key +
+                    "' under it. The page takes the colours of its words from that palette "
+                    "picture, and a display of 256 colours shows it instead. Name one, for "
+                    "example \"" +
+                    under_key + "\": \"title\".");
+        if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
+            add_warning(file, place,
+                        "'full_colour' names " + path +
+                            ", and the game is not drawn in full colour, so the picture is never "
+                            "shown. Say truecolour = true under [display] in game.toml, or leave "
+                            "'full_colour' out.");
+        if (manifest_ && manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                file + " names a picture in full colour ('full_colour'), which pack format " +
+                    std::to_string(gp::full_colour_views_format) +
+                    " brought. Say format = " + std::to_string(gp::full_colour_views_format) +
+                    ", so that a starspeed from before says it is too old for the game.");
+        const auto f = facts_of(path);
+        if (!f)
+            return;
+        if (f->kind == picture_kind::palette || f->kind == picture_kind::grey) {
+            add(file, place,
+                "'full_colour' names " + path + ", which is " + kind_words(f->kind) +
+                    ". It must be an RGB or RGBA PNG: name such a picture, or name this one as "
+                    "the '" +
+                    under_key + "' alone.");
+            return;
+        }
+        if (f->width * space.height != f->height * space.width || f->width < space.width)
+            add_warning(file, place,
+                        path + " is " + std::to_string(f->width) + " by " +
+                            std::to_string(f->height) + ", and is drawn as large as the page (" +
+                            std::to_string(space.width) + " by " + std::to_string(space.height) +
+                            "), so it is stretched or coarse. Make it the page's size or a whole "
+                            "number of times that, for example " +
+                            std::to_string(2 * space.width) + " by " +
+                            std::to_string(2 * space.height) + ".");
+    }
+
     /// The menus, the sequences, and what they name.
     void check_front_end() {
         const std::string menus_path(gp::menus_file);
@@ -2474,6 +2524,9 @@ private:
                 need_picture(file, at, page.background);
                 check_background(file, at, page.background, page.space);
             }
+            if (!page.full_colour.empty())
+                check_full_colour_view(file, at, page.full_colour, page.background, "background",
+                                       page.space);
             for (std::size_t i = 0; i < page.words.size(); ++i)
                 check_in_space(file, at + ", words " + std::to_string(i + 1), page.words[i].words,
                                page.words[i].x, page.words[i].place, page.space.width);
@@ -2486,12 +2539,14 @@ private:
                         "starts a game in cluster " + std::to_string(choice.cluster) +
                             ", and there is no clusters/" + std::to_string(choice.cluster) +
                             ".json");
-                if (body_ && width_of(choice.label) > page.width)
+                const int room = body_ ? page.words_room(body_->rows_in_units()) : 0;
+                if (body_ && width_of(choice.label) > room)
                     add(file, line,
                         "the label '" + choice.label + "' is " +
                             std::to_string(width_of(choice.label)) +
-                            " units wide in the 'body' font, and the line is " +
-                            std::to_string(page.width));
+                            " units wide in the 'body' font, and the " +
+                            (page.buttons ? "button has room for " : "line is ") +
+                            std::to_string(room));
             }
         }
     }
@@ -2569,6 +2624,13 @@ private:
                 if (name != "cockpit" && !name.empty())
                     need_picture("layouts/window_pages.json", "'backdrop'", name);
             }
+            if (const auto text = read_text(dir_ / "layouts/window_pages.json"))
+                if (const auto pages =
+                        gp::read_window_pages_layout(*text, "layouts/window_pages.json");
+                    pages && !pages->full_colour.empty())
+                    check_full_colour_view("layouts/window_pages.json", "'full_colour'",
+                                           pages->full_colour, pages->backdrop, "backdrop",
+                                           pages->space);
         }
         if (const auto in = read("layouts/ending.json"))
             if (in->contains("fonts") && in->at("fonts").is_string())

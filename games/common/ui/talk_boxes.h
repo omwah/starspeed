@@ -198,6 +198,7 @@ struct menu_list_look {
     int bar_top = -1, bar_height = 0;
     theme colours; ///< `text`, `dim`, `highlight` (the bar) and `highlight_text` are used
     int rows = 0;  ///< lines shown at once (0: all); the others are scrolled to
+    bool centred = false; ///< the words stand in the middle of the bar's width
     /// The bar of line `line`; the pointer is over the line where it is.
     render::rect bar_of(int line) const {
         return {x - 2, y + line * step + bar_top, width, bar_height > 0 ? bar_height : step};

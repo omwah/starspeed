@@ -1600,6 +1600,19 @@ TEST(window_pages, the_new_menus_colours_are_a_scheme_by_name_or_the_packs_own) 
         << refused(R"({"toggles": "lever"})");
 }
 
+TEST(window_pages, a_picture_in_full_colour_goes_over_a_backdrop_and_never_over_the_cockpit) {
+    const auto read = pack::read_window_pages_layout(
+        R"({"space": [640, 360], "shape": "square", "window": [10, 20, 300, 200],
+            "backdrop": "sky", "full_colour": "sky_full"})",
+        "test.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->full_colour, "sky_full");
+    const auto over = pack::read_window_pages_layout(R"({"full_colour": "sky_full"})", "test.json");
+    ASSERT_FALSE(over);
+    EXPECT_NE(over.error().message.find("this layout is over the cockpit"), std::string::npos)
+        << over.error().message;
+}
+
 TEST(window_pages, a_layout_read_puts_every_value_where_it_says) {
     const auto read = pack::read_window_pages_layout(
         R"({"space": [640, 360], "shape": "square", "window": [10, 20, 300, 200], "backdrop": "sky", "clear": 5,

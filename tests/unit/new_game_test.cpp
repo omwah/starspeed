@@ -50,14 +50,6 @@ std::string text_of(const fs::path& file) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-void replace_in(const fs::path& file, const std::string& from, const std::string& to) {
-    auto text = text_of(file);
-    const auto at = text.find(from);
-    ASSERT_NE(at, std::string::npos) << from;
-    text.replace(at, from.size(), to);
-    std::ofstream(file, std::ios::binary) << text;
-}
-
 /// A copy of small-trade whose new game starts as `start` says, saved where `saving` says (null:
 /// as the example has it).
 fs::path starting(const std::string& name, const std::string& start, const char* saving = nullptr) {
@@ -66,7 +58,6 @@ fs::path starting(const std::string& name, const std::string& start, const char*
     fs::create_directories(to.parent_path());
     fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade", to,
              fs::copy_options::recursive);
-    replace_in(to / "game.toml", "format = 7", "format = 11");
     std::ofstream(to / "rules/new_game.json", std::ios::binary) << start;
     if (saving)
         std::ofstream(to / "rules/saving.json", std::ios::binary) << saving;

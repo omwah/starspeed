@@ -481,6 +481,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'people.py'))
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'workshop.py')).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'quay.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'overview.py')).read())
 names = ONLY or [n for n in P if not (n.startswith('loft') and WR < 8 or n == 'ship_hung' and WR < 9)]
 if {'window_harbour', 'swall_window'} & set(names) and not os.path.exists(OUT+'/harbour_view.png') and 'harbour_view' not in names: names.insert(0, 'harbour_view')
 names.sort(key=lambda n: n != 'harbour_view')

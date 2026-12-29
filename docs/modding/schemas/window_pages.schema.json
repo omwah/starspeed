@@ -32,6 +32,10 @@
       "description": "What is behind the pages: \"cockpit\" (the default; then the space is 320 by 200), the plain name of a picture (pictures/<name>.png, at the space's top left corner, with its colours), or \"\" for nothing.",
       "type": "string"
     },
+    "full_colour": {
+      "description": "The plain name of an RGB or RGBA picture (pictures/<name>.png) drawn over the backdrop as large as the space, in a game drawn in full colour. The pages' colours are still the backdrop's, which must be a picture. Format 11.",
+      "type": "string"
+    },
     "clear": {
       "description": "The colour behind everything, without the cockpit.",
       "type": "integer",

@@ -6,6 +6,7 @@
 #include <array>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace starspeed::games::sequence {
@@ -115,11 +116,12 @@ bool read_colours(json_reader& in, const json& from, const std::string& where, u
 bool read_page(json_reader& in, const json& from, const std::string& where, bool first,
                menu_page& out) {
     if (!in.keys(from,
-                 {"space", "shape", "clear", "background", "words", "lines", "colours", "choices",
-                  "back"},
+                 {"space", "shape", "clear", "background", "full_colour", "words", "lines",
+                  "colours", "buttons", "choices", "back"},
                  where) ||
         !in.space(from, out.space, where) || !in.number(from, "clear", 0, 255, out.clear, where) ||
-        !in.words(from, "background", out.background, where, false, true))
+        !in.words(from, "background", out.background, where, false, true) ||
+        !in.words(from, "full_colour", out.full_colour, where, false, true))
         return false;
     if (const auto words = from.find("words"); words != from.end()) {
         if (!words->is_array() || words->size() > most_words)
@@ -134,14 +136,18 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     }
     if (const auto lines = from.find("lines"); lines != from.end()) {
         const auto at = where + ", lines";
-        if (!in.keys(*lines, {"x", "y", "width", "step", "bar_top", "bar_height"}, at) ||
+        if (!in.keys(*lines, {"x", "y", "width", "step", "bar_top", "bar_height", "align"}, at) ||
             !in.number(*lines, "x", -4096, 4096, out.x, at) ||
             !in.number(*lines, "y", -4096, 4096, out.y, at) ||
             !in.number(*lines, "width", 1, 4096, out.width, at) ||
             !in.number(*lines, "step", 1, 4096, out.step, at) ||
             !in.number(*lines, "bar_top", -4096, 4096, out.bar_top, at) ||
-            !in.number(*lines, "bar_height", 0, 4096, out.bar_height, at))
+            !in.number(*lines, "bar_height", 0, 4096, out.bar_height, at) ||
+            !in.alignment(*lines, "align", out.lines_place, at))
             return false;
+        if (out.lines_place == align::right)
+            return in.fail(at, "'align' says where the words of a line stand in its bar, and must "
+                               "be \"left\" or \"centre\", for example \"align\": \"centre\"");
         if (out.bar_height > out.step)
             return in.fail(at, "'bar_height' must not be more than 'step', or the bars of two "
                                "lines would be over each other");
@@ -149,6 +155,25 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     if (const auto colours = from.find("colours"); colours != from.end())
         if (!read_colours(in, *colours, where + ", colours", out.colours))
             return false;
+    out.buttons = !from.contains("lines") && !from.contains("colours");
+    if (const auto buttons = from.find("buttons"); buttons != from.end()) {
+        const auto at = where + ", buttons";
+        if (!out.buttons)
+            return in.fail(at, "'buttons' places the lines as buttons on a panel, and 'lines' and "
+                               "'colours' are for lines of words. A page has one or the other: "
+                               "leave out 'lines' and 'colours', or leave out 'buttons'");
+        if (!in.keys(*buttons, {"x", "y", "width"}, at))
+            return false;
+        for (const auto& [key, least, into] :
+             {std::tuple{"x", 0, &out.buttons_at.x}, std::tuple{"y", 0, &out.buttons_at.y},
+              std::tuple{"width", 16, &out.buttons_at.width}})
+            if (buttons->contains(key)) {
+                int value = 0;
+                if (!in.number(*buttons, key, least, 4096, value, at))
+                    return false;
+                *into = value;
+            }
+    }
     const auto choices = from.find("choices");
     if (choices == from.end() || !choices->is_array() || choices->empty() ||
         choices->size() > most_choices)

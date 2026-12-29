@@ -299,6 +299,7 @@ void mod_page_screen::draw(screen_context& ctx) {
     const auto picture =
         window_backdrop(assets_.layout, panel_.get(), assets_.instruments, assets_.backdrop);
     r.draw_sprite({}, 0, 0, picture);
+    draw_full_colour_view(r, assets_.layout.space, assets_.view.get());
     // Colours the picture does not use, for the words.
     std::array<int, 6> pen{pl.green, pl.white, pl.green, pl.green, pl.green, pl.green};
     {

@@ -144,6 +144,9 @@ public:
     std::unique_ptr<ui::screen> make_practice_clusters();
     /// "View Ships": the cluster whose ships to see.
     std::unique_ptr<ui::screen> make_view_clusters();
+    /// The colours of the game's menus made of controls (its window pages' `menu_controls`), for
+    /// the menus of its other pages.
+    ui::page_scheme menu_scheme() const;
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
     /// Whether the Settings and Pause pages are made of the interface's controls: a pack game, unless
@@ -1488,9 +1491,6 @@ private:
     bool pack_ = false;                                        ///< see `start::pack`
     /// The measures of the default pages (none: this game has none), for the body font.
     std::optional<screens::default_metrics> default_page_metrics() const;
-    /// The colours of the game's menus made of controls (its window pages' `menu_controls`), for
-    /// the menus of its other pages.
-    ui::page_scheme menu_scheme() const;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
     int current_cluster_ = 1;

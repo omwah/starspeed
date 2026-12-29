@@ -464,7 +464,7 @@ menu_list::pointing menu_list::point(const input::input_state& in, const menu_li
 void menu_list::draw(render::renderer& r, const content::font& font, const menu_list_look& look,
                      const core::layout_space& space) const {
     menu_.draw(r, {}, font, look.colours, look.x, look.y, look.width, look.step, look.bar_top,
-               look.bar_height, first_shown(look), look.rows);
+               look.bar_height, first_shown(look), look.rows, look.centred);
     scrolling(look, space).draw(r, {look.colours.highlight, look.colours.dim});
 }
 

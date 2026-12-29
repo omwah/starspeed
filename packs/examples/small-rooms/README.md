@@ -99,7 +99,8 @@ screens and checks what each changed.
   (`tiles/`).
 - `sprites/`, `scripts/rooms.lua`: the people and things of the rooms, and the script that runs them.
 - `rules/new_game.json`: where a new game starts. `rules/saving.json`: where the game may be saved: in a room.
-- `pictures/`: the three rooms' backdrops (drawn by the import) and the title.
+- `pictures/`: the three rooms' backdrops (drawn by the import) and those behind the menus: `title_full.png` and `pause_full.png` in
+  full colour, and `title.png`, the palette picture under them that the menus' colours come from.
 - `audio/`, `fonts/`, `recordings/`: the sounds, the typefaces and the recordings above.
 
 The rooms are seen from low down, 12 degrees above level: walls and fronts are upright, and the floor is a shallow
@@ -142,28 +143,29 @@ tiles of 64 by 48 pixels, 1280 by 720.
 
 The scripts of `tools/` made the pack's files in the first place, each the same bytes on every run, but for
 `render.py`, whose pictures may differ by a hair that no eye sees. Those marked * need nothing but Python; `sheets.py`
-needs numpy and Pillow, `fonts.py` Pillow and the DejaVu fonts, and `render.py` runs in Blender (5.3).
+and `backdrops.py` need numpy and Pillow, `fonts.py` Pillow and the DejaVu fonts, and `render.py` runs in Blender (5.3).
 
-- `render/render.py` (with `people.py`, `workshop.py`, `quay.py` and `view.py`): renders every tile piece and every frame of the
-  people from Kenney's kits. `view.py` holds the angle.
+- `render/render.py` (with `people.py`, `workshop.py`, `quay.py`, `overview.py` and `view.py`): renders every tile piece, every
+  frame of the people and the view of the whole quay from Kenney's kits. `view.py` holds the angle.
 - `sheets.py`: from the renders, `rooms/tiles/`, the sprites of the rooms and `pieces.json` (where each piece is in the
   sheets).
-- `palette.py` *: the palette of the title, the menus and the words in the rooms (its colours are in `palette.json`): 1 to
-  215 for what is drawn, 216 to 239 the menus' colours, 240 to 255 left to the toolkit, which a room puts its colours in.
-- `backdrops.py` *: the title.
+- `palette.py` *: the palette of the menus and the words in the rooms: 1 to 215 the colours of `title.png` (in
+  `palette.json`), 216 to 239 the menus' colours, 240 to 255 left to the toolkit, which a room puts its colours in.
+- `backdrops.py`: from the view of the whole quay, the pictures behind the menus and `palette.json`. `VIEW` in it says
+  how high the eye is: 30, 40 or 52 degrees above level.
 - `tiled_rooms.py` *: the maps as they were first laid out (`--check`: whether they still are). Once you change a map
   in Tiled, do not run this: it would write the map as it was.
 - `sounds.py` *: `audio/`; `fonts.py`: `fonts/`.
 - `ledger.py` *: `ASSETS.toml`, run last (`--check`: whether it is as written).
 
-`draw.py`, `pngio.py` and `aseio.py` are the canvas, the PNG writer and the Aseprite writer the scripts share.
+`pngio.py` and `aseio.py` are the PNG writer and the Aseprite writer the scripts share.
 
 To make the pictures again, from the pack's folder, with Kenney Game Assets All-in-1 unpacked in `<bundle>` and an
 empty folder of yours for `<renders>`:
 
     blender -b --factory-startup --disable-autoexec -noaudio -P tools/render/render.py -- <bundle> <renders>
     python3 tools/sheets.py <renders>
-    python3 tools/backdrops.py
+    python3 tools/backdrops.py <renders>
     python3 tools/tiled_rooms.py
     starspeed-pack room import rooms/quay.tmj
     starspeed-pack room import rooms/chandlery.tmj

@@ -35,6 +35,7 @@ public:
         window_pages_layout layout;      ///< where everything is (the original's by default)
         std::shared_ptr<const content::image>
             backdrop; ///< the layout's backdrop, when not the cockpit
+        std::shared_ptr<const content::image> view; ///< the layout's picture in full colour, if any
         /// What to write at the right of a file's place, beside its name (none: nothing); asked
         /// once for each file, as the dialog opens.
         std::function<std::string(const std::string& name)> note;

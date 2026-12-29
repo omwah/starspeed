@@ -4,6 +4,8 @@
 
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence_screen.h"
+#include "games/common/ui/control_schemes.h"
+#include "games/common/ui/controls.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
@@ -13,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::sequence {
@@ -27,9 +30,10 @@ struct live_line {
 /// it opened has gone (so that a line that depends on the game, such as loading, is up to date).
 class menu_screen final : public ui::screen {
 public:
-    /// `lines` gives the page's lines; `pictures` its background.
+    /// `lines` gives the page's lines; `pictures` its background; `scheme` the colours of its
+    /// buttons, where it has them (`menu_page::buttons`).
     menu_screen(menu_page page, std::function<std::vector<live_line>()> lines,
-                const picture_source& pictures);
+                const picture_source& pictures, ui::page_scheme scheme = {});
 
     std::string_view name() const override { return page_.name; }
     core::layout_space layout() const override { return page_.space; }
@@ -47,12 +51,23 @@ public:
 private:
     void refresh();
     ui::screen_action choose(std::size_t line);
+    ui::screen_action back();
+    /// The lines as buttons: their colours, found once, and where they are.
+    void dress(const render::renderer& r, const content::font& font);
+    void lay_out(const render::renderer& r, const content::font& font);
+    ui::screen_action update_buttons(ui::screen_context& ctx);
 
     menu_page page_;
     std::function<std::vector<live_line>()> make_lines_;
     std::vector<std::function<ui::screen_action()>> does_;
     std::shared_ptr<const content::image> background_;
+    std::shared_ptr<const content::image> view_; ///< the page's picture in full colour, if any
     ui::menu_list menu_;
+    ui::page_scheme scheme_;
+    ui::control_set set_;
+    ui::control_skin skin_;
+    std::vector<std::pair<int, content::rgb>> put_; ///< the entries that hold the scheme's colours
+    bool dressed_ = false, ticked_ = false;
     bool stale_ = false; ///< something was opened over the page: its lines are asked for again
 };
 

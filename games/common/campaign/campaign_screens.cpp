@@ -1489,6 +1489,8 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
         // the toolkit's own in 240 to 255.
         if (!a.layout.backdrop.empty() && !(a.backdrop = content_->picture(a.layout.backdrop)))
             return false;
+        if (!a.layout.full_colour.empty())
+            a.view = content_->picture(a.layout.full_colour);
         render::indexed_renderer colours;
         ui::install_ui_palette(colours);
         a.palette = colours.palette();
@@ -1708,6 +1710,7 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     a.palette = menu.palette;
     a.layout = menu.layout;
     a.backdrop = menu.backdrop;
+    a.view = menu.view;
     a.font = menu.layout.over_cockpit() ? message_font_ : menu.font;
     // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
     a.instruments = cockpits().cockpit_shown().expired() ? menu.instruments : instruments();

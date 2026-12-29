@@ -1,6 +1,6 @@
 # Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-rooms --provenance
-# packs/examples/small-rooms/ASSETS.toml`. The rooms' tiles, and the sprites seen in them, are rendered from
+# packs/examples/small-rooms/ASSETS.toml`. The rooms' tiles, their sprites and the menus' pictures are rendered from
 # Kenney's CC0 kits (kenney.nl; LICENSE lists them) by the scripts in tools/; every other picture and sound
 # was made by the scripts in tools/ for this pack; the font atlases are drawn from the DejaVu typefaces.
 
@@ -11,13 +11,13 @@ allowed = ["CC0-1.0", "Bitstream-Vera"]
 [[file]]
 path = "LICENSE"
 generator = "hand-written"
-sha256 = "25696ad2dee36c43805246a4225aa66a70b04b3c2b87bbbaac368294a72f95b7"
+sha256 = "5d4821e47ca2c7332044afbe2050fbcf70b8b1acf315f8c20ab4ef7f8c526297"
 licence = "CC0-1.0"
 
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "9834cca6524a98aaaa58530d8f4236912730a9e3d7e80b97b4fda314d9e00f8e"
+sha256 = "4d99c6091fb23e71b9889670de6da4b927b31e3a65507cd0274423add1c91902"
 licence = "CC0-1.0"
 
 [[file]]
@@ -147,13 +147,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "layouts/window_pages.json"
 generator = "hand-written"
-sha256 = "fb53d2b5cd44aa819c5c34650262d7f3225a02a09198d29c7ede91c6312db956"
+sha256 = "77a16378a15a0145d9ab00f8bfc69d9aa4a1fe8d6606d20b5e515319ce7e41e9"
 licence = "CC0-1.0"
 
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "dae051a3b073116de76683738779289b6a8225f34b4dd1851e9d9982032fa455"
+sha256 = "56247abb5db3710c66394a61b5df6332533965638404dc2f918fb39bb3ee359c"
 licence = "CC0-1.0"
 
 # the backdrop, drawn from the map's tiles
@@ -165,6 +165,15 @@ inputs = ["rooms/chandlery.tmj", "rooms/tiles/chandlery.png"]
 sha256 = "fe7fa5a7279386ff0420bcd03977612904c194e7a148e2307c923d6a7e941626"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
+[[file]]
+path = "pictures/pause_full.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py <renders>"
+inputs = ["tools/palette.py", "tools/render/render.py", "tools/render/quay.py", "tools/render/overview.py", "tools/render/view.py"]
+sha256 = "b67bcf99edf7a6851c1bba65c1213c640aaca43228ff628007bc6fedcd4ac39a"
+licence = "CC0-1.0"
+
 # the backdrop, drawn from the map's tiles
 [[file]]
 path = "pictures/quay.png"
@@ -174,12 +183,22 @@ inputs = ["rooms/quay.tmj", "rooms/tiles/quay.png"]
 sha256 = "532d6d0b98ff230edf87d85899ac15ddcc65f3482c5137d5759d35080965fb0e"
 licence = "CC0-1.0"
 
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
 [[file]]
 path = "pictures/title.png"
 generator = "tools/backdrops.py"
-command = "python3 tools/backdrops.py"
-inputs = ["tools/palette.py", "tools/palette.json"]
-sha256 = "33b76eb256f48a0a89fcab6a4348de6094c5c11b516c4c6fb9b09c5af4dafb76"
+command = "python3 tools/backdrops.py <renders>"
+inputs = ["tools/palette.py", "tools/render/render.py", "tools/render/quay.py", "tools/render/overview.py", "tools/render/view.py"]
+sha256 = "923adf15b3ed7144c256b6d0e08f7f8b611a6cfda1862763db2a2ae3422264f7"
+licence = "CC0-1.0"
+
+# rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own
+[[file]]
+path = "pictures/title_full.png"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py <renders>"
+inputs = ["tools/palette.py", "tools/render/render.py", "tools/render/quay.py", "tools/render/overview.py", "tools/render/view.py"]
+sha256 = "e1788df6aa6187b9ff3c121878850680076c6ff876e4e78e480deb65c6ce7589"
 licence = "CC0-1.0"
 
 # the backdrop, drawn from the map's tiles
@@ -467,13 +486,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/backdrops.py"
 generator = "hand-written"
-sha256 = "5fa18486e71ae8d9b9361a000c45166407f1e9ba6cca6693594e04660f955f4f"
-licence = "CC0-1.0"
-
-[[file]]
-path = "tools/draw.py"
-generator = "hand-written"
-sha256 = "d074b16c972e024b3e3067c9ab59a1d1c6fec21899f8057aefef54bcf5f5d0c7"
+sha256 = "80bf2b248da8c887c709bae793c067f9b41a46d9a5a97adcb45d0d338a12c1ad"
 licence = "CC0-1.0"
 
 [[file]]
@@ -485,21 +498,21 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "926bb2f621ff9838bc969bd38d16bed9168c5d725ba357c6ddf9b2b0b546cd63"
+sha256 = "6d81c2a0733e876c63580f6faa944ac47c4d917a02af9ab10b3569138302228b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/palette.json"
-generator = "tools/sheets.py"
-command = "python3 tools/sheets.py <renders>"
-inputs = ["tools/render/render.py", "tools/render/people.py", "tools/render/workshop.py", "tools/render/quay.py", "tools/render/view.py"]
-sha256 = "192da380897f345c30ba4eb7c76119c48361a10977eb73fddc57a36b76d7e84b"
+generator = "tools/backdrops.py"
+command = "python3 tools/backdrops.py <renders>"
+inputs = ["tools/palette.py", "tools/render/render.py", "tools/render/quay.py", "tools/render/overview.py", "tools/render/view.py"]
+sha256 = "7bb3d90850295ead6715a8f35b1029ddc967e068de38afa8d536994c9206a218"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/palette.py"
 generator = "hand-written"
-sha256 = "44f9de9c4b37bb0fa16621dbe185de04ab2f40fb3f71c6a3c56cd888d0258373"
+sha256 = "2fd6b43884b689138cf97613377e50d01dece47568c1a606930ec73f801b6497"
 licence = "CC0-1.0"
 
 [[file]]
@@ -517,6 +530,12 @@ sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/render/overview.py"
+generator = "hand-written"
+sha256 = "d2c84bbdff8a9d9393272f162a57e894de49edd50cce9588ed6485aa451e232f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/render/people.py"
 generator = "hand-written"
 sha256 = "02d92a40b4b9ec8c33e32e5ca14a0e805b105e4b6474f32bf3deaeea93eda591"
@@ -531,7 +550,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/render/render.py"
 generator = "hand-written"
-sha256 = "e385cd7e35301db30c2e9df1ddbcb788d8df82dcfa9d41be1ba8f1d9d82cc732"
+sha256 = "3caa981465bbc590102c5c97838de2eb4acce3c2360fd9e9e8857c0758eb3c58"
 licence = "CC0-1.0"
 
 [[file]]

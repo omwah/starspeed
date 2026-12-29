@@ -155,10 +155,10 @@ public:
     /// Draws the items from (x, y), one per `line_height`, within `width`. The chosen item's bar
     /// is `bar_height` rows high (0: `line_height`), from `bar_top` rows below the item's top,
     /// two columns left of its words. Of the items only those from `first` are drawn, `rows` of
-    /// them (0: all).
+    /// them (0: all). `centred`: the words stand in the middle of the bar's width.
     void draw(render::renderer& r, const render::view& v, const content::font& font, const theme& t,
               int x, int y, int width, int line_height, int bar_top = -1, int bar_height = 0,
-              int first = 0, int rows = 0) const;
+              int first = 0, int rows = 0, bool centred = false) const;
 
 private:
     void move(int direction);
