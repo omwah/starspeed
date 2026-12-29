@@ -63,13 +63,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "852676a5a8c71342382df388cfc2a5b475244a42f86fba51a9af9a6f7e06f906"
+sha256 = "9e80cc19fad81a3e33aa8645a5f1df7b4deb94d55e140e877eb28380ddabe186"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "046c4274a83f9f109c81e564953dcf62ab1c8ec9be2f17069619e8b5b54c5010"
+sha256 = "c03a4ac0c6acbf5000d01fda5cc6d2a70a6588047f3913df672438a6804da1b4"
 licence = "CC0-1.0"
 
 [[file]]

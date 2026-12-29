@@ -491,7 +491,7 @@ strips of `pictures/hit_effects.png` (`tools/pictures.md`, "The pieces of a dest
 fight goes as it did.
 
 **Particles in flight.** With lights and particles on, every ship leaves a faint trail of its people's own as it burns
-(the tug's blue, a kite's violet, a hammer's embers, a skiff's mist), a harmed hull leaks vapour and spits sparks from
+(the tug's blue, a kite's violet, a hammer's embers, a skiff's mist) from the whole width of each nozzle, a harmed hull leaks vapour and spits sparks from
 its cables, more of both the worse it is, and blows and blasts throw sparks and small pieces that hulls hide, in place
 of the dots and lines they are drawn with otherwise. The flashes and the painted pieces of a wreck pass behind the
 ships in front of them. The emitters are in `content/model_looks.json`, the kinds in

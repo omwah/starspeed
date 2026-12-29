@@ -1,6 +1,6 @@
 {
   "wake": {"shape": "streak", "colours": [[255, 236, 200], [255, 170, 80], [170, 70, 40]], "size": [1.4, 0.6],
-           "length": 40, "life": 0.4, "speed": [1700, 2300], "spread": 3, "rate": 60, "strength": 45},
+           "length": 40, "life": 0.4, "speed": [1700, 2300], "spread": 3, "rate": 60, "strength": 20},
   "vapour": {"shape": "puff", "colours": [[205, 214, 224], [150, 160, 172]], "size": [2, 17],
              "life": 1.2, "speed": [170, 230], "spread": 8, "rate": 60, "strength": 22},
   "sparks": {"shape": "streak", "colours": [[255, 240, 190], [255, 180, 80], [200, 80, 40]], "size": [1, 0.6],
