@@ -136,30 +136,27 @@
     {
       "name": "hail_first",
       "prose": [
-        "Marrow. One of the three is in your hold.",
-        "I had not dared to count on it. Two remain,",
-        "and the days are fewer than they were."
+        "That is one of the three, {pilot}.",
+        "One more than I had let myself expect.",
+        "Two to go."
       ],
       "right": ["Go on"]
     },
     {
       "name": "hail_second",
       "prose": [
-        "Marrow. Two of the three are home. I have",
-        "kept this ark a long time, and I have not",
-        "hoped like this. One remains. Bring it to",
-        "me, {pilot}."
+        "Two of the three. I have kept this ark a",
+        "long time, and now I begin to hope.",
+        "Bring me the last, {pilot}."
       ],
       "right": ["Go on"]
     },
     {
       "name": "hail_aboard",
       "prose": [
-        "Marrow. All three are in your hold. You did",
-        "what I asked, and I am glad of it. Say the",
-        "word down the line, or come aboard and say",
-        "it to my face. It should be said on the",
-        "bridge."
+        "All three. Well flown, {pilot}.",
+        "Say cast off and we go. Or come up to the",
+        "bridge and say it to my face."
       ],
       "right": ["Leave"]
     },
