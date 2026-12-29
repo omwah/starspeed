@@ -18,6 +18,10 @@ namespace starspeed::render {
 void paint_panes(std::span<const gpu_pane> panes, const rect& scissor, std::span<const float> depth,
                  std::uint8_t* rgba, int width, int height);
 
+/// Puts `panes` in the order they are laid over one another in, whichever models they are of: the
+/// furthest first, each by the mean nearness of its corners; those as far stay as they were.
+void far_to_near(std::span<gpu_pane> panes);
+
 /// The box round every pixel inside `within` that `panes` may reach (0 wide: none).
 rect panes_box(std::span<const gpu_pane> panes, const rect& within);
 

@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace starspeed;
@@ -104,6 +105,39 @@ TEST(glass, a_part_made_glass_is_no_part_of_the_solid_model_and_a_lamp_stays_one
     ASSERT_EQ(m.panes.size(), 1u);
     EXPECT_FLOAT_EQ(m.panes[0].glass, 0.25f);
     EXPECT_FLOAT_EQ(m.panes[0].shine, 0.5f);
+}
+
+TEST(glass, a_model_all_of_glass_reaches_as_far_as_it_did_before_it_was_made_glass) {
+    // (A mesh a list has drawn as a ball is given a ball of that radius: 0 would be none at all.)
+    auto m = test::square(5, {1, 1, 1, 1});
+    m.parts[0].material = "pane";
+    const float solid = present::reach_of(m);
+    EXPECT_GT(solid, 5.0f);
+    present::glaze(m, "pane", 0.25f, 0);
+    ASSERT_TRUE(m.parts.empty());
+    EXPECT_FLOAT_EQ(present::reach_of(m), solid);
+}
+
+TEST(glass, the_nearer_of_two_panes_is_laid_over_the_further_whichever_the_model_has_first) {
+    // One model of two panes, a red one before a green one twenty units further off.
+    auto both = test::square(5, {1, 0, 0, 1});
+    both.parts.push_back(both.parts[0]);
+    both.parts[1].colour = {0, 1, 0, 1};
+    for (auto& p : both.parts[1].points)
+        p.z -= 20;
+    for (auto& part : both.parts)
+        part.material = "pane";
+    auto other_way = both;
+    std::swap(other_way.parts[0], other_way.parts[1]);
+    for (auto* m : {&both, &other_way}) {
+        present::bound_mesh(*m);
+        present::glaze(*m, "pane", 0.5f, 0);
+        ASSERT_EQ(m->panes.size(), 2u);
+        const auto seen = pixel(drawn(*m, 60, 1, true), 128, 80);
+        EXPECT_NEAR(seen[0], 128, 3) << "the red is the nearer: half of what is seen";
+        EXPECT_NEAR(seen[1], 64, 3) << "and the green half of the rest";
+        EXPECT_NEAR(seen[2], 64, 3);
+    }
 }
 
 TEST(glass, covers_more_along_its_face_than_straight_on) {

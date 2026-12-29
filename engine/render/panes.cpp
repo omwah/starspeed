@@ -94,6 +94,13 @@ void paint_panes(std::span<const gpu_pane> panes, const rect& scissor, std::span
     });
 }
 
+void far_to_near(std::span<gpu_pane> panes) {
+    const auto nearness = [](const gpu_pane& pane) {
+        return pane.corners[0][2] + pane.corners[1][2] + pane.corners[2][2];
+    };
+    std::ranges::stable_sort(panes, {}, nearness);
+}
+
 rect panes_box(std::span<const gpu_pane> panes, const rect& within) {
     // (All of them together: they are the panes of a few models, side by side.)
     if (panes.empty() || within.w <= 0 || within.h <= 0)

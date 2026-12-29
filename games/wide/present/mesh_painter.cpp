@@ -7,6 +7,7 @@
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
 #include "games/wide/present/particles.h"
+#include "render/panes.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
 
@@ -1620,6 +1621,13 @@ void glass_of(const view3d& view, const draw_object& object, const paint_target&
     add_panes(model, place, light, share, window_pixels(view, target), out);
 }
 
+/// The glass gathered in `panes` for a layer, which it leaves empty: the furthest first.
+std::vector<render::gpu_pane> taken_far_to_near(std::vector<render::gpu_pane>& panes) {
+    auto out = std::exchange(panes, {});
+    render::far_to_near(out);
+    return out;
+}
+
 /// The sample of its layer a pass is drawn in: `s` of `samples`, or each where there is one.
 int sample_named(std::size_t s, std::size_t samples) {
     return samples > 1 ? static_cast<int>(s) : -1;
@@ -1724,7 +1732,7 @@ public:
                  false,
                  sample_named(s, placed_.size()),
                  std::move(particles),
-                 s + 1 == placed_.size() ? std::exchange(panes_, {})
+                 s + 1 == placed_.size() ? taken_far_to_near(panes_)
                                          : std::vector<render::gpu_pane>{}});
         }
         placed_.clear();
@@ -1866,7 +1874,7 @@ public:
                      },
                      true, std::move(sample.glows), false, sample_named(s, samples_.size()),
                      std::move(particles),
-                     s + 1 == samples_.size() ? std::exchange(panes_, {})
+                     s + 1 == samples_.size() ? taken_far_to_near(panes_)
                                               : std::vector<render::gpu_pane>{}});
             } else {
                 // (The layer is laid over the target straight from what the GPU read back.)
@@ -3272,6 +3280,15 @@ std::size_t detail_of(const mesh_model& model, double radius, std::size_t was) {
         kept += radius < level.under * level_return ? 1u : 0u;
     }
     return std::clamp(was, asked, kept);
+}
+
+float reach_of(const mesh_model& model) {
+    float out = 0;
+    for (const auto* parts : {&model.parts, &model.panes})
+        for (const auto& part : *parts)
+            for (const auto& p : part.points)
+                out = std::max(out, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+    return out;
 }
 
 void bound_mesh(mesh_model& model) {

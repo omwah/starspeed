@@ -182,6 +182,9 @@ mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
 /// refused, saying what is wrong.
 core::result<mesh_model> make_ball_model(const content::image& picture, float radius);
 
+/// How far the furthest point of `model`, its glass among them, is from its origin.
+float reach_of(const mesh_model& model);
+
 /// Gives `model` the box about its points (`mesh_model::box`); none where it has no point.
 void bound_mesh(mesh_model& model);
 

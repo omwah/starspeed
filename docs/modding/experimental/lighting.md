@@ -127,8 +127,10 @@ colour covers, looked at straight on: a whole number from 1 (all but clear) to 9
   many panes twinkles as it turns. The glints do not need lighting.
 - Glass is drawn once, after everything solid of the picture: it lies over the stars, the hulls and the lamps behind
   it, and is hidden by what is in front of it. It hides nothing and throws no shadow, and no shadow falls on it. Two
-  panes one behind the other both show.
+  panes one behind the other both show, the nearer over the further (each by its middle, so two that cut through each
+  other are not parted along the line where they meet).
 - It wears no texture and no marking, and a part with a colour run is tinted in its base colour. A lamp cannot be glass.
+  A mesh drawn as a ball from a picture (`ball` in its list) is drawn solid, whatever its parts are.
 - Use few, large triangles, and model the panes a little inside the frame that holds them, so that the frame's lines
   are in front. Give the coarser forms of the model panes of the same material.
 

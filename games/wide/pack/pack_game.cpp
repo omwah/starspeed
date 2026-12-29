@@ -412,10 +412,7 @@ private:
     /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
     void make_ball(present::mesh_model& made, const std::string& file,
                    const std::string& list) const {
-        float radius = 0;
-        for (const auto& part : made.parts)
-            for (const auto& p : part.points)
-                radius = std::max(radius, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+        const float radius = present::reach_of(made);
         const auto refused = [&](const std::string& why) {
             std::fprintf(stderr,
                          "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
