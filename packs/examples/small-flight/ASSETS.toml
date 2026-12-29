@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "339eaaedcc4f117f83de9b5aced5a5a5ab572218fff3cadc2c47415b6f80a75a"
+sha256 = "40cf2a0e95591db11c06454bb567370f43dc1311fc6f093a0e79fb6f113cad7c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -81,7 +81,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/star_map.json"
 generator = "hand-written"
-sha256 = "a7f08981141161d727586ffb36c8d249dd9f37820d3e38f31b2500664fc13baf"
+sha256 = "cd426ffd255dda67e1b50f883b1f5bef5dd4fad928cc486feaf74afeaf37929c"
 licence = "CC0-1.0"
 
 [[file]]

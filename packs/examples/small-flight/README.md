@@ -21,7 +21,7 @@ It shows one of each part a pack can give:
 |---|---|
 | Title and menu | `menus.json`, `sequences/title.json`, `pictures/title.png` |
 | Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json`, `pictures/chart_table.png` |
-| [How the star map looks](../../../docs/modding/experimental/layouts-chart.md#how-the-star-map-looks): shaded balls, a star, a picture of a sun, lines, small stars far behind that turn with the map, and heights drawn three times as large | `content/star_map.json`, `pictures/suns/ashgate.png`, `tools/suns.py` |
+| [How the star map looks](../../../docs/modding/experimental/layouts-chart.md#how-the-star-map-looks): shaded balls, a star, a picture of a sun, lines, a grid, small stars far behind that turn with the map, and heights drawn three times as large | `content/star_map.json`, `pictures/suns/ashgate.png`, `tools/suns.py` |
 | Meetings on a journey | `encounters.json`, `species.json`, `content/fight_words.json` |
 | System page, trade, talk | default pages (no layout files), `content/screen_words.json`, `prices.json`, `dialog/`, `words/` |
 | Buttons on the trade page | `layouts/trade_buttons.json`: the default trade page (one page, a heading for each kind of item) gets two buttons, each opening a page; a button may instead run an action a script handles |
