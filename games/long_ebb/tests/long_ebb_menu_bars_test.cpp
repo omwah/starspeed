@@ -183,9 +183,9 @@ TEST(long_ebb_menu_bars, the_bar_is_drawn_where_the_page_says_and_lies_under_the
         return std::array<int, 3>{from.pixels[i], from.pixels[i + 1], from.pixels[i + 2]};
     };
     const auto pixel = [&](int x, int y) { return pixel_of(picture, x, y); };
-    // A pixel of the bar clear of the words (the page's lines start at its left edge, two units
-    // in): its colour, then the rows that have it down a column there, within the bar's own rows
-    // and a few above and below them (nothing else of the picture is looked at).
+    // A pixel of the bar clear of the words (which are in its middle): its colour, then the rows
+    // that have it down a column there, within the bar's own rows and a few above and below them
+    // (nothing else of the picture is looked at).
     const int column = (bar.x + bar.w - 6) * 2;
     const auto bar_colour = pixel(column, (bar.y + bar.h / 2) * 2);
     int first_row = -1, last_row = -1;
@@ -212,7 +212,7 @@ TEST(long_ebb_menu_bars, the_bar_is_drawn_where_the_page_says_and_lies_under_the
     // its last row there is a pixel that is not the bar's colour, among the words.
     const int tail_row = (page.y + page.step + tail_bottom) * 2;
     bool ink_on_the_last_row = false;
-    for (int x = bar.x * 2; x < (bar.x + 200) * 2; ++x)
+    for (int x = bar.x * 2; x < column; ++x)
         ink_on_the_last_row = ink_on_the_last_row || pixel(x, tail_row) != bar_colour;
     EXPECT_TRUE(ink_on_the_last_row) << "no tail reaches the row the test looks at";
 }

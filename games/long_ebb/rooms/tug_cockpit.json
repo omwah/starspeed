@@ -1,7 +1,7 @@
 {
   "format": 4,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "0cfc56ccd94c556cd58de27fae7c0f0c1cec00ed162bfb75150167213cb0eeff",
+  "made_print": "bf8a8c07991ed40c813da384928abf29026dc95fb384fba9f2055b793935731e",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
@@ -15,6 +15,18 @@
       "name": "The hoist",
       "walk_to": [390, 734],
       "facing": "s"
+    },
+    {
+      "id": "hoist_floor",
+      "sprite": "boarding_hoist_tug_bridge_floor",
+      "baseline": 1,
+      "states": {
+        "here": {"tag": "here"},
+        "away": {"tag": "away"},
+        "going": {"tag": "going", "next": "away"},
+        "coming": {"tag": "coming", "next": "here"}
+      },
+      "state": "here"
     },
     {
       "id": "controls",

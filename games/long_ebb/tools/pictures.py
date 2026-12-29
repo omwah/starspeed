@@ -27,6 +27,7 @@ import cabins
 import chart_table
 import ending_places as E
 import font
+import full_colour
 import orrow
 import places
 import quantise as Q
@@ -343,11 +344,9 @@ TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "O
             "shepherd": ("sesh", "Sesh", 4, "Shepherd"), "bridge": ("warden", "Warden", 5, "Harbour")}
 # A speaker's frames: how many (the order they are shown in is speaker_sprites.py's), and the light
 # that spills from the bright parts of its terrain (None for none). Four in a row of the sheet.
-# `calm` takes that much of the colour out of a figure's brightest parts, so that pale fur or skin
-# under a warm lamp stays on its own ramp and is not written in the lamps' yellows.
-SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), bloom=(0.8, 0.3), calm=0.6),
+SPEAKERS = {"vellid": dict(frames=len(vellid.FRAMES), bloom=(0.8, 0.3)),
             "orrow": dict(frames=len(orrow.FRAMES), bloom=(0.8, 0.3)),
-            "sesh": dict(frames=len(sesh.FRAMES), bloom=(0.8, 0.3), calm=0.6),
+            "sesh": dict(frames=len(sesh.FRAMES), bloom=(0.8, 0.3)),
             # (the Warden's frames are not of rooms.py: warden_body/call_warden_sheet.py packs them)
             "warden": dict(frames=0, bloom=None)}
 ACROSS = 4
@@ -391,26 +390,30 @@ def terrain(src, game, name):
     backdrop(src, game, name, how, system)
     if not how["frames"]:
         return
-    # the speaker: its frames, four to a row
+    figure(src, game, speaker)
+
+
+def figure(src, game, speaker):
+    """A speaker's sheet, of its frames alone."""
+    how = SPEAKERS[speaker]
+    # the speaker: its frames in full colour with their own transparency, four to a row
     _, _, fw, fh = (v * 2 for v in places.TALK["figure"])
     count, across = how["frames"], ACROSS
     cells = [[(k % across) * fw, (k // across) * fh, fw, fh] for k in range(count)]
-    strip = np.zeros((fh * ((count + across - 1) // across), fw * across), dtype=np.uint8)
+    strip = np.zeros((fh * ((count + across - 1) // across), fw * across, 4), dtype=np.uint8)
+    first = None
     for k, (cx, cy, _, _) in enumerate(cells):
         fr = load(src, "%s.%d" % (speaker, k))
         assert fr.shape[:2] == (fh, fw), fr.shape
-        rgb = fr[..., :3]
-        if how.get("calm"):
-            top = rgb.max(axis=-1, keepdims=True)
-            bright = np.clip((top - 0.55) / 0.4, 0, 1)
-            rgb = rgb + (rgb.mean(axis=-1, keepdims=True) * 0.25 + top * 0.75 - rgb) * bright * how["calm"]
-        part = Q.quantise(rgb, dither=0.03, p=P)
-        part[fr[..., 3] < 0.5] = 0
-        strip[cy:cy + fh, cx:cx + fw] = part
+        # (What does not move is taken from the first frame, so that the render's grain does not crawl over it.)
+        first = fr if first is None else first
+        moved = gaussian_filter(np.abs(fr - first).max(axis=-1), 1.2) > 0.02
+        fr = np.where(moved[..., None], fr, first)
+        strip[cy:cy + fh, cx:cx + fw] = full_colour.over(fr[..., :3], fr[..., 3])
     # (the sheet of a sprite speaker: speaker_sprites.py cuts its frames into the tags `idle` and
     # `talk`, and writes the sprite and the scene that names it)
     os.makedirs(os.path.join(game, "sprites"), exist_ok=True)
-    Q.write_indexed(os.path.join(game, "sprites", speaker + ".png"), strip, P)
+    full_colour.write(os.path.join(game, "sprites", speaker + ".png"), strip)
     speaker_sprites.write(game, speaker)
 
 
@@ -431,19 +434,24 @@ SYSTEM_RAMPS = {
 }
 
 
-def as_the_room(rgba):
-    """A render of the ark's bridge on the palette."""
+def the_rooms_colours(rgba):
+    """A render of the ark's bridge in the colours the game shows her in."""
     # (What has hardly a colour of its own, the plates of the deck and the walls, is cooled to the steel the bridge is
-    # made of: the palette has no dull warm greys, and mapped as they are they come out in blots of green and rust.)
+    # made of.)
     top = rgba[..., :3].max(axis=-1, keepdims=True)
     dull = np.clip(6.0 - 7.0 * top, 0, 1) * np.clip(1.6 - 3.2 * (top - rgba[..., :3].min(axis=-1, keepdims=True)) / np.maximum(top, 0.02), 0, 1)
     rgba[..., :3] *= 1 + dull * (np.array([0.74, 0.98, 1.26], dtype=np.float32) - 1)
-    return Q.quantise(bloom(rgba[..., :3], 0.8, 0.35), Q.entries(P, without=["grey"]), dither=0.03, p=P)
+    return bloom(rgba[..., :3], 0.8, 0.35)
+
+
+def as_the_room(rgba):
+    """And on the palette, as a conversation's terrain is."""
+    return Q.quantise(the_rooms_colours(rgba), Q.entries(P, without=["grey"]), dither=0.03, p=P)
 
 
 def bridge_room(src, game):
-    """The ark's bridge to walk about (bridge_room.py)."""
-    Q.write_indexed(os.path.join(game, "pictures", "bridge_room.png"), as_the_room(load(src, "bridge_room")), P, clear=False)
+    """The ark's bridge to walk about (bridge_room.py), in full colour."""
+    full_colour.write_room(os.path.join(game, "pictures", "bridge_room.png"), the_rooms_colours(load(src, "bridge_room")))
     # (and the mask of its window's glass)
     import bridge_room as room
     room.write_glass(os.path.join(game, "pictures", "bridge_glass.png"), 1 - load(src, "bridge_glass")[..., 3], room.ark_window()[1])
@@ -475,6 +483,9 @@ for _t in TERRAINS:
     MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
     # (the hall alone, its speaker's frames neither read nor written)
     MAKERS[_t + "_hall"] = (lambda src, game, t=_t: backdrop(src, game, t, SPEAKERS[TERRAINS[t][0]], TERRAINS[t][3]))
+    # (a speaker alone, whose hall stays as it is)
+    if SPEAKERS[TERRAINS[_t][0]]["frames"]:
+        MAKERS[TERRAINS[_t][0] + "_speaker"] = (lambda src, game, t=_t: figure(src, game, TERRAINS[t][0]))
 for _c in cabins.SHIPS:
     MAKERS[_c] = (lambda src, game, c=_c: ship(src, game, c))
 for _s in SYSTEMS + HARBOURS:

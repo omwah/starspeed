@@ -9,8 +9,7 @@ about it, to <build>/bridge_planet.png. The second lays that into the bridge as 
 lines across it, a glow about it, and a cone of light up to it from the desk, below the picture. It writes scenes/2d/bridge_planet.png, on the shared palette's steady colours, and
 scenes/2d/bridge_planet.json, the bridge's own terrain scene with that picture. Every pixel the light does not reach
 keeps the entry it has in the bridge, so the colours that turn there turn here too. It also lays the world, smaller, into
-the room's picture (pictures/bridge_room.png) as pictures/bridge_room_planet.png, on none of the entries that the
-pilots' colour schemes change (tools/pilot_schemes.json), and takes what the light reaches out of the mask of the window's
+the room's picture (pictures/bridge_room.png) as pictures/bridge_room_planet.png, in full colour, and takes what the light reaches out of the mask of the window's
 glass (pictures/bridge_glass.png) as pictures/bridge_glass_planet.png, so that the world in light stands before what the
 game shows in the window. content/stand_ins.json says when each is shown.
 """
@@ -106,7 +105,7 @@ def lit_world(src, base, middle, radius, glass):
     return made, cover
 
 
-def on_steady_colours(of, made, without=()):
+def on_steady_colours(of, made):
     """The indexed picture `of` with what `made` changes of it, on the shared palette's steady colours."""
     import numpy as np
     from PIL import Image
@@ -114,7 +113,7 @@ def on_steady_colours(of, made, without=()):
         palette = json.load(f)
     # the steady colours: not the clear entry, nor those that turn, nor what lies past the ramps
     turning = {e for name in ("shimmer_warm", "shimmer_cool") for e in range(palette["ramps"][name][0], sum(palette["ramps"][name]))}
-    steady = [e for e in range(1, 225) if e not in turning and e not in without]
+    steady = [e for e in range(1, 225) if e not in turning]
     chosen = Image.new("P", (1, 1))
     colours = [tuple(of.getpalette()[3 * e:3 * e + 3]) for e in steady]
     chosen.putpalette([v for c in colours + [colours[0]] * (256 - len(colours)) for v in c])
@@ -150,10 +149,7 @@ def room(src, game):
     from PIL import Image
     back = Image.open(os.path.join(game, "pictures", "bridge_room.png"))
     made, _ = lit_world(src, np.asarray(back.convert("RGB")).astype(float) / 255, ROOM_MIDDLE, ROOM_RADIUS, ROOM_GLASS)
-    with open(os.path.join(HERE, "pilot_schemes.json"), encoding="utf-8") as f:
-        ranges = json.load(f)["ranges"]
-    worn = {e for first in ranges.values() for e in range(first, first + 16)}
-    shown = on_steady_colours(back, made, worn)
+    shown = Image.fromarray(np.rint(np.clip(made, 0, 1) * 255).astype(np.uint8), "RGB")
     shown.save(os.path.join(game, "pictures", "bridge_room_planet.png"), optimize=True)
     x0, y0, x1, y1 = bridge_room.ark_window()[1]
     glass = np.zeros(made.shape[:2])

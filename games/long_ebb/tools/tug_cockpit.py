@@ -59,14 +59,14 @@ def draw(src, game):
     import numpy as np
 
     import boarding_clip as clip
+    import full_colour as F
     import quantise as Q
-    P = Q.pal()
 
     def cover(name):
         return Q.read_rgba(os.path.join(src, name + ".png"))[..., 3]
     path = os.path.join(game, "pictures", "tug_bridge_room.png")
-    have = np.array(Q.read_indexed(path))
-    # (Named as the room's own render is, so that it is brought to the palette as that was.)
+    have = F.read_room(path)
+    # (Named as the room's own render is, so that it is brought to the colours that one was.)
     dark = clip.picture(src, "dark", room_of="tug_bridge")[0]
     for view, (window, box) in way.windows().items():
         glass = cover("glass_" + view[4:])
@@ -76,21 +76,19 @@ def draw(src, game):
             near = room.at(way.SIDE if view == "out_right" else -way.SIDE, way.SIDE_PANE[0], way.SIDE_PANE[3])[0]
             glass = np.where((np.arange(room.WIDTH) > near) == (view == "out_left"), glass, 0)
         # (Whatever shows any of what is outside, or a line of what was painted there would be left along the edges.)
-        have = np.where(glass >= 0.02, dark, have).astype(np.uint8)
+        have = np.where((glass >= 0.02)[..., None], dark, have)
         room.write_glass(os.path.join(game, "pictures", window["glass"] + ".png"), glass, box)
         print(window["glass"], "%d x %d" % (box[2] - box[0], box[3] - box[1]))
-    Q.write_indexed(path, have, P, clear=False)
-    mask = cover("chair") >= 0.5
-    ys, xs = np.nonzero(mask)
-    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    cut = np.where(mask, have, 0)[y0:y1, x0:x1].astype(np.uint8)
-    Q.write_indexed(os.path.join(game, "sprites", "tug_chair.png"), cut, P)
+    F.write_room(path, have)
+    cut, x0, y0 = F.trimmed(F.cut_out(have, cover("chair")))
+    y1, x1 = y0 + cut.shape[0], x0 + cut.shape[1]
+    F.write(os.path.join(game, "sprites", "tug_chair.png"), cut)
     sheet = {"format": 1, "sheet": "tug_chair.png",
              "frames": [{"cut": [0, 0, int(x1 - x0), int(y1 - y0)], "origin": [-int(x0), -int(y0)], "ticks": 70}],
              "tags": {"idle": {"from": 0, "to": 0}}, "hit": "box"}
     with open(os.path.join(game, "sprites", "tug_chair.json"), "w", encoding="utf-8") as f:
         f.write(room.text(sheet) + "\n")
-    print("tug_chair", cut.shape[::-1], "at", (int(x0), int(y0)))
+    print("tug_chair", cut.shape[1::-1], "at", (int(x0), int(y0)))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@
 It stands in the room of boarding_rooms.py (LOCKER there says where), in the same camera and light, and is kept out of
 the room's own picture so that pictures/tug_lock_room.png stays as it is. The renders are the room with the locker
 (`tug_lock_with.png`) and without it (`tug_lock_without.png`), and how much of each pixel is the locker's
-(`body.png`). The sprites are
+(`body.png`). The sprites are in
+full colour, with soft edges:
 
     sprites/suit_locker          the locker, which whoever stands farther off is hidden by
     sprites/suit_locker_floor    what it changes of the room about it, its shadow above all: under whoever walks there
@@ -119,34 +120,39 @@ def draw(src, game):
     from scipy import ndimage
 
     import boarding_clip as clip
+    import full_colour as F
     import quantise as Q
-    P = Q.pal()
     x, y, w, h = PART
     gone, unlit = clip.picture(src, "tug_lock_without")
     picture, lit = clip.picture(src, "tug_lock_with")
-    body = Q.read_rgba(os.path.join(src, "body.png"))[..., 3] >= 0.5
+    body = Q.read_rgba(os.path.join(src, "body.png"))[..., 3]
     even = [ndimage.uniform_filter(p * 255, (5, 5, 1)) for p in (lit, unlit)]
-    within = np.zeros_like(body)
+    within = np.zeros(body.shape, bool)
     within[y:y + h, x:x + w] = True
-    changed = (np.abs(even[0] - even[1]).max(axis=-1) >= FAINT) & ~body & within
+    light = np.abs(even[0] - even[1]).max(axis=-1)
+    changed = (light >= FAINT) & within
     near, count = ndimage.label(ndimage.binary_dilation(changed, iterations=4))
     if count:
         changed &= (ndimage.sum_labels(changed, near, np.arange(count + 1)) >= SPECK)[near]
-    for name, mask in (("suit_locker", body), ("suit_locker_floor", changed)):
-        ys, xs = np.nonzero(mask)
-        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        cut = np.where(mask, picture, 0)[y0:y1, x0:x1].astype(np.uint8)
-        Q.write_indexed(os.path.join(game, "sprites", name + ".png"), cut, P)
+    # (Under the locker itself what it changes is its shadow gone on, from the pixels about it.)
+    own = body > 0.02
+    near = ndimage.distance_transform_edt(own, return_distances=False, return_indices=True)
+    about, share = picture[tuple(near)], (F.between(light, FAINT / 2, FAINT * 2) * changed)[tuple(near)]
+    share *= ndimage.gaussian_filter((changed | (body >= 0.5)).astype(np.float32), 2)
+    share *= ndimage.gaussian_filter(1 - F.between(ndimage.distance_transform_edt(body >= 0.5), 6, 12), 2) + (body < 0.5)
+    for name, made in (("suit_locker", F.cut_out(picture, body, gone)), ("suit_locker_floor", F.over(about, np.clip(share, 0, 1)))):
+        cut, x0, y0 = F.trimmed(made)
+        y1, x1 = y0 + cut.shape[0], x0 + cut.shape[1]
+        F.write(os.path.join(game, "sprites", name + ".png"), cut)
         sheet = {"format": 1, "sheet": name + ".png",
                  "frames": [{"cut": [0, 0, int(x1 - x0), int(y1 - y0)], "origin": [-int(x0), -int(y0)], "ticks": 70}],
                  "tags": {"idle": {"from": 0, "to": 0}}, "hit": "box"}
         with open(os.path.join(game, "sprites", name + ".json"), "w", encoding="utf-8") as f:
             f.write(room.text(sheet) + "\n")
-        print(name, cut.shape[::-1], "at", (int(x0), int(y0)))
+        print(name, cut.shape[1::-1], "at", (int(x0), int(y0)))
     # (To look at: what the render without it has that the room's picture has not.)
-    have = Q.to_rgb(Q.read_indexed(os.path.join(game, "pictures", "tug_lock_room.png")), P)[y:y + h, x:x + w]
-    mine = Q.to_rgb(gone, P)[y:y + h, x:x + w]
-    print("mean difference from the room's picture, of 255: %.2f" % np.abs(have.astype(float) - mine).mean())
+    have = F.read_room(os.path.join(game, "pictures", "tug_lock_room.png"))[y:y + h, x:x + w]
+    print("mean difference from the room's picture, of 255: %.2f" % (np.abs(have - gone[y:y + h, x:x + w]).mean() * 255))
 
 
 if __name__ == "__main__":

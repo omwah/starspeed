@@ -7,6 +7,7 @@
 
     pictures/<room>_room.png            a room with its doors shut and without the tug's hoist
     sprites/boarding_hoist_<room>       the hoist, which the script moves
+    sprites/boarding_hoist_<room>_floor its soft shadow on the deck, which goes as the hoist goes and comes as it comes
     sprites/boarding_<door>             a door as it opens and shuts: what changes, drawn under who walks there
     sprites/boarding_<door>_over        and what stands before whoever is beyond it: the wall round it and its leaf
     rooms/<room>.json                   what stands where (the camera is the bridge's: tools/bridge_room.py)
@@ -14,7 +15,8 @@
     rooms/tug_below.json                and the airlock room, down by the hoist from there
     scripts/boarding_places.lua         the places scripts/boarding.lua walks by
 
-Needs numpy, scipy and Pillow for the pictures, and nothing for the rest."""
+The pictures are in full colour, the sprites with soft edges. Needs numpy, scipy and Pillow for the pictures, and nothing
+for the rest."""
 import json
 import math
 import os
@@ -29,7 +31,7 @@ import bridge_room as room
 TICKS = 70
 STEPS = way.STEPS
 WIDEST = 4096
-FAINT = 7          # a change of light of fewer levels than this, of 255, is not kept
+FAINT = 7          # of a change of light of fewer levels than this, of 255, no more than a trace is kept
 SPECK = 60         # fewer changed points than this, alone, are not kept
 # The doors: the room each is in, the render its steps are of, the wall it is in, which end of
 # the walk is beyond it, and how many ticks it takes.
@@ -38,6 +40,8 @@ DOORS = {
     "ark_hatch": dict(room="ark_lock", steps="ark_lock", wall=way.ARK_WALL, end=0, ticks=98),
     "ark_elevator": dict(room="ark_lock", steps="ark_elevator", wall=room.BULKHEAD + 0.1, end=-1, ticks=56),
 }
+SHADOW = 5         # how many steps the hoist's shadow goes in, and the ticks of each
+SHADOW_TICKS = 8
 RIDES = {"tug_bridge": -6.2, "tug_lock": 7.6}       # how far the hoist is seen to go in each room
 STANDS = 0.1                                        # how far its floor is above the deck
 
@@ -115,6 +119,10 @@ def set_file(name):
         spot = way.WALKS[name][-1 if name == "tug_bridge" else 0]
         objects.append({"id": "hoist", "sprite": "boarding_hoist_" + name, "at": room.at(*spot),
                         "baseline": hoist_line((way.HOIST["x"], way.HOIST["y"]) if name == "tug_bridge" else way.LANDED)})
+        objects.append({"id": "hoist_floor", "sprite": "boarding_hoist_%s_floor" % name, "baseline": 1,
+                        "states": {"here": {"tag": "here"}, "away": {"tag": "away"},
+                                   "going": {"tag": "going", "next": "away"}, "coming": {"tag": "coming", "next": "here"}},
+                        "state": "here"})
     for door, d in DOORS.items():
         if d["room"] != name:
             continue
@@ -190,7 +198,7 @@ def below():
     floor, locker = suit_locker()
     out["objects"] = [
         dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
-        floor,
+        out["objects"][1], floor,
         dict(locker, name="The suit locker", walk_to=room.at(*BY_LOCKER), facing="n")]
     out["entries"] = [{"id": "down", "at": landed, "facing": "s"}]
     out["walkable"] = [{"outline": [room.at(*p) for p in BELOW]}]
@@ -218,7 +226,7 @@ def cockpit():
     console = [(-4.75, 3.98, 0.1), (-4.85, 3.85, 0.95), (-4.85, 4.8, 2.2), (4.85, 4.8, 2.2), (4.85, 3.85, 0.95), (4.75, 3.98, 0.1),
                (x + 1.0, 3.98, 0.1), (x + 0.75, y, 0.0), (x - 0.6, y, 0.0), (x - 0.7, 3.98, 0.1)]
     out["objects"] = [
-        dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"),
+        dict(out["objects"][0], name="The hoist", walk_to=landed, facing="s"), out["objects"][1],
         {"id": "controls", "sprite": "tug_chair", "baseline": room.at(0, y)[1], "name": "The helm", "walk_to": by_seat, "facing": "nw",
          "area": {"poly": [[int(round(v)) for v in room.seen(*p)] for p in console]}}]
     out["entries"] = [{"id": "seat", "at": by_seat, "facing": "s"}, {"id": "hoist", "at": landed, "facing": "s"}]
@@ -248,15 +256,8 @@ def draw(src, game, only=None):
     from PIL import Image
     from scipy import ndimage
     import boarding_clip as clip
-    import quantise as Q
-    P = Q.pal()
+    import full_colour as F
     rooms = clip.Rooms(src, only=only)
-    colours = np.array(P["colours"], dtype=int)[1:240].sum(axis=1)
-    black = 1 + int(colours.argmin())
-
-    def solid(pic):
-        """Nothing of a sprite's own is clear."""
-        return np.where(pic == 0, black, pic).astype(np.uint8)
 
     def lit(steps, k):
         """The render's own colours, evened out so that its grain is no change."""
@@ -277,7 +278,7 @@ def draw(src, game, only=None):
             """The cuts in rows no wider than `wide`: where each is, and the sheet's width and height."""
             at, x, y, tall, used = {}, 0, 0, 0, 0
             for key in sorted(cuts, key=lambda k: -cuts[k][0].shape[0]):
-                h, w = cuts[key][0].shape
+                h, w = cuts[key][0].shape[:2]
                 if x + w > wide:
                     x, y, tall = 0, y + tall, 0
                 at[key], tall = (x, y, w, h), max(tall, h)
@@ -290,10 +291,10 @@ def draw(src, game, only=None):
         if not tries:
             raise SystemExit("%s: its pictures are more than one sheet holds (%d each way)." % (name, WIDEST))
         at, wide, high = min(tries, key=lambda t: t[1] * t[2])
-        sheet = np.zeros((high, wide), dtype=np.uint8)
+        sheet = np.zeros((high, wide, 4), dtype=np.uint8)
         for key, (x, y, w, h) in at.items():
             sheet[y:y + h, x:x + w] = cuts[key][0]
-        Q.write_indexed(os.path.join(game, "sprites", name + ".png"), sheet, P)
+        F.write(os.path.join(game, "sprites", name + ".png"), sheet)
         frames, lines = [], []
         for tag, run in tags.items():
             once = ', "repeat": 1' if len(run) > 1 else ""
@@ -302,24 +303,21 @@ def draw(src, game, only=None):
         with open(os.path.join(game, "sprites", name + ".json"), "w", encoding="utf-8") as f:
             f.write('{\n  "format": 1,\n  "sheet": "%s.png",\n  "frames": [\n    %s\n  ],\n  "tags": {\n    %s\n  },\n  "hit": "box"\n}\n'
                     % (name, ",\n    ".join(frames), ",\n    ".join(lines)))
-        print(name, "%d x %d" % sheet.shape[::-1], flush=True)
-
-    def cut_of(pic, mask):
-        ys, xs = np.nonzero(mask)
-        if not len(ys):
-            return np.zeros((1, 1), dtype=np.uint8), 0, 0
-        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        return np.where(mask, solid(pic), 0)[y0:y1, x0:x1], int(x0), int(y0)
+        print(name, "%d x %d" % sheet.shape[1::-1], flush=True)
 
     for name in only or way.WALKS:
         back = rooms.hoist[name].gone if name in rooms.hoist else rooms.at[name][0]
-        Q.write_indexed(os.path.join(game, "pictures", name + "_room.png"), back, P, clear=False)
+        F.write_room(os.path.join(game, "pictures", name + "_room.png"), back)
         if name in rooms.hoist:
             h = rooms.hoist[name]
-            pic, x, y = cut_of(h.picture, h.mask)
+            pic, x, y = F.trimmed(h.sprite)
             # (Its place is where the pilot stands on it.)
             sx, sy = room.at(*way.WALKS[name][-1 if name == "tug_bridge" else 0])
             sprite("boarding_hoist_" + name, {0: (pic, x - sx, y - sy)}, {"idle": [(0, TICKS)]})
+            steps = {k: F.trimmed(F.over(np.zeros_like(back), h.shadow * (1 - k / SHADOW))) for k in range(SHADOW + 1)}
+            run = [(k, SHADOW_TICKS) for k in range(SHADOW + 1)]
+            sprite("boarding_hoist_%s_floor" % name, steps,
+                   {"here": [(0, TICKS)], "away": [(SHADOW, TICKS)], "going": run, "coming": run[::-1]})
     for door, d in DOORS.items():
         if only and d["room"] not in only:
             continue
@@ -337,9 +335,12 @@ def draw(src, game, only=None):
         under, over, unlit = {}, {}, lit(d["steps"], 0)
         for k in range(STEPS + 1):
             before = near & ~through[k]
-            changed = np.abs(lit(d["steps"], k) - unlit).max(axis=2) >= FAINT
-            over[k] = cut_of(steps[k], before)
-            under[k] = cut_of(steps[k], without_specks((steps[k] != steps[0]) & ~before & changed))
+            over[k] = F.trimmed(F.over(steps[k], ndimage.gaussian_filter(before.astype(np.float32), 0.7)))
+            # (What changes goes on a little way under what stands before it, whose edge is soft.)
+            light = np.abs(lit(d["steps"], k) - unlit).max(axis=2)
+            kept = without_specks(light >= FAINT) & ~ndimage.binary_erosion(before, iterations=3)
+            share = np.maximum(F.between(light, FAINT / 2, FAINT * 1.5), F.between(np.abs(steps[k] - steps[0]).max(axis=2), 0.03, 0.12))
+            under[k] = F.trimmed(F.over(steps[k], share * F.between(ndimage.gaussian_filter(kept.astype(np.float32), 2), 0.05, 0.6)))
         each = [d["ticks"] // STEPS + (1 if i < d["ticks"] % STEPS else 0) for i in range(STEPS)]
         tags = {"shut": [(0, TICKS)], "open": [(STEPS, TICKS)], "opening": list(zip(range(STEPS), each)),
                 "shutting": list(zip(range(STEPS, 0, -1), each))}

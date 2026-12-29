@@ -2,7 +2,7 @@
   "format": 1,
   "sheet": "boarding_hoist_tug_bridge.png",
   "frames": [
-    {"cut": [0, 0, 224, 276], "origin": [118, 241], "ticks": 70}
+    {"cut": [0, 0, 220, 279], "origin": [113, 241], "ticks": 70}
   ],
   "tags": {
     "idle": {"from": 0, "to": 0}

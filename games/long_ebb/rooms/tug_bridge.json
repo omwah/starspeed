@@ -1,12 +1,26 @@
 {
   "format": 4,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "d53f342451ac6852e8b6de3ac1d1118f85b3828a7918d751dfa244ba0e608dd5",
+  "made_print": "92ccfdcf61e3051887f149b2355cb203a61eb229ecdebb50b2f3fcb17930de8c",
   "space": [1920, 1080],
   "backdrop": "tug_bridge_room",
   "outline": false,
   "seed": 5,
-  "objects": [{"id": "hoist", "sprite": "boarding_hoist_tug_bridge", "at": [390, 734], "baseline": 698}],
+  "objects": [
+    {"id": "hoist", "sprite": "boarding_hoist_tug_bridge", "at": [390, 734], "baseline": 698},
+    {
+      "id": "hoist_floor",
+      "sprite": "boarding_hoist_tug_bridge_floor",
+      "baseline": 1,
+      "states": {
+        "here": {"tag": "here"},
+        "away": {"tag": "away"},
+        "going": {"tag": "going", "next": "away"},
+        "coming": {"tag": "coming", "next": "here"}
+      },
+      "state": "here"
+    }
+  ],
   "entries": [{"id": "out", "at": [1109, 728], "facing": "s"}, {"id": "back", "at": [390, 734], "facing": "s"}],
   "walkable": [{"outline": [[329, 752], [1208, 752], [1198, 709], [355, 709]]}],
   "windows": [

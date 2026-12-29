@@ -11,6 +11,7 @@
 #include "long_ebb_run.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -192,16 +193,40 @@ inline games::room::screen* play_to_the_lamp_wheel(checked_run& c,
 }
 
 /// The colours of the frame the speaker shows now (its body's, from its sheet's palette, colour 0
-/// clear), each as 0xRRGGBB; with `above`, only those it has above that row of the scene.
+/// clear), each as 0xRRGGBB; with `above`, only those it has above that row of the scene. Of a
+/// frame in full colour, the solid colours that are the same a pixel around: at another size,
+/// smoothly, those are still there.
 inline std::set<std::uint32_t> speaker_colours(const games::screens::sprite_speaker_view& view,
                                                std::optional<int> above = std::nullopt) {
     const auto& sheet = *view.speaker().sheet;
     std::set<std::uint32_t> out;
     const int frame = view.body().frame();
-    if (!sheet.palette || frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
+    if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return out;
     const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
     const int top = view.speaker().at_y - f.origin_y;
+    if (f.picture.format == content::pixel_format::rgba8) {
+        const auto pixel = [&](int x, int y) {
+            const auto* p = &f.picture.pixels[(static_cast<std::size_t>(y) *
+                                                   static_cast<std::size_t>(f.picture.width) +
+                                               static_cast<std::size_t>(x)) *
+                                              4];
+            return std::array<std::uint8_t, 4>{p[0], p[1], p[2], p[3]};
+        };
+        for (int y = 1; y + 1 < f.picture.height && (!above || top + f.part_y + y + 1 < *above);
+             ++y)
+            for (int x = 1; x + 1 < f.picture.width; ++x) {
+                const auto c = pixel(x, y);
+                bool same = c[3] == 255;
+                for (int k = 0; k < 9 && same; ++k)
+                    same = pixel(x - 1 + k % 3, y - 1 + k / 3) == c;
+                if (same)
+                    out.insert(std::uint32_t{c[0]} << 16 | std::uint32_t{c[1]} << 8 | c[2]);
+            }
+        return out;
+    }
+    if (!sheet.palette)
+        return out;
     const auto width = static_cast<std::size_t>(std::max(1, f.picture.width));
     for (std::size_t i = 0; i < f.picture.pixels.size(); ++i) {
         const auto index = f.picture.pixels[i];

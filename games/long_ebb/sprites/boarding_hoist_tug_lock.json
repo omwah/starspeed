@@ -2,7 +2,7 @@
   "format": 1,
   "sheet": "boarding_hoist_tug_lock.png",
   "frames": [
-    {"cut": [0, 0, 285, 352], "origin": [127, 288], "ticks": 70}
+    {"cut": [0, 0, 277, 340], "origin": [128, 289], "ticks": 70}
   ],
   "tags": {
     "idle": {"from": 0, "to": 0}
