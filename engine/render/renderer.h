@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/layout.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -73,6 +74,24 @@ struct view {
 struct rect {
     int x = 0, y = 0, w = 0, h = 0;
     friend constexpr bool operator==(const rect&, const rect&) = default;
+};
+
+/// What hides a thing drawn over a picture that has depths: the depths of the picture's pixels
+/// inside `area` (row by row, `area.w` of them to a row; the larger is the nearer) and the thing's
+/// own. Without depths nothing is hidden.
+struct hidden_by {
+    rect area{};                   ///< in the page's pixels
+    int per_unit = 1;              ///< of those pixels to a unit, each way
+    const float* depths = nullptr; ///< (not owned)
+    float own = 0;
+
+    /// Whether the thing is hidden on the page's pixel (`x`, `y`).
+    bool hides(int x, int y) const {
+        x -= area.x, y -= area.y;
+        return depths && x >= 0 && y >= 0 && x < area.w && y < area.h &&
+               depths[static_cast<std::size_t>(y) * static_cast<std::size_t>(area.w) +
+                      static_cast<std::size_t>(x)] > own;
+    }
 };
 
 /// How text is drawn. Characters with the high bit set in the string change
@@ -174,6 +193,19 @@ public:
     virtual std::optional<rect> draw_sprite_remapped(const view& v, int x, int y, int w, int h,
                                                      const content::image& sprite,
                                                      std::span<const color_index, 256> remap);
+
+    /// Draws a sprite as `draw_sprite_scaled` does, and a dot as `plot` does, but for the page's
+    /// pixels where `by` hides it. The defaults hide nothing: they are for a renderer whose pages
+    /// have no pixels finer than units, on which no picture with depths is laid.
+    virtual void draw_sprite_behind(const view& v, int x, int y, int w, int h,
+                                    const content::image& sprite, const hidden_by& by) {
+        (void)by;
+        draw_sprite_scaled(v, x, y, w, h, sprite);
+    }
+    virtual void plot_behind(const view& v, const pen& p, int x, int y, const hidden_by& by) {
+        (void)by;
+        plot(v, p, x, y);
+    }
 
     // --- text ---
     /// Draws `text` with its top-left at (x, y) relative to the view origin and

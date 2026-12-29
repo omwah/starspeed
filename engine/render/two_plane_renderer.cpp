@@ -794,8 +794,36 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
     return raster::scaled_area(v, x, y, w, h);
 }
 
+void two_plane_renderer::draw_sprite_behind(const view& given, int x, int y, int w, int h,
+                                            const content::image& sprite, const hidden_by& by) {
+    if (!by.depths || by.per_unit != k_ || !sprite.valid()) {
+        draw_sprite_scaled(given, x, y, w, h, sprite);
+        return;
+    }
+    if (sprite.width > 0 && sprite.height > 0 && w != 0 && h != 0)
+        stretch(page(given.page), fine(sized(given)), x * k_, y * k_, w * k_, h * k_, sprite, &by);
+}
+
+void two_plane_renderer::plot_behind(const view& v, const pen& p, int x, int y,
+                                     const hidden_by& by) {
+    if (!by.depths || by.per_unit != k_) {
+        plot(v, p, x, y);
+        return;
+    }
+    if (p.op != color_op::replace && holding(v.page))
+        settle();
+    auto& pg = page(v.page);
+    if (v.cuts(x, y))
+        return;
+    const int ux = x + v.origin_x, uy = y + v.origin_y;
+    for (int py = uy * k_; py < (uy + 1) * k_; ++py)
+        for (int px = ux * k_; px < (ux + 1) * k_; ++px)
+            if (!by.hides(px, py))
+                put_pixel(pg, px, py, p);
+}
+
 void two_plane_renderer::stretch(page_data& pg, const view& v, int x, int y, int w, int h,
-                                 const content::image& sprite) {
+                                 const content::image& sprite, const hidden_by* by) {
     const int dst_w = std::abs(w), dst_h = std::abs(h);
     const auto c = raster::clip(v.max_x, v.max_y, x, y, dst_w, dst_h);
     if (!c)
@@ -819,7 +847,8 @@ void two_plane_renderer::stretch(page_data& pg, const view& v, int x, int y, int
         if (!rgba) {
             const std::uint8_t* src = sprite.pixels.data() + from;
             for (std::size_t n = 0; n < cols; ++n)
-                if (const auto colour = src[across.source[n]]) {
+                if (const auto colour = src[across.source[n]];
+                    colour && !(by && by->hides(across.first + static_cast<int>(n), py))) {
                     index[n] = colour;
                     mark[n] = 1;
                     if (covering)
@@ -831,6 +860,8 @@ void two_plane_renderer::stretch(page_data& pg, const view& v, int x, int y, int
         std::uint8_t* to = pg.rgba.data() + line * 4;
         for (std::size_t n = 0; n < cols; ++n) {
             const std::uint8_t* s = src + static_cast<std::size_t>(across.source[n]) * 4;
+            if (by && by->hides(across.first + static_cast<int>(n), py))
+                continue;
             if (s[3] == 255) {
                 // (An opaque colour is all the pixel holds, whatever it held.)
                 std::memcpy(to + n * 4, s, 4);

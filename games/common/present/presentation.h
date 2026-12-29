@@ -88,6 +88,25 @@ struct view3d {
     /// layer draws them.
     std::vector<view_particle> particles;
     int most_particles = 1000;
+    /// Whether the painter is to keep where it drew the meshes, for `model_painter::take_depths`.
+    bool keep_depths = false;
+};
+
+/// The depths of the meshes of a view that has been drawn, for what is laid over its picture
+/// afterwards and is to be hidden by what is nearer. They are worked out where they are asked for,
+/// on the processor, whichever painter drew the view. Good until the next picture is drawn.
+class mesh_depths {
+public:
+    virtual ~mesh_depths() = default;
+    /// The pixels of the picture the view was drawn on, and how many of them to a unit.
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+    virtual int per_unit() const = 0;
+    /// The depth of the nearest mesh on each of `pixels` (inside the picture), row by row: the
+    /// larger the nearer, and less than any thing's where there is none.
+    virtual void over(const render::rect& pixels, std::vector<float>& depths) const = 0;
+    /// The depth a thing has, in the same measure, `ahead` units ahead of the eye along its axis.
+    virtual float at(double ahead) const = 0;
 };
 
 /// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
@@ -196,6 +215,9 @@ public:
         (void)view, (void)object;
         return std::nullopt;
     }
+    /// The depths of the view just drawn (after `end`), where it was asked to keep them
+    /// (`view3d::keep_depths`) and draws meshes on a layer; null otherwise, and once taken.
+    virtual std::shared_ptr<const mesh_depths> take_depths() { return nullptr; }
 };
 
 /// A screen takes the presentation in force as it is made, so a module wraps or replaces it while

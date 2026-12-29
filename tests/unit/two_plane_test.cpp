@@ -908,3 +908,52 @@ TEST(two_plane, a_stretched_picture_is_the_stepping_taken_pixel_by_pixel) {
     EXPECT_GT(drawn, 100000);
     EXPECT_GT(kept_drawn, 100);
 }
+
+TEST(two_plane, what_is_hidden_of_a_picture_or_a_dot_is_left_out_to_the_pixel) {
+    constexpr int w = 20, h = 12, k = 3;
+    const rect area{9, 6, 30, 21};
+    // (Every third pixel of the area across is nearer than the thing.)
+    std::vector<float> depths;
+    for (int y = 0; y < area.h; ++y)
+        for (int x = 0; x < area.w; ++x)
+            depths.push_back(x % 3 == 0 ? 2.0f : 0.5f);
+    const hidden_by by{area, k, depths.data(), 1.0f};
+    const auto indexed = indexed_picture(2, 2, {200, 201, 202, 203});
+    const auto rgba = rgba_picture(2, 2, {10, 20, 250, 128});
+    for (const auto* sprite : {&indexed, &rgba}) {
+        two_plane_renderer behind(k, {w, h}), whole(k, {w, h}), empty(k, {w, h});
+        for (auto* each : {&behind, &whole, &empty}) {
+            each->set_palette(0, ramp());
+            each->clear(0, 3);
+        }
+        view v;
+        v.max_x = w - 1, v.max_y = h - 1;
+        whole.draw_sprite_scaled(v, 1, 1, 14, 9, *sprite);
+        behind.draw_sprite_behind(v, 1, 1, 14, 9, *sprite, by);
+        const auto seen = behind.screen_image(), all = whole.screen_image(),
+                   none = empty.screen_image();
+        int hidden = 0;
+        for (int y = 0; y < h * k; ++y)
+            for (int x = 0; x < w * k; ++x) {
+                const auto i = static_cast<std::size_t>(y * w * k + x) * 4;
+                const auto same = [&](const content::image& other) {
+                    return std::equal(&seen.pixels[i], &seen.pixels[i] + 4, &other.pixels[i]);
+                };
+                ASSERT_TRUE(same(by.hides(x, y) ? none : all)) << x << ", " << y;
+                hidden += by.hides(x, y) &&
+                          !std::equal(&all.pixels[i], &all.pixels[i] + 4, &none.pixels[i]);
+            }
+        EXPECT_GT(hidden, 100);
+        // Without depths nothing is hidden.
+        empty.draw_sprite_behind(v, 1, 1, 14, 9, *sprite, {});
+        EXPECT_EQ(empty.screen_image().pixels, all.pixels);
+    }
+    two_plane_renderer r(k, {w, h});
+    r.set_palette(0, ramp());
+    r.clear(0, 3);
+    r.plot_behind({}, {200, color_op::replace}, 5, 4, by);
+    const auto shown = r.screen_image();
+    for (int x = 0; x < k; ++x)
+        EXPECT_EQ(shown.pixels[static_cast<std::size_t>(4 * k * w * k + 5 * k + x) * 4],
+                  x == 0 ? 3 : 200);
+}
