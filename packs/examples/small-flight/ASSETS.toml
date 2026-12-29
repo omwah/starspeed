@@ -2,7 +2,7 @@
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-flight --provenance
 # packs/examples/small-flight/ASSETS.toml`.
 #
-# The three painted pictures were generated for this pack with an image-generation tool, each from the prompt
+# The two painted pictures were generated for this pack with an image-generation tool, each from the prompt
 # written above its files below and kept in tools/prompts.json. The originals are not shipped (they are far
 # larger than the pack); tools/pictures.py converts them to the 640 by 360 (and 320 by 180) palette pictures
 # the pack holds. They are released under CC0-1.0 with the rest of the pack.
@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "152c0a25587c3dfe4720e261d0d6a65589c953f535002e55797521460a04c8d4"
+sha256 = "bf30380f4844718cea5b671c252ca8c907de1a91944bdc4708399f0047475a57"
 licence = "CC0-1.0"
 
 [[file]]
@@ -170,6 +170,12 @@ licence = "CC0-1.0"
 path = "layouts/trade_buttons.json"
 generator = "hand-written"
 sha256 = "e84de97b534781e7eb033601ad6e62fde4cffd290a6070e8d871eae7352ecde2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/window_pages.json"
+generator = "hand-written"
+sha256 = "53e24233863e4c8344dd46904152c1abd16ee6a35aa9effe65a1f2fd0dcaa89b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -346,13 +352,12 @@ inputs = ["tools/prompts.json"]
 sha256 = "b921f249c9b85f52a41cf48c092e86e029528c65b28782d52735afbc7c4e2678"
 licence = "CC0-1.0"
 
-# prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a small armed courier ship banking away from a pack of angular raider ships over a cratered moon, deep blue and amber palette, flat painted style
 [[file]]
 path = "pictures/title.png"
-generator = "generated for this pack with an image-generation tool, then converted by tools/pictures.py"
-command = "python3 tools/pictures.py <folder of the four generated pictures>"
-inputs = ["tools/prompts.json"]
-sha256 = "1db91be248c934bbb15677977b0c3afc39e1e09ebbdbe1bf3b57e5f9e9700527"
+generator = "tools/title.py"
+command = "blender --background --factory-startup --python tools/title.py"
+inputs = ["models/courier.glb", "models/raider.glb", "models/dart.glb", "models/missile.glb", "content/model_looks.json", "textures/panels.png", "textures/paint.png", "textures/chevron.png", "textures/claws.png", "textures/textures.json", "tools/palette.json"]
+sha256 = "8375ec5fa38cd04646559629a76855779e0865c9f94380dd331141788165d94a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -653,7 +658,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "487dd6c95ce79c316d376b92c0be4cae0c244e95c018197d5a12bfa98e71b3b0"
+sha256 = "e47365bcef78233310846e6f8882aeddcfae52df2cc7bf200cd84d96a900867a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -679,7 +684,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "0dc59c83ba104551bfc175d3c4e2da7dcb828d491f013a8451305963b18dea4d"
+sha256 = "b73f7f9885a0e1d12082d363ebd3ca6aca5da3228357a06e4bc80884fb806e84"
 licence = "CC0-1.0"
 
 [[file]]
@@ -716,6 +721,12 @@ licence = "CC0-1.0"
 path = "tools/textures.py"
 generator = "hand-written"
 sha256 = "bb5b61e6e44061762ca254a81bec9f81c2809a83fef9043eec76a5c6885ff9b3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/title.py"
+generator = "hand-written"
+sha256 = "ba1a7c88753b942e85d849de9c8f008bdb7bd9aaffaa52996b6d80160d8da71f"
 licence = "CC0-1.0"
 
 [[file]]
