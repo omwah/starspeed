@@ -87,7 +87,8 @@ enum class bar_source : std::uint8_t {
     integrity,    ///< how many of the ship's fitted parts work
     ebb_days,     ///< the day of a run that has a last day (the game's clock; 0 where it has none)
     thrusters,    ///< how much the maneuvering thrusters are used, in thousandths (0 to 1000)
-    hull          ///< how sound the ship's hull is, in percent (0 for a ship with none)
+    hull,         ///< how sound the ship's hull is, in percent (0 for a ship with none)
+    variable      ///< the game's variable named (a story's or a script's; 0 where it is none)
 };
 
 /// One bar on the cockpit's panel: a place that fills from one end in step with a reading of the
@@ -95,6 +96,7 @@ enum class bar_source : std::uint8_t {
 struct cockpit_bar {
     /// The most characters of an item's id, and the most bars a layout has.
     static constexpr std::size_t most_item = 31;
+    static constexpr std::size_t most_variable = 63; ///< of a variable's name
     static constexpr std::size_t most = 24;
     cockpit_rect area{};
     bool upright = false; ///< filling from the bottom up (otherwise from the left)
@@ -108,7 +110,10 @@ struct cockpit_bar {
     /// is laid over the bar from its start, full at `over_full` (0: not shown).
     int over_full = 0;
     std::uint8_t over_colour = 0;
+    std::array<char, most_variable + 1> variable{}; ///< its name, for `variable`
 
+    /// The variable's name.
+    std::string_view variable_name() const { return std::string_view(variable.data()); }
     /// The item's id.
     std::string_view item_id() const { return std::string_view(item.data()); }
     friend constexpr bool operator==(const cockpit_bar&, const cockpit_bar&) = default;
@@ -191,6 +196,7 @@ struct cockpit_dial {
     /// last frame (a reading of 0 is the first).
     bar_source source = bar_source::speed;
     int index = 0, full = 1;
+    std::array<char, cockpit_bar::most_variable + 1> variable{}; ///< its name, for `variable`
     /// A plate for words beside a compass: where it is laid, its size, its two frames and where in
     /// it the words start, and the colours of the words of a place chosen and of none.
     struct plate_place {
@@ -214,6 +220,8 @@ struct cockpit_dial {
         friend constexpr bool operator==(const plate_place&, const plate_place&) = default;
     } plate;
 
+    /// The variable's name.
+    std::string_view variable_name() const { return std::string_view(variable.data()); }
     /// The sheet's name.
     std::string_view sheet_name() const { return std::string_view(sheet.data()); }
     /// The item's id.

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <cstdio>
 #include <string>
@@ -313,6 +314,53 @@ std::shared_ptr<const content::image> campaign::system_picture(std::string_view 
     return found;
 }
 
+int campaign::variable_read(std::string_view name) {
+    const auto* const vars = mod_variables();
+    if (!vars)
+        return 0;
+    const auto found = vars->find(std::string(name));
+    return found == vars->end()
+               ? 0
+               : static_cast<int>(std::clamp<std::int64_t>(found->second, 0, 1'000'000));
+}
+
+bool campaign::mark_on_chart(std::string_view mod, int system,
+                             const std::optional<screens::chart_mark>& mark) {
+    auto* const texts = mod_texts();
+    if (!texts || !std::ranges::any_of(world_.view<star_system_info>().each(), [&](const auto& s) {
+            return std::get<1>(s).index == system;
+        }))
+        return false;
+    const auto name = std::string(screens::script_mark_prefix) + std::string(mod) + "." +
+                      std::to_string(system);
+    // (The name holds a text alone.)
+    if (auto* const numbers = mod_variables())
+        numbers->erase(name);
+    if (mark)
+        (*texts)[name] = screens::text_of_mark(*mark);
+    else
+        texts->erase(name);
+    return true;
+}
+
+void campaign::add_script_marks(screens::chart_overlay& overlay) {
+    const auto* const texts = mod_texts();
+    if (!texts)
+        return;
+    for (auto at = texts->lower_bound(std::string(screens::script_mark_prefix));
+         at != texts->end() && at->first.starts_with(screens::script_mark_prefix); ++at) {
+        int number = -1;
+        const auto last = at->first.rfind('.') + 1;
+        std::from_chars(at->first.data() + last, at->first.data() + at->first.size(), number);
+        auto mark = screens::mark_of_text(at->second);
+        for (const auto [entity, info] : world_.view<star_system_info>().each())
+            if (info.index == number)
+                mark.system = entity;
+        if (mark.system != entt::null)
+            overlay.marks.push_back(std::move(mark));
+    }
+}
+
 text_map* campaign::mod_texts() {
     const auto players = world_.view<player_tag, variables>();
     if (players.begin() == players.end())
@@ -551,6 +599,7 @@ screens::instrument_readings campaign::instruments() {
         // (With no cockpit alive the clock reads as the game says it does.)
         auto seen = view();
         now.clock = world_event_service().cockpit_clock(seen);
+        now.variable = [this](std::string_view name) { return variable_read(name); };
     }
     return now;
 }
@@ -678,7 +727,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     });
     chart->set_overlay([this] {
         auto seen = view();
-        return world_event_service().chart_marks(seen);
+        auto overlay = world_event_service().chart_marks(seen);
+        add_script_marks(overlay);
+        return overlay;
     });
     // Which chart draws is the layout's `mode`; with none, the first that the game's parts allow:
     // the map, the cockpit's chart, the list.

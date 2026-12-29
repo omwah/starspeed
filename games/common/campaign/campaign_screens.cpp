@@ -619,6 +619,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             direction = world->second;
         return screens::combat_screen::assets::destination_place{*direction, name};
     };
+    a.variable = [this](std::string_view name) { return variable_read(name); };
     a.clock = [this] {
         auto seen = view();
         return world_event_service().cockpit_clock(seen);

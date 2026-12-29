@@ -675,6 +675,48 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             sources_.cancel_call();
         return 0;
     });
+    mod.define("chart_mark", [this, id = mod.id(), unsettled](lua_State* l) {
+        unsettled("chart_mark");
+        const lua_Integer system = luaL_checkinteger(l, 1);
+        std::optional<screens::chart_mark> mark;
+        if (!lua_isnil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            mark.emplace();
+            mark->colour = 15;
+            // (Read raw: no code of the mod's runs here.)
+            lua_pushnil(l);
+            while (lua_next(l, 2) != 0) {
+                const std::string_view key =
+                    lua_type(l, -2) == LUA_TSTRING ? lua_tostring(l, -2) : "";
+                int whole = 0;
+                const lua_Integer number =
+                    lua_type(l, -1) == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
+                const auto within = [&](int most) { return whole && number >= 0 && number <= most; };
+                std::size_t size = 0;
+                const char* const words =
+                    lua_type(l, -1) == LUA_TSTRING ? lua_tolstring(l, -1, &size) : nullptr;
+                if (key == "text" && words && size <= 40 &&
+                    std::ranges::all_of(std::string_view(words, size),
+                                        [](unsigned char c) { return c >= 0x20 && c < 0x7F; }))
+                    mark->text.assign(words, size);
+                else if (key == "colour" && within(255))
+                    mark->colour = static_cast<int>(number);
+                else if (key == "name_colour" && within(255))
+                    mark->name_colour = static_cast<int>(number);
+                else if (key == "ring" && within(screens::most_mark_ring))
+                    mark->ring = static_cast<int>(number);
+                else if (key == "dim" && lua_isboolean(l, -1))
+                    mark->dim = lua_toboolean(l, -1) != 0;
+                else
+                    return starspeed::script::lua_fail(l, "lua_mod_loader.chart_mark_takes");
+                lua_pop(l, 1);
+            }
+        }
+        lua_pushboolean(l, sources_.chart_mark && system >= 0 &&
+                               system <= std::numeric_limits<int>::max() &&
+                               sources_.chart_mark(id, static_cast<int>(system), mark));
+        return 1;
+    });
     mod.define("notice", [this, unsettled](lua_State* l) {
         unsettled("notice");
         std::size_t size = 0;

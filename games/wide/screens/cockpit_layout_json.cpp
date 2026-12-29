@@ -252,9 +252,10 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
 }
 
 /// The names a bar's `source` may take, in the order of `bar_source`.
-constexpr std::array<std::string_view, 13> bar_source_names{
+constexpr std::array<std::string_view, 14> bar_source_names{
     "gauge", "power", "shield_front", "shield_back", "drive",     "plating", "fuel",
-    "item",  "speed", "integrity",    "ebb_days",    "thrusters", "hull"};
+    "item",  "speed", "integrity",    "ebb_days",    "thrusters", "hull",
+    "variable"};
 
 /// Whether `id` is a plain id of an item: letters, digits, '_' and '-', not empty.
 bool plain_id(const std::string& id) {
@@ -263,6 +264,22 @@ bool plain_id(const std::string& id) {
                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
                       c == '_' || c == '-';
            });
+}
+
+/// Reads the `variable` of a bar or a dial `one` that reads `source`: needed for that source, and
+/// for no other.
+bool read_variable(reader& in, const json& one, bar_source source,
+                   std::array<char, cockpit_bar::most_variable + 1>& out, const std::string& w) {
+    const auto at = one.find("variable");
+    if (source != bar_source::variable)
+        return at == one.end() || in.fail(w, core::tr("cockpit_layout_json.variable_other_source"));
+    const auto name = at != one.end() && at->is_string() ? at->get<std::string>() : std::string();
+    if (name.empty() || name.size() > cockpit_bar::most_variable ||
+        !std::ranges::all_of(name, [](char c) { return c > ' ' && c < 0x7F; }))
+        return in.fail(w, core::tr("cockpit_layout_json.variable_needed",
+                                   {std::to_string(cockpit_bar::most_variable)}));
+    std::ranges::copy(name, out.begin());
+    return true;
 }
 
 /// Reads `lights`: how the panels' lights are painted.
@@ -301,7 +318,7 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
         const auto& one = at[i];
         if (!in.keys(one,
                      {"area", "grows", "source", "index", "item", "full", "colour", "back", "frame",
-                      "over"},
+                      "over", "variable"},
                      w))
             return false;
         cockpit_bar bar;
@@ -350,6 +367,8 @@ bool read_bars(reader& in, const json& at, cockpit_layout& l) {
         } else if (one.contains("item")) {
             return in.fail(w, core::tr("cockpit_layout_json.item_bar_whose_source_item"));
         }
+        if (!read_variable(in, one, bar.from, bar.variable, w))
+            return false;
         if (const auto over = one.find("over"); over != one.end()) {
             if (bar.from != bar_source::shield_front && bar.from != bar_source::shield_back)
                 return in.fail(w, core::tr("cockpit_layout_json.over_bar_whose_source_shield"));
@@ -432,7 +451,7 @@ bool read_point(reader& in, const json& at, std::string_view key, std::optional<
 bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::string& w) {
     if (!in.keys(one,
                  {"kind", "at", "picture", "frame", "needles", "face", "face_dim", "stowed", "pip",
-                  "socket", "elevations", "item", "plate", "source", "index", "full"},
+                  "socket", "elevations", "item", "plate", "source", "index", "full", "variable"},
                  w))
         return false;
     const auto kind = one.find("kind");
@@ -500,10 +519,11 @@ bool read_dial(reader& in, const json& one, cockpit_dial& dial, const std::strin
             return in.fail(w, core::tr("cockpit_layout_json.source_item_bar_dial_reads"));
         dial.index = 0;
         if (!in.number(one, "index", 0, 63, dial.index, w) ||
-            !in.number(one, "full", 1, 32767, dial.full, w))
+            !in.number(one, "full", 1, 32767, dial.full, w) ||
+            !read_variable(in, one, dial.source, dial.variable, w))
             return false;
     } else {
-        for (const char* key : {"source", "index", "full"})
+        for (const char* key : {"source", "index", "full", "variable"})
             if (one.contains(key))
                 return in.fail(w, core::tr("cockpit_layout_json.gauge", {key}));
         if (!dial.face_dim || !dial.stowed || !dial.pip)
@@ -1429,6 +1449,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                 one["over"] = {{"full", bar.over_full}, {"colour", bar.over_colour}};
             if (bar.from == bar_source::item)
                 one["item"] = std::string(bar.item_id());
+            if (bar.from == bar_source::variable)
+                one["variable"] = std::string(bar.variable_name());
             bars.push_back(one);
         }
         out["bars"] = bars;
@@ -1477,6 +1499,8 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
                 one["source"] = bar_source_names[static_cast<std::size_t>(d.source)];
                 one["index"] = d.index;
                 one["full"] = d.full;
+                if (d.source == bar_source::variable)
+                    one["variable"] = std::string(d.variable_name());
                 if (d.pip)
                     one["pip"] = point_json(*d.pip);
             } else {

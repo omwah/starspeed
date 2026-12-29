@@ -517,6 +517,13 @@ function starspeed.page_open(name, value) end
 ---@param opts? {ask?: boolean}
 function starspeed.main_menu(opts) end
 
+---Marks a system on the star chart (a map or a view of space), or with nil takes the mod's mark there away. False with
+---no game, or no such system.
+---@param system integer
+---@param mark? {text?: string, colour?: integer, ring?: integer, name_colour?: integer, dim?: boolean}
+---@return boolean
+function starspeed.chart_mark(system, mark) end
+
 starspeed.timer = {}
 
 ---Starts the mod's timer `name`, or starts it again: the event `timer_ended` {mod, name} is told once a cockpit has

@@ -4,6 +4,7 @@
 // them where it is drawn as a map (its layout's `map`); the rules give them afresh each time round.
 #include <entt/entt.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -25,6 +26,18 @@ struct chart_mark {
     bool dim = false;
     friend bool operator==(const chart_mark&, const chart_mark&) = default;
 };
+
+/// The game's variables (as texts) that hold the marks scripts have put on the chart begin with
+/// this: `mod_mark.<mod>.<system's number>`.
+inline constexpr std::string_view script_mark_prefix = "mod_mark.";
+
+/// The widest box a script's mark may have, as `ring` counts it.
+inline constexpr int most_mark_ring = 100;
+
+/// A script's mark (its `system` is not in it) as the text that is kept, and back: numbers a text
+/// does not hold are as a mark has them at first.
+std::string text_of_mark(const chart_mark& mark);
+chart_mark mark_of_text(std::string_view text);
 
 /// The marks of the chart and how high the tide stands over it.
 struct chart_overlay {

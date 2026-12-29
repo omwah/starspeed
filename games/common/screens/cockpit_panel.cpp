@@ -99,7 +99,7 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
         std::vector<int> overs;
         bar_overs(assets_.layout, *readings.model, overs);
         auto bars = bar_readings(assets_.layout, *readings.model, readings.fuel, readings.speed,
-                                 readings.clock.day, readings.thrust_use);
+                                 readings.clock.day, readings.thrust_use, readings.variable);
         for (std::size_t i = 0; i < bars.size(); ++i)
             bars[i] =
                 instead.reading(assets_.layout.bars[i].from, assets_.layout.bars[i].full, bars[i]);
@@ -113,7 +113,8 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
     }
     if (assets_.layout.dial_count > 0) {
         auto states = dial_states(assets_.layout, readings.model, readings.fuel, readings.speed,
-                                  readings.compass, readings.clock, readings.thrust_use);
+                                  readings.compass, readings.clock, readings.thrust_use,
+                                  readings.variable);
         for (std::size_t i = 0; i < states.size(); ++i)
             if (const auto& dial = assets_.layout.dials[i];
                 dial.what != cockpit_dial::kind::compass)

@@ -60,10 +60,16 @@ optional `frame` of one unit:
 | `ebb_days` | the day of the run, as the game's rules give it (a game with a clock; 0 where there is none) |
 | `hull` | how sound the ship's hull is, 0 to 100 ([a ship with a hull](packs.md#the-ship); 0 for one with none) |
 | `thrusters` | how much the maneuvering thrusters are used, in thousandths: 1000 is the whole force on all four axes at once (surge, sway, heave and roll), so one axis alone is 500; it rises with the thrusters' ease-in; while a craft is flown it reads that craft's own thrusters (the `craft_thruster_*` forces) the same way |
+| `variable` | the game's variable named by `variable`, 0 to 1,000,000: a story's, or one a script sets |
 
 A `shield_front` or `shield_back` bar may also give `over`, a `full` and a `colour`: what the ship turns aside over and
 above that shield (the [ship's `above_count`](packs.md#the-ship), a percent of all hits) is laid over the bar from the
 same end in that colour, the whole bar at `full`. A ship with nothing over its shield draws the bar as without `over`.
+
+A script, or a conversation, sets a bar of source `variable` by setting its variable: `{"area": {"x": 40, "y": 600, "w":
+80, "h": 6}, "source": "variable", "variable": "story.heat", "full": 100, "colour": 12, "back": 0}` is half full after
+`starspeed.vars.set_any("story.heat", 50)`. The variable is kept with the saved game, and so is what the bar shows. One
+that holds a text, or nothing, reads 0.
 
 A bar that reads anything shows at least one unit; one that reads its full count or more is whole. The lights and the
 bars are drawn on the cockpit's picture, so they show on the pages drawn over it too (the bars' fuel reading is the
@@ -176,7 +182,7 @@ over another, so the pictures use colour 0 for what lets the one below show.
 
 - A `gauge` (`"kind": "gauge"`) lays its face and the needle frame its reading gives: `source` is what it reads
   (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, hull, and also `speed`, the ship's speed
-  now, and `integrity`, how many of the ship's fitted parts work; not item) and `full` the reading at which the needle
+  now, and `integrity`, how many of the ship's fitted parts work, or `variable`, with the variable's name in `variable`; not item) and `full` the reading at which the needle
   is at its last frame. The frame is `(reading * (count - 1) * 2 + full) / (2 * full)` with the reading kept from 0 to
   `full`. A gauge may also have an `item` (the id of an item that must be fitted and working: while it is not, the gauge
   lays its `socket`, the empty seat, and its plate dark with no words, as a compass does), a `pip` (a lamp lit over

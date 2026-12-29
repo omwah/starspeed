@@ -1228,6 +1228,8 @@ public:
         /// What a dial of the source `ebb_days` reads (the game's clock): asked every frame. Null:
         /// the day 0 and no warning.
         std::function<clock_reading()> clock;
+        /// What a bar or dial of the source `variable` reads: asked every frame.
+        variable_reading variable;
         /// The bodies of a system as bodies of the fight's space (see `wide_scenery_bodies`). The
         /// fight must allow them (`scenery_bodies`) or they are not placed.
         using scenery_bodies_look = wide_scenery_bodies;

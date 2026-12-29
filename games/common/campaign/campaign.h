@@ -320,6 +320,15 @@ public:
     /// A line for the cockpit's console, said when it is free (`starspeed.notice`): false with no
     /// game, or with too many waiting. One left in a practice fight is that fight's alone.
     bool leave_notice(std::string_view line);
+    /// The game's variable `name` as the cockpit's bars and dials read one (`variable_reading`).
+    int variable_read(std::string_view name);
+    /// Sets the mark the mod `mod` has on the chart by the system numbered `system`, or takes it
+    /// away (no `mark`): false with no game, or no such system. The marks are kept as texts among
+    /// the game's variables.
+    bool mark_on_chart(std::string_view mod, int system,
+                       const std::optional<screens::chart_mark>& mark);
+    /// Puts the scripts' marks over the chart, after what the rules put there.
+    void add_script_marks(screens::chart_overlay& overlay);
     /// A line put on the console of the cockpit there is at once, over what it shows, and kept
     /// nowhere: false where there is none, or its console holds the last line of the cockpit.
     bool say_notice_now(std::string_view line);

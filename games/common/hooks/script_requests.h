@@ -158,11 +158,13 @@ public:
     /// Asks for the automatic save. One waits at the most: asked again meanwhile, it is the same
     /// one. What is asked while a save is being made (by a handler of its events) is not taken.
     void ask_save(std::string mod) {
-        if (!saving_ && !save_)
-            save_ = script_request{.what = script_request::kind::save,
-                                   .name = "autosave",
-                                   .mod = std::move(mod),
-                                   .tick = ticks_};
+        if (saving_ || save_)
+            return;
+        save_.emplace();
+        save_->what = script_request::kind::save;
+        save_->name = "autosave";
+        save_->mod = std::move(mod);
+        save_->tick = ticks_;
     }
     /// The save that waits (null: none).
     const script_request* save_waiting() const { return save_ ? &*save_ : nullptr; }

@@ -324,6 +324,10 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         if (campaign_)
             campaign_->cancel_call();
     };
+    sources.chart_mark = [this](std::string_view mod, int system,
+                                const std::optional<screens::chart_mark>& mark) {
+        return campaign_ && campaign_->mark_on_chart(mod, system, mark);
+    };
     sources.notice = [this](std::string_view line, bool now) {
         return campaign_ &&
                (now ? campaign_->say_notice_now(line) : campaign_->leave_notice(line));

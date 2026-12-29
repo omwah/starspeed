@@ -63,6 +63,7 @@
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/screens/chart_overlay.h"
 #include "games/common/script/lua_parts.h"
 #include "games/common/script/lua_species_binding.h"
 #include "games/common/world/text_variables.h"
@@ -126,6 +127,11 @@ struct lua_sources {
     std::function<std::optional<int>()> offered_call;
     /// Takes the offer back (`ss.cancel_call`).
     std::function<void()> cancel_call;
+    /// Sets a mod's mark on the chart by a system, or takes it away (`ss.chart_mark`): false with
+    /// no game, or no such system.
+    std::function<bool(std::string_view mod, int system,
+                       const std::optional<screens::chart_mark>& mark)>
+        chart_mark;
     /// Leaves a line for the cockpit's console, or puts it there `now` (`ss.notice`): false where
     /// it is not kept, or not shown.
     std::function<bool(std::string_view line, bool now)> notice;

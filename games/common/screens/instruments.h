@@ -3,8 +3,10 @@
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace starspeed::games::screens {
 
@@ -41,6 +43,10 @@ struct throttle_reading {
     friend constexpr bool operator==(const throttle_reading&, const throttle_reading&) = default;
 };
 
+/// What a bar or a dial of the source `variable` reads: the game's variable of that name, kept
+/// from 0 to 1000000 (0 for a name that holds no number, or with no game).
+using variable_reading = std::function<int(std::string_view name)>;
+
 /// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
 /// the menus) read what the cockpit under them does.
 struct instrument_readings {
@@ -55,6 +61,7 @@ struct instrument_readings {
     int gun_delay = 0; ///< the delay of the shot it is the rest of (0: not told)
     compass_reading compass; ///< what the compass dial shows
     clock_reading clock;     ///< what a dial of the source `ebb_days` shows
+    variable_reading variable; ///< what a source `variable` shows (null: 0)
     int thrust_use = 0;      ///< what a dial of the source `thrusters` shows (0 to 1000)
     /// What a slider with `true_speed` shows (none: the slider shows `speed` and no mark).
     std::optional<true_speed_reading> true_speed;

@@ -3410,6 +3410,7 @@ instrument_readings combat_screen::instruments() const {
     instrument_readings now;
     now.compass = compass_reading_now();
     now.clock = clock_now();
+    now.variable = assets_.variable;
     now.thrust_use = thrust_needle();
     now.ship = ship_.systems();
     now.model = &*ship_;
@@ -3584,7 +3585,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
         if (assets_.layout.bar_count > 0) {
             bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
-                         clock_now().day, thrust_needle());
+                         clock_now().day, thrust_needle(), assets_.variable);
             bar_overs(assets_.layout, *ship_, bar_overs_);
             compositor_.draw_bars(bar_values_, bar_overs_);
         }
@@ -3599,7 +3600,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
             compositor_.draw_dials(assets_.dial_sheets,
                                    dial_states(assets_.layout, &*ship_, readings.fuel,
                                                readings.speed, compass_reading_now(), clock_now(),
-                                               thrust_needle()));
+                                               thrust_needle(), assets_.variable));
         // The stars, before the ships.
         if (sky_on())
             draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());
@@ -3687,7 +3688,8 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
             const auto compass = compass_reading_now();
             const auto clock = clock_now();
             const auto states =
-                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle());
+                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle(),
+                            assets_.variable);
             const auto& font =
                 assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
             for (int i = 0; i < assets_.layout.dial_count; ++i) {

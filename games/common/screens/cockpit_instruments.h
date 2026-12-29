@@ -130,11 +130,13 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table,
 /// when it is full): the readings the bar's `source` names, none for a source the ship does not
 /// have.
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
-                              int fuel, int speed = 0, int days = 0, int thrust_use = 0);
+                              int fuel, int speed = 0, int days = 0, int thrust_use = 0,
+                              const variable_reading& variable = {});
 /// The same, put into `out` (which is cleared first): a caller that asks every frame keeps one
 /// vector and does not allocate each time.
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
-                  std::vector<int>& out, int speed = 0, int days = 0, int thrust_use = 0);
+                  std::vector<int>& out, int speed = 0, int days = 0, int thrust_use = 0,
+                  const variable_reading& variable = {});
 /// What is laid over each bar of `layout` that says so (`cockpit_bar::over_full`), put into `out`:
 /// what the ship turns aside over and above that shield, in percent; 0 for every other bar.
 void bar_overs(const cockpit_layout& layout, const combat::ship_model& ship, std::vector<int>& out);
@@ -150,7 +152,8 @@ int working_parts_of(const combat::ship_model& ship, std::string_view item);
 /// working), and its lamp is lit while the clock gives a warning.
 std::vector<cockpit_compositor::dial_state>
 dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fuel, int speed,
-            const compass_reading& compass, const clock_reading& clock = {}, int thrust_use = 0);
+            const compass_reading& compass, const clock_reading& clock = {}, int thrust_use = 0,
+            const variable_reading& variable = {});
 
 /// The words on the plate of a gauge for the reading it shows: its `format` with "{}" put for
 /// the reading (clamped to 0 up to `full`) and "{full}" for `full`. Empty for a plate with no

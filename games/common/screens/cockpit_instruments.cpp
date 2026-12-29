@@ -234,7 +234,8 @@ namespace {
 /// What `source` reads of `ship`, the tank and the speed (`index` is the gauge's, `item` the id of
 /// the item a bar of that source counts).
 int reading_of(bar_source source, int index, std::string_view item, const combat::ship_model& ship,
-               int fuel, int speed, int days, int thrust_use) {
+               int fuel, int speed, int days, int thrust_use, std::string_view named,
+               const variable_reading& variable) {
     const auto* const declared = ship.declared();
     switch (source) {
     case bar_source::gauge:
@@ -257,6 +258,8 @@ int reading_of(bar_source source, int index, std::string_view item, const combat
         return days;
     case bar_source::thrusters:
         return thrust_use;
+    case bar_source::variable:
+        return variable ? variable(named) : 0;
     case bar_source::hull:
         return declared && declared->layout && declared->layout->hull ? declared->hull : 0;
     case bar_source::integrity: {
@@ -282,19 +285,21 @@ int reading_of(bar_source source, int index, std::string_view item, const combat
 } // namespace
 
 std::vector<int> bar_readings(const cockpit_layout& layout, const combat::ship_model& ship,
-                              int fuel, int speed, int days, int thrust_use) {
+                              int fuel, int speed, int days, int thrust_use,
+                              const variable_reading& variable) {
     std::vector<int> out;
-    bar_readings(layout, ship, fuel, out, speed, days, thrust_use);
+    bar_readings(layout, ship, fuel, out, speed, days, thrust_use, variable);
     return out;
 }
 
 void bar_readings(const cockpit_layout& layout, const combat::ship_model& ship, int fuel,
-                  std::vector<int>& out, int speed, int days, int thrust_use) {
+                  std::vector<int>& out, int speed, int days, int thrust_use,
+                  const variable_reading& variable) {
     out.clear();
     for (int i = 0; i < layout.bar_count; ++i) {
         const auto& bar = layout.bars[static_cast<std::size_t>(i)];
-        out.push_back(
-            reading_of(bar.from, bar.index, bar.item_id(), ship, fuel, speed, days, thrust_use));
+        out.push_back(reading_of(bar.from, bar.index, bar.item_id(), ship, fuel, speed, days,
+                                 thrust_use, bar.variable_name(), variable));
     }
 }
 
@@ -315,7 +320,8 @@ int working_parts_of(const combat::ship_model& ship, std::string_view item) {
 
 std::vector<cockpit_compositor::dial_state>
 dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fuel, int speed,
-            const compass_reading& compass, const clock_reading& clock, int thrust_use) {
+            const compass_reading& compass, const clock_reading& clock, int thrust_use,
+            const variable_reading& variable) {
     std::vector<cockpit_compositor::dial_state> out;
     for (int i = 0; i < layout.dial_count; ++i) {
         const auto& d = layout.dials[static_cast<std::size_t>(i)];
@@ -323,7 +329,8 @@ dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fu
         s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
         if (d.what != cockpit_dial::kind::compass) {
             s.reading =
-                ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day, thrust_use)
+                ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day, thrust_use,
+                                  d.variable_name(), variable)
                      : 0;
             s.in_sight = clock.warning && d.source == bar_source::ebb_days;
         } else {

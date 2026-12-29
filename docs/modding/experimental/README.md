@@ -19,6 +19,7 @@ does not is told in the terminal.
 | `page_open(name, value)` | asks for a page of the mod's own (see [requests](#what-a-handler-may-ask-for)) |
 | `main_menu(opts)` | asks to leave the game for its main menu (see [requests](#what-a-handler-may-ask-for)) |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
+| `chart_mark(system, mark)` | [marks a system](#marks-on-the-chart) on the star chart |
 | `timer.start(name, ticks)`, `timer.stop(name)`, `timer.left(name)` | [timers](#after-a-time-and-as-the-ship-flies) that count as the ship flies |
 | `autosave()` | asks for the game's [automatic save](saves.md#the-automatic-save-a-script-asks-for), made at the next moment the game may be saved; true, or false with no game being played |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |
@@ -467,6 +468,29 @@ order: `part_removed` and `part_fitted` (bay by bay, socket by socket), `hold_ch
 tick it came in (`why` `game` for the hold), before the screens' `screen_opened` and `screen_closed`. Nothing is told of
 what a game starts with, of what a saved game is loaded with, or of a cluster begun. While a fight is on, all of these
 are told as anything told in a fight is: its handlers draw no random number and what they ask for waits.
+
+## Marks on the chart
+
+`starspeed.chart_mark(system, mark)` marks a system on the star chart until the mark is taken away; `system` is its
+number, as the events give it. A mod has one mark by a system: another takes its place, and nil takes it away. True, or
+false with no game being played or no such system.
+
+```lua
+starspeed.chart_mark(4, { text = "HAUNTED", colour = 12, ring = 8 })
+starspeed.chart_mark(4, nil)
+```
+
+| Entry | What it is |
+|---|---|
+| `text` | words under the system's name, at most 40 plain letters |
+| `colour` | the palette entry of the words and the ring, 0 to 255 (15) |
+| `ring` | half the width of a box round the system's place, in the chart's units, 0 to 100 (0: none) |
+| `name_colour` | the palette entry the system's name is drawn in while it is not the chosen one |
+| `dim` | `true`: the system is drawn dull and faint |
+
+They are drawn where the chart is a *map* or the turning view of *space*
+([which chart draws](layouts-chart.md)); the plain list and the original games' chart in the cockpit show none. They
+are kept with the saved game, as its texts `mod_mark.<mod>.<system>`.
 
 ## After a time, and as the ship flies
 
