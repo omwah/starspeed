@@ -292,6 +292,7 @@ std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string
     const auto old = nlohmann::ordered_json::parse(kept, nullptr, false);
     const bool keep = !old.is_discarded() && old.is_object();
     std::string out = "{\n  \"format\": 1,\n  \"sheet\": " + json(sheet).dump() + ",\n";
+    // (The mask is a picture of the maker's own beside the sheet, which the import does not write.)
     if (keep && old.contains("dye_mask") && old.at("dye_mask").is_string())
         out += "  \"dye_mask\": " + old.at("dye_mask").dump() + ",\n";
     out += "  \"frames\": [\n";
@@ -361,9 +362,6 @@ std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string
                    (++i < layers.size() ? ",\n" : "\n");
         out += "  }";
     }
-    // (The mask is a picture of the maker's own beside the sheet, which the import does not write.)
-    if (keep && old.contains("dye_mask"))
-        out += ",\n  \"dye_mask\": " + one_line(old.at("dye_mask"));
     if (keep && old.contains("hit"))
         out += ",\n  \"hit\": " + one_line(old.at("hit"));
     return out + "\n}\n";

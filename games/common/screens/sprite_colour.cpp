@@ -261,8 +261,12 @@ const content::image& sprite_pictures::dyed_of(const animation::sprite_frame& fr
     }
     if (dyed_.size() >= most_dyed) {
         const auto* const gone = &dyed_.back().picture;
+        std::erase_if(entries_, [&](const entries_one& e) {
+            return e.of == gone || std::ranges::any_of(sized_, [&](const sized_one& s) {
+                       return s.of == gone && e.of == &s.made.picture;
+                   });
+        });
         std::erase_if(sized_, [&](const sized_one& s) { return s.of == gone; });
-        std::erase_if(entries_, [&](const entries_one& e) { return e.of == gone; });
         dyed_.pop_back();
     }
     dyed_.push_front({&frame, dye, dyed(frame, dye, colours)});
