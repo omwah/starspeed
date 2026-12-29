@@ -27,6 +27,9 @@ constexpr i64 reach = (i64{1} << 30) + (i64{1} << 29);
 /// put just out of that side, where it would be out of the hull): 16 units, more than a ship rocks
 /// in a tick.
 constexpr i64 just_in = 16 * 256;
+/// How fast a camera that was held short of a hull goes back to the view's place once nothing is
+/// between that and the ship: 2,240 units a second (32 a tick at 70 ticks a second), in fine units.
+constexpr i64 let_go_speed = i64{2240} * 256;
 /// The way about the ship (none of the 27) of a camera put just out of a hull's far side.
 constexpr int just_out = -2;
 
@@ -705,6 +708,24 @@ std::optional<vec64> about_the_ship(const vec64& wanted, const vec64& ship,
     return near;
 }
 
+/// Whether a hull but the pilot's own is on the line from `ship`, which is in none of them, to
+/// `camera`.
+bool between_them(const vec64& camera, const vec64& ship, std::span<const camera_hull> hulls) {
+    if (camera == ship)
+        return false;
+    const vec64 dir = widen(unit30(minus(camera, ship)));
+    const i64 distance = length(minus(camera, ship));
+    bool found = false;
+    for (const auto& h : hulls)
+        if (!h.own) {
+            const i64 in = way_in(h, ship, dir, distance);
+            if (in == 0)
+                return false;
+            found = found || in > 0;
+        }
+    return found;
+}
+
 /// The place the camera at `camera` is taken to so that it is out of every hull. Along the line
 /// from `ship` to it, to just short of where that line first comes into a hull but the pilot's
 /// own (so that nothing is between the camera and the ship). Where that place is clear of the
@@ -726,10 +747,14 @@ std::optional<vec64> about_the_ship(const vec64& wanted, const vec64& ship,
 /// hull, the camera is marched the other way along the same line instead. Only a hull that holds
 /// the whole line through the camera within the world (a sphere larger than the world, say) leaves
 /// it in: it is then at the last place tried, inside, held within the world. `before` is the way
-/// about the ship of the step before, and `way` is given this step's (`about_the_ship`).
+/// about the ship of the step before, and `way` is given this step's (`about_the_ship`). `held` is
+/// whether the camera was short of a hull between it and the ship at the step before, and is given
+/// whether it is now: one that was stays short of it while it is between them, also once `camera`
+/// is out on its far side.
 vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
-              std::span<const camera_hull> hulls, int& way, int before) {
-    if (!in_any(camera, behind, hulls))
+              std::span<const camera_hull> hulls, int& way, int before, bool& held) {
+    const bool behind_it = std::exchange(held, false) && between_them(camera, ship, hulls);
+    if (!behind_it && !in_any(camera, behind, hulls))
         return camera;
     const vec64 wanted = camera;
     const camera_hull* own = nullptr;
@@ -742,7 +767,7 @@ vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
     // about that depth does not go to and fro): just out of it there, as a place a little further
     // out would be (it stays where it would be out of the hull, not beside the ship). (`way` is
     // then `just_out`.)
-    if (camera != ship && own_size > 0) {
+    if (!behind_it && camera != ship && own_size > 0) {
         const auto out = march(camera, widen(unit30(minus(camera, ship))), hulls, false,
                                before == just_out ? 2 * just_in : just_in);
         if (out.out) {
@@ -769,6 +794,7 @@ vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
             if (found.out)
                 camera = found.at;
         } else if (enter > 0) {
+            held = true;
             // (Two units short of it, as `free_near` keeps.)
             const i64 short_of = std::max<i64>(enter - 512, 0);
             camera = held_in({ship.x + mul30(dir.x, short_of), ship.y + mul30(dir.y, short_of),
@@ -849,12 +875,12 @@ vec64 put_out(vec64 camera, const vec64& ship, const vec64& behind,
     return other.out ? other.at : far_out;
 }
 
-/// `put_out`, with the way about the ship taken at the step before (`way`, -1 for none),
-/// which is then this step's.
+/// `put_out`, with the way about the ship taken at the step before (`way`, -1 for none) and
+/// whether the camera was held short of a hull there, which are then this step's.
 vec64 kept_out(const vec64& camera, const vec64& ship, const vec64& behind,
-               std::span<const camera_hull> hulls, int& way) {
+               std::span<const camera_hull> hulls, int& way, bool& held) {
     const int before = std::exchange(way, -1);
-    return put_out(camera, ship, behind, hulls, way, before);
+    return put_out(camera, ship, behind, hulls, way, before, held);
 }
 
 /// The wobble of a blow: a fixed pattern for each of yaw, pitch and roll, in quarters of the
@@ -903,7 +929,7 @@ void cinematic_camera::reset(const cinematic_view& view, int tick0, int ticks_pe
     prev_att_ = identity();
     turn_lead_ = {};
     fly_at_ = {};
-    way_ = -1;
+    way_ = -1, held_ = false, short_by_ = {};
 }
 
 void cinematic_camera::start(const camera_snapshot& now) {
@@ -918,7 +944,7 @@ void cinematic_camera::start(const camera_snapshot& now) {
     prev_att_ = now.facing;
     turn_lead_ = {};
     placed_ = false;
-    way_ = -1;
+    way_ = -1, held_ = false, short_by_ = {};
     last_tick_ = now.tick;
     ready_ = true;
 }
@@ -1065,6 +1091,7 @@ void cinematic_camera::step(const camera_snapshot& now) {
     // (The eye of the step before, which a picture drawn between the two steps is blended from;
     // none at the first step.)
     const bool had_eye = ready_;
+    const i64 gone = std::max<i64>(0, static_cast<i64>(now.tick) - last_tick_);
     eye_before_ = eye_;
     if (!ready_)
         start(now);
@@ -1140,8 +1167,30 @@ void cinematic_camera::step(const camera_snapshot& now) {
         }
     }
 
-    if (view_.avoid_hulls && !now.hulls.empty())
-        camera = widen(in_world(kept_out(camera, ship, back, now.hulls, way_)));
+    if (view_.avoid_hulls && !now.hulls.empty()) {
+        const vec64 wanted = camera;
+        camera = widen(in_world(kept_out(camera, ship, back, now.hulls, way_, held_)));
+        if (held_)
+            short_by_ = unrotate(now.facing, minus(camera, wanted));
+        else if (!is_zero(short_by_)) {
+            // (Nothing is between the view's place and the ship any more: back to it, not in one
+            // step but at `let_go_speed`; at once where a hull is on that way, or where the view's
+            // place is another altogether, and the way to it would lead further off than it is.)
+            const i64 was = length(short_by_), left = was - let_go_speed * gone / rate_;
+            // (One longer than 2^31 fine units, which only a view put elsewhere gives, is dropped:
+            // the products below hold in 64 bits.)
+            const bool near_enough = left > 0 && was < (i64{1} << 31);
+            const auto part = [&](i64 v) { return near_enough ? v * left / was : 0; };
+            short_by_ = {part(short_by_.x), part(short_by_.y), part(short_by_.z)};
+            const vec64 on_its_way = held_in(plus(wanted, rotate(now.facing, short_by_)));
+            if (camera == wanted &&
+                length(minus(on_its_way, ship)) <= length(minus(wanted, ship)) &&
+                !in_any(on_its_way, back, now.hulls) && !between_them(on_its_way, ship, now.hulls))
+                camera = on_its_way;
+            else
+                short_by_ = {};
+        }
+    }
 
     // The way it looks, in the frame: at the aim point, or along the middle of the directions to
     // the ship and its target.
