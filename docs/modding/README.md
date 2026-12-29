@@ -240,7 +240,7 @@ count as instructions. Other time spent inside Lua's own functions, such as matc
 strings, is not counted, so a mod that does enough of it can hold up the game whatever the limit, and closing the
 window stops it only once that function is done.
 
-The tools and the runs with no window (`starspeed-pack check`, the studio, `--walk`, `--replay`, `--shot`) have no one to
+The tools and the runs with no window (`starspeed-pack check`, the studio, `--walk`, `--script`, `--replay`, `--shot`) have no one to
 close a window, so they have [a limit of their own](experimental/testing.md#a-script-that-never-ends), which you can
 change.
 

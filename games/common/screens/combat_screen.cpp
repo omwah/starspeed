@@ -525,7 +525,6 @@ void combat_screen::ask_to_save() {
         assets_.on_file_dialog(true, loaded_, *this);
 }
 
-/// What the pilot asks for, but for the weapons the game leaves out.
 controls::flight_orders combat_screen::orders_of(const screen_context& ctx) {
     auto asked = controls_->orders(ctx.input, situation());
     const auto& without = assets_.shape.without;

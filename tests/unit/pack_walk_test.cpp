@@ -591,6 +591,10 @@ TEST(pack_walk, a_script_tests_a_packs_rules_with_no_screen) {
     EXPECT_NE(said.find("x is not two"), std::string::npos) << said;
     EXPECT_NE(said.find("tried.lua:2:"), std::string::npos) << said;
     EXPECT_EQ(run("this is no script\n", said), 1) << said;
+    // (One that never ends is ended by the run's own limit.)
+    write(tried, "while true do end\n");
+    EXPECT_EQ(launch(pack, "--script-limit 5000000 --script " + quoted(tried), said), 1) << said;
+    EXPECT_NE(said.find("past the 5000000 instructions this run"), std::string::npos) << said;
     EXPECT_EQ(run("starspeed.emit('debt_called', {by = 'nobody'})\n", said), 1)
         << "a handler that fails fails the run: " << said;
     EXPECT_EQ(launch(pack, "--script nowhere.lua", said), 1) << said;

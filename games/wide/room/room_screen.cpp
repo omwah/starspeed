@@ -1170,10 +1170,6 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (trader_ >= 0 && failed(script.traded(d, trader_, "open", 0)))
             return finish(ctx);
     }
-    // Another room a script visits: over this one.
-    if (!page && !d.leaving())
-        if (const auto asked = d.take_visit(); asked && !start_visit(*asked, page))
-            return finish(ctx);
     if (talk_) {
         auto next = talk_.update(ctx);
         // (A game loaded or the program left from the talk: the room goes with the rest.)
@@ -1186,6 +1182,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (next.page)
             page = std::move(next.page);
     }
+    // Another room a script visits: over this one. (After the talk, whose page would take its
+    // place: the visit then waits for that to close.)
+    if (!page && !d.leaving())
+        if (const auto asked = d.take_visit(); asked && !start_visit(*asked, page))
+            return finish(ctx);
     if (!failure_.empty())
         return finish(ctx);
     if (failure_.empty() && !d.fault().empty())

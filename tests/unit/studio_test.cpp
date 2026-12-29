@@ -1,12 +1,14 @@
 // starspeed-studio's core: a change leaves the rest of a file as it was; a change undone leaves
 // the file as it was; nothing that cannot be read, and nothing a person wrote, is written over;
 // and the game draws what was changed.
+#include "core/script_watch.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "run_program.h"
 #include "studio/core/agent.h"
 #include "studio/core/camera_plan.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/movements.h"
 #include "studio/core/ownership.h"
 #include "studio/core/project.h"
 #include "studio/core/ship_plan.h"
@@ -1181,6 +1183,20 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
                              "blast warden", "ended at tick 630"})
         EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
     EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
+}
+
+TEST(StudioTimeline, AMovementsFileThatNeverEndsIsToldOf) {
+    const fs::path work = fresh("timeline_endless");
+    auto on = opened(work);
+    fs::create_directories(work / "pack/scripts/movements");
+    put(work / "pack/scripts/movements/endless.lua", "while true do end");
+    const auto before = starspeed::core::tool_script_limit();
+    starspeed::core::set_tool_script_limit(5'000'000);
+    const auto listed = studio::movement_list(on.pack);
+    starspeed::core::set_tool_script_limit(before);
+    ASSERT_FALSE(listed);
+    EXPECT_NE(listed.error().message.find("past the 5000000 instructions"), std::string::npos)
+        << listed.error().message;
 }
 
 TEST(StudioTimeline, MovementsJoinWithNoJumpInPlaceOrSpeed) {

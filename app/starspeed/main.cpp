@@ -1589,8 +1589,10 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", screens.error().message.c_str());
         return 1;
     }
-    if (!o.script.empty())
-        return run_script(**host, files, o.script);
+    if (!o.script.empty()) {
+        const int ran = run_script(**host, files, o.script);
+        return asked_for_refused_file(files) ? 3 : ran;
+    }
     if (!o.scene3d.empty()) {
         // A 3D scene alone, with no game being played: the program ends as it does.
         if (!engine) {

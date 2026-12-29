@@ -1,5 +1,6 @@
 #include "studio/core/movements.h"
 
+#include "core/script_watch.h"
 #include "games/common/script/builtin_scripts.h"
 #include "script/lua_runtime.h"
 #include "studio/core/command_table.h"
@@ -109,7 +110,9 @@ core::result<json> movement_list(const project& pack) {
             return core::fail(core::errc::not_found, tr("movements.no_such_script_programs"));
         return std::string(carried);
     };
-    starspeed::script::lua_runtime runtime(std::move(services));
+    // (A movement's file that never ends is a fault to tell of, and holds up nothing.)
+    starspeed::script::lua_runtime runtime(std::move(services),
+                                           {.instructions_for_tool = core::tool_script_limit()});
     auto& mod = runtime.open("studio");
     mod.define("tell_movement", [&out](lua_State* l) {
         luaL_checktype(l, 1, LUA_TTABLE);

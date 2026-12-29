@@ -113,7 +113,7 @@ window can therefore differ at a pointer-placing screen from its replay, if the 
 A game that is played does not limit its scripts unless [the pack does](packs.md#a-limit-on-the-scripts-script_instructions):
 the player closes the window on one that never ends. A run with no window has no one to do that, so it ends such a script
 itself and says so in the log: `the call ran too long: past the 1000000000 instructions this run lets one call run`. These
-runs do it: `--walk`, `--shot`, `--replay` (with `--video` and `--film` too), `--video`, `--scene3d` and `--room` with `--ticks`, a
+runs do it: `--walk`, `--script`, `--shot`, `--replay` (with `--video` and `--film` too), `--video`, `--scene3d` and `--room` with `--ticks`, a
 benchmark, `starspeed-pack check`, and everything the studio runs.
 
 - One call may run 1,000,000,000 Lua instructions, some seconds of a processor's time. `--script-limit N` sets another
