@@ -117,19 +117,22 @@ TEST(lighting_check, a_part_of_glass_is_a_part_of_a_model_and_no_lamp_and_needs_
         std::ofstream(pack / "content/model_looks.json", std::ios::binary) << looks;
         return check_pack(pack);
     };
-    auto found = told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})");
-    EXPECT_FALSE(has(found, "model_looks.json: "));
-    EXPECT_TRUE(has(found, "content/model_looks.json with 'glass' on 'courier', which needs pack "
-                           "format 11"));
     std::string manifest;
     {
         std::ifstream in(pack / "game.toml", std::ios::binary);
         manifest.assign(std::istreambuf_iterator<char>(in), {});
     }
-    const auto at = manifest.find("\nformat = 10");
+    const auto at = manifest.find("\nformat = 11");
     ASSERT_NE(at, std::string::npos);
-    std::ofstream(pack / "game.toml", std::ios::binary)
-        << manifest.replace(at, 12, "\nformat = 11");
+    const auto say = [&](const char* format) {
+        std::ofstream(pack / "game.toml", std::ios::binary) << manifest.replace(at, 12, format);
+    };
+    say("\nformat = 10");
+    auto found = told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})");
+    EXPECT_FALSE(has(found, "model_looks.json: "));
+    EXPECT_TRUE(has(found, "content/model_looks.json with 'glass' on 'courier', which needs pack "
+                           "format 11"));
+    say("\nformat = 11");
     EXPECT_FALSE(has(told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})"), "format 11"));
     found = told(R"({"parts": {"courier": {"chrome": {"glass": 20}}}})");
     EXPECT_TRUE(has(found, "the model has no part 'chrome'"));
