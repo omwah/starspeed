@@ -39,6 +39,7 @@
 #include "games/wide/supply/viewer_json.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/png_read.h"
+#include "wide/formats/png_rows.h"
 
 #include <algorithm>
 #include <array>
@@ -262,6 +263,28 @@ core::result<void> check_ids(const content::cluster& cluster, const std::string&
                             "') by that name too (large and small letters count the same). Give "
                             "one of them another id"));
     return {};
+}
+
+/// The rows of a PNG file (null: they are not to be had one at a time, or the file is no longer
+/// the picture `was`).
+std::unique_ptr<supply::picture_rows> rows_of_png(std::shared_ptr<const core::byte_vector> file,
+                                                  const content::image& was) {
+    class file_rows final : public supply::picture_rows {
+    public:
+        file_rows(std::shared_ptr<const core::byte_vector> held,
+                  std::unique_ptr<formats::png_rows> rows)
+            : held_(std::move(held)), rows_(std::move(rows)) {}
+        const std::uint8_t* next() override { return rows_->next(); }
+
+    private:
+        std::shared_ptr<const core::byte_vector> held_;
+        std::unique_ptr<formats::png_rows> rows_;
+    };
+    auto rows = formats::png_rows::open(*file);
+    if (!rows || rows->width() != was.width || rows->height() < was.height ||
+        rows->format() != was.format)
+        return nullptr;
+    return std::make_unique<file_rows>(std::move(file), std::move(rows));
 }
 
 /// A content source that answers from the files of a pack.
@@ -1155,11 +1178,16 @@ private:
                 if (rows > 0)
                     about->height = std::min(about->height, rows);
                 const auto held = std::make_shared<const core::byte_vector>(std::move(*bytes));
-                return supply::opened_sheet{std::move(*about), [held, rows] {
-                                                return rows > 0
-                                                           ? formats::decode_png_top(*held, rows)
-                                                           : formats::decode_png(*held);
-                                            }};
+                auto by_rows = [held, was = *about] {
+                    return rows_of_png(held, was);
+                };
+                return supply::opened_sheet{
+                    std::move(*about),
+                    [held, rows] {
+                        return rows > 0 ? formats::decode_png_top(*held, rows)
+                                        : formats::decode_png(*held);
+                    },
+                    std::move(by_rows)};
             },
             layers ? supply::sprite_loader(
                          [this](const std::string& layer) { return read_sprite(layer, false); })

@@ -10,6 +10,7 @@
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -296,6 +297,95 @@ TEST(sprite_full_colour, a_sheet_unpacked_as_it_is_drawn_gives_the_frames_of_one
     r.begin_frame({40, 30});
     EXPECT_FALSE(screens::draw_sprite_frame(r, {}, 20, 20, *bad, 1, false));
     EXPECT_FALSE(anim::sprite_hits(*bad, 1, false, 0, -2));
+}
+
+TEST(sprite_full_colour, a_picture_packed_and_unpacked_is_the_same_to_the_bit) {
+    // (Still parts, soft steps, colours that come again, edges part clear, and noise; a clear pixel
+    // may have a colour too.)
+    auto p = picture(97, 61);
+    unsigned noise = 3;
+    for (std::size_t i = 0; i < p.pixels.size(); ++i) {
+        noise = noise * 1103515245u + 12345u;
+        const auto n = static_cast<std::uint8_t>(noise >> 16);
+        const auto pixel = i / 4, part = pixel / 400 % 6, channel = i % 4;
+        p.pixels[i] = part == 0   ? 0
+                      : part == 1 ? static_cast<std::uint8_t>(pixel * (channel + 1) / 3)
+                      : part == 2 ? (channel == 3 ? 255 : static_cast<std::uint8_t>(n % 5 + 253))
+                      : part == 3 ? (pixel % 2 == 0 ? 200 : 40)
+                      : part == 4 ? (channel == 3 ? n : 90)
+                                  : n;
+    }
+    const anim::packed_picture packed(p);
+    EXPECT_EQ(std::pair(packed.width(), packed.height()), std::pair(97, 61));
+    EXPECT_TRUE(packed.pixels() == p.pixels);
+    auto indices = p;
+    indices.format = content::pixel_format::indexed8;
+    indices.pixels.resize(97 * 61);
+    EXPECT_TRUE(anim::packed_picture(indices).pixels() == indices.pixels);
+    EXPECT_TRUE(anim::packed_picture(content::image{}).pixels().empty());
+    EXPECT_LT(anim::packed_picture(picture(500, 500)).bytes(), 5000u) << "a clear picture";
+}
+
+TEST(sprite_full_colour, a_long_sheet_is_cut_from_its_rows_and_holds_unpacked_only_what_is_shown) {
+    // 150 frames one under the other, each of its own colours, the last cut from the first's place.
+    constexpr int count = 150, side = 10;
+    auto all = picture(side, side * count);
+    auto dyes = all;
+    dyes.format = content::pixel_format::indexed8;
+    dyes.pixels.assign(static_cast<std::size_t>(side * side * count), 0);
+    dyes.pal.emplace();
+    std::string text = R"({"format": 1, "sheet": "s.png", "dye_mask": "m.png", "frames": [)";
+    for (int f = 0; f < count; ++f) {
+        for (int i = 0; i < side * side; ++i) {
+            const auto at = static_cast<std::size_t>(f * side * side + i);
+            put(all, i % side, f * side + i / side, {f, i, i * f % 256, 255});
+            dyes.pixels[at] = static_cast<std::uint8_t>((f + i) % 7);
+        }
+        text += R"({"cut": [0, )" + std::to_string(f * side) + R"(, 10, 10], "ticks": 1}, )";
+    }
+    text += R"({"cut": [0, 0, 10, 10], "ticks": 1}], "tags": {"walk": {"from": 0, "to": 150}}})";
+    class rows final : public supply::picture_rows {
+    public:
+        rows(const content::image& of, int until) : of_(of), until_(until) {}
+        const std::uint8_t* next() override {
+            const auto line = static_cast<std::size_t>(of_.width * of_.bytes_per_pixel());
+            return at_ == until_ ? nullptr
+                                 : of_.pixels.data() + static_cast<std::size_t>(at_++) * line;
+        }
+
+    private:
+        const content::image& of_;
+        int until_, at_ = 0;
+    };
+    // (Read whole; by rows; and by rows that end early, where the rest is had from the whole.)
+    for (const int until : {0, side * count, 407}) {
+        const auto open = [&](const std::string& file, int) -> core::result<supply::opened_sheet> {
+            const auto& of = file == "s.png" ? all : dyes;
+            auto about = of;
+            about.pixels.clear();
+            supply::opened_sheet out{about, [&of] { return core::result<content::image>(of); }};
+            if (until > 0)
+                out.rows = [&of, until] { return std::make_unique<rows>(of, until); };
+            return out;
+        };
+        const auto late = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+        ASSERT_TRUE(late) << late.error().message;
+        const auto* const first = &late->drawn(0);
+        const std::size_t one = side * side * 5;
+        for (const int pass : {0, 1})
+            for (int f = 0; f <= count; ++f) {
+                const auto& got = late->drawn(f);
+                const auto at = static_cast<std::ptrdiff_t>(f % count * side * side);
+                ASSERT_TRUE(std::equal(got.picture.pixels.begin(), got.picture.pixels.end(),
+                                       all.pixels.begin() + at * 4,
+                                       all.pixels.begin() + at * 4 + 400))
+                    << "frame " << f << ", pass " << pass;
+                ASSERT_TRUE(std::equal(got.dye_mask.pixels.begin(), got.dye_mask.pixels.end(),
+                                       dyes.pixels.begin() + at, dyes.pixels.begin() + at + 100));
+            }
+        EXPECT_EQ(first, &late->drawn(0)) << "a frame stays where it is";
+        EXPECT_LE(late->late->shown_bytes(), one * (anim::late_frames::kept_for + 2));
+    }
 }
 
 TEST(sprite_full_colour,

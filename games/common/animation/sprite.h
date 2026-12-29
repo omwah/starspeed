@@ -10,6 +10,7 @@
 // games/wide/supply/sprite_json.h.
 
 #include "content/content.h"
+#include "games/common/animation/packed_picture.h"
 
 #include <atomic>
 #include <cstdint>
@@ -100,26 +101,65 @@ struct sprite_point {
 
 struct sprite_sheet;
 
+/// Makes the pictures of a sprite's frames, some at a time.
+class frame_source {
+public:
+    /// Takes `made`, cut from the sheet, as the picture of each frame of `frames` (more than one
+    /// where they are cut from the same place).
+    using taker = std::function<void(const std::vector<int>& frames, const sprite_frame& made)>;
+    virtual ~frame_source() = default;
+    /// Makes the pictures of one frame or more. False: there are no more after these.
+    virtual bool step(const taker& take) = 0;
+};
+
 /// The frames of a sprite with their pictures, made the first time one is asked for: a sheet in
-/// full colour takes long to unpack, and a figure may never be drawn. Whoever asks waits until they
-/// are made, so that what is seen does not hang on when that was done.
+/// full colour takes long to unpack, and a figure may never be drawn. Whoever asks for a frame
+/// waits until that one is made, so that what is seen does not hang on when that was done.
+///
+/// The pictures are held packed, and those shown lately unpacked as well: a figure has hundreds of
+/// frames. A frame is asked for by one thread alone, the one that draws.
 class late_frames {
 public:
-    using maker = std::function<std::vector<sprite_frame>()>;
-    explicit late_frames(maker make) : make_(std::move(make)) {}
+    using opener = std::function<std::unique_ptr<frame_source>()>;
+    /// `frames` have no pictures yet; those `open`'s source does not make stay without.
+    late_frames(std::vector<sprite_frame> frames, opener open);
     ~late_frames();
     late_frames(const late_frames&) = delete;
     late_frames& operator=(const late_frames&) = delete;
 
-    /// The frames, made now if they are not yet.
-    const std::vector<sprite_frame>& get() const;
+    /// Frame `frame` (one there is), its picture made now if it is not yet. The frame stays where
+    /// it is; its pictures are there until `kept_for` more frames were asked for without it.
+    const sprite_frame& get(int frame) const;
+    static constexpr std::uint64_t kept_for = 64;
     /// Has them made on a thread of its own, if they are not and that was not asked before.
     void begin() const;
+    /// The bytes the pictures take that are held unpacked.
+    std::size_t shown_bytes() const;
 
 private:
-    mutable std::once_flag once_;
-    mutable maker make_;
-    mutable std::vector<sprite_frame> made_;
+    struct packed_frame {
+        bool made = false;
+        sprite_frame about; ///< (its places; no pictures)
+        std::shared_ptr<const packed_picture> picture, dye_mask;
+    };
+    struct shown_frame {
+        int frame = 0;
+        std::uint64_t asked = 0;
+    };
+    /// Makes some more (`making_` held). False: all are made.
+    bool more() const;
+
+    // (What the drawing thread alone uses.)
+    mutable std::vector<sprite_frame> frames_;
+    mutable std::vector<shown_frame> shown_;
+    mutable std::uint64_t asked_ = 0;
+
+    mutable std::mutex making_; ///< for what follows
+    mutable std::vector<packed_frame> packed_;
+    mutable opener open_; ///< (none once all are made, and with it goes the file it holds)
+    mutable std::unique_ptr<frame_source> source_;
+
+    mutable std::atomic<int> wanted_ = 0; ///< one is waited for: the thread beside lets it go first
     mutable std::atomic<bool> begun_ = false, dropped_ = false;
     mutable std::future<void> beside_; ///< (last, so that it has ended before the rest goes)
 };
@@ -163,6 +203,9 @@ struct sprite_sheet {
 /// Holds as `f`'s picture what is not clear of its cut in `sheet`, a picture in full colour, and
 /// the same part of `mask`, a palette picture of the sheet's size (null: no dye mask).
 void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask);
+/// The same from rows: `sheet` and `mask` (empty: none) give the pixels of a row of theirs.
+using row_of_pixels = std::function<const std::uint8_t*(int y)>;
+void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask);
 
 /// The whole of the cut of a frame in full colour: its picture, and the clear pixels about it.
 content::image whole_cut(const sprite_frame& f);

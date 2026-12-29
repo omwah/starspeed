@@ -8,32 +8,99 @@
 
 namespace starspeed::games::animation {
 
+late_frames::late_frames(std::vector<sprite_frame> frames, opener open)
+    : frames_(std::move(frames)), packed_(frames_.size()), open_(std::move(open)) {}
+
 late_frames::~late_frames() {
     dropped_ = true;
     if (beside_.valid())
         beside_.wait();
 }
 
-const std::vector<sprite_frame>& late_frames::get() const {
-    std::call_once(once_, [this] {
-        made_ = make_();
-        make_ = nullptr; // (with the file it holds)
+bool late_frames::more() const {
+    if (!open_)
+        return false;
+    const auto take = [this](const std::vector<int>& which, const sprite_frame& made) {
+        packed_frame packed;
+        packed.made = true;
+        packed.about.part_x = made.part_x, packed.about.part_y = made.part_y;
+        packed.picture = std::make_shared<const packed_picture>(made.picture);
+        if (!made.dye_mask.pixels.empty())
+            packed.dye_mask = std::make_shared<const packed_picture>(made.dye_mask);
+        for (const int i : which)
+            packed_[static_cast<std::size_t>(i)] = packed;
+    };
+    try {
+        if (!source_)
+            source_ = open_();
+        if (source_->step(take))
+            return true;
+    } catch (...) {
+        source_ = nullptr; // (whoever draws it begins again)
+        throw;
+    }
+    source_ = nullptr;
+    open_ = nullptr;
+    return false;
+}
+
+const sprite_frame& late_frames::get(int frame) const {
+    auto& out = frames_[static_cast<std::size_t>(frame)];
+    ++asked_;
+    if (const auto at = std::ranges::find(shown_, frame, &shown_frame::frame); at != shown_.end()) {
+        at->asked = asked_;
+        return out;
+    }
+    std::erase_if(shown_, [this](const shown_frame& s) {
+        if (asked_ - s.asked <= kept_for)
+            return false;
+        auto& gone = frames_[static_cast<std::size_t>(s.frame)];
+        std::vector<std::uint8_t>().swap(gone.picture.pixels);
+        std::vector<std::uint8_t>().swap(gone.dye_mask.pixels);
+        gone.picture.width = gone.picture.height = 0;
+        gone.dye_mask.width = gone.dye_mask.height = 0;
+        return true;
     });
-    return made_;
+    packed_frame packed;
+    {
+        ++wanted_;
+        const std::lock_guard lock(making_);
+        --wanted_;
+        wanted_.notify_all();
+        auto& one = packed_[static_cast<std::size_t>(frame)];
+        while (!one.made && more()) {
+        }
+        packed = one;
+    }
+    out.part_x = packed.about.part_x, out.part_y = packed.about.part_y;
+    const auto unpack = [](content::image& to, const packed_picture* from) {
+        if (!from)
+            return;
+        to.pixels = from->pixels();
+        to.width = from->width(), to.height = from->height();
+    };
+    unpack(out.picture, packed.picture.get());
+    unpack(out.dye_mask, packed.dye_mask.get());
+    shown_.push_back({frame, asked_});
+    return out;
 }
 
 void late_frames::begin() const {
     if (begun_.exchange(true))
         return;
-    // (A few at once, as a sheet that is being unpacked takes much memory.)
+    // (A few at once, so that the game is left a processor.)
     static std::counting_semaphore<> places(
         std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 4));
     try {
         beside_ = std::async(std::launch::async, [this] {
             places.acquire();
             try {
-                if (!dropped_)
-                    get();
+                for (bool left = true; left && !dropped_;) {
+                    for (int n = wanted_; n > 0; n = wanted_)
+                        wanted_.wait(n);
+                    const std::lock_guard lock(making_);
+                    left = more();
+                }
             } catch (...) {
                 // (No memory for it now: whoever draws it tries again.)
             }
@@ -44,8 +111,15 @@ void late_frames::begin() const {
     }
 }
 
+std::size_t late_frames::shown_bytes() const {
+    std::size_t out = 0;
+    for (const auto& f : frames_)
+        out += f.picture.pixels.size() + f.dye_mask.pixels.size();
+    return out;
+}
+
 const sprite_frame& sprite_sheet::drawn(int frame) const {
-    return (late ? late->get() : frames)[static_cast<std::size_t>(frame)];
+    return late ? late->get(frame) : frames[static_cast<std::size_t>(frame)];
 }
 
 void sprite_sheet::begin_pictures() const {
@@ -171,14 +245,11 @@ void sprite_player::advance() {
     enter(next);
 }
 
-void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask) {
-    const auto wide = static_cast<std::size_t>(sheet.width);
-    const auto at = [&](int x, int y) {
-        return static_cast<std::size_t>(f.y + y) * wide + static_cast<std::size_t>(f.x + x);
-    };
+void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask) {
+    const auto across = static_cast<std::size_t>(f.x) * 4;
     int left = f.w, right = -1, top = f.h, bottom = -1;
     for (int y = 0; y < f.h; ++y) {
-        const std::uint8_t* const row = &sheet.pixels[at(0, y) * 4];
+        const std::uint8_t* const row = sheet(f.y + y) + across;
         const auto drawn = [&](int x) { return row[static_cast<std::size_t>(x) * 4 + 3] != 0; };
         int a = 0, b = f.w - 1;
         while (a < f.w && !drawn(a))
@@ -198,19 +269,28 @@ void take_full_colour(sprite_frame& f, const content::image& sheet, const conten
         return;
     f.part_x = left, f.part_y = top;
     f.picture.width = right - left + 1, f.picture.height = bottom - top + 1;
-    const auto row_bytes = static_cast<std::size_t>(f.picture.width) * 4;
-    f.picture.pixels.reserve(row_bytes * static_cast<std::size_t>(f.picture.height));
+    const auto part = static_cast<std::size_t>(f.x + left), wide = f.picture.width * std::size_t{4};
+    f.picture.pixels.reserve(wide * static_cast<std::size_t>(f.picture.height));
     for (int y = top; y <= bottom; ++y) {
-        const std::uint8_t* const row = &sheet.pixels[at(left, y) * 4];
-        f.picture.pixels.insert(f.picture.pixels.end(), row, row + row_bytes);
+        const std::uint8_t* const row = sheet(f.y + y) + part * 4;
+        f.picture.pixels.insert(f.picture.pixels.end(), row, row + wide);
     }
     if (!mask)
         return;
     f.dye_mask.width = f.picture.width, f.dye_mask.height = f.picture.height;
+    f.dye_mask.pixels.reserve(f.picture.pixels.size() / 4);
     for (int y = top; y <= bottom; ++y) {
-        const std::uint8_t* const row = &mask->pixels[at(left, y)];
+        const std::uint8_t* const row = mask(f.y + y) + part;
         f.dye_mask.pixels.insert(f.dye_mask.pixels.end(), row, row + f.picture.width);
     }
+}
+
+void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask) {
+    const auto rows = [](const content::image& of) {
+        const auto line = static_cast<std::size_t>(of.width * of.bytes_per_pixel());
+        return [&of, line](int y) { return of.pixels.data() + static_cast<std::size_t>(y) * line; };
+    };
+    take_full_colour(f, rows(sheet), mask ? row_of_pixels(rows(*mask)) : row_of_pixels());
 }
 
 content::image whole_cut(const sprite_frame& f) {
