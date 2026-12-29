@@ -28,6 +28,11 @@ intro 0
 - Every other line starts with a **tick**, counted from 0. A step at tick N is seen by the Nth tick. `down`, `up` and
   `repeat` take an input's code (`key:space`, `pad:south`, `mouse:left`: see the [controls](../../controls.md));
   `pointer` takes the pixels of the picture, `stick` how far a stick is pushed, a signed byte each way (-128 to 127).
+- A line `key_repeat 35 3`, above the first step, makes a held key repeat as it does for a person at a keyboard: here
+  35 ticks (half a second) after its `down`, then every 3 ticks (23 times a second), until its `up`, the `down` of
+  another key or the end of the run. Both numbers are from 1 to 10000. Only the key pressed last repeats, and Alt,
+  Shift, Ctrl, the mouse and the pad never do. Without the line a held key repeats only where the file has `repeat`
+  steps: a recording made with `--record` has those of the player's own keyboard, and needs no such line.
 - `mark NAME` takes a hash of the state at that point (after the ticks before it have run). A name is letters,
   digits, `_`, `.` and `-`, up to 64.
 - `N end` says the run lasts N ticks. Without it, it lasts until the last step. A step below the `end` line must not
@@ -50,7 +55,7 @@ Put `# expect-screen: NAME` under the first line of a recording, naming the scre
 [the flying one](../../../packs/examples/small-flight/README.md) and of
 [the one of rooms](../../../packs/examples/small-rooms/README.md) all have the line. A key is read
 as pressed once when it goes down: a recording that turns or fires taps the key (a `down` and an
-`up` a tick apart) for each step.
+`up` a tick apart) for each step, or holds it under a `key_repeat` line.
 
 `--keys` cannot cross screens that need ticks: it taps one key a tick, draws once at the end and
 waits for nothing, so a page that fills in over a few ticks (a talk, a journey) may be half drawn.

@@ -49,6 +49,49 @@ bool valid_code(std::string_view code) {
                        [](char c) { return c > ' ' && c < 0x7f && !(c >= 'A' && c <= 'Z'); });
 }
 
+/// Puts the repeats of a held key among the steps being read, as `key_repeat` asks for them.
+class key_repeater {
+public:
+    void set(std::uint64_t delay, std::uint64_t every) {
+        delay_ = delay;
+        every_ = every;
+    }
+
+    /// Adds the repeats due before `tick`. @return false when there are too many steps.
+    bool until(std::uint64_t tick, std::vector<recorded_step>& steps) {
+        for (; !held_.empty() && next_ < tick; next_ += every_) {
+            if (steps.size() >= max_recording_steps)
+                return false;
+            recorded_step step;
+            step.tick = next_;
+            step.event.code = held_;
+            step.event.pressed = step.event.repeat = true;
+            steps.push_back(std::move(step));
+        }
+        return true;
+    }
+
+    /// Takes note of a step of the file's.
+    void see(const recorded_step& step) {
+        const auto& e = step.event;
+        if (every_ == 0 || step.type != recorded_step::kind::input ||
+            e.type != input_event::kind::button || e.repeat || !e.code.starts_with("key:") ||
+            is_modifier(e.code))
+            return;
+        if (e.pressed) {
+            held_ = e.code;
+            next_ = step.tick + delay_;
+        } else if (e.code == held_) {
+            held_.clear();
+        }
+    }
+
+private:
+    std::uint64_t delay_ = 0, every_ = 0; ///< (0: no key repeats)
+    std::uint64_t next_ = 0;
+    input_code held_; ///< the key that repeats (empty: none)
+};
+
 } // namespace
 
 bool valid_mark_name(std::string_view name) {
@@ -67,6 +110,10 @@ core::result<recording> parse_recording(std::string_view text, const std::string
     bool ended = false; ///< an `end` line has been read
     int line_number = 0;
     std::size_t at = 0;
+    key_repeater repeats;
+    const auto too_many = [] {
+        return core::tr("recording.too_many_steps_limit", {std::to_string(max_recording_steps)});
+    };
     const auto bad = [&](const std::string& why) {
         return fail(errc::bad_format, what + ":" + std::to_string(line_number) + ": " + why);
     };
@@ -103,6 +150,17 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             out.map_turns = n == 1;
             continue;
         }
+        if (w[0] == "key_repeat") {
+            long long delay = 0, every = 0;
+            if (w.size() != 3 || !whole_number(w[1], delay) || !whole_number(w[2], every) ||
+                delay < 1 || delay > max_key_repeat || every < 1 || every > max_key_repeat)
+                return bad(core::tr("recording.key_repeat_takes_two_numbers",
+                                    {std::to_string(max_key_repeat)}));
+            if (!out.steps.empty())
+                return bad(core::tr("recording.key_repeat_stands_before_steps"));
+            repeats.set(static_cast<std::uint64_t>(delay), static_cast<std::uint64_t>(every));
+            continue;
+        }
         if (w[0] == "seed" || w[0] == "intro") {
             long long n = 0;
             if (w.size() != 2 || !whole_number(w[1], n))
@@ -134,6 +192,8 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             return bad(core::tr("recording.line_before_tick_end_line"));
         if (ended && when > out.end)
             return bad(core::tr("recording.step_after_end_lines_tick"));
+        if (!repeats.until(when, out.steps))
+            return bad(too_many());
         const std::string_view kind = w[1];
         if (kind == "end") {
             if (w.size() != 2)
@@ -143,8 +203,7 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             continue;
         }
         if (out.steps.size() >= max_recording_steps)
-            return bad(
-                core::tr("recording.too_many_steps_limit", {std::to_string(max_recording_steps)}));
+            return bad(too_many());
         recorded_step step;
         step.tick = when;
         if (kind == "down" || kind == "up" || kind == "repeat") {
@@ -183,6 +242,7 @@ core::result<recording> parse_recording(std::string_view text, const std::string
             step.type = recorded_step::kind::check;
         } else
             return bad(core::tr("recording.not_step_down_up_repeat", {std::string(kind)}));
+        repeats.see(step);
         out.steps.push_back(std::move(step));
     }
     if (!headed)

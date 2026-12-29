@@ -19,6 +19,7 @@ namespace starspeed::input {
 ///     intro 0                 (whether the logos were shown at the start; optional)
 ///     menus 1                 (the menus' new pages were on; optional)
 ///     map_turns 0             (the star map in three dimensions did not turn by itself; optional)
+///     key_repeat 35 3         (a key held down repeats by itself: see `max_key_repeat`; optional)
 ///     3 down key:return       (a key, pad button or mouse button goes down)
 ///     4 up key:return
 ///     9 repeat key:down       (a held key's automatic repeat)
@@ -59,6 +60,13 @@ constexpr std::size_t max_recording_bytes = 64u * 1024 * 1024;
 constexpr std::size_t max_recording_steps = 1'000'000;
 constexpr std::uint64_t max_recording_tick = 100'000'000;
 constexpr std::size_t max_recorded_name = 64;
+/// The most ticks either number of a `key_repeat <delay> <every>` line may be. With the line, a key
+/// held for `delay` ticks repeats, and again every `every` ticks until it goes up, another key goes
+/// down or the run ends, as a keyboard's does: the last key pressed alone, and no modifier, button
+/// of a mouse or button of a pad. The repeats are put among the steps as the file is read, each
+/// after the steps written for its tick; a recording made of a game that was played has its own
+/// and no such line.
+constexpr long long max_key_repeat = 10'000;
 
 /// Reads a recording. Anything it does not know, a number out of range, a name that is too long or
 /// not in the form, and steps out of order are refused with the line's number; `what` names the

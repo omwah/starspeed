@@ -3224,6 +3224,8 @@
   "recording.check_takes_hash_16_hex": "`check` takes a hash of 16 hex digits",
   "recording.not_step_down_up_repeat": "`{0}` is not a step (down, up, repeat, pointer, stick, mark, check or end)",
   "recording.empty_first_line_starspeed_input": "{0}: empty (the first line is `starspeed-input 1`)",
+  "recording.key_repeat_stands_before_steps": "key_repeat stands above the first step, for example right under the first line of the file",
+  "recording.key_repeat_takes_two_numbers": "key_repeat takes two whole numbers of ticks from 1 to {0}: how long a key is held before it repeats, and how often it then does, for example key_repeat 35 3",
 
   "recording_files.folder_could_not_made": "The folder {0} could not be made: {1}.",
   "recording_files.saved_game_could_not_copied": "The saved game {0} could not be copied to {1}: {2}.",

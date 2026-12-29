@@ -463,3 +463,32 @@ TEST(recording, it_says_when_the_star_map_did_not_turn_by_itself) {
     EXPECT_NE(starspeed::input::recording_text(*still).find("map_turns 0\n"), std::string::npos);
     EXPECT_FALSE(parse_recording("starspeed-input 1\nmap_turns no\n", "bad"));
 }
+
+TEST(recording, a_held_key_repeats_as_a_keyboards_does_where_the_file_asks) {
+    using starspeed::input::parse_recording;
+    const std::string steps = "2 down key:down\n9 down key:left_shift\n14 up key:down\n"
+                              "20 down key:a\n26 down key:b\n31 up key:a\n34 end\n";
+    const auto repeats = [](const starspeed::input::recording& r) {
+        std::string out;
+        for (const auto& s : r.steps)
+            if (s.event.repeat)
+                out += std::to_string(s.tick) + s.event.code.substr(3) + " ";
+        return out;
+    };
+    const auto plain = parse_recording("starspeed-input 1\n" + steps, "plain");
+    ASSERT_TRUE(plain) << plain.error().message;
+    EXPECT_EQ(repeats(*plain), "") << "an older recording replays as it did";
+    const auto held = parse_recording("starspeed-input 1\nkey_repeat 5 3\n" + steps, "held");
+    ASSERT_TRUE(held) << held.error().message;
+    // (None at 14, 26 or 34: the key goes up, another goes down, the run is over.)
+    EXPECT_EQ(repeats(*held), "7:down 10:down 13:down 25:a 31:b ");
+    // (Written out again it has its repeats as steps, and is the same run.)
+    const auto again = parse_recording(starspeed::input::recording_text(*held), "again");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(repeats(*again), repeats(*held));
+    EXPECT_FALSE(parse_recording("starspeed-input 1\nkey_repeat 5\n", "one"));
+    EXPECT_FALSE(parse_recording("starspeed-input 1\nkey_repeat 5 0\n", "zero"));
+    // (A key held for the longest run there is does not fill the memory.)
+    EXPECT_FALSE(parse_recording("starspeed-input 1\nkey_repeat 1 1\n0 down key:a\n100000000 end\n",
+                                 "long"));
+}
