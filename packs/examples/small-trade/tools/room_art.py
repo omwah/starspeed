@@ -107,8 +107,6 @@ def backdrop():
     c.ellipse(320, 92, 16, 9, E["amber"])
     c.ellipse(320, 92, 10, 5, E["amber_light"])
     c.rect(300, 96, 40, 4, BRASS[0])
-    # The wheel's shadow on the floor (the wheel stands with its feet at y 296).
-    c.ellipse(320, 298, 54, 6, FLOOR[0])
     c.save(os.path.join(OUT, "pictures/lamp_hall.png"))
 
 

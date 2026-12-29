@@ -277,7 +277,7 @@ path = "pictures/lamp_hall.png"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
 inputs = ["tools/palette.json"]
-sha256 = "f1224756077c414f8541956088f3e9f09502585e900d8d1ee05c82279bd6ceb4"
+sha256 = "98d3d89c05fedba1e6b9a588a11e34b24f30ed982ab7614b72bef330b063692d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -707,7 +707,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/room_art.py"
 generator = "hand-written"
-sha256 = "fc2c6bab75980390d3e4a6a865831adf7c156a3db001e078c5a8fbfc0351b9a3"
+sha256 = "54050c8c49c8199780731fd01b600387f92fc40472b7cc703e4dc696dc2840c7"
 licence = "CC0-1.0"
 
 [[file]]
