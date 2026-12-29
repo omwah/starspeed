@@ -623,7 +623,8 @@ TEST(long_ebb_speed, a_craft_cut_at_the_fastest_speed_takes_its_acceleration_dow
     EXPECT_EQ(shape.launch_types[1].accel, 40 * 100 * 32767 / (900 * 100));
 }
 
-TEST(long_ebb_speed, as_shipped_the_tug_takes_minutes_to_a_station_and_at_most_twice_as_long_as_to_the_ark) {
+TEST(long_ebb_speed,
+     as_shipped_the_tug_takes_minutes_to_a_station_and_at_most_twice_as_long_as_to_the_ark) {
     SKIP_WITHOUT_LARGE_FILES();
     // The game's own rules, with nothing changed: this is the tug a player flies.
     const auto m = measure("As shipped (ship_speed_percent 100)", "starspeed_long_ebb_speed_off",

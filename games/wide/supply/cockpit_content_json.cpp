@@ -331,7 +331,8 @@ bool read_port_mark(reader& r, const json& v, const std::string& here, port_look
 
 /// A body's `dock` (one port, with its limits and words).
 bool read_dock(reader& r, const json& v, const std::string& here, port_look& port) {
-    if (!r.keys(v, {"at", "turn", "out", "tolerance", "approach", "speed", "lined", "hold", "docked"},
+    if (!r.keys(v,
+                {"at", "turn", "out", "tolerance", "approach", "speed", "lined", "hold", "docked"},
                 here) ||
         !read_port_mark(r, v, here, port))
         return false;

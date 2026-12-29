@@ -1400,8 +1400,8 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
             continue;
         const auto& b = world.bodies[static_cast<std::size_t>(slot)];
         if (const auto* own = scene.system_lamps_of(slot)) {
-            const auto its = screens::lamps_of_scenery(b, *own, world.view_eye_at(eye),
-                                                       assets_.lighting->lamps);
+            const auto its =
+                screens::lamps_of_scenery(b, *own, world.view_eye_at(eye), assets_.lighting->lamps);
             of_system.insert(of_system.end(), its.begin(), its.end());
             continue;
         }

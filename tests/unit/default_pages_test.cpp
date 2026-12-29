@@ -257,7 +257,7 @@ void expect_laid_well(const ui::control_set* controls, const core::layout_space&
     }
 }
 
-const std::string_view page_words[6] = {"Talk to ", "Trade with ",      "Mine a deposit",
+const std::string_view page_words[6] = {"Talk to ",       "Trade with ",      "Mine a deposit",
                                         "Return to ship", "Look at the ship", "Back"};
 const std::string_view menu_words[6] = {"TALK TO ", "TRADE WITH ", "MINE A DEPOSIT",
                                         "FLY",      "VIEW SHIP",   "LEAVE"};
@@ -461,7 +461,8 @@ TEST(default_pages, the_system_page_opens_on_the_first_thing_to_do_and_not_on_le
     // (Words given afterwards, that leave no line out, keep it there.)
     page.set_words({});
     EXPECT_EQ(page.chosen_action(), 3);
-    // With no cockpit, a line the game added is the first; with none of those, only leaving is left.
+    // With no cockpit, a line the game added is the first; with none of those, only leaving is
+    // left.
     screens::system_screen bare(screens::environment{world, strings}, systems[0], nullptr, nullptr,
                                 nullptr, nullptr);
     bare.set_default_page(screens::default_metrics_for({1920, 1080, true}, font));
@@ -1530,8 +1531,8 @@ TEST(default_pages_arrangement, the_talk_page_has_a_scroll_bar_only_for_replies_
 TEST(default_pages_arrangement, the_system_page_tells_only_what_the_game_has) {
     // At the player's own people's place, in a game that does not mine and gives no name for them:
     // no line of whose it is, and none of deposits.
-    loaded run(make_pack(
-        "system_tells", head + "subsystems = [\"chart\", \"travel\", \"trade\"]\n" + hd_display));
+    loaded run(make_pack("system_tells",
+                         head + "subsystems = [\"chart\", \"travel\", \"trade\"]\n" + hd_display));
     ASSERT_NE(run.game, nullptr);
     run.go_to("Alpha");
     const auto home = run.game->make_page_here();
@@ -2733,7 +2734,8 @@ TEST(trade_over_a_room, the_buttons_stay_where_they_are_whatever_the_page_says) 
         "We will not hand over any salt while there is any kelp of yours on the table.";
     spec.goods = R"({"plate": 2, "coin": 4, "kelp": 2, "ink": 1})";
     spec.files["rules/trade_refusals.json"] =
-        R"({"refusals": [{"offered": ["kelp"], "refused": ["salt"], "message": ")" + why + R"("}]})";
+        R"({"refusals": [{"offered": ["kelp"], "refused": ["salt"], "message": ")" + why +
+        R"("}]})";
     int n = 0;
     for (const auto& space :
          {core::layout_space{640, 360, core::layout_space::pixel_shape::square},
@@ -2785,8 +2787,7 @@ TEST(trade_over_a_room, the_money_and_the_fuel_are_cut_short_where_the_words_are
     kinds_spec spec;
     spec.items.replace(spec.items.find("\"name\": \"Coin\""), 14,
                        "\"name\": \"Sterling marks of the northern shore\"");
-    over_run t(kinds_pack("over_money", spec),
-               {200, 320, core::layout_space::pixel_shape::square});
+    over_run t(kinds_pack("over_money", spec), {200, 320, core::layout_space::pixel_shape::square});
     ASSERT_NE(t.table, nullptr);
     render::indexed_renderer measuring;
     const auto& font = t.run.game->font();
