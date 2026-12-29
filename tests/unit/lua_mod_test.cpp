@@ -3399,7 +3399,7 @@ TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
 TEST_F(lua_mods, have_what_they_ask_for_past_the_ceiling_dropped) {
     ASSERT_TRUE(load_experimental(R"(
         starspeed.on("game_loaded", function()
-            for i = 1, 1500 do starspeed.ship_move(i) starspeed.sound("effect.ui.confirm") end
+            for i = 1, 1500 do starspeed.ship_move(i) starspeed.music("stop") end
         end))"));
     publish(hooks::game_loaded{});
     auto& requests = *loader_->requests();
