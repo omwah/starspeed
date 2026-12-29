@@ -372,7 +372,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/dock.input"
 generator = "hand-written"
-sha256 = "df256daa66de990ee49dc703d516a59beca49b56f04db1194778e2e1448de7cb"
+sha256 = "6094b9fcf58dfbce3e27a366fb42f3dd955a6640fa0ff18585bc1861fdeee3e0"
 licence = "CC0-1.0"
 
 [[file]]

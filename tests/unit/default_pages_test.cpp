@@ -258,7 +258,7 @@ void expect_laid_well(const ui::control_set* controls, const core::layout_space&
 }
 
 const std::string_view page_words[6] = {"Talk to ", "Trade with ",      "Mine a deposit",
-                                        "Fly",      "Look at the ship", "Leave"};
+                                        "Return to ship", "Look at the ship", "Back"};
 const std::string_view menu_words[6] = {"TALK TO ", "TRADE WITH ", "MINE A DEPOSIT",
                                         "FLY",      "VIEW SHIP",   "LEAVE"};
 
@@ -353,7 +353,7 @@ TEST(default_pages, a_page_offers_only_the_actions_the_game_has) {
         const auto words = run.draw(*view);
         for (const auto w : {0, 1, 2, 3, 4})
             EXPECT_FALSE(drawn(words, page_words[w])) << page_words[w] << " is offered";
-        EXPECT_TRUE(drawn(words, "Leave"));
+        EXPECT_TRUE(drawn(words, "Back"));
         EXPECT_EQ(view->chosen_action(), 5) << "what is highlighted does nothing";
     }
     // With trade and talks, the species' system offers trading (the pack has prices for it), and no
@@ -368,10 +368,10 @@ TEST(default_pages, a_page_offers_only_the_actions_the_game_has) {
         const auto words = run.draw(*view);
         EXPECT_TRUE(drawn(words, "Trade with "));
         EXPECT_FALSE(drawn(words, "Mine a deposit")) << "the game has no mining";
-        EXPECT_FALSE(drawn(words, "Fly")) << "the game has no cockpit";
+        EXPECT_FALSE(drawn(words, "Return to ship")) << "the game has no cockpit";
         EXPECT_FALSE(drawn(words, "Look at the ship")) << "the game has no ship models";
         EXPECT_FALSE(drawn(words, "Talk to ")) << "no species has a conversation in this game";
-        EXPECT_TRUE(drawn(words, "Leave"));
+        EXPECT_TRUE(drawn(words, "Back"));
         EXPECT_EQ(view->chosen_action(), 1);
         // The home system of the player's own people has nobody to trade with: only the way out.
         run.go_to("Alpha");
@@ -381,7 +381,7 @@ TEST(default_pages, a_page_offers_only_the_actions_the_game_has) {
         const auto at_home = run.draw(*here);
         EXPECT_FALSE(drawn(at_home, "Talk to "));
         EXPECT_FALSE(drawn(at_home, "Trade with "));
-        EXPECT_TRUE(drawn(at_home, "Leave"));
+        EXPECT_TRUE(drawn(at_home, "Back"));
     }
     // A game that has mining shows it, and it is offered where the ship is.
     {
@@ -433,6 +433,47 @@ TEST(default_pages, a_page_for_a_game_with_every_part_still_offers_every_line) {
     page.draw(ctx);
     for (const auto words : page_words)
         EXPECT_NE(r.text(words), nullptr) << words << " is missing";
+}
+
+TEST(default_pages, the_system_page_opens_on_the_first_thing_to_do_and_not_on_leaving) {
+    // The player's own system, with nobody to talk or trade with, in a game with a cockpit.
+    entt::registry world;
+    content::string_table strings;
+    content::cluster cluster;
+    content::star_system s;
+    s.name = "HERE";
+    s.species = 1;
+    s.trailer = {0, 0, 0, 0, 0, 2};
+    s.deposits.assign(11, 0xFF);
+    cluster.systems = {s};
+    const auto systems = spawn_cluster(world, cluster);
+    ensure_player(world, systems[0]);
+    const auto one = []() -> std::unique_ptr<ui::screen> {
+        return std::make_unique<screens::alert_screen>("x", 1, nullptr, nullptr);
+    };
+    content::font font;
+    font.height = 11, font.descender = 1, font.spacing = 1;
+    screens::system_screen page(screens::environment{world, strings}, systems[0], nullptr, nullptr,
+                                nullptr, one);
+    page.set_default_page(screens::default_metrics_for({1920, 1080, true}, font));
+    page.set_mining_offered(false);
+    EXPECT_EQ(page.chosen_action(), 3) << "the line back to the ship";
+    // (Words given afterwards, that leave no line out, keep it there.)
+    page.set_words({});
+    EXPECT_EQ(page.chosen_action(), 3);
+    // With no cockpit, a line the game added is the first; with none of those, only leaving is left.
+    screens::system_screen bare(screens::environment{world, strings}, systems[0], nullptr, nullptr,
+                                nullptr, nullptr);
+    bare.set_default_page(screens::default_metrics_for({1920, 1080, true}, font));
+    bare.set_mining_offered(false);
+    EXPECT_EQ(bare.chosen_action(), 5);
+    bare.add_line("Visit the yard", one);
+    EXPECT_EQ(bare.chosen_action(), 6);
+    // A page laid out by a record starts as the original games' does.
+    screens::system_screen laid(screens::environment{world, strings}, systems[0], nullptr, nullptr,
+                                nullptr, one);
+    laid.set_layout(screens::original_system_view_layout());
+    EXPECT_EQ(laid.chosen_action(), 2) << "mining, which is offered where the ship is";
 }
 
 TEST(default_pages, the_chart_is_moved_with_the_arrow_keys_alone) {

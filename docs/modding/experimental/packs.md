@@ -1047,12 +1047,12 @@ arrangement, without the scene.
   not used (the check says so).
 
 A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
-subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the
+subsystem, no `Return to ship` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the
 cockpit at the system, which a game that names no cockpit species, `fights.cockpit` of `game.json`, cannot make: the
 line does nothing there and `starspeed --walk` says so), no `Look at the ship`
 without `ship` and the models, no `Talk to` or `Trade with` at a system whose owner has no conversation or prices
-(or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Leave` is always there. The first
-line highlighted is the first that works. Its words are the page's own (`Trade with `, `Leave`) where the pack gives none in `system_page.menu` of
+(or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Back`, the line that leaves, is always there. The menu
+opens with its first working line highlighted (`Return to ship` or a line the game added, say), and with `Back` only where there is no other. Its words are the page's own (`Trade with `, `Back`) where the pack gives none in `system_page.menu` of
 `content/screen_words.json`.
 A pack's own system page layout has the same lines left out and closed up for what the game cannot
 do (not those a single system cannot, which stay dimmed), whether or not its `menu_without` lists

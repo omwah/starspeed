@@ -161,6 +161,12 @@ bool system_screen::open(int what) const {
 }
 
 int system_screen::first_line() const {
+    // (The default page starts on the first thing to do here; on the line that leaves only where
+    // there is nothing else.)
+    if (page_)
+        for (std::size_t i = 0; i < lines_.size(); ++i)
+            if (lines_[i] != 5 && menu_.items()[i].enabled)
+                return static_cast<int>(i);
     for (int what : {0, 1, 2})
         if (open(what))
             if (const auto at = std::ranges::find(lines_, what); at != lines_.end())
@@ -193,9 +199,9 @@ void system_screen::make_menu() {
         {line(0, "TALK TO ", "Talk to ") + name, open(0)},
         {line(1, "TRADE WITH ", "Trade with ") + name, open(1)},
         {line(2, "MINE A DEPOSIT", "Mine a deposit"), open(2)},
-        {line(3, "FLY", "Fly"), flight_ != nullptr || leave_ != nullptr},
+        {line(3, "FLY", "Return to ship"), flight_ != nullptr || leave_ != nullptr},
         {line(4, "VIEW SHIP", "Look at the ship"), ships_ != nullptr},
-        {line(5, "LEAVE", "Leave"), true}};
+        {line(5, "LEAVE", "Back"), true}};
     std::vector<ui::menu::item> shown;
     lines_.clear();
     for (int what = 0; what < 6; ++what) {
@@ -233,7 +239,8 @@ void system_screen::set_words(const supply::system_page_words& words) {
     words_ = words;
     const auto selected = menu_.selected();
     make_menu();
-    menu_.select(selected);
+    // (The words may leave lines out, so the default page finds its first one again.)
+    menu_.select(page_ ? first_line() : selected);
 }
 
 entt::entity system_screen::player() const {
