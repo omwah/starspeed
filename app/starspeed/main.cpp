@@ -179,6 +179,7 @@ struct options {
     std::string room_entry;                  // --entry NAME: by this entry of its set file
     fs::path script;                         // --script FILE: run a script of the pack's rules
     std::string encounter;                   // --encounter NAME: try the pack's encounter
+    std::string station;                     // --station SYSTEM[.PORT]: try a station's approach
     std::string talk;                        // --talk NAME: try the conversation
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
     // --benchmark and its own options (benchmark_command.h)
@@ -316,10 +317,16 @@ bool parse_args(int argc, char** argv, options& o) {
         auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
         const char* v = nullptr;
         // (An empty name is no name: the ordinary game is not started in its place.)
-        if ((a == "--talk" || a == "--encounter") && i + 1 < argc && *argv[i + 1] == '\0') {
+        if ((a == "--talk" || a == "--encounter" || a == "--station") && i + 1 < argc &&
+            *argv[i + 1] == '\0') {
             std::fputs(core::tr("main.starspeed_given_empty_name_give",
-                                {a, a == "--talk" ? "a conversation" : "an encounter",
-                                 a == "--talk" ? "--talk wickers" : "--encounter ambush"})
+                                {a,
+                                 a == "--talk"      ? "a conversation"
+                                 : a == "--station" ? "a station"
+                                                    : "an encounter",
+                                 a == "--talk"      ? "--talk wickers"
+                                 : a == "--station" ? "--station haven"
+                                                    : "--encounter ambush"})
                            .c_str(),
                        stderr);
             return false;
@@ -456,6 +463,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.script = v;
         else if (a == "--encounter" && (v = value()))
             o.encounter = v;
+        else if (a == "--station" && (v = value()))
+            o.station = v;
         else if (a == "--talk" && (v = value()))
             o.talk = argument_text(i, v);
         else if (a == "--entry" && (v = value()))
@@ -589,22 +598,22 @@ bool parse_args(int argc, char** argv, options& o) {
         std::fputs(core::tr("main.camera_no_camera_unchecked_go").c_str(), stderr);
         return false;
     }
+    // (How many of the pack's things are to be tried in a new game: one at the most.)
+    const int tried =
+        (o.encounter.empty() ? 0 : 1) + (o.talk.empty() ? 0 : 1) + (o.station.empty() ? 0 : 1);
     if (!alone &&
         ((!o.scene3d_args.empty() && o.talk.empty()) || (o.scene3d_ticks && !replay_video) ||
-         (o.shot_tick && o.encounter.empty() && o.talk.empty() && !replay_video) || o.log ||
-         o.scene3d_answers))
+         (o.shot_tick && !tried && !replay_video) || o.log || o.scene3d_answers))
         return false;
-    if (!o.encounter.empty() && !o.talk.empty())
+    if (tried > 1)
         return false;
-    if ((!o.encounter.empty() || !o.talk.empty()) &&
-        (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
-         !o.import_sav.empty() || o.fight_species != 0))
+    if (tried && (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
+                  !o.import_sav.empty() || o.fight_species != 0))
         return false;
     // (A script has no screen, no window and no input.)
-    if (!o.script.empty() &&
-        (alone || !o.encounter.empty() || !o.talk.empty() || o.walk || !o.replay.empty() ||
-         !o.record.empty() || !o.keys.empty() || !o.shot.empty() || !o.video.empty() || o.ending ||
-         o.ui_test || !o.import_sav.empty() || o.fight_species != 0))
+    if (!o.script.empty() && (alone || tried || o.walk || !o.replay.empty() || !o.record.empty() ||
+                              !o.keys.empty() || !o.shot.empty() || !o.video.empty() || o.ending ||
+                              o.ui_test || !o.import_sav.empty() || o.fight_species != 0))
         return false;
     if (o.room.empty() && (!o.room_entry.empty() || !o.clicks.empty()))
         return false;
@@ -834,8 +843,9 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
 }
 
 int run_headless(games::session& session, const options& o) {
-    // (An encounter is drawn once its cockpit has come out of the drive, a talk once it is up.)
-    if (!o.encounter.empty() || !o.talk.empty())
+    // (An encounter or a station is drawn once its cockpit has come out of the drive, a talk once
+    // it is up.)
+    if (!o.encounter.empty() || !o.station.empty() || !o.talk.empty())
         for (long long tick = 0; tick < o.shot_tick.value_or(o.talk.empty() ? 140 : 40); ++tick)
             if (!session.tick() || session.screens().empty())
                 break;
@@ -1620,6 +1630,26 @@ int launch(int argc, char** argv) {
         }
         screens->clear();
         screens->push_back(std::move(met));
+    }
+    if (!o.station.empty()) {
+        // The approach to a station of the pack, in a new game that is thrown away.
+        if (!engine) {
+            std::fputs(
+                core::tr("main.station_copy_game_cannot_run", {(*host)->why_no_campaign()}).c_str(),
+                stderr);
+            return 1;
+        }
+        std::string why, told;
+        auto approach = engine->try_station(o.station, told, why);
+        (*host)->requests()->drop_openings();
+        if (!approach) {
+            std::fprintf(stderr, "%s\n", why.c_str());
+            return 1;
+        }
+        std::printf("%s\n", told.c_str());
+        std::fflush(stdout); // (before the flight, not after it)
+        screens->clear();
+        screens->push_back(std::move(approach));
     }
     if (!o.talk.empty()) {
         // A conversation of the pack, in a new game that is thrown away: the program ends as the

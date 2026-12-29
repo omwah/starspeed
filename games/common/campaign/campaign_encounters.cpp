@@ -7,7 +7,9 @@
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -123,6 +125,43 @@ std::unique_ptr<ui::screen> campaign::begin_encounter(entt::entity to) {
     return near;
 }
 
+entt::entity campaign::start_try_at(const std::function<bool(const std::string& key)>& wanted,
+                                    std::string& key) {
+    // (A game's clusters are numbered from 1.)
+    constexpr int most_clusters = 255;
+    int cluster = 0;
+    key.clear();
+    for (int n = 1; n <= most_clusters && !cluster; ++n) {
+        if (!content_->has_cluster(n))
+            continue;
+        const auto read = content_->cluster(n);
+        if (!read || !*read)
+            continue;
+        for (const auto& one : (*read)->systems)
+            if (!one.retired && wanted(one.key())) {
+                cluster = n;
+                key = one.key();
+                break;
+            }
+    }
+    if (!cluster)
+        return entt::null;
+    static_cast<void>(start_new_game(cluster));
+    throwaway_ = true;
+    entt::entity to = entt::null;
+    for (const auto [e, info] : world_.view<const star_system_info>().each())
+        if (info.key() == key)
+            to = e;
+    const auto player = ensure_player(world_);
+    if (to == entt::null || !world_.try_get<location>(player))
+        return entt::null;
+    world_.get<location>(player).system = to;
+    travelling().ship_adrift() = false;
+    const auto& target = world_.get<star_system_info>(to);
+    travelling().space_position() = {target.x, target.y, target.z};
+    return to;
+}
+
 std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std::string& why) {
     const std::vector<supply::place_encounter> none;
     const auto& all = content_ ? content_->place_encounters() : none;
@@ -145,42 +184,18 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
             why = core::tr("campaign_encounters.encounter_places_ships_game_has", {name, one});
             return nullptr;
         }
-    // The first cluster with a system the encounter names (a game's clusters are numbered from 1).
-    constexpr int most_clusters = 255;
-    int cluster = 0;
     std::string system;
-    for (int n = 1; n <= most_clusters && !cluster; ++n) {
-        if (!content_->has_cluster(n))
-            continue;
-        const auto read = content_->cluster(n);
-        if (!read || !*read)
-            continue;
-        for (const auto& one : (*read)->systems)
-            if (!one.retired && std::ranges::find(found->at, one.key()) != found->at.end()) {
-                cluster = n;
-                system = one.key();
-                break;
-            }
-    }
-    if (!cluster) {
-        why = core::tr("campaign_encounters.encounter_names_no_system_game", {name});
+    const auto to = start_try_at(
+        [&](const std::string& key) {
+            return std::ranges::find(found->at, key) != found->at.end();
+        },
+        system);
+    if (to == entt::null) {
+        why = system.empty()
+                  ? core::tr("campaign_encounters.encounter_names_no_system_game", {name})
+                  : core::tr("campaign_encounters.system_could_not_made_encounter", {system});
         return nullptr;
     }
-    static_cast<void>(start_new_game(cluster));
-    throwaway_ = true;
-    entt::entity to = entt::null;
-    for (const auto [e, info] : world_.view<const star_system_info>().each())
-        if (info.key() == system)
-            to = e;
-    const auto player = ensure_player(world_);
-    if (to == entt::null || !world_.try_get<location>(player)) {
-        why = core::tr("campaign_encounters.system_could_not_made_encounter", {system});
-        return nullptr;
-    }
-    world_.get<location>(player).system = to;
-    travelling().ship_adrift() = false;
-    const auto& target = world_.get<star_system_info>(to);
-    travelling().space_position() = {target.x, target.y, target.z};
     tried_encounter_ = found->name;
     auto met = begin_encounter(to);
     tried_encounter_.clear();
@@ -190,6 +205,57 @@ std::unique_ptr<ui::screen> campaign::try_encounter(const std::string& name, std
     }
     fights_part().greeting.clear();
     return stays_after_win(std::move(met));
+}
+
+std::unique_ptr<ui::screen> campaign::try_station(const std::string& name, std::string& told,
+                                                  std::string& why) {
+    const auto lower = [](std::string text) {
+        std::ranges::transform(text, text.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        return text;
+    };
+    // The port asked for, by its whole name or as the first of its system's.
+    const auto asked = lower(name);
+    std::string known, system, port;
+    for (const auto& [at, body] : fights_part().scenery.second.places)
+        for (const auto& one : body.ports) {
+            const auto full = at + "." + one.id;
+            known += (known.empty() ? "" : ", ") + full;
+            if (port.empty() && (asked == at || asked == lower(full))) {
+                system = at;
+                port = one.id;
+            }
+        }
+    if (port.empty()) {
+        why = core::tr("campaign_encounters.game_has_no_station_named",
+                       {name, (known.empty() ? core::tr("campaign_encounters.has_no_stations")
+                                             : core::tr("campaign_encounters.stations", {known}))});
+        return nullptr;
+    }
+    std::string key;
+    const auto to = start_try_at([&](const std::string& one) { return lower(one) == system; }, key);
+    if (to == entt::null) {
+        why = core::tr("campaign_encounters.station_in_no_system", {name, system});
+        return nullptr;
+    }
+    auto near = make_cockpit(to);
+    auto* const cockpit = dynamic_cast<screens::combat_screen*>(near.get());
+    if (!cockpit) {
+        why = core::tr("campaign_encounters.station_no_cockpit", {name});
+        return nullptr;
+    }
+    const auto far = cockpit->distance_to_port(port);
+    if (!far) {
+        why = core::tr("campaign_encounters.station_not_placed", {name});
+        return nullptr;
+    }
+    constexpr long long units_a_metre = 24;
+    told =
+        core::tr("campaign_encounters.station_is_away",
+                 {system + "." + port, std::to_string(*far), std::to_string(*far / units_a_metre)});
+    cockpit->come_out_of_drive();
+    return near;
 }
 
 // What a pack turns off in `keeps` is as it was before.

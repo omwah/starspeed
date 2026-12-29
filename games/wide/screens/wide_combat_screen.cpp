@@ -246,6 +246,22 @@ std::string wide_combat_screen::docked_line(int body, int port) const {
     return said;
 }
 
+std::optional<long long> wide_combat_screen::distance_to_port(std::string_view port) const {
+    const auto* const wide = sim_->wide();
+    if (!wide)
+        return std::nullopt;
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k) {
+        const auto& ports = assets_.scenery_bodies.items[k].ports;
+        for (std::size_t p = 0; p < ports.size(); ++p)
+            if (ports[p].id == port)
+                if (const auto range =
+                        wide->world_ref().port_range_of(scenery_index_[k], static_cast<int>(p)))
+                    return range->distance / 256; // (fine units)
+    }
+    return std::nullopt;
+}
+
 std::optional<wide_combat_screen::assets::held_port> wide_combat_screen::held_now() const {
     const auto* const wide = sim_->wide();
     const auto at = wide ? wide->world_ref().clamped_to() : std::nullopt;

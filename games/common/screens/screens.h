@@ -1461,6 +1461,11 @@ public:
     std::optional<shown_target> target_shown();
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
+    /// How far the ship's middle is from the mark of the docking port `port` in the fight's world,
+    /// in units (none: no body placed there has that port).
+    virtual std::optional<long long> distance_to_port(std::string_view /*port*/) const {
+        return std::nullopt;
+    }
     /// The docking port that holds the ship now (none: the ship is free).
     std::optional<assets::held_port> docked_at() const { return held_now(); }
     /// Puts the ship, at rest, in the port, which holds it from now on; its docking is not told.

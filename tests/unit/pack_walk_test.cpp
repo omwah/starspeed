@@ -520,6 +520,25 @@ TEST(pack_walk, the_walk_writes_a_picture_of_each_screen_it_makes_and_of_no_othe
     EXPECT_TRUE(fs::exists(dir / "scene3d-ashgate_hail.png"));
 }
 
+TEST(pack_walk, a_stations_approach_is_tried_alone_and_says_how_far_off_it_is) {
+    const auto pack = source / "packs/examples/small-flight";
+    const auto shot = starspeed::test_files::temp_root() / "walk" / "station.png";
+    fs::remove(shot);
+    std::string said;
+    EXPECT_EQ(launch(pack, "--station haven --shot " + quoted(shot), said), 0) << said;
+    EXPECT_NE(line_with(said, "station haven.arm: ").find(" metres) from where the ship starts"),
+              std::string::npos)
+        << said;
+    EXPECT_TRUE(fs::exists(shot));
+    EXPECT_EQ(launch(pack, "--station haven.attic --shot " + quoted(shot), said), 1);
+    EXPECT_NE(said.find("are: haven.arm"), std::string::npos) << said;
+    EXPECT_EQ(launch(source / "packs/examples/small-trade", "--station quay --shot " + quoted(shot),
+                     said),
+              1);
+    EXPECT_NE(said.find("It has no stations"), std::string::npos) << said;
+    EXPECT_EQ(launch(pack, "--station haven --encounter x", said), 2);
+}
+
 TEST(pack_walk, a_script_tests_a_packs_rules_with_no_screen) {
     const auto pack = copy_of_small_trade("script");
     write(pack / "scripts/wheel.lua",

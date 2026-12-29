@@ -293,6 +293,7 @@ private:
     void clock_ticks() override;
     void stepped() override;
     std::string docked_line(int body, int port) const override;
+    std::optional<long long> distance_to_port(std::string_view port) const override;
     std::optional<assets::held_port> held_now() const override;
     bool release_port() override;
     std::optional<std::pair<std::string, std::string>> boarding_room() const override;

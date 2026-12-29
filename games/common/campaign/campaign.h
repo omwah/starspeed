@@ -524,6 +524,11 @@ public:
     std::optional<encounter_on> encounter_;
     /// The encounter that ended at peace, while the ship stays: its cockpit keeps the same ships.
     std::optional<encounter_on> encounter_ships_stay_;
+    /// Begins a new game that is thrown away in the first cluster with a system `wanted` accepts by
+    /// its key, and puts the ship there: that system (null: there is none, or it could not be
+    /// made, and `key` is then the system's where one was found).
+    entt::entity start_try_at(const std::function<bool(const std::string& key)>& wanted,
+                              std::string& key);
     std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
     /// The variables `try_talk` was given, while it makes the talk (else null).
     std::shared_ptr<const variables> tried_talk_;
@@ -572,6 +577,13 @@ public:
     /// chance and count say. Nothing of such a game is saved. Null with `why` where it cannot be
     /// made.
     std::unique_ptr<ui::screen> try_encounter(const std::string& name, std::string& why);
+    /// A try of the approach to a station: a new game that is thrown away, and the ship coming out
+    /// of the drive in its cockpit at the station's system, with no fleet, encounter or scene in
+    /// the way. `name` is a docking port's name (`haven.arm`), or its system's alone for the first
+    /// port there. `told` is given a line that says how far the port is from where the ship starts.
+    /// Null with `why` where it cannot be made.
+    std::unique_ptr<ui::screen> try_station(const std::string& name, std::string& told,
+                                            std::string& why);
     /// A try of the conversation `name` (its graph's name in the game's list): a new game that is
     /// thrown away, the ship at a system of the people spoken to, and the talk opened there as the
     /// game opens it. `given` is a JSON object of variables, name to whole number or text (empty:

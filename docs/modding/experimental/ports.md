@@ -99,6 +99,20 @@ No readout is shown while a clamp holds the ship, for a port the ship has docked
 let it go and that it has not yet cleared. A cinematic view shows it too, where `hud.port_readout` of
 [`layouts/cinematic.json`](layouts-cinematic.md#docking-ports) puts it, or where the cockpit's `dock_readout` does.
 
+## Trying the approach
+
+    starspeed --data <pack> --station harbour.airlock
+
+starts a new game that is thrown away, with the ship coming out of the drive at that system in its cockpit, as it does
+on arriving there: no fleet, no encounter and no scene is in the way, no `arrived` is told, and nothing of the game is
+saved. `--station harbour` takes the first port there. It prints how far off the port is, which tells a slip in `place`
+before anything is flown:
+
+    station harbour.airlock: 4322 units (180 metres) from where the ship starts
+
+With `--shot picture.png` it draws the cockpit into a picture with no window, 140 ticks in or `--shot-tick N`. An
+unknown name lists the ports there are.
+
 ## Holding the ship
 
 With `"capture": "clamp"` the port holds the ship once it has docked:
