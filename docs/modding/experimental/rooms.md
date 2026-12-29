@@ -163,7 +163,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 |---|---|---|
 | `set` | the name of its set file in `rooms/` (named as a room is: 1 to 24 lower case letters, digits and `_`, starting with a letter), or `false`: it has none, and makes its objects itself (`r.object{...}`) | the room's name |
 | `music` | the tune as it is entered: `"keep"` (what plays goes on), `"silence"`, or a cue of `cues.json` | `"keep"` |
-| `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"` | `"keep"` |
+| `music_after` | the tune as it is left, however it is left: `"keep"` or `"stop"`, and nothing else (it takes no cue) | `"keep"` |
 | `seed` | the room's own random numbers' seed, 0 to 2147483647 (with the set file's `seed`) | 1 |
 | `leave` | `"key"`: the leave key (Escape, a pad's East) leaves the room, at any time; `"script"`: only `r.leave` does. With `"script"`, a room that never calls `r.leave` (or whose script stops before it does) gives the player no way out but closing the program: give such a room a door, an object whose `on_click` calls `r.leave`, as small-trade's has, and leave it reachable at every moment | `"key"` |
 | `skip` | `function(r, args)`, for a room that is watched: called when the player presses the leave key, the act key or clicks, which then do nothing else. It cannot wait; it may call `r.go_to` or `r.leave`, and what the room plays goes on if it calls neither | none |
@@ -215,7 +215,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
-| `outline` | `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
+| `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
