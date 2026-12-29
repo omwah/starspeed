@@ -3911,14 +3911,16 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(
         guide::table(unsettled, "## Functions"),
-        (std::set<std::string>{"menu_line",    "page",       "species_traits",  "emit",
-                               "screen.open",  "talk.open",  "flow.raise",      "sound",
-                               "music",        "scene3d",    "play_scene3d",    "room",
-                               "room_add",     "room_open",  "system_name",     "system_visited",
-                               "ship_system",  "has_model",  "has_sound",       "vars.set_any",
-                               "vars.add_any", "dock_ship",  "offer_call",      "offered_call",
-                               "cancel_call",  "notice",     "control_schemes", "docked_port",
-                               "system",       "fleet_ships"}));
+        (std::set<std::string>{"menu_line",    "page",        "species_traits",  "emit",
+                               "screen.open",  "talk.open",   "flow.raise",      "sound",
+                               "music",        "scene3d",     "play_scene3d",    "room",
+                               "room_add",     "room_open",   "system_name",     "system_visited",
+                               "ship_system",  "has_model",   "has_sound",       "vars.set_any",
+                               "vars.add_any", "dock_ship",   "offer_call",      "offered_call",
+                               "cancel_call",  "notice",      "control_schemes", "docked_port",
+                               "system",       "fleet_ships", "autosave",        "chart_mark",
+                               "main_menu",    "page_open",   "ship_move",       "timer.start",
+                               "timer.stop",   "timer.left"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
@@ -3942,7 +3944,7 @@ TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) 
     ASSERT_TRUE(load_one(R"(
         for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1, items = 1, playing = 1})[name], name) end
         for name, value in pairs(starspeed) do
-            if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" then
+            if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" or name == "timer" then
                 for inner in pairs(value) do print(name .. "." .. inner) end
             else
                 print(name)

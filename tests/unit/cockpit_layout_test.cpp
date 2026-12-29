@@ -213,28 +213,28 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     const auto schema = nlohmann::json::parse(text.str());
     auto moved = moved_layout();
     moved.radar_ranges = {{1000, 2000, 3000}}; // (written only where the record has them)
-    moved.streak_sublight = 20; // (so is the streak, when it is not the original games')
-    moved.eye = {1, 2, 3};      // (and so is the eye)
-    moved.field_of_view_setting = true;            // (and the field of view setting)
-    moved.square_models = true;                    // (and the square pixels of the models)
-    moved.target_mark.shown = true;                // (and the mark on the target)
-    moved.target_mark.turret = true;               // (in the turret's view too, with its line)
+    moved.streak_sublight = 20;         // (so is the streak, when it is not the original games')
+    moved.eye = {1, 2, 3};              // (and so is the eye)
+    moved.field_of_view_setting = true; // (and the field of view setting)
+    moved.square_models = true;         // (and the square pixels of the models)
+    moved.target_mark.shown = true;     // (and the mark on the target)
+    moved.target_mark.turret = true;    // (in the turret's view too, with its line)
     moved.message.in_turret = true, moved.message.turret_x = 3, moved.message.turret_y = 4;
-    moved.view_label = {true, 40, 8, 3, 2, 1, 4};  // (and the view's label, with every key)
+    moved.view_label = {true, 40, 8, 3, 2, 1, 4}; // (and the view's label, with every key)
     moved.dock_readout = games::screens::port_readout_place{100, 60, 14, 7, 8, 0};
     moved.hoist = {{1, 2, 3, 4}, "hold", "down"};  // (and the hoist)
     moved.meter_full = 60, moved.slider.full = 80; // (and so are these)
     moved.meter_shown = false, moved.crosses_shown = false, moved.fuel_shown = false;
-    moved.slider.true_speed.shown = true;          // (and the true speed and the flight path)
-    moved.slider.throttle_tick.shown = true;       // (and the throttle's tick)
+    moved.slider.true_speed.shown = true;    // (and the true speed and the flight path)
+    moved.slider.throttle_tick.shown = true; // (and the throttle's tick)
     moved.flight_path.shown = true, moved.flight_path.has_rgb = true;
     moved.radar_field_w = 100, moved.radar_field_h = 75, moved.display_focal = 410;
     moved.sky.stars = 300, moved.sky.streak_from_motion = true, moved.sky.colours.count = 2,
     moved.sky.colours.has_rgb = true;
     moved.sky.colours.entries = {{200, 201}};
     moved.dust.count = 20, moved.dust.colours.count = 1,
-    moved.dust.colours.has_rgb = true;         // (and so are the sky and the dust)
-    moved.lights.fill = true;                  // (and so are the lights and the bars)
+    moved.dust.colours.has_rgb = true; // (and so are the sky and the dust)
+    moved.lights.fill = true;          // (and so are the lights and the bars)
     moved.lights.colours = {{1, 2, 3, 4}};
     moved.bars[0].area = {1, 2, 3, 4};
     moved.bar_count = 1;
@@ -1691,8 +1691,8 @@ TEST(cockpit_layout, the_reader_refuses_wrong_lights_and_bars_naming_the_place) 
               "layouts/cockpit.json: lights: there is nothing called 'glow'");
     EXPECT_EQ(refused(bar(R"("source": "mana", "full": 3)")),
               "layouts/cockpit.json: bars[0]: 'source' must be one of gauge, power, shield_front, "
-              "shield_back, drive, plating, fuel, item, speed, integrity, ebb_days, thrusters and "
-              "hull");
+              "shield_back, drive, plating, fuel, item, speed, integrity, ebb_days, thrusters, "
+              "hull and variable");
     EXPECT_EQ(refused(bar(R"("source": "power")")),
               "layouts/cockpit.json: bars[0]: 'full' is needed: the reading at which the bar is "
               "full");
@@ -1743,8 +1743,9 @@ TEST(cockpit_layout, the_schema_names_the_keys_of_the_lights_and_the_bars) {
     std::stringstream text;
     text << file.rdbuf();
     const auto schema = nlohmann::json::parse(text.str());
-    const auto read = games::screens::read_cockpit_layout(bars_record, "c.json");
+    auto read = games::screens::read_cockpit_layout(bars_record, "c.json");
     ASSERT_TRUE(read);
+    read->bars[0].from = games::screens::bar_source::variable;
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(*read));
     std::set<std::string> lights_written, lights_schema;
     for (const auto& [key, v] : written.at("lights").items())
@@ -1752,8 +1753,8 @@ TEST(cockpit_layout, the_schema_names_the_keys_of_the_lights_and_the_bars) {
     for (const auto& [key, v] : schema.at("properties").at("lights").at("properties").items())
         lights_schema.insert(key);
     EXPECT_EQ(lights_written, lights_schema);
-    // (The record has a bar that names an item and one with a frame: every key a bar can have is
-    // written for one of them, and no other.)
+    // (The record has a bar that names an item, one of a variable and one with a frame: every key a
+    // bar can have is written for one of them, and no other.)
     const auto& bar_schema = schema.at("properties").at("bars").at("items").at("properties");
     std::set<std::string> schema_keys, written_keys;
     for (const auto& [key, v] : bar_schema.items())
@@ -1775,10 +1776,10 @@ TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_o
     EXPECT_EQ(none->view_label.font, 0);
     EXPECT_EQ(none->view_label.fore_fade_seconds, 10) << "the forward word fades after ten seconds";
     // (Written only where the record has it: the original games' record is as it was.)
-    EXPECT_FALSE(nlohmann::json::parse(games::screens::write_cockpit_layout(*none))
-                     .contains("view_label"));
-    EXPECT_FALSE(nlohmann::json::parse(
-                     games::screens::write_cockpit_layout(games::screens::original_cockpit_layout()))
+    EXPECT_FALSE(
+        nlohmann::json::parse(games::screens::write_cockpit_layout(*none)).contains("view_label"));
+    EXPECT_FALSE(nlohmann::json::parse(games::screens::write_cockpit_layout(
+                                           games::screens::original_cockpit_layout()))
                      .contains("view_label"));
     // An empty object is a label in its default place and colours.
     const auto empty = games::screens::read_cockpit_layout(R"({"view_label": {}})", "c.json");
@@ -1793,14 +1794,23 @@ TEST(cockpit_layout, the_view_label_is_read_written_kept_to_the_space_and_left_o
                           "fore_fade_seconds": 4}})",
         "c.json");
     ASSERT_TRUE(full) << full.error().message;
-    EXPECT_EQ(full->view_label, (games::screens::cockpit_layout::view_label_place{true, 40, 8, 3, 2, 1, 4}));
-    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*full)).at("view_label").at("fore_fade_seconds"), 4);
+    EXPECT_EQ(full->view_label,
+              (games::screens::cockpit_layout::view_label_place{true, 40, 8, 3, 2, 1, 4}));
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*full))
+                  .at("view_label")
+                  .at("fore_fade_seconds"),
+              4);
     // (The fade's seconds: 0 is never, and the default ten is not written.)
-    const auto never = games::screens::read_cockpit_layout(R"({"view_label": {"fore_fade_seconds": 0}})", "c.json");
+    const auto never = games::screens::read_cockpit_layout(
+        R"({"view_label": {"fore_fade_seconds": 0}})", "c.json");
     ASSERT_TRUE(never) << never.error().message;
     EXPECT_EQ(never->view_label.fore_fade_seconds, 0);
-    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*never)).at("view_label").at("fore_fade_seconds"), 0);
-    const auto ten = games::screens::read_cockpit_layout(R"({"view_label": {"fore_fade_seconds": 10}})", "c.json");
+    EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*never))
+                  .at("view_label")
+                  .at("fore_fade_seconds"),
+              0);
+    const auto ten = games::screens::read_cockpit_layout(
+        R"({"view_label": {"fore_fade_seconds": 10}})", "c.json");
     ASSERT_TRUE(ten) << ten.error().message;
     EXPECT_EQ(nlohmann::json::parse(games::screens::write_cockpit_layout(*ten)).at("view_label"),
               nlohmann::json::object());
@@ -2482,6 +2492,8 @@ TEST(cockpit_layout, the_schema_names_the_keys_of_the_dials_the_writer_has) {
         schema_keys.insert(key);
     auto both = dial_layout();
     both.dials[0].plate.has = true;
+    for (auto& dial : both.dials)
+        dial.source = games::screens::bar_source::variable; // (a compass writes none)
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(both));
     for (const auto& dial : written.at("dials"))
         for (const auto& [key, v] : dial.items())
@@ -3027,4 +3039,26 @@ TEST(cockpit_layout, the_hoist_is_read_back_as_written_and_a_wrong_one_is_refuse
     const auto read = games::screens::read_cockpit_layout(outside.dump(), "layouts/cockpit.json");
     ASSERT_FALSE(read);
     EXPECT_NE(read.error().message.find("hoist"), std::string::npos) << read.error().message;
+}
+
+TEST(cockpit_layout, a_bar_reads_the_games_variable_it_names) {
+    const std::string start = R"({"bars": [{"area": {"x": 0, "y": 0, "w": 10, "h": 5}, "colour": 1,
+        "back": 2, "full": 100, "source": )";
+    const auto read = games::screens::read_cockpit_layout(
+        start + R"("variable", "variable": "story.heat"}]})", "layouts/cockpit.json");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto again = games::screens::read_cockpit_layout(
+        games::screens::write_cockpit_layout(*read), "layouts/cockpit.json");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(*again, *read);
+    const games::combat::ship_systems systems;
+    const auto ship = games::combat::original_ship_model(systems);
+    EXPECT_EQ(games::screens::bar_readings(
+                  *read, ship, 0, 0, 0, 0,
+                  [](std::string_view name) { return name == "story.heat" ? 40 : -1; }),
+              std::vector<int>{40});
+    EXPECT_EQ(games::screens::bar_readings(*read, ship, 0), std::vector<int>{0});
+    EXPECT_FALSE(games::screens::read_cockpit_layout(start + R"("variable"}]})", "cockpit.json"));
+    EXPECT_FALSE(games::screens::read_cockpit_layout(
+        start + R"("power", "variable": "story.heat"}]})", "cockpit.json"));
 }

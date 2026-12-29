@@ -2,6 +2,8 @@
 // goes the same whether a script hears it or not, what is asked for in a fight waits for a cockpit
 // with no fight on, and the screens are told of.
 #include "games/common/combat/ship_shape.h"
+#include "games/common/screens/chart_overlay.h"
+#include "games/common/screens/screens.h"
 #include "games/long_ebb/tests/long_ebb_frames.h"
 #include "games/long_ebb/tests/long_ebb_pilot.h"
 #include "games/long_ebb/tests/long_ebb_play.h"
@@ -11,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -305,6 +308,167 @@ struct ending_fight {
 };
 
 } // namespace
+
+TEST(long_ebb_events, a_scripts_timer_opens_its_page_and_moves_the_ship_and_counts_only_in_flight) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = test_files::temp_root() / "starspeed_events_timer";
+    long_ebb_run run(root / "saves");
+    run.request.intro = false;
+    run.own_scenes = false;
+    run.more_mods.push_back(listener(root, R"(
+        local ss = starspeed
+        ss.page("log", function(value) return {title = "Log " .. value.day, lines = {"A line"}} end)
+        ss.on("cockpit_opened", function(e)
+            if ss.vars.get("mod.listener.begun") ~= 1 then
+                ss.vars.set("begun", 1)
+                ss.timer.start("page", 20)
+                ss.timer.start("stopped", 5)
+                ss.timer.stop("stopped")
+            end
+        end)
+        ss.on("flight_frame", function(e) ss.vars.set("frames", e.frame) end)
+        ss.on("timer_ended", function(e)
+            ss.vars.set("ended_" .. e.name, 1)
+            if e.name == "page" then
+                ss.page_open("log", {day = 4})
+                ss.timer.start("move", 40)
+            elseif e.name == "move" then
+                ss.vars.set("marked", ss.chart_mark(2, {text = "HAUNTED", colour = 12, ring = 8}) and 1 or 0)
+                ss.vars.set("no_such", ss.chart_mark(999, {text = "X"}) and 1 or 0)
+                ss.ship_move(2)
+            end
+        end)
+        ss.on("arrived", function(e) ss.vars.set("arrived", e.system) end)
+    )"));
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(walk.run_ticks(2));
+    ASSERT_NE(run.game->start_new_game(1), nullptr);
+    run.host->requests()->drop_openings(); // (the ark's bridge, asked for as a game begins)
+    auto& stack = run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(run.game->make_named("cockpit", {}));
+    const auto var = [&](const std::string& name) {
+        const auto* const vars = run.game->mod_variables();
+        const auto at = vars->find(name);
+        return at == vars->end() ? std::int64_t{-1} : at->second;
+    };
+    for (int tick = 0; tick < 200 && stack.top()->name() == "cockpit"; ++tick)
+        walk.run_ticks(1);
+    ASSERT_EQ(stack.top()->name(), "mod.listener.log");
+    EXPECT_EQ(var("mod.listener.ended_page"), 1);
+    EXPECT_EQ(var("mod.listener.ended_stopped"), -1);
+    EXPECT_GT(var("mod.listener.frames"), 0);
+    // Under the page the cockpit does not fly, and the timer the handler started stands.
+    walk.run_ticks(1);
+    const auto left = var("mod_timer.listener.move");
+    walk.run_ticks(100);
+    EXPECT_GT(left, 0);
+    EXPECT_EQ(var("mod_timer.listener.move"), left);
+    press(walk, "key:escape");
+    for (int tick = 0; tick < 400 && var("mod.listener.arrived") < 0; ++tick)
+        walk.run_ticks(1);
+    EXPECT_EQ(var("mod.listener.marked"), 1);
+    EXPECT_EQ(var("mod.listener.no_such"), 0);
+    EXPECT_EQ(var("mod.listener.arrived"), 2);
+    const auto& world = run.game->world();
+    for (const auto player : world.view<const games::player_tag, const games::location>()) {
+        EXPECT_EQ(
+            world.get<games::star_system_info>(world.get<games::location>(player).system).index, 2);
+    }
+    EXPECT_EQ(stack.names().size(), 1u) << "the screens there were are gone";
+    // The mark is over the chart, and in a saved game.
+    games::screens::chart_overlay overlay;
+    run.game->add_script_marks(overlay);
+    ASSERT_EQ(overlay.marks.size(), 1u);
+    EXPECT_EQ(overlay.marks[0].text, "HAUNTED");
+    EXPECT_EQ(overlay.marks[0].ring, 8);
+    const auto file = run.game->save_file_named("marked");
+    ASSERT_TRUE(run.game->save_to(file));
+    run.game->mark_on_chart("listener", 2, std::nullopt);
+    ASSERT_TRUE(run.game->load_from(file));
+    games::screens::chart_overlay loaded;
+    run.game->add_script_marks(loaded);
+    EXPECT_EQ(loaded.marks.size(), 1u);
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_events, a_room_seeded_from_the_game_plays_other_numbers_in_another_game) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = test_files::temp_root() / "starspeed_events_room_seed";
+    long_ebb_run run(root / "saves");
+    run.request.intro = false;
+    run.own_scenes = false;
+    run.more_mods.push_back(listener(root, R"(
+        for name, seed in starspeed.sorted_pairs{own = 7, dealt = "game"} do
+            starspeed.room(name, {set = false, seed = seed}, function(r, args)
+                r.set_var("got", r.random(30000))
+                r.wait(1000)
+            end)
+        end
+    )"));
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    ASSERT_TRUE(walk.run_ticks(2));
+    // What the first entry of the room `name` deals in a game whose numbers stand at `seed`.
+    const auto dealt = [&](const std::string& name, std::uint32_t seed) -> std::int64_t {
+        if (!run.game->start_new_game(1))
+            return -1;
+        run.host->requests()->drop_openings();
+        run.host->random().seed(seed);
+        std::string why;
+        auto room = run.game->make_room(name, "", why);
+        EXPECT_TRUE(room) << why;
+        if (!room)
+            return -1;
+        auto& stack = run.session->screens();
+        while (!stack.empty())
+            stack.pop();
+        stack.push(std::move(room));
+        walk.run_ticks(5);
+        const auto* const vars = run.game->mod_variables();
+        const auto at = vars->find("room." + name + ".got");
+        return at == vars->end() ? -1 : at->second;
+    };
+    EXPECT_GE(dealt("dealt", 11), 0);
+    EXPECT_EQ(dealt("dealt", 11), dealt("dealt", 11));
+    EXPECT_NE(dealt("dealt", 11), dealt("dealt", 12));
+    EXPECT_EQ(dealt("own", 11), dealt("own", 12));
+    std::filesystem::remove_all(root);
+}
+
+TEST(long_ebb_events, a_line_said_at_once_shows_in_a_practice_fight_and_is_not_kept) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto root = test_files::temp_root() / "starspeed_events_practice_line";
+    long_ebb_run run(root / "saves");
+    run.request.species = 2;
+    run.request.intro = false;
+    run.more_mods.push_back(listener(root, R"(
+        local ss = starspeed
+        ss.on("fight_started", function() ss.notice("LEFT TO WAIT") end)
+        ss.on("screen_opened", function(e)
+            if e.name == "pause_menu" then
+                ss.log("now " .. tostring(ss.notice("SAID AT ONCE", {now = true})))
+            end
+        end)
+    )"));
+    ASSERT_TRUE(run.start());
+    games::headless_run walk(*run.session);
+    const games::screens::combat_screen* cockpit = nullptr;
+    bool waited = false;
+    for (int tick = 0; tick < 2000 && !waited; ++tick) {
+        ASSERT_TRUE(walk.tick());
+        cockpit = dynamic_cast<const games::screens::combat_screen*>(run.session->screens().top());
+        waited = cockpit && cockpit->banner() == "LEFT TO WAIT";
+    }
+    ASSERT_TRUE(waited);
+    press(walk, "key:escape");
+    EXPECT_EQ(cockpit->banner(), "SAID AT ONCE");
+    const auto* const texts = run.game->mod_texts();
+    EXPECT_FALSE(texts && texts->contains("call.notices"));
+    std::filesystem::remove_all(root);
+}
 
 TEST(long_ebb_events, the_handler_of_a_fight_won_draws_as_the_fight_ends) {
     SKIP_WITHOUT_LARGE_FILES();
