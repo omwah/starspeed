@@ -134,7 +134,7 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
     }
     if (const auto lines = from.find("lines"); lines != from.end()) {
         const auto at = where + ", lines";
-        if (!in.keys(*lines, {"x", "y", "width", "step", "bar_top", "bar_height"}, at) ||
+        if (!in.keys(*lines, {"x", "y", "width", "step", "bar_top", "bar_height", "align"}, at) ||
             !in.number(*lines, "x", -4096, 4096, out.x, at) ||
             !in.number(*lines, "y", -4096, 4096, out.y, at) ||
             !in.number(*lines, "width", 1, 4096, out.width, at) ||
@@ -142,6 +142,12 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
             !in.number(*lines, "bar_top", -4096, 4096, out.bar_top, at) ||
             !in.number(*lines, "bar_height", 0, 4096, out.bar_height, at))
             return false;
+        std::string place = "left";
+        if (!in.words(*lines, "align", place, at))
+            return false;
+        if (place != "left" && place != "centre")
+            return in.fail(at, "'align' must be \"left\" or \"centre\", for example \"centre\".");
+        out.centred = place == "centre";
         if (out.bar_height > out.step)
             return in.fail(at, "'bar_height' must not be more than 'step', or the bars of two "
                                "lines would be over each other");

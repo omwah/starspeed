@@ -1,5 +1,7 @@
 #include "games/common/ui/ui.h"
 
+#include "render/raster.h"
+
 #include <algorithm>
 #include <cctype>
 #include <iterator>
@@ -835,7 +837,13 @@ menu::result menu::handle(const input::input_state& in) {
 
 void menu::draw(render::renderer& r, const render::view& v, const content::font& font,
                 const theme& t, int x, int y, int width, int line_height, int bar_top,
-                int bar_height, int first, int rows) const {
+                int bar_height, int first, int rows, bool centred) const {
+    // (What the letters mark: not the spacing after the last.)
+    const auto inked = [&](const std::string& words) {
+        return font.needs_fine_text()
+                   ? font.units(render::raster::glyph_pixels(font, words) - font.spacing)
+                   : r.text_width(font, words) - font.spacing;
+    };
     const auto from = static_cast<std::size_t>(std::max(0, first));
     const auto end =
         rows > 0 ? std::min(items_.size(), from + static_cast<std::size_t>(rows)) : items_.size();
@@ -850,7 +858,9 @@ void menu::draw(render::renderer& r, const render::view& v, const content::font&
         } else {
             style.fg = items_[i].enabled ? t.text : t.dim;
         }
-        r.draw_text(v, font, style, x, row, items_[i].label, render::clip_all);
+        const int from_left =
+            centred ? std::max(x, x - 2 + (width - inked(items_[i].label)) / 2) : x;
+        r.draw_text(v, font, style, from_left, row, items_[i].label, render::clip_all);
     }
 }
 

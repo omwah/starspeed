@@ -769,6 +769,60 @@ TEST(menus, the_bar_keys_are_read_and_refused_when_they_would_be_wrong) {
     }
 }
 
+TEST(menu_screen, centred_words_stand_in_the_middle_of_their_bar) {
+    // The first and the last column that the words of the page's second line mark.
+    const auto marked = [](bool centred, const std::string& label) {
+        auto session = new_session();
+        auto page = three_lines(games::sequence::menu_page::backing::back);
+        page.centred = centred;
+        const auto lines = [label] {
+            std::vector<games::sequence::live_line> out;
+            for (const auto& words : {std::string("X"), label})
+                out.push_back({{words, true}, [] { return games::ui::screen_action::none(); }});
+            return out;
+        };
+        session.screens().push(
+            std::make_unique<games::sequence::menu_screen>(page, lines, nullptr));
+        session.tick();
+        session.draw();
+        const auto f = session.renderer().snapshot();
+        const auto bar = page.bar_of(1); // (not the chosen line: there is no bar behind its words)
+        std::pair<int, int> out{f.width, -1};
+        for (int y = bar.y; y < bar.y + bar.h; ++y)
+            for (int x = 0; x < f.width; ++x)
+                if (f.pixels[static_cast<std::size_t>(y * f.width + x)] != 0)
+                    out = {std::min(out.first, x), std::max(out.second, x)};
+        return out;
+    };
+    const auto bar = three_lines(games::sequence::menu_page::backing::back).bar_of(1);
+    const auto left = marked(false, "HHH"), middle = marked(true, "HHH");
+    ASSERT_GE(left.second, left.first);
+    EXPECT_LT(left.first, bar.x + 6);
+    EXPECT_EQ(middle.second - middle.first, left.second - left.first) << "the same words";
+    EXPECT_NEAR(middle.first - bar.x, bar.x + bar.w - 1 - middle.second, 2);
+    // Words with no room in the bar start where they did.
+    const std::string longer(100, 'H'); // (a letter of the test font is a unit wide, the bar 80)
+    EXPECT_EQ(marked(true, longer), marked(false, longer));
+}
+
+TEST(menus, the_words_of_the_lines_are_at_the_left_unless_the_page_centres_them) {
+    const auto with = [](const std::string& lines) {
+        return R"({"pages": {"main_menu": {"lines": {"step": 30)" + lines +
+               R"(}, "choices": [{"label": "x", "action": "quit"}]}}})";
+    };
+    EXPECT_FALSE(read_menus(with("").c_str()).page("main_menu")->centred);
+    EXPECT_FALSE(read_menus(with(R"(, "align": "left")").c_str()).page("main_menu")->centred);
+    const auto set = read_menus(with(R"(, "align": "centre")").c_str());
+    EXPECT_TRUE(set.page("main_menu")->centred);
+    EXPECT_TRUE(set.page("main_menu")->lines_look().centred);
+    for (const char* wrong : {R"("right")", R"("")", "1"}) {
+        const auto made =
+            games::sequence::read_menus(with(std::string(R"(, "align": )") + wrong), "menus.json");
+        ASSERT_FALSE(made) << wrong;
+        EXPECT_NE(made.error().message.find("align"), std::string::npos) << made.error().message;
+    }
+}
+
 TEST(menus, the_schemas_name_every_key_the_readers_know) {
     const std::string root = std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/";
     const auto seq = nlohmann::json::parse(read_text(root + "sequence.schema.json"));
@@ -786,6 +840,8 @@ TEST(menus, the_schemas_name_every_key_the_readers_know) {
     for (const char* key :
          {"space", "shape", "clear", "background", "words", "lines", "colours", "choices", "back"})
         EXPECT_TRUE(page.contains(key)) << key;
+    for (const char* key : {"x", "y", "width", "step", "bar_top", "bar_height", "align"})
+        EXPECT_TRUE(page.at("lines").at("properties").contains(key)) << key;
     const auto choice = menus.at("$defs").at("choice").at("properties");
     for (const char* key :
          {"label", "action", "cluster", "page", "sequence", "screen", "scene3d", "room", "entry"})

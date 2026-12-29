@@ -64,10 +64,12 @@ struct menu_page {
     /// The chosen line's bar: `bar_height` rows high (0: `step`, so that the bars of the lines
     /// meet), from `bar_top` rows below the line's top (the words are drawn from there).
     int bar_top = -1, bar_height = 0;
+    /// The words of each line stand in the middle of the bar's width, not at its left.
+    bool centred = false;
     ui::theme colours;
     /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
     ui::menu_list_look lines_look() const {
-        return {x, y, width, step, bar_top, bar_height, colours, lines_room()};
+        return {x, y, width, step, bar_top, bar_height, colours, lines_room(), centred};
     }
     /// How many lines there is room for, down to the page's bottom: more are scrolled. (A line of
     /// which two thirds are on the page is on it: the words stand in the upper part of their bar.)

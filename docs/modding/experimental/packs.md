@@ -1098,6 +1098,9 @@ rows than `step`, `lines.bar_height` (default 0: `step`; never more than `step`)
 rows with ink are more than `step` the lines are too close together for a bar to cover a whole line: raise `step`.
 The pointer is over a line where its bar is.
 
+The words of the lines start at the bar's left. `"align": "centre"` in `lines` puts each line's words in the middle of
+the bar's width instead (`"left"` is the default); words wider than the bar start at the left all the same.
+
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
