@@ -101,6 +101,37 @@ std::string campaign::room_save_refusal() const {
     return {};
 }
 
+std::string campaign::room_over_refusal() const {
+    return *rooms_open_ < most_rooms_open
+               ? std::string()
+               : core::tr("campaign_scene_requests.rooms_open_over_rooms",
+                          {std::to_string(most_rooms_open)});
+}
+
+void campaign::room_shown::enter(room_shown next) {
+    auto below = std::exchange(under, {});
+    if (room)
+        below.push_back(std::move(*this));
+    *this = std::move(next);
+    under = std::move(below);
+}
+
+void campaign::room_shown::leave(const room::director* gone) {
+    if (room != gone) {
+        std::erase_if(under, [gone](const room_shown& r) { return r.room == gone; });
+        return;
+    }
+    auto below = std::exchange(under, {});
+    if (below.empty()) {
+        *this = {};
+        return;
+    }
+    auto next = std::move(below.back());
+    below.pop_back();
+    *this = std::move(next);
+    under = std::move(below);
+}
+
 const hooks::room_scripts* campaign::room_scripts() const {
     return services_ && services_->has<hooks::room_scripts>()
                ? &*ext::service_ref<hooks::room_scripts>(*services_)

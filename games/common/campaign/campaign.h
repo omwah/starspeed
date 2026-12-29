@@ -111,6 +111,10 @@ struct room_entering {
     /// loads in it alone): the player does not leave it for the title by the leave key, which
     /// opens the Pause menu instead.
     bool alone = false;
+    /// Whether it is entered over another room (`r.visit`, a talk in a room), which goes on as it
+    /// is left: it is not the room the program or a test entered, and tells `set_room_done`
+    /// nothing.
+    bool over_room = false;
 };
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -1515,18 +1519,29 @@ private:
     std::function<void(const scene3d::screen&)> scene3d_done_; ///< (see `set_scene3d_done`)
     std::optional<std::vector<int>> room_answers_;             ///< (see `set_room_answers`)
     std::function<void(const room::screen&)> room_done_;       ///< (see `set_room_done`)
-    /// How many rooms' screens live now: none is saved over, and no talk enters a room over one.
+    /// The most rooms open one over another (technical: each is held whole under the next).
+    static constexpr int most_rooms_open = 8;
+    /// Why no room may be entered over those open now (empty: one may).
+    std::string room_over_refusal() const;
+    /// How many rooms' screens live now: only one that is alone is saved in.
     std::shared_ptr<int> rooms_open_ = std::make_shared<int>(0);
-    /// The room shown now (rooms do not nest), which a talk's `room_state:` acts on: its playing
-    /// and its name (none: none is shown). Set as it is entered, let go as its screen goes.
+    /// The room shown now, which a talk's `room_state:` acts on: its playing and its name (none:
+    /// none is shown). Set as it is entered; as its screen goes, the room under it is shown again.
     struct room_shown {
         room::director* room = nullptr;
         std::string name;
         bool unsaved = false; ///< entered where it is never saved in (see `room_entering`)
+        std::vector<room_shown> under; ///< the rooms under it, the nearest last
+        /// Shows the room `next`, over the one shown now.
+        void enter(room_shown next);
+        /// The room `gone` goes: the one shown now, or one under it.
+        void leave(const room::director* gone);
     };
     /// A talk between ships runs its actions (a room entered from it is never saved in).
     bool talk_between_ships_ = false;
     std::shared_ptr<room_shown> room_shown_ = std::make_shared<room_shown>();
+    /// How many tunes the rooms have asked for all told (a room counts those of one over it).
+    std::shared_ptr<std::uint64_t> room_tunes_ = std::make_shared<std::uint64_t>(0);
     /// The deals the trade pages have made all told (a room counts those of a page over it).
     std::uint64_t deals_made_ = 0;
     std::optional<int> scene3d_stand_in_;                      ///< (see `set_scene3d_stand_in`)

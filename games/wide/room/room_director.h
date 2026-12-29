@@ -16,6 +16,7 @@
 #include "games/wide/room/room_set.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -143,6 +144,12 @@ struct going_on {
     std::string room;  ///< empty: back
     std::string entry; ///< the other room's entry (empty: none)
     std::string args;  ///< its arguments, as JSON (empty: an empty table)
+};
+
+/// A room a script asked to visit (`r.visit`): it opens over this one, which waits under it.
+struct visit_asked {
+    going_on to;
+    std::uint64_t serial = 0;
 };
 
 /// What a room keeps in a saved game (rooms.md, saving): its tick, where its random numbers stand,
@@ -405,6 +412,16 @@ public:
     /// The deals made on the trade page `serial` (0 where it is not over).
     int deals_of(std::uint64_t serial) const { return serial == trades_ended_ ? last_deals_ : 0; }
 
+    // ---- visits ---------------------------------------------------------------------------------
+    /// A script asks for another room over this one: answers its serial (the screen takes it at
+    /// the tick's end).
+    std::uint64_t ask_visit(going_on to);
+    /// The visit asked for and not yet taken, taken.
+    std::optional<visit_asked> take_visit() { return std::exchange(visit_, std::nullopt); }
+    /// The room visited as `serial` has been left.
+    void visit_ended(std::uint64_t serial) { visits_ended_ = std::max(visits_ended_, serial); }
+    bool visit_over(std::uint64_t serial) const { return visits_ended_ >= serial; }
+
     // ---- sounds ---------------------------------------------------------------------------------
     /// Starts a sound (its number, never given again in the room), stops one, or plays a tune. Why
     /// not, past the ceilings (sounds that loop at once; orders in one tick).
@@ -529,6 +546,8 @@ private:
     std::optional<trade_asked> trade_;
     std::uint64_t trades_asked_ = 0, trades_ended_ = 0;
     int last_deals_ = 0;
+    std::optional<visit_asked> visit_;
+    std::uint64_t visits_asked_ = 0, visits_ended_ = 0;
     std::vector<caption> captions_;
     std::int64_t next_caption_ = 1;
     std::vector<sound_order> sound_orders_;

@@ -239,6 +239,27 @@ bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& 
     return true;
 }
 
+bool screen::start_visit(const visit_asked& asked, std::unique_ptr<ui::screen>& page) {
+    std::string why = core::tr("room_screen.r_visit_program_opens_no");
+    if (assets_.visit) {
+        why.clear();
+        page = assets_.visit(asked.to, why);
+    }
+    if (!page) {
+        failure_ = core::tr("room_screen.r_visit", {asked.to.room, why});
+        return false;
+    }
+    visit_serial_ = asked.serial;
+    return true;
+}
+
+void screen::play_tune(ui::screen_context& ctx, std::string_view cue) {
+    tune_ = cue == "stop" ? std::string_view(cues::silence) : cue;
+    if (assets_.tunes)
+        ++*assets_.tunes;
+    ctx.play(tune_);
+}
+
 // ---- words and choices --------------------------------------------------------------------------
 
 const content::font& screen::font_of(const content::font& own, const std::string& name) const {
@@ -535,10 +556,10 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
         failure_ = assets_.script->error();
     for (const auto& order : d.take_sounds())
         if (order.what == sound_order::kind::music)
-            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+            play_tune(ctx, order.cue);
     stop_voices(sound_ ? sound_ : ctx.sound);
     if (assets_.script->options().music_stops_after)
-        ctx.play(cues::silence);
+        play_tune(ctx, cues::silence);
     if (found_palette_)
         ctx.renderer.set_palette(0,
                                  std::span<const content::rgb>(found_palette_->colors.data(), 256));
@@ -583,7 +604,7 @@ void screen::play_sounds(ui::screen_context& ctx) {
             }
             break;
         case sound_order::kind::music:
-            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+            play_tune(ctx, order.cue);
             break;
         }
     }
@@ -821,8 +842,8 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() &&
-           pending_act_ < 0;
+           !talk_page_ && !trade_page_ && !looks_page_ && visit_serial_ == 0 && !d.talking() &&
+           !d.leaving() && pending_act_ < 0;
 }
 
 bool screen::asks_player() const {
@@ -1032,10 +1053,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (assets_.entered)
             assets_.entered();
         const auto& music = script.options().music;
-        if (music == "silence")
-            ctx.play(cues::silence);
-        else if (music != "keep")
-            ctx.play(music);
+        if (music != "keep")
+            play_tune(ctx, music == "silence" ? "stop" : music);
         if (failed(script.begin(d)))
             return finish(ctx);
     } else {
@@ -1063,6 +1082,13 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (ctx.input.pressed("room.act") && d.may_skip() && script.blocking() && !d.choice() &&
             !talk_)
             d.skip_held();
+        // (A room that was over this one has played a tune of its own: this one's comes back.)
+        if (const auto before = std::exchange(tunes_before_, std::nullopt);
+            before && *before != *assets_.tunes && !tune_.empty())
+            play_tune(ctx, std::string(tune_));
+        // (The room visited has been left: the thread that went there goes on.)
+        if (const auto visited = std::exchange(visit_serial_, 0); visited != 0)
+            d.visit_ended(visited);
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
@@ -1140,6 +1166,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (trader_ >= 0 && failed(script.traded(d, trader_, "open", 0)))
             return finish(ctx);
     }
+    // Another room a script visits: over this one.
+    if (!page && !d.leaving())
+        if (const auto asked = d.take_visit(); asked && !start_visit(*asked, page))
+            return finish(ctx);
     if (talk_) {
         auto next = talk_.update(ctx);
         // (A game loaded or the program left from the talk: the room goes with the rest.)
@@ -1147,12 +1177,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return std::move(next.through);
         if (next.over)
             end_talk();
-        // (A room is not entered from a talk in a room: the talk goes on without it.)
-        if (dynamic_cast<screen*>(next.page.get()))
-            std::fputs(
-                core::tr("room_screen.talk_room_names_room_room", {assets_.script->name()}).c_str(),
-                stderr);
-        else if (next.page)
+        // (A page of the talk's, a room among them, opens over this one: the talk goes on as it
+        // is left.)
+        if (next.page)
             page = std::move(next.page);
     }
     if (!failure_.empty())
@@ -1198,6 +1225,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     if (d.leaving())
         return finish(ctx);
     if (page) {
+        if (assets_.tunes)
+            tunes_before_ = *assets_.tunes;
         // (A page that leaves the room in view draws it behind itself, without its words.)
         page->opens_over({d.setup().space,
                           [this](ui::screen_context& on) {

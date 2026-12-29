@@ -839,6 +839,59 @@ TEST(room_exits, a_talk_in_the_room_changes_it_by_room_state) {
     EXPECT_EQ(w.walk->screen_name(), "room.store_room");
 }
 
+TEST(room_exits, a_room_visited_opens_over_the_one_that_waits_and_which_is_as_it_was_after) {
+    const auto pack = copy_of("visit");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    script += R"(
+ss.room("outer", { set = false }, function(r, args)
+  r.set_var("before", 1)
+  r.visit("inner", { args = { n = 7 } })
+  r.set_var("after", 1)
+end)
+ss.room("inner", { set = false }, function(r, args)
+  r.set_var("given", args.n)
+end)
+ss.room("next", { set = false }, function(r, args) end)
+ss.room("deep", { set = false }, function(r, args)
+  ss.vars.add("deep", 1)
+  r.visit("deep")
+end)
+)";
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary) << script;
+    store_run w("visit", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    const auto under = w.walk->screen_name();
+    ASSERT_NE(w.enter("outer"), nullptr);
+    ASSERT_TRUE(w.walk->run_ticks(3));
+    const auto& screens = w.run.session->screens();
+    const auto* const outer = dynamic_cast<const room::screen*>(screens.at(screens.size() - 2));
+    ASSERT_NE(outer, nullptr);
+    ASSERT_EQ(w.walk->screen_name(), "room.inner");
+    EXPECT_EQ(w.variable("room.inner.given"), 7);
+    EXPECT_EQ(w.variable("room.outer.before"), 1);
+    EXPECT_EQ(w.variable("room.outer.after"), 0);
+    EXPECT_FALSE(outer->at_rest());
+    EXPECT_FALSE(w.run.game->room_save_refusal().empty()) << "no save in a room over a room";
+    // Gone on to another from there, that one takes its place; left, the first goes on.
+    const_cast<room::director&>(w.room()->room()).go_to({"next", {}, {}});
+    ASSERT_TRUE(w.walk->run_ticks(3));
+    ASSERT_EQ(w.walk->screen_name(), "room.next");
+    EXPECT_EQ(w.variable("room.outer.after"), 0);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_TRUE(w.walk->run_ticks(2));
+    EXPECT_EQ(w.room(), outer);
+    EXPECT_EQ(w.variable("room.outer.after"), 1);
+    EXPECT_TRUE(outer->at_rest());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    EXPECT_EQ(w.walk->screen_name(), under);
+    EXPECT_EQ(w.failure, "");
+    // Rooms that visit without end stop at the ceiling: each asks in turn, and ends with an error.
+    ASSERT_NE(w.enter("deep"), nullptr);
+    ASSERT_TRUE(w.walk->run_ticks(60));
+    EXPECT_EQ(w.variable("mod.small-trade.deep"), 8);
+    EXPECT_EQ(w.walk->screen_name(), "room.deep");
+}
+
 TEST(room_exits, rooms_that_go_on_at_their_first_tick_stop_at_the_ceiling) {
     const auto pack = copy_of("chain");
     auto script = text_of(pack / "scripts/wheel.lua");

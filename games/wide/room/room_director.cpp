@@ -167,6 +167,11 @@ void director::trade_ended(std::uint64_t serial, int deals) {
         last_deals_ = deals;
 }
 
+std::uint64_t director::ask_visit(going_on to) {
+    visit_ = visit_asked{std::move(to), ++visits_asked_};
+    return visits_asked_;
+}
+
 core::result<void> director::enter_by(const room_set& set, std::string_view id) {
     const auto* const entry = set.entry(id);
     if (!entry)

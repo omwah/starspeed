@@ -148,7 +148,8 @@ public:
             talk,
             walk,
             trade,
-            looks
+            looks,
+            visit
         } waits = wait::none;
         std::int64_t until = 0;  ///< ticks: the tick it goes on at
         int object = -1;         ///< tag: the object whose tag it waits to end
@@ -159,6 +160,7 @@ public:
         std::int64_t walk = 0;   ///< walk: the walk it waits to end
         std::uint64_t trade = 0; ///< trade: the serial of the trade page it waits to close
         std::uint64_t looks = 0; ///< looks: the serial of the page of looks it waits to close
+        std::uint64_t visit = 0; ///< visit: the serial of the visit it waits to end
     };
 
     lua_playing(std::shared_ptr<lua_rooms> state, std::string name, registered room,
@@ -370,6 +372,11 @@ public:
         t.waits = thread::wait::trade;
         t.trade = serial;
     }
+    void wait_visit(std::size_t at, std::uint64_t serial) {
+        auto& t = threads_[at - 1];
+        t.waits = thread::wait::visit;
+        t.visit = serial;
+    }
     void wait_looks(std::size_t at, std::uint64_t serial) {
         auto& t = threads_[at - 1];
         t.waits = thread::wait::looks;
@@ -489,6 +496,8 @@ private:
             return d.trade_over(t.trade);
         case thread::wait::looks:
             return d.looks_over(t.looks);
+        case thread::wait::visit:
+            return d.visit_over(t.visit);
         }
         return false;
     }
@@ -1055,24 +1064,21 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_never(now.thread);
         return lua_mod::yield(l, 0);
     });
-    fn("go_to", [st, room_now](lua_State* l) {
-        constexpr const char* call = "r.go_to";
-        auto& now = room_now(l, call);
+    // The room a call names, with the entry and the arguments its table gives.
+    const auto room_asked = [st](lua_State* l, const lua_rooms::running& now, const char* call) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
-        const std::string name(text, size);
-        if (!st->rooms.contains(name))
-            return starspeed::script::lua_fail(l, "lua_room.there_no_room", {call, name.c_str()});
+        room::going_on next{std::string(text, size), {}, {}};
+        if (!st->rooms.contains(next.room))
+            starspeed::script::lua_fail(l, "lua_room.there_no_room", {call, next.room.c_str()});
         if (now.room->leaving())
-            return starspeed::script::lua_fail(l, "lua_room.room_being_left_already", {call});
-        room::going_on next{name, {}, {}};
+            starspeed::script::lua_fail(l, "lua_room.room_being_left_already", {call});
         if (!lua_isnoneornil(l, 2)) {
             luaL_checktype(l, 2, LUA_TTABLE);
             only_keys(l, 2, {"entry", "args"}, call);
             if (const auto entry = string_field(l, 2, "entry", call)) {
                 if (!room::room_name(*entry))
-                    return starspeed::script::lua_fail(l, "lua_room.entry_must_name_entry_room",
-                                                       {call});
+                    starspeed::script::lua_fail(l, "lua_room.entry_must_name_entry_room", {call});
                 next.entry = *entry;
             }
             if (field(l, 2, "args") != LUA_TNIL) {
@@ -1081,7 +1087,25 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             }
             lua_pop(l, 1);
         }
-        now.room->go_to(std::move(next));
+        return next;
+    };
+    fn("visit", [room_now, room_asked, may_wait](lua_State* l) {
+        constexpr const char* call = "r.visit";
+        auto& now = room_now(l, call);
+        auto& d = *now.room;
+        may_wait(now, l, call);
+        if (!now.playing->blocks(now.thread))
+            return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
+                                               {call});
+        if (d.choice())
+            return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
+        now.playing->wait_visit(now.thread, d.ask_visit(room_asked(l, now, call)));
+        return lua_mod::yield(l, 0);
+    });
+    fn("go_to", [room_now, room_asked](lua_State* l) {
+        constexpr const char* call = "r.go_to";
+        auto& now = room_now(l, call);
+        now.room->go_to(room_asked(l, now, call));
         if (now.plain || now.thread == 0)
             return 0;
         now.playing->wait_never(now.thread);

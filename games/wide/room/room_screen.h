@@ -147,6 +147,12 @@ public:
         std::function<std::unique_ptr<ui::screen>(const going_on& next, int chain,
                                                   std::string& why)>
             go;
+        /// Makes the room a script visits (`r.visit`), to open over this one: its screen, or null
+        /// with `why` (none: no room is visited).
+        std::function<std::unique_ptr<ui::screen>(const going_on& to, std::string& why)> visit;
+        /// How many tunes the game's rooms have asked for all told, each counting its own: a room
+        /// that comes back from under another plays its tune again where that one played its own.
+        std::shared_ptr<std::uint64_t> tunes;
         /// What the room's script was given, as JSON (empty: an empty table), kept for a save.
         std::string arguments;
         /// With no player (`--room --answers`, the walk): the answers its choices (and a talk's
@@ -217,8 +223,8 @@ public:
     const ui::screen* talk() const { return talk_.talk(); }
     bool talk_on_page() const { return talk_page_; }
     /// Whether the room is at a point it may be saved at: entered, no handler blocks, no choice
-    /// is up, no talk or trade page is up, the player's actor is not on its way to something to
-    /// act on, and it is not being left.
+    /// is up, no talk, trade page or other room is up, the player's actor is not on its way to
+    /// something to act on, and it is not being left.
     bool at_rest() const;
     /// A click of the player's at (`x`, `y`) of the room, made as the room next takes the player's
     /// clicks (at rest, the player's actor not on its way to act on something): `--room --clicks`.
@@ -444,6 +450,16 @@ private:
     std::uint64_t deals_before_ = 0;
     /// Opens the trade page a script asked for (put in `page`); false where it cannot be.
     bool start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page);
+    /// The room a script visits is open over this one: its serial (0: none is).
+    std::uint64_t visit_serial_ = 0;
+    /// Opens it (put in `page`); false where it cannot be.
+    bool start_visit(const visit_asked& asked, std::unique_ptr<ui::screen>& page);
+    /// Plays a tune (or "stop", or silence) for the room.
+    void play_tune(ui::screen_context& ctx, std::string_view cue);
+    /// The last tune the room asked for (empty: it kept what it found), and how many the rooms had
+    /// asked for as a page opened over it (none: none has).
+    std::string tune_;
+    std::optional<std::uint64_t> tunes_before_;
 };
 
 } // namespace starspeed::games::room

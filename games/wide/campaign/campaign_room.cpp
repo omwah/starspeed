@@ -358,11 +358,21 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     a.arguments = arguments;
     a.chain = how.chain;
     a.alone = how.alone;
-    a.go = [self, unsaved = how.unsaved, over = how.over,
-            alone = how.alone](const room::going_on& next, int chain, std::string& why_not) {
+    a.go = [self, unsaved = how.unsaved, over = how.over, alone = how.alone,
+            over_room = how.over_room](const room::going_on& next, int chain,
+                                       std::string& why_not) {
         return self->make_room(next.room, next.args, why_not,
-                               {next.entry, chain, nullptr, unsaved, over, alone});
+                               {next.entry, chain, nullptr, unsaved, over, alone, over_room});
     };
+    a.visit = [self, unsaved = how.unsaved, over = how.over](
+                  const room::going_on& to, std::string& why_not) -> std::unique_ptr<ui::screen> {
+        why_not = self->room_over_refusal();
+        if (!why_not.empty())
+            return nullptr;
+        return self->make_room(to.room, to.args, why_not,
+                               {to.entry, 0, nullptr, unsaved, over, false, true});
+    };
+    a.tunes = self->room_tunes_;
     a.script = std::move(script);
     const bool in_game = self->mod_variables() != nullptr;
     // (Counted while its screen lives.)
@@ -377,15 +387,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     struct shown {
         std::shared_ptr<campaign::room_shown> now;
         room::director* room;
-        ~shown() {
-            if (now->room == room)
-                *now = {};
-        }
+        ~shown() { now->leave(room); }
     };
     auto showing = std::make_shared<shown>(shown{self->room_shown_, a.room.get()});
     a.entered = [self, room_name, in_game, restored, showing, unsaved = how.unsaved,
                  alive = std::make_shared<counted>(self->rooms_open_)] {
-        *showing->now = {showing->room, room_name, unsaved};
+        showing->now->enter({showing->room, room_name, unsaved, {}});
         // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.
         // A room a saved game is loaded in was counted as it was first entered.)
         if (in_game && !restored)
@@ -506,7 +513,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return dialog;
         };
     a.answers = self->room_answers_;
-    a.done = self->room_done_;
+    if (!how.over_room)
+        a.done = self->room_done_;
     return std::make_unique<room::screen>(std::move(a));
 }
 

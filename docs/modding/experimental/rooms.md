@@ -295,6 +295,7 @@ else.
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
 | `r.hold(hint)`, `r.skipped()` | holds the player in the room for a time, as for a briefing they are not to miss: the leave key does not leave it. With words (`r.hold("%s to skip.")`) there is something to skip: the leave key and the act key end the words a handler waits on, and `r.skipped()` is true from then until the next `r.hold`; the words are at the foot of the picture, `%s` being the name of the key, as in `skip_hint`. With nothing (`r.hold()`) the leave key opens the Pause menu over the room, and over a talk's own page in it (Settings and Load game work there; Save game only where the room is [at rest](#saving-in-a-room)). `r.hold(false)` lets the player go. An exit, `r.leave` and `r.go_to` still leave the room. It is not kept in a saved game: the room's function holds again as it runs |
+| `r.visit(name, opts)` | opens another room over this one, and waits until it is left: see [a room over a room](#a-room-over-a-room) |
 | `r.go_to(name, opts)` | leaves the room at the end of this tick for another, which takes its place: see [entries and exits](#entries-and-exits) |
 | `r.entry()`, `r.loaded()` | the entry the room was entered by (`nil`: none), and whether it was entered by a saved game's load ([saving](#saving-in-a-room)) |
 | `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error. `entered` (how many times the game has entered the room, which seeds its numbers) is the program's: `r.var` reads it, and `r.set_var` (or a talk's `room_state:entered=...`) setting it raises an error |
@@ -420,8 +421,9 @@ over a room draws no bezel, name or signal light, which are a call's: the talk i
 
 A room opens no talk over another: `r.talk` in a room entered from a talk (as small-trade's lamp wheel is, by Pell's
 action `room:lamp_wheel`) ends the room with an error that says so; enter such a room by `starspeed.room_open` instead.
-Likewise a talk a room shows, in the room or on its own page, enters no room (the error stream says so, and the talk
-goes on): rooms do not nest. Nothing is saved from a talk a room shows or from a page over a room (the trade page): the
+A talk a room shows, in the room or on its own page, may enter a room (its action `room:<name>`): that one opens over
+the first, and the talk goes on as it is left ([a room over a room](#a-room-over-a-room)). Nothing is saved from a talk a
+room shows or from a page over a room (the trade page): the
 save key is answered as on any screen that is no place to save; the room itself may be saved in where the game says
 ([saving in a room](#saving-in-a-room)). `r.talk` raises an error for a talk the room was not registered with or an
 object it has not; a species with no conversation in the cluster ends the room with an error.
@@ -625,6 +627,32 @@ Escape). The thread that calls it goes no further. A room that cannot be entered
 its set file wrong) is not, and the error stream says why: the first room is left all the same. Rooms that go on at
 once, each at its first tick (a room whose function calls `r.go_to` before it waits), are held to a [technical
 ceiling](#technical-ceilings): past it the room is left, not gone on from.
+
+## A room over a room
+
+`r.visit(name, {entry = ..., args = {...}})` opens another room **over** this one, and waits until the player has left
+it: a cupboard looked into, a close view of a machine, a shop off a corridor. The room under it is held as it was (its
+objects, its words, its threads, its time), and the thread that asked goes on as it comes back:
+
+```lua
+function panel:on_click()
+  r.visit("panel_close")          -- a room of its own: its set file, its objects, its handlers
+  if starspeed.vars.get("opened") == 1 then panel:state("open") end
+end
+```
+
+- Leaving the room on top (the leave key, `r.leave`, an exit with `leave`) comes back to the one under it. A room it goes
+  on to (`r.go_to`, an exit that names one) takes its place, over the same room.
+- What the visited room has to tell goes by the script's variables (`starspeed.vars`), which both rooms read.
+- The first room's sounds that loop go on under the other. Where a room on top played a tune, the first room's own last
+  tune plays again as it comes back; a room that never asked for one (`music = "keep"`) leaves what is playing.
+- Like `r.talk` it is for a thread that blocks (the room's function or an `on_click`), and not while a choice is up. A
+  choice, a talk (`r.talk`) and the trade page can be asked for in the room on top as in any.
+- A talk a room shows enters a room the same way, by its action `room:<name>`. In that room `r.talk` is an error, as in
+  any room entered from a talk: two talks are never open at once.
+- The game is not saved while a room is over a room: the save key and Save game are refused with the game's own words,
+  and an automatic save waits, as in a page over a room. Loading a game works.
+- A room that cannot be entered ends the first with an error that says why. At most 8 rooms are open one over another.
 
 ## Trade over a room
 
@@ -1047,6 +1075,7 @@ its numbers' range; each is said as such where it is met:
 | a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |
+| rooms open one over another (`r.visit`, a talk's `room:`) | 8: the next is not entered, and the room that asked for it ends with an error |
 | rooms gone through one after another, each left for the next at its first tick (`r.go_to`, an exit) | 16: the room past it is left, not gone on from |
 | what a saved game keeps of a room (its name, arguments and state, as JSON) | 1 MiB: past it the save is refused |
 | a saved room's tick | 9223372036854775807 |
