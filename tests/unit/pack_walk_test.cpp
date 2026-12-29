@@ -223,6 +223,7 @@ TEST(pack_walk, the_walk_does_not_mix_with_the_other_ways_of_running) {
     const auto pack = copy_of_pack("clash");
     std::string said;
     EXPECT_EQ(launch(pack, "--walk-ticks 10", said), 2);
+    EXPECT_EQ(launch(pack, "--walk-shots x", said), 2);
     EXPECT_EQ(launch(pack, "--walk --walk-ticks 0", said), 2);
     EXPECT_EQ(launch(pack, "--walk --keys key:a", said), 2);
     EXPECT_EQ(launch(pack, "--walk --replay x.txt", said), 2);
@@ -489,6 +490,34 @@ TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
                               "--room a --scene3d b", "--room a --log", "--room a --clicks x",
                               "--room a --clicks \"1,2;3\""})
         EXPECT_EQ(launch(source / "packs/examples/small-trade", wrong, said), 2) << wrong;
+}
+
+TEST(pack_walk, the_walk_writes_a_picture_of_each_screen_it_makes_and_of_no_other) {
+    // (Two scenes: one that fails after it has shown something, whose picture must not pass for the
+    // next one's.)
+    const auto pack = copy_of_example("small-flight");
+    const auto dir = starspeed::test_files::temp_root() / "walk" / "shots";
+    fs::remove_all(dir);
+    const auto main = pack / "scripts/raiders.lua";
+    write(main, text_of(main) +
+                    "\nstarspeed.scene3d('aaa_fails', {set = 'ashgate_hail'}, function(s)\n"
+                    "  s.wait(20)\n  error('stops here')\nend)\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk --walk-shots " + quoted(dir), said), 1) << said;
+    EXPECT_NE(said.find("walk: scene3d (aaa_fails): not made"), std::string::npos) << said;
+    int made = 0, files = 0;
+    for (auto at = said.find(": made"); at != std::string::npos; at = said.find(": made", at + 1))
+        ++made;
+    for (const auto& file : fs::directory_iterator(dir)) {
+        ++files;
+        EXPECT_GT(fs::file_size(file.path()), 100u) << file.path();
+    }
+    EXPECT_EQ(files, made) << said;
+    EXPECT_NE(said.find("walk: wrote " + std::to_string(files) + " pictures"), std::string::npos)
+        << said;
+    EXPECT_FALSE(fs::exists(dir / "scene3d-aaa_fails.png"));
+    EXPECT_TRUE(fs::exists(dir / "chart.png"));
+    EXPECT_TRUE(fs::exists(dir / "scene3d-ashgate_hail.png"));
 }
 
 TEST(pack_walk, a_script_tests_a_packs_rules_with_no_screen) {

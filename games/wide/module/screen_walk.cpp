@@ -33,7 +33,8 @@ namespace {
 /// Asks for one screen and writes down what came of it.
 class walker {
 public:
-    walker(campaign& engine, const screen_probe& probe) : engine_(engine), probe_(probe) {}
+    walker(campaign& engine, const screen_probe& probe, const screen_judged& told)
+        : engine_(engine), probe_(probe), told_(told) {}
 
     /// `label` is what the line calls the screen; `name` and `args` ask for it.
     void ask(const std::string& label, const std::string& name, const hooks::screen_args& args) {
@@ -85,10 +86,14 @@ public:
     void made(const std::string& label, const std::string& detail = {}) {
         line(label, detail.empty() ? std::string("made") : "made (" + detail + ")");
         ++report.made;
+        if (told_)
+            told_(label, true);
     }
     void not_made(const std::string& label, const std::string& what) {
         line(label, what);
         ++report.not_made;
+        if (told_)
+            told_(label, false);
     }
 
     walk_report report;
@@ -100,6 +105,7 @@ private:
 
     campaign& engine_;
     const screen_probe& probe_;
+    const screen_judged& told_;
 };
 
 /// One playing of a 3D scene by the walk, and what came of it.
@@ -552,8 +558,9 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
 } // namespace
 
 walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe,
-                         const scene_runner* scenes, const room_runner* rooms) {
-    walker walk(engine, probe);
+                         const scene_runner* scenes, const room_runner* rooms,
+                         const screen_judged& told) {
+    walker walk(engine, probe, told);
     (void)engine.start_new_game(cluster);
     const auto species_label = [&engine](const std::string& screen, int species) {
         const auto* const traits = engine.data().traits(species);

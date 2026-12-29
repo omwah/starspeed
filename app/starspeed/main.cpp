@@ -70,12 +70,14 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <thread>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #ifdef STARSPEED_HAVE_SDL
@@ -122,6 +124,7 @@ struct options {
     bool walk = false; // --walk: make every screen the game can be asked for, say which cannot be
     std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a
                                          // room's playing in the walk
+    fs::path walk_shots;                 // --walk-shots DIR: a picture of each screen made
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -501,6 +504,8 @@ bool parse_args(int argc, char** argv, options& o) {
             if (*v == '\0' || *end != '\0' || n < 1 || n > 2147483647ll)
                 return false;
             o.walk_ticks = n;
+        } else if (a == "--walk-shots" && (v = value())) {
+            o.walk_shots = v;
         } else if (a == "--video" && (v = value())) {
 #ifdef STARSPEED_HAVE_SDL
             // (On Windows, a name outside the code page is in the wide command line alone.)
@@ -620,7 +625,7 @@ bool parse_args(int argc, char** argv, options& o) {
         return false;
     if (o.mark_every > 0 && o.record.empty())
         return false;
-    if (o.walk_ticks && !o.walk)
+    if ((o.walk_ticks || !o.walk_shots.empty()) && !o.walk)
         return false;
     // (A walk has no window and no input of its own, and asks for no screen but its own.)
     if (o.walk && (!o.replay.empty() || !o.record.empty() || !o.keys.empty() || !o.shot.empty() ||
@@ -731,10 +736,76 @@ std::string one_colour_in(const content::image& frame) {
               : core::tr("main.palette_entry", {std::to_string(frame.pixels.front())}))});
 }
 
+/// The pictures of the screens a walk makes (`--walk-shots`): what is drawn of a screen is kept
+/// until the walk has judged it, and then written under the name its line has.
+class walk_pictures {
+public:
+    explicit walk_pictures(fs::path folder) : folder_(std::move(folder)) {}
+
+    bool wanted() const { return !folder_.empty(); }
+    /// Another screen is put up, or the same again (a 3D scene or a room is played many times: its
+    /// picture is of the first playing that showed something).
+    void begin() { taken_ = kept_.has_value(); }
+    /// A picture of the screen that is up; a later one of the same playing takes its place.
+    void keep(const content::image& picture) {
+        if (wanted() && !taken_)
+            kept_ = picture;
+    }
+    /// The screen the walk calls `label` has been judged: its picture is written if it was made.
+    void judged(const std::string& label, bool made) {
+        const auto picture = std::exchange(kept_, std::nullopt);
+        if (!picture || !made)
+            return;
+        const auto file = folder_ / (file_name(label) + ".png");
+        const auto png = formats::encode_png(*picture);
+        std::ofstream out(file, std::ios::binary);
+        if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
+                               static_cast<std::streamsize>(png->size()))) {
+            std::fputs(core::tr("main.cannot_write", {file.string()}).c_str(), stderr);
+            failed_ = true;
+            return;
+        }
+        ++written_;
+    }
+    int written() const { return written_; }
+    bool failed() const { return failed_; }
+
+private:
+    /// `system_view (Alpha Reach)` as `system_view-alpha-reach`: small letters, digits and `_`, all
+    /// else a dash; a name used already has a number after it.
+    std::string file_name(const std::string& label) {
+        std::string name;
+        for (const char c : label) {
+            const auto u = static_cast<unsigned char>(c);
+            if (std::isalnum(u) || c == '_')
+                name += static_cast<char>(std::tolower(u));
+            else if (!name.empty() && name.back() != '-')
+                name += '-';
+        }
+        while (name.ends_with('-'))
+            name.pop_back();
+        if (name.empty())
+            name = "screen";
+        name.resize(std::min<std::size_t>(name.size(), 100));
+        auto one = name;
+        for (int n = 2; !names_.insert(one).second; ++n)
+            one = name + "-" + std::to_string(n);
+        return one;
+    }
+
+    fs::path folder_;
+    std::optional<content::image> kept_;
+    bool taken_ = false; ///< an earlier playing of the same screen gave the picture
+    std::set<std::string> names_;
+    int written_ = 0;
+    bool failed_ = false;
+};
+
 /// Puts `made` alone on the session's screens, lets it run a few ticks, draws it and takes it off
-/// again. Empty if the picture has more than one colour in it (or the screen closes itself
-/// first), else what says it has not.
-std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::screen> made) {
+/// again; the picture is kept for `pictures`. Empty if the picture has more than one colour in it
+/// (or the screen closes itself first), else what says it has not.
+std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::screen> made,
+                          walk_pictures& pictures) {
     auto& stack = session.screens();
     while (!stack.empty())
         stack.pop();
@@ -744,9 +815,12 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     bool open = true;
     for (int tick = 0; tick < 3 && open; ++tick)
         open = session.tick() && !stack.empty();
-    if (open)
-        wrong = one_colour_in(session.draw());
-    else if (mods)
+    pictures.begin();
+    if (open) {
+        const auto& frame = session.draw();
+        wrong = one_colour_in(frame);
+        pictures.keep(frame);
+    } else if (mods)
         wrong = core::tr("main.page_closed_opened_error_stream");
     // (A form is also looked at for what does not fit on it.)
     if (const auto* const page =
@@ -1606,10 +1680,18 @@ int launch(int argc, char** argv) {
                 stderr);
             return 1;
         }
+        walk_pictures pictures(o.walk_shots);
+        if (std::error_code error; pictures.wanted()) {
+            fs::create_directories(o.walk_shots, error);
+            if (!fs::is_directory(o.walk_shots, error)) {
+                std::fputs(core::tr("main.cannot_write", {o.walk_shots.string()}).c_str(), stderr);
+                return 1;
+            }
+        }
         // (Each screen made is drawn alone, a few ticks in, and fails if it is all one colour.)
         const games::common::screen_probe probe =
-            [&session](std::unique_ptr<games::ui::screen> made) {
-                return one_colour_of(session, std::move(made));
+            [&session, &pictures](std::unique_ptr<games::ui::screen> made) {
+                return one_colour_of(session, std::move(made), pictures);
             };
         // (Each 3D scene is played alone, a tick at a time, its picture drawn now and then.)
         auto& stack = session.screens();
@@ -1620,10 +1702,17 @@ int launch(int argc, char** argv) {
         games::common::scene_runner scenes;
         scenes.start = [&](std::unique_ptr<games::ui::screen> made) {
             clear();
+            pictures.begin();
             stack.push(std::move(made));
         };
         scenes.tick = [&] { return session.tick() && !stack.empty(); };
-        scenes.one_colour = [&] { return !one_colour_in(session.draw()).empty(); };
+        scenes.one_colour = [&] {
+            const auto& frame = session.draw();
+            const bool plain = !one_colour_in(frame).empty();
+            if (!plain)
+                pictures.keep(frame);
+            return plain;
+        };
         scenes.stop = clear;
         scenes.most_ticks = o.walk_ticks.value_or(games::common::walk_scene_ticks);
         // (Each room is entered alone too, its pages closed as they open.)
@@ -1641,12 +1730,16 @@ int launch(int argc, char** argv) {
         rooms.stop = clear;
         rooms.most_ticks = o.walk_ticks.value_or(games::common::walk_room_ticks);
         const auto walked = games::common::walk_screens(
-            *engine, games::common::walk_cluster_of(files), probe, &scenes, &rooms);
+            *engine, games::common::walk_cluster_of(files), probe, &scenes, &rooms,
+            [&pictures](const std::string& label, bool made) { pictures.judged(label, made); });
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
         // (What the scripts asked to be opened as the screens were made is reported, not followed.)
         print_requests("walk", **host);
-        return walked.not_made == 0 ? 0 : 1;
+        if (pictures.wanted())
+            std::printf("walk: wrote %d pictures in %s\n", pictures.written(),
+                        o.walk_shots.string().c_str());
+        return walked.not_made == 0 && !pictures.failed() ? 0 : 1;
     }
     if (replaying && o.video.empty() && !o.film)
         return run_replay(

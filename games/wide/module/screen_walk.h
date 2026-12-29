@@ -25,6 +25,10 @@ struct walk_report {
 /// the screens.
 using screen_probe = std::function<std::string(std::unique_ptr<ui::screen>)>;
 
+/// What is told of each screen as the walk has judged it, by what its line calls it ("chart",
+/// "room (hall)"), and whether it was made: whoever drew its picture may then keep it or not.
+using screen_judged = std::function<void(const std::string& label, bool made)>;
+
 /// The walk's technical ceilings for 3D scenes: the playings of one scene (its branches, its
 /// argument tables and the systems it is played at together), and the ticks of one playing (86
 /// minutes of the game's clock at 70 ticks a second; `--walk-ticks` sets another).
@@ -90,7 +94,9 @@ struct room_runner {
 /// opened over the room closed at once. A room is not made where it cannot be entered, its script
 /// fails, its picture is all one colour, the player's actor ends short of an object's `walk_to`,
 /// or its function or a handler has not returned after the playing's ticks.
+/// `told` is told of each as it is judged.
 walk_report walk_screens(campaign& engine, int cluster, const screen_probe& probe = {},
-                         const scene_runner* scenes = nullptr, const room_runner* rooms = nullptr);
+                         const scene_runner* scenes = nullptr, const room_runner* rooms = nullptr,
+                         const screen_judged& told = {});
 
 } // namespace starspeed::games::common

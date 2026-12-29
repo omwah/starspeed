@@ -81,6 +81,7 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
 | `--room NAME` | enter the [room](rooms.md#trying-a-room) a script registered as NAME, alone, in a new game; `--entry NAME` (one of its set file's entries), `--args JSON`, `--clicks "x,y;..."` (clicks at places of the room, each as it next takes one), `--answers N,N,...` (no player: its choices answered at once, words skipped, pages over it closed), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys`, `--record`, `--walk`, `--scene3d`, `--log`, `--ending`, `--import-sav` or `--fight`. Without `--ticks`, a run with no window stops after 360,000 ticks (a technical ceiling) |
 | `--script FILE.lua` | run a script beside the pack's own, with no screen: see [testing the rules](#testing-a-packs-rules-by-a-script) |
+| `--walk-shots DIR` | with `--walk`: write [a picture of every screen](#a-picture-of-every-screen) it makes in the folder DIR |
 | `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for, and a playing of a [room](rooms.md#checking-rooms) (1 to 2147483647; 360,000 and 36,000 by default, the walk's technical ceilings) |
 
 `tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
@@ -313,6 +314,20 @@ The walk runs on a game it throws away, so a conversation it opens or a page tha
 changes nothing that is kept. What it cannot reach: fights (a fleet to meet), the pages of menus and
 sequences, and a conversation in the state a game's play brings it to (the walk opens each as a new game does). `--ending` says why too: when the ending cannot be made it prints `this copy of the game
 lacks what the ending needs: ` and the reason.
+
+### A picture of every screen
+
+`--walk --walk-shots DIR` also writes a picture of each screen it makes in the folder `DIR` (made if it is not there),
+to be looked through at once: `walk: wrote 14 pictures in DIR`. Each file is named by what the screen's line calls it,
+in small letters, with a dash for all else: `system_view-alpha.png`, `trade-species-2-sedge.png`, `room-hall.png`. A
+file of that name is written over; no other is touched.
+
+- A screen is shown three ticks after it opens, so a page that comes in slowly may be half there.
+- A 3D scene is shown as the walk last looked at it (after its ticks 1, 2, 4, 8 and so on) and saw more than one
+  colour, in the first of its playings that showed something.
+- A room is shown as it first waits for the player, as its set file puts its actors.
+- A screen that was not made has no picture. Nor has a line `new game (sequence ...)` or `new game (scene3d ...)`; the
+  scene has its own under its name.
 
 ## The files a run may read
 
