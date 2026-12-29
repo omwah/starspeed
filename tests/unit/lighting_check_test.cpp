@@ -138,8 +138,8 @@ TEST(lighting_check, a_part_of_glass_is_a_part_of_a_model_and_no_lamp_and_needs_
     EXPECT_FALSE(has(told(R"({"parts": {"courier": {"trim": {"glass": 20}}}})"), "format 11"));
     found = told(R"({"parts": {"courier": {"chrome": {"glass": 20}}}})");
     EXPECT_TRUE(has(found, "the model has no part 'chrome'"));
-    found = told(R"({"parts": {"courier": {"glass": {"glass": 20}}}})");
-    EXPECT_TRUE(has(found, "the part 'glass' is a lamp, which gives light itself and cannot be "
+    found = told(R"({"parts": {"courier": {"burn": {"glass": 20}}}})");
+    EXPECT_TRUE(has(found, "the part 'burn' is a lamp, which gives light itself and cannot be "
                            "glass."));
 }
 
