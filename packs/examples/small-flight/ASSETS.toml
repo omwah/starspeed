@@ -181,7 +181,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "aa120b088a2a4b659cc7f979d235fe42aa59bd6818515a141664a20029b9eaad"
+sha256 = "938dc1e6bd3d5dd67aa1c67794e7d03bb3f186d91a754bcb4a119aa0f76f0f5d"
 licence = "CC0-1.0"
 
 [[file]]
