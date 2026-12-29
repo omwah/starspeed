@@ -49,7 +49,7 @@ json shown(const data_field& field) {
     json out{{"at", field.at}, {"value", field.value}, {"there", field.there}};
     if (!field.meaning.empty())
         out["meaning"] = field.meaning;
-    out["kind"] = field.kind + (field.or_null ? tr("data.null") : "");
+    out["kind"] = field.kind + (field.or_null ? " or null" : "");
     if (field.least)
         out["least"] = whole_or_not(*field.least);
     if (field.most)

@@ -229,7 +229,7 @@ struct lua_named_events {
     /// Delivers what is queued, and what that queues in turn, in order.
     void deliver() {
         if (std::exchange(delivering, true))
-            return; // (the delivery under way core::tr(takes) what is queued now as well)
+            return; // (the delivery under way takes what is queued now as well)
         while (!queue.empty()) {
             auto next = std::move(queue.front());
             queue.pop_front();

@@ -697,7 +697,7 @@ result info(const project& pack, const room_view& room) {
             problems.push_back(*told);
     json script{{"hand", room.scripts.hand}, {"studio", room_script_path(room.name)}};
     script["studio_is"] =
-        room.scripts.studio ? std::string(owner_words(*room.scripts.studio)) : tr("room.not_there");
+        room.scripts.studio ? std::string(owner_words(*room.scripts.studio)) : "not there";
     return json{{"room", room.name},
                 {"file", room.path},
                 {"made_by", room.made_by ? json(*room.made_by) : json()},

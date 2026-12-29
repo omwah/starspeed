@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace starspeed::core {
@@ -34,6 +35,10 @@ public:
     word_value(Number number)
         : size_(static_cast<std::size_t>(std::to_chars(own_, own_ + sizeof own_, number).ptr -
                                          own_)) {}
+    /// (A fraction, a truth or a name of an enum would else be taken as one character.)
+    template <typename Other>
+        requires(std::floating_point<Other> || std::same_as<Other, bool> || std::is_enum_v<Other>)
+    word_value(Other) = delete;
     std::string_view text() const { return size_ > 0 ? std::string_view(own_, size_) : words_; }
 
 private:

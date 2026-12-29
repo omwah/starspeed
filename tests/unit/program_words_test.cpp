@@ -44,6 +44,12 @@ TEST(ProgramWords, AFileThatCannotBeUsedLeavesTheBuiltInEnglishAndTheOtherFiles)
         EXPECT_EQ(core::tr("test_words.many"), "{10}{9}") << text;
         EXPECT_EQ(core::tr("test_words.two"), "changed") << text;
     }
+    // (An empty text, and one that begins with a NUL, count as not given.)
+    std::ofstream(bad / "en.json", std::ios::trunc)
+        << R"({"test_words.many": "", "test_words.two": "\u0000x"})";
+    EXPECT_TRUE(core::load_words({bad}, "").empty());
+    EXPECT_EQ(core::tr("test_words.many"), "{10}{9}");
+    EXPECT_EQ(core::tr("test_words.two").substr(0, 3), "{0}");
     EXPECT_TRUE(core::load_words({}, "").empty());
     EXPECT_EQ(core::tr("test_words.two").substr(0, 3), "{0}");
     EXPECT_EQ(before, "{10}{9}"); // (what was given out stays valid)

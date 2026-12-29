@@ -1479,7 +1479,6 @@
   "exporter.sound_driver_program_whose_music": "the sound driver for {0}: a program whose music data is not decoded (the engine does not play it)",
   "exporter.file_empty": "the file is empty",
 
-  "film_camera.starspeed_camera_1": "starspeed-camera 1\n",
   "film_camera.larger_than_camera_file_can": "{0} is larger than a camera file can be (16 MB).",
   "film_camera.line": "{0}, line {1}: {2}",
   "film_camera.not_camera_file_first_line": "this is not a camera file; its first line is `starspeed-camera 1`.",
@@ -4801,6 +4800,7 @@
   "withheld_screens.ending_names_no_picture_pictures": "the ending names no picture (pictures/ending.png)",
   "withheld_screens.there_no_scenes_2d_ending": "there is no scenes/2d/ending.json, the ending's scene",
 
+  "words.is_too_large": "The file is larger than a file of words can be (16 MB).",
   "words.is_not_json": "The file is not JSON{0}.",
   "words.is_no_object": "The file must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}.",
   "words.is_no_text": "The value of \"{0}\" in it must be a text, like \"{0}\": \"text\".",
