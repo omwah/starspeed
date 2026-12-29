@@ -190,7 +190,7 @@ is clean has none. It reads and judges:
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with
-    no backdrop, and, of a map of the Tiled editor beside a set file (`rooms/<name>.tmj`, see [`room
+    no backdrop, a walk-behind whose shape reaches past the backdrop's edges, and, of a map of the Tiled editor beside a set file (`rooms/<name>.tmj`, see [`room
     import`](#room-import)): a set file that is not what the map imports to (`is not what rooms/store_room.tmj imports
     to (they differ at /walk_behinds/0/baseline)`), a map that cannot be imported, a map with no set file beside it, and a backdrop that is
     not what the map's tiles are drawn as.

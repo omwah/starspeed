@@ -780,6 +780,8 @@
   "check.sprite": "the sprite '{0}' {1}",
   "check.players_actor_room_has_no": "is the player's actor, and the room has no 'walkable' areas: a click on the floor walks it nowhere",
   "check.stands_outside_every_walkable_area": "stands outside every walkable area: its first walk goes straight to the nearest point of the nearest one",
+  "check.walk_behind_leaves": "the shape reaches past the backdrop: it goes from [{0}, {1}] to [{2}, {3}], and the backdrop is {4} by {5}. Only the part on the backdrop is drawn. End the shape at the backdrop's edges",
+  "check.walk_behind_wholly_off": "the shape is wholly off the backdrop: it goes from [{0}, {1}] to [{2}, {3}], and the backdrop is {4} by {5}. Nothing of it is drawn",
   "check.room_has_no_backdrop_whose": "the room has no backdrop, whose pixels a walk-behind is drawn with: they are drawn as nothing",
   "check.objects_walk": "objects[{0}] ({1}).walk_to",
   "check.room_has_no_players_actor": "the room has no player's actor (an actor with \"player\": true) to walk there: the object is acted on where it is",

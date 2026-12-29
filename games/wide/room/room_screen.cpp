@@ -118,10 +118,13 @@ screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script
                 // (Row by row, the runs inside the polygon, kept to the backdrop.)
                 for (int y = top; y < bottom; ++y)
                     for (const auto& [from, to] : polygon_row(wb.points, y)) {
-                        const auto a = static_cast<std::size_t>(std::max<std::int64_t>(from, left));
-                        const auto b = static_cast<std::size_t>(std::min<std::int64_t>(to, right));
-                        if (a >= b)
+                        // (Compared before they are cast: a run beside the picture ends before 0.)
+                        const auto first = std::max<std::int64_t>(from, left);
+                        const auto last = std::min<std::int64_t>(to, right);
+                        if (first >= last)
                             continue;
+                        const auto a = static_cast<std::size_t>(first);
+                        const auto b = static_cast<std::size_t>(last);
                         const auto row = static_cast<std::size_t>(y);
                         const auto from_at =
                             (row * static_cast<std::size_t>(back->width) + a) * bpp;

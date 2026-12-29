@@ -94,6 +94,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <ranges>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -5191,15 +5192,21 @@ private:
     void check_room_set(const std::string& file, const games::room::room_set& set) {
         namespace rm = games::room;
         core::layout_space space = set.space;
+        core::layout_space backdrop = space; // (the backdrop's own size, where it can be read)
         if (!set.backdrop.empty()) {
             const std::string picture = "pictures/" + set.backdrop + ".png";
             const auto image = has(picture) ? decode_picture(picture) : std::nullopt;
             if (!image || !image->valid()) {
                 add(file, "backdrop", core::tr("check.names_picture_which_pack_has", {picture}));
-            } else if (!set.space_given) {
-                space.width = image->width;
-                space.height = image->height;
-            } else if (image->width != set.space.width || image->height != set.space.height) {
+            } else {
+                backdrop.width = image->width;
+                backdrop.height = image->height;
+            }
+            const bool known = image && image->valid();
+            if (known && !set.space_given) {
+                space = backdrop;
+            } else if (known &&
+                       (backdrop.width != space.width || backdrop.height != space.height)) {
                 add_warning(
                     file, "backdrop",
                     core::tr("check.rooms_space_drawn_own_size",
@@ -5267,6 +5274,7 @@ private:
         check_room_windows(file, set, space);
         check_room_emitters(file, set, space);
         check_room_walking(file, set);
+        check_walk_behinds(file, set, backdrop);
     }
 
     /// The kinds of particles the pack has; none where the file is of a wrong form (told where the
@@ -5399,7 +5407,7 @@ private:
     /// A room's walking: each actor's costume is a sprite of the pack's with the tags an actor
     /// stands and walks by; an actor stands in a walkable area, and a place an object walks the
     /// player's actor to is in one and can be reached from where that actor stands (warnings);
-    /// walk-behinds need a backdrop, and a player's actor walkable areas (warnings).
+    /// and a player's actor needs walkable areas (a warning).
     void check_room_walking(const std::string& file, const games::room::room_set& set) {
         namespace rm = games::room;
         const rm::walk_map* walks = set.walks.get();
@@ -5424,8 +5432,6 @@ private:
                 add_warning(file, place, core::tr("check.stands_outside_every_walkable_area"));
             }
         }
-        if (!set.walk_behinds.empty() && set.backdrop.empty())
-            add_warning(file, "walk_behinds", core::tr("check.room_has_no_backdrop_whose"));
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];
             if (!o.walk_to)
@@ -5447,6 +5453,34 @@ private:
             if (!walks->find({p.x, p.y}, to).reaches)
                 add_warning(file, place,
                             core::tr("check.cannot_reached_from_where_players", {p.id}));
+        }
+    }
+
+    /// A room's walk-behinds: they need a backdrop, and each shape stays on it (warnings): what is
+    /// past its edges has no pixels to draw.
+    void check_walk_behinds(const std::string& file, const games::room::room_set& set,
+                            const core::layout_space& backdrop) {
+        if (set.walk_behinds.empty())
+            return;
+        if (set.backdrop.empty()) {
+            add_warning(file, "walk_behinds", core::tr("check.room_has_no_backdrop_whose"));
+            return;
+        }
+        for (std::size_t i = 0; i < set.walk_behinds.size(); ++i) {
+            const auto& points = set.walk_behinds[i].points;
+            const auto [left, right] = std::ranges::minmax(points | std::views::keys);
+            const auto [top, bottom] = std::ranges::minmax(points | std::views::values);
+            // (A corner on the far edge, at the width or the height, cuts no pixel past it.)
+            if (left >= 0 && top >= 0 && right <= backdrop.width && bottom <= backdrop.height)
+                continue;
+            const bool wholly =
+                right <= 0 || bottom <= 0 || left >= backdrop.width || top >= backdrop.height;
+            add_warning(
+                file, "walk_behinds[" + std::to_string(i) + "].poly",
+                core::tr(wholly ? "check.walk_behind_wholly_off" : "check.walk_behind_leaves",
+                         {std::to_string(left), std::to_string(top), std::to_string(right),
+                          std::to_string(bottom), std::to_string(backdrop.width),
+                          std::to_string(backdrop.height)}));
         }
     }
 

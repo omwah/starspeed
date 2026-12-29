@@ -65,6 +65,20 @@ TEST(room_full_colour, every_pixel_is_the_pictures_own_with_an_actor_and_a_walk_
     }
 }
 
+TEST(room_full_colour, a_walk_behind_past_the_pictures_edges_is_cut_to_the_picture) {
+    // Each leaves the picture by one side or more, with whole rows beside it: a run that ends left
+    // of the picture must not be taken for a long one (AddressSanitizer sees what is written).
+    full_colour_room room(
+        1, false, false, true, full_backdrop(),
+        R"(, {"poly": [[-900, 0], [-800, 0], [40, 64], [-900, 64]], "baseline": 50},
+                             {"poly": [[900, 0], [1000, 0], [1000, 64], [90, 64]], "baseline": 50},
+                             {"poly": [[-50, -900], [20, -900], [20, 900], [-50, 900]], "baseline": 50},
+                             {"poly": [[-90, 10], [-80, 10], [-80, 30], [-90, 30]], "baseline": 50})");
+    render::two_plane_renderer r(1, room_space);
+    room.draw(r);
+    EXPECT_EQ(wrong_pixels(r.screen_image(), 1), 0);
+}
+
 TEST(room_full_colour, without_the_games_palette_the_first_sprites_is_taken) {
     full_colour_room room(1, false, false, false);
     render::two_plane_renderer r(1, room_space);

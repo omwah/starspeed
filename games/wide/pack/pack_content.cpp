@@ -291,6 +291,7 @@ public:
             return ok;
         if (auto ok = supply::apply_word_changes(files_, screens_); !ok)
             return ok;
+        supply::fill_file_dialog_words(screens_.file_dialog);
         // (The screens ask for a species' name as `species.name.<number - 2>`.)
         for (std::size_t i = 0; i < screens_.species_names.size(); ++i)
             strings_.set("species.name." + std::to_string(i), screens_.species_names[i]);

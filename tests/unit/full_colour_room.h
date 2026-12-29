@@ -130,13 +130,15 @@ struct full_colour_room {
 
     explicit full_colour_room(int per_unit, bool card = false, bool particles = false,
                               bool palette_known = true,
-                              std::shared_ptr<const content::image> backdrop = full_backdrop())
+                              std::shared_ptr<const content::image> backdrop = full_backdrop(),
+                              const std::string& more_behinds = {})
         : presentation(per_unit, card) {
         namespace rm = games::room;
         const auto set = rm::read_set(
             std::string(R"({"format": 5, "space": [96, 64], "shape": "square", "colour": 5,
                 "objects": [{"id": "block", "sprite": "a", "at": [40, 30], "baseline": 40}],
-                "walk_behinds": [{"poly": [[0, 0], [40, 0], [40, 64], [0, 64]], "baseline": 50}])") +
+                "walk_behinds": [{"poly": [[0, 0], [40, 0], [40, 64], [0, 64]], "baseline": 50})") +
+                more_behinds + "]" +
                 (particles ? R"(, "emitters": [{"id": "e", "effect": "steam", "at": [70, 40]}]})"
                            : "}"),
             "rooms/test.json");
