@@ -658,6 +658,45 @@ ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port()
     EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
 }
 
+TEST(example_flight_pack, a_script_docks_the_ship_at_once_in_the_cockpit_shown) {
+    // The cockpit is the one a journey ends in, which is made before the drive's own. Asked there
+    // as a page over it closes, with no other cockpit opened after it: the ship is held there and
+    // then, the port that holds it is told, and B goes aboard from that cockpit.
+    const auto pack = copy_of(flight, "docked_at_once");
+    // (With no people of its own Haven has no page, and the journey ends in the cockpit.)
+    auto cluster = nlohmann::json::parse(text_of(pack / "clusters/1.json"));
+    cluster["systems"][0].erase("species");
+    cluster["systems"][0]["kind"] = "empty";
+    write(pack / "clusters/1.json", cluster.dump(1));
+    write(pack / "scripts/depot.lua", R"(local ss = starspeed
+local asked = false
+ss.on("cockpit_opened", function() print("cockpit, held by " .. tostring(ss.docked_port())) end)
+ss.page("tow", function()
+  return { kind = "list", title = "TOW",
+           lines = { { text = "Tow me in", choose = function() asked = true return "close" end } } }
+end)
+ss.register_action("mod.small-flight.tow", { "key:x" }, "fight", "tow")
+ss.on("screen_closed", function(e)
+  if not asked then return end
+  asked = false
+  print("asked: " .. tostring(ss.dock_ship("haven.arm")) .. ", held by " .. tostring(ss.docked_port()))
+end)
+ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port())) end)
+)");
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "docked_at_once.input";
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(10, "key:return") +
+                    tap(40, "key:return") + tap(1000, "key:x") + tap(1050, "key:return") +
+                    tap(1120, "key:b") + "1250 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    const auto opened = said.find("cockpit, held by nil");
+    ASSERT_NE(opened, std::string::npos) << said;
+    EXPECT_NE(said.find("asked: true, held by haven.arm"), std::string::npos) << said;
+    EXPECT_NE(said.find("aboard at haven.arm"), std::string::npos) << said;
+    EXPECT_EQ(said.find("cockpit, held by", opened + 1), std::string::npos) << said;
+    EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
+}
+
 TEST(example_flight_pack, the_packs_own_keys_work_in_the_game_and_the_check_judges_them) {
     // The key that goes aboard is moved to 1: the recording that goes aboard does so with 1.
     const auto pack = copy_of(flight, "own_keys");
