@@ -11,6 +11,7 @@
 #include "render/two_plane_renderer.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
@@ -295,6 +296,42 @@ TEST(sprite_full_colour, a_sheet_unpacked_as_it_is_drawn_gives_the_frames_of_one
     r.begin_frame({40, 30});
     EXPECT_FALSE(screens::draw_sprite_frame(r, {}, 20, 20, *bad, 1, false));
     EXPECT_FALSE(anim::sprite_hits(*bad, 1, false, 0, -2));
+}
+
+TEST(sprite_full_colour,
+     sheets_dropped_as_they_are_unpacked_beside_the_game_wait_for_their_threads) {
+    const std::string text = R"({"format": 1, "sheet": "s.png", "frames": [
+        {"cut": [0, 0, 12, 8], "origin": [6, 7], "ticks": 1}],
+        "tags": {"stand_s": {"from": 0, "to": 0}}})";
+    std::atomic<int> unpacking = 0, unpacked = 0;
+    const auto open = [&](const std::string&, int) -> core::result<supply::opened_sheet> {
+        auto about = sheet();
+        about.pixels.clear();
+        return supply::opened_sheet{about, [&]() -> core::result<content::image> {
+                                        ++unpacking;
+                                        auto made = sheet();
+                                        ++unpacked;
+                                        --unpacking;
+                                        return made;
+                                    }};
+    };
+    for (int round = 0; round < 20; ++round) {
+        std::vector<anim::sprite_sheet> sheets;
+        for (int i = 0; i < 12; ++i) {
+            auto late = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+            ASSERT_TRUE(late) << late.error().message;
+            late->begin_pictures();
+            late->begin_pictures(); // (asked at each picture: begun once)
+            sheets.push_back(std::move(*late));
+        }
+        // (Some are drawn while they are unpacked; the rest go before they are, or as they are.)
+        for (std::size_t i = 0; i < sheets.size(); i += 3)
+            EXPECT_EQ(sheets[i].drawn(0).picture.format, content::pixel_format::rgba8);
+        sheets.clear();
+        EXPECT_EQ(unpacking, 0) << "nothing is unpacked for a sheet that is gone";
+    }
+    EXPECT_GE(unpacked, 20 * 4);
+    EXPECT_LE(unpacked, 20 * 12) << "each once at most";
 }
 
 TEST(sprite_full_colour, a_renderer_of_256_colours_shows_the_nearest_of_them) {

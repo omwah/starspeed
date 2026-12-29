@@ -79,6 +79,7 @@ for compiler in "gcc g++" "clang clang++"; do
     echo "== $cc: build"
     if ! command -v "$cxx" > /dev/null; then
         echo "$cxx is not installed: not built with it"
+        unchecked+=("NOT BUILT WITH $cxx, which is not installed")
         continue
     fi
     compilers=$((compilers + 1))
@@ -115,22 +116,32 @@ for compiler in "gcc g++" "clang clang++"; do
         status=1
         continue
     fi
+    # (What the configuration left out, as it says itself: its tests are then not there to fail.)
+    left_out=$(grep -oE 'SDL.*launcher are not built|STARSPEED_GPU is OFF: no GPU path|Building without MT-32 sound' \
+        "$dir.log" | sort -u | paste -sd, -)
+    [ -z "$left_out" ] || unchecked+=("LEFT OUT OF THE BUILD with $cc: $left_out")
     if [ $all = 0 ] && [ -n "$tested" ]; then
         echo "== $cc: tests not run ($tested's were; tools/check.sh --all runs both)"
         continue
     fi
     tested=$cc
     echo "== $cc: tests"
-    ctest --test-dir "$dir" -j"$jobs" "${chosen[@]}" --output-on-failure < /dev/null > "$dir-tests.log" 2>&1 || {
+    # (No test found at all is a failure too; ctest alone takes it for a success.)
+    ctest --test-dir "$dir" -j"$jobs" "${chosen[@]}" --no-tests=error --output-on-failure < /dev/null \
+        > "$dir-tests.log" 2>&1 || {
         status=1
         echo "tests failed: $dir-tests.log"
     }
     grep -E 'tests passed|tests failed|\*\*\*Failed' "$dir-tests.log"
+    # (A test that skips itself, for want of a game or of a device, counts as passed with ctest.)
+    skipped=$(grep -c '\*\*\*Skipped' "$dir-tests.log")
+    [ "$skipped" = 0 ] || unchecked+=("$skipped tests skipped themselves with $cc (***Skipped in $dir-tests.log)")
 done
 if [ $compilers = 0 ]; then
     echo "neither g++ nor clang++ is installed: nothing was built"
     status=1
 fi
+[ -n "${STARSPEED_DATA:-}" ] || unchecked+=("THE ORIGINAL GAMES WERE NOT TESTED (STARSPEED_DATA names none)")
 [ $all = 1 ] || unchecked+=("the overnight tests were left out: tools/check.sh --all runs them")
 notes=
 [ ${#unchecked[@]} = 0 ] || notes=$(printf '; %s' "${unchecked[@]}")
