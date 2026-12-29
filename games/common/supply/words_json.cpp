@@ -59,10 +59,16 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(chart_words, mine_refusals, labels, informati
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(journey_words, lines, teleported)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(refit_words, done, doors_picture)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_page_words, owner, status, position, deposits, nothing,
-                                   nobody, unheld, kinds, deposit_kinds, mined_mark, menu,
+                                   nobody, player, unheld, kinds, deposit_kinds, mined_mark, menu,
                                    messages, descriptions, unvisited, unscanned)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(trade_page_words, title, goods, aboard, aboard_short, pays, asks,
+                                   trade, give, take, you_have, they_have, table, you_give,
+                                   you_take, nothing, fuel, choose, fair, offer_more,
+                                   offer_more_end, take_something, want_more, take_back, done,
+                                   done_filled, not_bought, not_sold, none_left, table_full,
+                                   tank_full, no_page, deal, clear, leave)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit,
-                                   system_page, species_names, ending, rules)
+                                   system_page, trade_page, species_names, ending, rules)
 
 using nlohmann::json;
 

@@ -74,6 +74,14 @@ struct screen_context {
     }
 };
 
+/// What a screen lets a page opened over it draw behind itself: its own picture as it stands. The
+/// screen stays under the page for as long as the page is up.
+struct screen_backdrop {
+    core::layout_space space{}; ///< the space it is laid out in
+    std::function<void(screen_context&)> draw;
+    std::function<const content::font&(const screen_context&)> font; ///< what its words are in
+};
+
 /// One screen of the game (title, chart, conversation, ...). Screens are small state machines:
 /// `update` runs once per simulation tick with that tick's input, `draw` renders the current state.
 class screen {
@@ -97,6 +105,9 @@ public:
     virtual core::layout_space layout() const { return {}; }
     /// Whether the screen is drawn over the one under it, in that one's space.
     virtual bool keeps_layout() const { return false; }
+    /// Told, before it opens, that `under` may be drawn behind it (a page over a room). A screen
+    /// that has the display to itself does nothing with it.
+    virtual void opens_over(screen_backdrop under) { (void)under; }
     virtual screen_action update(screen_context& ctx) = 0;
     virtual void draw(screen_context& ctx) = 0;
     /// Whether the window should keep the mouse to itself while this screen is up (the pointer

@@ -147,6 +147,149 @@
       },
       "additionalProperties": false
     },
+    "trade_page": {
+      "type": "object",
+      "description": "The words of the default trading page (a pack that gives no layouts/trade.json). A word left out is the program's own, in English.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Before the name of the people traded with, over a room."
+        },
+        "goods": {
+          "type": "string",
+          "description": "The heading of the goods."
+        },
+        "aboard": {
+          "type": "string",
+          "description": "The heading of how many the ship has."
+        },
+        "aboard_short": {
+          "type": "string",
+          "description": "The same, on a small page."
+        },
+        "pays": {
+          "type": "string",
+          "description": "The heading of what they pay."
+        },
+        "asks": {
+          "type": "string",
+          "description": "The heading of what they ask."
+        },
+        "trade": {
+          "type": "string",
+          "description": "The heading of what is on the table."
+        },
+        "give": {
+          "type": "string",
+          "description": "Before how many of a good are given."
+        },
+        "take": {
+          "type": "string",
+          "description": "Before how many of a good are taken."
+        },
+        "you_have": {
+          "type": "string",
+          "description": "Over the list of what the ship has."
+        },
+        "they_have": {
+          "type": "string",
+          "description": "Over the list of what they have."
+        },
+        "table": {
+          "type": "string",
+          "description": "Over the table."
+        },
+        "you_give": {
+          "type": "string",
+          "description": "What is given, before its worth."
+        },
+        "you_take": {
+          "type": "string",
+          "description": "What is taken, before its worth."
+        },
+        "nothing": {
+          "type": "string",
+          "description": "In a list, or a half of the table, with nothing in it."
+        },
+        "fuel": {
+          "type": "string",
+          "description": "Before the fuel aboard."
+        },
+        "choose": {
+          "type": "string",
+          "description": "Said while nothing is on the table."
+        },
+        "fair": {
+          "type": "string",
+          "description": "Said when they would take the deal."
+        },
+        "offer_more": {
+          "type": "string",
+          "description": "Said when too little is given, before the number that is missing."
+        },
+        "offer_more_end": {
+          "type": "string",
+          "description": "The same, after the number."
+        },
+        "take_something": {
+          "type": "string",
+          "description": "Said when nothing is taken for what is given."
+        },
+        "want_more": {
+          "type": "string",
+          "description": "Said when they refuse the deal by a rule of their own."
+        },
+        "take_back": {
+          "type": "string",
+          "description": "Said of a good on the table."
+        },
+        "done": {
+          "type": "string",
+          "description": "Said when the deal is done."
+        },
+        "done_filled": {
+          "type": "string",
+          "description": "The same, when the tank was filled."
+        },
+        "not_bought": {
+          "type": "string",
+          "description": "Said of a good they do not buy."
+        },
+        "not_sold": {
+          "type": "string",
+          "description": "Said of a good they do not sell."
+        },
+        "none_left": {
+          "type": "string",
+          "description": "Said when the ship has no more of a good."
+        },
+        "table_full": {
+          "type": "string",
+          "description": "Said when the table has no place left."
+        },
+        "tank_full": {
+          "type": "string",
+          "description": "Said when the tank takes no more fuel."
+        },
+        "no_page": {
+          "type": "string",
+          "description": "Said when the page of a button of the pack's cannot be opened."
+        },
+        "deal": {
+          "type": "string",
+          "description": "The button that makes the deal."
+        },
+        "clear": {
+          "type": "string",
+          "description": "The button that clears the table."
+        },
+        "leave": {
+          "type": "string",
+          "description": "The button that leaves the page."
+        }
+      },
+      "additionalProperties": false
+    },
     "species_names": {
       "description": "What the screens call the species, from the first alien (species 2) on; a species left out is \"SPECIES n\".",
       "type": "array",
@@ -175,6 +318,10 @@
         "deposits": {"type": "string"},
         "nothing": {"type": "string"},
         "nobody": {"type": "string"},
+        "player": {
+          "type": "string",
+          "description": "The owner's name where the player's own people hold the place. Left empty, the default system page has no line of the owner there."
+        },
         "unheld": {"type": "string", "description": "The whole line of the owner at a place nobody holds, in place of owner and nobody. The menu then has no lines for talking and trading there."},
         "kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 3},
         "deposit_kinds": {"type": "array", "items": {"type": "string"}, "maxItems": 32},

@@ -104,12 +104,13 @@ information up), belongs to the `chart` subsystem and needs cluster 1.
 
 A pack gives the page's words in the `system_page` object of `content/screen_words.json` (a mod changes them the
 same way, by name). Every word may be left out, and a word left empty, or a list shorter than its places, keeps the
-original games' word. The [schema](../schemas/screen_words.schema.json) lists every key.
+original games' word (the default page has words of its own in small letters, `Held by: `, `Trade with `, `Leave`). The [schema](../schemas/screen_words.schema.json) lists every key.
 
 | Key | What it says | The original games' |
 |---|---|---|
 | `owner`, `status`, `position`, `deposits` | what stands before the owner's name, the kind of place, the position, and the deposits' heading | `OWNER: `, `STATUS: `, `POSITION: `, `DEPOSITS:` |
 | `nobody` | the owner of a place that has none | `NONE` |
+| `player` | the owner of a place of the player's own people, and what they are called on this page. The default page tells whose such a place is only when this is given | the first species' own name |
 | `unheld` | the whole line of the owner at a place that has none, in place of `owner` and `nobody`, for example `Uninhabited`. The talking and trading lines, which name the owner, are then left out of the menu there | none |
 | `kinds` | up to three words for a home, a colony and an uninhabited place | `HOME`, `COLONY`, `UNINHABITED` |
 | `deposit_kinds` | up to 32: what each kind of deposit is called, by its number (`starspeed-pack check` warns of a kind of `rules/systems.json` that has no name here) | `TYPE n` |

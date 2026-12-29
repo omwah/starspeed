@@ -1192,9 +1192,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // pictures/systems/<name>.png, its key in lower case or its plain form.)
             const auto& named = world_.get<star_system_info>(system).key();
             std::shared_ptr<const content::image> found = system_picture("systems", named);
-            page->set_layout(screens::default_system_view_layout(
-                *default_page_metrics(), !content_->screens().system_page.descriptions.empty(),
-                found != nullptr, offers_fuel));
+            page->set_default_page(*default_page_metrics());
             if (found)
                 page->set_picture(std::move(found));
             page->set_menu_scheme(menu_scheme());
@@ -1215,13 +1213,19 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             page->set_layout(given);
         }
         page->set_words(content_->screens().system_page);
-        if (offers_fuel)
-            page->set_fuel_aboard(chart_journey_words().fuel_onboard, [this] {
-                int fuel = 0;
-                for (const auto e : world_.view<trade::ship_cargo>())
-                    fuel = world_.get<trade::ship_cargo>(e).fuel;
-                return fuel;
-            });
+        if (offers_fuel) {
+            // (Where the game gives no words for it, the default page has its own.)
+            const auto& told = chart_part().chart_text;
+            const bool given = told.size() > 1 && !told[1].empty();
+            page->set_fuel_aboard(plain && !given ? std::string("Fuel aboard: ")
+                                                  : chart_journey_words().fuel_onboard,
+                                  [this] {
+                                      int fuel = 0;
+                                      for (const auto e : world_.view<trade::ship_cargo>())
+                                          fuel = world_.get<trade::ship_cargo>(e).fuel;
+                                      return fuel;
+                                  });
+        }
         const auto& info = world_.get<star_system_info>(system);
         const auto& descriptions = content_->screens().system_page.descriptions;
         if (static_cast<std::size_t>(info.index) < descriptions.size())

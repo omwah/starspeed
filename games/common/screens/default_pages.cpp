@@ -36,94 +36,10 @@ default_metrics default_metrics_for(const default_page_frame& frame, const conte
     return m;
 }
 
-system_view_layout default_system_view_layout(const default_metrics& m, bool descriptions,
-                                              bool picture, bool fuel) {
+system_view_layout default_system_view_layout(const default_metrics& m) {
     system_view_layout l;
-    const int W = m.space.width, H = m.space.height, row = m.row, text = m.text;
-    const int mg = m.margin, pd = m.pad;
     l.space = m.space;
-    l.title = {0, W, mg};
-    const int top = mg + text + mg;
-
-    // How much the page can hold: the facts take some lines (the owner, the status, the position, the
-    // heading of the deposits, the deposits, a description, what mining said), the menu six.
-    struct plan {
-        bool merged = false, hint = true;
-        int deposits = 1, description = 0;
-    };
-    const auto facts_rows = [fuel](const plan& p) {
-        return (p.merged ? 2 : 3) + (fuel ? 1 : 0) + 1 + p.deposits + p.description + 1;
-    };
-    const auto facts_height = [&](const plan& p) { return 2 * pd + facts_rows(p) * row; };
-    const int menu_height = 2 * pd + 6 * row;
-    const auto fits = [&](const plan& p) {
-        const int below = p.hint ? mg + text : 0;
-        const int body = facts_height(p) + mg + menu_height;
-        return top + body + mg + below + mg <= H;
-    };
-    plan chosen{true, false, 1, 0};
-    bool found = false;
-    for (const bool merged : {false, true}) {
-        for (const bool hint : {true, false}) {
-            for (const int description : {descriptions ? 2 : 0, 0}) {
-                for (int deposits = 4; deposits >= 1 && !found; --deposits) {
-                    const plan p{merged, hint, deposits, description};
-                    if (fits(p))
-                        chosen = p, found = true;
-                }
-                if (found)
-                    break;
-            }
-            if (found)
-                break;
-        }
-        if (found)
-            break;
-    }
-    const plan& p = chosen;
-
-    // The frames: the facts (with the picture beside them in a wide space), and the menu under them.
-    const bool beside = picture && m.wide();
-    const int facts_h = facts_height(p);
-    const int facts_w = beside ? (W - 3 * mg) / 2 : W - 2 * mg;
-    l.frame = {mg, top, facts_w, facts_h};
-    if (beside) {
-        const int x = mg + facts_w + mg;
-        l.picture = system_view_layout::picture_area{{x, top, W - mg - x, facts_h}, "systems", true};
-    }
-    const int menu_x = mg, menu_w = W - 2 * mg, menu_y = top + facts_h + mg, menu_h = menu_height;
-    l.menu_frame = render::rect{menu_x, menu_y, menu_w, menu_h};
-
-    const int ix = mg + pd + 1, inner = facts_w - 2 * pd - 2;
-    int y = top + pd;
-    l.owner = {ix, y};
-    if (p.merged)
-        l.status = {ix + inner / 2, y};
-    else
-        l.status = {ix, y += row};
-    l.position = {ix, y += row};
-    if (fuel)
-        l.fuel = system_view_layout::place{ix, y += row};
-    l.deposits_heading = {ix, y += row};
-    const int columns = inner >= 40 * m.glyph ? 2 : 1;
-    l.deposits = {{ix + 2 * m.glyph, y + row}, columns, inner / columns, row};
-    l.nothing = l.deposits.first;
-    y += row * p.deposits;
-    if (p.description > 0)
-        l.description = system_view_layout::description_lines{{ix, y + row}, inner, p.description,
-                                                              row};
-    y += row * p.description;
-    l.message = {ix, y + row};
-
-    // (The menu's room: the page draws it as wide as its lines' words need.)
-    l.menu = {{menu_x + pd + 2, menu_y + pd}, menu_w - 2 * pd, row};
-    l.pointer = pointer_places_of(l.menu);
-    if (p.hint) {
-        l.hint = system_hint;
-        l.hint_at = {mg, H - mg - text};
-    }
     l.hide_closed = true;
-    l.panels = true;
     return l;
 }
 
@@ -215,43 +131,6 @@ default_talk_page default_talk_page_for(const default_metrics& m, const render::
     page.places = default_talk_geometry_for(m, count, list.place(r, font, free).area.h);
     page.replies = list.place(r, font, page.places.answers_look(m));
     return page;
-}
-
-default_trade_geometry default_trade_geometry_for(const default_metrics& m, int buttons) {
-    default_trade_geometry g;
-    const int W = m.space.width, H = m.space.height;
-    g.wide = m.wide();
-    g.hint_y = H - m.margin - m.text;
-    g.button_h = m.row + 2;
-    const int across = std::max(buttons, 3);
-    if (g.wide) {
-        // From the bottom up: the keys, the message in a bar, the buttons and a rule over them; the
-        // lists and the table between them take what is left under the title's bar.
-        const int title_h = m.text + 2 * m.pad;
-        g.title_bar = {m.margin, m.margin, W - 2 * m.margin, title_h};
-        g.top = m.margin + title_h + m.margin;
-        const int message_h = m.row + 2;
-        g.message_bar = {m.margin, g.hint_y - 3 - message_h, W - 2 * m.margin, message_h};
-        g.button_y = g.message_bar.y - m.margin - g.button_h;
-        g.rule_y = g.button_y - m.margin / 2 - 1;
-        g.frame_h = std::max(m.row * 3, g.rule_y - m.margin - g.top);
-        g.frame_w = (W - 4 * m.margin) * 34 / 100;
-        g.middle_w = W - 4 * m.margin - 2 * g.frame_w;
-        g.middle = {m.margin + g.frame_w + m.margin, g.top, g.middle_w, g.frame_h};
-        g.info_y = g.middle.y;
-        g.button_w = std::min((W - (across + 1) * m.margin) / across, 12 * m.glyph + 2 * m.pad);
-    } else {
-        // From the bottom up: the keys, the buttons, five lines of what is on the table; the lists
-        // take what is left.
-        g.top = m.margin + m.text + m.margin;
-        g.button_y = g.hint_y - m.margin - g.button_h;
-        g.info_y = g.button_y - m.margin / 2 - 5 * m.row;
-        g.frame_h = std::max(m.row * 3, g.info_y - m.margin - g.top);
-        g.frame_w = (W - 3 * m.margin) / 2;
-        g.button_w = (W - (across + 1) * m.margin) / across;
-    }
-    g.rows = std::max(1, (g.frame_h - 2 * m.pad - m.row) / m.row);
-    return g;
 }
 
 void draw_default_panel(render::renderer& r, const ui::theme& colours, const render::rect& area,

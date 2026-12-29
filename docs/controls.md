@@ -418,13 +418,18 @@ and to stop it you turn it against its velocity and burn. Other ships fly as the
 
 The chart, system, trade and talk pages that a [pack](modding/experimental/packs.md#the-pages-a-pack-gets-by-default)
 gets when it gives no layout for them are moved with the arrow keys alone: Up and Down move, Left and Right go
-between lists, buttons and pages, Return chooses (and travels, on the chart) and Escape goes back. They use the menu
+between buttons and pages, Return chooses (and travels, on the chart) and Escape goes back. They use the menu
 actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`) so the bindings above change them, and
 the gamepad works as in the menus. The mouse works as in the menus too: point at a line or a button to choose it,
 click it to do what Return does there (on the chart, travel), click empty space or a dimmed line to do nothing,
-and turn the wheel to move the chosen line of a list three lines at a time; a click on an arrow of a list's
-scroll bar does the same. The trade page's lists, which hold headings for the kinds of items, are walked past the
-headings, and the wheel over a list moves it three entries. The chart's comma, period, S, H, I and M, and the
+and turn the wheel to go through a long list.
+
+The trade page has the deal, the clear and the way out under its goods (Down from the last good). Over a room, or on
+a small display, its goods are one list: Left gives one, Right takes one, and Return puts on one more; a click on the
+arrows of a line does the same. With no room behind it, it has two lists and a table between them: Left and Right go
+from one to the next, and Return, or a click, puts a good on the table or takes it back.
+
+The chart's comma, period, S, H, I and M, and the
 trade page's A, C, Tab and Space, belong to the original games' pages and do nothing on a default page. A page a
 pack gives its own layout for takes the arrow keys, Return and Escape as well as those keys; the original games
 keep their own keys, which the table at the end lists.

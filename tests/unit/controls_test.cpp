@@ -837,3 +837,93 @@ TEST(page_controls, the_words_of_a_pair_can_be_read_where_the_switchs_track_is_n
     EXPECT_EQ(std::ranges::count(seen, 0), 0);
     EXPECT_GT(std::ranges::count(seen, theme.at("row_focus")), 0);
 }
+
+// ---- lines and buttons a page draws itself
+
+TEST(page_controls, a_page_draws_the_inside_of_its_own_lines_and_is_told_which_has_the_focus) {
+    std::vector<std::string> drawn;
+    bench b([&] {
+        ui::control_page page;
+        page.scroll("list", 3, {.at = render::rect{10, 10, 200, 62}});
+        for (const char* name : {"A", "B"}) {
+            ui::control_options o;
+            o.paint = [&drawn, name](const ui::control_paint& on) {
+                drawn.push_back(std::string(name) + (on.focused ? "+" : "") +
+                                (on.area.w > 0 ? "" : "?"));
+            };
+            page.line(name, {}, {}, std::move(o));
+        }
+        page.end();
+        return page;
+    });
+    b.press("key:down");
+    drawn.clear();
+    b.set.draw(b.r, b.font, b.skin);
+    EXPECT_EQ(drawn, (std::vector<std::string>{"A", "B+"}));
+}
+
+TEST(page_controls, a_line_with_steps_tells_left_and_right_and_clicks_on_its_arrows) {
+    using kind = ui::control_event::kind;
+    bench b([] {
+        ui::control_page page;
+        page.scroll("list", 3, {.at = render::rect{10, 10, 200, 62}});
+        page.line("A", {}, {}, {.steps = 40});
+        page.line("B", {}, {}, {.steps = 40});
+        page.end();
+        return page;
+    });
+    const auto told = [&](kind what, int value) {
+        return b.events.size() == 1 && b.events[0].what == what && b.events[0].id == "list/B" &&
+               (what != kind::changed || b.events[0].value == value);
+    };
+    b.press("key:down");
+    b.press("key:left");
+    EXPECT_TRUE(told(kind::changed, -1));
+    b.press("key:right");
+    EXPECT_TRUE(told(kind::changed, 1));
+    EXPECT_EQ(b.focus(), "list/B");
+    b.press("key:return");
+    EXPECT_TRUE(told(kind::chosen, 0));
+    const auto a = b.set.find("list/B")->area;
+    b.point(a.x + a.w - 35, a.y + 4);
+    b.click();
+    EXPECT_TRUE(told(kind::changed, -1));
+    b.point(a.x + a.w - 5, a.y + 4);
+    b.click();
+    EXPECT_TRUE(told(kind::changed, 1));
+    b.point(a.x + 5, a.y + 4);
+    b.click();
+    EXPECT_TRUE(told(kind::chosen, 0));
+}
+
+TEST(page_controls, a_scrolling_area_can_have_lower_lines_and_keep_the_words_over_a_line) {
+    bench b([] {
+        ui::control_page page;
+        ui::control_options list;
+        list.at = render::rect{10, 10, 200, 33};
+        list.line_height = 11;
+        list.headings = true;
+        page.scroll("list", 3, std::move(list));
+        page.words("First");
+        for (const char* name : {"A", "B", "C"})
+            page.line(name, {}, {});
+        page.words("Second");
+        for (const char* name : {"D", "E", "F"})
+            page.line(name, {}, {});
+        page.end();
+        return page;
+    });
+    EXPECT_EQ(b.set.find("list/A")->area.y, 21);
+    EXPECT_EQ(b.set.find("list/B")->area.y, 32);
+    for (int i = 0; i < 5; ++i)
+        b.press("key:down");
+    EXPECT_EQ(b.focus(), "list/F");
+    b.press("key:up");
+    b.press("key:up"); // (to D, whose words over it come into view with it)
+    EXPECT_EQ(b.focus(), "list/D");
+    EXPECT_EQ(b.set.scrolled("list"), 4);
+    for (int i = 0; i < 3; ++i)
+        b.press("key:up");
+    EXPECT_EQ(b.focus(), "list/A");
+    EXPECT_EQ(b.set.scrolled("list"), 0);
+}
