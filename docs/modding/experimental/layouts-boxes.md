@@ -9,8 +9,9 @@ script's call a box's keys, over these ([words and choices](scenes-3d.md#words-a
 There are three kinds of box:
 
 - **`words`**: the default talk page's words: a panel with a frame, the speaker's name on its first line, the words
-  wrapped to the box, and pages of words turned with Left and Right when they do not fit (the page count at the
-  bottom right). No speaker's picture.
+  wrapped to the box, and pages of words when they do not fit, with the page count at the bottom right and, where
+  there is room beside it, a word on how to turn them. Left and Right, Page Up and Page Down and the wheel turn them;
+  a click in the box goes to the next, and one on the left half of the count to the one before. No speaker's picture.
 - **`answers`**: the default talk page's menu of answers: buttons on a panel, one to a row, the chosen one lit and
   marked with an arrow's head. The menu is as wide as its longest answer (never narrower than ten times the height of
   its letters, never wider than its `w`); an answer longer than that goes on in a second line of a taller button. A

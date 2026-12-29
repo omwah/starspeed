@@ -83,7 +83,7 @@ layout are still needed and checked, but the panel, its window and the scroll bu
 The screen then has a thin bezel with the speaker's name, a signal light and the button of the list; the scene at
 `captions.scene`; and what the speaker says in two lines at a time over a soft shade, in the speaker's font of the
 `talk` fonts. The words are broken by their measured width (`width`), whatever line breaks the file gives them.
-Where they take more than one page, a figure says which page is shown: Return, Space, a click, the right arrow, Page
+Where they take more than one page, a figure says which page is shown: Return, Space, a click, the right or the down arrow, Page
 Down, the wheel turned down or a gamepad's south button turns to the next, and the left arrow, Page Up or the wheel
 turned up goes back. Under the last page are the choices, one to a line, in the font `label_font` names, standing as
 one block in the middle of their area, which runs from `choices_top` to the bezel; past `choice_rows` of them they go

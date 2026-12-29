@@ -493,14 +493,66 @@ int screen::pages_of(const ui::screen_context& ctx, const saying& said) {
     return ui::words_box::pages(ctx.renderer, font, words_look(said, font, ctx.colors), said.text);
 }
 
-bool screen::pages_take_keys(const ui::screen_context& ctx) {
-    if (!ctx.input.pressed("ui.left") && !ctx.input.pressed("ui.right"))
+bool screen::wheel_is_the_answers(const ui::screen_context& ctx) {
+    const auto& up = assets_.scene->choice();
+    if (!up)
+        return false;
+    show_choice(ctx);
+    const auto& in = ctx.input;
+    const auto& font = font_of(ctx, up->look.font);
+    if (up->look.kind == ui::box_kind::menu) {
+        const auto w = menu_window_of(*up, menu_list_.selected(), font, ctx.colors);
+        const auto top = w.look.bar_of(0), last = w.look.bar_of(w.rows - 1);
+        return menu_bar(w, static_cast<int>(menu_list_.items().size())).needed() &&
+               ui::inside({top.x, top.y, top.w, last.y + last.h - top.y}, in.pointer_x(),
+                          in.pointer_y());
+    }
+    const auto at = answers_placed(ctx.renderer, *up, font, ctx.colors);
+    return at.bar.needed() && ui::inside(at.area, in.pointer_x(), in.pointer_y());
+}
+
+bool screen::pages_take_input(const ui::screen_context& ctx) {
+    const auto& in = ctx.input;
+    const bool keys = in.pressed("ui.left") || in.pressed("ui.right") ||
+                      in.code_pressed("key:pageup") || in.code_pressed("key:pagedown");
+    const bool click = in.code_pressed("mouse:left");
+    const bool wheel = ui::list_notches(in) != 0;
+    if (!keys && !click && !wheel)
         return false;
     auto& scene = *assets_.scene;
-    for (const auto* said : scene.sayings(scene.tick()))
-        if (pages_of(ctx, *said) > 1)
+    for (const auto* said : scene.sayings(scene.tick())) {
+        const int pages = pages_of(ctx, *said);
+        if (pages <= 1)
+            continue;
+        if (keys || (wheel && !wheel_is_the_answers(ctx)))
             return true;
+        // (Asked of a copy: `turn_pages` turns the box itself.)
+        const auto& font = font_of(ctx, said->look.font);
+        auto box = words_shown(*said).box;
+        if (click &&
+            box.point(in, ctx.renderer, font, words_look(*said, font, ctx.colors), pages, false))
+            return true;
+    }
     return false;
+}
+
+screen::words_state& screen::words_shown(const saying& said) {
+    auto& state = words_[said.box];
+    if (state.serial != said.serial) {
+        state.serial = said.serial;
+        state.box.first_page();
+    }
+    return state;
+}
+
+bool screen::next_page(const ui::screen_context& ctx) {
+    auto& scene = *assets_.scene;
+    bool turned = false;
+    for (const auto* said : scene.sayings(scene.tick())) {
+        if (words_shown(*said).box.go_on(pages_of(ctx, *said)))
+            turned = true;
+    }
+    return turned;
 }
 
 void screen::show_choice(const ui::screen_context& ctx) {
@@ -534,6 +586,11 @@ void screen::answer_choice(ui::screen_context& ctx) {
         return shown >= 0 && static_cast<std::size_t>(shown) < up.numbers.size()
                    ? up.numbers[static_cast<std::size_t>(shown)]
                    : up.fallback;
+    };
+    // (The one answer there is goes on through the pages of the words first.)
+    const auto take = [&](int shown) {
+        if (up.answers.size() != 1 || !next_page(ctx))
+            scene.answer(number_of(shown));
     };
     if (assets_.answers) {
         // (No player: the next answer given, or the default where there is none, or it is not
@@ -581,7 +638,7 @@ void screen::answer_choice(ui::screen_context& ctx) {
             menu_list_.select(w.first + shown.selected());
         if (pointed.clicked) {
             if (pointed.line)
-                scene.answer(number_of(w.first + *pointed.line));
+                take(w.first + *pointed.line);
             return;
         }
         if (const int notches = ui::list_notches(in); notches != 0)
@@ -590,17 +647,17 @@ void screen::answer_choice(ui::screen_context& ctx) {
         const bool chosen = menu_list_.handle(in) == ui::menu::result::chosen;
         menu_first_ = menu_window_of(up, menu_list_.selected(), font, ctx.colors).first;
         if (chosen)
-            scene.answer(number_of(menu_list_.selected()));
+            take(menu_list_.selected());
         return;
     }
     int chosen = -1;
     if (answer_list_.point(in, answers_placed(ctx.renderer, up, font, ctx.colors), chosen)) {
         if (chosen >= 0)
-            scene.answer(number_of(chosen));
+            take(chosen);
         return;
     }
     if (answer_list_.handle(in) == ui::menu::result::chosen)
-        scene.answer(number_of(answer_list_.selected()));
+        take(answer_list_.selected());
 }
 
 void screen::press_key(ui::screen_context& ctx) {
@@ -610,38 +667,33 @@ void screen::press_key(ui::screen_context& ctx) {
         return;
     }
     const auto& in = ctx.input;
-    // (Left and Right turn the pages of words that have more than one, and go on with nothing.)
-    if ((in.any_pressed() && !in.pressed("ui.back") && !pages_take_keys(ctx)) ||
-        in.code_pressed("mouse:left"))
+    // (What turns the pages of words that have more than one goes on with nothing.)
+    if (((in.any_pressed() && !in.pressed("ui.back")) || in.code_pressed("mouse:left")) &&
+        !pages_take_input(ctx))
         scene.press_key();
 }
 
 void screen::turn_pages(ui::screen_context& ctx) {
     auto& scene = *assets_.scene;
     for (const auto* said : scene.sayings(scene.tick())) {
-        auto& state = words_[said->box];
-        if (state.serial != said->serial) {
-            state.serial = said->serial;
-            state.box.first_page();
-        }
+        auto& state = words_shown(*said);
         state.box.handle(ctx.input);
         const auto& font = font_of(ctx, said->look.font);
-        state.box.hold(ui::words_box::pages(ctx.renderer, font, words_look(*said, font, ctx.colors),
-                                            said->text));
+        const int pages = pages_of(ctx, *said);
+        state.box.point(ctx.input, ctx.renderer, font, words_look(*said, font, ctx.colors), pages,
+                        !wheel_is_the_answers(ctx));
+        state.box.hold(pages);
     }
 }
 
 void screen::draw_boxes(ui::screen_context& ctx) {
     auto& scene = *assets_.scene;
+    const auto hint = ui::page_hint_for(ctx.input);
     for (const auto* said : scene.sayings(scene.shown_tick())) {
-        auto& state = words_[said->box];
-        if (state.serial != said->serial) {
-            state.serial = said->serial;
-            state.box.first_page();
-        }
+        auto& state = words_shown(*said);
         const auto& font = font_of(ctx, said->look.font);
         state.box.draw(ctx.renderer, font, words_look(*said, font, ctx.colors), said->speaker,
-                       std::string_view(said->text));
+                       std::string_view(said->text), &hint);
     }
     const auto& up = scene.choice();
     if (!up)
@@ -805,8 +857,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     } else if (scene.choice()) {
         // (At a choice, Escape takes its default whatever skips the scene.)
         met_input_ = true;
-        answer_choice(ctx);
-    } else if (skip_pressed(ctx) && !pages_take_keys(ctx)) {
+        if (assets_.answers || !pages_take_input(ctx))
+            answer_choice(ctx);
+    } else if (skip_pressed(ctx) && !pages_take_input(ctx)) {
         script.skipped(scene);
         return finish(ctx, true);
     } else if (scene.waiting().what == wait::kind::key) {

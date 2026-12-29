@@ -342,13 +342,15 @@ void conversation_screen::captions_input(screen_context& ctx, int& chosen) {
     }
     const int wheel = ui::wheel_way(in);
     if (caption_page_ > 0 &&
-        (in.pressed("ui.left") || in.code_pressed("key:pageup") || wheel < 0)) {
+        (in.pressed("ui.left") || in.code_pressed("key:pageup") || wheel < 0 ||
+         // (Up and Down are the choices' once these are up, under the last page.)
+         (in.pressed("ui.up") && caption_page_ + 1 < caption_pages()))) {
         --caption_page_;
         return;
     }
     if (caption_page_ + 1 < caption_pages()) {
-        if (in.pressed("ui.select") || in.pressed("ui.right") || in.code_pressed("key:pagedown") ||
-            wheel > 0)
+        if (in.pressed("ui.select") || in.pressed("ui.right") || in.pressed("ui.down") ||
+            in.code_pressed("key:pagedown") || wheel > 0)
             ++caption_page_;
         return;
     }

@@ -1227,9 +1227,10 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (auto over = leave_page_())
             return screen_action::push(std::move(over));
     int chosen = -1;
-    // (The plain page for a pack's frame turns the pages of words that do not fit.)
-    if (metrics_ && !(tr_ && scene_) && !presenter_)
-        words_.handle(ctx.input);
+    // (The plain page for a pack's frame turns the pages of words that do not fit; the one reply
+    // there is goes on through them first.)
+    const bool plain = metrics_ && !(tr_ && scene_) && !presenter_;
+    const bool page_turned = plain && turn_words(ctx);
     if (presenter_) {
         // (Shown elsewhere: the presenter gives the offer taken.)
         present();
@@ -1276,11 +1277,15 @@ screen_action conversation_screen::update(screen_context& ctx) {
                    wheel != 0 && can_scroll(wheel < 0 ? 1 : 2)) {
             begin_scroll(wheel < 0 ? 1 : 2); // (the wheel: a line a notch, where there is one)
         }
+    } else if (page_turned) {
+        // (the wheel or a click turned a page of the words)
     } else if (metrics_ && point_at_choice(ctx.renderer, ctx.font, ctx.input, chosen)) {
         // (the pointer took a line, or a click that took none did nothing)
     } else if (answers_.handle(ctx.input) == ui::menu::result::chosen) {
         chosen = answers_.selected();
     }
+    if (plain && chosen >= 0 && answers_.items().size() <= 1 && words_.go_on(words_pages(ctx)))
+        chosen = -1;
     if (picked_ >= 0) {
         chosen = option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
         picked_ = -1;
@@ -1394,6 +1399,31 @@ bool conversation_screen::point_at_choice(const render::renderer& r, const conte
                                           const input::input_state& in, int& chosen) {
     // (The replies are where the page draws them, laid out for those there are.)
     return answers_.point(in, default_talk_page_for(*metrics_, r, font, answers_).replies, chosen);
+}
+
+int conversation_screen::words_pages(const screen_context& ctx) {
+    const int node = runner_.node();
+    if (!runner_.current() || node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return 1;
+    const auto page = default_talk_page_for(*metrics_, ctx.renderer, ctx.font, answers_);
+    return ui::words_box::pages(ctx.renderer, ctx.font,
+                                page.places.words_look(*metrics_, ctx.colors),
+                                formats::unwrap_text(said(static_cast<std::size_t>(node))));
+}
+
+bool conversation_screen::turn_words(const screen_context& ctx) {
+    const auto& in = ctx.input;
+    if (paged_node_ != runner_.node())
+        paged_node_ = runner_.node(), words_.first_page();
+    words_.handle(in);
+    if (!in.code_pressed("mouse:left") && ui::list_notches(in) == 0)
+        return false;
+    const auto page = default_talk_page_for(*metrics_, ctx.renderer, ctx.font, answers_);
+    // (Over the replies the wheel is theirs where they scroll.)
+    const bool theirs =
+        page.replies.bar.needed() && ui::inside(page.replies.area, in.pointer_x(), in.pointer_y());
+    return words_.point(in, ctx.renderer, ctx.font, page.places.words_look(*metrics_, ctx.colors),
+                        words_pages(ctx), !theirs);
 }
 
 void conversation_screen::draw_default(screen_context& ctx) {

@@ -343,15 +343,18 @@ up a choice the player must answer.
 **The speech-skip key** is the act key (a click, Return, Space or a pad's South, `room.act`): while a handler that
 blocks runs, it ends the words that the thread blocking waits on (`r.say`'s), and only those. Words a thread that
 blocks nothing waits on, words in the background and a question run their time. While words have more than one page
-(more than four lines), Left and Right turn their pages while a handler blocks; while none does, Left and Right go
-through the room's objects, and words in the background show their first page only: keep such words to four lines,
-or say them from a handler that blocks.
+(more than four lines) and a handler blocks, Left and Right (on a pad too), Page Up and Page Down and the wheel turn
+their pages, a click in their box shows the next, and the box says so beside its page count; the speech-skip key goes
+through the pages that are left before it ends the words. While no handler blocks, Left and Right go through the
+room's objects, and words in the background show their first page only: keep such words to four lines, or say them
+from a handler that blocks.
 
 **At a choice** the strip takes the keys: the pointer over an answer chooses it and a click takes it, the wheel goes
-three answers a notch, Up and Down, Tab (with Shift: back) and a pad's shoulders go through them (Tab and the
-shoulders round from the last to the first), and Return, Space or a pad's South takes the one chosen. The leave key
-leaves the room as at any time (in a room that it does not leave, it takes the default). Nothing else of the room is
-pointed at meanwhile.
+three answers a notch (while the words have more than one page it turns those, but over answers that scroll), Up and
+Down, Tab (with Shift: back) and a pad's shoulders go through them (Tab and the shoulders round from the last to the
+first), and Return, Space or a pad's South takes the one chosen. A choice of one answer ("Go on") shows the pages of
+the words that are left before it is taken. The leave key leaves the room as at any time (in a room that it does not
+leave, it takes the default). Nothing else of the room is pointed at meanwhile.
 
 **The size of the words.** What a room says, its answers, its captions, the names over its things and the line at its foot
 are as large as the words on the game's [default pages](packs.md#the-pages-a-pack-gets-by-default), however fine the room's

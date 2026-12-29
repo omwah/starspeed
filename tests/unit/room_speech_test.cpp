@@ -881,6 +881,106 @@ TEST(room_speech, pages_are_turned_and_held_as_the_room_runs_not_as_it_is_drawn)
     EXPECT_EQ(room->words_page(id), last - 1) << "held at the last page, one back is one back";
 }
 
+namespace {
+
+/// A room whose wheel asks something in words of more than one page, with `answers` to choose from.
+struct long_question {
+    speech_run w;
+    room::screen* room = nullptr;
+    std::int64_t id = 0;
+    long_question(const std::string& name, const std::string& answers, const char* layer = "")
+        : w(name,
+            script_copy(
+                name, "",
+                "local n = r.choice({name = 'long', by = 'wheel', default = 1, answers = {" +
+                    answers + "}, words = string.rep('words ', 120)})"),
+            "talk.input", 140) {
+        if (*layer)
+            w.run.preferences->change([&](settings::settings& s) { s.controls.flight = layer; });
+        room = w.enter();
+        if (room && !room->room().lines().empty())
+            id = room->room().lines()[0].id;
+    }
+    int page() const { return room->words_page(id); }
+    bool press(const char* code) { return long_ebb_tests::press(*w.walk, code); }
+    render::rect box() const {
+        return room
+            ->speech_look(w.run.session->renderer(), w.run.session->font(), {},
+                          room->room().lines()[0])
+            .area;
+    }
+};
+
+} // namespace
+
+TEST(room_speech, a_long_question_is_read_to_its_end_with_every_control_a_player_has) {
+    for (const char* layer : {"original", "quick"}) {
+        long_question q(std::string("long_") + layer, "'One', 'Two', 'Three'", layer);
+        ASSERT_NE(q.room, nullptr) << q.w.failure;
+        ASSERT_NE(q.id, 0);
+        ASSERT_TRUE(q.room->room().choice());
+        // (The pointer away from the words and the answers, then over the answers.)
+        for (const auto& [x, y] : {std::pair{4, 4}, std::pair{320, 330}}) {
+            q.w.point(x, y);
+            const int chosen = q.room->strip_chosen();
+            for (const auto& [on, back] :
+                 {std::pair{"key:right", "key:left"}, std::pair{"key:pagedown", "key:pageup"},
+                  std::pair{"mouse:wheel_down", "mouse:wheel_up"},
+                  std::pair{"pad:dpad_right", "pad:dpad_left"}}) {
+                ASSERT_EQ(q.page(), 0) << layer << ' ' << on;
+                ASSERT_TRUE(q.press(on));
+                EXPECT_EQ(q.page(), 1) << layer << ' ' << on;
+                ASSERT_TRUE(q.press(back));
+                EXPECT_EQ(q.page(), 0) << layer << ' ' << back;
+            }
+            EXPECT_EQ(q.room->strip_chosen(), chosen) << "the wheel turns the words' pages";
+        }
+        // A click on the words shows the next page, and one on the count's left arrow the last.
+        const auto box = q.box();
+        q.w.point(box.x + box.w / 2, box.y + box.h / 3);
+        q.w.click();
+        EXPECT_EQ(q.page(), 1);
+        const auto count =
+            q.w.run.session->renderer().text_width(q.w.run.session->font(), "<  2/9  >");
+        q.w.point(box.x + box.w - count, box.y + box.h - 8);
+        q.w.click();
+        EXPECT_EQ(q.page(), 0);
+        // None of it answers, and an answer among several is taken from any page.
+        ASSERT_TRUE(q.room->room().choice());
+        ASSERT_TRUE(q.press("key:return"));
+        EXPECT_FALSE(q.room->room().choice());
+    }
+}
+
+TEST(room_speech, the_one_answer_there_is_goes_through_the_pages_first) {
+    long_question q("one_answer", "'Go on'");
+    ASSERT_NE(q.room, nullptr) << q.w.failure;
+    int presses = 0;
+    for (; q.room->room().choice() && presses < 50; ++presses) {
+        EXPECT_EQ(q.page(), presses);
+        ASSERT_TRUE(q.press("key:return"));
+    }
+    EXPECT_GT(presses, 1) << "the words have more than one page";
+    EXPECT_LT(presses, 50);
+}
+
+TEST(room_speech, the_speech_skip_key_shows_the_rest_of_long_words_before_it_ends_them) {
+    const auto pack =
+        script_copy("skip_pages", "", "r.say({by = 'wheel', text = string.rep('words ', 120)})");
+    speech_run w("skip_pages", pack, "talk.input", 140);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr) << w.failure;
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    const auto id = room->room().lines()[0].id;
+    int presses = 0;
+    for (; room->room().line_up(id) && presses < 50; ++presses) {
+        EXPECT_EQ(room->words_page(id), presses);
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:space"));
+    }
+    EXPECT_GT(presses, 1);
+    EXPECT_LT(presses, 50);
+}
+
 TEST(room_speech, leaving_a_room_in_the_middle_of_its_talk_ends_the_talk) {
     const auto pack = talking_copy("leave");
     {

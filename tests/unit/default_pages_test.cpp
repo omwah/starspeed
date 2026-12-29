@@ -766,8 +766,9 @@ TEST(default_pages_mouse, the_wheel_scrolls_a_long_chart_list_and_the_pointer_fo
 namespace {
 
 /// A talk of five choices (three on the left, two on the right) of a node saying a word, and a reply.
-std::shared_ptr<const formats::dialog_bin> talk_bin() {
-    const std::vector<std::string> texts{"HELLO", "A", "B", "C", "R", "S", "Z"};
+std::shared_ptr<const formats::dialog_bin> talk_bin(const std::string& says = "HELLO",
+                                                    const std::string& reply = "Z") {
+    const std::vector<std::string> texts{says, "A", "B", "C", "R", "S", reply};
     std::string pool;
     std::vector<int> at;
     for (const auto& t : texts) {
@@ -859,6 +860,43 @@ TEST(default_pages_mouse, the_pointer_chooses_a_reply_of_the_plain_talk_and_a_cl
     point_at(s, line(0).first, line(0).second);
     click(s);
     EXPECT_EQ(talk->runner().node(), 1);
+}
+
+TEST(default_pages_mouse, a_long_speech_of_the_plain_talk_is_read_to_its_end) {
+    loaded run(make_pack("talk_long", head + hd_display));
+    ASSERT_NE(run.game, nullptr);
+    session s(run.game->font(), ui::default_bindings());
+    std::map<std::string, std::int64_t> vars;
+    std::string many;
+    for (int i = 0; i < 1500; ++i)
+        many += "WORDS ";
+    auto made = std::make_unique<screens::conversation_screen>(
+        talk_conversation(), talk_bin(many, many), vars, "TESTER", nullptr);
+    made->set_page_metrics(metrics_for(run));
+    auto* talk = made.get();
+    s.screens().push(std::move(made));
+    s.tick();
+    for (const auto& [on, back] :
+         {std::pair{"key:right", "key:left"}, std::pair{"key:pagedown", "key:pageup"},
+          std::pair{"mouse:wheel_down", "mouse:wheel_up"}}) {
+        s.tap(on);
+        EXPECT_EQ(talk->words_page(), 1) << on;
+        s.tap(back);
+        EXPECT_EQ(talk->words_page(), 0) << back;
+    }
+    const auto g = screens::default_talk_geometry_for(metrics_for(run), 5);
+    point_at(s, g.words.x + g.words.w / 2, g.words.y + g.words.h / 2);
+    click(s);
+    EXPECT_EQ(talk->words_page(), 1) << "a click on the words";
+    EXPECT_EQ(talk->runner().node(), 0);
+    // A reply among several is taken from any page; the only one goes through the pages first.
+    s.tap("key:return");
+    ASSERT_EQ(talk->runner().node(), 1);
+    int presses = 0;
+    for (; talk->runner().node() == 1 && presses < 100; ++presses)
+        s.tap("key:return");
+    EXPECT_GT(presses, 1);
+    EXPECT_LT(presses, 100);
 }
 
 TEST(default_pages_mouse, the_pointer_and_a_click_work_the_lists_and_buttons_of_the_trade_page) {
