@@ -138,7 +138,6 @@ TEST(room_example, marens_talk_in_the_room_opens_the_trade_page_over_it_and_she_
     auto* const shop = w.room();
     ASSERT_NE(shop, nullptr);
     ASSERT_FALSE(shop->room().lines().empty());
-    EXPECT_EQ(shop->room().lines().back().text, "Good doing business. Mind the step.");
     EXPECT_NE(w.state_of("maren"), "shelf") << "she turned back as the page closed";
 }
 

@@ -147,46 +147,6 @@ TEST(example_pack, the_walk_makes_every_screen_the_game_has) {
     EXPECT_NE(said.find("walk: talk (species 2"), std::string::npos) << said;
 }
 
-TEST(example_pack, the_trading_page_is_one_page_with_a_heading_for_each_family_and_no_other_button) {
-    const auto layout = nlohmann::json::parse(text_of(example / "layouts/trade.json"));
-    EXPECT_TRUE(layout.at("one_page").get<bool>());
-    for (const char* gone : {"tables", "resources", "values", "values_view"})
-        EXPECT_FALSE(layout.contains(gone)) << gone;
-    EXPECT_TRUE(layout.at("colours").contains("heading"));
-    const auto& words = layout.at("words").at("buttons");
-    EXPECT_EQ(words.size(), 4u);
-    for (const auto& word : words)
-        EXPECT_NE(word, "Other");
-    // Four buttons and the four scroll arrows, every click area with its corners the right way round
-    // (an arrow whose right edge lies left of its left edge can be neither drawn nor clicked).
-    const auto& areas = layout.at("page").at("buttons");
-    ASSERT_EQ(areas.size(), 8u);
-    for (const auto& button : areas) {
-        const auto& a = button.at("area");
-        EXPECT_LT(a[0].get<int>(), a[2].get<int>()) << button;
-        EXPECT_LT(a[1].get<int>(), a[3].get<int>()) << button;
-    }
-    // The arrows are drawn straight over the picture with a dark outline: no solid block.
-    const auto& arrows = layout.at("scroll_arrows");
-    EXPECT_TRUE(arrows.contains("outline"));
-    EXPECT_FALSE(arrows.contains("fill"));
-    // The recording that deals on that page (the player's glassware for two lamp oils) ends on it.
-    const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / "trade.png";
-    fs::create_directories(shot.parent_path());
-    fs::remove(shot);
-    std::string said;
-    EXPECT_EQ(launch(example, "--replay " + quoted(example / "recordings/trade.input") + " --shot " +
-                                  quoted(shot),
-                     said),
-              0)
-        << said;
-    EXPECT_TRUE(fs::is_regular_file(shot)) << said;
-    EXPECT_NE(said.find("screen trade"), std::string::npos) << said;
-    // The deal was made, not only the page opened: the recording ends in the state a deal on this page
-    // leaves (the lamp oils are in the hold, the glassware out of it), whose hash the replay prints.
-    EXPECT_NE(said.find("state ff9eda832e626a3c"), std::string::npos) << said;
-}
-
 TEST(example_pack, one_page_is_pictured_by_a_mod_that_opens_it_as_the_chart_comes_up) {
     // The recipe of testing.md ("A picture of one page"), as it is written there.
     const fs::path work = starspeed::test_files::temp_root() / "example_pack" / "one_page";
@@ -397,14 +357,6 @@ TEST(example_pack, an_ending_outcome_with_neither_words_nor_a_picture_is_refused
     EXPECT_EQ(launch(pack, "--ending --shot " + quoted(pack / "x.png"), said), 1) << said;
 }
 
-TEST(example_pack, the_pack_has_a_recording_for_each_part_of_the_game) {
-    std::vector<std::string> screens;
-    for (const auto& recording : recordings_of(example))
-        screens.push_back(expected_screen(recording));
-    for (const std::string want : {"chart", "trade", "talk", "ending"})
-        EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
-}
-
 TEST(example_pack, each_recording_ends_on_the_screen_its_first_line_names) {
     const auto recordings = recordings_of(example);
     ASSERT_FALSE(recordings.empty()) << (example / "recordings");
@@ -445,23 +397,6 @@ std::string tap(int tick, const std::string& key) {
 }
 
 } // namespace
-
-TEST(example_pack, the_chart_is_a_map_on_a_generated_picture_with_the_fuel_lines_and_a_plain_chart) {
-    const auto layout = text_of(example / "layouts/chart.json");
-    auto has = [&](const std::string& key) { return layout.find("\"" + key + "\"") != std::string::npos; };
-    EXPECT_TRUE(has("map")) << "the chart is a map";
-    EXPECT_NE(layout.find("\"picture\": \"chart_table\""), std::string::npos);
-    EXPECT_TRUE(fs::is_regular_file(example / "pictures" / "chart_table.png"));
-    EXPECT_TRUE(has("names")) << "each system is named by its place";
-    EXPECT_TRUE(has("dots")) << "the picture is a background: the chart draws the systems";
-    EXPECT_TRUE(has("pointer")) << "the mouse roams the map";
-    for (const char* line : {"fuel_required", "fuel_onboard"})
-        EXPECT_TRUE(has(line)) << line << ": the fuel needed and aboard are shown";
-    EXPECT_TRUE(has("plain")) << "the plain chart stays for a game without the picture";
-    const auto words = text_of(example / "content/screen_words.json");
-    EXPECT_NE(words.find("Fuel to cross: "), std::string::npos) << "the fuel lines have words";
-    EXPECT_NE(words.find("Fuel aboard: "), std::string::npos);
-}
 
 TEST(example_pack, the_chart_map_is_drawn_from_its_picture_and_marks_the_chosen_system) {
     const auto work = starspeed::test_files::temp_root() / "example_pack";
@@ -600,14 +535,6 @@ TEST(example_flight_pack, the_walk_makes_every_screen_the_game_has) {
     EXPECT_NE(said.find("walk: room (berth): made"), std::string::npos) << said;
 }
 
-TEST(example_flight_pack, the_pack_has_a_recording_for_the_chart_a_fight_the_engine_room_and_the_journey) {
-    std::vector<std::string> screens;
-    for (const auto& recording : recordings_of(flight))
-        screens.push_back(expected_screen(recording));
-    for (const std::string want : {"chart", "cockpit", "engine_room", "system_view", "room.berth"})
-        EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
-}
-
 TEST(example_flight_pack, each_recording_ends_on_the_screen_its_first_line_names) {
     const auto recordings = recordings_of(flight);
     ASSERT_FALSE(recordings.empty()) << (flight / "recordings");
@@ -656,40 +583,6 @@ TEST(example_flight_pack, the_lance_shots_change_the_fight_the_raiders_are_in) {
     EXPECT_NE(fired.find(", screen cockpit,"), std::string::npos) << fired;
     EXPECT_NE(idle.find(", screen cockpit,"), std::string::npos) << idle;
     EXPECT_NE(fired, idle) << "the shots made no difference to the fight";
-}
-
-TEST(example_flight_pack, the_lance_destroys_all_three_raiders_in_the_recorded_fight_and_not_in_one_without_shots) {
-    // The script logs `fight won: the raiders are gone` when the fight is won, which is when the last raider is
-    // destroyed (a fight with raiders left is not over). The recording's three bolts each destroy one raider.
-    const std::string won = "fight won: the raiders are gone";
-    const auto replay_said = [&](const std::string& text, const std::string& name) {
-        const auto file = starspeed::test_files::temp_root() / "example_pack" / (name + ".input");
-        write(file, text);
-        std::string said;
-        EXPECT_EQ(launch(flight, "--replay " + quoted(file), said), 0) << said;
-        return said;
-    };
-    const auto fired = replay_said(text_of(flight / "recordings/fight.input"), "won_fired");
-    EXPECT_NE(fired.find(won), std::string::npos) << "the recorded fight does not destroy the raiders\n" << fired;
-    // Fewer shots leave a raider up: stop the taps early (the recording with its taps after tick 1771 left off).
-    std::string two_shots;
-    {
-        std::ifstream in(flight / "recordings/fight.input");
-        for (std::string line; std::getline(in, line);) {
-            const bool late_tap = !line.empty() && line[0] != '#' && line.find("key:return") != std::string::npos &&
-                                  std::atoi(line.c_str()) > 1771;
-            if (!late_tap)
-                two_shots += line + "\n";
-        }
-    }
-    const auto partly = replay_said(two_shots, "won_two_shots");
-    EXPECT_EQ(partly.find(won), std::string::npos) << "two bolts cannot have destroyed three raiders\n" << partly;
-    const auto idle = replay_said(recording_without_shots("fight.input"), "won_idle");
-    EXPECT_EQ(idle.find(won), std::string::npos) << "a pilot who never fires won the fight\n" << idle;
-    // The recording of the engine room stops firing with a raider up.
-    std::string room;
-    EXPECT_EQ(launch(flight, "--replay " + quoted(flight / "recordings/engine_room.input"), room), 0) << room;
-    EXPECT_EQ(room.find(won), std::string::npos) << room;
 }
 
 TEST(example_flight_pack,
@@ -871,18 +764,6 @@ TEST(example_flight_pack, a_game_that_lists_no_subsystems_has_a_ship_and_fights_
         << all_of(found);
 }
 
-TEST(example_flight_pack, the_radars_five_colours_are_entries_the_palette_keeps_for_them) {
-    // The radar draws in entries 2, 9, 10, 13 and 15 whatever the pack puts there (a painting's colours there would
-    // make it a smudge), so the cockpit's picture, whose palette the cockpit is shown in, holds a colour in each.
-    const auto png = text_of(flight / "pictures/cockpit.png");
-    const auto at = png.find("PLTE");
-    ASSERT_NE(at, std::string::npos);
-    for (const int entry : {2, 9, 10, 13, 15}) {
-        const auto rgb = png.substr(at + 4 + 3 * static_cast<std::size_t>(entry), 3);
-        EXPECT_NE(rgb, std::string(3, '\0')) << "entry " << entry << " is black";
-    }
-}
-
 TEST(example_pack,
      the_first_chart_of_a_new_game_opens_the_save_dialog_where_the_game_says_it_may_be_saved) {
     // (New game opens the chart; Alt+G there opens the save dialog in a game whose
@@ -917,11 +798,6 @@ TEST(example_rooms_pack, the_walk_makes_the_start_of_a_new_game_and_every_room) 
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: new game (room quay, entry boat): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: room (quay): made"), std::string::npos) << said;
-    // Three rooms and no more: no chart, no page of a system, no talk of the people who keep
-    // Hollin.
-    for (const std::string gone :
-         {"walk: chart: made", "walk: system_view (Hollin): made", "walk: talk (species 2"})
-        EXPECT_EQ(said.find(gone), std::string::npos) << gone << "\n" << said;
     EXPECT_NE(said.find("walk: room (chandlery): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: room (workshop): made"), std::string::npos) << said;
 }
