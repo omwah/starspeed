@@ -17,6 +17,9 @@ A directory is a pack when it has a `game.toml`:
     own_rules = false       # optional: the game has its own rules (see below)
     subsystems = ["chart", "talks"]   # optional: the parts of the campaign the game has ([see](subsystems.md)); default all
 
+    [bindings]              # optional: the game's own default keys ([see](#the-games-own-keys-bindings))
+    "flight.heave_up" = ["key:w", "pad:dpad_up"]
+
     [program]               # the game's options, named as the tables of a game's own game.json are
     save_layout = 0
 
@@ -49,7 +52,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`), reported in the same way |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -96,6 +99,34 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   colours of their own.
 
 The original games take none of this: their pictures are the same at every window size.
+
+## The game's own keys: `[bindings]`
+
+A pack may say which keys and buttons work the program's actions in its game, in a table of `game.toml` that has the
+form of the settings file's (see [the controls](../../controls.md), which lists the actions, their default keys and how
+a key is written):
+
+    [bindings]
+    "flight.heave_up" = ["key:w", "pad:dpad_up"]
+    "flight.heave_down" = ["key:s", "pad:dpad_down"]
+    "flight.sway_left" = ["key:a"]
+    "flight.sway_right" = ["key:d"]
+    "flight.spindrive" = ["key:j"]     # S was its key: moved
+    "flight.airplane" = []             # A with Alt was its key: it has none
+
+- The list takes the place of the action's default keys, all of them; an action that is not named keeps its own. An
+  empty list leaves the action without a key until the player gives it one.
+- They are defaults: what the player chose in the settings goes over them, for this game as for every other, and
+  restoring the defaults in the Settings comes back to them.
+- The maneuvering thrusters (`flight.sway_...`, `flight.heave_...`, `flight.surge_...` and `flight.roll_...`) have no
+  keys until a game or the player gives them some, so a pack whose ship has
+  [thrusters](fight-world.md#maneuvering-thrusters) gives them here. Several letters are taken: S is the spindrive, E
+  the engine room, F the fighter, R the recall, and A and D with Alt held the airplane steering and the detail. Move or
+  clear those whose key you want.
+- A key of the game's own script (`register_action`) is given in the script, not here.
+- A pack that has the table says `format = 11`. `starspeed-pack check` reports one that does not, and warns of an action
+  there is none of, a code that is no key, button or mouse button, and two actions used on the same screen that share a
+  key because of the table. The game starts all the same, without the entries it cannot use.
 
 ## A game's own module, script and mods
 

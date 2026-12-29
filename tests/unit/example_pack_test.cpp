@@ -658,6 +658,37 @@ ss.room("berth", {}, function(r) print("aboard at " .. tostring(ss.docked_port()
     EXPECT_NE(said.find(", screen room.berth,"), std::string::npos) << said;
 }
 
+TEST(example_flight_pack, the_packs_own_keys_work_in_the_game_and_the_check_judges_them) {
+    // The key that goes aboard is moved to 1: the recording that goes aboard does so with 1.
+    const auto pack = copy_of(flight, "own_keys");
+    const auto toml = text_of(pack / "game.toml");
+    write(pack / "game.toml", toml + "\n[bindings]\n\"flight.board\" = [\"key:1\"]\n");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    auto recorded = text_of(flight / "recordings/dock.input");
+    const auto undocks = recorded.find("1100 down key:escape");
+    ASSERT_NE(undocks, std::string::npos);
+    recorded = recorded.substr(0, undocks) + "1100 end\n";
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "own_keys.input";
+    const auto ends = [&] {
+        write(file, recorded);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+        return ending_of(said);
+    };
+    EXPECT_NE(ends().find(", screen cockpit,"), std::string::npos);
+    for (std::size_t at = 0; (at = recorded.find("key:b\n", at)) != std::string::npos;)
+        recorded.replace(at, 5, "key:1");
+    EXPECT_NE(ends().find(", screen room.berth,"), std::string::npos);
+    // A key that is another action's too, and an action there is none of, are warnings.
+    write(pack / "game.toml", toml + "\n[bindings]\n\"flight.heave_down\" = [\"key:s\"]\n"
+                                     "\"flight.heave_upp\" = [\"key:w\"]\n");
+    const auto found = check_pack(pack);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.spindrive")) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.heave_upp")) << all_of(found);
+    EXPECT_EQ(found.size(), 2u) << all_of(found);
+}
+
 TEST(example_flight_pack,
      a_system_renamed_with_an_id_and_one_retired_leave_the_others_as_they_were) {
     // Haven is shown as Anchorage and Gaunt is taken out: the depot, its script and the scene at

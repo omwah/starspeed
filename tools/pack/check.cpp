@@ -203,6 +203,7 @@ public:
             check_talk_cuts();
             check_talk_text();
             check_deposit_words();
+            check_bindings();
             if (!has_errors(found_))
                 check_start();
             if (options_.unused)
@@ -271,6 +272,8 @@ private:
     /// with the files and the mods it was loaded from.
     std::unique_ptr<vfs::vfs> game_files_;
     ext::player_mods game_mods_;
+    input::bindings module_keys_;         ///< the default keys before the pack's own
+    std::vector<std::string> key_faults_; ///< what of the pack's own keys could not be given
     std::unique_ptr<games::host::game_host> game_;
     bool game_tried_ = false;
     bool modules_told_ = false; ///< `check_game_files` has told what loading the modules said
@@ -384,6 +387,28 @@ private:
             return;
         }
         manifest_ = std::move(*manifest);
+    }
+
+    /// The game's own default keys (`[bindings]`): each is for an action of the program's, and no
+    /// two actions used on one screen have a key in common because of them (warnings).
+    void check_bindings() {
+        if (manifest_->bindings.all().empty())
+            return;
+        const std::string file(gp::manifest_file);
+        if (manifest_->format < gp::bindings_format)
+            add(file, "format",
+                core::tr("check.bindings_need_format", {std::to_string(gp::bindings_format)}));
+        // (A game that does not load has told why.)
+        const auto* const game = loaded_game();
+        if (!game)
+            return;
+        for (const auto& fault : key_faults_)
+            add_warning(file, "[bindings]", fault);
+        const auto& table = game->actions()->table();
+        const auto before = games::ui::binding_conflicts(module_keys_, table);
+        for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table))
+            if (std::ranges::find(before, clash) == before.end())
+                add_warning(file, "[bindings]", core::tr("check.bindings_clash", {clash}));
     }
 
     /// The game's own script and bundled mods.
@@ -4021,6 +4046,9 @@ private:
                 add_module_error(loaded.error());
             return nullptr;
         }
+        // (The pack's own default keys, as the launcher gives them.)
+        module_keys_ = host->actions()->defaults();
+        key_faults_ = gp::apply_pack_bindings(host->actions_to_set(), *manifest_);
         // (The content as the game reads it whole, else a file at a time.)
         if (auto whole =
                 gp::read_pack_content(*game_files_, host->data().items, host->data().ship_layout))

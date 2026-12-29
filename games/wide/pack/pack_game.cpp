@@ -198,6 +198,15 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     return {};
 }
 
+std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
+                                             const pack_manifest& manifest) {
+    std::vector<std::string> faults;
+    for (const auto& [action, codes] : manifest.bindings.all())
+        if (const auto given = actions.set_defaults(manifest.id, action, codes); !given)
+            faults.push_back(given.error().message);
+    return faults;
+}
+
 namespace {
 
 /// The textures of a pack (`textures/textures.json`), each read the first time a model wears it.

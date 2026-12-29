@@ -199,6 +199,42 @@ TEST(pack_manifest, refuses_what_is_missing_or_unknown) {
         EXPECT_FALSE(games::pack::read_pack_manifest(text)) << text;
 }
 
+TEST(pack_manifest, a_games_own_keys_are_the_defaults_under_the_players) {
+    const std::string head = "id = \"x\"\nname = \"x\"\napi = 1\n";
+    const auto m = games::pack::read_pack_manifest(
+        head + "[bindings]\n\"flight.heave_up\" = [\"key:w\", \"pad:dpad_up\"]\n"
+               "\"flight.airplane\" = []\n\"flight.nothing\" = [\"key:n\"]\n"
+               "[bindings.flight]\nspindrive = [\"key:j\"]\n");
+    ASSERT_TRUE(m) << m.error().message;
+    EXPECT_EQ(m->options.find("heave_up"), std::string::npos); // (no option of the game's)
+    games::ui::action_registry actions;
+    const auto engine_room = actions.defaults().codes("flight.engine_room");
+    // (An action there is none of is told, and the others are given all the same.)
+    const auto faults = games::pack::apply_pack_bindings(actions, *m);
+    ASSERT_EQ(faults.size(), 1u);
+    EXPECT_NE(faults[0].find("flight.nothing"), std::string::npos) << faults[0];
+    using codes = std::vector<input::input_code>;
+    auto keys = actions.defaults();
+    EXPECT_EQ(keys.codes("flight.heave_up"), (codes{"key:w", "pad:dpad_up"}));
+    EXPECT_EQ(keys.codes("flight.spindrive"), codes{"key:j"});
+    EXPECT_TRUE(keys.codes("flight.airplane").empty());
+    EXPECT_EQ(keys.codes("flight.engine_room"), engine_room);
+    // The player's settings go over them.
+    input::bindings players;
+    players.set("flight.heave_up", {"key:p"});
+    keys.apply_overrides(players);
+    EXPECT_EQ(keys.codes("flight.heave_up"), codes{"key:p"});
+    EXPECT_EQ(keys.codes("flight.spindrive"), codes{"key:j"});
+    // What is not in the settings file's form is refused.
+    for (const char* bad : {"bindings = 3\n", "[bindings]\n\"flight.fire\" = \"key:w\"\n",
+                            "[bindings]\n\"flight.fire\" = [3]\n"}) {
+        const auto refused = games::pack::read_pack_manifest(head + bad);
+        ASSERT_FALSE(refused) << bad;
+        EXPECT_NE(refused.error().message.find("bindings"), std::string::npos)
+            << refused.error().message;
+    }
+}
+
 TEST(pack_manifest, a_game_may_name_a_module_from_the_list_it_is_given_and_no_other) {
     const std::string_view listed[] = {"starspeed.mine"};
     const auto m = games::pack::read_pack_manifest(

@@ -549,8 +549,9 @@ at their whole force is full), eases back after them; while the fighter is flown
 | the Log (`mod.long-ebb.log`, an action of the game's script, listed under Mods in the Settings) | L over the cockpit and the chart; L or Escape closes it (Alt-L is still the load dialog) | none |
 
 Where a key is shared (R, D, M, J, H) the Ctrl (`flight.ctrl`) or Alt held tells the two actions apart, and the plain one does not
-act while the other's modifier is held. A game's own keys are given by its module (`action_defaults` of The Long Ebb); the player's
-settings still override them as ever.
+act while the other's modifier is held. A game's own keys are given by its module (`action_defaults` of The Long Ebb), or by a pack in
+[`[bindings]` of its `game.toml`](modding/experimental/packs.md#the-games-own-keys-bindings); the player's settings
+still override them as ever.
 
 ## Actions
 
