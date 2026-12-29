@@ -1676,6 +1676,56 @@ paint_target layer_target(std::uint8_t* rgba, int width, int height, int per_uni
     return t;
 }
 
+/// The meshes of a view as they were placed, in the forms they were drawn in (see `mesh_depths`).
+/// The depths are those the software painter keeps, of the middles of the picture's pixels.
+class kept_depths final : public mesh_depths {
+public:
+    kept_depths(const view3d& view, const paint_target& target)
+        : width_(target.width), height_(target.height), per_unit_(std::max(1, target.per_unit)),
+          along_(std::abs(static_cast<double>(zoom_factor(view)))) {}
+
+    void add(const mesh_model& model, const mesh_placement& place) {
+        placed_.emplace_back(&model, place);
+    }
+
+    int width() const override { return width_; }
+    int height() const override { return height_; }
+    int per_unit() const override { return per_unit_; }
+    float at(double ahead) const override {
+        return static_cast<float>(near_depth / (along_ * ahead));
+    }
+    void over(const render::rect& pixels, std::vector<float>& depths) const override {
+        const auto size = static_cast<std::size_t>(pixels.w) * static_cast<std::size_t>(pixels.h);
+        depths.assign(size, -std::numeric_limits<float>::infinity());
+        // (Drawn on a picture of those pixels alone, whose colours nobody looks at.)
+        auto placed = placed_;
+        for (auto& [model, place] : placed) {
+            place.centre_x -= static_cast<double>(pixels.x) / per_unit_;
+            place.centre_y -= static_cast<double>(pixels.y) / per_unit_;
+        }
+        std::vector<std::uint8_t> colours(size * 4);
+        paint_meshes(placed, layer_target(colours.data(), pixels.w, pixels.h, per_unit_),
+                     {0, 0, pixels.w, pixels.h}, depths);
+    }
+
+private:
+    int width_, height_, per_unit_;
+    double along_; ///< what the camera's depth column is scaled by (see `real_view_matrix`)
+    placed_meshes placed_;
+};
+
+/// Has `kept` hold `model`, drawn as `object` in `view`, where the view's depths are kept.
+void keep_place(const std::shared_ptr<kept_depths>& kept, const view3d& view,
+                const draw_object& object, const paint_target& target, const mesh_model& model) {
+    if (kept)
+        kept->add(model, place_mesh(view, object, target.width, target.height, target.per_unit));
+}
+
+/// What a painter that begins `view` keeps its depths in (null: it is not to).
+std::shared_ptr<kept_depths> depths_to_keep(const view3d& view, const paint_target& target) {
+    return view.keep_depths && target.layer ? std::make_shared<kept_depths>(view, target) : nullptr;
+}
+
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
@@ -1688,6 +1738,7 @@ public:
         depth_ready_ = false;
         placed_.assign(samples_of(target), {});
         detail_.begin();
+        kept_places_ = depths_to_keep(view, target);
     }
 
     void draw(const draw_object& object) override {
@@ -1704,6 +1755,7 @@ public:
         core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
+            keep_place(kept_places_, view_, object, target_, *model);
             for (std::size_t s = 0; s < placed_.size(); ++s) {
                 placed_[s].emplace_back(model,
                                         place_in_sample(view_, object, target_, s, placed_.size()));
@@ -1760,6 +1812,10 @@ public:
         target_ = {};
     }
 
+    std::shared_ptr<const mesh_depths> take_depths() override {
+        return std::exchange(kept_places_, nullptr);
+    }
+
     /// Whether the game has a mesh for the model.
     bool has_model(const model_ref& ref) const override {
         return meshes_ && meshes_(ref) != nullptr;
@@ -1775,6 +1831,7 @@ private:
     detail_choice choice_;
     view3d view_{};
     detail_memory detail_;
+    std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
     /// again where another has taken its place): telling which are reads every index.
     struct counted {
@@ -1822,6 +1879,7 @@ public:
         target_ = target;
         samples_.assign(samples_of(target), {});
         detail_.begin();
+        kept_places_ = depths_to_keep(view, target);
         sunlit_.clear();
     }
 
@@ -1833,6 +1891,7 @@ public:
         if (!model->levels.empty())
             model = &detail_.choose(
                 *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
+        keep_place(kept_places_, view_, object, target_, *model);
         for (std::size_t s = 0; s < samples_.size(); ++s) {
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
@@ -1913,6 +1972,10 @@ public:
         samples_.clear();
         sunlit_.clear();
         target_ = {};
+    }
+
+    std::shared_ptr<const mesh_depths> take_depths() override {
+        return std::exchange(kept_places_, nullptr);
     }
 
     /// Whether the game has a mesh for the model.
@@ -2615,6 +2678,7 @@ private:
     /// shadow map may be fitted to (a smaller one is a piece of something); the map of what lies ahead is at least `least_ahead` each side of its middle.
     static constexpr double least_craft = 64, largest_craft = 3000, least_ahead = 2000;
     detail_memory detail_;
+    std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)
     std::map<const mesh_model*, kept_model> uploaded_;
 };
 
@@ -2640,6 +2704,7 @@ public:
     }
     void draw(const draw_object& object) override { chosen().draw(object); }
     void end() override { chosen().end(); }
+    std::shared_ptr<const mesh_depths> take_depths() override { return chosen().take_depths(); }
     bool has_model(const model_ref& ref) const override {
         return meshes_ && meshes_(ref) != nullptr;
     }

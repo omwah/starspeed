@@ -1,7 +1,7 @@
 """Draws the textures of the pack: textures/plate.png (large grey plates, which the depot wears), textures/panels.png
 (the ships' plating: plates of many sizes with seams, rivets and streaks), textures/paint.png (worn paint, for their
-painted parts), textures/chevron.png (a marking for the courier) and textures/claws.png (one for the raiders). textures/textures.json lists them and content/model_looks.json
-says who wears them.
+painted parts), textures/chevron.png (a marking for the courier) and textures/claws.png (one for the raiders).
+textures/textures.json lists them and content/model_looks.json says who wears them.
 
     python3 tools/textures.py
 

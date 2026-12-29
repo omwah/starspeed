@@ -2270,3 +2270,56 @@ TEST(mesh_painter, a_coarser_form_is_drawn_while_the_model_is_small_and_left_a_l
     EXPECT_EQ(seen(depth_of(65)), 0);
     EXPECT_EQ(seen(depth_of(10)), 2);
 }
+
+TEST(mesh_painter, the_depths_of_a_picture_say_what_is_behind_its_meshes) {
+    const auto near_one = test::square(10, {1, 0, 0, 1}), far_one = test::square(30, {0, 1, 0, 1});
+    const auto gpu = std::make_shared<recording_gpu>();
+    const present::mesh_model* shown = nullptr;
+    const auto software = present::make_software_painter(always(shown));
+    const auto on_gpu = present::make_gpu_painter(always(shown), gpu);
+    for (auto* painter : {software.get(), on_gpu.get()}) {
+        auto view = test::straight_view(64, 40);
+        rgba_canvas canvas(64, 40, 2);
+        auto target = canvas.target();
+        render::mesh_layer layer;
+        target.layer = &layer;
+        const auto draw = [&] {
+            painter->begin(view, target);
+            shown = &near_one;
+            painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+            shown = &far_one;
+            painter->draw(test::object_at(0, 600, 0, test::identity_q15()));
+            painter->end();
+        };
+        draw();
+        EXPECT_FALSE(painter->take_depths()) << "not asked for";
+        view.keep_depths = true;
+        draw();
+        const auto kept = painter->take_depths();
+        ASSERT_TRUE(kept);
+        EXPECT_FALSE(painter->take_depths()) << "taken";
+        ASSERT_EQ(kept->width(), 128);
+        ASSERT_EQ(kept->per_unit(), 2);
+        std::vector<float> all;
+        kept->over({0, 0, 128, 80}, all);
+        ASSERT_EQ(all.size(), 128u * 80u);
+        const auto between = [&](float depth, double nearer, double farther) {
+            return depth < kept->at(nearer) && depth > kept->at(farther);
+        };
+        EXPECT_TRUE(between(all[40 * 128 + 64], 297, 303)) << "the near one in the middle";
+        EXPECT_TRUE(between(all[40 * 128 + 64 + 10], 595, 605)) << "the far one beyond its edge";
+        EXPECT_LT(all[2 * 128 + 2], kept->at(1e9)) << "nothing in the corner";
+        // A part of the picture has the depths the whole has there.
+        std::vector<float> part;
+        kept->over({51, 33, 30, 15}, part);
+        ASSERT_EQ(part.size(), 30u * 15u);
+        for (std::size_t y = 0; y < 15; ++y)
+            for (std::size_t x = 0; x < 30; ++x) {
+                const float whole = all[(y + 33) * 128 + x + 51];
+                if (std::isfinite(whole))
+                    EXPECT_NEAR(part[y * 30 + x] / whole, 1, 1e-4) << x << ", " << y;
+                else
+                    EXPECT_EQ(part[y * 30 + x], whole) << x << ", " << y;
+            }
+    }
+}

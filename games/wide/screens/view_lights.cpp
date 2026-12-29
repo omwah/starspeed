@@ -19,6 +19,10 @@ settings::lights_choice lights_level(bool asked, const settings::lights_choice* 
                                   drawing && drawing->meshes_on_gpu());
 }
 
+double particle_density(const supply::pack_lighting& lighting, settings::lights_choice level) {
+    return lighting.particles / 100.0 * (level == settings::lights_choice::high ? 2 : 1);
+}
+
 namespace {
 
 /// The texels the edges of shadows are spread over: sharp at Medium, which reads a map four texels
@@ -254,6 +258,10 @@ settings::lights_choice flight_lights::level() const {
     return lights_level(from_.lighting != nullptr, from_.chosen.get(), from_.drawing);
 }
 
+const std::vector<supply::model_emitter>* flight_lights::emitters_of(std::uint16_t model) const {
+    return from_.lighting ? look_of(model).emitters : nullptr;
+}
+
 const flight_lights::model_look& flight_lights::look_of(std::uint16_t model) const {
     const auto [at, added] = looks_.try_emplace(model);
     if (!added)
@@ -269,6 +277,7 @@ const flight_lights::model_look& flight_lights::look_of(std::uint16_t model) con
         names != names_.end() && object < names->second.size()) {
         const auto called = set->name + ":" + names->second[object];
         at->second.lamps = supply::look_of(from_.lighting->looks, called);
+        at->second.emitters = supply::look_of(from_.lighting->emitters, called);
         at->second.own_light = std::ranges::contains(from_.lighting->own_light, called);
     }
     return at->second;

@@ -20,8 +20,9 @@ large, and the pack ships what the game reads). This script is what the pack kee
 
      (navmap.png, an earlier painting of the star chart, only lends its colours to the palette.)
 
-Then tools/chart_table.py draws the star chart's background on that palette. Last, tools/room.py draws the engine room's three pictures (pictures/room_back.png, room_parts.png and
-room_marks.png) with the same palette: they are drawn, not painted.
+Then tools/chart_table.py draws the star chart's background on that palette. Last, tools/room.py draws the engine
+room's three pictures (pictures/room_back.png, room_parts.png and room_marks.png) with the same palette: they are
+drawn, not painted.
 
 No dithering is used: the pictures are flat paint, and plain indices compress best.
 The same originals give the same files. A different set of originals gives a different palette, and then

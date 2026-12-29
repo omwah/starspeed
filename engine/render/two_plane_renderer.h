@@ -126,6 +126,9 @@ public:
                                     const content::image& sprite) override;
     std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
                                            const content::image& sprite) override;
+    void draw_sprite_behind(const view& v, int x, int y, int w, int h, const content::image& sprite,
+                            const hidden_by& by) override;
+    void plot_behind(const view& v, const pen& p, int x, int y, const hidden_by& by) override;
 
     int draw_text(const view& v, const content::font& font, text_style& style, int x, int y,
                   std::string_view text, unsigned clipping = clip_all) override;
@@ -201,9 +204,10 @@ private:
     /// Applies `p` to pixel (x, y) of `pg`, marking it.
     static void put_pixel(page_data& pg, int x, int y, const pen& p);
     /// `sprite` stretched over `pg` as `raster::scaled` tells it, all told in pixels: the source
-    /// of each column and row worked out once, then the page written row by row.
+    /// of each column and row worked out once, then the page written row by row, but for the pixels
+    /// where `by`, if given, hides it.
     void stretch(page_data& pg, const view& v, int x, int y, int w, int h,
-                 const content::image& sprite);
+                 const content::image& sprite, const hidden_by* by = nullptr);
     /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
     /// one replaces it, one between blends with what the pixel shows now.
     void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);

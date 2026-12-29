@@ -37,6 +37,7 @@
   "additionalProperties": false,
   "$defs": {
     "colours": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 1, "maxItems": 8},
+    "particles": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 4},
     "burst": {
       "description": "Lengths and speeds are thousandths of the destroyed body's radius; times are frames of the fight; colours are palette entries. A part left out is not drawn. Every piece keeps the velocity it left with, added to the blast's own.",
       "type": "object",
@@ -109,6 +110,7 @@
           },
           "additionalProperties": false
         },
+        "particles": {"description": "Kinds of particles of content/particles.json, each with a \"burst\": a burst of each flies from the middle with the flash, on top of the blast's own speed, and the hulls hide what is behind them. Where particles are drawn (see the same key of a look) they take the place of the shell, the sparks and the pieces and embers under four pixels; the flash, the pops and the larger pieces' pictures are drawn as ever. Their sizes and speeds are in units, not in thousandths of the body.", "$ref": "#/$defs/particles"},
         "pops": {
           "description": "Small flashes in the colours of \"flash\", which they need.",
           "type": "object",
@@ -154,7 +156,8 @@
         "sparks": {"description": "Pieces thrown off.", "type": "integer", "minimum": 0, "maximum": 32, "default": 0},
         "reach": {"description": "How far a spark flies in its life, in the fight's units.", "type": "integer", "minimum": 0, "maximum": 8000, "default": 0},
         "picture": {"description": "The name of a strip of the file's \"sheet\" (as pictures/<sheet>.cuts.json names its \"strips\"; small letters, digits, underscores and dots): drawn over the flash and sparks, one frame after another through the look's life (a strip that \"loops\" runs round and round), the strip's \"centre\" on the blow. With a \"size\" the frame is drawn as wide as the flash is across (so it is smaller far away); with none, as it is in the picture. Needs \"sheet\". Left out: the look is drawn as it always was.", "type": "string", "pattern": "^[a-z][a-z0-9_.]*$"},
-        "disc": {"description": "Whether the flash's discs are drawn under the \"picture\". false: the picture is the whole of the flash, so its edge can thin out to nothing in place of a hard round one; \"size\" still says how wide it is, and the discs are drawn all the same where the picture is missing. false needs \"picture\".", "type": "boolean", "default": true}
+        "disc": {"description": "Whether the flash's discs are drawn under the \"picture\". false: the picture is the whole of the flash, so its edge can thin out to nothing in place of a hard round one; \"size\" still says how wide it is, and the discs are drawn all the same where the picture is missing. false needs \"picture\".", "type": "boolean", "default": true},
+        "particles": {"description": "Kinds of particles of content/particles.json, each with a \"burst\": a burst of each flies from the place, away from the hull, at the speed the hull goes, and the hulls hide what is behind them. In the cockpit's flights and in every view of them, where the pack has content/lighting.json and the player's \"Lights and particles\" is on, they take the place of \"sparks\"; the flash and the \"picture\" are drawn as ever. Elsewhere the sparks are drawn.", "$ref": "#/$defs/particles"}
       },
       "if": {"required": ["disc"], "properties": {"disc": {"const": false}}},
       "then": {"required": ["picture"]},

@@ -892,6 +892,9 @@ The screen shows what a pack's `rules/fight_effects.json` says
   colours, the brightest in the middle; a spark is a short line from the place, in the colours as they dim. The look
   follows the body that was struck while it lasts. A look may name a `picture`: a strip of the file's `sheet` (see below), drawn over
   the flash and sparks.
+  A look may also name `particles`, one to four kinds of [`content/particles.json`](lighting.md#particles) with a
+  `burst`: they fly out of the hull from the place and hulls hide them, and where particles are drawn they take the place
+  of the `sparks` (see [Particles in flight](lighting.md#particles-in-flight)).
 - `viewport` flashes and marks the cockpit's window when the ship's own hull is harmed and the view is from the ship: a blow on
   the box `cabin_box` of the ship's model counts in full, a blow on any other box by `other_per_mille`; every
   `damage_per_mark` of what counts makes a mark (one at least; the window holds at most `most_marks`, the oldest goes
@@ -948,6 +951,7 @@ body gives a larger burst), times are fight frames (15 a second), colours are pa
 | `pieces` | pieces of hull: `count` of them, each one of the strips `pictures` of the file's `sheet` (a strip that turns: its frames are stepped every one to three frames, either way), about `size` across (half to one and a half), leaving at about `speed` a frame (0.4 to 1.6 of it), each on its own way; one under four pixels is a dot of `colour` | count to 64 |
 | `embers` | glowing pieces: `count`, the strip `picture` whose frames run from the hottest to the coolest over `frames` (the last is kept after), `size`, `speed`; one under four pixels is a dot of the `colours` in turn | count to 64 |
 | `sparks` | `count` thin streaks along their flight (three quarters of a frame's flight long), at about `speed` a frame, in the `colours` in turn, each gone within `frames` | count to 64 |
+| `particles` | one to four kinds of [`content/particles.json`](lighting.md#particles) with a `burst`, let off from the middle with the flash. Where particles are drawn they take the place of the `shell`, the `sparks` and the pieces and embers under four pixels (see [Particles in flight](lighting.md#particles-in-flight)). Their sizes and speeds are in units | 1 to 4 names |
 | `pops` | small flashes in the flash's colours: `early` of them in the frames of `before`, on the hull; `count` at pieces of the hull on their way, within `frames` after the flash; `size` is their radius | count and early to 16 |
 
 Every part is optional and a part left out is not drawn. Each piece, ember and spark flies in a straight line at the

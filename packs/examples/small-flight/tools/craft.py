@@ -65,7 +65,8 @@ def place(point, model):
 # What each model is made of. `scale`: metres to one of Kenney's units. `middle`: the point that becomes the origin.
 # `paint`: the pack's material for each of Kenney's. `pick`: names the material of a face the paint does not settle, from
 # Kenney's name, the face's middle and its normal (Kenney's axes) and its texture coordinates; None leaves it to `paint`.
-# `fire`: the material of its engines' fires. `boxes`: what a shot is tested against, each its two corners, in Kenney's axes, close about the hull.
+# `fire`: the material of its engines' fires. `boxes`: what a shot is tested against, each its two corners, in Kenney's
+# axes, close about the hull.
 
 
 def engines(burn, glass, depth):

@@ -8,8 +8,10 @@
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "games/wide/screens/film_camera.h"
+#include "games/wide/screens/flight_particles.h"
 #include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
+#include "games/wide/screens/hull_cover.h"
 #include "games/wide/screens/outside_view.h"
 #include "games/wide/screens/render_clock.h"
 #include "games/wide/screens/smoothed_places.h"
@@ -144,6 +146,9 @@ public:
 
     /// The bursts shown of the ship as it breaks up.
     const burst_effects& death_bursts() const { return death_burst_; }
+    /// The particles the next picture of the view of `eye` has where nothing has moved since the
+    /// last one drawn (for tests).
+    std::vector<present::view_particle> particles_seen(int eye) const;
 
     /// Where a view from outside draws body `index` now: a body that moved in the frame is drawn
     /// that much of the way from where it stood at the frame before (see `smoothed_places`); any
@@ -312,6 +317,29 @@ private:
     placed_bodies bodies_placed() const {
         return {&assets_.scenery_bodies, &assets_.scenery_sky, &scenery_index_, &sky_index_};
     }
+    /// The particles of the flight, given off where the pack has kinds of them and the player's
+    /// "Lights and particles" is on.
+    flight_particles particles_;
+    /// The moment the particles are drawn at in the picture being made, in frames of the fight.
+    double particles_at_ = 0;
+    /// The frame the particles are given off at: the fight's, those of the ship's breaking up and
+    /// those photo mode has stepped on.
+    std::int64_t particle_frame() const;
+    /// Whether the views have particles now (and the blows' and blasts' looks that name some have
+    /// them in place of their dots and lines).
+    bool particles_on() const;
+    /// Tells the particles of the fight as it stands, at the end of a frame.
+    void note_particles();
+    /// The bursts of the blow `blow`, and of the blasts that `shown` has just begun.
+    void burst_of_blow(const combat::strike& blow);
+    void bursts_of_blasts(const burst_effects& shown);
+    /// The blasts of the fight now, as `burst_effects::step` takes them.
+    std::vector<burst_effects::blast> blasts_now() const;
+    /// While photo mode steps the moment on: the particles as they were at the moment paused at,
+    /// the blasts shown of the copy, and the frames stepped.
+    std::optional<flight_particles> photo_particles_held_;
+    burst_effects photo_bursts_;
+    int photo_frames_ = 0;
     /// Where the blows shown are drawn in the picture being made, and how old each is, for their
     /// light.
     std::vector<std::pair<std::array<std::int32_t, 3>, int>> blows_seen() const;
@@ -502,6 +530,12 @@ private:
 
     /// The bursts of the ship breaking up.
     burst_effects death_burst_;
+    /// The hulls of the picture being drawn, which hide what of those is behind them (none where
+    /// the lights are off: all of it is then drawn over the ships).
+    mutable hull_cover hulls_;
+    /// Whether that picture has the fight's particles in it: where it has none, though there are
+    /// some, blows and blasts keep their dots and lines.
+    bool in_particles_ = false;
 };
 
 /// What makes the cockpits of a game that flies the wide world only (a pack). A fight whose assets

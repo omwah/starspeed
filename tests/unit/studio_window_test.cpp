@@ -2028,7 +2028,7 @@ TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBr
     const auto deck = window.panels->preview_handle("light:deck");
     ASSERT_TRUE(deck);
     ImVec2 place = *valve;
-    for (float far = .3f; courier_emitters(on).size() == 2 && far < 1.4f; far += .1f) {
+    for (float far = .3f; courier_emitters(on).size() == 3 && far < 1.4f; far += .1f) {
         window.panels->add_emitter();
         place =
             ImVec2(valve->x + (deck->x - valve->x) * far, valve->y + (deck->y - valve->y) * far);
@@ -2036,8 +2036,8 @@ TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBr
     }
     window.rest();
     const auto put = courier_emitters(on);
-    ASSERT_EQ(put.size(), 3u) << window.panels->hint();
-    const auto id = put[2]["id"].get<std::string>();
+    ASSERT_EQ(put.size(), 4u) << window.panels->hint();
+    const auto id = put[3]["id"].get<std::string>();
     EXPECT_EQ(window.panels->emitter_chosen(), id);
     EXPECT_EQ(window.panels->light_chosen(), "");
     const auto handle = window.panels->preview_handle("emitter:" + id);
@@ -2048,8 +2048,8 @@ TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBr
     const auto tip = window.panels->preview_handle("emitter_way:" + id);
     ASSERT_TRUE(tip);
     window.drag(*tip, ImVec2(tip->x + 40, tip->y - 30));
-    EXPECT_NE(courier_emitters(on)[2]["facing"], put[2]["facing"]);
-    EXPECT_EQ(courier_emitters(on)[2]["at"], put[2]["at"]);
+    EXPECT_NE(courier_emitters(on)[3]["facing"], put[3]["facing"]);
+    EXPECT_EQ(courier_emitters(on)[3]["at"], put[3]["at"]);
     window.panels->undo();
     settle(window);
     EXPECT_EQ(courier_emitters(on), put);
@@ -2058,8 +2058,8 @@ TEST(StudioParticleWindow, AnEmitterIsPutOnTheHullMovedTurnedAndBroughtFromTheBr
     look_for(window, "vapour");
     window.drag(row_of(window, "particle:vapour"), place);
     const auto brought = courier_emitters(on);
-    ASSERT_EQ(brought.size(), 4u) << window.panels->hint();
-    EXPECT_EQ(brought[3]["effect"], "vapour");
+    ASSERT_EQ(brought.size(), 5u) << window.panels->hint();
+    EXPECT_EQ(brought[4]["effect"], "vapour");
     EXPECT_EQ(looks_now(on)["lamps"], light);
 }
 

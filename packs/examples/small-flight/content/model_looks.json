@@ -1,11 +1,16 @@
 {"lamps": {"courier": {"lights": [
   {"id": "deck", "at": [0, -60, 76], "colour": [255, 214, 160], "reach": 420, "strength": 70, "cone": 58, "facing": [0, -0.3, -1], "halo": 3}
 ]}},
- "emitters": {"courier": [
+ "emitters": {
+ "courier": [
   {"id": "wake", "effect": "wake", "at": [-46, -138, -13], "facing": [0, -1, 0], "drive": true},
   {"id": "wake_right", "effect": "wake", "at": [46, -138, -13], "facing": [0, -1, 0], "drive": true},
-  {"id": "valve", "effect": "vapour", "at": [67, -100, -8], "facing": [1, -0.2, 0.3], "from_damage": 40}
-]},
+  {"id": "valve", "effect": "vapour", "at": [67, -100, -8], "facing": [1, -0.2, 0.3], "from_damage": 40}],
+ "raider": [
+  {"id": "wake", "effect": "wake", "at": [-35, -112, 3], "facing": [0, -1, 0], "drive": true},
+  {"id": "wake_right", "effect": "wake", "at": [35, -112, 3], "facing": [0, -1, 0], "drive": true},
+  {"id": "tank", "effect": "vapour", "at": [79, -50, 7], "facing": [1, 0, 0.4], "from_damage": 30},
+  {"id": "cable", "effect": "leak_sparks", "at": [0, 20, 19], "facing": [0, -0.3, 1], "from_damage": 60}]},
  "parts": {
   "courier": {"hull": {"shine": 50, "texture": "panels", "strength": 60}, "steel": {"shine": 30, "texture": "panels", "strength": 60},
               "trim": {"texture": "paint", "strength": 75}, "dark": {"texture": "panels", "size": 2}, "glass": {"shine": 80}},

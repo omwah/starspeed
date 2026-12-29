@@ -1437,28 +1437,17 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
     return lamps.take();
 }
 
-namespace {
-
-/// The most particles in a picture at `level`.
-int most_particles(settings::lights_choice level) {
-    return level == settings::lights_choice::high ? 4000 : 1000;
-}
-
-} // namespace
-
 std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int32_t part) const {
     const auto level = lighting_level();
     if (!emitters_ || level == settings::lights_choice::off)
         return {};
     const auto& scene = *assets_.scene;
-    // (High has twice as many as Medium.)
-    const double density =
-        assets_.lighting->particles / 100.0 * (level == settings::lights_choice::high ? 2 : 1);
+    const double density = screens::particle_density(*assets_.lighting, level);
     double now = static_cast<double>(scene.shown_tick() + (photo_ ? photo_->stepped : 0));
     if (between_on_ && !photo_ && part >= 0 && part < 65536)
         now += part / 65536.0 - 1;
     return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density,
-                         2 * most_particles(level));
+                         2 * screens::most_particles(level));
 }
 
 present::lamp_levels screen::lamp_levels_of(int slot) const {
@@ -1714,7 +1703,8 @@ void screen::draw(ui::screen_context& ctx) {
             screens::light_view(view3d, *assets_.lighting, lit_at,
                                 lamps_of_scene(from, r.palette()));
             view3d.particles = particles_of_scene(from, ctx.sub_tick);
-            view3d.most_particles = most_particles(lit_at);
+            view3d.most_particles = screens::most_particles(lit_at);
+            view3d.keep_depths = !(bursts_.items().empty() && blows_.items().empty());
         }
         present::paint_target target{compositor_.picture().data(), compositor_.width()};
         if (layered) {
@@ -1765,6 +1755,7 @@ void screen::draw(ui::screen_context& ctx) {
         view_.draw_objects(fight, from, view3d, target,
                            {seen.seen, seen.beams, seen.ray ? &*seen.ray : nullptr, seen.glare},
                            window, 0, false, burns ? &burns : nullptr);
+        hulls_.take(painter_->take_depths());
         // The target turning in the panel's display.
         if (panel && !readings->target.empty())
             if (const int shown = scene.bodies().slot_of(readings->target);
@@ -1798,9 +1789,12 @@ void screen::draw(ui::screen_context& ctx) {
         // the marks on the window of the body looked out of, over all of it.
         const auto eye_at = world_now.view_eye_at(from);
         const auto camera = fight.view_projection(from);
-        bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+        bursts_.draw(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models, nullptr,
+                     false, &hulls_);
         if (blows_shown() && !(photo_ && photo_->held))
-            blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models);
+            blows_.draw_flash(r, {eye_at.x, eye_at.y, eye_at.z}, camera, window, l.square_models,
+                              false, &hulls_);
+        hulls_.clear();
         if (!layered)
             draw_glows(r, from, window);
         if (looked_out && eye == marked_ && blows_shown())

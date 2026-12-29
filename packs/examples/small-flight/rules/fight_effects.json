@@ -1,0 +1,18 @@
+{
+ "dealt": {
+  "bolt": {
+   "hull": {"colours": [199, 183, 135], "size": 24, "life": 6, "sparks": 5, "reach": 90, "particles": ["sparks"]},
+   "shield": {"colours": [199, 167], "size": 28, "life": 6}
+  },
+  "missile": {
+   "hull": {"colours": [199, 183, 135], "size": 70, "life": 9, "sparks": 8, "reach": 180, "particles": ["sparks", "pieces"]},
+   "shield": {"colours": [199, 167], "size": 70, "life": 8}
+  }
+ },
+ "taken": {
+  "bolt": {
+   "hull": {"colours": [199, 183, 135], "size": 24, "life": 6, "sparks": 5, "reach": 90, "particles": ["sparks"]},
+   "shield": {"colours": [199, 167], "size": 28, "life": 6}
+  }
+ }
+}

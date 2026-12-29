@@ -24,6 +24,7 @@ using json = nlohmann::ordered_json;
 
 constexpr const char* looks = "content/model_looks.json";
 constexpr const char* kinds = "content/particles.json";
+constexpr const char* blows = "rules/fight_effects.json"; // (its bursts are of sparks too)
 constexpr const char* berth = "rooms/berth.json";
 
 std::string slurp(const fs::path& path) {
@@ -100,6 +101,7 @@ json now_in(studio::studio_session& on, const std::string& file) {
 
 TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
     auto on = opened("starspeed_studio_particle_bytes");
+    fs::remove(on.pack.dir() / blows);
     const auto set = there_and_back(
         on, "particle.set", {{"name", "vapour"}, {"values", {{"rate", 30}, {"strength", nullptr}}}},
         kinds);
@@ -120,7 +122,7 @@ TEST(StudioParticles, EachChangeSavedAndUndoneGivesEveryByteBack) {
         on, "emitter.add",
         {{"model", "ships:courier"}, {"emitter", {{"at", {0, -90, 0}}, {"effect", "wake"}}}},
         looks);
-    ASSERT_EQ(more["emitters"].size(), 1U);
+    ASSERT_EQ(more["emitters"].size(), 2U);
     ASSERT_EQ(more["emitters"]["courier"].size(), 4U);
     EXPECT_EQ(more["emitters"]["courier"][3]["id"], "emitter4");
     EXPECT_EQ(more["emitters"]["courier"][3]["facing"].dump(), "[0,-1,0]") << "away from the hull";
@@ -159,7 +161,7 @@ TEST(StudioParticles, WhatThereIsIsTold) {
                 return one;
         return json();
     };
-    EXPECT_EQ(kind("vapour")["used_by"]["models"], json::array({"courier"}));
+    EXPECT_EQ(kind("vapour")["used_by"]["models"], json::array({"courier", "raider"}));
     EXPECT_EQ(kind("drip")["used_by"]["rooms"], json::array({"berth"}));
     EXPECT_FALSE(kind("sparks")["steady"].get<bool>());
     EXPECT_TRUE(kind("wisp")["for_rooms"].get<bool>());
@@ -228,10 +230,12 @@ TEST(StudioParticles, WhatCannotBeIsRefusedInWords) {
             "has particles named 'wake' already");
     refused(on, "particle.show", {{"name", "smoke"}}, "It has these: drip, ");
     refused(on, "particle.remove", {{"name", "wisp"}}, "because the room berth");
+    refused(on, "particle.remove", {{"name", "pieces"}}, "rules/fight_effects.json");
 }
 
 TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {
     auto on = opened("starspeed_studio_particle_burst");
+    fs::remove(on.pack.dir() / blows);
     spill(
         on, "scripts/by_hand.lua",
         "-- effect = \"wisp\"\nlocal function hit(s) s.burst{ effect = 'sparks', body = \"tug\" } "
@@ -243,6 +247,18 @@ TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {
     const auto users = studio::users_of_particles(on.pack);
     ASSERT_TRUE(users);
     EXPECT_TRUE(users->at("wisp").scripts.empty()) << "a comment lets nothing off";
+    // (A file nested deeper than any stack goes is read as far as the game reads it.)
+    constexpr std::size_t deep = 100000;
+    spill(on, blows,
+          R"({"dealt": {"bolt": {"hull": {"particles": ["sparks"]}}}, "taken": 3,
+              "destroyed": [{"particles": ["pieces"]}, )" +
+              std::string(deep, '[') + std::string(deep, ']') + R"(], "sheet": )" +
+              std::string(deep, '[') + std::string(deep, ']') + "}");
+    const auto nested = studio::users_of_particles(on.pack);
+    ASSERT_TRUE(nested);
+    EXPECT_EQ(nested->at("pieces").scripts, std::vector<std::string>{blows});
+    EXPECT_EQ(nested->at("sparks").scripts,
+              (std::vector<std::string>{blows, "scripts/by_hand.lua"}));
 }
 
 TEST(StudioParticles, TheEffectOfAShotIsNoKindOfParticles) {
@@ -306,6 +322,7 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
     {
         auto on = opened("starspeed_studio_particle_new");
         fs::remove(on.pack.dir() / kinds);
+        fs::remove(on.pack.dir() / blows);
         fs::remove(on.pack.dir() / looks);
         fs::remove_all(on.pack.dir() / "textures"); // (no model is left to wear them)
         auto room = json::parse(slurp(on.pack.dir() / berth));
@@ -323,7 +340,8 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
         EXPECT_TRUE(run(on, "check")["problems"].empty()) << run(on, "check").dump(1);
     }
     auto on = opened("starspeed_studio_particle_old");
-    for (const char* file : {"content/lighting.json", "textures/textures.json", kinds, looks})
+    for (const char* file :
+         {"content/lighting.json", "textures/textures.json", kinds, looks, blows})
         fs::remove(on.pack.dir() / file);
     auto manifest = slurp(on.pack.dir() / "game.toml");
     manifest.replace(manifest.find("\nformat = 10"), 12, "\nformat = 7");
@@ -413,12 +431,12 @@ TEST(StudioParticles, TheFirstEmitterOfAModelTellsOfScriptsThatNameOthers) {
 TEST(StudioParticles, TheyAreAmongWhatThePackHas) {
     auto on = opened("starspeed_studio_particle_resources");
     const json list = run(on, "resource.list", {{"kind", "particle"}})["resources"];
-    ASSERT_EQ(list.size(), 5U);
+    ASSERT_EQ(list.size(), 7U);
     EXPECT_EQ(list[0]["name"], "particle:drip");
     EXPECT_EQ(run(on, "resource.show", {{"name", "particle:drip"}})["used_by"],
               json::array({"room:berth"}));
     EXPECT_EQ(run(on, "resource.show", {{"name", "wake"}})["used_by"],
-              json::array({"model:ships:courier"}));
+              json::array({"model:fleet.raiders:raider", "model:ships:courier"}));
     // Put on a timeline, they leave the emitter of the body that gives them off.
     run(on, "timeline.new", {{"scene", "leak"}, {"from", "ashgate_hail"}, {"beats", 20}});
     const auto drop = [](const char* name, const char* body) {

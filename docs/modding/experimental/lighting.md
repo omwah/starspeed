@@ -55,7 +55,7 @@ windows are lit as a 3D scene is, by the same sun, lamps and shine: a pack does 
   drawn in flight.
 - A blast is not in the picture a room's window shows, and lights nothing there.
 - The panel's picture of the target and the worlds and suns of the sky keep their own light.
-- Particles are not drawn in flight.
+- [Particles](#particles-in-flight) are drawn in flight too, but not in the picture a room's window shows.
 
 ```json
 {"shade": 120, "flight_shade": 80}
@@ -136,8 +136,8 @@ there are, by name (its keys are in [the particles schema](../schemas/particles.
 ]}}
 ```
 
-Particles are drawn where the pack has `content/lighting.json` too, in its [3D scenes](scenes-3d.md) and in its
-[rooms](rooms.md#particles), whose set files have emitters of their own.
+Particles are drawn where the pack has `content/lighting.json` too, in its [3D scenes](scenes-3d.md), in
+[flight](#particles-in-flight) and in its [rooms](rooms.md#particles), whose set files have emitters of their own.
 
 - A particle is a `dot`, a `streak` along its flight or a round `puff` in three steps. No picture files are used.
 - `size` and `length` are in the model's units, `life` in seconds, `speed` in units a second.
@@ -165,6 +165,34 @@ A graphics card draws particles over a finished picture of the ships. Where it h
 time, with some of it drawn by the processor or with smoothed edges that it cannot add up, the particles are left out:
 the ships could not hide them.
 
+### Particles in flight
+
+The emitters of a model work in every flight and fight, on the player's ship, the ships met, craft and missiles, and are
+seen from the cockpit, from a craft, from outside, with the free camera and in photo mode:
+
+- One with `drive` runs as strongly as the ship asks its engines for speed: the throttle's share of the top speed. It is
+  off while the engines are not worked (docked, without power, or a craft just pushed out of its bay).
+- One with `from_damage` begins at that much damage of the hull, in per cent, at a quarter of its strength, and grows to
+  the whole as the hull goes to nothing. Give a model two or three, from different damage on. The player's ship has a
+  damage where the pack gives it a [hull](packs.md).
+- The body looked out of shows none of its own. The bodies of a star system give nothing off.
+- However near the eye it is, a streak is no wider than about 3 pixels of a view 1080 lines high, and a dot no wider than 6.
+- A flight has 256 emitters at most, counted in the order the ships came.
+
+Blows and blasts let off bursts where `rules/fight_effects.json` names them (see
+[What a blow shows](fight-world.md#what-a-blow-shows)):
+
+```json
+{"dealt": {"bolt": {"hull": {"colours": [199, 183], "size": 24, "life": 6, "sparks": 5, "reach": 90, "particles": ["sparks"]}}}}
+```
+
+They leave the hull away from the side that was struck, with the speed the hull has, and a hull hides what is behind it.
+With particles drawn they take the place of the look's sparks; the flash and its picture stay. A destroyed body's
+`particles` take the place of its shell, sparks and smallest pieces. So keep both: a player with "Lights and particles"
+off sees the sparks as ever. At Medium and High a hull hides the flashes and the painted pieces that are behind it too,
+in fights and in 3D scenes; with Off they are drawn over everything, as they always were. A 3D scene draws its blows and blasts without particles (it has `s.burst`). In photo mode the
+particles stand still with the moment and fly on as it is stepped; the game goes on from where it was.
+
 ## The player's choice
 
 Settings, Display, **Lights and particles**: Off, Medium or High (`[video] lights`, or `--lights`). A player who never
@@ -183,7 +211,8 @@ the graphics card.
 [The studio](studio.md#lighting) sets all of this by commands or with the mouse, and draws a scene at each setting.
 
 `packs/examples/small-flight` asks for lighting. Its courier has a deck light, a hull that shines and a wake of
-sparks, and a valve of the warden's ship blows off (at tick 190):
+sparks, and a valve of the warden's ship blows off (at tick 190). In its fights the raiders have wakes, leak as they are
+hit, and throw sparks and pieces:
 
 ```
 starspeed --data packs/examples/small-flight --scene3d ashgate_hail --args '{"system": 2}' --video lit.png --shot-tick 100

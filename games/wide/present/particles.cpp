@@ -28,6 +28,8 @@ constexpr int most_runs = 3;
 constexpr double far_away = 256;
 /// The share of the particles kept, where some are left out, over which the last ones fade.
 constexpr double fading_share = 0.2;
+/// Fewer ticks a second than this are the frames of a fight, not the ticks of a scene.
+constexpr int slow_ticks = 30;
 
 std::uint32_t mixed(std::uint32_t h) {
     h ^= h >> 16;
@@ -139,7 +141,7 @@ view_particle flown(const particle_effect& e, const birth& b, const vec& eye) {
 } // namespace
 
 void particle_sources::note(std::string_view name, const std::string& effect, std::int64_t tick,
-                            const moment& now, bool jumped) {
+                            const moment& now, bool jumped, int body) {
     const auto kind = effects_->find(effect);
     if (kind == effects_->end() || kind->second.rate <= 0 || kind->second.colours.empty())
         return;
@@ -168,18 +170,33 @@ void particle_sources::note(std::string_view name, const std::string& effect, st
         last->strongest = std::max(last->strongest, now.level);
         return;
     }
-    track made{number, &kind->second, tick, std::numeric_limits<std::int64_t>::min(), now.level, {}};
-    made.moments.push_back(now);
-    if (begun) {
-        if (close_by)
-            made.since = last->moments.size() < 2 ? last->since : last->last();
+    auto since = std::numeric_limits<std::int64_t>::min();
+    if (close_by)
+        since = last->moments.size() < 2 ? last->since : last->last();
+    begin_track(number, kind->second, tick, now, since, body);
+}
+
+void particle_sources::begin(std::string_view name, const std::string& effect, std::int64_t tick,
+                             const moment& now, int body) {
+    const auto kind = effects_->find(effect);
+    if (kind == effects_->end() || kind->second.rate <= 0 || kind->second.colours.empty())
+        return;
+    begin_track(scatter_number(name), kind->second, tick, now, tick, body);
+}
+
+void particle_sources::begin_track(std::uint32_t number, const particle_effect& effect,
+                                   std::int64_t tick, const moment& now, std::int64_t since,
+                                   int body) {
+    const auto its_own = [&](const track& t) { return t.number == number && t.effect == &effect; };
+    if (const auto last = std::find_if(tracks_.rbegin(), tracks_.rend(), its_own);
+        last != tracks_.rend()) {
         // (One told of at one tick alone gave nothing off: how it went is not known.)
         if (last->moments.size() < 2)
             tracks_.erase(std::next(last).base());
         else if (std::ranges::count_if(tracks_, its_own) >= most_runs)
             tracks_.erase(std::ranges::find_if(tracks_, its_own));
     }
-    tracks_.push_back(std::move(made));
+    tracks_.push_back({number, &effect, tick, since, now.level, body, {now}});
 }
 
 void particle_sources::burst(const std::string& effect, std::int64_t tick, const moment& from,
@@ -217,8 +234,9 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
     const double lasts = static_cast<double>(e.life) * ticks_;
     const auto count = static_cast<std::int64_t>(t.moments.size());
     const auto going_at = [&](std::int64_t i) {
-        // (Over a few ticks: a place in whole parts of a unit goes unevenly from one to the next.)
-        const auto from = std::max<std::int64_t>(0, i - 4);
+        // (Over a few ticks: a place in whole parts of a unit goes unevenly from one to the next.
+        // Where the ticks are few a second, one will do, and a turn is followed.)
+        const auto from = std::max<std::int64_t>(0, i - (ticks_ < slow_ticks ? 1 : 4));
         const auto to = std::max<std::int64_t>(i, std::min<std::int64_t>(1, count - 1));
         if (to == from)
             return vec{};
@@ -271,7 +289,7 @@ void particle_sources::steady_at(const track& t, double now, const vec& eye, dou
 }
 
 std::vector<view_particle> particle_sources::at(double now, const vec& eye, double density,
-                                                int most) const {
+                                                int most, int without) const {
     std::vector<view_particle> out;
     if (density <= 0 || most <= 0)
         return out;
@@ -279,7 +297,10 @@ std::vector<view_particle> particle_sources::at(double now, const vec& eye, doub
     // up to three quarters of them.
     density = std::min(density, most_density);
     double steady = 0, in_bursts = 0;
+    const auto left_out = [without](const track& t) { return without >= 0 && t.body == without; };
     for (const auto& t : tracks_) {
+        if (left_out(t))
+            continue;
         const double lasts = static_cast<double>(t.effect->life) * ticks_;
         const double over = std::min(now, static_cast<double>(t.last())) -
                             std::max(now - lasts, static_cast<double>(t.since));
@@ -294,15 +315,18 @@ std::vector<view_particle> particle_sources::at(double now, const vec& eye, doub
     if (steady > most - of_bursts)
         density *= (most - of_bursts) / steady;
     for (const auto& t : tracks_)
-        steady_at(t, now, eye, density, out);
+        if (!left_out(t))
+            steady_at(t, now, eye, density, out);
+    const double leaving = ticks_ < slow_ticks ? 0.5 : 2;
     for (const auto& b : bursts_) {
         const auto& e = *b.effect;
         const double share = burst_density * static_cast<double>(b.from.level) / 100 / most_density;
         const auto count = static_cast<std::int64_t>(e.burst * most_density);
         for (std::int64_t k = 0; k < count; ++k) {
             const double own = scattered(b.number, k, rank);
-            // (They leave over two ticks, so that they do not fly as one shell.)
-            const double left = static_cast<double>(b.tick) + 2 * scattered(b.number, k, moment_of);
+            // (They leave over two ticks, or half a frame, so that they do not fly as one shell.)
+            const double left =
+                static_cast<double>(b.tick) + leaving * scattered(b.number, k, moment_of);
             birth p{b.number,
                     k,
                     b.from.at,

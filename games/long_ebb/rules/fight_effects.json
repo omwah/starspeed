@@ -12,7 +12,11 @@
     "life": 7,
     "sparks": 5,
     "reach": 220,
-    "picture": "dealt.spark"
+    "picture": "dealt.spark",
+    "particles": [
+     "hit_sparks",
+     "hit_chips"
+    ]
    },
    "shield": {
     "colours": [
@@ -24,7 +28,10 @@
     "life": 8,
     "sparks": 4,
     "reach": 200,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "particles": [
+     "shield_motes"
+    ]
    },
    "turned": {
     "colours": [
@@ -36,7 +43,10 @@
     "life": 6,
     "sparks": 6,
     "reach": 260,
-    "picture": "dealt.glance"
+    "picture": "dealt.glance",
+    "particles": [
+     "glance_sparks"
+    ]
    }
   },
   "missile": {
@@ -51,7 +61,11 @@
     "life": 12,
     "sparks": 9,
     "reach": 500,
-    "picture": "dealt.breach"
+    "picture": "dealt.breach",
+    "particles": [
+     "breach_sparks",
+     "breach_pieces"
+    ]
    },
    "shield": {
     "colours": [
@@ -63,7 +77,10 @@
     "life": 10,
     "sparks": 6,
     "reach": 400,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "particles": [
+     "shield_motes"
+    ]
    },
    "turned": {
     "colours": [
@@ -75,7 +92,10 @@
     "life": 8,
     "sparks": 8,
     "reach": 500,
-    "picture": "dealt.glance"
+    "picture": "dealt.glance",
+    "particles": [
+     "glance_sparks"
+    ]
    }
   },
   "ram": {
@@ -90,7 +110,11 @@
     "life": 10,
     "sparks": 10,
     "reach": 420,
-    "picture": "dealt.breach"
+    "picture": "dealt.breach",
+    "particles": [
+     "breach_sparks",
+     "breach_pieces"
+    ]
    },
    "shield": {
     "colours": [
@@ -102,7 +126,10 @@
     "life": 8,
     "sparks": 5,
     "reach": 300,
-    "picture": "dealt.shield"
+    "picture": "dealt.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   },
   "ray": {
@@ -116,7 +143,11 @@
     "life": 6,
     "sparks": 4,
     "reach": 200,
-    "picture": "dealt.spark"
+    "picture": "dealt.spark",
+    "particles": [
+     "hit_sparks",
+     "hit_chips"
+    ]
    }
   }
  },
@@ -133,7 +164,11 @@
     "life": 9,
     "sparks": 6,
     "reach": 160,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "particles": [
+     "hit_sparks",
+     "hit_chips"
+    ]
    },
    "shield": {
     "colours": [
@@ -145,7 +180,10 @@
     "life": 10,
     "sparks": 4,
     "reach": 180,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   },
   "missile": {
@@ -160,7 +198,11 @@
     "life": 14,
     "sparks": 10,
     "reach": 380,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "particles": [
+     "breach_sparks",
+     "breach_pieces"
+    ]
    },
    "shield": {
     "colours": [
@@ -172,7 +214,10 @@
     "life": 12,
     "sparks": 6,
     "reach": 320,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   },
   "ram": {
@@ -187,7 +232,11 @@
     "life": 12,
     "sparks": 10,
     "reach": 300,
-    "picture": "taken.breach"
+    "picture": "taken.breach",
+    "particles": [
+     "breach_sparks",
+     "breach_pieces"
+    ]
    },
    "shield": {
     "colours": [
@@ -199,7 +248,10 @@
     "life": 10,
     "sparks": 5,
     "reach": 240,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   },
   "beam": {
@@ -213,7 +265,11 @@
     "life": 8,
     "sparks": 5,
     "reach": 200,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "particles": [
+     "hit_sparks",
+     "hit_chips"
+    ]
    },
    "shield": {
     "colours": [
@@ -225,7 +281,10 @@
     "life": 10,
     "sparks": 4,
     "reach": 200,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   },
   "ray": {
@@ -240,7 +299,11 @@
     "life": 7,
     "sparks": 4,
     "reach": 160,
-    "picture": "taken.spark"
+    "picture": "taken.spark",
+    "particles": [
+     "hit_sparks",
+     "hit_chips"
+    ]
    },
    "shield": {
     "colours": [
@@ -252,7 +315,10 @@
     "life": 8,
     "sparks": 3,
     "reach": 160,
-    "picture": "taken.shield"
+    "picture": "taken.shield",
+    "particles": [
+     "shield_motes"
+    ]
    }
   }
  },
@@ -325,7 +391,10 @@
     "count": 7,
     "speed": 3000,
     "frames": 6
-   }
+   },
+   "particles": [
+    "small_blast_sparks"
+   ]
   },
   {
    "radius_to": 600,
@@ -400,7 +469,12 @@
     "count": 14,
     "speed": 420,
     "frames": 9
-   }
+   },
+   "particles": [
+    "blast_sparks",
+    "blast_pieces",
+    "blast_gas"
+   ]
   },
   {
    "radius_to": 1200,
@@ -481,7 +555,12 @@
     "early": 0,
     "size": 200,
     "frames": 6
-   }
+   },
+   "particles": [
+    "blast_sparks",
+    "blast_pieces",
+    "blast_gas"
+   ]
   },
   {
    "life": 42,
@@ -562,7 +641,12 @@
     "early": 3,
     "size": 180,
     "frames": 8
-   }
+   },
+   "particles": [
+    "great_blast_sparks",
+    "great_blast_pieces",
+    "great_blast_gas"
+   ]
   }
  ],
  "sheet": "hit_effects"

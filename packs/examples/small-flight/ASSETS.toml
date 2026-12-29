@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "40cf2a0e95591db11c06454bb567370f43dc1311fc6f093a0e79fb6f113cad7c"
+sha256 = "152c0a25587c3dfe4720e261d0d6a65589c953f535002e55797521460a04c8d4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -63,13 +63,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "c27968f0b63c4c9e5d9a25987c30c5aedded064a24724f74b0f7af9487673a25"
+sha256 = "852676a5a8c71342382df388cfc2a5b475244a42f86fba51a9af9a6f7e06f906"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "d29a49ee2ee778f380ad92e7c70cab4f1008e963e805e7dfc8162f1775ea1840"
+sha256 = "046c4274a83f9f109c81e564953dcf62ab1c8ec9be2f17069619e8b5b54c5010"
 licence = "CC0-1.0"
 
 [[file]]
@@ -410,6 +410,12 @@ sha256 = "4cf85447b257dd14fcf1bc66a5f4a068086cea0e40da5d7413bd156e12d16c16"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/fight_effects.json"
+generator = "hand-written"
+sha256 = "0e5df1a6a82d5739696a81215d28b4e5038c299acfde2015769334d7c60b2e07"
+licence = "CC0-1.0"
+
+[[file]]
 path = "rules/fight_shape.json"
 generator = "hand-written"
 sha256 = "2607dc51a08d1a3333a5026cb7c1b221b283eef3411fe66f9de485c556d10e53"
@@ -418,7 +424,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rules/fight_world.json"
 generator = "hand-written"
-sha256 = "9fc43a9c4d9a240b44e469f48d7ff8752917d8e0cf8be7ce2bfb6ec5136bd66e"
+sha256 = "69c30d21ee39a6d68378494d27c5a84137f50c57a29fef393ca21544692bf3d5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -599,7 +605,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/craft.py"
 generator = "hand-written"
-sha256 = "15073612bea4b126caf719233111340accf2cd2dfd902d9520bfb486875b4239"
+sha256 = "9f0d5203baa8114db146c98a19b19cee2db8fafb85f5249d2f296aacfd863408"
 licence = "CC0-1.0"
 
 [[file]]
@@ -673,7 +679,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/pictures.py"
 generator = "hand-written"
-sha256 = "53ded01187ff0069bbe5f472fa60f485173491c2647c409eba426e204f42ef15"
+sha256 = "0dc59c83ba104551bfc175d3c4e2da7dcb828d491f013a8451305963b18dea4d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -709,7 +715,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/textures.py"
 generator = "hand-written"
-sha256 = "7f9078cc3c9b0575a784031cbad3da0de2592191b561949661b2df3715b6382b"
+sha256 = "bb5b61e6e44061762ca254a81bec9f81c2809a83fef9043eec76a5c6885ff9b3"
 licence = "CC0-1.0"
 
 [[file]]

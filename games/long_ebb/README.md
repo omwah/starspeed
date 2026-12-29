@@ -490,6 +490,14 @@ flashes in three places before it goes, and its burst is the largest and the lon
 strips of `pictures/hit_effects.png` (`tools/pictures.md`, "The pieces of a destroyed ship"). It is only drawn: the
 fight goes as it did.
 
+**Particles in flight.** With lights and particles on, every ship leaves a faint trail of its people's own as it burns
+(the tug's blue, a kite's violet, a hammer's embers, a skiff's mist), a harmed hull leaks vapour and spits sparks from
+its cables, more of both the worse it is, and blows and blasts throw sparks and small pieces that hulls hide, in place
+of the dots and lines they are drawn with otherwise. The flashes and the painted pieces of a wreck pass behind the
+ships in front of them. The emitters are in `content/model_looks.json`, the kinds in
+`content/particles.json`, and which kinds a blow or a blast lets off in `rules/fight_effects.json` (`particles`; see
+[Particles in flight](../../docs/modding/experimental/lighting.md#particles-in-flight)). They are only drawn.
+
 **Meeting a fleet.** The tug meets fleets by the program's flow for a journey (the rule `journey_meetings` in
 `game.json`; [Meetings on a journey](../../docs/modding/experimental/packs.md#meetings-on-a-journey)):
 

@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 namespace starspeed::studio {
@@ -39,6 +41,27 @@ core::result<std::map<std::string, particle_users>> users_of_particles(const pro
     for (const auto& [model, emitters] : looks->emitters)
         for (const auto& one : emitters)
             once(out[one.effect].models, model);
+    // (What the blows and blasts of a fight let off. A file of a wrong form is told of where the
+    // pack is read.)
+    if (const auto text = pack.read(fight_effects_file); text && *text) {
+        const auto names = [&](const nlohmann::json& look) {
+            if (look.is_object() && look.contains("particles") && look["particles"].is_array())
+                for (const auto& name : look["particles"])
+                    if (name.is_string())
+                        once(out[name.get<std::string>()].scripts, fight_effects_file);
+        };
+        // (Where the game reads them, and no deeper: a file may be nested as deep as it likes.)
+        const auto effects = nlohmann::json::parse(**text, nullptr, false);
+        for (const char* side : {"dealt", "taken"})
+            if (effects.is_object() && effects.contains(side) && effects[side].is_object())
+                for (const auto& by_result : effects[side])
+                    if (by_result.is_object())
+                        for (const auto& look : by_result)
+                            names(look);
+        if (effects.is_object() && effects.contains("destroyed") && effects["destroyed"].is_array())
+            for (const auto& look : effects["destroyed"])
+                names(look);
+    }
     constexpr std::string_view folder = "rooms/", ending = ".json";
     for (const auto& path : pack.files()) {
         const bool room = path.starts_with(folder) && path.ends_with(ending);

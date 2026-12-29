@@ -34,7 +34,7 @@ It shows one of each part a pack can give:
 | How the raiders fight | `scripts/behaviours/close_and_hold.lua`, `scripts/raiders.lua`, `rules/fight_world.json` |
 | A docking port, and a room behind it | `rules/ports.json`, `content/cockpit.json` (`scenery`), `scripts/depot.lua`, `rooms/berth.json` |
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
-| [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights, hulls that shine, the courier's wake and a valve that blows off in the scene at Ashgate, on a graphics card | `content/lighting.json`, `content/model_looks.json`, `content/particles.json` |
+| [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights, hulls that shine, the courier's wake and a valve that blows off in the scene at Ashgate, and in fights the wakes, leaks, sparks and pieces of the raiders, on a graphics card | `content/lighting.json`, `content/model_looks.json`, `content/particles.json`, `rules/fight_effects.json` |
 | [Textures](../../../docs/modding/experimental/textures.md): plating and worn paint on the ships, hull plates on the depot, and a marking on the courier and on the raiders | `textures/`, `content/model_looks.json`, `tools/textures.py` |
 | A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |

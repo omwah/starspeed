@@ -30,6 +30,9 @@ struct hit_look {
     /// the flash, so that it can fade out at its edge; the discs are drawn all the same where the
     /// picture is not at hand.
     bool disc = true;
+    /// The kinds of particles (`content/particles.json`) a burst of each of which flies from the
+    /// place, away from the hull. Where particles are drawn they take the place of `sparks`.
+    std::vector<std::string> particles;
     bool shown() const { return life > 0 && !colours.empty(); }
     friend bool operator==(const hit_look&, const hit_look&) = default;
 };
@@ -102,6 +105,11 @@ struct burst_look {
     /// Small flashes (in the flash's colours) at pieces of the hull on their way, within
     /// `pop_frames` after the flash.
     int pop_count = 0, pop_size = 0, pop_frames = 0;
+
+    /// The kinds of particles (`content/particles.json`) a burst of each of which flies from the
+    /// middle at the flash. Where particles are drawn they take the place of the shell, the sparks
+    /// and the pieces too small for their pictures.
+    std::vector<std::string> particles;
 
     bool shown() const { return life > 0; }
     friend bool operator==(const burst_look&, const burst_look&) = default;
