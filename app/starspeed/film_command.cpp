@@ -1,6 +1,7 @@
 // Recordings made into videos and filmed (see the header).
 #include "film_command.h"
 
+#include "core/script_watch.h"
 #include "core/words.h"
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
@@ -205,6 +206,9 @@ int film_recording(const film_stage& stage, const platform::platform_config& win
     int status = 0;
     {
         const let_go at_end{stage};
+        const core::script_stop stop([&plat](std::chrono::nanoseconds ran) {
+            return plat.quit_asked(ran >= platform::sdl_platform::keys_quit_after);
+        });
         while (!done && !failed) {
             events.clear();
             if (!plat.poll(events))
@@ -241,7 +245,13 @@ int film_recording(const film_stage& stage, const platform::platform_config& win
                         done = true;
                         break;
                     }
-                    if (!stage.run.play_to(stage.recording, stage.run.ticks() + 1)) {
+                    const bool played = stage.run.play_to(stage.recording, stage.run.ticks() + 1);
+                    // (The window was closed while a script ran.)
+                    if (core::script_stop::stopped()) {
+                        done = true;
+                        break;
+                    }
+                    if (!played) {
                         if (stage.run.diverged_at() || stage.run.ticks() < stage.recording.end) {
                             std::fprintf(
                                 stderr, "%s\n",

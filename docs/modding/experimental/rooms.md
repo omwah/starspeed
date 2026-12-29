@@ -713,11 +713,12 @@ does: the species met, its standings held, `talk_closed`), and `on_leave` runs o
 once: a handler that writes what it decides in one go, before it shows it (as the lamp wheel settles a pull before the
 reels turn), leaves nothing half done where the player leaves in the middle of it.
 
-An error in the room's function, a handler or `on_leave`, or a technical ceiling one reaches (ten million instructions
-run by all of the room's threads and handlers together in one tick, the mod's 64 MiB, the sounds asked for or the
+An error in the room's function, a handler or `on_leave`, or a technical ceiling one reaches (the mod's 64 MiB, the sounds asked for or the
 names its frames fire in one tick: see [below](#technical-ceilings)), ends the room: the log says why, with the file and
-the line; `on_leave` does not run; the mod stays on. The instructions of a tick are counted for the room as a whole, so
-that however many threads it runs a tick always ends, and the leave key is always read at the next.
+the line; `on_leave` does not run; the mod stays on. So does a limit the pack sets on its scripts
+([`script_instructions`](packs.md#a-limit-on-the-scripts-script_instructions)), which counts the instructions of a tick
+for the room as a whole, however many threads it runs. Without one a tick lasts as long as the scripts do, and the
+leave key is read at the next.
 
 ## Time, numbers and saving
 
@@ -1089,5 +1090,5 @@ its numbers' range; each is said as such where it is met:
 | the walk's ticks of one playing of a room | 36,000 (`--walk-ticks` sets another) |
 | a scale | 400 percent |
 | the ticks of one wait or one caption | 2147483647 |
-| the instructions run in one tick of the room, by all its threads, handlers and `on_leave` together | ten million (the sandbox's limit of one call) |
+| the instructions run in one tick of the room, by all its threads, handlers and `on_leave` together | no limit, or the one the pack sets on a call ([`script_instructions`](packs.md#a-limit-on-the-scripts-script_instructions)) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |

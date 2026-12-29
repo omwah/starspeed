@@ -7,7 +7,7 @@ Tiled editor, and draws a picture of a room for its author. It is built with the
 game itself loads a pack with, so a pack it passes is a pack the game reads, and a file it refuses is refused for the
 reason the game would give.
 
-    starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
+    starspeed-pack check <dir> [--provenance <ledger.toml>] [--script-limit N] [--unused <trace>...]
     starspeed-pack new <dir>
     starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>
                            [--size WxH] [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
@@ -26,13 +26,17 @@ reason the game would give.
 
 ## `check`
 
+The check runs the pack's scripts, as the game does when it starts. A call into one that never ends is a fault it
+reports: it lets each call run 1,000,000,000 instructions, some seconds, whatever the game allows. `--script-limit N`
+sets another number for the run, and 0 none; see [a script that never ends](testing.md#a-script-that-never-ends).
+
 Prints one line for each problem, in the form `file: place: what`: the file as a path in the pack, the place in it (a
 key, a page, a step, a node, or `(file)` for the whole of it) and what is wrong. A **warning** is printed as `warning:
 file: place: what`: the game runs with it (words that are cut off on the screen, a name the page cannot say, a file
 nothing reads), so it does not make the check fail (the exit status is 0 if there are only warnings), and a pack that
 is clean has none. It reads and judges:
 
-- **`game.toml`**: the keys, their kinds and ranges, the `module` named, the `script` and the bundled `mods` (each with a
+- **`game.toml`**: the keys, their kinds and ranges (`script_instructions` among them), the `module` named, the `script` and the bundled `mods` (each with a
   readable `mod.toml`, ids not repeated).
 - **Folders**: every JSON file of the pack and of the mods it bundles is judged as [`folders`](#folders) judges it (the
   same lines, as `file: (file): what`). A file whose content belongs in another folder, and any JSON file directly in

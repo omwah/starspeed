@@ -1,5 +1,6 @@
 #include "games/common/script/lua_mod_loader.h"
 
+#include "core/script_watch.h"
 #include "core/words.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/events.h"
@@ -415,7 +416,9 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
                     if (carried.empty())
                         return core::fail(core::errc::not_found, "no such script of the program's");
                     return std::string(carried);
-                }}),
+                }},
+               {.instructions_per_call = sources_.script_instructions,
+                .instructions_for_tool = core::tool_script_limit()}),
       named_() {
     for (const auto& mod : mods) {
         directories_[mod.manifest.id] = mod.dir;

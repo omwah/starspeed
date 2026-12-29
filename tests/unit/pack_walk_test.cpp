@@ -219,6 +219,29 @@ TEST(pack_walk, a_screen_made_that_is_all_one_colour_fails_the_walk_naming_it_an
     EXPECT_NE(said.find("walk: chart: made"), std::string::npos) << said;
 }
 
+/// small-trade with a script that never ends once a game is begun.
+fs::path pack_that_hangs(const std::string& name) {
+    const auto pack = copy_of_small_trade(name);
+    const auto script = pack / "scripts/wheel.lua";
+    write(script, text_of(script) + "\nstarspeed.on(\"game_started\", function()"
+                                    " print(\"hangs\") while true do end end)\n");
+    return pack;
+}
+
+TEST(pack_walk, a_script_that_never_ends_fails_a_run_with_no_window_by_the_runs_own_limit) {
+    const auto pack = pack_that_hangs("hangs");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk --walk-ticks 20 --script-limit 5000000", said), 1) << said;
+    EXPECT_NE(said.find("past the 5000000 instructions this run lets one call run"),
+              std::string::npos)
+        << said;
+    // It is for a run with no window alone: a game played has no limit of the program's.
+    EXPECT_EQ(launch(pack, "--script-limit 5000000", said), 2) << said;
+    EXPECT_NE(said.find("--script-limit is for a run with no window"), std::string::npos) << said;
+    EXPECT_EQ(launch(pack, "--walk --script-limit lots", said), 2) << said;
+    EXPECT_NE(said.find("takes a whole number"), std::string::npos) << said;
+}
+
 TEST(pack_walk, the_walk_does_not_mix_with_the_other_ways_of_running) {
     const auto pack = copy_of_pack("clash");
     std::string said;

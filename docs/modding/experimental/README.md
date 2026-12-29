@@ -116,15 +116,16 @@ calling one of the program's functions that waits, which a scene and a room alon
 a thread:
 
 - it runs in the script's sandbox, as a handler does: the same functions (`starspeed` included), the mod's 64 MiB,
-  shared with its handlers, and ten million instructions for each time it is run on (from one wait to the next), as
-  for each call;
+  shared with its handlers, and no limit on how long it runs from one wait to the next, unless
+  [the pack sets one](packs.md#a-limit-on-the-scripts-script_instructions) for each call;
 - `pcall` and `xpcall` can be waited inside;
 - an error in it, or a limit it reaches, ends that thread alone, and the log says why with the mod's name; the mod is
   not switched off, so a mistake in a scene leaves the script's species, rules and pages working;
 - it is never saved: beginning a game or loading one ends every thread of the game left, and so does the mod being
   switched off. A to-be-closed variable (`<close>`) of a thread that is ended so, or by an error, is not closed;
 - there is no count of threads a mod may have: only the program makes them (a room runs 4096 at once at the most, a
-  technical ceiling, and its threads and handlers run ten million instructions in one tick all together, not each).
+  technical ceiling, and a limit the pack sets on a call holds for what its threads and handlers run in one tick all
+  together, not each).
 
 ## 3D scenes
 

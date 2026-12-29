@@ -142,6 +142,9 @@ struct lua_sources {
     std::function<bool(std::string_view model)> has_model;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows
     std::string game_module;                ///< the id of the game's module
+    /// The most instructions a call into a mod may run, as the game says (0: no limit). A tool's
+    /// own limit (`core::tool_script_limit`) is over it.
+    std::uint64_t script_instructions = 0;
     /// Writes a line of a mod's (none given: to the error output).
     std::function<void(std::string_view mod, std::string_view line)> log;
     /// Where the scripts' requests are queued (none given: a queue of the loader's own).

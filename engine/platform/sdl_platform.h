@@ -9,6 +9,7 @@
 #include "render/frame.h"
 #include "render/gpu_surface.h"
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -140,6 +141,14 @@ public:
     /// picture shown (the game's size, before one has been). @return false once the user asked to
     /// quit.
     bool poll(std::vector<input::input_event>& out);
+
+    /// Whether the user has asked to quit since, for a script that holds the game up between two
+    /// calls of `poll`: the window was closed or, where `by_keys`, Alt-Q pressed (which the game
+    /// would answer with a question, were it not held up). Every event stays for `poll`, in its
+    /// order. On the thread `poll` is called on.
+    bool quit_asked(bool by_keys);
+    /// How long a script holds the game up before Alt-Q quits it.
+    static constexpr std::chrono::seconds keys_quit_after{2};
 
     /// Holds the mouse in the window (hidden, reporting only how far it moves) or lets it go.
     /// Pointer events keep coming in pixels of the picture either way.

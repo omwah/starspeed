@@ -147,6 +147,9 @@ struct program_data {
     /// rule number, and no rule of the original games is used unless the game's modules replace it;
     /// reaching one stops the program.
     bool own_rules = false;
+    /// The most instructions a call into one of the game's scripts, or of a mod over it, may run,
+    /// as a pack says in its `game.toml` (`script_instructions`; 0: no limit).
+    std::uint64_t script_instructions = 0;
 };
 
 /// A game's data, as its module gives it. Not settled; it will hold more.

@@ -1,5 +1,5 @@
 add_library(starspeed_core STATIC sim_clock.cpp rng.cpp sha256.cpp frame_stages.cpp process_stats.cpp
-                              work_pool.cpp words.cpp program_folder.cpp)
+                              work_pool.cpp words.cpp program_folder.cpp script_watch.cpp)
 add_library(starspeed::core ALIAS starspeed_core)
 target_include_directories(starspeed_core PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 # The English words of the game and the tools, built in from the file they are written in.

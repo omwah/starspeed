@@ -5,6 +5,8 @@
 //   starspeed-studio [options] <pack dir> session     (one command a line on the input)
 
 #include "core/program_folder.h"
+#include "core/script_watch.h"
+#include "core/words.h"
 #include "studio/core/agent.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
@@ -20,6 +22,7 @@
 #endif
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -136,6 +139,17 @@ std::vector<std::string> take_language(const std::string& language) {
     return troubles;
 }
 
+/// Limits the calls into scripts, here and in the programs this one runs.
+void take_script_limit(std::uint64_t instructions) {
+    starspeed::core::set_tool_script_limit(instructions);
+    const auto text = std::to_string(instructions);
+#ifdef _WIN32
+    _putenv_s("STARSPEED_SCRIPT_LIMIT", text.c_str());
+#else
+    setenv("STARSPEED_SCRIPT_LIMIT", text.c_str(), 1);
+#endif
+}
+
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 /// The window, with what `args` from `from` on say of it. `troubles` is what it says as it opens.
 int window(studio::studio_session& on, const std::vector<std::string>& args, std::size_t from,
@@ -223,6 +237,7 @@ int main(int argc, char** argv) {
     fs::path game = game_beside(argv[0]);
     std::string author = "command line";
     std::string language;
+    std::optional<std::uint64_t> script_limit;
     std::size_t at = 0;
     for (; at + 1 < args.size() && args[at].starts_with("--"); at += 2) {
         if (args[at] == "--by")
@@ -233,9 +248,18 @@ int main(int argc, char** argv) {
             history = path_of(args[at + 1]);
         else if (args[at] == "--language")
             language = args[at + 1];
-        else
+        else if (args[at] == "--script-limit") {
+            script_limit = starspeed::core::script_limit_of(args[at + 1]);
+            if (!script_limit) {
+                std::fputs(starspeed::core::tr("run.script_limit", {args[at + 1]}).c_str(), stderr);
+                return 2;
+            }
+        } else
             break;
     }
+    // (The studio runs the pack's scripts, here and with the game's program, which takes the same
+    // limit: one that never ends is a fault it tells.)
+    take_script_limit(starspeed::core::tool_script_limit_for(script_limit));
     [[maybe_unused]] auto troubles = take_language(starspeed::core::language_asked(language));
     if (args.size() < at + 1 || args[at].starts_with("--")) {
         std::fputs(studio::tr("studio.usage").c_str(), stderr);

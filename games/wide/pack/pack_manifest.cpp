@@ -100,6 +100,15 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     if (table.contains("script") && (!stays_in_pack(out.script) || !out.script.ends_with(".lua")))
         return core::fail(core::errc::invalid,
                           core::tr("pack_manifest.game_toml_script_must_name"));
+    if (const auto* most = table.get("script_instructions")) {
+        const auto n = most->value_exact<std::int64_t>();
+        if (!n || *n < pack_manifest::fewest_script_instructions)
+            return core::fail(
+                core::errc::invalid,
+                core::tr("pack_manifest.game_toml_script_instructions",
+                         {std::to_string(pack_manifest::fewest_script_instructions)}));
+        out.script_instructions = static_cast<std::uint64_t>(*n);
+    }
     if (const auto* own = table.get("own_rules")) {
         const auto b = own->value_exact<bool>();
         if (!b)
@@ -231,7 +240,8 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
             name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
-            name == "subsystems" || name == "format" || name == "bindings")
+            name == "subsystems" || name == "format" || name == "bindings" ||
+            name == "script_instructions")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

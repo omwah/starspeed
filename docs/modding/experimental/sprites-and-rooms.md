@@ -128,7 +128,7 @@ tells it.
 | names the frames fire in one tick | 65536 | [rooms](rooms.md#technical-ceilings) |
 | threads of a room at once | 4096 | [rooms](rooms.md#technical-ceilings) |
 | the ticks of one wait or one caption | 2147483647 | [rooms](rooms.md#technical-ceilings) |
-| instructions run in one tick of a room, all its threads together | ten million | [rooms](rooms.md#technical-ceilings) |
+| instructions run in one tick of a room, all its threads together | no limit, or the pack's own ([`script_instructions`](packs.md#a-limit-on-the-scripts-script_instructions)) | [rooms](rooms.md#technical-ceilings) |
 | the memory of the script | 64 MiB | [rooms](rooms.md#technical-ceilings) |
 | corners of a room's walkable areas, their holes' counted | 256 | [walking](rooms.md#the-set-file-1) |
 | holes of one walkable area | 85 | [walking](rooms.md#the-set-file-1) |

@@ -205,6 +205,7 @@ public:
             check_talk_text();
             check_deposit_words();
             check_bindings();
+            check_script_instructions();
             if (!has_errors(found_))
                 check_start();
             if (options_.unused)
@@ -388,6 +389,15 @@ private:
             return;
         }
         manifest_ = std::move(*manifest);
+    }
+
+    /// The game's own limit on its scripts' calls (`script_instructions`) needs its pack format.
+    void check_script_instructions() {
+        if (manifest_->script_instructions > 0 &&
+            manifest_->format < gp::script_instructions_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.script_instructions_need_format",
+                         {std::to_string(gp::script_instructions_format)}));
     }
 
     /// The game's own default keys (`[bindings]`): each is for an action of the program's, and no

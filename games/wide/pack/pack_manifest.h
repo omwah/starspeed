@@ -5,6 +5,7 @@
 #include "input/input.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -46,6 +47,11 @@ struct pack_manifest {
     /// The game's own script (`script`): a Lua file in the pack, run as a mod of the game's that is
     /// always on (empty: none).
     std::string script;
+    /// The most instructions one call into a script may run (`script_instructions`; 0, where the
+    /// file does not say: no limit). It holds for the game's script, the mods it bundles and the
+    /// player's mods over it.
+    std::uint64_t script_instructions = 0;
+    static constexpr std::int64_t fewest_script_instructions = 10'000;
     /// The mods the game bundles (`mods`): directories in the pack, each with a `mod.toml`, that
     /// are mounted and enabled at launch.
     std::vector<std::string> bundled_mods;
@@ -177,6 +183,10 @@ inline constexpr int room_arrows_format = 11;
 /// file.
 inline constexpr int weapons_left_out_format = 11;
 
+/// The pack format that brought a game's own limit on its scripts' calls (`script_instructions` in
+/// `game.toml`): a pack that has it needs it, as a starspeed from before refuses the key.
+inline constexpr int script_instructions_format = 11;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 
@@ -186,12 +196,13 @@ bool stays_in_pack(std::string_view path);
 
 /// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `format`
 /// (the pack format the game needs, a whole number from 1, read first: one above `pack_format` is
-/// refused as needing a newer starspeed), `module`, `script`, `mods`, `subsystems` and `own_rules`
-/// (true or false), the table `display` (`width` and `height` from 160 to 7680, `truecolour`,
-/// `soft_text` and `smooth`), the table `bindings` (as the settings file has it: a list of codes
-/// for each action), and the tables of the game's options, named as the tables of a `game.json`
-/// are. Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common
-/// module or one of `game_modules` (the built-in modules the program lets a game run on).
+/// refused as needing a newer starspeed), `module`, `script`, `script_instructions` (a whole
+/// number from 10000), `mods`, `subsystems` and `own_rules` (true or false), the table `display`
+/// (`width` and `height` from 160 to 7680, `truecolour`, `soft_text` and `smooth`), the table
+/// `bindings` (as the settings file has it: a list of codes for each action), and the tables of the
+/// game's options, named as the tables of a `game.json` are. Anything else, or a missing `id`,
+/// `name` or `api`, is refused. `module` may name the common module or one of `game_modules` (the
+/// built-in modules the program lets a game run on).
 core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                std::span<const std::string_view> game_modules = {});
 

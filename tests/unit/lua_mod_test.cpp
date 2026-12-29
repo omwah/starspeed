@@ -157,6 +157,7 @@ protected:
         sources.has_model = [this](std::string_view model) { return models_.contains(model); };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
+        sources.script_instructions = script_instructions_;
         sources.log = [this](std::string_view mod, std::string_view line) {
             log_.push_back(std::string(mod) + ": " + std::string(line));
         };
@@ -190,6 +191,7 @@ protected:
     ext::context context_{services_, events_};
     ext::module_loader modules_;
     std::shared_ptr<lua_mod_loader> loader_;
+    std::uint64_t script_instructions_ = 0; ///< the game's limit on a call (0: none)
     hooks::game_data data_;
     starspeed::games::ui::action_registry actions_;
     hooks::variable_map vars_;
@@ -1727,6 +1729,7 @@ TEST_F(lua_page, is_opened_by_the_key_of_an_action_but_not_with_alt_held) {
 }
 
 TEST_F(lua_page, that_fails_or_returns_nonsense_switches_its_mod_off_and_closes) {
+    script_instructions_ = 1'000'000;
     const std::pair<const char*, const char*> cases[] = {
         {"error('broken page')", "broken page"},
         {"return 4", "did not return a table"},
@@ -4422,9 +4425,11 @@ TEST_F(lua_mods, register_rooms_in_their_main_chunk_and_ask_for_one_as_a_request
     EXPECT_EQ(why, "no script registered a room called 'nothing'");
 }
 
-TEST_F(lua_mods, a_rooms_threads_share_one_tick_of_instructions_so_that_every_tick_ends) {
-    // Each thread runs some four to eight million instructions a tick: alone that is within a
-    // call's ten million, three together pass it in their first tick, and the room ends.
+TEST_F(lua_mods, a_rooms_threads_share_one_tick_of_the_games_instructions_where_it_limits_them) {
+    script_instructions_ = 10'000'000;
+    // Each thread runs some four to eight million instructions a tick: alone that is within the ten
+    // million this game lets a call run, three together pass it in their first tick, and the room
+    // ends.
     ASSERT_TRUE(load_experimental(R"(
         local ss = starspeed
         local function busy(r) while true do local n = 0 for i = 1, 2200000 do n = n + i end r.wait(1) end end
@@ -4440,6 +4445,15 @@ TEST_F(lua_mods, a_rooms_threads_share_one_tick_of_instructions_so_that_every_ti
     // (A call made from outside afterwards counts from nothing again.)
     room_run again(*loader_, "one");
     EXPECT_TRUE(again.ticks(2)) << again.script->error();
+}
+
+TEST_F(lua_mods, a_rooms_threads_run_as_long_as_they_run_where_the_game_sets_no_limit) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local function busy(r) while true do local n = 0 for i = 1, 2200000 do n = n + i end r.wait(1) end end
+        ss.room("two", { set = false }, function(r) r.thread(busy) r.thread(busy) r.thread(busy) end))"));
+    room_run two(*loader_, "two");
+    EXPECT_TRUE(two.ticks(3)) << two.script->error();
 }
 
 TEST_F(lua_mods, a_room_refuses_sounds_past_a_ticks_ceiling_and_counts_letters_not_bytes) {

@@ -221,19 +221,28 @@ random numbers come from the game's one stream. Two things are not: the order in
 tables or functions (use `ss.sorted_pairs`, or number them yourself, where order matters), and when a table with weak
 keys or values loses entries.
 
-Each mod has 64 MiB of memory and each call into it ten million instructions. A mod that goes over either, or raises
-an error nothing catches, is switched off and the log says why; the game goes on. (An error while it loads stops the
-launcher.) The loops of the `table` functions above, what `string.rep` builds, what is logged and each file required
-count as instructions. Other time spent inside Lua's own functions, such as matching a pattern or joining long
-strings, is not counted, so a mod that does enough of it can still hold up the game.
+Each mod has 64 MiB of memory. A mod that goes over it, or raises an error nothing catches, is switched off and the log
+says why; the game goes on. (An error while it loads stops the launcher.)
 
-The limit of a call is not a mod's to raise. The game stands still while a call runs, a tick is a seventieth of a
-second, and the count is what ends a loop that never would. (It counts instructions and not time, so that a mod is
-switched off at the same place on every machine, and a replay stays the same.) Work that is too long for one call is
-split over many, each with a count of its own: do a share of it in each
+A call into a mod runs as long as it runs: the engine sets no limit. The game stands still while it does, and a tick is
+a seventieth of a second, so work that is too long for one call is better split over many: do a share of it in each
 [`flight_frame`](experimental/README.md#after-a-time-and-as-the-ship-flies) or `timer_ended`, or between two waits of a
 room or a 3D scene, and keep how far it has come in `ss.store`. A table worked out before the game (a map, a list of
-prices) is better shipped as data and read with `require`.
+prices) is better shipped as data and read with `require`. A player whose game is held up by a script that never ends
+closes the window, or presses Alt-Q once it has stood still for two seconds: the script is stopped, nothing is saved,
+and the program ends.
+
+A pack may set a limit of its own, `script_instructions` in its
+[`game.toml`](experimental/packs.md#a-limit-on-the-scripts-script_instructions), for its script and every mod over it: a
+call that runs past it is an error the mod cannot catch, and the mod is switched off as above. The limit counts Lua's
+instructions, not time. The loops of the `table` functions above, what `string.rep` builds, what is logged and each file required
+count as instructions. Other time spent inside Lua's own functions, such as matching a pattern or joining long
+strings, is not counted, so a mod that does enough of it can hold up the game whatever the limit, and closing the
+window stops it only once that function is done.
+
+The tools and the runs with no window (`starspeed-pack check`, the studio, `--walk`, `--replay`, `--shot`) have no one to
+close a window, so they have [a limit of their own](experimental/testing.md#a-script-that-never-ends), which you can
+change.
 
 ### What `starspeed` holds
 
@@ -464,7 +473,7 @@ additions; a mod written to it goes on working:
 - the rules a mod can [override](#overriding-rules), with what they are given and answer;
 - the functions of `starspeed` in the [table above](#what-starspeed-holds), `fight` and its objects, and the
   [events](#events) with the fields listed;
-- the sandbox's limits, which may only grow;
+- the sandbox's memory, which may only grow, and that the engine sets no limit on how long a call runs;
 - `encounters.json`, `prices.json`, `ship_stats.json`, the `rules` of `game.json`, and the form of a conversation's
   graph;
 - the names of the game's variables, as they are now: one renamed in a later release will still answer to the name it
