@@ -231,7 +231,7 @@ def first_sight():
         "ticks": 525,
         "walk_args": [{"replaced": False, "view": "middle"}, {"replaced": True, "view": "middle"},
                       {"replaced": True, "view": "left"}, {"replaced": True, "view": "right"}],
-        "set": {"seed": 3, "system": {"at": "trigger"}, "sky": {"stars": True, "dust": True},
+        "set": {"seed": 3, "system": {"at": "trigger", "lamps": True}, "sky": {"stars": True, "dust": True},
                 "bodies": [tug([0, -14000, 0])],
                 "cameras": {"rush": {"of": "tug", "at": [-1500, 900, 420], "look_at": [0, 0, 0], "fov": 60,
                                      "motion": {"kind": "orbit", "degrees_per_second": 9}},

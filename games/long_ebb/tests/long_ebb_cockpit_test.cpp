@@ -2888,7 +2888,7 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
                   {1121, 893, 0},
                   {1193, 1193, 0},
                   false,
-                  {2592, 4320, 1872},
+                  {2576, 4304, 1856},
                   0,
                   {161, 1946, 1318, 1319, 169}},
           station{"anvil",
@@ -4319,9 +4319,10 @@ TEST(long_ebb_cockpit, a_station_pulls_the_tug_at_arrival_as_the_ark_does_and_ge
         const double bay = std::sqrt(double(dock[0]) * dock[0] + double(dock[1]) * dock[1] +
                                      double(dock[2]) * dock[2]);
         // At its tug bay the pull is no more than the ark's strongest at her hull (0.010). At
-        // Shepherd's foot, 26,000 units from its middle, it is up to half as much again: along the
-        // way in, into the bay, and a twentieth of a unit a frame after a minute of it.
-        EXPECT_LT(pull(s.mass, s.radius, bay), std::string(s.system) == "shepherd" ? 0.015 : 0.010);
+        // Shepherd's foot, 26,000 units from its middle, and in Lectern's bay, 33,000 from its own,
+        // it is up to half as much again: along the way in, into the bay, and a twentieth of a unit
+        // a frame after a minute of it.
+        EXPECT_LT(pull(s.mass, s.radius, bay), std::string(s.system) == "anvil" ? 0.010 : 0.015);
         EXPECT_LT(s.mass, 2147483647);
     }
 }
@@ -4752,9 +4753,10 @@ TEST(long_ebb_cockpit, flown_along_the_outer_ring_and_in_sideways_the_tug_docks_
     SKIP_WITHOUT_LARGE_FILES();
     const auto real = dock_sideways("starspeed_long_ebb_lectern_dock", stations[0]);
     expect_docked_sideways(real);
-    // Let go, it is pushed straight out of the mouth (the dock's `out`) and touches no wall.
+    // Let go, it is pushed gently out towards the mouth (the dock's `out`: some fifty units before
+    // its thrusters hold it) and touches no wall.
     EXPECT_EQ(real.in_a_box_leaving, 0);
-    EXPECT_GT(real.out, std::int64_t{150} * 256);
+    EXPECT_GT(real.out, std::int64_t{40} * 256);
     // With no boxes (a sphere of the model's radius) the tug is kept out and is told nothing.
     const auto sphere =
         dock_sideways("starspeed_long_ebb_lectern_dock_sphere", stations[0], [](json& record) {

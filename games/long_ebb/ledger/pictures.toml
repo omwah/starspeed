@@ -1193,7 +1193,7 @@ path = "scenes/3d/first_sight.json"
 generator = "tools/scene_timelines.py"
 command = "python3 tools/scene_timelines.py"
 inputs = []
-sha256 = "a0ad6f050667e3261a079d03db93e8df0277259d961d4acd8c4ea920984d51a2"
+sha256 = "ddfc4cef9881d5b75705ec0f1e9d83ae48708f47cc7d55369ba1400e18e513ff"
 licence = "CC0-1.0"
 
 [[file]]

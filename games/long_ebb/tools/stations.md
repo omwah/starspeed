@@ -16,7 +16,7 @@ is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `seco
 | `body_radius` (the model's unit) | 36,000 | 59,000 | 30,000 |
 | Size across, high, along the spine | 71,000 x 11,162 x 71,000 | 20,804 x 23,418 x 112,690 | 51,797 x 56,116 (its stalk) x 49,385 |
 | Longest, in tug lengths (1,040) and at 24 units a metre | 68; 3.0 km | 108; 4.7 km | 54; 2.3 km |
-| Triangles, colours | 180,837 near by, 45,364 where the tug arrives, 21 | 15,344, 19 | 117,444 near by, 33,468 where the tug arrives, 21 |
+| Triangles, colours | 180,837 near by, 45,364 where the tug arrives, 22 | 15,344, 19 | 117,444 near by, 33,468 where the tug arrives, 21 |
 | Hit boxes | 155 | 59 | 112 |
 | Share of its surface in a box | 0.906 | 0.932 | 0.924 |
 | Lamps | 31 | 50 | 39 |
@@ -70,6 +70,11 @@ what repeats round a spine repeats in threes, fours, sixes or sevens all the way
   **The glass** is as the Sesh's (below): the lines of the frame in three ranks and a skin of panes just inside them, the
   part `e201`. The coarser forms are built too, as the Sesh's are: 45,364 triangles under 600 pixels of radius, 8,098 under
   180 and 3,818 under 90. The model is lit evenly (`smooth` in `models/bodies.json`), so its rings are round.
+
+  **Its light.** In true lighting the sun is behind the station as the tug arrives, so two lamps of `content/model_looks.json`
+  help: `lantern`, over the reading hall, warms the rings' inner sides, and `dock` lights the tug's own dock and the tug in
+  it. The first sight's scene asks for them (`"lamps": true` in its `system`). Upright plates are a shade darker than the
+  rounded ones (`e5_8_11_109_111`), so the shape shows in the shade too.
 - **Anvil, the forge.** An orbital factory on one long iron foundation: a smith's anvil drawn out to a carrier's
   length, flat underneath, with a horn that overhangs a narrow waist and a spread foot at its after end, and a
   heel at the other. The deck is crowded with the works, boxes of many sizes against and on one another, sooted

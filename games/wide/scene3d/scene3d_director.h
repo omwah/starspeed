@@ -341,6 +341,9 @@ public:
     int glow_of(int slot) const;
     /// The lamps the model of the body in `slot` carries (null: none).
     const std::vector<supply::model_light>* lamps_of(int slot) const;
+    /// The lamps of the model of a body of the scene's star system (null: it has none, or the scene
+    /// does not ask for them: `system_record::lamps`).
+    const std::vector<supply::model_light>* system_lamps_of(int slot) const;
     /// How brightly a body's lamp `id` shines, 0 to 100: 100 until it is set.
     void light(int slot, const std::string& id, int level);
     int light_of(int slot, const std::string& id) const;

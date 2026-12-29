@@ -209,7 +209,7 @@ function s.spawn(keys) end
 function s.has(id) end
 
 ---Sets the scene in a star system, before its first wait.
----@param keys {at: string|{cluster: integer, index: integer}, hide?: string[], turned?: table<string, integer>, frozen?: boolean}
+---@param keys {at: string|{cluster: integer, index: integer}, hide?: string[], turned?: table<string, integer>, frozen?: boolean, lamps?: boolean}
 function s.system(keys) end
 
 ---The starfield and the dust.

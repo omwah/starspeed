@@ -2120,7 +2120,7 @@ TEST(scene3d_set, reads_a_star_system_and_the_places_found_from_bodies) {
     const auto read = read_set(R"({
       "format": 1,
       "system": {"at": "Harbour", "hide": ["sys.sun"], "fleet": "none",
-                 "turned": {"sys.second": 16384}, "frozen": true},
+                 "turned": {"sys.second": 16384}, "frozen": true, "lamps": true},
       "bodies": [
         {"id": "tug", "model": "ships:1", "at": {"dock": "sys.second.dock", "offset": [0, -600, 0],
                                                  "turn": "dock"}},
@@ -2143,6 +2143,7 @@ TEST(scene3d_set, reads_a_star_system_and_the_places_found_from_bodies) {
     EXPECT_EQ(sys.hide, (std::vector<std::string>{"sys.sun"}));
     EXPECT_EQ(sys.turned.at("sys.second"), 16384);
     EXPECT_TRUE(sys.frozen);
+    EXPECT_TRUE(sys.lamps);
     ASSERT_EQ(read->bodies.size(), 4u);
     ASSERT_TRUE(read->bodies[0].place);
     EXPECT_EQ(read->bodies[0].place->what, place_ref::kind::dock);
@@ -2232,13 +2233,15 @@ struct scene {
     std::vector<system_record> asked;
     std::vector<std::string> warned;
     director d;
-    explicit scene(int room = 4, screens::system_look given = look())
-        : d([this, room, given] {
+    explicit scene(int room = 4, screens::system_look given = look(),
+                   starspeed::games::supply::model_lights lamps = {})
+        : d([this, room, given, lamps] {
               director_setup s;
               s.env = rig.env();
               s.models = any_model();
               s.log = true;
               s.scenery_bodies = room;
+              s.looks = lamps;
               s.warn = [this](const std::string& words) { warned.push_back(words); };
               s.sky_bodies = room;
               s.system =
@@ -2330,6 +2333,29 @@ TEST(scene3d_system, puts_its_bodies_where_a_fight_there_does_and_turns_them_as_
     EXPECT_EQ(d.bodies().fight().world_ref().bodies[static_cast<std::size_t>(second)].state(), 8);
     // A second system is refused.
     EXPECT_FALSE(d.set_system(system_toys::harbour()));
+}
+
+TEST(scene3d_system, a_bodys_lamps_light_the_scene_only_where_the_set_asks_for_them) {
+    auto given = system_toys::look();
+    ASSERT_FALSE(given.bodies.items.empty());
+    auto& item = given.bodies.items.back();
+    ASSERT_EQ(item.id, "sys.second");
+    item.model = "station";
+    for (const bool asked : {false, true}) {
+        SCOPED_TRACE(asked);
+        system_toys::scene f(4, given, {{given.bodies.set + ":" + item.model, {{}}}});
+        auto r = system_toys::harbour();
+        r.lamps = asked;
+        ASSERT_TRUE(f.d.set_system(r));
+        const int second = f.d.bodies().slot_of("sys.second");
+        ASSERT_GE(second, 0);
+        const auto* const lamps = f.d.system_lamps_of(second);
+        ASSERT_EQ(lamps != nullptr, asked);
+        if (lamps) {
+            EXPECT_EQ(lamps->size(), 1u);
+        }
+        EXPECT_EQ(f.d.system_lamps_of(f.d.bodies().slot_of("sys.world")), nullptr);
+    }
 }
 
 TEST(scene3d_system, hides_turns_and_freezes_as_the_set_says_and_shows_all_or_none) {

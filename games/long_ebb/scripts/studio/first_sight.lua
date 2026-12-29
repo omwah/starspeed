@@ -1,10 +1,10 @@
--- starspeed-studio wrote this file; changed by hand, the studio only reads it. sha256: 0ea9621e0a16317b6d0bb47525585c733e4a6c68c5da2d7896cac2836536c8ae
+-- starspeed-studio wrote this file; changed by hand, the studio only reads it. sha256: 5dfe30241aed34cdcc1e0e43c29b7c7114b8dbc7a96d2d78de86b539302fd873
 -- A scene on a timeline: its movements, camera shots, sounds and music.
 local timeline = {
   tempo = 60,
   beats = 7.5,
   made_by = "tools/scene_timelines.py",
-  made_print = "1c987b55759b996992babffff2c52b8de27affba6f9d6d5738a7c4dc83e18bc2",
+  made_print = "d800ae832decd012b8d40e4e578946b1f595015233ae346763d50683fa7c33a5",
   walk_args = { { replaced = false, view = "middle" }, { replaced = true, view = "middle" }, { replaced = true, view = "left" }, { replaced = true, view = "right" } },
   clips = {
     { id = 1, at = 0, kind = "camera", title = "The rush", camera = "rush" },

@@ -1047,7 +1047,8 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_lecterns_ring
     // (The station's axes: x right, y ahead, z up out of the rings' plane; the gap between the
     // outer ring and the middle one is 3,600 units wide and its middle 27,100 from the middle.)
     flights_keep_the_camera("Lectern", 36000,
-                            {{"from the right", {60000, 0, 0}, {0, 0, 0}, 900},
+                            {{"into a dock and at its back wall", {60000, -330, -700}, {0, -330, -700}, 900},
+                             {"at the outer ring", {-60000, 7000, 0}, {0, 0, 0}, 900},
                              {"at the dome", {0, 0, 40000}, {0, 0, 0}, 900},
                              {"down through a gap", {27100, 0, 700}, {27100, 0, -9000}, 900},
                              {"up through a gap", {0, 27100, -700}, {0, 27100, 9000}, 900},

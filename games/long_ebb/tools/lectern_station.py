@@ -24,16 +24,18 @@ def run(*entries):
 
 
 WHITE = run(("grey", 5), ("grey", 9), ("grey", 12), ("vellid", 13), ("vellid", 15))
+# The upright plates, a tone lower in shade than the shoulders over them: the ring keeps its roundness turned from the sun.
+WHITE_WALL = run(("grey", 4), ("grey", 7), ("grey", 10), ("vellid", 13), ("vellid", 15))
 WHITE_WARM = run(("grey", 5), ("grey", 9), ("grey", 12), ("vellid", 13), ("vellid", 14))
 WHITE_COOL = run(("grey", 5), ("grey", 9), ("grey", 12), ("grey", 13), ("grey", 14))
 STONE = run(("grey", 2), ("grey", 4), ("grey", 6), ("grey", 8), ("grey", 10))
 SHADE = run(("grey", 1), ("grey", 2), ("grey", 3), ("grey", 4), ("grey", 5))
-GOLD = run(("paint", 2), ("paint", 8), ("paint", 11), ("glow", 21), ("glow", 24))
+GOLD = run(("paint", 2), ("paint", 8), ("paint", 12), ("glow", 21), ("glow", 24))
 GOLD_DEEP = run(("paint", 2), ("paint", 6), ("paint", 9), ("paint", 12), ("paint", 14))
 LEAF = run(("go", 0), ("go", 0), ("go", 1), ("go", 1), ("go", 2))
 LEAF_PALE = run(("go", 0), ("go", 1), ("go", 1), ("go", 2), ("go", 2))
 LAWN = run(("grey", 1), ("go", 0), ("go", 0), ("go", 1), ("go", 1))
-FRAME_GOLD = run(("paint", 4), ("paint", 9), ("paint", 12), ("glow", 22), ("glow", 25))
+FRAME_GOLD = run(("paint", 4), ("paint", 9), ("paint", 13), ("glow", 22), ("glow", 25))
 # The inside of a dock, which has light of its own: hardly darker where the sun does not reach.
 INSIDE = run(("grey", 11), ("grey", 11), ("vellid", 12), ("vellid", 13), ("vellid", 14))
 INSIDE_GOLD = run(("paint", 9), ("paint", 9), ("paint", 11), ("paint", 13), ("glow", 24))
@@ -280,6 +282,8 @@ def ring(s, number):
             if kind == "T" and s.detail < -1:
                 mat = (LAWN, WHITE_COOL, LAWN, STONE)[n % 4]      # (gardens and houses, as they run together from far off)
             normal = np.array([-(d - b) * np.cos(mid), a - c, (d - b) * np.sin(mid)])
+            if kind == "w" and a - c < 0.5 * np.hypot(a - c, d - b):
+                mat = WHITE_WALL
             s.quad(at(flat(a, t0), t0, b), at(flat(a, t1), t1, b), at(flat(c, t1), t1, d), at(flat(c, t0), t0, d), normal, mat)
     return walls
 

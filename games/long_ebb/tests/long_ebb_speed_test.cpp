@@ -409,70 +409,70 @@ void print(const measured& m) {
 const std::vector<long> as_shipped{
     180, 128, 64, 48, 507, 90, 1024, 64, 758,
     38021, 36812, 1716, 1662, 1706, 1691,
-    100000, 85509, 4470, 3826, 3870, 3856,
+    92000, 68620, 4115, 3076, 3119, 3105,
     82337, 67999, 3685, 3048, 3092, 3077,
     84000, 65466, 3759, 2936, 2979, 2965,
 };
 const std::vector<long> switch_on{
     2069, 1472, 736, 48, 5829, 90, 11762, 64, 8674,
     38021, 36812, 173, 168, 212, 198,
-    100000, 85509, 413, 357, 400, 386,
+    92000, 68620, 382, 291, 335, 321,
     82337, 67999, 344, 289, 332, 318,
     84000, 65466, 351, 279, 323, 309,
 };
 const std::vector<long> top_alone{
     2069, 128, 64, 520, 66819, 1035, 133903, 535, 70826,
     38021, 36812, 393, 387, 667, 547,
-    100000, 85509, 649, 593, 1015, 830,
+    92000, 68620, 618, 527, 907, 746,
     82337, 67999, 581, 525, 904, 742,
     84000, 65466, 587, 515, 886, 728,
 };
 const std::vector<long> thrust_x2{
     2069, 256, 256, 262, 33540, 259, 33573, 273, 36889,
     38021, 36812, 280, 275, 386, 388,
-    100000, 85509, 519, 463, 592, 593,
+    92000, 68620, 489, 398, 526, 528,
     82337, 67999, 451, 396, 524, 524,
     84000, 65466, 458, 386, 514, 516,
 };
 const std::vector<long> thrust_x4{
     2069, 512, 512, 132, 16643, 130, 16851, 144, 20061,
     38021, 36812, 215, 210, 274, 276,
-    100000, 85509, 455, 399, 463, 464,
+    92000, 68620, 424, 333, 397, 399,
     82337, 67999, 387, 331, 395, 397,
     84000, 65466, 393, 321, 385, 387,
 };
 const std::vector<long> thrust_x8{
     2069, 1024, 1024, 68, 8455, 65, 8491, 81, 11399,
     38021, 36812, 183, 178, 209, 214,
-    100000, 85509, 422, 366, 398, 402,
+    92000, 68620, 392, 301, 332, 337,
     82337, 67999, 354, 299, 330, 335,
     84000, 65466, 361, 289, 320, 325,
 };
 const std::vector<long> thrust_x16{
     2069, 2048, 2048, 35, 4106, 33, 4311, 57, 5614,
     38021, 36812, 167, 162, 177, 196,
-    100000, 85509, 406, 350, 366, 385,
+    92000, 68620, 375, 285, 300, 319,
     82337, 67999, 338, 283, 298, 317,
     84000, 65466, 344, 273, 288, 307,
 };
 const std::vector<long> retro_thrusters{
     2069, 128, 64, 520, 66819, 1035, 133903, 535, 70826, 518, 67016,
     38021, 36812, 393, 387, 667, 547, 544,
-    100000, 85509, 649, 593, 1015, 830, 830,
+    92000, 68620, 618, 527, 907, 746, 742,
     82337, 67999, 581, 525, 904, 742, 740,
     84000, 65466, 587, 515, 886, 728, 726,
 };
 const std::vector<long> brake_as_thrust{
     2069, 1472, 1472, 48, 5829, 45, 5946, 63, 8380,
     38021, 36812, 173, 168, 189, 198,
-    100000, 85509, 413, 357, 378, 386,
+    92000, 68620, 382, 291, 312, 321,
     82337, 67999, 344, 289, 310, 318,
     84000, 65466, 351, 279, 300, 309,
 };
 const std::vector<long> thrust_x2_on{
     2069, 2944, 2944, 25, 2798, 23, 3039, 34, 3905,
     38021, 36812, 162, 157, 167, 175,
-    100000, 85509, 401, 345, 356, 363,
+    92000, 68620, 370, 280, 290, 298,
     82337, 67999, 333, 278, 288, 296,
     84000, 65466, 339, 268, 278, 286,
 };
@@ -623,7 +623,7 @@ TEST(long_ebb_speed, a_craft_cut_at_the_fastest_speed_takes_its_acceleration_dow
     EXPECT_EQ(shape.launch_types[1].accel, 40 * 100 * 32767 / (900 * 100));
 }
 
-TEST(long_ebb_speed, as_shipped_the_tug_takes_five_minutes_to_the_farthest_base) {
+TEST(long_ebb_speed, as_shipped_the_tug_takes_minutes_to_a_station_and_at_most_twice_as_long_as_to_the_ark) {
     SKIP_WITHOUT_LARGE_FILES();
     // The game's own rules, with nothing changed: this is the tug a player flies.
     const auto m = measure("As shipped (ship_speed_percent 100)", "starspeed_long_ebb_speed_off",
@@ -631,8 +631,8 @@ TEST(long_ebb_speed, as_shipped_the_tug_takes_five_minutes_to_the_farthest_base)
     if (report)
         print(m);
     expect_figures(m, as_shipped);
-    // (The report says an arrival stops short of its mark by at most 14 units as shipped.)
-    EXPECT_EQ(most_short_by(m), 14);
+    // (The report says an arrival stops short of its mark by at most 17 units as shipped.)
+    EXPECT_EQ(most_short_by(m), 17);
     // The stations' docks are farther than the ark's and at most twice as far, and the tug takes at
     // most twice as long to come to rest at them.
     ASSERT_EQ(m.bases.size(), 4u);
@@ -865,7 +865,7 @@ TEST(long_ebb_speed, the_shipped_setting_is_100_and_the_speed_reports_fast_setti
               std::to_string(fast_ship_speed));
     EXPECT_EQ(fast_ship_speed, 1150);
     // And the report's headline numbers for the fast setting are the ones it measures: the tug's
-    // top speed of 2,069 speed units, 161.6 m/s, and the farthest dock in 23.8 seconds
+    // top speed of 2,069 speed units, 161.6 m/s, and the farthest dock in 19.4 seconds
     // (Lectern's mark).
     const auto text = text_of("tools/speed_report.md");
     EXPECT_NE(text.find("2,069"), std::string::npos);
@@ -873,8 +873,8 @@ TEST(long_ebb_speed, the_shipped_setting_is_100_and_the_speed_reports_fast_setti
     EXPECT_EQ(switch_on[0], 2069);
     EXPECT_EQ(switch_on[1], 1472) << "the thrust at the pace of 200";
     EXPECT_NEAR(switch_on[0] * 1.875 / units_a_metre, 161.6, 0.05);
-    EXPECT_NEAR(seconds(static_cast<int>(switch_on[18])), 23.8,
-                0.05); // (Lectern's mark: 357 frames)
+    EXPECT_NEAR(seconds(static_cast<int>(switch_on[18])), 19.4,
+                0.05); // (Lectern's mark: 291 frames)
 }
 
 namespace {

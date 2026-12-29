@@ -1038,7 +1038,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "150c42048738bf3a75822fa15c61ab13ef0a3dc41733945104a06430efba25e9"
+sha256 = "8b3e84d67adda0ba3b7f29fba9bcd158950f0e4e2c19f91c7344943a55a15607"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1047,7 +1047,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "ef46e39510d1b14c56a8c1841e20766dc3c87d27da7a0ceae185811ba5ffdab7"
+sha256 = "ab7d131eeddfbd8fdf06c929f888d9c02bbf0c81b1297b7bc60138995bb7e57b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1056,7 +1056,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "8f7c1674a4b97bde4b5fe1cde5791bda85a1145c4fe3a12cd5d5d7479acbb41e"
+sha256 = "0a49c9937c09faa7050f3813cc5a41e3dd7895da417953cedded4eff6f1bd1f4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -1065,7 +1065,7 @@ generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
 inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "408f9235589eea46d8aa8d2564bc5583d570b8013a729c83d94cc9684d7da0d5"
+sha256 = "15cb5ae518d635d12da4fe4857b7d1e550154381ad33dd2ec7acda81120ee262"
 licence = "CC0-1.0"
 
 [[file]]
