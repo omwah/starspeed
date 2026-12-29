@@ -1672,10 +1672,11 @@ private:
     void check_fight_particles() {
         const std::string file(games::common::fight_effects_file);
         const std::string kinds_file(games::supply::particles_path);
-        const auto& effects = game_->data().fight_effects;
+        const auto* const game = loaded_game();
         const auto kinds = particle_kinds();
-        if (!kinds)
-            return;
+        if (!game || !kinds)
+            return; // (told of where the game is started, or the file is read)
+        const auto& effects = game->data().fight_effects;
         std::string known;
         for (const auto& [name, one] : *kinds)
             if (one.burst > 0)
