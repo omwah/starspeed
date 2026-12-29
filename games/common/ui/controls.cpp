@@ -557,9 +557,17 @@ void control_set::focus_on(std::string_view id) {
     const int at = index_of(id);
     if (at >= 0 && placed_[static_cast<std::size_t>(at)].focusable && focus_ != id) {
         focus_ = id;
+        focus_by_pointer_ = false;
         focus_index_ = at;
         focus_ticks_ = 0;
     }
+}
+
+void control_set::point_focus(std::string_view id) {
+    if (focus_ == id)
+        return;
+    focus_on(id);
+    focus_by_pointer_ = focus_ == id;
 }
 
 bool control_set::follow_focus() {
@@ -575,8 +583,9 @@ bool control_set::follow_focus() {
     int& first = scroll_[s.id].first;
     const int was = first;
     first = std::clamp(first, c.line + 1 - s.shown, c.line);
-    // (The words over the line, where the area has room for both.)
-    if (s.headings && s.shown >= 2 && first == c.line)
+    // (The words over the line, where the area has room for both; not for a line the pointer is on,
+    // which would move from under it.)
+    if (s.headings && !focus_by_pointer_ && s.shown >= 2 && first == c.line)
         for (const auto& d : placed_)
             if (d.scroll_group == c.scroll_group && d.line == c.line - 1 &&
                 d.node->kind == control_kind::words)
@@ -949,7 +958,7 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
         hover_ = pointed < 0 ? std::string() : placed_[static_cast<std::size_t>(pointed)].id;
         // (The pointer takes the focus only when it moves.)
         if (pointed >= 0 && !busy && typing_.empty())
-            focus_on(placed_[static_cast<std::size_t>(pointed)].id);
+            point_focus(placed_[static_cast<std::size_t>(pointed)].id);
     }
 
     if (!typing_.empty()) {
@@ -966,7 +975,7 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
     if (clicked) {
         pointer_hover_ = true;
         if (!taken_by_bar && pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable) {
-            focus_on(placed_[static_cast<std::size_t>(pointed)].id);
+            point_focus(placed_[static_cast<std::size_t>(pointed)].id);
             held_ = focus_;
             click(pointed, x, out);
         }

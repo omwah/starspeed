@@ -927,3 +927,35 @@ TEST(page_controls, a_scrolling_area_can_have_lower_lines_and_keep_the_words_ove
     EXPECT_EQ(b.focus(), "list/A");
     EXPECT_EQ(b.set.scrolled("list"), 0);
 }
+
+TEST(page_controls, a_list_the_wheel_has_moved_stays_where_it_is_under_the_pointer) {
+    bench b([] {
+        ui::control_page page;
+        ui::control_options list;
+        list.at = render::rect{10, 10, 200, 56};
+        list.headings = true;
+        page.scroll("list", 2, std::move(list));
+        page.words("First");
+        for (const char* name : {"A", "B", "C"})
+            page.line(name, {}, {});
+        page.words("Second");
+        for (const char* name : {"D", "E"})
+            page.line(name, {}, {});
+        page.end();
+        return page;
+    });
+    // (To the end: D is the first line shown, and the words over it are just out of sight.)
+    b.point(50, 30);
+    b.press("mouse:wheel_down");
+    b.press("mouse:wheel_down");
+    const int first = b.set.scrolled("list");
+    ASSERT_EQ(first, 5);
+    const std::string top = "list/D";
+    ASSERT_TRUE(b.set.find(top)->shown);
+    b.point_at(top);
+    EXPECT_EQ(b.focus(), top);
+    EXPECT_EQ(b.set.scrolled("list"), first) << "the line moved from under the pointer";
+    b.click();
+    ASSERT_FALSE(b.events.empty()) << "the click was lost";
+    EXPECT_EQ(b.events.front().id, top);
+}

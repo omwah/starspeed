@@ -264,6 +264,8 @@ private:
     void place(const control_node& node, const render::rect& area, const std::string& path,
                placed_control in);
     bool follow_focus();
+    /// Gives the focus to what the pointer is on.
+    void point_focus(std::string_view id);
     int index_of(std::string_view id) const;
     int under(int x, int y) const;
     /// Whether a control placed after the first `after` is drawn over (x, y).
@@ -287,6 +289,9 @@ private:
     std::string error_;
     std::string focus_;
     std::string followed_; ///< the focus the scrolling areas last followed
+    /// Whether the pointer gave the focus: a list then stays where it is, so that a click lands on
+    /// the line that is under it.
+    bool focus_by_pointer_ = false;
     int focus_index_ = 0;  ///< where the focus was among the controls (for one that has gone)
     std::map<std::string, area_state, std::less<>> scroll_;
     std::string typing_, dragging_, held_, hover_;
