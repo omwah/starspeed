@@ -57,6 +57,24 @@ core::result<animation::sprite_sheet>
 read_sprite_standing(std::string_view text, const std::string& where, std::string_view tag,
                      const sheet_top_loader& load, const sprite_loader& layers);
 
+/// A picture beside a sprite: as a loader gives it (`unpack` empty), or its size, format and
+/// palette alone, with what unpacks it. `unpack` may be called later and on another thread.
+struct opened_sheet {
+    content::image about;
+    std::function<core::result<content::image>()> unpack;
+};
+
+/// Opens the picture `file` beside a sprite, for its first `rows` rows (0: all), or says why not.
+using sheet_opener = std::function<core::result<opened_sheet>(const std::string& file, int rows)>;
+
+/// The sprite of `text` as `read_sprite` gives it, or with `tag` not empty as
+/// `read_sprite_standing` does, but for a sheet in full colour that `open` gives with an `unpack`:
+/// that is unpacked as one of its frames is first drawn (`sprite_sheet::late`). Pixels that then
+/// turn out bad are told of on the console, and the sprite is not drawn.
+core::result<animation::sprite_sheet>
+read_sprite_late(std::string_view text, const std::string& where, std::string_view tag,
+                 const sheet_opener& open, const sprite_loader& layers);
+
 /// Reads a talk's speaker that is a sprite from `text` (the file named `where`):
 ///
 ///     {"kind": "sprite", "sprite": "ila", "at": [238, 176], "idle": "idle", "talk": "talk",

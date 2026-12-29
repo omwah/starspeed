@@ -62,6 +62,7 @@ std::shared_ptr<const animation::sprite_sheet> standing_only(const animation::sp
     out->hit = sheet.hit;
     out->palette = sheet.palette;
     out->pal_first = sheet.pal_first, out->pal_last = sheet.pal_last;
+    out->late = sheet.late;
     const int tag = sheet.tag_index(pilot_standing_tag);
     const int kept = tag < 0 ? -1 : sheet.tags[static_cast<std::size_t>(tag)].from;
     out->frames.resize(sheet.frames.size());
@@ -103,8 +104,7 @@ content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
     const int tag = suit.sheet->tag_index(pilot_standing_tag);
     if (tag < 0)
         return {};
-    const auto& frame = suit.sheet->frames[static_cast<std::size_t>(
-        suit.sheet->tags[static_cast<std::size_t>(tag)].from)];
+    const auto& frame = suit.sheet->drawn(suit.sheet->tags[static_cast<std::size_t>(tag)].from);
     const auto& art = frame.picture;
     if (art.format == content::pixel_format::rgba8)
         return dyed(frame, pilot_dye(suit, scheme), *suit.sheet->palette);

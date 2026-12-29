@@ -46,6 +46,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -845,7 +846,15 @@ public:
     }
     core::result<std::shared_ptr<const animation::sprite_sheet>>
     sprite(std::string_view name) const override {
-        return read_sprite(std::string(name), true);
+        // (One that is still shown is not read again: a figure that walks from room to room takes
+        // its unpacked pictures along.)
+        auto& shown = sprites_shown_[std::string(name)];
+        if (auto held = shown.lock())
+            return held;
+        auto sprite = read_sprite(std::string(name), true);
+        if (sprite)
+            shown = *sprite;
+        return sprite;
     }
     std::string sprite_speaker_fault(std::string_view name) const override {
         const auto speaker = read_sprite_speaker(name);
@@ -1134,14 +1143,23 @@ private:
                 return std::unexpected(sprite.error());
             return std::make_shared<const animation::sprite_sheet>(std::move(*sprite));
         }
-        auto sprite = supply::read_sprite_standing(
+        auto sprite = supply::read_sprite_late(
             **text, path, standing,
-            [this](const std::string& file, int rows) -> core::result<content::image> {
-                const auto bytes = files_.read(std::string(supply::sprites_folder) + file);
+            [this](const std::string& file, int rows) -> core::result<supply::opened_sheet> {
+                auto bytes = files_.read(std::string(supply::sprites_folder) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
-                return rows > 0 ? formats::decode_png_top(*bytes, rows)
-                                : formats::decode_png(*bytes);
+                auto about = formats::describe_png(*bytes);
+                if (!about)
+                    return std::unexpected(about.error());
+                if (rows > 0)
+                    about->height = std::min(about->height, rows);
+                const auto held = std::make_shared<const core::byte_vector>(std::move(*bytes));
+                return supply::opened_sheet{std::move(*about), [held, rows] {
+                                                return rows > 0
+                                                           ? formats::decode_png_top(*held, rows)
+                                                           : formats::decode_png(*held);
+                                            }};
             },
             layers ? supply::sprite_loader(
                          [this](const std::string& layer) { return read_sprite(layer, false); })
@@ -1230,6 +1248,7 @@ private:
     std::optional<supply::port_rules> ports_;
     screens::window_pages_layout window_pages_;
     std::shared_ptr<const screens::pilot_page> pilot_;
+    mutable std::map<std::string, std::weak_ptr<const animation::sprite_sheet>> sprites_shown_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
     std::shared_ptr<const trade::item_table> table_; ///< its list, where that is known

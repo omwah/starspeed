@@ -1301,6 +1301,12 @@ void screen::draw(ui::screen_context& ctx) {
              ++group)
             draw_particles(r, *group, *particles);
     };
+    // (The pictures of those shown are unpacked side by side, then those of the others, so that
+    // they are ready as they come in. A room that is only stepped, never drawn, unpacks none.)
+    for (const bool shown : {true, false})
+        for (int i = 0; i < d.count(); ++i)
+            if (const auto& o = d.at(i); o.sheet && o.record.shown == shown)
+                o.sheet->begin_pictures();
     for (const auto& item : d.draw_list()) {
         if (item.behind >= 0) {
             given_off(0, d.walk_behinds()[static_cast<std::size_t>(item.behind)].baseline);

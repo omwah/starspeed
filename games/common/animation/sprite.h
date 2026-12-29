@@ -11,9 +11,13 @@
 
 #include "content/content.h"
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -96,6 +100,30 @@ struct sprite_point {
 
 struct sprite_sheet;
 
+/// The frames of a sprite with their pictures, made the first time one is asked for: a sheet in
+/// full colour takes long to unpack, and a figure may never be drawn. Whoever asks waits until they
+/// are made, so that what is seen does not hang on when that was done.
+class late_frames {
+public:
+    using maker = std::function<std::vector<sprite_frame>()>;
+    explicit late_frames(maker make) : make_(std::move(make)) {}
+    ~late_frames();
+    late_frames(const late_frames&) = delete;
+    late_frames& operator=(const late_frames&) = delete;
+
+    /// The frames, made now if they are not yet.
+    const std::vector<sprite_frame>& get() const;
+    /// Has them made on a thread of its own, if they are not and that was not asked before.
+    void begin() const;
+
+private:
+    mutable std::once_flag once_;
+    mutable maker make_;
+    mutable std::vector<sprite_frame> made_;
+    mutable std::atomic<bool> begun_ = false, dropped_ = false;
+    mutable std::future<void> beside_; ///< (last, so that it has ended before the rest goes)
+};
+
 /// A sprite drawn over this one: its origin at the point `at_point` of the frame shown (on a frame
 /// without that point it is not drawn). As the sprite plays a tag, the layer plays the tag `tags`
 /// names for it, or one of the same name; it shows its first frame where it has neither.
@@ -109,6 +137,7 @@ struct sprite_layer {
 
 /// A sprite as it is read.
 struct sprite_sheet {
+    /// (Where `late` is set, without their pictures: `drawn` gives a frame with its own.)
     std::vector<sprite_frame> frames;
     std::vector<sprite_tag> tags;     ///< by name
     std::vector<sprite_point> points; ///< by name
@@ -118,7 +147,13 @@ struct sprite_sheet {
     /// colour, those of its dye mask, where it has one.
     std::optional<content::palette> palette;
     int pal_first = 0, pal_last = 255;
+    std::shared_ptr<const late_frames> late; ///< the frames with their pictures, if not in `frames`
 
+    /// Frame `frame` (one there is) with its picture, which is made now if it is not yet.
+    const sprite_frame& drawn(int frame) const;
+    /// Has the pictures of the sprite and its layers made on threads of their own, where they are
+    /// not yet: for a figure that is about to be drawn, or may soon be.
+    void begin_pictures() const;
     /// The tag called `name`'s place in `tags`, or -1.
     int tag_index(std::string_view name) const;
     /// Where the point `name` is on frame `frame` (from the frame's top left corner), or none.

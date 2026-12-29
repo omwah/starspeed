@@ -282,8 +282,10 @@ present::model_dress dress_of(const supply::model_looks& looks, const std::strin
     return out;
 }
 
-/// The meshes of a pack's model sets, read the first time a screen draws one: a set is
-/// `models/<set>.json` and the glTF files it lists. A set that is missing or bad draws nothing.
+/// The meshes of a pack's model sets, each read the first time a screen draws it: a set is
+/// `models/<set>.json` and the glTF files it lists. (One at a time, as a set may hold every world
+/// and station of a game, of which only those near are seen.) A set that is missing or bad draws
+/// nothing, and so does a mesh of it that cannot be read.
 class pack_meshes {
 public:
     explicit pack_meshes(const vfs::vfs* files) : files_(files), textures_(files) {}
@@ -292,79 +294,104 @@ public:
     const present::mesh_model* find(const present::model_ref& ref) {
         auto at = sets_.find(ref.catalog);
         if (at == sets_.end())
-            at = sets_.emplace(std::string(ref.catalog), load(ref.catalog)).first;
-        const auto& models = at->second;
-        return ref.object >= 0 && static_cast<std::size_t>(ref.object) < models.size()
-                   ? &models[static_cast<std::size_t>(ref.object)]
-                   : nullptr;
+            at = sets_.emplace(std::string(ref.catalog), open(ref.catalog)).first;
+        auto& set = at->second;
+        if (ref.object < 0 || static_cast<std::size_t>(ref.object) >= set.models.size())
+            return nullptr;
+        const auto object = static_cast<std::size_t>(ref.object);
+        auto& model = set.models[object];
+        if (!model.tried) {
+            model.tried = true;
+            model.mesh = load(at->first, *set.list, set.list->entries[object]);
+        }
+        return model.mesh ? &*model.mesh : nullptr;
     }
 
 private:
-    /// The meshes of the set `name`, in its list's order (none when it cannot be read).
-    std::vector<present::mesh_model> load(std::string_view name) const {
-        std::vector<present::mesh_model> models;
+    struct one_mesh {
+        bool tried = false;
+        std::optional<present::mesh_model> mesh;
+    };
+    /// A set: its list, and its meshes in the list's order.
+    struct mesh_set {
+        std::optional<supply::mesh_list> list;
+        std::vector<one_mesh> models;
+    };
+
+    /// The set `name` with none of its meshes read (none in it when its list cannot be read).
+    mesh_set open(std::string_view name) const {
+        mesh_set set;
         const bool plain = !name.empty() && name.size() <= 64 && name.front() != '.' &&
                            std::ranges::all_of(name, [](char c) {
                                return std::isalnum(static_cast<unsigned char>(c)) || c == '.' ||
                                       c == '-' || c == '_';
                            });
         if (!files_ || !plain)
-            return models;
-        const std::string path = "models/" + std::string(name) + ".json";
+            return set;
+        const std::string path = list_path(name);
         const auto text = files_->read(path);
         if (!text)
-            return models;
-        const auto list =
-            supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
+            return set;
+        auto list = supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
         if (!list)
-            return models;
-        for (const auto& entry : list->entries) {
-            const auto file = files_->read("models/" + entry.file);
-            auto model =
-                file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
-            if (!model)
-                return {};
-            const auto whole = std::string(name) + ":" + entry.name;
-            const auto* const parts = supply::look_of(looks().parts, whole);
-            auto made = finished(*model, entry, list->lamp_glow, parts);
-            if (!entry.ball.empty())
-                make_ball(made, entry.ball, path);
-            for (const auto& level : entry.levels) {
-                const auto coarse = files_->read("models/" + level.file);
-                auto read = coarse ? supply::read_mesh_file(*coarse, entry.scale)
-                                   : std::unexpected(coarse.error());
-                if (!read) {
-                    std::fprintf(stderr,
-                                 "warning: %s: the coarser form models/%s cannot be read: %s. The "
-                                 "forms before it are drawn in its place.\n",
-                                 path.c_str(), level.file.c_str(), read.error().message.c_str());
-                    break;
-                }
-                made.levels.push_back({finished(*read, entry, list->lamp_glow, parts),
-                                       static_cast<float>(level.under)});
+            return set;
+        set.list = std::move(*list);
+        set.models.resize(set.list->entries.size());
+        return set;
+    }
+
+    static std::string list_path(std::string_view name) {
+        return "models/" + std::string(name) + ".json";
+    }
+
+    /// The mesh `entry` of the set `name`, whose list is `list`, or none when it cannot be read.
+    std::optional<present::mesh_model> load(const std::string& name, const supply::mesh_list& list,
+                                            const supply::mesh_entry& entry) const {
+        const std::string path = list_path(name);
+        const auto file = files_->read("models/" + entry.file);
+        const auto model =
+            file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
+        if (!model)
+            return std::nullopt;
+        const auto whole = name + ":" + entry.name;
+        const auto* const parts = supply::look_of(looks().parts, whole);
+        auto made = finished(*model, entry, list.lamp_glow, parts);
+        if (!entry.ball.empty())
+            make_ball(made, entry.ball, path);
+        for (const auto& level : entry.levels) {
+            const auto coarse = files_->read("models/" + level.file);
+            auto read = coarse ? supply::read_mesh_file(*coarse, entry.scale)
+                               : std::unexpected(coarse.error());
+            if (!read) {
+                std::fprintf(stderr,
+                             "warning: %s: the coarser form models/%s cannot be read: %s. The "
+                             "forms before it are drawn in its place.\n",
+                             path.c_str(), level.file.c_str(), read.error().message.c_str());
+                break;
             }
-            if (parts) {
-                shine(made, *parts);
-                for (auto& level : made.levels)
-                    shine(level.model, *parts);
-            }
-            if (const auto dress = dress_of(looks(), whole); !dress.empty()) {
-                const auto find = [this](const std::string& texture) {
-                    return textures_.find(texture);
-                };
-                present::dress_model(made, dress, entry.scale, find);
-                for (auto& level : made.levels)
-                    present::dress_model(level.model, dress, entry.scale, find);
-            }
-            if (const auto* const lamps = supply::look_of(looks().lamps, whole)) {
-                const auto places = lamps_with_glass(*lamps);
-                present::find_glass(made, places);
-                for (auto& level : made.levels)
-                    present::find_glass(level.model, places);
-            }
-            models.push_back(std::move(made));
+            made.levels.push_back(
+                {finished(*read, entry, list.lamp_glow, parts), static_cast<float>(level.under)});
         }
-        return models;
+        if (parts) {
+            shine(made, *parts);
+            for (auto& level : made.levels)
+                shine(level.model, *parts);
+        }
+        if (const auto dress = dress_of(looks(), whole); !dress.empty()) {
+            const auto find = [this](const std::string& texture) {
+                return textures_.find(texture);
+            };
+            present::dress_model(made, dress, entry.scale, find);
+            for (auto& level : made.levels)
+                present::dress_model(level.model, dress, entry.scale, find);
+        }
+        if (const auto* const lamps = supply::look_of(looks().lamps, whole)) {
+            const auto places = lamps_with_glass(*lamps);
+            present::find_glass(made, places);
+            for (auto& level : made.levels)
+                present::find_glass(level.model, places);
+        }
+        return made;
     }
 
     /// Where those of a model's `lamps` are that may have a glass of the model's own: one with a
@@ -452,7 +479,7 @@ private:
     }
 
     const vfs::vfs* files_;
-    std::map<std::string, std::vector<present::mesh_model>, std::less<>> sets_;
+    std::map<std::string, mesh_set, std::less<>> sets_;
     mutable std::optional<supply::model_looks> looks_;
     mutable pack_textures textures_;
 };
@@ -519,7 +546,7 @@ bool has_full_colour_room(const vfs::vfs& files) {
     return std::ranges::any_of(pictures, [&](const std::string& name) {
         const auto bytes = files.read("pictures/" + name + ".png");
         const auto picture =
-            bytes ? formats::decode_png(*bytes)
+            bytes ? formats::describe_png(*bytes)
                   : core::result<content::image>(core::fail(core::errc::not_found, name));
         return picture && picture->format == content::pixel_format::rgba8;
     });

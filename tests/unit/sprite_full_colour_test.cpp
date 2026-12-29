@@ -247,6 +247,56 @@ TEST(sprite_full_colour, a_figure_standing_is_read_from_as_much_of_its_sheet_as_
     EXPECT_FALSE(all->frames[0].picture.pixels.empty());
 }
 
+TEST(sprite_full_colour, a_sheet_unpacked_as_it_is_drawn_gives_the_frames_of_one_read_whole) {
+    const std::string text = R"({"format": 1, "sheet": "s.png", "dye_mask": "m.png", "frames": [
+        {"cut": [0, 5, 12, 5], "ticks": 1}, {"cut": [0, 0, 12, 8], "origin": [6, 7], "ticks": 1}],
+        "hit": "pixels",
+        "tags": {"walk_s": {"from": 0, "to": 0}, "stand_s": {"from": 1, "to": 1}}})";
+    int unpacked = 0;
+    bool spoilt = false;
+    const auto open = [&](const std::string& file, int) -> core::result<supply::opened_sheet> {
+        auto about = file == "s.png" ? sheet() : mask();
+        about.pixels.clear();
+        return supply::opened_sheet{about, [&, file]() -> core::result<content::image> {
+                                        ++unpacked;
+                                        if (spoilt)
+                                            return core::fail(core::errc::bad_format, "spoilt");
+                                        return file == "s.png" ? sheet() : mask();
+                                    }};
+    };
+    const auto whole =
+        supply::read_sprite(text, "sprites/test.json",
+                            [](const std::string& file) -> core::result<content::image> {
+                                return file == "s.png" ? sheet() : mask();
+                            },
+                            {});
+    ASSERT_TRUE(whole) << whole.error().message;
+    for (const bool beside : {false, true}) {
+        unpacked = 0;
+        const auto late = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+        ASSERT_TRUE(late) << late.error().message;
+        EXPECT_EQ(unpacked, 0) << "nothing is unpacked until it is drawn";
+        if (beside)
+            late->begin_pictures();
+        for (int i = 0; i < 2; ++i) {
+            EXPECT_EQ(late->drawn(i).picture.pixels, whole->drawn(i).picture.pixels);
+            EXPECT_EQ(late->drawn(i).dye_mask.pixels, whole->drawn(i).dye_mask.pixels);
+            EXPECT_EQ(late->drawn(i).part_y, whole->drawn(i).part_y);
+        }
+        EXPECT_EQ(unpacked, 2) << "the sheet and its mask, once each";
+        EXPECT_EQ(anim::sprite_hits(*late, 1, false, 0, -2),
+                  anim::sprite_hits(*whole, 1, false, 0, -2));
+    }
+    // (Pixels that turn out bad only then: nothing is drawn or hit, and the game goes on.)
+    spoilt = true;
+    const auto bad = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+    ASSERT_TRUE(bad) << bad.error().message;
+    render::two_plane_renderer r(1, core::layout_space{40, 30});
+    r.begin_frame({40, 30});
+    EXPECT_FALSE(screens::draw_sprite_frame(r, {}, 20, 20, *bad, 1, false));
+    EXPECT_FALSE(anim::sprite_hits(*bad, 1, false, 0, -2));
+}
+
 TEST(sprite_full_colour, a_renderer_of_256_colours_shows_the_nearest_of_them) {
     const auto s = read("");
     ASSERT_TRUE(s) << s.error().message;

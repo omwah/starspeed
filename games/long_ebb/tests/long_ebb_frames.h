@@ -203,7 +203,7 @@ inline std::set<std::uint32_t> speaker_colours(const games::screens::sprite_spea
     const int frame = view.body().frame();
     if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return out;
-    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    const auto& f = sheet.drawn(frame);
     const int top = view.speaker().at_y - f.origin_y;
     if (f.picture.format == content::pixel_format::rgba8) {
         const auto pixel = [&](int x, int y) {

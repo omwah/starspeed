@@ -2,8 +2,59 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <semaphore>
+#include <system_error>
+#include <thread>
 
 namespace starspeed::games::animation {
+
+late_frames::~late_frames() {
+    dropped_ = true;
+    if (beside_.valid())
+        beside_.wait();
+}
+
+const std::vector<sprite_frame>& late_frames::get() const {
+    std::call_once(once_, [this] {
+        made_ = make_();
+        make_ = nullptr; // (with the file it holds)
+    });
+    return made_;
+}
+
+void late_frames::begin() const {
+    if (begun_.exchange(true))
+        return;
+    // (A few at once, as a sheet that is being unpacked takes much memory.)
+    static std::counting_semaphore<> places(
+        std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 4));
+    try {
+        beside_ = std::async(std::launch::async, [this] {
+            places.acquire();
+            try {
+                if (!dropped_)
+                    get();
+            } catch (...) {
+                // (No memory for it now: whoever draws it tries again.)
+            }
+            places.release();
+        });
+    } catch (const std::system_error&) {
+        // (No thread is to be had: they are made as they are drawn.)
+    }
+}
+
+const sprite_frame& sprite_sheet::drawn(int frame) const {
+    return (late ? late->get() : frames)[static_cast<std::size_t>(frame)];
+}
+
+void sprite_sheet::begin_pictures() const {
+    if (late)
+        late->begin();
+    for (const auto& layer : layers)
+        if (layer.sheet)
+            layer.sheet->begin_pictures();
+}
 
 int sprite_sheet::tag_index(std::string_view name) const {
     const auto found = std::ranges::lower_bound(tags, name, {}, &sprite_tag::name);
@@ -31,8 +82,9 @@ bool sprite_hits(const sprite_sheet& sheet, int frame, bool flipped, int x, int 
         return false;
     if (sheet.hit == sprite_hit::box)
         return true;
-    const auto& p = f.picture;
-    const int px = col - f.part_x, py = row - f.part_y;
+    const auto& seen = sheet.drawn(frame);
+    const auto& p = seen.picture;
+    const int px = col - seen.part_x, py = row - seen.part_y;
     if (!p.valid() || px < 0 || py < 0 || px >= p.width || py >= p.height)
         return false;
     const auto at = static_cast<std::size_t>(py) * static_cast<std::size_t>(p.width) +

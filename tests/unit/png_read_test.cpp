@@ -175,3 +175,27 @@ TEST(png_read, the_top_of_a_picture_is_the_first_rows_of_the_whole_whatever_filt
         }
     }
 }
+
+TEST(png_read, tells_of_a_picture_without_unpacking_it_what_unpacking_gives) {
+    auto colour = two_entries_one_colour();
+    colour.format = content::pixel_format::rgba8;
+    colour.pal.reset();
+    colour.pixels.assign(16, 90);
+    auto grey = two_entries_one_colour();
+    grey.pal.reset();
+    for (const auto& picture : {two_entries_one_colour(), grey, colour}) {
+        const auto file = formats::encode_png(picture);
+        ASSERT_TRUE(file);
+        const auto told = formats::describe_png(*file), whole = formats::decode_png(*file);
+        ASSERT_TRUE(told && whole);
+        EXPECT_EQ(std::pair(told->width, told->height), std::pair(whole->width, whole->height));
+        EXPECT_EQ(told->format, whole->format);
+        ASSERT_EQ(told->pal.has_value(), whole->pal.has_value());
+        if (told->pal) {
+            EXPECT_EQ(told->pal->colors, whole->pal->colors);
+        }
+        // (A file cut short anywhere is found out without its pixels, too.)
+        for (std::size_t size = 0; size < file->size(); ++size)
+            EXPECT_FALSE(formats::describe_png(std::span(*file).first(size))) << size;
+    }
+}

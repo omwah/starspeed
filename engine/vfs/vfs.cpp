@@ -80,7 +80,22 @@ core::result<bytes> directory_source::read(const std::string& path) const {
     std::ifstream f(it->second, std::ios::binary);
     if (!f)
         return fail(errc::io, "cannot open " + it->second.string());
-    bytes data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    // (In large pieces: a pack's sheets and models are of many megabytes.)
+    bytes data;
+    std::error_code ec;
+    if (const auto size = std::filesystem::file_size(it->second, ec); !ec)
+        data.resize(static_cast<std::size_t>(size) + 1); // (so that its end is met at once)
+    std::size_t had = 0;
+    for (;;) {
+        if (had == data.size())
+            data.resize(had + 65536); // (longer than it said it was)
+        f.read(reinterpret_cast<char*>(data.data() + had),
+               static_cast<std::streamsize>(data.size() - had));
+        had += static_cast<std::size_t>(f.gcount());
+        if (!f)
+            break;
+    }
+    data.resize(had);
     if (f.bad())
         return fail(errc::io, "cannot read " + it->second.string());
     return data;

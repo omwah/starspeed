@@ -209,4 +209,44 @@ core::result<content::image> decode_png_top(std::span<const std::uint8_t> file, 
     return out;
 }
 
+core::result<content::image> describe_png(std::span<const std::uint8_t> file) {
+    lodepng::State state;
+    unsigned width = 0, height = 0;
+    if (const unsigned error = lodepng_inspect(&width, &height, &state, file.data(), file.size()))
+        return core::fail(core::errc::bad_format,
+                          std::string("not a PNG file: ") + lodepng_error_text(error));
+    if (width == 0 || height == 0 || width > 16384 || height > 16384 ||
+        static_cast<std::uint64_t>(width) * height > most_png_pixels)
+        return core::fail(core::errc::bad_format, "a PNG file of a size the game does not read");
+    const auto& mode = state.info_png.color;
+    const bool palette = mode.colortype == LCT_PALETTE;
+    content::image out;
+    out.width = static_cast<int>(width), out.height = static_cast<int>(height);
+    out.format = palette || (mode.colortype == LCT_GREY && mode.bitdepth <= 8)
+                     ? content::pixel_format::indexed8
+                     : content::pixel_format::rgba8;
+    // (The chunks, as `decode_png_top` goes through them, to the one that ends the file.)
+    for (std::size_t at = 8; file.size() - at >= 12;) {
+        const std::size_t size = (std::size_t{file[at]} << 24) | (std::size_t{file[at + 1]} << 16) |
+                                 (std::size_t{file[at + 2]} << 8) | file[at + 3];
+        if (size > file.size() - at - 12)
+            break;
+        const std::string_view name(reinterpret_cast<const char*>(file.data()) + at + 4, 4);
+        if (name == "PLTE" && palette) {
+            content::palette pal;
+            for (std::size_t i = 0; i < size / 3 && i < 256; ++i)
+                pal.colors[i] = {file[at + 8 + i * 3], file[at + 9 + i * 3], file[at + 10 + i * 3]};
+            out.pal = pal;
+            out.pal_first = 0, out.pal_last = 255;
+        }
+        if (name == "IEND") {
+            if (palette && !out.pal)
+                break;
+            return out;
+        }
+        at += size + 12;
+    }
+    return core::fail(core::errc::bad_format, "bad PNG file: it is cut short");
+}
+
 } // namespace starspeed::formats

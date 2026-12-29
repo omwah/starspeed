@@ -32,4 +32,9 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file);
 /// not found.
 core::result<content::image> decode_png_top(std::span<const std::uint8_t> file, int rows);
 
+/// What `decode_png` would make of a PNG file, without its pixels (`pixels` is empty): its size,
+/// its format and its palette, told in no time however large the picture is. A file that is no PNG,
+/// is cut short or is too large is refused as there; what is wrong with the pixels is not found.
+core::result<content::image> describe_png(std::span<const std::uint8_t> file);
+
 } // namespace starspeed::formats

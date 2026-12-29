@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdio>
+#include <functional>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
@@ -72,10 +74,35 @@ core::result<anim::sprite_direction> direction_of(const json& v) {
     return core::fail(core::errc::invalid, "");
 }
 
-/// Reads the frames of a sprite from its sheet, and from its dye mask where it has one.
-core::result<std::vector<anim::sprite_frame>>
-read_frames(const json& frames, const content::image& sheet, const content::image* mask,
-            const std::string& where, const std::string& picture, int only) {
+/// Cuts the pictures of `frames` (`only` not -1: of that one alone) from the sheet, and from its
+/// dye mask where it has one. (Done only once every frame is known good, so that a sprite refused
+/// for its size holds nothing.)
+void cut_frames(std::vector<anim::sprite_frame>& frames, const content::image& sheet,
+                const content::image* mask, int only) {
+    for (auto& frame : frames) {
+        if (only >= 0 && &frame != &frames[static_cast<std::size_t>(only)])
+            continue;
+        if (sheet.format == content::pixel_format::rgba8) {
+            anim::take_full_colour(frame, sheet, mask);
+            continue;
+        }
+        frame.picture.width = frame.w, frame.picture.height = frame.h;
+        frame.picture.pixels.resize(static_cast<std::size_t>(frame.w) *
+                                    static_cast<std::size_t>(frame.h));
+        for (int row = 0; row < frame.h; ++row)
+            std::copy_n(sheet.pixels.begin() +
+                            (static_cast<std::ptrdiff_t>(frame.y + row) * sheet.width + frame.x),
+                        frame.w,
+                        frame.picture.pixels.begin() + static_cast<std::ptrdiff_t>(row) * frame.w);
+    }
+}
+
+/// Reads the places of a sprite's frames in its sheet, whose size `sheet` tells (`cut_frames` gives
+/// them their pictures).
+core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
+                                                          const content::image& sheet,
+                                                          const std::string& where,
+                                                          const std::string& picture, int only) {
     if (!frames.is_array() || frames.empty() ||
         frames.size() > static_cast<std::size_t>(limits::frames))
         return std::unexpected(bad(where, "'frames' must be a list of 1 to 4096 frames"));
@@ -126,24 +153,6 @@ read_frames(const json& frames, const content::image& sheet, const content::imag
                 where, here + ": the frames' cuts come to more than 67108864 pixels (64 MPx) all "
                               "told, from 'frames' 0 to this one: cut smaller frames, or fewer"));
         out.push_back(std::move(frame));
-    }
-    // (Cut only once every frame is known good, so that a sprite refused for its size holds
-    // nothing.)
-    for (auto& frame : out) {
-        if (only >= 0 && &frame != &out[static_cast<std::size_t>(only)])
-            continue;
-        if (sheet.format == content::pixel_format::rgba8) {
-            anim::take_full_colour(frame, sheet, mask);
-            continue;
-        }
-        frame.picture.width = frame.w, frame.picture.height = frame.h;
-        frame.picture.pixels.resize(static_cast<std::size_t>(frame.w) *
-                                    static_cast<std::size_t>(frame.h));
-        for (int row = 0; row < frame.h; ++row)
-            std::copy_n(sheet.pixels.begin() +
-                            (static_cast<std::ptrdiff_t>(frame.y + row) * sheet.width + frame.x),
-                        frame.w,
-                        frame.picture.pixels.begin() + static_cast<std::ptrdiff_t>(row) * frame.w);
     }
     return out;
 }
@@ -413,7 +422,7 @@ std::pair<int, int> frame_of(const json& in, std::string_view tag) {
 
 /// The sprite, with the pictures of all its frames, or (`tag` not empty) of that tag's first alone.
 core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std::string& where,
-                                                std::string_view tag, const sheet_top_loader& load,
+                                                std::string_view tag, const sheet_opener& open,
                                                 const sprite_loader& layers) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
@@ -446,13 +455,22 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
     }
     const auto picture = in.at("sheet").get<std::string>();
     const auto [only, rows] = tag.empty() ? std::pair{-1, 0} : frame_of(in, tag);
-    auto sheet = load(picture, rows);
-    if (!sheet)
-        return std::unexpected(bad(where, "'sheet': " + sheet.error().message));
+    auto opened = open(picture, rows);
+    // (Only a sheet in full colour is unpacked later: the others are quickly had.)
+    if (opened && opened->unpack && opened->about.format != content::pixel_format::rgba8) {
+        if (auto made = opened->unpack())
+            *opened = {std::move(*made), {}};
+        else
+            opened = std::unexpected(made.error());
+    }
+    if (!opened)
+        return std::unexpected(bad(where, "'sheet': " + opened.error().message));
+    auto* const sheet = &opened->about;
+    const auto unpack = opened->unpack;
     // (A palette picture, whose entries they are even where it brings no colours of its own, or one
     // in full colour.)
     const bool full = sheet->format == content::pixel_format::rgba8;
-    if (!sheet->valid() || (!full && sheet->format != content::pixel_format::indexed8))
+    if ((!unpack && !sheet->valid()) || (!full && sheet->format != content::pixel_format::indexed8))
         return std::unexpected(bad(where, "'sheet' must be a palette picture (" +
                                               std::string(make_palette_words) +
                                               ") or one in full colour (a PNG of red, green, blue "
@@ -464,6 +482,7 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
     out.pal_first = sheet->pal_first, out.pal_last = sheet->pal_last;
 
     std::optional<content::image> mask;
+    std::function<core::result<content::image>()> unpack_mask;
     if (in.contains("dye_mask")) {
         const auto& named = in.at("dye_mask");
         if (!named.is_string() || !plain(named.get<std::string>(), 64))
@@ -476,10 +495,13 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
                                                   "' is a palette picture, which is dyed by its "
                                                   "own entries: leave 'dye_mask' out"));
         const auto name = named.get<std::string>();
-        auto read = load(name, rows);
-        if (!read)
-            return std::unexpected(bad(where, "'dye_mask': " + read.error().message));
-        if (read->format != content::pixel_format::indexed8 || !read->valid() || !read->pal)
+        auto found = open(name, rows);
+        if (!found)
+            return std::unexpected(bad(where, "'dye_mask': " + found.error().message));
+        auto* const read = &found->about;
+        unpack_mask = found->unpack;
+        if (read->format != content::pixel_format::indexed8 || (!unpack_mask && !read->valid()) ||
+            !read->pal)
             return std::unexpected(bad(where, "'dye_mask' must be a palette picture (" +
                                                   std::string(make_palette_words) + "), and '" +
                                                   name + "' is " + not_palette_words(*read)));
@@ -495,10 +517,30 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
         out.pal_first = mask->pal_first, out.pal_last = mask->pal_last;
     }
 
-    auto frames =
-        read_frames(in.at("frames"), *sheet, mask ? &*mask : nullptr, where, picture, only);
+    auto frames = read_frames(in.at("frames"), *sheet, where, picture, only);
     if (!frames)
         return std::unexpected(frames.error());
+    if (unpack) {
+        for (auto& frame : *frames)
+            frame.picture.format = content::pixel_format::rgba8;
+        out.late = std::make_shared<const anim::late_frames>(
+            [frames = *frames, unpack, unpack_mask, only, where, picture] {
+                auto made = frames;
+                const auto pixels = unpack();
+                auto dyes = unpack_mask ? unpack_mask() : content::image{};
+                if (pixels && dyes)
+                    cut_frames(made, *pixels, unpack_mask ? &*dyes : nullptr, only);
+                else
+                    std::fprintf(stderr,
+                                 "warning: %s: the picture of its sheet %s cannot be used: %s. "
+                                 "The sprite is not drawn.\n",
+                                 where.c_str(), picture.c_str(),
+                                 (pixels ? dyes.error() : pixels.error()).message.c_str());
+                return made;
+            });
+    } else {
+        cut_frames(*frames, *sheet, mask ? &*mask : nullptr, only);
+    }
     out.frames = std::move(*frames);
     const int count = static_cast<int>(out.frames.size());
     auto tags = read_tags(in, count, where);
@@ -526,13 +568,34 @@ core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::s
                                              const sheet_loader& load,
                                              const sprite_loader& layers) {
     return read_frames_of(
-        text, where, {}, [&load](const std::string& file, int) { return load(file); }, layers);
+        text, where, {},
+        [&load](const std::string& file, int) -> core::result<opened_sheet> {
+            auto image = load(file);
+            if (!image)
+                return std::unexpected(image.error());
+            return opened_sheet{std::move(*image), {}};
+        },
+        layers);
 }
 
 core::result<anim::sprite_sheet>
 read_sprite_standing(std::string_view text, const std::string& where, std::string_view tag,
                      const sheet_top_loader& load, const sprite_loader& layers) {
-    return read_frames_of(text, where, tag, load, layers);
+    return read_frames_of(
+        text, where, tag,
+        [&load](const std::string& file, int rows) -> core::result<opened_sheet> {
+            auto image = load(file, rows);
+            if (!image)
+                return std::unexpected(image.error());
+            return opened_sheet{std::move(*image), {}};
+        },
+        layers);
+}
+
+core::result<anim::sprite_sheet> read_sprite_late(std::string_view text, const std::string& where,
+                                                  std::string_view tag, const sheet_opener& open,
+                                                  const sprite_loader& layers) {
+    return read_frames_of(text, where, tag, open, layers);
 }
 
 core::result<anim::sprite_speaker>

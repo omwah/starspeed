@@ -58,7 +58,7 @@ std::optional<render::rect> draw_at(render::renderer& r, const render::view& v, 
                                     sprite_scale scale, sprite_pictures& kept) {
     if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return std::nullopt;
-    const auto& f = sheet.frames[static_cast<std::size_t>(frame)];
+    const auto& f = sheet.drawn(frame);
     if (f.picture.format == content::pixel_format::rgba8)
         return draw_full(r, v, x, y, left, top, sheet, f, flipped, dye, scale, kept);
     const int x0 = x + scale.of(left), y0 = y + scale.of(top);
