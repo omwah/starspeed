@@ -1070,6 +1070,13 @@ ui::screen_action original_trade_screen::press(int button) {
             left_offset_ = right_offset_ = 0;
             if (on_deal_)
                 on_deal_(d);
+            // (Whoever was told of the deal may have changed what the ship holds.)
+            const auto& kept = session_.committed();
+            if (cargo_->goods.components != kept.components ||
+                cargo_->goods.resources != kept.resources)
+                session_.set_holdings(cargo_->goods);
+            if (cargo_->fuel != session_.fuel_level())
+                session_.set_fuel(cargo_->fuel);
         } else {
             const auto* barred = session_.refusal_on_table();
             said_ = barred ? *barred : why_refused(kind);

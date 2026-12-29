@@ -1186,7 +1186,11 @@ public:
         session_ = std::make_unique<games::session>(block_font(), games::ui::default_bindings(),
                                                     content::font{}, k > 1 ? &drawing_ : nullptr);
         auto screen = std::make_unique<games::screens::original_trade_screen>(
-            page_, "SPECIES", prices, cargo_, [this](const games::trade::deal&) { ++deals; });
+            page_, "SPECIES", prices, cargo_, [this](const games::trade::deal&) {
+                ++deals;
+                if (told)
+                    told();
+            });
         screen_ = screen.get();
         session_->screens().push(std::move(screen));
         session_->tick();
@@ -1270,6 +1274,7 @@ public:
     const trade_page& page() const { return *page_; }
     games::session& session() { return *session_; }
     int deals = 0;
+    std::function<void()> told; ///< what is done as a deal is told, if anything
 
 private:
     /// Pictures of `k` pixels to a unit, on the two-plane renderer.
@@ -2654,6 +2659,28 @@ TEST(trade_layout, an_action_a_button_tells_that_changes_the_tank_is_not_undone_
     EXPECT_EQ(run.trade().fuel_level(), 5);
     deal_one(run, l);
     ASSERT_EQ(run.deals, 1);
+    EXPECT_EQ(run.cargo().fuel, 5);
+}
+
+TEST(trade_layout, what_is_added_to_the_hold_as_a_deal_is_told_is_not_undone_by_the_next_deal) {
+    const auto l = extra_layout();
+    trade_run run(l, everything());
+    const int part = 7, stuff = games::trade::first_resource + 3; // (neither is in the deals)
+    run.told = [&] {
+        if (run.deals != 1)
+            return;
+        run.cargo().goods.add(part, 3);
+        run.cargo().goods.add(stuff, 2);
+        run.cargo().fuel = 5;
+    };
+    deal_one(run, l);
+    ASSERT_EQ(run.deals, 1);
+    EXPECT_EQ(run.trade().committed().count(part), 23) << "the page does not know what was added";
+    EXPECT_EQ(run.trade().fuel_level(), 5);
+    deal_one(run, l);
+    ASSERT_EQ(run.deals, 2);
+    EXPECT_EQ(run.cargo().goods.count(part), 23) << "the next deal lost it";
+    EXPECT_EQ(run.cargo().goods.count(stuff), 22) << "the next deal lost it";
     EXPECT_EQ(run.cargo().fuel, 5);
 }
 
