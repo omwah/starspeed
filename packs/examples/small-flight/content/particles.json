@@ -1,6 +1,6 @@
 {
   "wake": {"shape": "streak", "colours": [[255, 236, 200], [255, 170, 80], [170, 70, 40]], "size": [1.4, 0.6],
-           "length": 40, "life": 0.4, "speed": [1700, 2300], "spread": 3, "rate": 60},
+           "length": 40, "life": 0.4, "speed": [1700, 2300], "spread": 3, "rate": 60, "strength": 45},
   "vapour": {"shape": "puff", "colours": [[205, 214, 224], [150, 160, 172]], "size": [2, 17],
              "life": 1.2, "speed": [170, 230], "spread": 8, "rate": 60, "strength": 22},
   "sparks": {"shape": "streak", "colours": [[255, 240, 190], [255, 180, 80], [200, 80, 40]], "size": [1, 0.6],
@@ -10,7 +10,7 @@
   "drip": {"shape": "streak", "colours": [[150, 190, 220]], "size": [0.6, 0.6], "length": 6, "life": 0.8,
            "rate": 0.4, "fall": 740, "fade": [0, 0], "strength": 70},
   "leak_sparks": {"shape": "streak", "colours": [[236, 246, 255], [255, 206, 120]], "size": [0.8, 0.5], "length": 10,
-                  "life": 0.4, "speed": [80, 240], "spread": 40, "rate": 24, "gusts": 3},
-  "pieces": {"shape": "dot", "colours": [[200, 130, 90], [110, 108, 116]], "size": [2.5, 2.5], "life": 1.8,
-             "speed": [40, 240], "spread": 180, "burst": 10, "fade": [0, 40]}
+                  "life": 0.347, "speed": [92, 277], "spread": 40, "rate": 27.7, "gusts": 3.46},
+  "pieces": {"shape": "dot", "colours": [[200, 130, 90], [110, 108, 116]], "size": [2.5, 2.5], "life": 1.56,
+             "speed": [46, 277], "spread": 180, "burst": 10, "fade": [0, 40]}
 }

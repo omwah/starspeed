@@ -4,6 +4,7 @@
 // and the bursts of the blows and blasts (`rules/fight_effects.json`). It reads the fight at each
 // of its frames and changes nothing of it, and nothing of a fight reads it.
 
+#include "core/sim_clock.h"
 #include "games/common/combat/fight_effects.h"
 #include "games/common/combat/fight_sim.h"
 #include "games/common/combat/hit_boxes.h"
@@ -45,10 +46,10 @@ std::array<double, 3> way_out(const std::array<std::int32_t, 3>& at,
 
 class flight_particles {
 public:
-    /// The frames of the fight in a second, as they come.
-    static constexpr int frames_a_second =
-        (60 * render_clock::fight_frames + render_clock::fight_ticks / 2) /
-        render_clock::fight_ticks;
+    /// The frames of the fight in a second, as they come: the game runs 70 ticks in one.
+    static constexpr int frames_a_second = static_cast<int>(core::sim_clock::default_rate_hz) *
+                                           render_clock::fight_frames / render_clock::fight_ticks;
+    static_assert(frames_a_second == 15);
 
     /// Gives off the kinds of particles of `lighting` (null: none).
     void set_lighting(std::shared_ptr<const supply::pack_lighting> lighting);

@@ -69,7 +69,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "7cd5e2c61553593cd94b92f62df963aec03a1acd52bb74af12a09b745aad9567"
+sha256 = "046c4274a83f9f109c81e564953dcf62ab1c8ec9be2f17069619e8b5b54c5010"
 licence = "CC0-1.0"
 
 [[file]]
