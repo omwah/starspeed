@@ -98,6 +98,11 @@ screens::chart_overlay chart_marks(hooks::campaign_view& view);
 /// days before it drowns (approaching, or the tug there stranded by it).
 screens::clock_reading cockpit_clock(hooks::campaign_view& view);
 
+/// The word that chooses the cockpit's tunes: `early` while no system has drowned (days 0 to 15 as
+/// `clusters/1.json` has the days), `middle` once one has (16 to 29) and `late` once two have (30
+/// to the last).
+std::string music_stage(hooks::campaign_view& view);
+
 /// The day, as the game's script keeps it, up to the Ebb's (0 in a world with none).
 std::int64_t day_in(const entt::registry& world);
 

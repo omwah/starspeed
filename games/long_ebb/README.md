@@ -591,7 +591,7 @@ Scripts of `tools/` make the fonts, pictures, models, sounds and music, from thi
 | `models/<place>_station.glb` (Lectern, Anvil, Shepherd), `content/stations.json` | `python3 tools/bodies3d.py .` (the shapes: `tools/stations.py`) | [the three stations](tools/stations.md): one a people, each larger than the ark, with hit boxes and a tug bay |
 | `pictures/` (with `pictures/systems/`, the seven places of the system page), `scenes/2d/`, `sprites/`, `fonts/` | `python3 tools/font.py fonts`, then Blender (`rooms.py`, `icons.py`), `pictures.py` (which runs `speaker_sprites.py` for the speakers' sprites; `python3 tools/speaker_sprites.py .` writes them alone from the sheets there are), `sheets.py` | [pictures](tools/pictures.md) |
 | `textures/` | `blender --background --factory-startup --python tools/plates.py -- tools/build/plates && python3 tools/textures.py tools/build/plates .`; the round ones: `python3 tools/round_textures.py .`; Anvil's station's: `python3 tools/forge_textures.py .` | [surfaces](tools/textures.md); which model wears what is in `content/model_looks.json`, by hand |
-| `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments), `tools/tune.py` | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
+| `audio/*.wav`, `audio/*.flac`, `music/*` | `tools/sfx_design/ship.py` (from a render of `tools/sfx_design/project.json`), `tools/gm_bank.py` (from MuseScore's `MS Basic.sf3`, with `tools/bank.py`'s Ebb instruments) | [sound](tools/audio.md), [the effects' design](tools/sfx_design/README.md) |
 | `music/*_mt32.mid`, `music/*_gm.mid`, `audio/*_gm.ogg` | `python3 tools/music_import.py` (from the pieces' working folders, outside the repository) | [the composed music](tools/audio.md#the-composed-music) |
 | `dialog/`, `words/` | by hand, checked by `tools/check_words.py` | [words](tools/words.md) |
 | `cues.json` | by hand, or in the studio's Sounds workspace | below |
@@ -616,7 +616,9 @@ The sound notes name each effect for what it is, and the program's screens ask f
 | `title_mt32.mid`, `title_gm.ogg`, `title_gm.mid` | `music.title` | the same (the title theme: on the MT-32, then the recording, then on the bank) |
 | `talk_<people>_mt32.mid`, `talk_<people>_gm.ogg`, `talk_<people>_gm.mid` | `music.talk.<people>` | the same: a talk's tune is `music.talk.` and the speaker's name; the talk asks for it by the number of the people's `talk_tune` (242 to 245) |
 | (none) | | `control.silence` (the number 240), which fades the tune out as a talk is left |
-| `ebb.mid`, `ebb.wav` (closing) | `music.ending.won` | `music.ending.outcome_1`, `_2` and `_3` (the ending's three outcomes) |
+| `ending_wintering_*`, `ending_cast_off_*`, `ending_fair_wind_*` (the same three files each) | `music.ending.outcome_1`, `_2`, `_3` | the same (the ending's three outcomes, each played once) |
+| `flight_<stage>_*` (the same three files each) | `music.flight.<stage>` | the same: the cockpit's tune while no fight is on, by the stage of the run: `early` (days 0 to 15, nothing drowned), `middle` (16 to 29, Lowwater gone) and `late` (from 30, Margin gone too) |
+| `fight_<stage>_*` (the same three files each) | `music.fight.<stage>` | the same: the cockpit's tune while a fight is on, by the same stages |
 | `lance.wav` | `effect.fight.lance` | `effect.cockpit.main_gun` |
 | `explosion.wav` | `effect.fight.explosion` | `effect.cockpit.explosion` |
 | `hit_taken.wav` | `effect.cockpit.hit` | the same (a blow on the tug) |

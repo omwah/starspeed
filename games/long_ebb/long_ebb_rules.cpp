@@ -368,6 +368,9 @@ public:
     screens::clock_reading cockpit_clock(hooks::campaign_view& view) override {
         return story::cockpit_clock(view);
     }
+    std::string music_stage(hooks::campaign_view& view) override {
+        return story::music_stage(view);
+    }
     bool fight_won(hooks::campaign_view&, hooks::species_number, int) override { return false; }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
         return false;

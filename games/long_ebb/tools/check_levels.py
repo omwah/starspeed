@@ -6,19 +6,18 @@
 For each file: length, peak and mean level (RMS) in dB of full scale, the mean level as the
 ear weighs it (A-weighted), the loudest 50 ms, frames at full scale, silence at the start
 and at the end (below -60 dB), the centre of its spectrum, and its first and last frames.
-It fails if an effect is not 48,000 Hz mono 16 bit (the tune: 22,050 Hz mono 16 bit), is
+It fails if an effect is not 48,000 Hz mono 16 bit, is
 clipped, starts or ends off zero (a click), has silence around it, is not of the length its
 job allows (the drive's sounds, the bumps, the blow on the tug, the klaxon, the guns, the menu
 step and the gun's ready tick), or sits at the wrong level: no effect peaks above -1 dB (the
-ceiling the effects were levelled under) and the tune peaks at -12 dB; the effects are one set
-in loudness, each one's loudness (ITU-R BS.1770's K-weighting; a one-shot's loudest 200 ms, the
-drive's loop as a whole) within 1 dB of the set's after its own trim (`trim_db` of
-sfx_design/project.json) is taken off; and no effect is quieter in its loudest moment than
-the tune is in its. (The drive's four sounds share one gain: none of them peaks more than 3 dB
-below the loudest of them.) The effects the game sounds together (SIMULTANEOUS: a blow and a
-part lost, a ram that costs, a kill by the lance, the escape pod beside a blast, ...) must
-not pass -1 dB summed from a common start at their cue volumes (cues.json; the music is not
-counted): the game's mixer adds its voices with no headroom. A file with no frames is a fault.
+ceiling the effects were levelled under); and the effects are one set in loudness, each one's
+loudness (ITU-R BS.1770's K-weighting; a one-shot's loudest 200 ms, the drive's loop as a whole)
+within 1 dB of the set's after its own trim (`trim_db` of sfx_design/project.json) is taken off.
+(The drive's four sounds share one gain: none of them peaks more than 3 dB below the loudest of
+them.) The effects the game sounds together (SIMULTANEOUS: a blow and a part lost, a ram that
+costs, a kill by the lance, the escape pod beside a blast, ...) must not pass -1 dB summed from a
+common start at their cue volumes (cues.json; the music is not counted): the game's mixer adds its
+voices with no headroom. A file with no frames is a fault.
 
 The drive's sounds join one another, so an end that is a join is not held to zero: it is
 checked against what follows it instead (the loop's end against its own start, the spin-up's
@@ -56,11 +55,8 @@ CUES = os.path.join(HERE, "..", "cues.json")
 DESIGN = os.path.join(HERE, "sfx_design", "project.json")
 POINTER = b"version https://git-lfs"
 
-RATE = 48000                 # the effects
-TUNE_RATE = 22050            # the tune
-TUNES = {"ebb.wav"}
+RATE = 48000
 EFFECT_CEILING_DB = -1.0     # no effect's peak above this
-TUNE_PEAK_DB = -12.0
 PEAK_TOLERANCE_DB = 0.3
 SET_TOLERANCE_DB = 1.0       # each effect's loudness, less its trim, from the set's median
 SILENT_DB = -60.0
@@ -213,16 +209,11 @@ def measure(path):
 
 def faults_of(name, m):
     faults = []
-    tune = name in TUNES
-    rate = TUNE_RATE if tune else RATE
-    if m["form"] != (rate, 1, 2):
-        return [f"{name}: is {m['form']}, not {rate} Hz mono 16 bit"]
+    if m["form"] != (RATE, 1, 2):
+        return [f"{name}: is {m['form']}, not {RATE} Hz mono 16 bit"]
     if m.get("empty"):
         return [f"{name}: has no frames"]
-    if tune:
-        if abs(m["peak_db"] - TUNE_PEAK_DB) > PEAK_TOLERANCE_DB:
-            faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, not {TUNE_PEAK_DB:.0f}")
-    elif m["peak_db"] > EFFECT_CEILING_DB + PEAK_TOLERANCE_DB:
+    if m["peak_db"] > EFFECT_CEILING_DB + PEAK_TOLERANCE_DB:
         faults.append(f"{name}: peaks at {m['peak_db']:.2f} dB, over {EFFECT_CEILING_DB:.0f}")
     if m["clipped"]:
         faults.append(f"{name}: {m['clipped']} frames at full scale")
@@ -234,15 +225,14 @@ def faults_of(name, m):
     if name in LENGTHS and not LENGTHS[name][0] <= m["seconds"] <= LENGTHS[name][1]:
         faults.append(f"{name}: lasts {m['seconds']:.3f} s, outside {LENGTHS[name][0]} to "
                       f"{LENGTHS[name][1]}")
-    if not tune:
-        if m["lead_ms"] > MOST_LEAD_MS:
-            faults.append(f"{name}: {m['lead_ms']:.1f} ms of silence before it")
-        if m["trail_ms"] > MOST_TRAIL_MS:
-            faults.append(f"{name}: {m['trail_ms']:.1f} ms of silence after it")
-        low, high = EFFECT_LOUDEST_DB
-        if not low <= m["loudest_db"] <= high:
-            faults.append(f"{name}: its loudest 50 ms is {m['loudest_db']:.1f} dB, outside "
-                          f"{low:.0f} to {high:.0f}")
+    if m["lead_ms"] > MOST_LEAD_MS:
+        faults.append(f"{name}: {m['lead_ms']:.1f} ms of silence before it")
+    if m["trail_ms"] > MOST_TRAIL_MS:
+        faults.append(f"{name}: {m['trail_ms']:.1f} ms of silence after it")
+    low, high = EFFECT_LOUDEST_DB
+    if not low <= m["loudest_db"] <= high:
+        faults.append(f"{name}: its loudest 50 ms is {m['loudest_db']:.1f} dB, outside "
+                      f"{low:.0f} to {high:.0f}")
     return faults
 
 
@@ -325,7 +315,7 @@ def set_faults(measured, design_path):
     levels = {}
     faults = []
     for name, m in measured.items():
-        if name in TUNES or name in FOLLOW_THE_LOOP or "brief_lufs" not in m or m.get("empty"):
+        if name in FOLLOW_THE_LOOP or "brief_lufs" not in m or m.get("empty"):
             continue
         if name not in trims:
             faults.append(f"{name}: is not a sound of {os.path.relpath(design_path, HERE)}")
@@ -408,11 +398,6 @@ def main(argv):
     faults = []
     for name in names:
         faults += faults_of(name, measured[name])
-    effects = [n for n in names if n not in TUNES and "loudest_db" in measured[n]]
-    for tune in (n for n in names if n in TUNES and "loudest_db" in measured[n]):
-        for name in effects:
-            if measured[name]["loudest_db"] < measured[tune]["loudest_db"]:
-                faults.append(f"{name}: quieter at its loudest than {tune} at its loudest")
     if "seconds" in measured.get("bump.wav", {}) and "seconds" in measured.get("bump_heavy.wav", {}) \
             and measured["bump_heavy.wav"]["seconds"] <= measured["bump.wav"]["seconds"]:
         faults.append("bump_heavy.wav: is not longer than bump.wav")
@@ -444,7 +429,6 @@ def main(argv):
             continue
         cells = (name, f"{m['seconds']:.3f}", f"{m['peak_db']:.2f}", f"{m['rms_db']:.1f}",
                  f"{m['weighed_db']:.1f}", f"{m['loudest_db']:.1f}",
-                 "-" if name in TUNES else
                  f"{m['whole_lufs'] if name in (LOOP, RUN) else m['brief_lufs']:.1f}", str(m["clipped"]),
                  f"{m['lead_ms']:.1f}", f"{m['trail_ms']:.1f}", f"{m['centroid_hz']:.0f}",
                  f"{m['first']:.4f}", f"{m['last']:.4f}")

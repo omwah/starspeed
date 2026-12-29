@@ -206,6 +206,15 @@ screens::clock_reading cockpit_clock(hooks::campaign_view& view) {
     return out;
 }
 
+std::string music_stage(hooks::campaign_view& view) {
+    const auto day = day_in(view.world());
+    int drowned = 0;
+    for (const auto system : view.systems())
+        if (tide_of(day, drowns_on_of(view.world(), system)).stage == tide_stage::drowned)
+            ++drowned;
+    return drowned == 0 ? "early" : drowned == 1 ? "middle" : "late";
+}
+
 std::int64_t day_in(const entt::registry& world) {
     const auto* const vars = player_variables(world);
     return vars ? std::clamp<std::int64_t>(vars->get(day_variable), 0, last_day) : 0;
