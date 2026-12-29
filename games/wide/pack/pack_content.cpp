@@ -1177,15 +1177,26 @@ private:
                     return std::unexpected(about.error());
                 if (rows > 0)
                     about->height = std::min(about->height, rows);
-                const auto held = std::make_shared<const core::byte_vector>(std::move(*bytes));
-                auto by_rows = [held, was = *about] {
-                    return rows_of_png(held, was);
+                // (One frame alone, as the pilot's page shows, may not be asked for in the whole
+                // game: its file is read again then, and not held until it is.)
+                const auto held =
+                    rows > 0 ? nullptr
+                             : std::make_shared<const core::byte_vector>(std::move(*bytes));
+                const auto file_bytes = [&files = files_, held, file] {
+                    if (held)
+                        return held;
+                    auto again = files.read(std::string(supply::sprites_folder) + file);
+                    return std::make_shared<const core::byte_vector>(again ? std::move(*again)
+                                                                           : core::byte_vector{});
+                };
+                auto by_rows = [file_bytes, was = *about] {
+                    return rows_of_png(file_bytes(), was);
                 };
                 return supply::opened_sheet{
                     std::move(*about),
-                    [held, rows] {
-                        return rows > 0 ? formats::decode_png_top(*held, rows)
-                                        : formats::decode_png(*held);
+                    [file_bytes, rows] {
+                        return rows > 0 ? formats::decode_png_top(*file_bytes(), rows)
+                                        : formats::decode_png(*file_bytes());
                     },
                     std::move(by_rows)};
             },
