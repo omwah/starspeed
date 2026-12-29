@@ -931,8 +931,7 @@ TEST(menu_screen, centred_words_stand_in_the_middle_of_their_bar) {
     const auto marked = [](bool centred, const std::string& label) {
         auto session = new_session();
         auto page = three_lines(games::sequence::menu_page::backing::back);
-        page.lines_place =
-            centred ? games::sequence::align::centre : games::sequence::align::left;
+        page.lines_place = centred ? games::sequence::align::centre : games::sequence::align::left;
         const auto lines = [label] {
             std::vector<games::sequence::live_line> out;
             for (const auto& words : {std::string("X"), label})
@@ -969,7 +968,8 @@ TEST(menus, the_words_of_the_lines_are_at_the_left_unless_the_page_centres_them)
                R"(}, "choices": [{"label": "x", "action": "quit"}]}}})";
     };
     EXPECT_FALSE(read_menus(with("").c_str()).page("main_menu")->lines_look().centred);
-    EXPECT_FALSE(read_menus(with(R"(, "align": "left")").c_str()).page("main_menu")->lines_look().centred);
+    EXPECT_FALSE(
+        read_menus(with(R"(, "align": "left")").c_str()).page("main_menu")->lines_look().centred);
     const auto set = read_menus(with(R"(, "align": "centre")").c_str());
     EXPECT_TRUE(set.page("main_menu")->lines_look().centred);
     for (const char* wrong : {R"("right")", R"("")", "1"}) {
