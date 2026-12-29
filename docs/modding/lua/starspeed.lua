@@ -513,6 +513,10 @@ function starspeed.dock_ship(port) end
 ---@param value? any
 function starspeed.page_open(name, value) end
 
+---Asks for the ship to be put at a system, as if a journey had just ended there; no time passes, no fuel is burnt.
+---@param system integer
+function starspeed.ship_move(system) end
+
 ---Asks to leave the game for its main menu: the player is asked first, unless `ask` is false.
 ---@param opts? {ask?: boolean}
 function starspeed.main_menu(opts) end

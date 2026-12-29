@@ -68,6 +68,7 @@ struct script_request {
                  ///< not again in a game that has seen it where `numbers["once"]` is not 0
         room,    ///< the room `name`, given `texts["arguments"]` (JSON; none: nothing)
         page,    ///< a page of the mod's own, `name`, made by `page`
+        move,    ///< the ship put at `system`, as if it had arrived there
         menu,    ///< the game left for its main menu, asked first where `numbers["ask"]` is not 0
         save,    ///< the game's automatic save, of the screen `over`
     };
@@ -211,7 +212,7 @@ public:
         return what == script_request::kind::screen || what == script_request::kind::talk ||
                what == script_request::kind::flow || what == script_request::kind::scene3d ||
                what == script_request::kind::room || what == script_request::kind::page ||
-               what == script_request::kind::menu;
+               what == script_request::kind::menu || what == script_request::kind::move;
     }
 
 private:
@@ -245,6 +246,8 @@ inline const char* request_kind_name(script_request::kind what) {
         return "room";
     case script_request::kind::page:
         return "page";
+    case script_request::kind::move:
+        return "ship move";
     case script_request::kind::menu:
         return "main menu";
     case script_request::kind::save:

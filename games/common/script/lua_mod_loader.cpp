@@ -1316,6 +1316,21 @@ void lua_mod_loader::give_requests(lua_mod& mod,
         sources_.requests->ask(std::move(request));
         return 0;
     });
+    mod.define("ship_move", [this, &mod, unsettled](lua_State* l) {
+        unsettled("ship_move");
+        if (mod.loading())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.request_not_mods_main_chunk");
+        const lua_Integer system = luaL_checkinteger(l, 1);
+        if (system < 0 || system > std::numeric_limits<int>::max())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ship_move_system");
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::move;
+        request.name = std::to_string(system);
+        request.system = static_cast<int>(system);
+        request.mod = mod.id();
+        sources_.requests->ask(std::move(request));
+        return 0;
+    });
     mod.define("talk.open", [ask](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::talk;

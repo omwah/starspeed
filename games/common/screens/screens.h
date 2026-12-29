@@ -1498,6 +1498,9 @@ public:
     /// `now`). False: it cannot, as the line there is of the cockpit's end (a fight that leaves
     /// with it, the ship lost, the pod away).
     bool say_now(std::string line);
+    /// Gives the ship back (its state, its craft, how the fight ended) for a screen that takes this
+    /// cockpit's place from outside it; the cockpit is not shown again.
+    void give_way() { end_fight(); }
     bool passing() const { return passing_ > 0; }
     /// What a meeting that may be flown leads to (see `meet`).
     struct meeting_plan {

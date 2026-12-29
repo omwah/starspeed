@@ -15,11 +15,12 @@ namespace starspeed::games::common {
 
 namespace {
 
-/// Leaves the game for its main menu in its first tick, over what is on display.
-class to_main_menu final : public ui::screen {
+/// Does what is asked in its first tick, over what is on display: leaves the game for its main
+/// menu, or for where a script puts the ship.
+class going_elsewhere final : public ui::screen {
 public:
-    explicit to_main_menu(std::function<ui::screen_action()> leave) : leave_(std::move(leave)) {}
-    std::string_view name() const override { return "to_main_menu"; }
+    explicit going_elsewhere(std::function<ui::screen_action()> leave) : leave_(std::move(leave)) {}
+    std::string_view name() const override { return "going_elsewhere"; }
     ui::screen_action update(ui::screen_context&) override { return leave_(); }
     void draw(ui::screen_context&) override {}
     bool keeps_layout() const override { return true; }
@@ -297,10 +298,21 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
         auto seen = view();
         return request.page ? request.page(seen) : nullptr;
     }
+    case kind::move: {
+        for (const auto [entity, info] : world_.view<star_system_info>().each())
+            if (info.index == request.system)
+                return std::make_unique<going_elsewhere>([this, to = entity] {
+                    auto there = put_ship_at(to);
+                    return there ? ui::screen_action::restart(std::move(there))
+                                 : ui::screen_action::pop();
+                });
+        why = core::tr("named_screens.there_no_system", {std::to_string(request.system)});
+        return nullptr;
+    }
     case kind::menu: {
         const auto ask = request.numbers.find("ask");
         if (ask != request.numbers.end() && ask->second == 0)
-            return std::make_unique<to_main_menu>([this] { return leave_for_title(); });
+            return std::make_unique<going_elsewhere>([this] { return leave_for_title(); });
         return ask_for_title();
     }
     case kind::save:

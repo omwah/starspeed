@@ -18,6 +18,7 @@ does not is told in the terminal.
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `page_open(name, value)` | asks for a page of the mod's own (see [requests](#what-a-handler-may-ask-for)) |
 | `main_menu(opts)` | asks to leave the game for its main menu (see [requests](#what-a-handler-may-ask-for)) |
+| `ship_move(system)` | asks for the ship to be put at a system (see [requests](#what-a-handler-may-ask-for)) |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
 | `chart_mark(system, mark)` | [marks a system](#marks-on-the-chart) on the star chart |
 | `timer.start(name, ticks)`, `timer.stop(name)`, `timer.left(name)` | [timers](#after-a-time-and-as-the-ship-flies) that count as the ship flies |
@@ -297,7 +298,7 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `page_open`, `main_menu`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
+`screen.open`, `page_open`, `ship_move`, `main_menu`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
 done as they are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk, a flow's event, a [3D scene](scenes-3d.md) or a [room](rooms.md) is opened at the next safe point: when the screen on display takes requests (the
@@ -320,6 +321,12 @@ done as they are called (and none may be made by the main script). Each is queue
 - `page_open(name, value)`: opens the mod's page `name` (registered with `page`; another name raises an error), whose
   function is given `value`, any value of Lua's, as with a list's `{open = name, arg = value}`. What waits is not kept
   with a saved game.
+- `ship_move(system)`: puts the ship at the system numbered `system`, as if a journey had just ended there: the ship
+  comes out of the drive (or into the bay of a home base), a fleet there meets it, and `system_reached`, `drive_exit` and
+  `arrived` are told. A journey it was on is over, a port that held it lets it go, and its craft are aboard. No time
+  passes and no fuel is burnt; `departed` and `leg_flown` are not told. The screens there were are gone, and what else
+  was asked for in the same handler and still waits is dropped: ask for it as `arrived` is told. It takes a safe point as
+  the rest do, so never in a fight.
 - `main_menu(opts)`: asks the player the pause menu's question, as what is not saved is lost, and leaves the game for
   its main menu if they say yes. `main_menu({ask = false})` leaves at once: for a mod that has asked already, or whose
   story is over.

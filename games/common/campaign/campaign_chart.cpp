@@ -2235,6 +2235,55 @@ std::unique_ptr<ui::screen> campaign::arrival_screen_of(entt::entity to, bool& m
     return make_system_screen(to);
 }
 
+// The ship comes to `to`, by the last stretch of a journey or put there (`put_ship_at`): the world
+// is told, and what the arrival leads to is returned.
+std::unique_ptr<ui::screen> campaign::reach_system(entt::entity to) {
+    const auto player = ensure_player(world_);
+    const auto& target = world_.get<star_system_info>(to);
+    travelling().space_position() = {target.x, target.y, target.z};
+    world_.get<location>(player).system = to;
+    end_the_visit(); // (a new arrival meets its fleet afresh)
+    {
+        auto seen = view();
+        world_event_service().arrived(seen, to);
+    }
+    // The world is marked as its species' again (Hyperspeed leaves a taken one its new
+    // mark).
+    if (auto& there = world_.get<star_system_info>(to);
+        remarked_on_arrival(there.trailer[3] != 0,
+                            data().rules.taken_worlds_keep_their_mark) &&
+        there.species < species_symbols_.size())
+        there.header_fields[2] = species_symbols_[there.species];
+    publish(hooks::system_reached{{target.index}});
+    if (target.species == player_species)
+        visit_home();
+    if (colony_ship_waits(to))
+        if (auto last = make_ending())
+            return last;
+    if (target.species != player_species)
+        world_.get<star_system_info>(to).trailer[1] = 1; // (visited)
+    if (arrival_waits_) {
+        *std::exchange(arrival_waits_, nullptr) = [this, to] {
+            return arrival_screen(to);
+        };
+        return nullptr;
+    }
+    return arrival_screen(to);
+}
+
+std::unique_ptr<ui::screen> campaign::put_ship_at(entt::entity to) {
+    // (The cockpit the ship is in gives it back as it does to any screen that takes its place.)
+    if (const auto shown = cockpits().cockpit_shown().lock(); shown && *shown)
+        (*shown)->give_way();
+    held_at_.reset();
+    berth_ahead_.reset();
+    travelling().journey() = {};
+    travel_part().journey_from = entt::null;
+    travelling().drive_frames() = 0;
+    travelling().drive_next().reset();
+    return reach_system(to);
+}
+
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
 std::unique_ptr<ui::screen> campaign::fly_on() {
@@ -2277,35 +2326,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (k >= stages) {
             // The last stretch brings the ship to the system.
             travelling().journey().active = false;
-            travelling().space_position() = destination;
-            world_.get<location>(player).system = travelling().journey().to;
-            end_the_visit(); // (a new arrival meets its fleet afresh)
-            {
-                auto seen = view();
-                world_event_service().arrived(seen, travelling().journey().to);
-            }
-            // The world is marked as its species' again (Hyperspeed leaves a taken one its new
-            // mark).
-            if (auto& there = world_.get<star_system_info>(travelling().journey().to);
-                remarked_on_arrival(there.trailer[3] != 0,
-                                    data().rules.taken_worlds_keep_their_mark) &&
-                there.species < species_symbols_.size())
-                there.header_fields[2] = species_symbols_[there.species];
-            publish(hooks::system_reached{{target.index}});
-            if (target.species == player_species)
-                visit_home();
-            if (colony_ship_waits(travelling().journey().to))
-                if (auto last = make_ending())
-                    return last;
-            if (target.species != player_species)
-                world_.get<star_system_info>(travelling().journey().to).trailer[1] = 1; // (visited)
-            if (arrival_waits_) {
-                *std::exchange(arrival_waits_, nullptr) = [this, to = travelling().journey().to] {
-                    return arrival_screen(to);
-                };
-                return nullptr;
-            }
-            return arrival_screen(travelling().journey().to);
+            return reach_system(travelling().journey().to);
         }
         travelling().journey().at = journey_step(travelling().journey().at, destination, stages, k);
         travelling().space_position() = travelling().journey().at.whole;

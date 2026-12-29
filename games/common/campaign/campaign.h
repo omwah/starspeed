@@ -1270,6 +1270,11 @@ private:
     /// being made.
     std::deque<std::string> practice_notices_;
     bool practising_ = false;
+    /// What follows as the ship comes to the system `to`.
+    std::unique_ptr<ui::screen> reach_system(entt::entity to);
+    /// Puts the ship at the system `to` with no journey (`starspeed.ship_move`): what the arrival
+    /// there leads to.
+    std::unique_ptr<ui::screen> put_ship_at(entt::entity to);
     /// Leaves the game for its main menu, and the question that is asked before it.
     ui::screen_action leave_for_title();
     std::unique_ptr<ui::screen> ask_for_title();
