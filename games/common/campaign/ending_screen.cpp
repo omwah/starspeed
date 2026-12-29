@@ -283,8 +283,10 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     if (!started_) {
         started_ = true;
         ctx.play(cues::ending_start);
-        // (The outcome's tune is long to decode: it is begun now, and heard once the planet is up.)
-        ctx.prepare(outcome_tune());
+        // (The outcome's tune is long to decode: it is begun now, and heard once the planet is up.
+        // Where it would be decoded here and now, it is not: this scene would stand still.)
+        if (ctx.sound && ctx.sound->decodes_in_background())
+            ctx.prepare(outcome_tune());
     }
     switch (phase_) {
     case phase::scene: {

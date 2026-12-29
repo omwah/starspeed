@@ -190,6 +190,7 @@ public:
     /// answer of the player's depends on how long the decoding takes. For a game played in a
     /// window: a video, whose sound must come out the same each time, leaves it off.
     void decode_in_background(bool on) { background_ = on; }
+    bool decodes_in_background() const { return background_; }
 
     /// Plays the cue of this name, a recording or a MIDI file rising over `fade_in` seconds (the
     /// driver's and the MT-32's start at once).
