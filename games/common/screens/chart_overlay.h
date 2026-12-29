@@ -2,6 +2,7 @@
 // What a game's rules put over the star chart as it is drawn: a mark by a system (words, a ring
 // round its place, its name in another colour) and a tide that rises over the view. The chart draws
 // them where it is drawn as a map (its layout's `map`); the rules give them afresh each time round.
+#include <cstddef>
 #include <entt/entt.hpp>
 #include <string>
 #include <string_view>
@@ -33,6 +34,8 @@ inline constexpr std::string_view script_mark_prefix = "mod_mark.";
 
 /// The widest box a script's mark may have, as `ring` counts it.
 inline constexpr int most_mark_ring = 100;
+/// The most letters of a script's mark.
+inline constexpr std::size_t most_mark_text = 40;
 
 /// A script's mark (its `system` is not in it) as the text that is kept, and back: numbers a text
 /// does not hold are as a mark has them at first.

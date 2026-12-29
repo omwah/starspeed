@@ -741,6 +741,40 @@ TEST(long_ebb_saving, a_scripts_save_waits_out_the_drive_and_replaces_only_itsel
     EXPECT_EQ((*loaded)->name(), "cockpit");
 }
 
+TEST(long_ebb_saving, a_scripts_save_is_never_written_over_one_the_player_named_so) {
+    SKIP_WITHOUT_LARGE_FILES();
+    play game("starspeed_long_ebb_saving_automatic_name");
+    ASSERT_TRUE(game.begin());
+    ASSERT_TRUE(game.fly_to(1));
+    ASSERT_TRUE(back_to_the_cockpit(game));
+    // (Whatever the case it was typed in.)
+    const auto mine = game.run.game->save_file_named("autosave").parent_path() / "AutoSave.json";
+    ASSERT_TRUE(game.run.game->save_to(mine));
+    const auto text_of = [](const std::filesystem::path& file) {
+        std::ifstream in(file, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    const auto before = text_of(mine);
+    ASSERT_FALSE(before.empty());
+    auto& requests = *game.run.host->requests();
+    for (int save = 0; save < 2; ++save) {
+        requests.ask_save("m");
+        for (int wait = 0; wait < 400 && requests.save_waiting(); ++wait)
+            game.walk->run_ticks(5);
+        ASSERT_FALSE(requests.save_waiting());
+        EXPECT_EQ(text_of(mine), before);
+        auto names = game.run.game->saved_names();
+        std::ranges::sort(names);
+        EXPECT_EQ(names, (std::vector<std::string>{"AutoSave", "autosave-2"}));
+    }
+    // One of the automatic ones that the player saves over is the player's from then on.
+    ASSERT_TRUE(game.run.game->save_to(game.run.game->save_file_named("autosave-2")));
+    requests.ask_save("m");
+    for (int wait = 0; wait < 400 && requests.save_waiting(); ++wait)
+        game.walk->run_ticks(5);
+    EXPECT_EQ(game.run.game->saved_names().size(), 3u);
+}
+
 TEST(long_ebb_saving, no_save_is_made_while_a_probe_is_out) {
     SKIP_WITHOUT_LARGE_FILES();
     play game("starspeed_long_ebb_saving_probe_out");

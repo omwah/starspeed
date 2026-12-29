@@ -287,12 +287,36 @@ core::result<void> campaign::save_at_site(const std::optional<resume_point>& sit
     return save_from("cockpit", at, file);
 }
 
+std::filesystem::path campaign::autosave_file() const {
+    constexpr int most = 99;
+    for (int i = 1; i <= most; ++i) {
+        const auto file =
+            save_file_named(autosave_name + (i == 1 ? std::string() : "-" + std::to_string(i)));
+        std::error_code ec;
+        if (!std::filesystem::exists(file, ec) && !ec)
+            return file;
+        if (file.extension() != ".json")
+            continue; // (a saved game of the original, which one beside it would hide)
+        std::ifstream in(file, std::ios::binary);
+        const auto held = save::parse_text(
+            std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+        if (held && held->is_object())
+            if (const auto mark = held->find(automatic_key);
+                mark != held->end() && mark->is_boolean() && mark->get<bool>())
+                return file;
+    }
+    return {};
+}
+
 void campaign::make_autosave() {
     const auto site = std::exchange(save_site_, std::nullopt);
+    const auto file = autosave_file();
+    if (file.empty()) {
+        autosaved_ = fail(errc::io, core::tr("campaign_save.autosave_no_name"));
+        return;
+    }
     // (Written beside the last one and put in its place whole, so that a program stopped in the
     // middle leaves the last.)
-    auto file = save_dir_ / autosave_name;
-    file += ".json";
     auto part = file;
     part += ".part";
     autosaved_ = save_at_site(site, part);
@@ -308,6 +332,9 @@ void campaign::make_autosave() {
 
 bool campaign::autosave_over(ui::screen& shown, std::string& why) {
     autosaved_.reset();
+    // (A cockpit under a page or a room: what it has sent out would be kept as spent.)
+    if (const auto below = cockpits().cockpit_shown().lock(); below && *below && (*below)->away())
+        return false;
     autosaving_ = true;
     shown.ask_to_save();
     autosaving_ = false;
@@ -342,6 +369,8 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     } catch (const std::exception& e) { // (a part of the game that cannot be written as it is)
         return fail(errc::invalid, core::tr("campaign_save.game_cannot_saved", {e.what()}));
     }
+    if (autosaving_)
+        doc[automatic_key] = true; // (what tells it from the player's own: `autosave_file`)
     if (doc.contains("sections"))
         for (const auto& [name, held] : doc.at("sections").items())
             if (held.dump().size() > hooks::save_section::largest_text)

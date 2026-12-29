@@ -284,6 +284,7 @@
   "campaign_room.emitter_gives_nothing_off_because": "{0}: the emitter '{1}' gives nothing off, because {2} has no kind of particles '{3}' with a 'rate'.\n",
 
   "campaign_save.ship_not_docked_because_system": "The ship was not docked, because the system it is at has no port called '{0}' that holds a ship. Name a port of that system whose \"capture\" is \"clamp\" in rules/ports.json, for example \"harbour.dock\".",
+  "campaign_save.autosave_no_name": "the automatic save was not made, because every name from autosave to autosave-99 is taken by a saved game of the player's: delete or rename one of them",
   "campaign_save.ship_not_docked_because_fight": "The ship was not docked, because it is in a fight or in the drive, or a fleet is near. A ship is docked only while its flight is quiet, for example as a scene ends at a station. Ask again when the fight or the drive is over and the fleet has gone.",
   "campaign_save.warning_saved_game_made_docked": "warning: the saved game was made docked at the port '{0}', but the system the ship is at has no port of that name that holds a ship, so the ship begins free where an arrival puts it. A pack keeps such saved games docked by keeping the port's id and its \"capture\": \"clamp\", for example \"harbour.dock\": {\"capture\": \"clamp\"} in rules/ports.json.\n",
   "campaign_save.game_cannot_saved_on_screen": "the game cannot be saved on the screen '{0}' (it is not a checkpoint, nor inside one)",
@@ -3869,6 +3870,7 @@
   "sequence.step_there_no_label": "{0}: step {1}: there is no label '{2}'",
   "sequence.step_loop_shows_more_each": "{0}: step {1}: it is in a loop that shows more each time round, with no 'clear' and no 'wait' or 'input' in it",
 
+  "script_requests.too_many_wait": "mod {0}: its request for the {1} '{2}' is dropped, because {3} requests wait already, which is the most; those dropped after it are not told of. Ask once, and not on each frame.\n",
   "session.mod_request_not_done": "mod {0}: its request for the {1} '{2}' is not done: {3}\n",
   "session.mod_3d_scene_not_played": "mod {0}: the 3D scene '{1}' is not played instead of the moment's own part, which is shown\n",
 

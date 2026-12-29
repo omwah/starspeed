@@ -1501,6 +1501,9 @@ public:
     /// Gives the ship back (its state, its craft, how the fight ended) for a screen that takes this
     /// cockpit's place from outside it; the cockpit is not shown again.
     void give_way() { end_fight(); }
+    /// Whether the ship is in the drive or lost, or a craft or a probe is out: no automatic save is
+    /// made then, of a page over the cockpit either.
+    bool away() const { return underway() || craft_out() || hull_gone(); }
     bool passing() const { return passing_ > 0; }
     /// What a meeting that may be flown leads to (see `meet`).
     struct meeting_plan {

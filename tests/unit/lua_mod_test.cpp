@@ -3396,6 +3396,21 @@ TEST_F(lua_mods, ask_for_a_scene_as_a_request_once_a_game) {
     EXPECT_EQ(log_[1], "m: true");
 }
 
+TEST_F(lua_mods, have_what_they_ask_for_past_the_ceiling_dropped) {
+    ASSERT_TRUE(load_experimental(R"(
+        starspeed.on("game_loaded", function()
+            for i = 1, 1500 do starspeed.ship_move(i) starspeed.sound("effect.ui.confirm") end
+        end))"));
+    publish(hooks::game_loaded{});
+    auto& requests = *loader_->requests();
+    EXPECT_EQ(requests.openings().size(), hooks::script_requests::most_waiting);
+    EXPECT_EQ(requests.openings().front().system, 1) << "those asked for first are kept";
+    EXPECT_EQ(requests.take_presentation().size(), hooks::script_requests::most_waiting);
+    requests.drop_openings();
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(requests.openings().size(), hooks::script_requests::most_waiting);
+}
+
 TEST_F(lua_mods, place_the_programs_arrival_at_each_arrival_at_home) {
     ASSERT_TRUE(load_experimental(R"(
         local arrival = require("starspeed.arrival")

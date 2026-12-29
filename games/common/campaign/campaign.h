@@ -658,6 +658,8 @@ public:
     /// The name of the game's automatic save, which a script asks for (`starspeed.autosave`), as
     /// the load dialog lists it.
     static constexpr const char* autosave_name = "autosave";
+    /// The entry of a saved game that says it is an automatic one.
+    static constexpr const char* automatic_key = "automatic";
     /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
     bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
@@ -1283,6 +1285,10 @@ private:
     void run_timers();
     /// Writes the automatic save where the screen `autosave_over` asked resumes (`save_site_`).
     void make_autosave();
+    /// The file of the automatic save: `autosave`, or the first of `autosave-2`, `autosave-3`, ...
+    /// that is not there or is an automatic save itself, so that none the player made is written
+    /// over. Empty: every one is taken.
+    std::filesystem::path autosave_file() const;
     /// Has the screen ask for the automatic save. False: it is no place or time for one. `why`:
     /// it could not be written.
     bool autosave_over(ui::screen& shown, std::string& why);

@@ -678,7 +678,8 @@ words said and a choice's timeout. The
 pointer is told in the room's units, never in the window's pixels, so a recording plays the same at any window size,
 and nothing reads the wall clock. A room's own numbers (`r.random`) are seeded, as it is entered, from its script's
 `seed`, its set file's and the number of times the game has entered it (the game's variable `room.<name>.entered`,
-kept with the game): the same in a replay, and others at each entry. Nothing of the game's own numbers is drawn.
+kept with the game): the same in a replay, and others at each entry. Nothing of the game's own numbers is
+drawn, but for a room with `seed = "game"`.
 
 So the first entry of a room plays the same numbers in every game, and the second its own same ones: enough for sparks,
 and not for a game of chance. A room with `seed = "game"` has two of the game's random numbers drawn as it is entered,

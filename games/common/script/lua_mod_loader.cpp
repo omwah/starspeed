@@ -697,7 +697,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 std::size_t size = 0;
                 const char* const words =
                     lua_type(l, -1) == LUA_TSTRING ? lua_tolstring(l, -1, &size) : nullptr;
-                if (key == "text" && words && size <= 40 &&
+                if (key == "text" && words && size <= screens::most_mark_text &&
                     std::ranges::all_of(std::string_view(words, size),
                                         [](unsigned char c) { return c >= 0x20 && c < 0x7F; }))
                     mark->text.assign(words, size);
@@ -854,7 +854,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             starspeed::script::lua_fail(l, "lua_mod_loader.timer_name");
         return hooks::timer_prefix + id + "." + std::string(name);
     };
-    mod.define("timer.start", [timer_name, variables, unsettled, whole_number,
+    mod.define("timer.start", [timer_name, variables, number_to, unsettled, whole_number,
                                own = hooks::timer_prefix + mod.id() + "."](lua_State* l) {
         unsettled("timer");
         const std::string name = timer_name(l);
@@ -870,7 +870,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             if (running >= most_timers)
                 return starspeed::script::lua_fail(l, "lua_mod_loader.timer_most", {most_timers});
         }
-        values[name] = ticks;
+        number_to(values, name, ticks);
         return 0;
     });
     mod.define("timer.stop", [timer_name, variables, unsettled](lua_State* l) {

@@ -892,11 +892,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         else
             publish(hooks::craft_recalled{type, index});
     };
-    a.on_clock = [this, at = system_number(system)](int frames, bool ran, bool fight) {
-        run_timers();
-        if (ran && events_ && events_->heard<hooks::flight_frame>())
-            publish(hooks::flight_frame{frames, at, fight});
-    };
+    if (!practising_) // (a practice fight of a game with no ship of its own for it included)
+        a.on_clock = [this, at = system_number(system)](int frames, bool ran, bool fight) {
+            run_timers();
+            if (ran && events_ && events_->heard<hooks::flight_frame>())
+                publish(hooks::flight_frame{frames, at, fight});
+        };
     // What the scripts are told of the fight as its step goes: the blows on the ship and the
     // enemies destroyed. Only where one hears them: the step does none of it otherwise.
     if (events_ && events_->heard<hooks::ship_hit>())

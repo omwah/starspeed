@@ -333,13 +333,10 @@ bool campaign::mark_on_chart(std::string_view mod, int system,
         return false;
     const auto name =
         std::string(screens::script_mark_prefix) + std::string(mod) + "." + std::to_string(system);
-    // (The name holds a text alone.)
-    if (auto* const numbers = mod_variables())
-        numbers->erase(name);
-    if (mark)
-        (*texts)[name] = screens::text_of_mark(*mark);
-    else
-        texts->erase(name);
+    auto* const numbers = mod_variables();
+    if (mark) // (kept under the ceilings of the game's texts, which a load holds a saved game to)
+        return numbers && set_text(*numbers, *texts, name, screens::text_of_mark(*mark)).empty();
+    texts->erase(name);
     return true;
 }
 
@@ -2272,6 +2269,9 @@ std::unique_ptr<ui::screen> campaign::put_ship_at(entt::entity to) {
     // (The cockpit the ship is in gives it back as it does to any screen that takes its place.)
     if (const auto shown = cockpits().cockpit_shown().lock(); shown && *shown)
         (*shown)->give_way();
+    // (It is no more the one there is: a handler of what follows that docks the ship, or says a
+    // line, means the one to come.)
+    cockpits().cockpit_shown().reset();
     held_at_.reset();
     berth_ahead_.reset();
     travelling().journey() = {};

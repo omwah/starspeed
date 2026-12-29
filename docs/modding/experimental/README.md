@@ -298,8 +298,10 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `page_open`, `ship_move`, `main_menu`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
-done as they are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
+`screen.open`, `page_open`, `ship_move`, `main_menu`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`,
+`autosave`, `sound` and `music` are requests: nothing is done as they are called (and none may be made by the main
+script). Each is queued, in the order asked, and done later. At most 1000 wait to be opened, and 1000 to be heard; what
+is asked for past that is dropped, and the error stream says so once.
 
 - A screen, a talk, a flow's event, a [3D scene](scenes-3d.md) or a [room](rooms.md) is opened at the next safe point: when the screen on display takes requests (the
   star chart, the page of a system, or a cockpit that holds no fight and is not in the drive: an empty one, one whose
@@ -326,7 +328,8 @@ done as they are called (and none may be made by the main script). Each is queue
   `arrived` are told. A journey it was on is over, a port that held it lets it go, and its craft are aboard. No time
   passes and no fuel is burnt; `departed` and `leg_flown` are not told. The screens there were are gone, and what else
   was asked for in the same handler and still waits is dropped: ask for it as `arrived` is told. It takes a safe point as
-  the rest do, so never in a fight.
+  the rest do, so never in a fight. A handler of `system_reached`, `drive_exit` or `arrived` that asks for it each time
+  moves the ship for ever and the player never gets to play: look first at where the ship is, or whether it was moved.
 - `main_menu(opts)`: asks the player the pause menu's question, as what is not saved is lost, and leaves the game for
   its main menu if they say yes. `main_menu({ask = false})` leaves at once: for a mod that has asked already, or whose
   story is over.
@@ -480,7 +483,7 @@ are told as anything told in a fight is: its handlers draw no random number and 
 
 `starspeed.chart_mark(system, mark)` marks a system on the star chart until the mark is taken away; `system` is its
 number, as the events give it. A mod has one mark by a system: another takes its place, and nil takes it away. True, or
-false with no game being played or no such system.
+false with no game being played, no such system, or no room left for the game's texts.
 
 ```lua
 starspeed.chart_mark(4, { text = "HAUNTED", colour = 12, ring = 8 })

@@ -145,10 +145,11 @@ void campaign::run_timers() {
     std::vector<std::string> ended;
     for (auto at = vars->lower_bound(hooks::timer_prefix);
          at != vars->end() && at->first.starts_with(hooks::timer_prefix);)
-        if (--at->second <= 0) {
+        if (at->second <= 1) { // (a damaged saved game may hold any number)
             ended.push_back(at->first.substr(hooks::timer_prefix.size()));
             at = vars->erase(at);
         } else {
+            --at->second;
             ++at;
         }
     // (Told once all have run: a handler may start one of the same name, or stop another.)

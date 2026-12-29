@@ -239,7 +239,10 @@ by `add`, which answers why. A section is part of the game's `state_hash`.
 ## The automatic save a script asks for
 
 `starspeed.autosave()` has the game saved without asking the player: to `autosave.json` among the player's saved games,
-which the Load game dialog lists as `autosave` with the others, and which each automatic save replaces.
+which the Load game dialog lists as `autosave` with the others, and which each automatic save replaces. A saved game of
+that name that the player made is never written over: the automatic one is then `autosave-2`, or the first after it
+that is free (up to `autosave-99`; with all of them taken it is not made, which is said on the error stream). An
+automatic save has the entry `"automatic": true`, which is what tells it from the player's.
 
 ```lua
 local ss = starspeed
@@ -249,15 +252,15 @@ ss.on("docked", function() ss.autosave() end)
 - It is a [request](README.md#what-a-handler-may-ask-for): the save is made at the end of the first tick at which the
   screen on display could be saved by the player's save key, and it holds the game as it is **then**. That is where the
   game's `rules/saving.json` allows it (a checkpoint, or a room inside one), or, in a game without the file, the
-  cockpit; with no fight or fleet about, no journey under way, no craft or probe out, and a room
-  [at rest](rooms.md#saving-in-a-room). Until then it waits. A talk, a trade page and the engine room are not saved in,
-  whatever the file says: the save waits until they are left.
+  cockpit; with no fight or fleet about, no journey under way, no craft or probe out (under a page or a room too), and
+  a room [at rest](rooms.md#saving-in-a-room). Until then it waits. A talk, a trade page and the engine room are not
+  saved in, whatever the file says: the save waits until they are left.
 - It goes ahead of the screens, rooms and scenes asked for in the same handler, where the screen on display can be
   saved: `ss.autosave() ss.room_open("harbour")` saves the cockpit, then enters the room.
 - One waits at the most: asked for again meanwhile, it is the same one. The file is written once a second at the most.
 - It tells `before_save` and `game_saved` as any save does. A handler of these that asks for another is not heard.
 - Starting or loading a game drops one that waits, as it drops the other requests.
 - One that cannot be written is said on the error stream and not tried again; the last automatic save stays as it was.
-- There is one automatic save, of the program's naming, so that no script can write over a game the player saved. A
-  script cannot load a saved game: that is the player's to choose.
+- Its name is the program's choice, so that no script can write over a game the player saved. A script cannot load a
+  saved game: that is the player's to choose.
 - A [walk](testing.md) saves nothing. A recording that is replayed saves into its own copy of the saved games.

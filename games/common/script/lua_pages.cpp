@@ -575,7 +575,7 @@ page_to_open(lua_State* l, std::shared_ptr<lua_pages> pages, std::string page, i
     // (The value is let go with the last copy of the function, whether or not the page was made.)
     struct kept {
         std::shared_ptr<lua_pages> pages;
-        int value;
+        int value; ///< (none once a page has it)
         kept(std::shared_ptr<lua_pages> of, int at) : pages(std::move(of)), value(at) {}
         kept(const kept&) = delete;
         kept& operator=(const kept&) = delete;
@@ -587,17 +587,16 @@ page_to_open(lua_State* l, std::shared_ptr<lua_pages> pages, std::string page, i
     lua_settop(l, std::max(lua_gettop(l), argument));
     lua_pushvalue(l, argument);
     const int value = luaL_ref(l, LUA_REGISTRYINDEX);
-    return [held = std::make_shared<const kept>(std::move(pages), value),
+    return [held = std::make_shared<kept>(std::move(pages), value),
             page = std::move(page)](hooks::campaign_view& view) -> std::unique_ptr<ui::screen> {
         const auto& of = held->pages;
         auto maker = view.page_maker();
         if (of->there.expired() || !of->mod->active() || !maker)
             return nullptr;
-        // (The page lets go of its own reference.)
-        lua_State* const state = of->mod->state();
-        lua_rawgeti(state, LUA_REGISTRYINDEX, held->value);
-        const int its_own = luaL_ref(state, LUA_REGISTRYINDEX);
-        return maker(source_of(of, page, its_own, maker));
+        // (The page has the reference from here on, and lets it go. A second one is not made: no
+        // call of Lua's is around this one, and with the mod's memory spent it would end the
+        // program.)
+        return maker(source_of(of, page, std::exchange(held->value, LUA_NOREF), maker));
     };
 }
 

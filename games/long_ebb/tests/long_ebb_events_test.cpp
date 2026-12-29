@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -354,11 +355,15 @@ TEST(long_ebb_events, a_scripts_timer_opens_its_page_and_moves_the_ship_and_coun
         const auto at = vars->find(name);
         return at == vars->end() ? std::int64_t{-1} : at->second;
     };
+    (*run.game->mod_variables())["mod_timer.listener.damaged"] =
+        std::numeric_limits<std::int64_t>::min();
     for (int tick = 0; tick < 200 && stack.top()->name() == "cockpit"; ++tick)
         walk.run_ticks(1);
     ASSERT_EQ(stack.top()->name(), "mod.listener.log");
     EXPECT_EQ(var("mod.listener.ended_page"), 1);
     EXPECT_EQ(var("mod.listener.ended_stopped"), -1);
+    EXPECT_EQ(var("mod.listener.ended_damaged"), 1)
+        << "a time no timer has is one that has run out";
     EXPECT_GT(var("mod.listener.frames"), 0);
     // Under the page the cockpit does not fly, and the timer the handler started stands.
     walk.run_ticks(1);
@@ -391,6 +396,14 @@ TEST(long_ebb_events, a_scripts_timer_opens_its_page_and_moves_the_ship_and_coun
     games::screens::chart_overlay loaded;
     run.game->add_script_marks(loaded);
     EXPECT_EQ(loaded.marks.size(), 1u);
+    // (Words a damaged saved game holds are cut to what a mark may have.)
+    (*run.game->mod_texts())["mod_mark.listener.2"] = "999 -5 x 1 A\nB" + std::string(5000, 'C');
+    games::screens::chart_overlay damaged;
+    run.game->add_script_marks(damaged);
+    ASSERT_EQ(damaged.marks.size(), 1u);
+    EXPECT_EQ(damaged.marks[0].colour, 255);
+    EXPECT_EQ(damaged.marks[0].ring, 0);
+    EXPECT_EQ(damaged.marks[0].text, "AB" + std::string(37, 'C'));
     std::filesystem::remove_all(root);
 }
 

@@ -32,11 +32,13 @@
 ///
 /// The queue is also where the end of a tick is told (`end_tick`), so that what the scripts queued
 /// among themselves (`ss.emit`) is delivered by then, and where it is asked whether a fight is on.
+#include "core/words.h"
 #include "games/common/hooks/events.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <functional>
 #include <iterator>
@@ -96,11 +98,27 @@ struct script_request {
     std::shared_ptr<bool> not_here{};
 };
 
+inline const char* request_kind_name(script_request::kind what);
+
 class script_requests {
 public:
+    /// A technical ceiling: a script that asks each frame of a long fight, or in a loop, does not
+    /// run the program out of memory.
+    static constexpr std::size_t most_waiting = 1000;
+
     /// Queues a request (one placed at a moment goes after those placed before it, ahead of the
     /// rest).
+    /// With `most_waiting` waiting already it is dropped, which is said once.
     void ask(script_request request) {
+        if ((opens_screen(request.what) ? openings_ : presentation_).size() >= most_waiting) {
+            if (!std::exchange(full_told_, true))
+                std::fputs(core::tr("script_requests.too_many_wait",
+                                    {request.mod, request_kind_name(request.what), request.name,
+                                     std::to_string(most_waiting)})
+                               .c_str(),
+                           stderr);
+            return;
+        }
         request.tick = ticks_;
         if (!request.place.empty() && opens_screen(request.what)) {
             const auto first_unplaced = std::ranges::find_if(
@@ -220,6 +238,7 @@ private:
     std::deque<script_request> presentation_;
     std::optional<script_request> save_;
     bool saving_ = false;
+    bool full_told_ = false;
     std::function<void()> settle_;
     std::function<bool()> fight_probe_;
     std::uint64_t ticks_ = 0;

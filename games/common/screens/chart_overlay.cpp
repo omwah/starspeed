@@ -27,7 +27,10 @@ chart_mark mark_of_text(std::string_view text) {
     mark.ring = std::clamp(numbers[1], 0, most_mark_ring);
     mark.name_colour = std::clamp(numbers[2], -1, 255);
     mark.dim = numbers[3] != 0;
-    mark.text = text;
+    // (A damaged saved game may hold any words.)
+    for (const char c : text.substr(0, most_mark_text))
+        if (c >= 0x20 && c < 0x7F)
+            mark.text += c;
     return mark;
 }
 
