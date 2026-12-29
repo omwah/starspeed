@@ -271,9 +271,7 @@ outline). It draws as the game's software painter does. None is shipped.
   and turned with the station, and let go.
 - `long_ebb_cockpit.the_packs_bodies_load_through_the_games_glTF_reader`: the three files
   with the set's others.
-- `long_ebb_cockpit.the_pack_places_a_station_at_each_peoples_system_and_keys_the_ark_to_harbour`: the pack's
-  record is the station's, where each lies, one second body a system and Harbour's ark unchanged;
-  `a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_leave_its_bay_open`: the boxes as the game makes them
+- `long_ebb_cockpit.a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_leave_its_bay_open`: the boxes as the game makes them
   and each bay (the clearance of the dock of all three); `flown_at_a_station_the_tug_rests_on_its_hull_and_is_never_in_a_box`;
   `flown_along_the_outer_ring_and_in_sideways_the_tug_docks_at_lectern`: a flight into its bay, and with no boxes
   none; `the_gaps_between_lecterns_rings_are_open_to_the_tug_and_its_parts_are_not`;

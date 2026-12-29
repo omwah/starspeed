@@ -432,8 +432,7 @@ at missiles or craft. It takes your chosen target if it can reach it, else the n
 shot beside you: it reaches 3000, turns its aim slowly, is off by up to 3 degrees, waits a second on a new target and
 fires one pair of bolts for every 24 frames (the `gunner_` numbers of `rules/fight_world.json`), by the turret's own
 barrels and their shots; fewer barrels fire fewer bolts, and with none it is silent. The console says "The Gunner is
-firing." the first time in a fight. Alone it destroys no ship of the three fleets in three minutes
-(`tests/long_ebb_gunner_test.cpp`, `EBB_GUNNER_REPORT`).
+firing." the first time in a fight. Alone it destroys no ship of the three fleets in three minutes.
 
 **A hornet you leave** is on its own unless a working Wingman is fitted: it flies on at the throttle you left it with
 (at 0 its engine stops it), the leash turns it back when it strays too far, and it does not fire; turn the view to it to
@@ -447,7 +446,7 @@ by the tug. It flies and fires only once a fight has begun, never at missiles, a
 ship. It is a poor pilot beside you: slower than the hornet can go, off by up to 3 degrees, a pair of bolts every 18
 frames (the `wingman_` numbers of `rules/fight_world.json`). Take the hornet back by turning the view to it; the recall
 works as ever. The console says "The Wingman is flying the Hornet." the first time in a fight. Alone it destroys no ship of the
-three fleets in three minutes (`tests/long_ebb_wingman_test.cpp`, `EBB_WINGMAN_REPORT`).
+three fleets in three minutes.
 
 **The Wingman holds the tug.** While you fly a hornet, a working Wingman also has the tug, which would else coast with
 its engines idle. Only then: not from the cockpit or its windows, the turret or a maul, not before a fight has begun,
@@ -460,8 +459,7 @@ get out from under. The Wingman is a part like any other: hits can break it, and
 speed she had. The moment you take the view back, your throttle, flight assist and thrusters apply as you set them; the
 tug itself is where and as the Wingman left her, perhaps turned away and still moving. The Gunner goes on firing
 meanwhile. The console says "The Wingman has the tug." the first time in a fight. The numbers are `wingman_tug_` in
-`rules/fight_world.json` (`wingman_tug_look` 0 turns it off); `tests/long_ebb_wingman_tug_test.cpp` measures what it is
-worth (`EBB_WINGMAN_TUG_REPORT`).
+`rules/fight_world.json` (`wingman_tug_look` 0 turns it off).
 
 **The wager for the Wingman.** At Shepherd the Sesh wager a Wingman against a fight with three skiffs ("Wager me a
 Wingman."), whatever has been done about the wake line, though not while a Wingman is aboard, nor while the gauntlet or

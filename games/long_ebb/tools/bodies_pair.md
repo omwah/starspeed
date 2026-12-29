@@ -612,8 +612,6 @@ console says `docked` of `content/fight_words.json` ("Docked with the ark."). No
 not held or taken in.
 
 The tests (`games/long_ebb/tests/long_ebb_cockpit_test.cpp`):
-`the_pack_places_harbours_ark_as_the_cockpit_records_second_body` (her radius, her place and where that puts her),
-`the_ark_is_drawn_in_the_fights_space_and_grows_as_the_tug_nears`,
 `the_arks_boxes_hold_her_hull_and_leave_her_gaps_open` (places of her model are in a box, the place beside the
 airlock and the gaps a sphere would shut are open, the tug at the mark touches no box, has the table's room to the
 collar and no more, and is clear all the way out to her right and down her side toward her bow),

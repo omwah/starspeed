@@ -34,15 +34,13 @@ afresh (`settle`), and it always builds all ten in the same order (the tug last)
 - **No two materials in one plane where seen:** a face laid over a face of another material in the same plane is drawn
   at the same depth, and which shows changes from pixel to pixel as the ship turns. A plate laid on another stands a
   centimetre proud of it (the tug's engine-house ports over the rust patch on its port flank; the cradle's cross bar is
-  a centimetre narrower each side than the arms it meets). The test
-  `long_ebb_cockpit.no_two_materials_of_the_tug_lie_on_one_another_where_they_are_seen` holds the tug to it.
+  a centimetre narrower each side than the arms it meets).
   The ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit (7 to 44 units of a fight) out of her hull, seen
   from tens of thousands of units in the 3D scenes. The game's depth tells faces apart to a few thousandths of a unit
   there, and her meshes in `models/ships.json` and `models/bodies.json` also give a `decal_gap` of 0.004 (her model's
   units; `DECAL_GAP` in `tools/fight_tables.py` and `tools/bodies3d.py`), which has the game test each face that lies
   so over another a little nearer, one or two layers of 2^-23 of the depth (54 units at 30,000 units from the eye;
-  docs: the meshes' list in `ship-content.md`); the test
-  `long_ebb_scene3d.the_arks_windows_lie_over_her_hull_and_are_raised_over_it` holds her to it.
+  docs: the meshes' list in `ship-content.md`).
 - **Lamps' glows:** every list the tools write (`models/ships.json`, `models/fleet.*.json`, `models/bodies.json`)
   gives the same `lamp_glow`, read from `tools/lamp_glow.json`: one glow to each lamp, at 60 per cent of the full
   glow's strength and 70 per cent of its reach, at most 12 pixels past the lamp (the drive's burn takes the same from
@@ -131,8 +129,7 @@ port and green to starboard, each in the middle of the first panel of the flank 
 a white one on the bow between the push knees (1.16 m), and a white one astern on the heat shield, between the bells and
 inside the skirt (0.84 m). Their glasses are materials with an emissive factor, so the game shows them alight however
 the light falls and lays a soft glow about them. The light each casts is in `content/model_looks.json`, a third of a
-metre off its glass and without a `halo`: move the two together
-(`long_ebb_cockpit.the_tugs_lamps_shine_from_just_off_the_glasses_the_model_has_for_them`). A collar runs back to one
+metre off its glass and without a `halo`: move the two together. A collar runs back to one
 point deep in the hull, and so do the thin plates that lie on the hull (`inlay`): what is out of sight costs
 the fewest triangles, which is what left room for the lamps.
 
