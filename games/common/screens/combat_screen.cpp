@@ -333,6 +333,13 @@ void combat_screen::say(std::string line) {
     banner_clock_ = banner_seconds * 15;
 }
 
+bool combat_screen::say_now(std::string line) {
+    if (over_ || ends_with_banner_ || dying_ >= 0 || pod_phase_ >= 0)
+        return false;
+    say(std::move(line));
+    return true;
+}
+
 void combat_screen::view_sound() {
     // (A ship flown by thrust, or its turret, is heard by its throttle, as its engines' note is.)
     const int speed = thrust_fight() && sim_->viewpoint() < 2 ? throttle_.target
@@ -2043,8 +2050,12 @@ void combat_screen::step_calls(screen_context& ctx) {
     if (ram_ticks_ > 0)
         --ram_ticks_;
     ringing_.reset();
-    if (practice_ || over_)
+    if (over_)
         return;
+    if (practice_) { // (no call rings there, but the scripts may be read)
+        say_script_notice();
+        return;
+    }
     const bool fighting = holds_a_fight();
     if (call_) {
         live_call::alert now;
@@ -2068,11 +2079,15 @@ void combat_screen::step_calls(screen_context& ctx) {
         }
     } else {
         ring_ticks_ = 0;
-        // (What the scripts have left to be read waits for the console to be free.)
-        if (assets_.script_notice && banner_clock_ <= 0 && drive_left_ == 0)
-            if (auto line = assets_.script_notice(); !line.empty())
-                say(std::move(line));
+        say_script_notice();
     }
+}
+
+void combat_screen::say_script_notice() {
+    // (What the scripts have left to be read waits for the console to be free.)
+    if (assets_.script_notice && banner_clock_ <= 0 && drive_left_ == 0 && !ends_with_banner_)
+        if (auto line = assets_.script_notice(); !line.empty())
+            say(std::move(line));
 }
 
 void combat_screen::hold_call(std::unique_ptr<live_call> call) {

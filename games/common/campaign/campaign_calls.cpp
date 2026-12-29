@@ -137,7 +137,24 @@ std::optional<screens::combat_screen::assets::ringing> campaign::ring_call(entt:
         name, named(look.ringing_words), named(look.ringing_light), look.ring_every_ticks};
 }
 
+bool campaign::say_notice_now(std::string_view line) {
+    const auto shown = cockpits().cockpit_shown().lock();
+    if (!shown || !*shown)
+        return false;
+    std::string words(line);
+    std::ranges::replace(words, '\n', ' ');
+    return (*shown)->say_now(std::move(words));
+}
+
 bool campaign::leave_notice(std::string_view line) {
+    const auto shown = cockpits().cockpit_shown().lock();
+    if (practising_ || (shown && *shown && (*shown)->practice())) {
+        if (practice_notices_.size() >= most_notices)
+            return false;
+        practice_notices_.emplace_back(line);
+        std::ranges::replace(practice_notices_.back(), '\n', ' ');
+        return true;
+    }
     auto* const texts = mod_texts();
     if (!texts)
         return false;

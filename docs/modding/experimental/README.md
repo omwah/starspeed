@@ -22,7 +22,7 @@ does not is told in the terminal.
 | `offer_call(species, opts)` | a [call](#calls) from the species rings in the cockpit when it can; true, or false and why not |
 | `offered_call()` | the number of the species whose call is offered, or nil |
 | `cancel_call()` | takes the offered call back |
-| `notice(line)` | shows a line on the cockpit's message bar when it is free |
+| `notice(line, opts)` | shows a line (1 to 200 bytes) on the cockpit's message bar: see [lines on the message bar](#lines-on-the-message-bar) |
 | `flow.raise(name)` | asks the game's [flow](game-flow.md) for the screen it opens on an event of the game's own |
 | `sound(cue)` | plays a sound of the game's `cues.json` at the end of the tick |
 | `music(cue)` | plays a tune of the game's `cues.json` at the end of the tick; `"stop"` ends the tune playing |
@@ -456,6 +456,20 @@ order: `part_removed` and `part_fitted` (bay by bay, socket by socket), `hold_ch
 tick it came in (`why` `game` for the hold), before the screens' `screen_opened` and `screen_closed`. Nothing is told of
 what a game starts with, of what a saved game is loaded with, or of a cluster begun. While a fight is on, all of these
 are told as anything told in a fight is: its handlers draw no random number and what they ask for waits.
+
+## Lines on the message bar
+
+`starspeed.notice(line)` leaves a line for the message bar of the cockpit. It is shown when the bar is free, after those
+left before it. Up to eight wait, and they are kept with the saved game, so a line may be seen long after it was left:
+leave only what stays true. True, or false where it was not kept (eight wait, or no game is being played).
+
+`starspeed.notice(line, {now = true})` puts the line on the bar of the cockpit there is, over whatever the bar shows,
+and keeps it nowhere: for words whose moment passes ("The gate is closing."). The lines that wait are not touched. False
+where there is no cockpit, or its bar holds the cockpit's last words (a fight that ends with them, the ship lost, the pod
+away): the line is then not shown at all. With a page or a room over the cockpit, the line is seen as that goes.
+
+Both work in a fight, and in a practice fight (`--fight` too), whose lines are its own: they are not kept with a saved
+game, and what a game's own cockpit has waiting is not shown there.
 
 ## Calls
 

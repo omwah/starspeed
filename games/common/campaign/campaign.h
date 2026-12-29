@@ -318,8 +318,11 @@ public:
     /// The offer is taken back (`starspeed.cancel_call`).
     void cancel_call();
     /// A line for the cockpit's console, said when it is free (`starspeed.notice`): false with no
-    /// game, or with too many waiting.
+    /// game, or with too many waiting. One left in a practice fight is that fight's alone.
     bool leave_notice(std::string_view line);
+    /// A line put on the console of the cockpit there is at once, over what it shows, and kept
+    /// nowhere: false where there is none, or its console holds the last line of the cockpit.
+    bool say_notice_now(std::string_view line);
     /// The name, `<system>.<port id>`, of the docking port that holds the ship now, which a saved
     /// game keeps and `starspeed.docked_port` gives (empty: none holds it).
     std::string docked_port_name();
@@ -1254,6 +1257,10 @@ private:
                                                                      bool fight);
     /// The next line left for the console, taken (empty: none).
     std::string take_notice();
+    /// The lines left in the practice fight there is, which no saved game keeps, and whether one is
+    /// being made.
+    std::deque<std::string> practice_notices_;
+    bool practising_ = false;
     /// Writes the automatic save where the screen `autosave_over` asked resumes (`save_site_`).
     void make_autosave();
     /// Has the screen ask for the automatic save. False: it is no place or time for one. `why`:

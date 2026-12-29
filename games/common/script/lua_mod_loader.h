@@ -124,8 +124,9 @@ struct lua_sources {
     std::function<std::optional<int>()> offered_call;
     /// Takes the offer back (`ss.cancel_call`).
     std::function<void()> cancel_call;
-    /// Leaves a line for the cockpit's console (`ss.notice`): false where it is not kept.
-    std::function<bool(std::string_view line)> notice;
+    /// Leaves a line for the cockpit's console, or puts it there `now` (`ss.notice`): false where
+    /// it is not kept, or not shown.
+    std::function<bool(std::string_view line, bool now)> notice;
     /// The name of the docking port that holds the ship now (`ss.docked_port`): empty where none
     /// does, or no game is being played.
     std::function<std::string()> docked_port;

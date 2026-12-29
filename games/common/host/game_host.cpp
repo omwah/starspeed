@@ -324,8 +324,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         if (campaign_)
             campaign_->cancel_call();
     };
-    sources.notice = [this](std::string_view line) {
-        return campaign_ && campaign_->leave_notice(line);
+    sources.notice = [this](std::string_view line, bool now) {
+        return campaign_ &&
+               (now ? campaign_->say_notice_now(line) : campaign_->leave_notice(line));
     };
     sources.docked_port = [this]() -> std::string {
         return campaign_ && campaign_->mod_variables() ? campaign_->docked_port_name()

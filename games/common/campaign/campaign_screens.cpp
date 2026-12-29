@@ -858,7 +858,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             return call;
         };
     }
-    if (!scratch && !in_drive)
+    if (practising_)
+        a.script_notice = [this] {
+            if (practice_notices_.empty())
+                return std::string();
+            auto line = std::move(practice_notices_.front());
+            practice_notices_.pop_front();
+            return line;
+        };
+    else if (!scratch && !in_drive)
         a.script_notice = [this] { return take_notice(); };
     a.on_navigate = [this](const combat::ship_model& ship, bool fighting, bool no_save, bool held) {
         return navigate_from_fight(ship, fighting, no_save, held);
@@ -1045,7 +1053,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         a.on_ship_hit = {}, a.on_enemy_destroyed = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
-        a.ring = {}, a.answer_offer = {}, a.script_notice = {};
+        a.ring = {}, a.answer_offer = {};
         // (Nor does the drive take the game anywhere with this ship, and nothing is saved from
         // it; a saved game may still be loaded.)
         a.on_spindrive = {}, a.emergency_refusal = {};
@@ -1897,7 +1905,10 @@ std::unique_ptr<ui::screen> campaign::make_practice(int species, int level) {
     const bool scratch = data().program.own_rules;
     if (!scratch)
         ships().player_model() = ships().escape_model();
+    practice_notices_.clear();
+    practising_ = true;
     auto fight = make_combat(species, level, false, entt::null, false, false, scratch);
+    practising_ = false;
     if (!fight)
         return nullptr;
     if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))

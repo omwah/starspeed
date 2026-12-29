@@ -529,9 +529,12 @@ function starspeed.offered_call() end
 ---Takes the offered call back.
 function starspeed.cancel_call() end
 
----Shows a line on the cockpit's message bar when it is free (1 to 200 bytes).
+---Shows a line on the cockpit's message bar (1 to 200 bytes): when it is free, or with `now` at once, over what it
+---shows. False where it was not kept or shown.
 ---@param line string
-function starspeed.notice(line) end
+---@param opts? {now?: boolean}
+---@return boolean
+function starspeed.notice(line, opts) end
 
 ---The name of the docking port that holds the ship now ("<system>.<port id>"), nil where none does.
 ---@return string?

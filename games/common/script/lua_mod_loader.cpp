@@ -680,7 +680,20 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_argcheck(l, size > 0 && size <= 200, 1,
                       core::tr("lua_mod_loader.notice_not_left_because_text").c_str());
-        lua_pushboolean(l, sources_.notice && sources_.notice({text, size}));
+        bool now = false;
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            // (Read raw: no code of the mod's runs here.)
+            lua_pushnil(l);
+            while (lua_next(l, 2) != 0) {
+                if (lua_type(l, -2) != LUA_TSTRING ||
+                    std::string_view(lua_tostring(l, -2)) != "now" || !lua_isboolean(l, -1))
+                    return starspeed::script::lua_fail(l, "lua_mod_loader.notice_takes");
+                now = lua_toboolean(l, -1) != 0;
+                lua_pop(l, 1);
+            }
+        }
+        lua_pushboolean(l, sources_.notice && sources_.notice({text, size}, now));
         return 1;
     });
     mod.define("docked_port", [this, unsettled](lua_State* l) {

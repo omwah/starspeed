@@ -1489,6 +1489,10 @@ public:
     void pass_by(std::string line, next_fn on_key, next_fn on_timeout, int frames = passing_frames);
     /// Puts `line` on the cockpit's message line.
     void say(std::string line);
+    /// Puts a script's line on the console at once, over what it shows (`starspeed.notice` with
+    /// `now`). False: it cannot, as the line there is of the cockpit's end (a fight that leaves
+    /// with it, the ship lost, the pod away).
+    bool say_now(std::string line);
     bool passing() const { return passing_ > 0; }
     /// What a meeting that may be flown leads to (see `meet`).
     struct meeting_plan {
@@ -2208,6 +2212,7 @@ protected:
     int hit_ticks_ = 0, ram_ticks_ = 0; ///< how long the strip over a call still says a blow
     /// A tick of what is offered, and of what the strip over a call shows.
     void step_calls(screen_context& ctx);
+    void say_script_notice();
     bool input_break_ = false;
     /// The call's tick, after the cockpit's, given what the cockpit asks for.
     screen_action step_call(screen_context& ctx, screen_action action);
