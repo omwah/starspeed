@@ -41,7 +41,7 @@ connection.
 
 Shaders: the GPU path's SPIR-V is committed, so a build needs no shader compiler. Only changing the shaders
 (`engine/platform/shaders/`) does: install glslang and the SPIRV tools (on Ubuntu `glslang-tools` and `spirv-tools`) and
-run `tools/shaders/compile_shaders.sh`, which compiles every shader there with glslang 16.2.0 and checks the result with `spirv-val`.
+run `tools/shaders/compile_shaders.sh`, which compiles every shader there with glslang (16.2.0 or 16.4.0, which write the same) and checks the result with `spirv-val`.
 
 Sound for the Roland MT-32 is built on libmt32emu, from the [Munt](https://github.com/munt/munt) project: an
 installed copy (2.6 or later) is used, else a pinned release is downloaded and built, and if neither works the
@@ -91,15 +91,27 @@ On Windows, with Visual Studio 2022 and vcpkg (which also fetches SDL3), an opti
 The program is developed and played on Linux; the Windows build is not tested regularly.
 
 Before a change is pushed, `tools/check.sh` builds with GCC and with Clang (each that is installed), fails on any
-compiler warning in the project's own code that its Debug builds give, runs the tests of both, checks a few rules of the source tree (`tools/lint.sh`) and reports changed lines that `clang-format`
-would lay out differently.
+compiler warning in the project's own code that its builds give, runs the tests, compiles the shaders again, checks a
+few rules of the source tree (`tools/lint.sh`) and reports changed lines that `clang-format` would lay out differently.
+Its last line says whether all passed and what was not checked. There are two ways to run it:
+
+- `tools/check.sh`, for every day: the tests run with one compiler (GCC where it is installed), without the long ones
+  marked overnight, and with short random walks of the original games.
+- `tools/check.sh --all`: every test, with both compilers.
+
+The tests marked overnight are those named in `tests/overnight_tests.txt`, one a line. Add a test's name there to leave
+it out of the everyday check, or take it out to have it run every time; nothing is built again for it. In a build of
+your own, `ctest -LE overnight` leaves them out and `ctest -L overnight` runs them alone.
+
 Tests that need a game run when `STARSPEED_DATA` names the installations (separated by `:`).
 
 The check's builds are configured with `-DSTARSPEED_WERROR=ON`, which makes a warning in the program's own code an error
 (`-Werror`, GCC and Clang); the vendored libraries and those built from their own source are not affected. The option is
 off by default, so a build of your own, and a Release build above all, is never stopped by a warning: a newer compiler
-may add some (GCC 15, optimising, gives some from inside the standard library's headers that look mistaken), and the
-check builds no Release configuration. Turn it on in your own Debug build to see a warning as the check will.
+may add some, and the check builds no Release configuration. They are configured with `-DSTARSPEED_FAST_CHECKS=ON` too,
+which optimises the program and the libraries built with it (`-O2`) in a Debug build, with every assert kept, and leaves
+the tests' own code as it is: the tests run several times as fast. Turn both on in your own Debug build to see a warning
+as the check will.
 
 ## A folder to give to others
 

@@ -1,14 +1,32 @@
 #!/bin/bash
-# What is checked before a change is pushed: a build and the tests with GCC and with Clang, with no compiler warning
-# in the project's own code, the lints, the shaders' header against the shaders, and the format of the changed lines.
+# What is checked before a change is pushed: a build with GCC and with Clang, with no compiler warning in the project's
+# own code, the tests, the lints, the shaders' header against the shaders, and the format of the changed lines.
+#   tools/check.sh [--all] [<commit to compare the format against>]      (default: the branch's upstream)
+# Two ways to run it, which differ in the tests alone:
+#   tools/check.sh          every day: the tests with one compiler (GCC where it is installed), without those marked
+#                           overnight, and with short random walks of the original games (STARSPEED_WALKS=1).
+#   tools/check.sh --all    every test, with both compilers.
+# The tests marked overnight are those named in tests/overnight_tests.txt: put a test's name in or take it out there
+# (they carry the ctest label "overnight": `ctest --test-dir build/check-gcc -L overnight` runs them alone).
 # The builds are Debug ones with STARSPEED_WERROR=ON: a warning in the program's own code stops the build as an error
-# (-Werror), in either compiler. A compiler that is not installed is not built with, and says so; the check fails where
-# neither is. No Release configuration is built, so the warnings only an optimising build gives are not seen (GCC 15
-# gives some from inside the standard library's headers there that look mistaken; they are left out of this policy).
-#   tools/check.sh [<commit to compare the format against>]      (default: the branch's upstream)
+# (-Werror), in either compiler; and with STARSPEED_FAST_CHECKS=ON: the program and the libraries built with it are
+# optimised (-O2) with their asserts kept, the tests are not. A compiler that is not installed is not built with, and
+# says so; the check fails where neither is. No Release configuration is built.
 # Tests that need a game run when STARSPEED_DATA names it. The format check only reports, unless
 # STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs. STARSPEED_REQUIRE_GPU=0 lets the GPU
-# tests skip where there is no device.
+# tests skip where there is no device. The last line says whether all passed, and what was not checked.
+all=0 base=
+for argument in "$@"; do
+    case $argument in
+        --all) all=1 ;;
+        -*)
+            echo "tools/check.sh does not know '$argument': it takes --all (every test, with both compilers) and a" \
+                "commit to compare the format against, for example: tools/check.sh --all origin/main" >&2
+            exit 2
+            ;;
+        *) base=$argument ;;
+    esac
+done
 cd "$(dirname "$0")/.." || exit 2
 jobs=${CHECK_JOBS:-$(nproc)}
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
@@ -16,16 +34,28 @@ export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIV
 # without a GPU device fails them rather than skipping them.)
 export STARSPEED_REQUIRE_GPU=${STARSPEED_REQUIRE_GPU:-1}
 status=0
+unchecked=() # (what the last line says was not checked)
+chosen=()
+if [ $all = 0 ]; then
+    chosen=(-LE '^overnight$')
+    export STARSPEED_WALKS=${STARSPEED_WALKS:-1}
+fi
 
 echo "== lints"
 tools/lint.sh || status=1
 
 echo "== shaders"
-# (The committed header against the shaders compiled again; passes with a note where glslang is not installed.)
-tools/shaders/compile_shaders.sh --check || status=1
+# (The committed header against the shaders compiled again; where glslang is not installed, or is a release that is
+# not known to write the same header, it is not checked (77), and the last line says so.)
+tools/shaders/compile_shaders.sh --check
+case $? in
+    0) ;;
+    77) unchecked+=("THE SHADERS WERE NOT CHECKED (see == shaders)") ;;
+    *) status=1 ;;
+esac
 
 echo "== format of the changed lines"
-base=${1:-$(git rev-parse --verify -q '@{upstream}' || echo HEAD)}
+base=${base:-$(git rev-parse --verify -q '@{upstream}' || echo HEAD)}
 # (C++ only: the data files keep their own layout.)
 changes=$(git clang-format --extensions c,cc,cpp,h,hpp --diff "$base" -- . ':!third_party' 2>&1)
 case $changes in
@@ -41,6 +71,7 @@ case $changes in
 esac
 
 compilers=0
+tested=
 mkdir -p build
 for compiler in "gcc g++" "clang clang++"; do
     read -r cc cxx <<< "$compiler"
@@ -56,7 +87,7 @@ for compiler in "gcc g++" "clang clang++"; do
     [ -f "$dir/CMakeCache.txt" ] || ! command -v ninja > /dev/null || generator=(-G Ninja)
     built=1
     # The build goes on past a file that fails, so that every warning made an error is seen in one run.
-    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DSTARSPEED_WERROR=ON \
+    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DSTARSPEED_WERROR=ON -DSTARSPEED_FAST_CHECKS=ON \
           -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
       if grep -q '^CMAKE_GENERATOR:INTERNAL=Ninja$' "$dir/CMakeCache.txt"; then
           cmake --build "$dir" -j"$jobs" -- -k 0
@@ -84,8 +115,13 @@ for compiler in "gcc g++" "clang clang++"; do
         status=1
         continue
     fi
+    if [ $all = 0 ] && [ -n "$tested" ]; then
+        echo "== $cc: tests not run ($tested's were; tools/check.sh --all runs both)"
+        continue
+    fi
+    tested=$cc
     echo "== $cc: tests"
-    ctest --test-dir "$dir" -j"$jobs" --output-on-failure < /dev/null > "$dir-tests.log" 2>&1 || {
+    ctest --test-dir "$dir" -j"$jobs" "${chosen[@]}" --output-on-failure < /dev/null > "$dir-tests.log" 2>&1 || {
         status=1
         echo "tests failed: $dir-tests.log"
     }
@@ -95,5 +131,8 @@ if [ $compilers = 0 ]; then
     echo "neither g++ nor clang++ is installed: nothing was built"
     status=1
 fi
-[ $status = 0 ] && echo "== all passed" || echo "== FAILED"
+[ $all = 1 ] || unchecked+=("the overnight tests were left out: tools/check.sh --all runs them")
+notes=
+[ ${#unchecked[@]} = 0 ] || notes=$(printf '; %s' "${unchecked[@]}")
+[ $status = 0 ] && echo "== all passed$notes" || echo "== FAILED$notes"
 exit $status
