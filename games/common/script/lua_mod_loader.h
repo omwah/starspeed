@@ -175,6 +175,11 @@ public:
     /// Gives every mod `ss.game` again, from the data as it now stands: once all of it is read.
     void finish();
 
+    /// Runs `text` in the state of the game's own script, as if a handler of its own ran it, and
+    /// then delivers the scripts' own events it raised. An error has the script's words and the
+    /// calls that led to it; `named` is what they call the script.
+    core::result<void> run_in_own_script(std::string_view text, const std::string& named);
+
     void new_game() override;
     nlohmann::json restore(const nlohmann::json& saved) override;
     bool holds_state() override;

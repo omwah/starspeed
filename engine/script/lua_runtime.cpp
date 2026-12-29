@@ -880,6 +880,29 @@ lua_mod* lua_runtime::mod(std::string_view id) {
     return it == mods_.end() ? nullptr : it->second.get();
 }
 
+std::expected<void, script_error> lua_runtime::compile(lua_mod& mod, std::string_view text,
+                                                       const std::string& chunk) {
+    ++mod.depth_; // (the memory a chunk takes to compile is the mod's)
+    const int status = luaL_loadbufferx(mod.state_, text.data(), text.size(), chunk.c_str(), "t");
+    --mod.depth_;
+    if (status == LUA_OK)
+        return {};
+    script_error error{mod.id_,
+                       status == LUA_ERRMEM ? script_error_kind::memory_limit
+                                            : script_error_kind::syntax,
+                       lua_tostring(mod.state_, -1),
+                       {}};
+    lua_pop(mod.state_, 1);
+    return std::unexpected(std::move(error));
+}
+
+std::expected<void, script_error> lua_runtime::run_text(lua_mod& mod, std::string_view text,
+                                                        const std::string& named) {
+    if (auto compiled = compile(mod, text, "@" + named); !compiled)
+        return compiled;
+    return mod.call(0, 0);
+}
+
 std::expected<void, script_error> lua_runtime::run_main(lua_mod& mod, std::string_view path) {
     const std::string chunk = "@" + mod.id_ + "/" + std::string(path);
     const auto source =
@@ -892,19 +915,8 @@ std::expected<void, script_error> lua_runtime::run_main(lua_mod& mod, std::strin
                          script_error_kind::runtime,
                          core::tr("lua_runtime.mod_has_no_file", {std::string(path)}),
                          {}});
-    ++mod.depth_; // (the memory a chunk takes to compile is the mod's)
-    const int status =
-        luaL_loadbufferx(mod.state_, source->data(), source->size(), chunk.c_str(), "t");
-    --mod.depth_;
-    if (status != LUA_OK) {
-        script_error error{mod.id_,
-                           status == LUA_ERRMEM ? script_error_kind::memory_limit
-                                                : script_error_kind::syntax,
-                           lua_tostring(mod.state_, -1),
-                           {}};
-        lua_pop(mod.state_, 1);
-        return std::unexpected(std::move(error));
-    }
+    if (auto compiled = compile(mod, *source, chunk); !compiled)
+        return compiled;
     mod.loading_ = true;
     auto ran = mod.call(0, 0);
     mod.loading_ = false;

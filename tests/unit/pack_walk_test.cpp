@@ -491,6 +491,40 @@ TEST(pack_walk, a_room_is_tried_alone_with_its_entry_clicks_and_answers) {
         EXPECT_EQ(launch(source / "packs/examples/small-trade", wrong, said), 2) << wrong;
 }
 
+TEST(pack_walk, a_script_tests_a_packs_rules_with_no_screen) {
+    const auto pack = copy_of_small_trade("script");
+    write(pack / "scripts/wheel.lua",
+          "local ss = starspeed\nlocal rules = require('scripts.rules')\n"
+          "ss.on('named:debt_called', function(e)\n  print('heard ' .. e.by .. ' ' .. rules.owed)\n"
+          "  if e.by == 'nobody' then error('no one calls') end\nend)\n");
+    write(pack / "scripts/rules.lua", "return {owed = 1}\n");
+    const auto tried = starspeed::test_files::temp_root() / "walk" / "tried.lua";
+    const auto run = [&](const std::string& text, std::string& said) {
+        write(tried, text);
+        return launch(pack, "--script " + quoted(tried), said);
+    };
+    std::string said;
+    // (The module is the one the pack's own handler has, the game is being played, and what the
+    // script raises is told as it ends.)
+    EXPECT_EQ(
+        run("local rules = require('scripts.rules')\nrules.owed = "
+            "7\nassert(starspeed.game.playing())\n"
+            "starspeed.vars.set_any('owed', 3)\nassert(starspeed.vars.get('owed') == 3)\n"
+            "assert(starspeed.random(5) < 5)\nstarspeed.emit('debt_called', {by = 'Morrow'})\n",
+            said),
+        0)
+        << said;
+    EXPECT_NE(said.find("heard Morrow 7"), std::string::npos) << said;
+    EXPECT_NE(said.find("tried.lua: done"), std::string::npos) << said;
+    EXPECT_EQ(run("local x = 1\nassert(x == 2, 'x is not two')\n", said), 1);
+    EXPECT_NE(said.find("x is not two"), std::string::npos) << said;
+    EXPECT_NE(said.find("tried.lua:2:"), std::string::npos) << said;
+    EXPECT_EQ(run("this is no script\n", said), 1) << said;
+    EXPECT_EQ(run("starspeed.emit('debt_called', {by = 'nobody'})\n", said), 1)
+        << "a handler that fails fails the run: " << said;
+    EXPECT_EQ(launch(pack, "--script nowhere.lua", said), 1) << said;
+    EXPECT_EQ(launch(pack, "--script a.lua --walk", said), 2) << said;
+}
 
 TEST(pack_walk, a_room_of_a_thousand_choices_one_after_another_keeps_its_branches_to_the_ceiling) {
     // (Each playing meets a thousand choices of two answers: a branch for each other answer of

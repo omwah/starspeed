@@ -80,6 +80,7 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
 | `--room NAME` | enter the [room](rooms.md#trying-a-room) a script registered as NAME, alone, in a new game; `--entry NAME` (one of its set file's entries), `--args JSON`, `--clicks "x,y;..."` (clicks at places of the room, each as it next takes one), `--answers N,N,...` (no player: its choices answered at once, words skipped, pages over it closed), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys`, `--record`, `--walk`, `--scene3d`, `--log`, `--ending`, `--import-sav` or `--fight`. Without `--ticks`, a run with no window stops after 360,000 ticks (a technical ceiling) |
+| `--script FILE.lua` | run a script beside the pack's own, with no screen: see [testing the rules](#testing-a-packs-rules-by-a-script) |
 | `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for, and a playing of a [room](rooms.md#checking-rooms) (1 to 2147483647; 360,000 and 36,000 by default, the walk's technical ceilings) |
 
 `tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
@@ -133,6 +134,35 @@ games::headless_run again(second_session, [&] { return second.state_hash(); });
 again.play(recording);
 assert(again.marks() == run.marks());
 ```
+
+## Testing a pack's rules by a script
+
+`starspeed --data <pack> --script FILE.lua` runs a script of yours with no window and no screen, so that the rules of a
+pack can be tested without opening a room or playing to where they are used. The file may be anywhere; it need not be
+in the pack.
+
+```lua
+-- tests/debt.lua
+local debt = require("scripts.debt")          -- a file of the pack's, by its path in the pack
+starspeed.vars.set_any("debt.owed", 100)
+debt.a_day_passes()
+local owed = starspeed.vars.get("debt.owed")
+assert(owed == 105, "a day's interest on 100 is 5, not " .. (owed - 100))
+starspeed.emit("debt_called", {by = "Morrow"})   -- handled by the pack's own handlers as the script ends
+print("the debt grows")
+```
+
+It runs in the state of the pack's own script (the `script` of its `game.toml`), once that has loaded: `require` gives
+the very modules the pack uses, and all of `starspeed` is there but what may only be registered while a script loads. A
+new game has begun, as for `--room`, and is thrown away. `print` and `starspeed.log` write to the error output. Events
+of the pack's own that the script raises are delivered as it ends. No time passes, so no timer runs out and
+nothing that waits can be called; a screen, a room or a scene asked for is not opened, but told of:
+`script: request: screen chart (mod my-pack): reported, not followed`.
+
+`script tests/debt.lua: done` and status 0 say that it came to its end. An error, a failed `assert` among them, is
+printed with its line and the calls that led to it, and the status is 1; so it is where a handler fails as the script
+ends. Give `--seed N` where the rules draw random numbers. It does not go with another way of running (`--room`,
+`--walk`, `--replay`, `--shot` and the like).
 
 ## A picture of one page
 

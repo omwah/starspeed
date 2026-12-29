@@ -276,6 +276,10 @@ public:
     /// Requires the module `name` as the mod's own main chunk would: one it has required already
     /// is not run again.
     std::expected<void, script_error> run_required(lua_mod& mod, std::string_view name);
+    /// Runs `text`, a script that is no file of the mod's, in the mod's state as a call made once
+    /// it has loaded; `named` is what its errors call it.
+    std::expected<void, script_error> run_text(lua_mod& mod, std::string_view text,
+                                               const std::string& named);
     /// A mod's state by its id (null: none).
     lua_mod* mod(std::string_view id);
 
@@ -319,6 +323,9 @@ public:
 
 private:
     friend class lua_mod;
+    /// Compiles `text` and leaves its function on the mod's stack; on an error leaves nothing.
+    static std::expected<void, script_error> compile(lua_mod& mod, std::string_view text,
+                                                     const std::string& chunk);
     void tell_thread_end(const lua_mod& mod, thread_id thread, thread_end why) const {
         for (const auto& listener : thread_end_listeners_)
             listener(mod, thread, why);

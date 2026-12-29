@@ -1592,6 +1592,24 @@ std::unique_ptr<hooks::room_scripts> lua_mod_loader::rooms() const {
     return nullptr;
 }
 
+core::result<void> lua_mod_loader::run_in_own_script(std::string_view text,
+                                                     const std::string& named) {
+    lua_mod* const mod = own_scripts_.empty() ? nullptr : runtime_.mod(*own_scripts_.begin());
+    if (!mod)
+        return core::fail(core::errc::not_found, core::tr("lua_mod_loader.game_has_no_own_script"));
+    if (mod->active())
+        if (const auto ran = runtime_.run_text(*mod, text, named); !ran) {
+            const auto& e = ran.error();
+            return core::fail(core::errc::invalid,
+                              e.message + (e.traceback.empty() ? "" : "\n" + e.traceback));
+        }
+    named_->end_tick();
+    // (A handler that fails switches the game's script off, which the log has said.)
+    if (!mod->active())
+        return core::fail(core::errc::invalid, core::tr("lua_mod_loader.own_script_switched_off"));
+    return {};
+}
+
 void lua_mod_loader::finish() {
     for (const auto& loaded : loaded_)
         if (lua_mod* const mod = runtime_.mod(loaded.id))

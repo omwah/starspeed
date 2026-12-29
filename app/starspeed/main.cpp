@@ -174,6 +174,7 @@ struct options {
     std::optional<std::vector<int>> scene3d_answers;
     std::string room;                        // --room NAME: enter the room a script registered
     std::string room_entry;                  // --entry NAME: by this entry of its set file
+    fs::path script;                         // --script FILE: run a script of the pack's rules
     std::string encounter;                   // --encounter NAME: try the pack's encounter
     std::string talk;                        // --talk NAME: try the conversation
     std::vector<std::pair<int, int>> clicks; // --clicks "x,y;...": clicks in the room's units
@@ -448,6 +449,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.scene3d = v;
         else if (a == "--room" && (v = value()))
             o.room = v;
+        else if (a == "--script" && (v = value()))
+            o.script = v;
         else if (a == "--encounter" && (v = value()))
             o.encounter = v;
         else if (a == "--talk" && (v = value()))
@@ -592,6 +595,12 @@ bool parse_args(int argc, char** argv, options& o) {
         (alone || o.walk || !o.replay.empty() || !o.record.empty() || o.ending ||
          !o.import_sav.empty() || o.fight_species != 0))
         return false;
+    // (A script has no screen, no window and no input.)
+    if (!o.script.empty() &&
+        (alone || !o.encounter.empty() || !o.talk.empty() || o.walk || !o.replay.empty() ||
+         !o.record.empty() || !o.keys.empty() || !o.shot.empty() || !o.video.empty() || o.ending ||
+         o.ui_test || !o.import_sav.empty() || o.fight_species != 0))
+        return false;
     if (o.room.empty() && (!o.room_entry.empty() || !o.clicks.empty()))
         return false;
     if (!o.room.empty() && o.log)
@@ -636,6 +645,45 @@ std::optional<std::vector<std::string>> read_allowed_files(const fs::path& file)
         out.push_back(line.substr(first));
     }
     return out;
+}
+
+/// Prints what the scripts asked to have opened, which a run with no player does not open; `run` is
+/// what the lines begin with.
+void print_requests(const char* run, games::host::game_host& host) {
+    for (const auto& asked : host.requests()->openings())
+        std::printf("%s: request: %s %s (mod %s): reported, not followed\n", run,
+                    games::hooks::request_kind_name(asked.what),
+                    asked.what == games::hooks::script_request::kind::talk
+                        ? std::to_string(asked.species).c_str()
+                        : asked.name.c_str(),
+                    asked.mod.c_str());
+}
+
+/// Runs the script `file` in the state of the game's own script, in a new game (thrown away), with
+/// no screen: what a pack's rules do is tried without playing to where they are used.
+int run_script(games::host::game_host& host, const vfs::vfs& files, const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::error_code error;
+    if (!in || fs::is_directory(file, error)) {
+        std::fputs(core::tr("main.cannot_read", {file.string()}).c_str(), stderr);
+        return 1;
+    }
+    auto* const engine = host.campaign();
+    if (!engine) {
+        std::fputs(core::tr("main.script_copy_game_cannot_run", {host.why_no_campaign()}).c_str(),
+                   stderr);
+        return 1;
+    }
+    static_cast<void>(engine->start_new_game(games::common::walk_cluster_of(files)));
+    host.requests()->drop_openings();
+    if (const auto ran = host.run_script(text, file.string()); !ran) {
+        std::fputs(core::tr("main.script_failed", {ran.error().message}).c_str(), stderr);
+        return 1;
+    }
+    print_requests("script", host);
+    std::printf("script %s: done\n", file.string().c_str());
+    return 0;
 }
 
 /// Writes down the files a run asked for, one to a line: where each came from (`-` if nothing
@@ -966,6 +1014,7 @@ int launch(int argc, char** argv) {
     // (A run with no window changes no one's settings.)
     // (A video is made with no window, as a shot is.)
     const bool headless = job || !o.shot.empty() || !o.video.empty() || replaying || o.walk ||
+                          !o.script.empty() ||
                           ((!o.scene3d.empty() || !o.room.empty()) && o.scene3d_ticks);
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
@@ -1418,6 +1467,8 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", screens.error().message.c_str());
         return 1;
     }
+    if (!o.script.empty())
+        return run_script(**host, files, o.script);
     if (!o.scene3d.empty()) {
         // A 3D scene alone, with no game being played: the program ends as it does.
         if (!engine) {
@@ -1594,13 +1645,7 @@ int launch(int argc, char** argv) {
         for (const auto& line : walked.lines)
             std::printf("%s\n", line.c_str());
         // (What the scripts asked to be opened as the screens were made is reported, not followed.)
-        for (const auto& asked : (*host)->requests()->openings())
-            std::printf("walk: request: %s %s (mod %s): reported, not followed\n",
-                        games::hooks::request_kind_name(asked.what),
-                        asked.what == games::hooks::script_request::kind::talk
-                            ? std::to_string(asked.species).c_str()
-                            : asked.name.c_str(),
-                        asked.mod.c_str());
+        print_requests("walk", **host);
         return walked.not_made == 0 ? 0 : 1;
     }
     if (replaying && o.video.empty() && !o.film)

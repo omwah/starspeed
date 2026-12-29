@@ -1,6 +1,7 @@
 #pragma once
 #include "core/error.h"
 #include "core/rng.h"
+#include "core/words.h"
 #include "ext/context.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_loader.h"
@@ -17,6 +18,7 @@
 #include "save/save.h"
 #include "vfs/vfs.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -68,6 +70,11 @@ public:
     const std::shared_ptr<hooks::script_requests>& requests() const { return requests_; }
     /// What the loaded mods keep with a game (null: none of them keeps anything).
     const std::shared_ptr<hooks::mod_states>& mod_states() const { return mod_states_; }
+    /// Runs the text of a Lua script in the state of the game's own script
+    /// (`lua_mod_loader::run_in_own_script`); `named` is what its errors call it.
+    core::result<void> run_script(std::string_view text, const std::string& named) {
+        return run_script_(text, named);
+    }
     /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
     const std::vector<std::string>& player_loaded() const { return loader_.player_loaded(); }
     const std::vector<std::string>& skipped() const { return loader_.skipped(); }
@@ -143,6 +150,10 @@ private:
         std::make_shared<hooks::species_handlers>();
     std::vector<save::mod_record> records_;
     std::shared_ptr<hooks::mod_states> mod_states_;
+    std::function<core::result<void>(std::string_view, const std::string&)> run_script_ =
+        [](std::string_view, const std::string&) -> core::result<void> {
+        return core::fail(core::errc::unsupported, core::tr("game_host.no_scripts_in_this_build"));
+    };
     std::shared_ptr<hooks::script_requests> requests_ = std::make_shared<hooks::script_requests>();
     hooks::game_data data_;
     core::result<void> data_read_;
