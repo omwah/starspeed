@@ -1146,7 +1146,7 @@ the bar's width instead (`"left"` is the default); words wider than the bar star
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1), at the place [`rules/new_game.json`](#where-a-new-game-starts-rulesnew_gamejson) names if the pack has the file; the line cannot be chosen if the pack has no such cluster |
-| `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest first); one of them is loaded; the line cannot be chosen while there are none |
+| `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md)); else the list of saved games (laid out as the page, the newest first); one of them is loaded; the line cannot be chosen while there are none |
 | `settings` | the program's settings; only in a game that can draw them: one whose content has the cockpit, or that gives a [layout of the window pages](layouts-window-pages.md) not over it (a line is refused otherwise) |
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |

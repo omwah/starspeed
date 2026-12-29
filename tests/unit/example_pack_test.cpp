@@ -819,6 +819,27 @@ TEST(example_rooms_pack, the_pack_has_a_recording_for_each_room_and_each_ends_on
     EXPECT_TRUE(fs::is_regular_file(rooms / "recordings/save.input"));
 }
 
+TEST(example_rooms_pack, a_pack_that_gives_the_save_dialog_no_words_still_opens_it_and_is_told_so) {
+    const auto pack = copy_of(rooms, "rooms_no_dialog_words");
+    auto words = nlohmann::json::parse(text_of(pack / "content/screen_words.json"));
+    words.erase("file_dialog");
+    write(pack / "content/screen_words.json", words.dump(1));
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "content/screen_words.json", "file_dialog", ""))
+        << all_of(found);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    // (The recording, as far as Alt and G.)
+    const auto recorded = text_of(rooms / "recordings/save.input");
+    const std::string asked = "802 up key:g\n";
+    const auto at = recorded.find(asked);
+    ASSERT_NE(at, std::string::npos);
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "no_dialog_words.input";
+    write(file, recorded.substr(0, at + asked.size()) + "803 up key:left_alt\n820 end\n");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find(", screen file_dialog,"), std::string::npos) << said;
+}
+
 TEST(example_rooms_pack, a_game_that_says_where_it_may_be_saved_and_cannot_show_the_dialog_is_told_so) {
     // (Without layouts/window_pages.json and with no cockpit the save and load dialog cannot be drawn: the keys
     // would do nothing, and the game would say nothing of it. The Settings line goes too, which the menus refuse

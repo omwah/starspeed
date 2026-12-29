@@ -73,13 +73,18 @@ units. A page with more lines than there is room for scrolls.
 ## What a layout gives a pack
 
 A pack has a cockpit only when it gives one (`layouts/cockpit.json`, see [the cockpit's
-layout](layouts-cockpit.md)). With a layout of its own that is not over the cockpit (and its
-[file dialog's words](packs.md#what-a-packs-files-hold) in `content/screen_words.json`, eleven lines as a game's
-`file_dialog` has them), its menus may have a `settings` line, and its `load_game` line opens the program's file
+layout](layouts-cockpit.md)). With a layout of its own that is not over the cockpit, its
+menus may have a `settings` line, and its `load_game` line opens the program's file
 dialog (laid out by the pack) rather than a list. The program's Pause can be made for it too, though a pack's game is
 still played on its chart, which has no way to pause yet. The first menus of the originals, the practice menus, the
 ship viewer and the status page still need the cockpit (see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens)).
+
+The file dialog's words are the eleven of `file_dialog` in `content/screen_words.json`. Those a pack leaves out are shown
+in the program's own words, and `starspeed-pack check` warns of it:
+
+    "file_dialog": ["Name:", "", "No such game.", "Not while a fleet is near.", "Save game", "", "Load game", "",
+                    "That is not a saved game.", "", "The game could not be saved."]
 
 ## File names that keep their case
 

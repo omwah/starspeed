@@ -2444,9 +2444,26 @@ private:
     /// A game that names where it may be saved (rules/saving.json) opens the save and load dialog
     /// with Alt and G, Alt and L: a window page, which is drawn in the cockpit or as
     /// layouts/window_pages.json lays it out. Without either the keys do nothing at all, and the
-    /// game says nothing of it.
+    /// game says nothing of it. A game that draws the dialog and gives it no words, or too few, has
+    /// the program's for the rest (a warning).
     void check_save_dialog() {
-        if (!whole_ || !has("rules/saving.json") || gp::content_draws_window_pages(content()))
+        if (!whole_)
+            return;
+        if (gp::content_draws_window_pages(content())) {
+            const std::string file = "content/screen_words.json";
+            std::size_t given = 0;
+            if (const auto text = has(file) ? read_text(dir_ / file) : std::nullopt)
+                if (const auto words = json::parse(*text, nullptr, false); words.is_object())
+                    if (const auto list = words.find("file_dialog"); list != words.end())
+                        given = list->size();
+            if (given < games::supply::file_dialog_words)
+                add_warning(file, "file_dialog",
+                            core::tr("check.file_dialog_words_missing",
+                                     {std::to_string(games::supply::file_dialog_words),
+                                      std::to_string(given)}));
+            return;
+        }
+        if (!has("rules/saving.json"))
             return;
         add("rules/saving.json", "(file)", core::tr("check.game_says_where_may_saved"));
     }

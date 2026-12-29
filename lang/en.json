@@ -553,6 +553,7 @@
   "check.names_picture_full_colour_full": "{0} names a picture in full colour ('full_colour'), which pack format {1} brought. Say format = {1}, so that a starspeed from before says it is too old for the game.",
   "check.full_colour_names_which_must": "'full_colour' names {0}, which is {1}. It must be an RGB or RGBA PNG: name such a picture, or name this one as the '{2}' alone.",
   "check.drawn_large_page_stretched_coarse": "{0} is {1} by {2}, and is drawn as large as the page ({3} by {4}), so it is stretched or coarse. Make it the page's size or a whole number of times that, for example {5} by {6}.",
+  "check.file_dialog_words_missing": "the save and load dialog has {0} words, and {1} are given, so the rest are shown in the program's own words. Give all {0}, for example \"file_dialog\": [\"Name:\", \"\", \"No such game.\", \"Not while a fleet is near.\", \"Save game\", \"\", \"Load game\", \"\", \"That is not a saved game.\", \"\", \"The game could not be saved.\"]",
   "check.game_says_where_may_saved": "the game says where it may be saved, but cannot show the save and load dialog (it is drawn in the cockpit, which its content does not have, or as layouts/window_pages.json lays it out): the save and load keys would do nothing; give layouts/window_pages.json",
   "check.starts_game_cluster_there_no": "starts a game in cluster {0}, and there is no clusters/{0}.json",
   "check.button_has_room": "button has room for ",
@@ -1679,6 +1680,14 @@
   "front_screens.body_font_cannot_used": "the body font cannot be used",
   "front_screens.practice_combat": "Practice Combat",
   "front_screens.view_ships": "View Ships",
+
+  "file_dialog.name": "Name:",
+  "file_dialog.no_such_game": "No such game.",
+  "file_dialog.not_with_a_fleet_near": "Not while a fleet is near.",
+  "file_dialog.save_game": "Save game",
+  "file_dialog.load_game": "Load game",
+  "file_dialog.not_a_saved_game": "That is not a saved game.",
+  "file_dialog.not_saved": "The game could not be saved.",
 
   "game_data_files.must_name_small_letters_digits": "\"{0}\" must be a name of small letters, digits and underscores",
   "game_data_files.must_name_small_letters_digits_underscores": "\"{0}\" must be a name of small letters, digits, underscores and dots",

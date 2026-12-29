@@ -291,7 +291,22 @@ public:
             return ok;
         if (auto ok = supply::apply_word_changes(files_, screens_); !ok)
             return ok;
-        supply::fill_file_dialog_words(screens_.file_dialog);
+        // (The save and load dialog's words that are not given are the program's own: without them
+        // Save game and Load game would do nothing.)
+        const std::vector<std::string> own{core::tr("file_dialog.name"),
+                                           "",
+                                           core::tr("file_dialog.no_such_game"),
+                                           core::tr("file_dialog.not_with_a_fleet_near"),
+                                           core::tr("file_dialog.save_game"),
+                                           "",
+                                           core::tr("file_dialog.load_game"),
+                                           "",
+                                           core::tr("file_dialog.not_a_saved_game"),
+                                           "",
+                                           core::tr("file_dialog.not_saved")};
+        static_assert(supply::file_dialog_words == 11);
+        for (auto n = screens_.file_dialog.size(); n < own.size(); ++n)
+            screens_.file_dialog.push_back(own[n]);
         // (The screens ask for a species' name as `species.name.<number - 2>`.)
         for (std::size_t i = 0; i < screens_.species_names.size(); ++i)
             strings_.set("species.name." + std::to_string(i), screens_.species_names[i]);

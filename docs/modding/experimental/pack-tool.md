@@ -186,7 +186,8 @@ is clean has none. It reads and judges:
     place of `rules/new_game.json` the game does not have (a room, an entry, a 3D scene, a sequence, a screen, a page of
     the menus), a `system` that is not in the cluster, and the file, or `room` as a checkpoint, in a pack that does not
     say `format = 11`.
-    *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
+    *Warnings*: a game that draws the save and load dialog and gives it no words, or fewer than its eleven
+    (`file_dialog` of `content/screen_words.json`; the program's own stand in for the rest), an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off
     the walkable areas or out of the player's actor's reach, a `walk_to` with no player's actor, walk-behinds with

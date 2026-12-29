@@ -1721,7 +1721,7 @@ void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
 std::unique_ptr<ui::screen>
 campaign::make_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
     screens::cockpit_menu_screen::assets menu;
-    if (!menu_assets(menu) || dialog_words_.size() < 11)
+    if (!menu_assets(menu) || dialog_words_.size() < supply::file_dialog_words)
         return nullptr;
     screens::file_dialog_screen::assets a;
     a.cockpit = menu.cockpit;
