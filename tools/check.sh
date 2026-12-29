@@ -29,6 +29,14 @@ for argument in "$@"; do
 done
 cd "$(dirname "$0")/.." || exit 2
 jobs=${CHECK_JOBS:-$(nproc)}
+# Where ccache is installed, what one build directory compiled is reused by the next, in another work tree too:
+# paths under this tree are hashed as relative ones, and the directory is left out of the hash (a debug path in a
+# reused object may then name the tree that compiled it first).
+launcher=()
+if command -v ccache > /dev/null; then
+    export CCACHE_BASEDIR=${CCACHE_BASEDIR:-$PWD} CCACHE_NOHASHDIR=1 CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-20G}
+    launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+fi
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
 # (The GPU tests choose their own video driver, and lavapipe where it is installed; here a machine
 # without a GPU device fails them rather than skipping them.)
@@ -88,7 +96,7 @@ for compiler in "gcc g++" "clang clang++"; do
     [ -f "$dir/CMakeCache.txt" ] || ! command -v ninja > /dev/null || generator=(-G Ninja)
     built=1
     # The build goes on past a file that fails, so that every warning made an error is seen in one run.
-    { cmake -S . -B "$dir" "${generator[@]}" -DCMAKE_BUILD_TYPE=Debug -DSTARSPEED_WERROR=ON -DSTARSPEED_FAST_CHECKS=ON \
+    { cmake -S . -B "$dir" "${generator[@]}" "${launcher[@]}" -DCMAKE_BUILD_TYPE=Debug -DSTARSPEED_WERROR=ON -DSTARSPEED_FAST_CHECKS=ON \
           -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" &&
       if grep -q '^CMAKE_GENERATOR:INTERNAL=Ninja$' "$dir/CMakeCache.txt"; then
           cmake --build "$dir" -j"$jobs" -- -k 0
