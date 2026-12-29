@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "96efd191b42728a73442408b673428ec05796ff03c8d5adc66bb5b5eb5e482ce"
+sha256 = "901c8272850d18100ba7b0578209e600a97fc972249558ef7763b0bb336b3274"
 licence = "CC0-1.0"
 
 [[file]]
@@ -75,7 +75,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
-sha256 = "c9ad216fd3787e5d771ec01d7f07bf4ab9eea9e2ca685a916f46ad5e4e3dc274"
+sha256 = "5eb327957ca11ef2cbcef028007e6645ebeb9f1ba8bda2885d5c3d465fdbe1a0"
 licence = "CC0-1.0"
 
 [[file]]
@@ -372,7 +372,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "recordings/dock.input"
 generator = "hand-written"
-sha256 = "6094b9fcf58dfbce3e27a366fb42f3dd955a6640fa0ff18585bc1861fdeee3e0"
+sha256 = "ddb7e6e7993a14bfd5ea19f997ccbd1f843e9b4dca0d4f11f582a37939fa12e2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -468,7 +468,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/depot.lua"
 generator = "hand-written"
-sha256 = "3a4ea06a66313686a4bbd6dbc8def5d8d9501c52975272177fc6933a21f21963"
+sha256 = "2b4078b03922f628208f61c8bdb4ef0fab33b7c2c29b438f659cbb27808a9386"
 licence = "CC0-1.0"
 
 [[file]]

@@ -17,7 +17,7 @@
     "nothing": "None",
     "nobody": "Nobody",
     "kinds": ["Home", "Colony", "Empty"],
-    "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Fly", "Look at the ship", "Leave"],
+    "menu": ["Talk to the ", "Trade with the ", "Mine a deposit", "Return to ship", "Look at the ship", "Back"],
     "descriptions": [
       "Your own berth: a fuel depot with a docking arm, hanging over a pale moon.",
       "Gaunt is a cold, empty system. The lane to Ashgate runs through the raiders' reach.",
