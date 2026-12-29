@@ -56,6 +56,9 @@ struct system_page_words {
     std::string owner, status, position, deposits;
     std::string nothing; ///< what is written when there are no deposits
     std::string nobody;  ///< the owner of a place that has none ("NONE")
+    /// What the owner's name is where the player's own people hold a place. Empty: the original
+    /// games' word on a page a game lays out, and no line of the owner on the default page.
+    std::string player;
     /// The whole line of the owner of a place that has none, in place of `owner` and `nobody`; the
     /// menu then leaves out talking and trading there, whose lines name the owner (empty: neither).
     std::string unheld;
@@ -79,6 +82,35 @@ struct system_page_words {
     std::vector<std::string> descriptions;
 };
 
+/// The words of the trading page a pack gets by default, as they are where it gives none.
+struct trade_page_words {
+    std::string title = "Trade with "; ///< before the people's name, over a room
+    // The one list's headings: the goods, how many the ship has (and the same in a small page),
+    // what they pay, what they ask, and what is on the table.
+    std::string goods = "Goods", aboard = "Aboard", aboard_short = "Has", pays = "Pays",
+                asks = "Asks", trade = "Trade";
+    std::string give = "Give ", take = "Take "; ///< before how many of a good are on the table
+    // Over the three parts of the framed page, and its two halves of the table.
+    std::string you_have = "You have", they_have = "They have", table = "On the table";
+    std::string you_give = "You give", you_take = "You take";
+    std::string nothing = "Nothing"; ///< in a list or a half of the table with nothing in it
+    std::string fuel = "Fuel aboard: ";
+    // What the page says of the deal: nothing on the table yet, fair, so much too little (before
+    // and after the number), nothing taken for what is given, and not enough by a rule of theirs.
+    std::string choose = "Choose what to give and what to take.", fair = "A fair deal.",
+                offer_more = "Offer ", offer_more_end = " more.",
+                take_something = "Take something for it.", want_more = "They want more for that.";
+    std::string take_back = "Choose it to take one back."; ///< of a good on the table
+    std::string done = "The deal is done.",
+                done_filled = "The deal is done, and the tank is filled.";
+    // Why a good does not go on the table.
+    std::string not_bought = "They do not buy that.", not_sold = "They do not sell that.",
+                none_left = "You have no more of that.", table_full = "The table is full.",
+                tank_full = "The tank takes no more fuel.";
+    std::string no_page = "That page cannot be opened here.";
+    std::string deal = "Deal", clear = "Clear", leave = "Leave"; ///< the buttons
+};
+
 struct screen_words {
     menu_words menus;
     std::vector<std::string> file_dialog;
@@ -87,6 +119,7 @@ struct screen_words {
     journey_words journey;
     refit_words refit;
     system_page_words system_page;
+    trade_page_words trade_page;
     /// What the screens call the species, from the first alien (species 2) on; a species left out
     /// is "SPECIES n".
     std::vector<std::string> species_names;

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,6 +27,16 @@
 namespace starspeed::games::ui {
 
 struct control_skin;
+
+/// Where a control's own drawing is done (`control_options::paint`), and how the control is.
+struct control_paint {
+    render::renderer& r;
+    const content::font& font;
+    render::rect area{};
+    int text = -1;        ///< the colour of its words (an entry of the page's palette; -1: none)
+    bool focused = false; ///< it has the focus
+    bool enabled = true;
+};
 
 /// How something that is on or off is drawn: a check box (what a skin that says nothing gives), a
 /// small switch with "On" or "Off" beside it, or "Off" and "On" side by side with the one that
@@ -71,6 +82,15 @@ struct control_options {
     bool stops = false;  ///< a scrolling area: Up and Down stop at its ends, and do not go round
     /// The control a direction goes to from this one, by name, where the guess is not wanted.
     std::string up{}, down{}, left{}, right{};
+    /// A button, a line or words: draws what is inside it, in place of its words; its box and the
+    /// mark of the focus are drawn as any other's.
+    std::function<void(const control_paint&)> paint{};
+    /// A line whose good is given and taken: Left and Right on it, and a click in the left and the
+    /// right half of as many units at its right end, are told as a change of -1 and of 1.
+    int steps = 0;
+    int line_height = 0;   ///< a scrolling area: how tall its lines are, one right under the other
+                           ///< (0: as a control is, with the skin's gap between them)
+    bool headings = false; ///< a scrolling area: a line scrolled to its top keeps the words over it
 };
 
 /// One control, or a container and what is in it, as a page describes it.
@@ -227,6 +247,7 @@ private:
         std::string id;
         render::rect area{};
         int shown = 1, count = 0, bar_w = 0;
+        bool headings = false;
         std::size_t end = 0; ///< how many controls were placed when its lines had been
         bool stops = false;
     };
@@ -243,6 +264,8 @@ private:
     void place(const control_node& node, const render::rect& area, const std::string& path,
                placed_control in);
     bool follow_focus();
+    /// Gives the focus to what the pointer is on.
+    void point_focus(std::string_view id);
     int index_of(std::string_view id) const;
     int under(int x, int y) const;
     /// Whether a control placed after the first `after` is drawn over (x, y).
@@ -266,6 +289,9 @@ private:
     std::string error_;
     std::string focus_;
     std::string followed_; ///< the focus the scrolling areas last followed
+    /// Whether the pointer gave the focus: a list then stays where it is, so that a click lands on
+    /// the line that is under it.
+    bool focus_by_pointer_ = false;
     int focus_index_ = 0;  ///< where the focus was among the controls (for one that has gone)
     std::map<std::string, area_state, std::less<>> scroll_;
     std::string typing_, dragging_, held_, hover_;

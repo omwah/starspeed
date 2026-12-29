@@ -8,7 +8,7 @@ local HAVEN = ss.system("haven") -- its number, as the events give a system
 local PORT = "haven.arm"         -- "<system>.<port id>", as rules/ports.json names it
 
 -- The first time the courier comes to Haven it is berthed: its crew tows it in while the page of the system is up, and
--- it is found held at the arm in the next cockpit there ("Fly" on the page). No `docked` is told for this. It is
+-- it is found held at the arm in the next cockpit there ("Return to ship" on the page). No `docked` is told for this. It is
 -- asked for here and not at `game_started`, so that it holds whenever the first visit is, also after a journey to
 -- another system first. After this once the pilot flies in by hand.
 ss.on("arrived", function(e)

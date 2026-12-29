@@ -80,7 +80,7 @@ public:
     bool soft_text() const { return soft_text_; }
 
     /// Pixels of the picture to a unit, each way (as the last frame began).
-    int pixels_per_unit() const { return k_; }
+    int pixels_per_unit() const override { return k_; }
 
     /// Chooses the pixels to a unit for each space a frame begins in, in place of the one given at
     /// construction (kept to 1 to `max_pixels_per_unit`; none: that one stays). When a frame begins

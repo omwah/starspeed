@@ -480,6 +480,19 @@ void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
     if (p.op != color_op::replace && holding(v.page))
         settle();
     auto& pg = page(v.page);
+    if (p.op == color_op::replace && pg.covers.empty()) {
+        // (With nothing under the page to keep a note of, the rows are written whole.)
+        const int left = std::clamp(v.origin_x + r.x, 0, pg.units_w) * k_;
+        const int right = std::clamp(v.origin_x + r.x + std::max(0, r.w), 0, pg.units_w) * k_;
+        const int top = std::clamp(v.origin_y + r.y, 0, pg.units_h) * k_;
+        const int bottom = std::clamp(v.origin_y + r.y + std::max(0, r.h), 0, pg.units_h) * k_;
+        for (int y = top; y < bottom && left < right; ++y) {
+            const auto row = static_cast<std::ptrdiff_t>(at(left, y, pg.width));
+            std::fill_n(pg.index.begin() + row, right - left, p.color);
+            std::fill_n(pg.indexed.begin() + row, right - left, std::uint8_t{1});
+        }
+        return;
+    }
     for (int y = 0; y < r.h; ++y)
         for (int x = 0; x < r.w; ++x)
             put_unit(pg, v.origin_x + r.x + x, v.origin_y + r.y + y, p);
@@ -784,9 +797,16 @@ std::optional<rect> two_plane_renderer::draw_sprite_scaled(const view& given, in
                                           pg.width, pg.height);
         if (!place)
             return {};
-        for_layer_pixels(
-            sprite, *place, pg.width,
-            [&](std::size_t i, int py, const std::uint8_t* c) { blend_at(pg, i, py, c); });
+        if (pg.covers.empty() && !(world_ && !kept_ && &pg == pages_[0].get()))
+            // (Nothing is kept under the page: the colours are laid straight down.)
+            for_layer_pixels(
+                sprite, *place, pg.width, [&](std::size_t i, int, const std::uint8_t* c) {
+                    blend_into(pg.index[i], pg.indexed[i], &pg.rgba[i * 4], c, palette_);
+                });
+        else
+            for_layer_pixels(
+                sprite, *place, pg.width,
+                [&](std::size_t i, int py, const std::uint8_t* c) { blend_at(pg, i, py, c); });
         return raster::scaled_area(v, x, y, w, h);
     }
     // (Sampled at the picture's pixels; the part drawn is told in units.)

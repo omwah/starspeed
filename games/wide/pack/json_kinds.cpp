@@ -240,7 +240,7 @@ const written_kind written[] = {
     {"screen words", "the screens' words", "screen_words.schema.json", "content/screen_words.json",
      false, "", "",
      "menus file_dialog:array status:object chart journey refit:object species_names ending "
-     "rules system_page"},
+     "rules system_page trade_page"},
     {"world names", "the worlds' names", "world_names.schema.json", "content/world_names.json",
      false, "", "",
      "emptied founded gift_base settled_colony reclaimed_colony given_in_talks second_cluster "

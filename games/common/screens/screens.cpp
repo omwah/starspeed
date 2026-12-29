@@ -161,6 +161,12 @@ bool system_screen::open(int what) const {
 }
 
 int system_screen::first_line() const {
+    // (The default page starts on the first thing to do here; on the line that leaves only where
+    // there is nothing else.)
+    if (page_)
+        for (std::size_t i = 0; i < lines_.size(); ++i)
+            if (lines_[i] != 5 && menu_.items()[i].enabled)
+                return static_cast<int>(i);
     for (int what : {0, 1, 2})
         if (open(what))
             if (const auto at = std::ranges::find(lines_, what); at != lines_.end())
@@ -174,6 +180,10 @@ std::string system_screen::word(const std::vector<std::string>& list, std::size_
 }
 
 std::string system_screen::owner_name(int species) const {
+    if (species == player_species && !words_.player.empty())
+        return words_.player;
+    if (species == no_species && page_ && words_.nobody.empty())
+        return "Nobody";
     return species == no_species && !words_.nobody.empty() ? words_.nobody
                                                            : species_name(env_.strings, species);
 }
@@ -181,13 +191,17 @@ std::string system_screen::owner_name(int species) const {
 void system_screen::make_menu() {
     // (A system not yet surveyed does not give its owner away on the lines.)
     const auto name = surveyed() ? owner_name(owner_) : word(words_.unvisited, 1, "?");
+    // (The default page writes its own words in small letters, as the interface's menus do.)
+    const auto line = [this](std::size_t what, const char* usual, const char* on_page) {
+        return word(words_.menu, what, page_ ? on_page : usual);
+    };
     const std::vector<ui::menu::item> all{
-        {word(words_.menu, 0, "TALK TO ") + name, open(0)},
-        {word(words_.menu, 1, "TRADE WITH ") + name, open(1)},
-        {word(words_.menu, 2, "MINE A DEPOSIT"), open(2)},
-        {word(words_.menu, 3, "FLY"), flight_ != nullptr || leave_ != nullptr},
-        {word(words_.menu, 4, "VIEW SHIP"), ships_ != nullptr},
-        {word(words_.menu, 5, "LEAVE"), true}};
+        {line(0, "TALK TO ", "Talk to ") + name, open(0)},
+        {line(1, "TRADE WITH ", "Trade with ") + name, open(1)},
+        {line(2, "MINE A DEPOSIT", "Mine a deposit"), open(2)},
+        {line(3, "FLY", "Return to ship"), flight_ != nullptr || leave_ != nullptr},
+        {line(4, "VIEW SHIP", "Look at the ship"), ships_ != nullptr},
+        {line(5, "LEAVE", "Back"), true}};
     std::vector<ui::menu::item> shown;
     lines_.clear();
     for (int what = 0; what < 6; ++what) {
@@ -225,7 +239,8 @@ void system_screen::set_words(const supply::system_page_words& words) {
     words_ = words;
     const auto selected = menu_.selected();
     make_menu();
-    menu_.select(selected);
+    // (The words may leave lines out, so the default page finds its first one again.)
+    menu_.select(page_ ? first_line() : selected);
 }
 
 entt::entity system_screen::player() const {
@@ -273,49 +288,23 @@ void system_screen::mine_next_deposit() {
     switch (result) {
     case survey::mine_result::mined:
         status_ = word(words_.messages, 0,
-                       "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
-                           std::to_string(hold.pods) + " PODS LEFT");
+                       page_ ? "Mined. Pods left: " + std::to_string(hold.pods) + "."
+                             : "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) +
+                                   ", " + std::to_string(hold.pods) + " PODS LEFT");
         break;
     case survey::mine_result::no_pods:
-        status_ = word(words_.messages, 1, "NO PODS LEFT");
+        status_ = word(words_.messages, 1, page_ ? "There are no pods left." : "NO PODS LEFT");
         break;
     case survey::mine_result::no_deposit:
     case survey::mine_result::already_mined:
-        status_ = word(words_.messages, 2, "NOTHING LEFT TO MINE");
+        status_ = word(words_.messages, 2,
+                       page_ ? "Nothing is left to mine here." : "NOTHING LEFT TO MINE");
         break;
     default:
-        status_ = word(words_.messages, 3, "CANNOT MINE HERE");
+        status_ =
+            word(words_.messages, 3, page_ ? "Nothing can be mined here." : "CANNOT MINE HERE");
         break;
     }
-}
-
-std::vector<render::rect> system_screen::fit_menu(const render::renderer& r,
-                                                  const content::font& font) {
-    std::vector<render::rect> bands;
-    if (!layout_.panels || !layout_.menu_frame || layout_.menu.step <= 0)
-        return bands;
-    auto& frame = *layout_.menu_frame;
-    if (!menu_room_)
-        menu_room_ = frame;
-    const int step = layout_.menu.step, pad = layout_.menu.at.y - frame.y;
-    const int lead = menu_look().lead(), count = static_cast<int>(menu_.items().size());
-    int widest = 10 * font.rows_in_units() - 2 * lead;
-    for (const auto& item : menu_.items())
-        widest = std::max(widest, r.text_width(font, item.label));
-    frame.w = std::min(menu_room_->w, widest + 2 * lead + 2 * pad);
-    frame.h = std::min(menu_room_->h, count * step + 2 * pad);
-    for (int k = 0; k < count; ++k)
-        bands.push_back({frame.x + pad, frame.y + pad + k * step, frame.w - 2 * pad, step});
-    layout_.pointer =
-        system_view_layout::pointer_lines{{frame.x + pad, frame.y + pad}, frame.w - 2 * pad, step};
-    return bands;
-}
-
-ui::answer_list_look system_screen::menu_look() const {
-    ui::answer_list_look look;
-    look.pad = std::max(3, layout_.menu.step / 3);
-    look.button_h = look.step = look.row = layout_.menu.step;
-    return look;
 }
 
 std::optional<int> system_screen::line_under(int x, int y, int line_height) const {
@@ -360,8 +349,10 @@ screen_action system_screen::update(screen_context& ctx) {
             std::move(refused); // (a save key where the game does not let the page be saved at)
     auto answer = ui::menu::result::none;
     bool pointed = false; // (a click took the line under the pointer)
-    fit_menu(ctx.renderer, body_font(ctx));
-    if (layout_.pointer) {
+    if (page_) {
+        answer = handle_page(ctx);
+        pointed = true;
+    } else if (layout_.pointer) {
         const auto& in = ctx.input;
         const auto under = line_under(in.pointer_x(), in.pointer_y(), ctx.line_height);
         const bool enabled = under && menu_.items()[static_cast<std::size_t>(*under)].enabled;
@@ -431,6 +422,8 @@ screen_action system_screen::update(screen_context& ctx) {
 }
 
 void system_screen::draw(screen_context& ctx) {
+    if (page_)
+        return draw_page(ctx);
     auto& r = ctx.renderer;
     const auto& L = layout_;
     const auto& s = env_.world.get<star_system_info>(system_);
@@ -458,21 +451,10 @@ void system_screen::draw(screen_context& ctx) {
                         render::color_index colour) { draw_in(p.x, p.y, text, colour); };
     // The menu, with its frame and the line of keys under the page where the layout has them.
     const auto draw_menu = [&] {
-        if (const auto bands = fit_menu(r, font); !bands.empty()) {
-            // (The default page's: a list of the interface's controls, as wide as its words.)
-            auto look = ui::dressed(menu_look(), scheme_.in(r.palette()));
-            look.text = font.rows_in_units(), look.button = look.greyed = look.frame = -1;
-            r.fill_rect({}, {static_cast<render::color_index>(look.panel)}, *L.menu_frame);
-            ui::draw_frame(r, {}, *L.menu_frame, static_cast<render::color_index>(look.panel_edge));
-            for (std::size_t k = 0; k < bands.size(); ++k)
-                ui::draw_answer(r, font, look, bands[k], {menu_.items()[k].label},
-                                static_cast<int>(k) == menu_.selected(), menu_.items()[k].enabled);
-        } else {
-            if (L.menu_frame)
-                ui::draw_frame(r, {}, *L.menu_frame, c.frame);
-            menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
-                       L.menu.step > 0 ? L.menu.step : ctx.line_height);
-        }
+        if (L.menu_frame)
+            ui::draw_frame(r, {}, *L.menu_frame, c.frame);
+        menu_.draw(r, {}, font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
+                   L.menu.step > 0 ? L.menu.step : ctx.line_height);
         if (!L.hint.empty())
             draw_in(L.hint_at.x, L.hint_at.y, L.hint, c.dim);
     };
@@ -692,7 +674,7 @@ std::vector<int> trade_screen::right_items() const {
 screen_action trade_screen::update(screen_context& ctx) {
     if (auto filed = file_keys_.poll(ctx.input, name(), entt::null))
         return std::move(*filed);
-    if (metrics_)
+    if (page_)
         return update_pack_page(ctx);
     const auto left = left_items();
     const auto right = right_items();
@@ -764,7 +746,7 @@ screen_action trade_screen::update(screen_context& ctx) {
 }
 
 void trade_screen::draw(screen_context& ctx) {
-    if (metrics_) {
+    if (page_) {
         draw_default(ctx);
         return;
     }

@@ -4,8 +4,8 @@ starspeed-input 1
 # talk in the room (r.talk): her words over her, its lines in the strip at the bottom. Its first node turns the
 # captain toward her (the action room_state:face:captain:e); Return goes on, and Return takes
 # "Show me your stock.", whose action room_state:trade=1 sets the room's variable that the script reads as the talk
-# ends: the trade page opens over the room (r.trade), Maren turned to her shelves. A click on the sealed letters puts
-# them on the table, a click on the sailcloth asks for it, a click on Deal settles it; Escape closes the page, and
+# ends: the trade page opens beside her in the room (r.trade), Maren turned to her shelves. A click on the sealed
+# letters gives one, a click on the sailcloth takes a roll, a click on Deal settles it; Escape closes the page, and
 # Maren, told of the deal (on_trade), nods and says so.
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
 # 720, which in a room are the room's own.
@@ -29,16 +29,16 @@ intro 0
 661 up key:return
 720 down key:return
 721 up key:return
-860 pointer 128 166
-861 pointer 130 168
+860 pointer 198 432
+861 pointer 200 434
 870 down mouse:left
 871 up mouse:left
-890 pointer 928 326
-891 pointer 930 328
+890 pointer 198 391
+891 pointer 200 393
 900 down mouse:left
 901 up mouse:left
-920 pointer 144 594
-921 pointer 146 596
+920 pointer 166 566
+921 pointer 168 568
 930 down mouse:left
 931 up mouse:left
 960 down key:escape
