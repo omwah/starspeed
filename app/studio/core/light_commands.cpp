@@ -472,8 +472,9 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
         done = edit.set(looks_file, under + "/" + place_part(part) + "/shine", shine);
     else if (done && has != looks->parts.end() && has->second.contains(part)) {
         const auto at = under + "/" + place_part(part);
-        if (has->second.at(part).texture) {
-            // (The part wears a texture, which stays: its shine alone goes, where it has one.)
+        if (const auto& look = has->second.at(part); look.texture || look.glass > 0) {
+            // (The part wears a texture or is glass, which stays: its shine alone goes, where it
+            // has one.)
             const auto text = text_of(on.pack, looks_file);
             if (text && json_at(*text, at + "/shine"))
                 done = edit.remove(looks_file, at + "/shine");
