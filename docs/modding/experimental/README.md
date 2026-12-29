@@ -16,6 +16,8 @@ does not is told in the terminal.
 | `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
 | `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
+| `page_open(name, value)` | asks for a page of the mod's own (see [requests](#what-a-handler-may-ask-for)) |
+| `main_menu(opts)` | asks to leave the game for its main menu (see [requests](#what-a-handler-may-ask-for)) |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
 | `timer.start(name, ticks)`, `timer.stop(name)`, `timer.left(name)` | [timers](#after-a-time-and-as-the-ship-flies) that count as the ship flies |
 | `autosave()` | asks for the game's [automatic save](saves.md#the-automatic-save-a-script-asks-for), made at the next moment the game may be saved; true, or false with no game being played |
@@ -294,7 +296,7 @@ What a handler may do depends on what it hears:
 
 ### What a handler may ask for
 
-`screen.open`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
+`screen.open`, `page_open`, `main_menu`, `talk.open`, `flow.raise`, `play_scene3d`, `room_open`, `autosave`, `sound` and `music` are requests: nothing is
 done as they are called (and none may be made by the main script). Each is queued, in the order asked, and done later:
 
 - A screen, a talk, a flow's event, a [3D scene](scenes-3d.md) or a [room](rooms.md) is opened at the next safe point: when the screen on display takes requests (the
@@ -314,6 +316,12 @@ done as they are called (and none may be made by the main script). Each is queue
   or loading a game drops what was asked before (what the handlers of `game_started` and `game_loaded` ask for is
   kept), and going back to the title (from the pause menu, or as a game is lost) drops what was asked in earlier
   ticks, except on the way to a loaded game's screen.
+- `page_open(name, value)`: opens the mod's page `name` (registered with `page`; another name raises an error), whose
+  function is given `value`, any value of Lua's, as with a list's `{open = name, arg = value}`. What waits is not kept
+  with a saved game.
+- `main_menu(opts)`: asks the player the pause menu's question, as what is not saved is lost, and leaves the game for
+  its main menu if they say yes. `main_menu({ask = false})` leaves at once: for a mod that has asked already, or whose
+  story is over.
 - `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them; `with` holds
   what it is opened with, by name: whole numbers (`species`, `level`, `cluster`, `kind`, ...), words (`table`,
   `outcome`, ...), and `system`, a system by its place in the cluster's file.

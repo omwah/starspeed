@@ -5,10 +5,30 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
+#include <memory>
 #include <string>
+#include <utility>
 
 /// The campaign's screens by the names they report.
 namespace starspeed::games::common {
+
+namespace {
+
+/// Leaves the game for its main menu in its first tick, over what is on display.
+class to_main_menu final : public ui::screen {
+public:
+    explicit to_main_menu(std::function<ui::screen_action()> leave) : leave_(std::move(leave)) {}
+    std::string_view name() const override { return "to_main_menu"; }
+    ui::screen_action update(ui::screen_context&) override { return leave_(); }
+    void draw(ui::screen_context&) override {}
+    bool keeps_layout() const override { return true; }
+
+private:
+    std::function<ui::screen_action()> leave_;
+};
+
+} // namespace
 
 std::vector<std::string> campaign::screen_names() {
     return {"intro",          "opening",          "credits",
@@ -272,6 +292,16 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
         return make_room(
             request.name, arguments == request.texts.end() ? std::string() : arguments->second, why,
             {entry == request.texts.end() ? std::string() : entry->second, 0, nullptr});
+    }
+    case kind::page: {
+        auto seen = view();
+        return request.page ? request.page(seen) : nullptr;
+    }
+    case kind::menu: {
+        const auto ask = request.numbers.find("ask");
+        if (ask != request.numbers.end() && ask->second == 0)
+            return std::make_unique<to_main_menu>([this] { return leave_for_title(); });
+        return ask_for_title();
     }
     case kind::save:
         if (request.over && !autosave_over(*request.over, why) && request.not_here)

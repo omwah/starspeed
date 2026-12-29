@@ -902,6 +902,22 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         pages->functions[name] = luaL_ref(l, LUA_REGISTRYINDEX);
         return 0;
     });
+    mod.define("page_open", [this, &mod, pages, unsettled](lua_State* l) {
+        unsettled("page_open");
+        const std::string name = own_page(l, mod.id(), 1);
+        if (mod.loading())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.request_not_mods_main_chunk");
+        if (!pages->functions.contains(name))
+            return starspeed::script::lua_fail(l, "lua_mod_loader.page_open_no_page",
+                                               {name.c_str()});
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::page;
+        request.name = name;
+        request.mod = mod.id();
+        request.page = page_to_open(l, pages, name, 2);
+        sources_.requests->ask(std::move(request));
+        return 0;
+    });
     // (The colour schemes a form may be drawn in.)
     mod.define("control_schemes", [unsettled](lua_State* l) {
         unsettled("control_schemes");
@@ -1233,6 +1249,30 @@ void lua_mod_loader::give_requests(lua_mod& mod,
             sources_.requests->ask_save(mod.id());
         lua_pushboolean(l, playing);
         return 1;
+    });
+    mod.define("main_menu", [this, &mod, unsettled](lua_State* l) {
+        unsettled("main_menu");
+        if (mod.loading())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.request_not_mods_main_chunk");
+        hooks::script_request request;
+        request.what = hooks::script_request::kind::menu;
+        request.name = "main_menu";
+        request.numbers["ask"] = 1;
+        request.mod = mod.id();
+        if (!lua_isnoneornil(l, 1)) {
+            luaL_checktype(l, 1, LUA_TTABLE);
+            // (Read raw: no code of the mod's runs here.)
+            lua_pushnil(l);
+            while (lua_next(l, 1) != 0) {
+                if (lua_type(l, -2) != LUA_TSTRING ||
+                    std::string_view(lua_tostring(l, -2)) != "ask" || !lua_isboolean(l, -1))
+                    return starspeed::script::lua_fail(l, "lua_mod_loader.main_menu_takes");
+                request.numbers["ask"] = lua_toboolean(l, -1);
+                lua_pop(l, 1);
+            }
+        }
+        sources_.requests->ask(std::move(request));
+        return 0;
     });
     mod.define("talk.open", [ask](lua_State* l) {
         hooks::script_request request;

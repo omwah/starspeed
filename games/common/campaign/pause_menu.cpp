@@ -80,14 +80,7 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
         });
     if (!practice)
         add(core::tr("pause_menu.main_menu"), [this](screens::cockpit_menu_screen&) {
-            return ui::screen_action::push(std::make_unique<ui::confirm_prompt>(
-                core::tr("pause_menu.return_main_menu_y_n"),
-                core::tr("pause_menu.anything_not_saved_lost"),
-                [this] {
-                    forget_game();
-                    return ui::screen_action::restart(title_page());
-                },
-                false, content_of_game().window_pages().prompt));
+            return ui::screen_action::push(ask_for_title());
         });
     add(core::tr("pause_menu.quit_game"), [this](screens::cockpit_menu_screen&) {
         return ui::ask_to_quit(false, content_of_game().window_pages().prompt);
@@ -102,6 +95,17 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
         menu->use_controls({});
     add_menu_lines(*menu);
     return menu;
+}
+
+ui::screen_action campaign::leave_for_title() {
+    forget_game();
+    return ui::screen_action::restart(title_page());
+}
+
+std::unique_ptr<ui::screen> campaign::ask_for_title() {
+    return std::make_unique<ui::confirm_prompt>(
+        core::tr("pause_menu.return_main_menu_y_n"), core::tr("pause_menu.anything_not_saved_lost"),
+        [this] { return leave_for_title(); }, false, content_of_game().window_pages().prompt);
 }
 
 } // namespace starspeed::games::common

@@ -23,6 +23,7 @@
 #include "games/common/hooks/mod_host.h"
 #include "script/lua_runtime.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -55,5 +56,10 @@ void lay_room_line(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std:
 /// Has the key action `action` open `page` while a game is played.
 void lay_page_key(hooks::mod_host& host, std::shared_ptr<lua_pages> pages, std::string action,
                   std::string page);
+
+/// `ss.page_open`: what makes `page`, given the value at `argument` of the stack (kept until what
+/// this returns is gone).
+std::function<std::unique_ptr<ui::screen>(hooks::campaign_view&)>
+page_to_open(lua_State* l, std::shared_ptr<lua_pages> pages, std::string page, int argument);
 
 } // namespace starspeed::games::script

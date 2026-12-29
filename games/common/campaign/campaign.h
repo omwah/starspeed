@@ -1261,6 +1261,9 @@ private:
     /// being made.
     std::deque<std::string> practice_notices_;
     bool practising_ = false;
+    /// Leaves the game for its main menu, and the question that is asked before it.
+    ui::screen_action leave_for_title();
+    std::unique_ptr<ui::screen> ask_for_title();
     /// A tick of the scripts' timers (`starspeed.timer`), which are the game's variables
     /// `mod_timer.<mod>.<name>`, each the ticks left: one that runs out goes, and is told of.
     void run_timers();

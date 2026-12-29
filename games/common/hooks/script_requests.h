@@ -3,7 +3,8 @@
 /// of an event of the game's own, a 3D scene played, a room entered, a sound or a tune. Nothing is
 /// done as it is asked: each is queued, in the order asked, and done later.
 ///
-/// - What opens a screen (a screen, a talk, a flow's event, a 3D scene, a room) is done at the next
+/// - What opens a screen (a screen, a talk, a flow's event, a 3D scene, a room, a page of the mod's
+///   own, the question before the main menu) is done at the next
 ///   safe point: when the screen on top of the session's stack takes requests
 ///   (`ui::screen::takes_requests`: the star chart, a cockpit that holds no fight: an empty one,
 ///   one whose ships keep the peace, or one whose fight has ended), over it, one after another for
@@ -53,6 +54,8 @@ class screen;
 
 namespace starspeed::games::hooks {
 
+class campaign_view;
+
 struct script_request {
     enum class kind {
         screen, ///< a screen of the game's catalogue, by name, with `numbers`, `texts` and `system`
@@ -64,6 +67,8 @@ struct script_request {
         scene3d, ///< the 3D scene `name`, given `texts["arguments"]` (JSON; none: nothing), and
                  ///< not again in a game that has seen it where `numbers["once"]` is not 0
         room,    ///< the room `name`, given `texts["arguments"]` (JSON; none: nothing)
+        page,    ///< a page of the mod's own, `name`, made by `page`
+        menu,    ///< the game left for its main menu, asked first where `numbers["ask"]` is not 0
         save,    ///< the game's automatic save, of the screen `over`
     };
     kind what = kind::screen;
@@ -82,6 +87,8 @@ struct script_request {
     /// For one that is only wanted where it was asked (a room's `here`): whether the ship is still
     /// there. It is dropped, and not kept waiting, once this says no or a fight is on.
     std::function<bool()> still{};
+    /// For a page of the mod's own: what makes it (null: the mod is off, or gone).
+    std::function<std::unique_ptr<ui::screen>(campaign_view&)> page{};
     /// For a save: the screen on display, and whether it was no place or time to save (set by who
     /// is asked: the save then goes on waiting).
     ui::screen* over = nullptr;
@@ -201,7 +208,8 @@ public:
     static bool opens_screen(script_request::kind what) {
         return what == script_request::kind::screen || what == script_request::kind::talk ||
                what == script_request::kind::flow || what == script_request::kind::scene3d ||
-               what == script_request::kind::room;
+               what == script_request::kind::room || what == script_request::kind::page ||
+               what == script_request::kind::menu;
     }
 
 private:
@@ -233,6 +241,10 @@ inline const char* request_kind_name(script_request::kind what) {
         return "scene3d";
     case script_request::kind::room:
         return "room";
+    case script_request::kind::page:
+        return "page";
+    case script_request::kind::menu:
+        return "main menu";
     case script_request::kind::save:
         return "save";
     }

@@ -508,6 +508,15 @@ function starspeed.dock_ship(port) end
 ---@field ring? integer how long it rings, in ticks (default 2100)
 ---@field again? integer how long after an unanswered story call it rings again, in ticks (default 4200)
 
+---Asks for the mod's page `name`, opened at the next moment a screen may be; its function is given `value`.
+---@param name string
+---@param value? any
+function starspeed.page_open(name, value) end
+
+---Asks to leave the game for its main menu: the player is asked first, unless `ask` is false.
+---@param opts? {ask?: boolean}
+function starspeed.main_menu(opts) end
+
 starspeed.timer = {}
 
 ---Starts the mod's timer `name`, or starts it again: the event `timer_ended` {mod, name} is told once a cockpit has
