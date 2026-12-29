@@ -2,6 +2,7 @@
 
 #include "games/wide/room/room_base.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -195,12 +196,10 @@ std::optional<std::string> room_made_by(const project& pack, const std::string& 
 
 std::string why_not_the_studios(const std::string& path, const std::string& made_by) {
     const bool tiled = made_by.ends_with(".tmj");
-    return "The studio did not change " + path + ", because it is made " +
-           (tiled ? "from the Tiled map " : "by ") + made_by + ". " +
-           (tiled ? "Change it in Tiled and import it again"
-                  : "Change the generator and run it again") +
-           ". Or take this file over with the command room.take_over, which marks it as improved "
-           "so that it is not made again over your changes, or make a copy with room.copy.";
+    return tr("room_model.studio_did_not_change_because",
+              {path, (tiled ? tr("room_model.from_tiled_map") : tr("room_model.by")), made_by,
+               (tiled ? tr("room_model.change_tiled_import_again")
+                      : tr("room_model.change_generator_run_again"))});
 }
 
 core::result<room_scripts_of> scripts_of_room(const project& pack, const std::string& name) {
@@ -222,14 +221,8 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
             // (The line after the one that says the studio wrote the file.)
             const auto first = (*text)->find('\n');
             const auto unreadable = [&]() {
-                return core::fail(
-                    core::errc::bad_format,
-                    "The studio cannot read the room's script " + own +
-                        ", because its second line is not '-- data: {...}', so it is no script "
-                        "of a room (a scene named room_" +
-                        name +
-                        " writes a file of the same name). Move the file away or give it "
-                        "another name, and the studio writes the room's script again.");
+                return core::fail(core::errc::bad_format,
+                                  tr("room_model.studio_cannot_read_rooms_script", {own, name}));
             };
             if (first == std::string::npos ||
                 !std::string_view(**text).substr(first + 1).starts_with(data_line))

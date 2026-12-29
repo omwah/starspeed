@@ -21,7 +21,7 @@
 #include "studio/window/layout_scene.h"
 #include "studio/window/particle_picture.h"
 #include "studio/window/stage.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/talk_stage.h"
 #include "wide/formats/png_read.h"
 

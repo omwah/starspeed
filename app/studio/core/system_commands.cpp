@@ -12,6 +12,7 @@
 #include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_journeys.h"
 
@@ -142,9 +143,7 @@ result show(studio_session& on, const std::string&, const json& args) {
         out["retired"] = true;
     values["name"] = told(system.name, place.file, at + "name", "system.rename");
     if (!system.id.empty())
-        values["id"] = only_read(system.id, place.file,
-                                 "Other files find the system by its id, so the studio does not "
-                                 "change it.");
+        values["id"] = only_read(system.id, place.file, tr("system.other_files_find_system_id"));
     values["position"] =
         told({system.x, system.y, system.z}, place.file, at + "position", "system.set");
     values["holder"] =
@@ -210,8 +209,8 @@ result show(studio_session& on, const std::string&, const json& args) {
     if (const auto cockpit = on.pack.read("content/cockpit.json");
         cockpit && *cockpit &&
         in_small_letters(**cockpit).find('"' + key + '"') != std::string::npos)
-        there("Its worlds, sun and stations", "content/cockpit.json",
-              "Change single numbers with data.set.");
+        there(tr("system.worlds_sun_stations"), "content/cockpit.json",
+              tr("system.change_single_numbers_data_set"));
     for (const auto& file : on.pack.files()) {
         const auto text = file.ends_with(".json") &&
                                   (file.starts_with("bodies/") || file.starts_with("encounters/"))
@@ -222,22 +221,24 @@ result show(studio_session& on, const std::string&, const json& args) {
         if (file.starts_with("bodies/")) {
             const auto read = games::supply::read_body_layout(**text, file);
             if (read && in_small_letters(read->system) == key)
-                there("Where its bodies stand", file, "Use body.move system=" + system.name + ".");
+                there(tr("system.where_bodies_stand"), file,
+                      tr("system.use_body_move_system", {system.name}));
         } else {
             const auto name = file.substr(11, file.size() - 16);
             const auto read = games::supply::read_place_encounter(**text, name, file);
             if (read && std::ranges::any_of(read->at, [&](const std::string& one) {
                     return in_small_letters(one) == key;
                 }))
-                there("The encounter " + name, file, "Use encounter.show name=" + name + ".");
+                there(tr("system.encounter", {name}), file,
+                      tr("system.use_encounter_show_name", {name}));
         }
     }
     if (const auto ports = on.pack.read(std::string(games::supply::ports_path));
         ports && *ports && in_small_letters(**ports).find('"' + key + '.') != std::string::npos)
-        there("Its docking places", std::string(games::supply::ports_path),
-              "Change single numbers with data.set.");
+        there(tr("system.docking_places"), std::string(games::supply::ports_path),
+              tr("system.change_single_numbers_data_set"));
     if (const auto picture = page_picture_of(on.pack, game, key); picture.there)
-        there("Its picture", picture.path, "The picture is made in another program.");
+        there(tr("system.picture"), picture.path, tr("system.picture_made_another_program"));
     out["elsewhere"] = std::move(elsewhere);
     return out;
 }
@@ -247,9 +248,8 @@ void say_old_numbers(data_edit& edit, const std::string& system, const std::stri
                      const std::string& field, const json& was, const json& now) {
     if (was.is_number_integer() && now.is_number_integer() && was != now &&
         has_number(line, was.get<int>()))
-        edit.say("The line on " + system + "'s page still has the number " +
-                 std::to_string(was.get<int>()) + ", which " + field + " was: \"" + line +
-                 "\" The line was not changed.");
+        edit.say(tr("system.line_on_s_page_still",
+                    {system, std::to_string(was.get<int>()), field, line}));
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
@@ -263,12 +263,10 @@ result set(studio_session& on, const std::string& command, const json& args) {
     std::vector<std::string> fields;
     for (const auto& field : layout.fields)
         fields.push_back(field.name);
-    const std::string takes = "position, holder, kind, surveyed, visited, taken" +
-                              (fields.empty() ? std::string() : ", " + listed(fields));
+    const std::string takes = tr("system.position_holder_kind_surveyed_visited",
+                                 {(fields.empty() ? std::string() : ", " + listed(fields))});
     if (values.empty())
-        return refuse("Give at least one value of the system, for example values={\"position\": "
-                      "[95, 70, 10]}. The values are: " +
-                      takes + ".");
+        return refuse(tr("system.give_least_one_value_system", {takes}));
     data_edit edit(on);
     for (const auto& [name, value] : values.items()) {
         core::result<void> ok;
@@ -276,8 +274,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
             if (!value.is_array() || value.size() != 3 ||
                 !std::ranges::all_of(value,
                                      [](const json& v) { return whole_from(v, -32768, 32767); }))
-                return refuse("The position must be three whole numbers from -32768 to 32767, "
-                              "across, down and up on the chart, for example [95, 70, 10].");
+                return refuse(tr("system.position_must_three_whole_numbers"));
             // (Only the numbers that change are written.)
             for (std::size_t i = 0; i < 3 && ok; ++i)
                 ok = edit.set(place.file, place.at() + "/position/" + std::to_string(i), value[i]);
@@ -289,36 +286,31 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 ok = edit.set(place.file, place.at() + "/species", *people);
         } else if (name == "kind") {
             if (value != "home" && value != "colony" && value != "empty")
-                return refuse("The kind must be home, colony or empty, for example kind=colony.");
+                return refuse(tr("system.kind_must_home_colony_empty"));
             if (value != kind_words(system))
                 ok = edit.set(place.file, place.at() + "/kind", value);
         } else if (name == "surveyed" || name == "visited" || name == "taken") {
             if (!value.is_boolean())
-                return refuse("The value of " + name + " must be true or false.");
+                return refuse(tr("system.value_must_true_false", {name}));
             const std::size_t byte = name == "visited" ? 1 : name == "surveyed" ? 2 : 3;
             if (value.get<bool>() != (system.trailer[byte] != 0))
                 ok = edit.set(place.file, place.at() + "/" + name, value);
         } else if (const auto* const field = layout.field(name)) {
             if (!whole_from(value, field->least, field->most))
-                return refuse("The value of " + name + " must be a whole number from " +
-                              std::to_string(field->least) + " to " + std::to_string(field->most) +
-                              ", as rules/systems.json says.");
+                return refuse(
+                    tr("system.value_must_whole_number_from",
+                       {name, std::to_string(field->least), std::to_string(field->most)}));
             ok = edit.set(place.file, place.at() + "/fields/" + place_part(name), value);
             const auto was = system.fields.find(name);
             if (was != system.fields.end())
                 say_old_numbers(edit, system.name, page_line(game, place.index), name, was->second,
                                 value);
         } else if (name == "name") {
-            return refuse("The name has a command of its own, system.rename, for example "
-                          "system.rename system=" +
-                          system.name + " name=\"Far Reach\".");
+            return refuse(tr("system.name_has_command_own_system", {system.name}));
         } else if (name == "deposits") {
-            return refuse("The deposits have a command of their own, system.set_deposits, for "
-                          "example system.set_deposits system=" +
-                          system.name + " deposits=[].");
+            return refuse(tr("system.deposits_have_command_their_own", {system.name}));
         } else {
-            return refuse("A system has no value named " + name + ". Its values are: " + takes +
-                          ".");
+            return refuse(tr("system.system_has_no_value_named", {name, takes}));
         }
         if (!ok)
             return std::unexpected(ok.error());
@@ -342,9 +334,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
         const int holder = place.in(after).species;
         if (holder != system.species && holder > 1 &&
             !after.data().prices.contains(after.species_name(holder)))
-            to.say("The " + people_words(after, holder) +
-                   " have no prices in prices.json, so nothing is traded there until you give them "
-                   "some.");
+            to.say(tr("system.have_no_prices_prices_json", {people_words(after, holder)}));
     });
 }
 
@@ -358,28 +348,20 @@ result set_deposits(studio_session& on, const std::string& command, const json& 
     for (const auto& kind : layout.kinds)
         kinds += (kinds.empty() ? "" : ", ") + kind.name;
     const std::string how =
-        layout.declared
-            ? "This pack's kinds are: " + kinds +
-                  " (rules/systems.json), and a system has at most " +
-                  std::to_string(layout.places) + " deposits. For example, deposits=[\"" +
-                  layout.kinds.front().name + "\"] is one deposit, and deposits=[] is none."
-            : "This pack has no rules/systems.json, so a kind is a number from 0 to 4 and null is "
-              "an empty place, and a system has at most 11 places. For example, deposits=[0, 0, 3] "
-              "is three deposits, and deposits=[] is none.";
+        layout.declared ? tr("system.packs_kinds_rules_systems_json",
+                             {kinds, std::to_string(layout.places), layout.kinds.front().name})
+                        : tr("system.pack_has_no_rules_systems");
     json made = json::array();
     for (const auto& one : args["deposits"]) {
         json type = one, mined = false;
         if (one.is_object()) {
             for (const auto& [key, value] : one.items())
                 if (key != "type" && key != "mined")
-                    return refuse("A deposit has a type and may be mined, and has no \"" + key +
-                                  "\". " + how);
+                    return refuse(tr("system.deposit_has_type_may_mined", {key, how}));
             type = one.value("type", json(nullptr));
             mined = one.value("mined", json(false));
             if (!mined.is_boolean() || type.is_null())
-                return refuse("A deposit given as an object has its type and, if you like, mined, "
-                              "which is true or false. " +
-                              how);
+                return refuse(tr("system.deposit_given_object_has_type", {how}));
         }
         if (type.is_null() && !layout.declared) {
             made.push_back(nullptr);
@@ -389,12 +371,12 @@ result set_deposits(studio_session& on, const std::string& command, const json& 
                                ? type.is_string() && layout.kind_named(type.get<std::string>()) >= 0
                                : whole_from(type, 0, 4);
         if (!known)
-            return refuse(one_line(type) + " is not a kind of deposit. " + how);
+            return refuse(tr("system.not_kind_deposit", {one_line(type), how}));
         made.push_back({{"type", type}, {"mined", mined}});
     }
     if (made.size() > layout.places)
-        return refuse("There are " + std::to_string(made.size()) +
-                      " deposits, which are too many. " + how);
+        return refuse(
+            tr("system.there_deposits_which_too_many", {std::to_string(made.size()), how}));
     if (!layout.declared && !made.empty())
         while (made.size() < layout.places)
             made.push_back(nullptr);
@@ -416,15 +398,12 @@ result set_words(studio_session& on, const std::string& command, const json& arg
     const auto& [game, place] = *found;
     const std::string line = args["text"].get<std::string>();
     if (line.empty() || line.find_first_of("\r\n") != std::string::npos)
-        return refuse("The text must be one line that is not empty, for example text=\"A quiet "
-                      "harbour under a pale moon.\"");
+        return refuse(tr("system.text_must_one_line_not"));
     data_edit edit(on);
     if (const auto ok = write_page_line(on, edit, place.index, line); !ok)
         return std::unexpected(ok.error());
     if (const auto others = same_line(game, place); !others.empty())
-        edit.say("The same line is on the page of " + listed(others) +
-                 " too, because a line goes by the system's place in its cluster's file. The "
-                 "change shows there as well.");
+        edit.say(tr("system.same_line_on_page_too", {listed(others)}));
     return edit.finish(command, args, game);
 }
 
@@ -439,8 +418,7 @@ core::result<void> write_page_line(studio_session& on, data_edit& edit, std::siz
                                    const std::string& line) {
     const std::string list = "system_page/descriptions";
     if (!edit.text(screen_words_file))
-        return refuse("The pack has no content/screen_words.json, so there is no line to change. "
-                      "Make the file with the text {} in it, and run the command again.");
+        return refuse(tr("system.pack_has_no_content_screen"));
     json lines = edit.value(screen_words_file, list);
     core::result<void> ok;
     if (lines.is_array() && index == lines.size()) {
@@ -503,11 +481,12 @@ core::result<system_place> system_called(const held_game& game, const std::strin
     const auto& found = by_key.empty() ? by_name : by_key;
     if (found.empty()) {
         if (cluster && known.empty())
-            return refuse("The pack has no cluster " + std::to_string(*cluster) + " with systems.");
-        return core::fail(core::errc::not_found,
-                          (cluster ? "Cluster " + std::to_string(*cluster) : "The pack") +
-                              " has no system named " + name +
-                              ". Its systems are: " + listed(known) + ".");
+            return refuse(tr("system.pack_has_no_cluster_systems", {std::to_string(*cluster)}));
+        return core::fail(
+            core::errc::not_found,
+            tr("system.has_no_system_named_systems",
+               {(cluster ? tr("system.cluster", {std::to_string(*cluster)}) : tr("system.pack")),
+                name, listed(known)}));
     }
     if (found.back().cluster != found.front().cluster) {
         std::vector<std::string> in;
@@ -515,8 +494,7 @@ core::result<system_place> system_called(const held_game& game, const std::strin
             if (const auto number = std::to_string(one.cluster);
                 std::ranges::find(in, number) == in.end())
                 in.push_back(number);
-        return refuse("More than one cluster has a system called " + name + ": " + listed(in) +
-                      ". Say which is meant with cluster, for example cluster=" + in.back() + ".");
+        return refuse(tr("system.more_than_one_cluster_has", {name, listed(in), in.back()}));
     }
     return found.front();
 }
@@ -550,12 +528,10 @@ core::result<int> people_called(const held_game& game, const json& name) {
         return 0;
     if (name == 1 || name == "player" || name == "the player's people")
         return 1;
-    return core::fail(core::errc::not_found,
-                      "The pack has no people named " +
-                          (name.is_string() ? name.get<std::string>() : one_line(name)) +
-                          ". Its peoples are: " + listed(known) +
-                          ". A system may also be held by nobody, or by player, the player's own "
-                          "people.");
+    return core::fail(
+        core::errc::not_found,
+        tr("system.pack_has_no_people_named",
+           {(name.is_string() ? name.get<std::string>() : one_line(name)), listed(known)}));
 }
 
 int journey_length(const content::star_system& a, const content::star_system& b) {
@@ -594,56 +570,44 @@ std::vector<std::string> journeys_changed(const held_game& before, const held_ga
                                 ? 0
                                 : journey_legs_between(after, a.cluster, a.in(after), b.in(after));
             longest_was = std::max(longest_was, was);
-            const auto way = a.in(after).name + " to " + b.in(after).name;
+            const auto way = tr("system.to", {a.in(after).name, b.in(after).name});
             if (now > longest)
                 longest = now, from_to = way;
             if (was != now && was != 0 && now != 0)
-                out.push_back(way + ": " + count(was) + ", now " + std::to_string(now) + ".");
+                out.push_back(tr("system.now", {way, count(was), std::to_string(now)}));
         }
     if (longest != longest_was && longest != 0 && longest_was != 0)
-        out.push_back("The longest journey was " + count(longest_was) + " and is now " +
-                      std::to_string(longest) + " (" + from_to + ").");
+        out.push_back(tr("system.longest_journey_now",
+                         {count(longest_was), std::to_string(longest), from_to}));
     return out;
 }
 
 void add_system_commands(std::vector<command>& all) {
-    static const argument system{"system", type::text, true, "the system's name"};
+    static const argument system{"system", type::text, true, tr("system.systems_name")};
     static const argument cluster{"cluster", type::whole, false,
-                                  "the cluster the system is in, needed only where two clusters "
-                                  "have a system of that name"};
-    all.push_back({"system.list",
-                   false,
-                   "the star systems: where each is, who holds it, its deposits and fields",
-                   {},
-                   list});
+                                  tr("system.cluster_system_needed_only_where")};
+    all.push_back({"system.list", false, tr("system.star_systems_where_each_who"), {}, list});
     all.push_back({"system.show",
                    false,
-                   "everything there is of a star system: each value with its file and the command "
-                   "that changes it, the journeys from it, and what lies in other files",
+                   tr("system.everything_there_star_system_each"),
                    {system, cluster},
                    show});
-    all.push_back({"system.set", true,
-                   "changes values of a star system, and says how the journeys change. It reaches "
-                   "new games only",
+    all.push_back({"system.set", true, tr("system.changes_values_star_system_says"),
+                   with_data_arguments({system,
+                                        cluster,
+                                        {"values", type::object, true,
+                                         tr("system.values_change_position_across_down")}}),
+                   set});
+    all.push_back({"system.set_deposits", true, tr("system.sets_what_can_mined_star"),
                    with_data_arguments(
                        {system,
                         cluster,
-                        {"values", type::object, true,
-                         "the values to change: position [across, down, up], holder (a people's "
-                         "name, nobody or player), kind (home, colony, empty), surveyed, visited, "
-                         "taken, and the game's own fields by name"}}),
-                   set});
-    all.push_back({"system.set_deposits", true,
-                   "sets what can be mined at a star system. It reaches new games only",
-                   with_data_arguments({system,
-                                        cluster,
-                                        {"deposits", type::list, true,
-                                         "the kinds of the deposits, one for each, as [\"ice\", "
-                                         "\"ice\"]; system.show lists the kinds"}}),
+                        {"deposits", type::list, true, tr("system.kinds_deposits_one_each_ice")}}),
                    set_deposits});
-    all.push_back({"system.set_words", true, "sets the line on a star system's page",
-                   with_data_arguments({system, cluster, {"text", type::text, true, "the line"}}),
-                   set_words});
+    all.push_back(
+        {"system.set_words", true, tr("system.sets_line_on_star_systems"),
+         with_data_arguments({system, cluster, {"text", type::text, true, tr("system.line")}}),
+         set_words});
 }
 
 } // namespace starspeed::studio

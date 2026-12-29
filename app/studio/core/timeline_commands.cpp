@@ -10,6 +10,7 @@
 #include "studio/core/movements.h"
 #include "studio/core/ownership.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 #include "studio/core/timeline_script.h"
 
 #include <algorithm>
@@ -66,17 +67,15 @@ json beats_value(double beats) {
     return beats;
 }
 
-core::result<void> named(const std::string& name, const char* what) {
+core::result<void> named(const std::string& name, const std::string& what) {
     if (!s3::scene_name(name))
-        return refuse("'" + name + "' cannot be the name of " + what +
-                      ". A name has 1 to 24 lower case letters, digits and '_', and starts with a "
-                      "letter, for example fly_by.");
+        return refuse(tr("timeline.cannot_name_name_has_1", {name, what}));
     return {};
 }
 
 /// The timeline of the scene `scene`; an error where its script is none of the studio's timelines.
 result timeline_of(const project& pack, const std::string& scene) {
-    if (auto ok = named(scene, "a scene"); !ok)
+    if (auto ok = named(scene, tr("timeline.scene")); !ok)
         return std::unexpected(ok.error());
     const auto text = pack.read(script_path(scene));
     if (!text)
@@ -84,10 +83,7 @@ result timeline_of(const project& pack, const std::string& scene) {
     if (*text && owner_of(**text) == script_owner::studio)
         if (auto timeline = read_timeline_script(**text))
             return std::move(*timeline);
-    return refuse("The scene '" + scene + "' has no timeline the studio can change, because " +
-                  script_path(scene) +
-                  " is not there, was changed by hand or is of another kind. The command "
-                  "timeline.new makes a timeline scene.");
+    return refuse(tr("timeline.scene_has_no_timeline_studio", {scene, script_path(scene)}));
 }
 
 /// The cues of the pack's cues.json: name -> whether it is music. None where the pack has no file.
@@ -100,16 +96,13 @@ core::result<std::vector<std::pair<std::string, bool>>> cues_of(const project& p
         return out;
     const json read = json::parse(**text, nullptr, false, true);
     if (!read.is_object() || !read.contains("cues") || !read["cues"].is_object())
-        return refuse("The studio cannot read the pack's cues.json, so it does not know its "
-                      "sounds. The command check says what is wrong with it.");
+        return refuse(tr("timeline.studio_cannot_read_packs_cues"));
     for (const auto& [name, cue] : read["cues"].items()) {
         const bool control = name.starts_with("control.");
         if (control)
             continue;
         if (cue.is_object() && cue.contains("class") && !cue["class"].is_string())
-            return refuse("The studio cannot read the pack's cues.json, because the 'class' of "
-                          "the cue '" +
-                          name + "' is not text. A class is written as \"class\": \"music\".");
+            return refuse(tr("timeline.studio_cannot_read_packs_cues_json", {name}));
         const bool music = cue.is_object() && cue.value("class", std::string()) != ""
                                ? cue.value("class", std::string()) == "music"
                                : name.starts_with("music.");
@@ -164,17 +157,15 @@ bool three_whole(const json& v) {
 /// Refused where `value` is no place a movement can be given.
 core::result<void> judge_place(const world& w, const std::string& who, const std::string& key,
                                const json& value) {
-    const std::string examples =
-        " A place is three whole numbers such as [0, 2400, 0], \"sys.arrival\", or a place found "
-        "from a body such as {\"of\": \"sys.second\", \"at\": [0, 900, 0]}.";
+    const std::string examples = tr("timeline.place_three_whole_numbers_such");
     const auto read = s3::read_place(nlohmann::json(value), who, key);
     if (!read)
-        return refuse(who + ": '" + key + "' cannot be used as a place." + examples +
-                      " The reason is: " + read.error().message + ".");
+        return refuse(
+            tr("timeline.cannot_used_place_reason", {who, key, examples, read.error().message}));
     if (!read->body.empty() && value.contains("dock") == false && !read->optional &&
         !has_body(w, read->body) && !read->body.starts_with("sys."))
-        return refuse(who + ": '" + key + "' is found from a body named '" + read->body +
-                      "', which the scene has not. The scene has " + ids_of_bodies(w) + ".");
+        return refuse(
+            tr("timeline.found_from_body_named_which", {who, key, read->body, ids_of_bodies(w)}));
     return {};
 }
 
@@ -189,43 +180,40 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
             std::string takes;
             for (const auto& p : params)
                 takes += (takes.empty() ? "" : ", ") + p["name"].get<std::string>();
-            return refuse(who + ": the movement " + name + " has no value named '" + key +
-                          "'. It takes " + (takes.empty() ? "none" : takes) + ".");
+            return refuse(tr("timeline.movement_has_no_value_named",
+                             {who, name, key, (takes.empty() ? tr("timeline.none") : takes)}));
         }
         const std::string kind = (*param)["type"];
         if (kind == "number") {
             if (!whole(value))
-                return refuse(who + ": '" + key + "' must be a whole number, for example 300.");
+                return refuse(tr("timeline.must_whole_number_300", {who, key}));
             const auto number = value.get<std::int64_t>();
             const bool low = param->contains("min") && number < (*param)["min"].get<std::int64_t>();
             const bool high =
                 param->contains("max") && number > (*param)["max"].get<std::int64_t>();
             if (low || high)
-                return refuse(who + ": '" + key + "' is " + std::to_string(number) +
-                              ", which is out of range. It must be from " +
-                              param->value("min", json(std::int64_t{-4000000})).dump() + " to " +
-                              param->value("max", json(std::int64_t{4000000})).dump() + ".");
+                return refuse(tr("timeline.which_out_range_must_from",
+                                 {who, key, std::to_string(number),
+                                  param->value("min", json(std::int64_t{-4000000})).dump(),
+                                  param->value("max", json(std::int64_t{4000000})).dump()}));
         } else if (kind == "choice") {
             const json& choices = (*param)["choices"];
             if (std::ranges::find(choices, value) == choices.end())
-                return refuse(who + ": '" + key + "' must be one of " + choices.dump() + ".");
+                return refuse(tr("timeline.must_one", {who, key, choices.dump()}));
         } else if (kind == "flag") {
             if (!value.is_boolean())
-                return refuse(who + ": '" + key + "' must be true or false.");
+                return refuse(tr("timeline.must_true_false", {who, key}));
         } else if (kind == "body") {
             if (!value.is_string() ||
                 (!has_body(w, value) && !value.get<std::string>().starts_with("sys.")))
-                return refuse(who + ": '" + key +
-                              "' must name a body of the scene. The scene has " + ids_of_bodies(w) +
-                              ".");
+                return refuse(
+                    tr("timeline.must_name_body_scene_scene", {who, key, ids_of_bodies(w)}));
         } else if (kind == "point") {
             if (!three_whole(value) || !std::ranges::all_of(value, [](const json& n) {
                     const auto at = n.get<std::int64_t>();
                     return at >= -most_point && at <= most_point;
                 }))
-                return refuse(who + ": '" + key +
-                              "' must be three whole numbers from -4194304 to 4194304, such as "
-                              "[0, -2400, 600].");
+                return refuse(tr("timeline.must_three_whole_numbers_from", {who, key}));
         } else if (auto ok = judge_place(w, who, key, value); !ok) {
             return ok;
         }
@@ -233,8 +221,8 @@ core::result<void> judge_params(const world& w, const std::string& who, const js
     for (const auto& p : movement["params"])
         if (!p.contains("default") && !p.value("optional", false) &&
             !given.contains(p["name"].get<std::string>()))
-            return refuse(who + ": the movement " + name + " needs a value for '" +
-                          p["name"].get<std::string>() + "'.");
+            return refuse(
+                tr("timeline.movement_needs_value", {who, name, p["name"].get<std::string>()}));
     return {};
 }
 
@@ -289,8 +277,7 @@ bool before(double a, double b) {
 }
 
 /// The end of the words that refuse a time.
-constexpr const char* how_timed = "to a quarter of a beat or to a whole tick of the game's clock "
-                                  "(70 a second) at the scene's tempo";
+constexpr const char* how_timed = "timeline.how_timed";
 
 /// The kinds of clip, with the keys each may have beside `id`, `at` and `kind`.
 const std::vector<std::string>* keys_of_kind(const std::string& kind) {
@@ -322,8 +309,7 @@ core::result<void> judge_body(const world& w, const std::string& who, const json
                               const char* key) {
     const std::string body = clip.value(key, std::string());
     if (!has_body(w, body) && !body.starts_with("sys."))
-        return refuse(who + ": the scene has no body named '" + body + "'. It has " +
-                      ids_of_bodies(w) + ".");
+        return refuse(tr("timeline.scene_has_no_body_named", {who, body, ids_of_bodies(w)}));
     return {};
 }
 
@@ -335,9 +321,10 @@ core::result<void> judge_cockpit(const world& w, const std::string& who, const j
             return {};
         have += (have.empty() ? "" : ", ") + c.id;
     }
-    return refuse(who + ": the scene has no cockpit named '" + cockpit + "'. " +
-                  (have.empty() ? "Its set file has none; add one under \"cockpits\"."
-                                : "It has " + have + "."));
+    return refuse(
+        tr("timeline.scene_has_no_cockpit_named",
+           {who, cockpit,
+            (have.empty() ? tr("timeline.set_file_has_none_add") : tr("timeline.has", {have}))}));
 }
 
 core::result<void> judge_word(const std::string& who, const json& clip, const char* key,
@@ -350,15 +337,15 @@ core::result<void> judge_word(const std::string& who, const json& clip, const ch
             return {};
         list += (list.empty() ? "\"" : ", \"") + std::string(word) + "\"";
     }
-    return refuse(who + ": '" + key + "' must be one of " + list + ".");
+    return refuse(tr("timeline.must_one", {who, key, list}));
 }
 
 core::result<void> judge_whole(const std::string& who, const json& value, const std::string& key,
                                std::int64_t least, std::int64_t most) {
     if (whole(value) && value.get<std::int64_t>() >= least && value.get<std::int64_t>() <= most)
         return {};
-    return refuse(who + ": '" + key + "' must be a whole number from " + std::to_string(least) +
-                  " to " + std::to_string(most) + ".");
+    return refuse(tr("timeline.must_whole_number_from",
+                     {who, key, std::to_string(least), std::to_string(most)}));
 }
 
 core::result<void> judge_text(const std::string& who, const json& clip, const char* key,
@@ -367,7 +354,7 @@ core::result<void> judge_text(const std::string& who, const json& clip, const ch
         return {};
     if (!clip.contains(key) || !clip[key].is_string() || clip[key].get<std::string>().empty() ||
         clip[key].get<std::string>().size() > 2000)
-        return refuse(who + ": '" + key + "' must be words, from 1 to 2000 letters.");
+        return refuse(tr("timeline.must_words_from_1_2000", {who, key}));
     return {};
 }
 
@@ -382,8 +369,7 @@ core::result<void> judge_types(const std::string& who, const json& clip) {
         {"along", "tug"},       {"light", "work"}};
     for (const auto& [key, example] : texts)
         if (clip.contains(key) && !clip[key].is_string())
-            return refuse(who + ": '" + key + "' must be text, for example \"" + key + "\": \"" +
-                          example + "\".");
+            return refuse(tr("timeline.must_text", {who, key, example}));
     if (clip.contains("version"))
         if (auto ok = judge_whole(who, clip["version"], "version", 1, 1000000); !ok)
             return ok;
@@ -396,28 +382,25 @@ core::result<void> judge_types(const std::string& who, const json& clip) {
 /// The compass a "values" clip gives a cockpit.
 core::result<void> judge_compass(const std::string& who, const json& value) {
     const auto wrong = [&](const std::string& why) {
-        return refuse(who + ": " + why +
-                      " A compass is false, or an object such as {\"bearing\": 0, "
-                      "\"elevation\": 0, \"name\": \"Harbour\", \"in_sight\": true}, where "
-                      "\"from_arg\": \"to\" may stand in place of the name.");
+        return refuse(tr("timeline.compass_false_object_such_bearing", {who, why}));
     };
     if (!value.is_object() || value.contains("name") == value.contains("from_arg"))
-        return wrong("'compass' needs either a 'name' or a 'from_arg'.");
+        return wrong(tr("timeline.compass_needs_either_name_from"));
     for (const auto& [key, held] : value.items()) {
         if (key == "name" || key == "from_arg") {
             if (!held.is_string() || held.get<std::string>().empty() ||
                 held.get<std::string>().size() > 200)
-                return wrong("the compass's '" + key + "' must be text of 1 to 200 letters.");
+                return wrong(tr("timeline.compasss_must_text_1_200", {key}));
         } else if (key == "bearing" || key == "elevation") {
             const std::int64_t most = key == "bearing" ? 360 : 90;
             if (!whole(held) || held.get<std::int64_t>() < -most || held.get<std::int64_t>() > most)
-                return wrong("the compass's '" + key + "' must be a whole number from " +
-                             std::to_string(-most) + " to " + std::to_string(most) + ".");
+                return wrong(tr("timeline.compasss_must_whole_number_from",
+                                {key, std::to_string(-most), std::to_string(most)}));
         } else if (key == "in_sight") {
             if (!held.is_boolean())
-                return wrong("the compass's 'in_sight' must be true or false.");
+                return wrong(tr("timeline.compasss_sight_must_true_false"));
         } else {
-            return wrong("a compass has nothing named '" + key + "'.");
+            return wrong(tr("timeline.compass_has_nothing_named", {key}));
         }
     }
     return {};
@@ -427,9 +410,9 @@ core::result<void> judge_compass(const std::string& who, const json& value) {
 core::result<void> judge_values(const world& w, const std::string& who, const json& clip) {
     const json values = clip.value("values", json::object());
     if (!values.is_object() || values.empty())
-        return refuse(who + ": 'values' must be an object such as {\"speed\": 40}.");
+        return refuse(tr("timeline.values_must_object_such_speed", {who}));
     if (clip.contains("body") == clip.contains("cockpit"))
-        return refuse(who + ": a values clip is for a 'cockpit' or for a 'body', one of the two.");
+        return refuse(tr("timeline.values_clip_cockpit_body_one", {who}));
     if (clip.contains("body")) {
         if (auto ok = judge_body(w, who, clip, "body"); !ok)
             return ok;
@@ -438,10 +421,9 @@ core::result<void> judge_values(const world& w, const std::string& who, const js
                 if (auto ok = judge_whole(who, value, key, 0, 255); !ok)
                     return ok;
             } else if (key != "shown") {
-                return refuse(who + ": a body has no value named '" + key +
-                              "'. It takes lights and shown.");
+                return refuse(tr("timeline.body_has_no_value_named", {who, key}));
             } else if (!value.is_boolean()) {
-                return refuse(who + ": 'shown' must be true or false.");
+                return refuse(tr("timeline.shown_must_true_false", {who}));
             }
         }
         return {};
@@ -460,30 +442,26 @@ core::result<void> judge_values(const world& w, const std::string& who, const js
         else if (key == "shields")
             ok = value.is_array() && value.size() == 2 && whole(value[0]) && whole(value[1])
                      ? core::result<void>{}
-                     : refuse(who + ": 'shields' must be two whole numbers, such as [80, 100].");
+                     : refuse(tr("timeline.shields_must_two_whole_numbers", {who}));
         else if (key == "flight_path")
             ok = none || three_whole(value)
                      ? core::result<void>{}
-                     : refuse(who + ": 'flight_path' must be three whole numbers, or false.");
+                     : refuse(tr("timeline.flight_path_must_three_whole", {who}));
         else if (key == "lamps")
             ok = none || (value.is_array() &&
                           std::ranges::all_of(value, [](const json& v) { return v.is_boolean(); }))
                      ? core::result<void>{}
-                     : refuse(who + ": 'lamps' must be a list of true and false, or false.");
+                     : refuse(tr("timeline.lamps_must_list_true_false", {who}));
         else if (key == "label_dim")
             ok = value.is_boolean() ? core::result<void>{}
-                                    : refuse(who + ": 'label_dim' must be true or false.");
+                                    : refuse(tr("timeline.label_dim_must_true_false", {who}));
         else if (key == "message" || key == "label" || key == "target")
-            ok = value.is_string() || none
-                     ? core::result<void>{}
-                     : refuse(who + ": '" + key + "' must be words, or false.");
+            ok = value.is_string() || none ? core::result<void>{}
+                                           : refuse(tr("timeline.must_words_false", {who, key}));
         else if (key == "compass")
             ok = none ? core::result<void>{} : judge_compass(who, value);
         else
-            ok = refuse(who + ": a cockpit has no value named '" + key +
-                        "'. It takes speed, throttle, hull, shields, fuel, missiles, gun_wait, "
-                        "target, target_hull, message, lamps, charge, flight_path, label, "
-                        "label_dim and compass.");
+            ok = refuse(tr("timeline.cockpit_has_no_value_named", {who, key}));
         if (!ok)
             return ok;
     }
@@ -497,26 +475,22 @@ core::result<void> judge_lamp(const world& w, const std::string& who, const json
     const auto found =
         std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
     if (found == w.set.bodies.end())
-        return refuse(who + ": the scene has no body named '" + body + "' with lights. It has " +
-                      ids_of_bodies(w) + ".");
+        return refuse(tr("timeline.scene_has_no_body_named_lights", {who, body, ids_of_bodies(w)}));
     const std::string model = found->set + ":" + found->entry;
     const auto* const lamps = games::supply::look_of(w.looks.lamps, model);
     if (!lamps || lamps->empty())
-        return refuse(who + ": the body '" + body + "' has no lights, because its model " + model +
-                      " has none. The command light.add puts one on the model.");
+        return refuse(tr("timeline.body_has_no_lights_because", {who, body, model}));
     const std::string light = clip.value("light", std::string());
     std::string have;
     for (const auto& lamp : *lamps)
         have += (have.empty() ? "" : ", ") + lamp.id;
     if (std::ranges::none_of(*lamps, [&](const auto& lamp) { return lamp.id == light; }))
-        return refuse(who + ": the body '" + body + "' has no light named '" + light +
-                      "'. Its lights are " + have + ".");
+        return refuse(tr("timeline.body_has_no_light_named", {who, body, light, have}));
     if (auto ok = judge_whole(who, clip.value("level", json()), "level", 0, 100); !ok)
         return ok;
     const double fades = clip.value("fade_in", 0.0) + clip.value("fade_out", 0.0);
     if (clip.contains("beats") ? before(beats, fades) : clip.contains("fade_out"))
-        return refuse(who + ": its fades must fit in 'beats', and a fade out needs 'beats', "
-                            "which says when the light is again as it was before.");
+        return refuse(tr("timeline.fades_must_fit_beats_fade", {who}));
     return {};
 }
 
@@ -530,24 +504,20 @@ core::result<void> judge_emitter(const world& w, const std::string& who, const j
     const auto found =
         std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
     if (found == w.set.bodies.end())
-        return refuse(who + ": the scene has no body named '" + body +
-                      "' that gives particles off. It has " + ids_of_bodies(w) + ".");
+        return refuse(tr("timeline.scene_has_no_body_named_gives", {who, body, ids_of_bodies(w)}));
     const std::string model = found->set + ":" + found->entry;
     const auto* const emitters = games::supply::look_of(w.looks.emitters, model);
     if (!emitters || emitters->empty())
-        return refuse(who + ": the body '" + body + "' gives no particles off, because its model " +
-                      model + " has no emitters. The command emitter.add puts one on the model.");
+        return refuse(tr("timeline.body_gives_no_particles_off", {who, body, model}));
     std::string have;
     for (const auto& one : *emitters)
         have += (have.empty() ? "" : ", ") + one.id;
     if (!clip.contains("emitter") || !clip["emitter"].is_string())
-        return refuse(who + ": 'emitter' must name an emitter of the body's model, for example \"" +
-                      emitters->front().id + "\". The emitters of '" + body + "' are " + have +
-                      ".");
+        return refuse(tr("timeline.emitter_must_name_emitter_bodys",
+                         {who, emitters->front().id, body, have}));
     const std::string emitter = clip["emitter"].get<std::string>();
     if (std::ranges::none_of(*emitters, [&](const auto& one) { return one.id == emitter; }))
-        return refuse(who + ": the body '" + body + "' has no emitter named '" + emitter +
-                      "'. Its emitters are " + have + ".");
+        return refuse(tr("timeline.body_has_no_emitter_named", {who, body, emitter, have}));
     return judge_whole(who, clip.value("level", json()), "level", 0, 100);
 }
 
@@ -567,9 +537,8 @@ core::result<void> judge_titles(const std::string& who, const json& clip) {
           std::tuple{"note", most_note, "Slow down before the airlock."}})
         if (clip.contains(key) && (!clip[key].is_string() || clip[key].get<std::string>().empty() ||
                                    letters(clip[key].get<std::string>()) > most))
-            return refuse(who + ": '" + key + "' must be text of 1 to " + std::to_string(most) +
-                          " letters, for example \"" + key + "\": \"" + example +
-                          "\". To take it away, set it to null.");
+            return refuse(
+                tr("timeline.must_text_1_letters_take", {who, key, std::to_string(most), example}));
     return {};
 }
 
@@ -584,10 +553,7 @@ core::result<void> judge_when(const std::string& who, const json& clip) {
     };
     if (!when.is_object() || when.size() != 2 || !when.contains("arg") ||
         !when["arg"].is_string() || when["arg"] == "" || value("is") == value("is_not"))
-        return refuse(who + ": 'when' must name an argument of the scene and one value it is or "
-                            "is not (true, false, text or a whole number), for example "
-                            "{\"arg\": \"replaced\", \"is\": true} or {\"arg\": \"outcome\", "
-                            "\"is_not\": \"cast_off\"}.");
+        return refuse(tr("timeline.when_must_name_argument_scene", {who}));
     return {};
 }
 
@@ -607,34 +573,30 @@ bool exclusive(const json& a, const json& b) {
 core::result<void> judge_clip(const world& w, const json& timeline, const json& clip, double length,
                               bool inside) {
     const double tempo = timeline["tempo"].get<double>();
-    const std::string who = "Clip " + std::to_string(clip.value("id", std::int64_t{0}));
+    const std::string who =
+        tr("timeline.clip", {std::to_string(clip.value("id", std::int64_t{0}))});
     if (auto ok = judge_types(who, clip); !ok)
         return ok;
     const std::string kind = clip.value("kind", std::string());
     const auto* const keys = keys_of_kind(kind);
     if (!keys || (inside && kind == "pattern"))
-        return refuse(who + ": '" + kind +
-                      "' is not a kind of clip here. The kinds are move, camera, camera_move, "
-                      "cockpit, sound, music, words, choice, fade, values, glow, light, particles, "
-                      "drive, blow, blast, shake, end and, outside a pattern, pattern.");
+        return refuse(tr("timeline.not_kind_clip_here_kinds", {who, kind}));
     for (const auto& [key, value] : clip.items())
         if (key != "id" && key != "at" && key != "kind" && key != "title" && key != "note" &&
             (key != "when" || kind == "pattern") && std::ranges::find(*keys, key) == keys->end()) {
-            std::string takes = "id, at, kind, title, note";
+            std::string takes = tr("timeline.id_kind_title_note");
             if (kind != "pattern")
-                takes += ", when";
+                takes += tr("timeline.when");
             for (const auto& one : *keys)
                 takes += ", " + one;
-            return refuse(who + ": a " + kind + " clip has no '" + key +
-                          "'. The keys it takes are these: " + takes + ".");
+            return refuse(tr("timeline.clip_has_no_keys_takes", {who, kind, key, takes}));
         }
     if (auto ok = judge_titles(who, clip); !ok)
         return ok;
     if (auto ok = judge_when(who, clip); !ok)
         return ok;
     if (!clip.contains("at") || !timed(clip["at"], tempo))
-        return refuse(who + ": 'at' must be a time in beats from 0, " + how_timed +
-                      ", such as 4 or 2.25.");
+        return refuse(tr("timeline.must_time_beats_from_0", {who, tr(how_timed)}));
     const double at = clip["at"].get<double>();
     // (How long it lasts may also be what is left to a quarter of a beat from a start on a tick.)
     const auto ends_on_time = [&](const std::string& key) {
@@ -643,52 +605,46 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     };
     for (const char* key : time_keys)
         if (clip.contains(key) && !timed(clip[key], tempo) && !ends_on_time(key))
-            return refuse(who + ": '" + key + "' must be a number of beats, " + how_timed +
-                          ", such as 4 or 0.5.");
+            return refuse(tr("timeline.must_number_beats_such_4", {who, key, tr(how_timed)}));
     double beats = clip.value("beats", 0.0);
     if (kind == "pattern") {
         const std::string name = clip.value("pattern", std::string());
         if (!timeline["patterns"].contains(name))
-            return refuse(who + ": the timeline has no pattern named '" + name + "'.");
+            return refuse(tr("timeline.timeline_has_no_pattern_named", {who, name}));
         beats = timeline["patterns"][name]["beats"].get<double>();
     }
     // (A movement may be cut off by the end.)
     const bool moves = kind == "move" || kind == "camera_move";
     if (clip.contains("over") && clip["over"].get<double>() <= beats)
-        return refuse(who + ": a movement that is cut short must take longer than the clip "
-                            "lasts, so 'over' must be more than 'beats', for example 6 beside 5. "
-                            "In the window, give 'Movement takes' more beats or untick 'Cut the "
-                            "movement short'.");
+        return refuse(tr("timeline.movement_cut_short_must_take", {who}));
     const double end = at + beats;
     if ((!moves && end > length && !same_beat(end, length)) || at >= length)
-        return refuse(who + " would end at beat " + beats_text(at + beats) + ", after the " +
-                      (inside ? "pattern" : "scene") + " ends at beat " + beats_text(length) +
-                      ". Move or shorten it, or make the " + (inside ? "pattern" : "scene") +
-                      " longer.");
+        return refuse(
+            tr("timeline.would_end_beat_after_ends",
+               {who, beats_text(at + beats),
+                (inside ? tr("timeline.pattern") : tr("timeline.scene_2")), beats_text(length)}));
     if ((moves || kind == "fade" || kind == "shake") && beats <= 0)
-        return refuse(who + ": a " + kind + " clip needs 'beats', how long it lasts, such as 4.");
+        return refuse(tr("timeline.clip_needs_beats_how_long", {who, kind}));
     if (moves) {
         const bool camera = kind == "camera_move";
         const std::string body = clip.value("body", std::string());
         if (!camera && !has_body(w, body))
-            return refuse(who + ": the scene has no body named '" + body + "' to move. It has " +
-                          ids_of_bodies(w) + ".");
+            return refuse(
+                tr("timeline.scene_has_no_body_named_move", {who, body, ids_of_bodies(w)}));
         const std::string name = clip.value("movement", std::string());
         const auto version = clip.value("version", std::int64_t{1});
         const json* const movement = movement_of(w, name, version);
         if (!movement)
-            return refuse(who + ": there is no movement named '" + name + "' of version " +
-                          std::to_string(version) +
-                          ". The command movement.list lists the movements.");
+            return refuse(tr("timeline.there_no_movement_named_version",
+                             {who, name, std::to_string(version)}));
         if (((*movement)["moves"] == "camera") != camera)
-            return refuse(who + ": the movement " + name +
-                          (camera ? " moves a body, so it goes in a move clip, not in a "
-                                    "camera_move clip."
-                                  : " moves the camera, so it goes in a camera_move clip, which "
-                                    "has no body."));
+            return refuse(
+                tr("timeline.movement", {who, name,
+                                         (camera ? tr("timeline.moves_body_goes_move_clip")
+                                                 : tr("timeline.moves_camera_goes_camera_move"))}));
         const json params = clip.value("params", json::object());
         if (!params.is_object())
-            return refuse(who + ": 'params' must be an object, such as {\"to\": [0, 0, 0]}.");
+            return refuse(tr("timeline.params_must_object_such_0", {who}));
         return judge_params(w, who, *movement, params);
     }
     if (kind == "camera") {
@@ -699,8 +655,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                 return {};
             cameras += (cameras.empty() ? "" : ", ") + c.id;
         }
-        return refuse(who + ": the scene has no camera named '" + camera + "'. It has " +
-                      (cameras.empty() ? "none" : cameras) + ".");
+        return refuse(tr("timeline.scene_has_no_camera_named",
+                         {who, camera, (cameras.empty() ? tr("timeline.none") : cameras)}));
     }
     if (kind == "cockpit") {
         if (auto ok = judge_word(who, clip, "hud", {"layout", "plain", "none"}); !ok)
@@ -719,8 +675,7 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                 return a.is_string() && !a.get<std::string>().empty() &&
                        a.get<std::string>().size() <= 2000;
             }))
-            return refuse(who + ": 'answers' must be a list of 1 to 64 answers, such as "
-                                "[\"Yes\", \"No\"].");
+            return refuse(tr("timeline.answers_must_list_1_64", {who}));
         if (auto ok = judge_whole(who, clip.value("default", json()), "default", 1,
                                   static_cast<std::int64_t>(answers.size()));
             !ok)
@@ -730,8 +685,7 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                 return ok;
         if (clip.contains("name") &&
             (!clip["name"].is_string() || !s3::scene_name(clip["name"].get<std::string>())))
-            return refuse(who + ": 'name' must be 1 to 24 lower case letters, digits and '_', "
-                                "starting with a letter.");
+            return refuse(tr("timeline.name_must_1_24_lower", {who}));
         return {};
     }
     if (kind == "fade") {
@@ -787,16 +741,16 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
                 if (is_music == music && listed++ < 8)
                     have += (have.empty() ? "" : ", ") + name;
             if (have.empty())
-                return refuse(who + ": the pack has no " + (music ? "music" : "sound effects") +
-                              ". Its cues.json names them.");
-            return refuse(who + ": the pack has no " + (music ? "music" : "sound effect") +
-                          " named '" + cue + "'. It has, for example, " + have +
-                          ". The command sound.list lists them all.");
+                return refuse(
+                    tr("timeline.pack_has_no_cues_json",
+                       {who, (music ? tr("timeline.music") : tr("timeline.sound_effects"))}));
+            return refuse(
+                tr("timeline.pack_has_no_named_has",
+                   {who, (music ? tr("timeline.music") : tr("timeline.sound_effect")), cue, have}));
         }
         const double fades = clip.value("fade_in", 0.0) + clip.value("fade_out", 0.0);
         if (clip.contains("beats") ? fades > beats : clip.value("fade_out", 0.0) > 0)
-            return refuse(who + ": its fades must fit in 'beats', and a fade out needs 'beats', "
-                                "which says where the sound ends.");
+            return refuse(tr("timeline.fades_must_fit_beats_fade_out", {who}));
     }
     return {};
 }
@@ -831,12 +785,10 @@ core::result<void> judge_overlaps(const json& timeline) {
             if (const std::string kind = cut["kind"]; kind == "camera" || kind == "cockpit") {
                 const double at = cut["at"].get<double>();
                 if (before(from, at) && before(at, to) && !exclusive(moving, cut))
-                    return refuse("At beat " + beats_text(at) +
-                                  " a camera would be cut to in the middle of a camera movement "
-                                  "(clips " +
-                                  std::to_string(moving.value("id", std::int64_t{0})) + " and " +
-                                  std::to_string(cut.value("id", std::int64_t{0})) +
-                                  "). Move or shorten one of them.");
+                    return refuse(
+                        tr("timeline.beat_camera_would_cut_middle",
+                           {beats_text(at), std::to_string(moving.value("id", std::int64_t{0})),
+                            std::to_string(cut.value("id", std::int64_t{0}))}));
             }
     }
     for (std::size_t i = 0; i < clips.size(); ++i)
@@ -862,34 +814,34 @@ core::result<void> judge_overlaps(const json& timeline) {
             const bool begins = together && a.contains("beats") != b.contains("beats");
             std::string why;
             if (kind == "move" && a["body"] == b["body"] && across)
-                why = "the body '" + a["body"].get<std::string>() + "' would make two movements";
+                why = tr("timeline.body_would_make_two_movements", {a["body"].get<std::string>()});
             else if (kind == "music" && (across || together))
-                why = "two tunes would play";
+                why = tr("timeline.two_tunes_would_play");
             else if (kind == "camera" && together)
-                why = "two cameras would be cut to";
+                why = tr("timeline.two_cameras_would_cut");
             else if (kind == "camera_move" && across)
-                why = "the camera would make two movements";
+                why = tr("timeline.camera_would_make_two_movements");
             else if (kind == "words" && (across || together))
-                why = "two lines of words would be up";
+                why = tr("timeline.two_lines_words_would_up");
             else if (kind == "fade" && (across || together))
-                why = "the picture would make two fades";
+                why = tr("timeline.picture_would_make_two_fades");
             else if (kind == "glow" && a["body"] == b["body"] && !begins && (across || together))
-                why = "the body '" + a["body"].get<std::string>() + "' would have two glows";
+                why = tr("timeline.body_would_have_two_glows", {a["body"].get<std::string>()});
             else if (kind == "light" && a["body"] == b["body"] && a["light"] == b["light"] &&
                      (across || together))
-                why = "the light '" + a["light"].get<std::string>() + "' of the body '" +
-                      a["body"].get<std::string>() + "' would do two things";
+                why = tr("timeline.light_body_would_do_two",
+                         {a["light"].get<std::string>(), a["body"].get<std::string>()});
             else if (kind == "particles" && a["body"] == b["body"] &&
                      a["emitter"] == b["emitter"] && !begins && (across || together))
-                why = "the emitter '" + a["emitter"].get<std::string>() + "' of the body '" +
-                      a["body"].get<std::string>() + "' would have two levels";
+                why = tr("timeline.emitter_body_would_have_two",
+                         {a["emitter"].get<std::string>(), a["body"].get<std::string>()});
             else if (kind == "drive" && !begins && (across || together))
-                why = "the drive would do two things";
+                why = tr("timeline.drive_would_do_two_things");
             if (!why.empty())
-                return refuse("At beat " + beats_text(std::max(from, other)) + " " + why +
-                              " at once (clips " + std::to_string(a.value("id", std::int64_t{0})) +
-                              " and " + std::to_string(b.value("id", std::int64_t{0})) +
-                              "). Move or shorten one of them.");
+                return refuse(tr("timeline.beat_once_clips_move_shorten",
+                                 {beats_text(std::max(from, other)), why,
+                                  std::to_string(a.value("id", std::int64_t{0})),
+                                  std::to_string(b.value("id", std::int64_t{0}))}));
         }
     return {};
 }
@@ -941,33 +893,24 @@ core::result<void> judge_timeline(const world& w, const json& timeline) {
     const auto& tempo = timeline["tempo"];
     if (!tempo.is_number_integer() || tempo.get<std::int64_t>() < 30 ||
         tempo.get<std::int64_t>() > 300)
-        return refuse("The tempo must be a whole number of beats a minute from 30 to 300, such as "
-                      "120.");
+        return refuse(tr("timeline.tempo_must_whole_number_beats"));
     const auto& length = timeline["beats"];
     const double pace = tempo.get<double>();
     if (!timed(length, pace) || length.get<double>() <= 0)
-        return refuse(std::string("The scene's length must be a number of beats above 0 and at "
-                                  "most 4000, ") +
-                      how_timed + ", such as 20.");
+        return refuse(tr("timeline.scenes_length_must_number_beats", {tr(how_timed)}));
     if (timeline.contains("walk_args")) {
         const json& walk = timeline["walk_args"];
         if (!walk.is_array() || walk.empty() || walk.size() > 16 ||
             !std::ranges::all_of(walk,
                                  [](const json& one) { return one.is_object() && !one.empty(); }))
-            return refuse("'walk_args' must be a list of 1 to 16 sets of arguments for the pack's "
-                          "check to play the scene with, each with one argument or more, such as "
-                          "[{\"replaced\": false}, "
-                          "{\"replaced\": true}].");
+            return refuse(tr("timeline.walk_args_must_list_1"));
     }
     // (Before the clips: one that places a pattern reads how long that is.)
     for (const auto& [name, pattern] : timeline["patterns"].items()) {
-        if (auto ok = named(name, "a pattern"); !ok)
+        if (auto ok = named(name, tr("timeline.pattern_2")); !ok)
             return ok;
         if (!timed(pattern["beats"], pace) || pattern["beats"].get<double>() <= 0)
-            return refuse("The pattern '" + name +
-                          "' needs a length in beats above 0 and at most "
-                          "4000, " +
-                          how_timed + ", such as 4.");
+            return refuse(tr("timeline.pattern_needs_length_beats_above", {name, tr(how_timed)}));
     }
     for (const auto& clip : timeline["clips"])
         if (auto ok = judge_clip(w, timeline, clip, length.get<double>(), false); !ok)
@@ -986,10 +929,7 @@ core::result<std::string> script_of(const std::string& scene, const json& timeli
     std::string script = timeline_script(scene, timeline);
     const auto read = read_timeline_script(script);
     if (!read || nlohmann::json(*read) != nlohmann::json(timeline))
-        return refuse("The timeline was not changed, because the studio could not read the "
-                      "script back as it was given. A timeline holds text, whole numbers, "
-                      "beats such as 2.25, true and false, in lists and objects a few deep, with "
-                      "no empty key and no null.");
+        return refuse(tr("timeline.timeline_not_changed_because_studio"));
     return script;
 }
 
@@ -1025,8 +965,7 @@ core::result<json*> clips_of(json& timeline, const std::string& name) {
     if (name.empty())
         return &timeline["clips"];
     if (!timeline["patterns"].contains(name))
-        return refuse("The timeline has no pattern named '" + name +
-                      "'. The command timeline.show lists its patterns.");
+        return refuse(tr("timeline.timeline_has_no_pattern_named_command", {name}));
     return &timeline["patterns"][name]["clips"];
 }
 
@@ -1043,8 +982,7 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
     for (auto& [name, pattern] : timeline["patterns"].items())
         if (const auto at = in(pattern["clips"]))
             return std::pair{&pattern["clips"], *at};
-    return refuse("The timeline has no clip " + std::to_string(id) +
-                  ". The command timeline.show lists its clips.");
+    return refuse(tr("timeline.timeline_has_no_clip_command", {std::to_string(id)}));
 }
 
 /// A clip as it is written: its keys in one order, whole beats as whole numbers.
@@ -1120,19 +1058,13 @@ core::result<void> may_make_again(const project& pack, const std::string& scene,
         return {};
     const std::string script = script_path(scene);
     if (timeline->value("made_by", std::string()) != made_by)
-        return refuse(
-            "The pack already has " + script + ", and " + made_by +
-            " did not make it. Nothing was changed. Choose another name for the scene, or "
-            "give replace=true to put a new timeline in its place.");
+        return refuse(tr("timeline.pack_already_has_did_not", {script, made_by}));
     const auto edited = edited_since_made(pack, scene, *timeline);
     if (!edited)
         return std::unexpected(edited.error());
     if (*edited)
-        return refuse("The scene '" + scene + "' was changed after " + made_by + " made it, in " +
-                      script + " or " + s3::set_path(scene) +
-                      ". Nothing was changed, so that those changes are kept. Give replace=true to "
-                      "lose them and make the scene again, or make it under another name to "
-                      "compare the two.");
+        return refuse(tr("timeline.scene_changed_after_made_nothing",
+                         {scene, made_by, script, s3::set_path(scene)}));
     return {};
 }
 
@@ -1153,17 +1085,14 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
     const std::string made_by = text_arg(args, "made_by");
     const bool replace = args.value("replace", false);
     if (replace && made_by.empty())
-        return refuse("'replace' is for a program that makes a scene again, which says who it is "
-                      "with 'made_by', for example made_by=tools/my_scene.py replace=true.");
+        return refuse(tr("timeline.replace_program_makes_scene_again"));
     if (made_by.size() > 200)
-        return refuse("'made_by' must be at most 200 letters, for example tools/my_scene.py.");
+        return refuse(tr("timeline.made_must_most_200_letters"));
     for (const std::string& name : {scene, from.empty() ? scene : from})
-        if (auto ok = named(name, "a scene"); !ok)
+        if (auto ok = named(name, tr("timeline.scene")); !ok)
             return std::unexpected(ok.error());
     if (scene.starts_with("room_"))
-        return refuse("'" + scene +
-                      "' cannot be a new scene's name, because names that start with room_ are "
-                      "kept for the scripts of rooms. Choose another, for example fly_by.");
+        return refuse(tr("timeline.cannot_new_scenes_name_because", {scene}));
     const std::string set = s3::set_path(scene), script = script_path(scene);
     const auto had_script = on.pack.read(script);
     const auto had_set = on.pack.read(set);
@@ -1171,8 +1100,7 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
         return std::unexpected(!had_script ? had_script.error() : had_set.error());
     const bool again = had_script->has_value() && !made_by.empty();
     if (*had_script && !again)
-        return refuse("The pack already has " + script +
-                      ". Choose another name for the new scene.");
+        return refuse(tr("timeline.pack_already_has_choose_another", {script}));
     if (again)
         if (auto ok = may_make_again(on.pack, scene, made_by, replace); !ok)
             return std::unexpected(ok.error());
@@ -1182,18 +1110,13 @@ result new_timeline(studio_session& on, const std::string& command, const json& 
     for (const auto& one : (*listed)["scenes"])
         if (one.value("name", std::string()) == scene && one.contains("script") &&
             one["script"] != script)
-            return refuse("The script " + one["script"].get<std::string>() +
-                          " already registers a scene named '" + scene +
-                          "'. To put it on a timeline, make a copy under another name: "
-                          "timeline.new scene=NEW from=" +
-                          scene + ".");
+            return refuse(tr("timeline.script_already_registers_scene_named",
+                             {one["script"].get<std::string>(), scene}));
     std::vector<std::pair<std::string, std::string>> files;
     std::string set_text;
     if (!from.empty()) {
         if (*had_set && !again)
-            return refuse("The pack already has " + set +
-                          ". Choose another name, or leave 'from' "
-                          "out to make a timeline for the set that is there.");
+            return refuse(tr("timeline.pack_already_has_choose_another_name", {set}));
         const auto copied = text_of(on.pack, s3::set_path(from));
         if (!copied)
             return std::unexpected(copied.error());
@@ -1245,7 +1168,7 @@ result change_clip(studio_session& on, const std::string& command, const json& a
         clip["id"] = id;
         // (Keys given as null are left out, and the kinds are judged before they are read.)
         clip = tidy(clip);
-        if (auto ok = judge_types("Clip " + std::to_string(id), clip); !ok)
+        if (auto ok = judge_types(tr("timeline.clip", {std::to_string(id)}), clip); !ok)
             return std::unexpected(ok.error());
         if ((clip.value("kind", std::string()) == "move" ||
              clip.value("kind", std::string()) == "camera_move") &&
@@ -1276,7 +1199,7 @@ result change_clip(studio_session& on, const std::string& command, const json& a
             json clip = (*clips)[at];
             for (const auto& [key, value] : args["values"].items()) {
                 if (key == "id")
-                    return refuse("A clip's id cannot be changed.");
+                    return refuse(tr("timeline.clips_id_cannot_changed"));
                 if (value.is_null())
                     clip.erase(key);
                 else
@@ -1294,10 +1217,10 @@ result change_clip(studio_session& on, const std::string& command, const json& a
 /// The resource as its kind is called in a sentence.
 std::string kind_words(const std::string& kind) {
     if (kind == "scene")
-        return "a scene";
+        return tr("timeline.scene");
     if (kind == "encounter")
-        return "an encounter";
-    return kind == "system" ? "a star system" : "a " + kind;
+        return tr("timeline.encounter");
+    return kind == "system" ? tr("timeline.star_system") : "a " + kind;
 }
 
 /// The name a body of the model `mesh` gets: the mesh's, made a name no body, camera or cockpit
@@ -1339,36 +1262,32 @@ result drop(studio_session& on, const std::string& command, const json& args) {
     if (!clips)
         return std::unexpected(clips.error());
     if (!args["at"].is_number() || args["at"].get<double>() < 0)
-        return refuse("'at' must be a time in beats from 0, such as 4 or 2.25.");
+        return refuse(tr("timeline.must_time_beats_from_0_such"));
     const double at = args["at"].get<double>();
     const double length =
         (pattern.empty() ? (*timeline)["beats"] : (*timeline)["patterns"][pattern]["beats"])
             .get<double>();
     if (at >= length)
-        return refuse("Beat " + beats_text(at) + " is after the " +
-                      (pattern.empty() ? "scene" : "pattern") + " ends, at beat " +
-                      beats_text(length) + ". Give an earlier time, or make it longer.");
+        return refuse(
+            tr("timeline.beat_after_ends_beat_give",
+               {beats_text(at), (pattern.empty() ? tr("timeline.scene_2") : tr("timeline.pattern")),
+                beats_text(length)}));
     const auto w = world_of(on.pack, scene);
     if (!w)
         return std::unexpected(w.error());
     const auto id = next_id(*timeline);
     const std::string body = text_arg(args, "body"), kind = what->kind;
     if (!body.empty() && kind != "particle" && (kind != "movement" || what->moves == "camera"))
-        return refuse("Only a movement of a body and particles go on a body's row: leave 'body' "
-                      "out for " +
-                      what->id() + ".");
+        return refuse(tr("timeline.only_movement_body_particles_go", {what->id()}));
     if (args.contains("row") && kind != "sound")
-        return refuse("Only a sound goes on a row of sounds: leave 'row' out for " + what->id() +
-                      ".");
+        return refuse(tr("timeline.only_sound_goes_on_row", {what->id()}));
     json clip{{"id", id}, {"at", beats_value(at)}};
     json answer = json::object();
     std::vector<std::pair<std::string, std::string>> files;
 
     if (kind == "sound" || kind == "music") {
         if (std::ranges::none_of(w->cues, [&](const auto& cue) { return cue.first == what->name; }))
-            return refuse(what->name + " cannot be put on a timeline yet, because no cue in the "
-                                       "pack's cues.json names it. Give it a name there, for "
-                                       "example \"effect.door\", and put that on the timeline.");
+            return refuse(tr("timeline.cannot_put_on_timeline_yet", {what->name}));
         clip["kind"] = kind;
         clip["cue"] = what->name;
         if (kind == "music") {
@@ -1398,14 +1317,14 @@ result drop(studio_session& on, const std::string& command, const json& args) {
                 }
                 answer["shortened"].push_back(other["id"]);
                 answer["says"].push_back(
-                    "The tune " + other.value("cue", std::string()) + " (clip " +
-                    std::to_string(other.value("id", std::int64_t{0})) + ") now ends at beat " +
-                    beats_text(at) + ", where " + what->name + " begins" +
-                    (faded ? ", and its fades are shorter." : "."));
+                    tr("timeline.tune_clip_now_ends_beat",
+                       {other.value("cue", std::string()),
+                        std::to_string(other.value("id", std::int64_t{0})), beats_text(at),
+                        what->name, (faded ? tr("timeline.fades_shorter") : ".")}));
             }
         } else if (args.contains("row")) {
             clip["row"] = args["row"];
-            if (auto ok = judge_types("The sound", clip); !ok)
+            if (auto ok = judge_types(tr("timeline.sound"), clip); !ok)
                 return std::unexpected(ok.error());
             // (Where that row is busy, the first that is free.)
             json others = json::array();
@@ -1426,16 +1345,13 @@ result drop(studio_session& on, const std::string& command, const json& args) {
             if (m["name"] == what->name && (!movement || (*movement)["version"] < m["version"]))
                 movement = &m;
         if (!movement)
-            return refuse("There is no movement named '" + what->name +
-                          "'. The command movement.list lists the movements.");
+            return refuse(tr("timeline.there_no_movement_named_command", {what->name}));
         if (!camera && body.empty())
-            return refuse("The movement " + what->name +
-                          " moves a body: say which as 'body', for example body=tug. The scene "
-                          "has " +
-                          ids_of_bodies(*w) + ".");
+            return refuse(
+                tr("timeline.movement_moves_body_say_which", {what->name, ids_of_bodies(*w)}));
         if (!camera && !has_body(*w, body))
-            return refuse("The scene has no body named '" + body + "' to move. It has " +
-                          ids_of_bodies(*w) + ".");
+            return refuse(
+                tr("timeline.scene_has_no_body_named_move_has", {body, ids_of_bodies(*w)}));
         double room = std::min(4.0, length - at);
         for (const auto& other : **clips)
             if (other.value("kind", std::string()) == (camera ? "camera_move" : "move") &&
@@ -1455,10 +1371,11 @@ result drop(studio_session& on, const std::string& command, const json& args) {
             first_values(*movement, json::parse(*set_text, nullptr, false, true), body);
     } else if (kind == "particle") {
         if (body.empty() || !has_body(*w, body))
-            return refuse((body.empty() ? "Say which body is to give the particles " + what->name +
-                                              " off as 'body', for example body=tug."
-                                        : "The scene has no body named '" + body + "'.") +
-                          " It has " + ids_of_bodies(*w) + ".");
+            return refuse(
+                tr("timeline.has_2",
+                   {(body.empty() ? tr("timeline.say_which_body_give_particles", {what->name})
+                                  : tr("timeline.scene_has_no_body_named_2", {body})),
+                    ids_of_bodies(*w)}));
         const auto found =
             std::ranges::find_if(w->set.bodies, [&](const auto& b) { return b.id == body; });
         const std::string model = found->set + ":" + found->entry;
@@ -1469,10 +1386,7 @@ result drop(studio_session& on, const std::string& command, const json& args) {
                 if (emitter.empty() && one.effect == what->name)
                     emitter = one.id;
         if (emitter.empty())
-            return refuse("The body '" + body + "' cannot give the particles " + what->name +
-                          " off, because no emitter of its model " + model +
-                          " does. Put one on the model first with emitter.add, or by letting the "
-                          "particles go on its hull in the preview.");
+            return refuse(tr("timeline.body_cannot_give_particles_off", {body, what->name, model}));
         // (At once, and until a later clip says otherwise.)
         clip["kind"] = "particles";
         clip["body"] = body;
@@ -1534,13 +1448,11 @@ result drop(studio_session& on, const std::string& command, const json& args) {
                 break;
             }
         if (kind == "scene")
-            why = " A scene is played by the game's scripts or an encounter, not inside another.";
+            why = tr("timeline.scene_played_games_scripts_encounter");
         else if (kind == "picture" || kind == "sprite")
-            why = " A 3D scene has no clip that shows a picture yet.";
-        return refuse("A timeline cannot play " + kind_words(kind) +
-                      ". What can be put on it is a sound, music, a movement, a model or "
-                      "particles, for example name=sound:" +
-                      example + "." + why);
+            why = tr("timeline.3d_scene_has_no_clip");
+        return refuse(
+            tr("timeline.timeline_cannot_play_what_can", {kind_words(kind), example, why}));
     }
 
     (*clips)->push_back(tidy(clip));
@@ -1576,25 +1488,23 @@ result change_pattern(studio_session& on, const std::string& command, const json
     const bool there = patterns.contains(name);
     if (command == "pattern.add") {
         if (there)
-            return refuse("The timeline already has a pattern named '" + name + "'.");
+            return refuse(tr("timeline.timeline_already_has_pattern_named", {name}));
         patterns[name] = {{"beats", args["beats"]}, {"clips", json::array()}};
     } else {
         if (!there)
-            return refuse("The timeline has no pattern named '" + name +
-                          "'. The command timeline.show lists its patterns.");
+            return refuse(tr("timeline.timeline_has_no_pattern_named_command", {name}));
         if (command == "pattern.set") {
             patterns[name]["beats"] = args["beats"];
         } else if (command == "pattern.remove") {
             for (const auto& clip : (*timeline)["clips"])
                 if (clip.value("pattern", std::string()) == name)
-                    return refuse("The pattern '" + name + "' is still used by clip " +
-                                  std::to_string(clip.value("id", std::int64_t{0})) +
-                                  ". Remove its uses first.");
+                    return refuse(tr("timeline.pattern_still_used_clip_remove",
+                                     {name, std::to_string(clip.value("id", std::int64_t{0}))}));
             patterns.erase(name);
         } else {
             const std::string to = text_arg(args, "to");
             if (patterns.contains(to))
-                return refuse("The timeline already has a pattern named '" + to + "'.");
+                return refuse(tr("timeline.timeline_already_has_pattern_named", {to}));
             json copy = patterns[name];
             std::int64_t id = next_id(*timeline);
             for (auto& clip : copy["clips"])
@@ -1623,20 +1533,16 @@ result move_cut(studio_session& on, const std::string& command, const json& args
             length = pattern["beats"].get<double>();
     const auto room = cut_of(clips, id, length);
     if (!room)
-        return refuse("Clip " + std::to_string(id) +
-                      " has no cut to move. Give the number of a shot (a camera, camera_move or "
-                      "cockpit clip) that has another shot before it.");
+        return refuse(tr("timeline.clip_has_no_cut_move", {std::to_string(id)}));
     if (room->least > room->most)
-        return refuse("The cut at beat " + beats_text(room->at) +
-                      " cannot be moved, because there is no quarter of a beat free between the "
-                      "shots before and after it. Move or shorten one of those first.");
+        return refuse(tr("timeline.cut_beat_cannot_moved_because", {beats_text(room->at)}));
     const double tempo = (*timeline)["tempo"].get<double>();
     const auto asked =
         args["at"].is_number() ? time_of(args["at"].get<double>(), tempo) : std::optional<double>();
     if (!asked || before(*asked, room->least) || before(room->most, *asked))
-        return refuse("The cut at beat " + beats_text(room->at) + " can move to a beat from " +
-                      beats_text(room->least) + " to " + beats_text(room->most) + ", " + how_timed +
-                      ", such as " + beats_text(room->least) + ".");
+        return refuse(
+            tr("timeline.cut_beat_can_move_beat", {beats_text(room->at), beats_text(room->least),
+                                                   beats_text(room->most), tr(how_timed)}));
     const double to = *asked;
     for (auto& clip : clips) {
         if (!is_shot(clip))
@@ -1661,10 +1567,7 @@ result mark_made(studio_session& on, const std::string& command, const json& arg
     if (!timeline)
         return timeline;
     if (!timeline->contains("made_by"))
-        return refuse("The scene '" + scene +
-                      "' was not begun by a program. A program begins one with the command "
-                      "timeline.new and 'made_by', its own name, for example "
-                      "made_by=tools/my_scene.py.");
+        return refuse(tr("timeline.scene_not_begun_program_program", {scene}));
     auto print = print_of(on.pack, scene, *timeline);
     if (!print)
         return std::unexpected(print.error());
@@ -1694,12 +1597,12 @@ result change_timeline(studio_session& on, const std::string& command, const jso
 } // namespace
 
 void add_timeline_commands(std::vector<command>& all) {
-    const argument scene{"scene", type::text, true, "the 3D scene's name"};
-    const argument pattern_name{"name", type::text, true, "the pattern's name"};
-    const argument clip_id{"id", type::whole, true, "the clip's number"};
+    const argument scene{"scene", type::text, true, tr("timeline.3d_scenes_name")};
+    const argument pattern_name{"name", type::text, true, tr("timeline.patterns_name")};
+    const argument clip_id{"id", type::whole, true, tr("timeline.clips_number")};
     all.push_back({"movement.list",
                    false,
-                   "the movements and the values each takes",
+                   tr("timeline.movements_values_each_takes"),
                    {},
                    [](studio_session& on, const std::string&, const json&) -> result {
                        auto movements = movement_list(on.pack);
@@ -1709,7 +1612,7 @@ void add_timeline_commands(std::vector<command>& all) {
                    }});
     all.push_back({"sound.list",
                    false,
-                   "the pack's sound effects and music, by name",
+                   tr("timeline.packs_sound_effects_music_name"),
                    {},
                    [](studio_session& on, const std::string&, const json&) -> result {
                        const auto cues = cues_of(on.pack);
@@ -1722,8 +1625,7 @@ void add_timeline_commands(std::vector<command>& all) {
                    }});
     all.push_back({"timeline.show",
                    false,
-                   "the clips and patterns of a timeline scene, and whether one a program made was "
-                   "changed since",
+                   tr("timeline.clips_patterns_timeline_scene_whether"),
                    {scene},
                    [](studio_session& on, const std::string&, const json& a) -> result {
                        const std::string name = text_arg(a, "scene");
@@ -1739,89 +1641,78 @@ void add_timeline_commands(std::vector<command>& all) {
                        }
                        return out;
                    }});
-    all.push_back({"timeline.new",
-                   true,
-                   "makes a new timeline scene, or one for a set that has no "
-                   "script",
-                   {scene,
-                    {"from", type::text, false, "a scene whose set file is copied"},
-                    {"tempo", type::whole, false, "beats a minute (120)"},
-                    {"beats", type::any, false, "how long it lasts, in beats (20)"},
-                    {"made_by", type::text, false,
-                     "the program that makes the scene, which may make it again"},
-                    {"replace", type::flag, false,
-                     "makes it again though it was changed since, losing the changes"}},
-                   new_timeline});
-    all.push_back({"timeline.made",
-                   true,
-                   "says that the scene is now as the program that makes it wants it: a change "
-                   "after this is a person's",
-                   {scene},
-                   mark_made});
-    all.push_back({"timeline.set",
-                   true,
-                   "changes the tempo, the length or what the pack's check plays the scene with",
-                   {scene,
-                    {"tempo", type::whole, false, "beats a minute"},
-                    {"beats", type::any, false, "how long it lasts, in beats"},
-                    {"walk_args", type::any, false,
-                     "a list of arguments the pack's check plays the scene with; null takes it "
-                     "away"}},
-                   change_timeline});
     all.push_back(
-        {"clip.add",
+        {"timeline.new",
          true,
-         "adds a clip and answers its number",
+         tr("timeline.makes_new_timeline_scene_one"),
          {scene,
-          {"clip", type::object, true, "as {\"at\": 0, \"beats\": 8, \"kind\": \"move\", ...}"},
-          {"pattern", type::text, false, "the pattern it goes in (else the playlist)"}},
-         change_clip});
+          {"from", type::text, false, tr("timeline.scene_whose_set_file_copied")},
+          {"tempo", type::whole, false, tr("timeline.beats_minute_120")},
+          {"beats", type::any, false, tr("timeline.how_long_lasts_beats_20")},
+          {"made_by", type::text, false, tr("timeline.program_makes_scene_which_may")},
+          {"replace", type::flag, false, tr("timeline.makes_again_though_changed_since")}},
+         new_timeline});
+    all.push_back(
+        {"timeline.made", true, tr("timeline.says_scene_now_program_makes"), {scene}, mark_made});
+    all.push_back(
+        {"timeline.set",
+         true,
+         tr("timeline.changes_tempo_length_what_packs"),
+         {scene,
+          {"tempo", type::whole, false, tr("timeline.beats_minute")},
+          {"beats", type::any, false, tr("timeline.how_long_lasts_beats")},
+          {"walk_args", type::any, false, tr("timeline.list_arguments_packs_check_plays")}},
+         change_timeline});
+    all.push_back({"clip.add",
+                   true,
+                   tr("timeline.adds_clip_answers_number"),
+                   {scene,
+                    {"clip", type::object, true, tr("timeline.0_beats_8_kind_move")},
+                    {"pattern", type::text, false, tr("timeline.pattern_goes_else_playlist")}},
+                   change_clip});
     all.push_back(
         {"clip.set",
          true,
-         "changes a clip: moves it, resizes it, or its values",
-         {scene, clip_id, {"values", type::object, true, "the keys to set; null takes one away"}},
+         tr("timeline.changes_clip_moves_resizes_values"),
+         {scene, clip_id, {"values", type::object, true, tr("timeline.keys_set_null_takes_one")}},
          change_clip});
     all.push_back({"clip.move_cut",
                    true,
-                   "moves the cut between two shots: the earlier one's end and the later one's "
-                   "start together",
+                   tr("timeline.moves_cut_between_two_shots"),
                    {scene,
-                    {"id", type::whole, true, "the number of the shot that starts at the cut"},
-                    {"at", type::any, true, "the beat the cut goes to"}},
+                    {"id", type::whole, true, tr("timeline.number_shot_starts_cut")},
+                    {"at", type::any, true, tr("timeline.beat_cut_goes")}},
                    move_cut});
+    all.push_back({"timeline.drop",
+                   true,
+                   tr("timeline.puts_sound_music_movement_model"),
+                   {scene,
+                    {"name", type::text, true, tr("timeline.resource_sound_effect_door_model")},
+                    {"at", type::any, true, tr("timeline.time_beats")},
+                    {"body", type::text, false, tr("timeline.body_movement_moves_gives_particles")},
+                    {"row", type::whole, false, tr("timeline.row_sound_1_32_first")},
+                    {"pattern", type::text, false, tr("timeline.pattern_put_scene_itself")}},
+                   drop});
     all.push_back(
-        {"timeline.drop",
-         true,
-         "puts a sound, music, a movement, a model or particles of the pack on the timeline at a "
-         "time; a model becomes a new body, first seen then, and particles leave an emitter the "
-         "body has",
-         {scene,
-          {"name", type::text, true, "the resource, as sound:effect.door or model:ships:tug"},
-          {"at", type::any, true, "the time, in beats"},
-          {"body", type::text, false, "the body a movement moves, or that gives particles off"},
-          {"row", type::whole, false, "the row of a sound, 1 to 32 (the first free one)"},
-          {"pattern", type::text, false, "the pattern to put it in (the scene itself)"}},
-         drop});
-    all.push_back({"clip.remove", true, "takes a clip away", {scene, clip_id}, change_clip});
+        {"clip.remove", true, tr("timeline.takes_clip_away"), {scene, clip_id}, change_clip});
     all.push_back({"pattern.add",
                    true,
-                   "a new, empty pattern",
-                   {scene, pattern_name, {"beats", type::any, true, "how long it is, in beats"}},
+                   tr("timeline.new_empty_pattern"),
+                   {scene, pattern_name, {"beats", type::any, true, tr("timeline.how_long_beats")}},
                    change_pattern});
     all.push_back({"pattern.set",
                    true,
-                   "changes how long a pattern is",
-                   {scene, pattern_name, {"beats", type::any, true, "how long it is, in beats"}},
+                   tr("timeline.changes_how_long_pattern"),
+                   {scene, pattern_name, {"beats", type::any, true, tr("timeline.how_long_beats")}},
                    change_pattern});
     all.push_back({"pattern.copy",
                    true,
-                   "a copy of a pattern under another name",
-                   {scene, pattern_name, {"to", type::text, true, "the copy's name"}},
+                   tr("timeline.copy_pattern_under_another_name"),
+                   {scene, pattern_name, {"to", type::text, true, tr("timeline.copys_name")}},
                    change_pattern});
     all.push_back({"pattern.remove",
                    true,
-                   "takes away a pattern nothing uses",
+                   tr("timeline.takes_away_pattern_nothing_uses"),
                    {scene, pattern_name},
                    change_pattern});
 }

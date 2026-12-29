@@ -50,6 +50,7 @@ list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(deps)
 include(mt32)
 include(runtime_dlls)
+include(words)
 
 add_subdirectory(third_party)
 

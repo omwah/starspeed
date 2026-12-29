@@ -7,7 +7,7 @@
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -66,11 +66,6 @@ int run_window(studio_session& on, const window_options& options) {
     const char* const base = SDL_GetBasePath();
     const std::filesystem::path data =
         std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "studio-data";
-    std::string language_trouble;
-    if (const auto ok = load_language(data / "lang", options.language); !ok) {
-        language_trouble = ok.error().message;
-        std::fprintf(stderr, "starspeed-studio: %s\n", language_trouble.c_str());
-    }
     // (A picture of the window needs no display.)
     if (shot)
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
@@ -176,8 +171,8 @@ int run_window(studio_session& on, const window_options& options) {
             panels.open_sounds(options.sound);
         if (!options.item.empty())
             panels.open_items(options.item);
-        if (!language_trouble.empty())
-            panels.tell(language_trouble);
+        for (const auto& trouble : options.troubles)
+            panels.tell(trouble);
         if (!size_trouble.empty())
             panels.tell(size_trouble);
 

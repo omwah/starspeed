@@ -1,5 +1,7 @@
 #include "studio/core/script_syntax.h"
 
+#include "studio/core/strings.h"
+
 #include <lauxlib.h>
 #include <lua.h>
 #include <memory>
@@ -14,7 +16,7 @@ std::optional<std::string> script_fault(const std::string& path, std::string_vie
         LUA_OK)
         return std::nullopt;
     const char* const said = lua_tostring(state.get(), -1);
-    return std::string(said ? said : "it is no script");
+    return std::string(said ? said : tr("script_syntax.no_script"));
 }
 
 } // namespace starspeed::studio

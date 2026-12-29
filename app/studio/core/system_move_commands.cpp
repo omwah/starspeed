@@ -2,6 +2,7 @@
 // commands.h.
 
 #include "games/common/campaign/travel.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_journeys.h"
 
@@ -42,18 +43,15 @@ core::result<void> put_at(data_edit& edit, const system_place& place, const held
 }
 
 result move(studio_session& on, const std::string& command, const json& args) {
-    const std::string example = "for example system.move systems='[\"Harbour\", \"Margin\"]' "
-                                "by='[10, 0, -5]'";
+    const std::string example = tr("system_move.system_move_systems_harbour_margin");
     const auto& by = args["by"];
     if (by.size() != 3 || !std::ranges::all_of(by, [](const json& v) {
             return whole_from(v, -2 * farthest, 2 * farthest);
         }))
-        return refuse("'by' must be three whole numbers, how far to move across, down and up on "
-                      "the chart, " +
-                      example + ".");
+        return refuse(tr("system_move.must_three_whole_numbers_how", {example}));
     if (args["systems"].empty() ||
         !std::ranges::all_of(args["systems"], [](const json& v) { return v.is_string(); }))
-        return refuse("'systems' must be a list of the systems' names, " + example + ".");
+        return refuse(tr("system_move.systems_must_list_systems_names", {example}));
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
@@ -74,10 +72,8 @@ result move(studio_session& on, const std::string& command, const json& args) {
         for (std::size_t k = 0; k < 3; ++k) {
             to[k] = was[k] + by[k].get<int>();
             if (to[k] < -farthest - 1 || to[k] > farthest)
-                return refuse("The move would put " + place->in(*game).name + " at " +
-                              std::to_string(to[k]) +
-                              ", and a system's three numbers go from -32768 to 32767. Give a "
-                              "smaller move. Nothing was written.");
+                return refuse(tr("system_move.move_would_put_systems_three",
+                                 {place->in(*game).name, std::to_string(to[k])}));
         }
         if (auto ok = put_at(edit, *place, *game, to); !ok)
             return std::unexpected(ok.error());
@@ -128,30 +124,26 @@ result distances(studio_session& on, const std::string&, const json& args) {
             out["journeys"].push_back(std::move(one));
         }
     json says = json::array();
-    says.push_back("The distance is in units of the chart. The fuel is what the ship of a new "
-                   "game burns. A ship with a damaged drive can burn more.");
+    says.push_back(tr("system_move.distance_units_chart_fuel_what"));
     if (const auto tank = sums.tank()) {
         out["tank"] = *tank;
-        says.push_back("A full tank holds " + std::to_string(*tank) +
-                       ". The game refuses a journey that takes more.");
+        says.push_back(tr("system_move.full_tank_holds_game_refuses", {std::to_string(*tank)}));
     }
     if (const auto days = sums.days_a_leg())
-        says.push_back("A leg takes " + std::to_string(*days) + (*days == 1 ? " day" : " days") +
-                       ", as days_a_leg in the pack's numbers.lua says.");
+        says.push_back(tr("system_move.leg_takes_days_leg_packs",
+                          {std::to_string(*days),
+                           (*days == 1 ? tr("system_move.day") : tr("system_move.days"))}));
     else
-        says.push_back("The days are not known, because the pack has no numbers.lua with a line "
-                       "such as days_a_leg = 2.");
+        says.push_back(tr("system_move.days_not_known_because_pack"));
     out["says"] = std::move(says);
     return out;
 }
 
 result set_distance(studio_session& on, const std::string& command, const json& args) {
-    const std::string example =
-        "for example system.set_distance system=Margin from=Harbour distance=75";
+    const std::string example = tr("system_move.system_set_distance_system_margin");
     const bool by_legs = args.contains("legs");
     if (by_legs == args.contains("distance"))
-        return refuse("Give either distance or legs, " + example +
-                      ", or legs=2 in place of the distance.");
+        return refuse(tr("system_move.give_either_distance_legs_legs", {example}));
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
@@ -165,21 +157,16 @@ result set_distance(studio_session& on, const std::string& command, const json& 
     const auto& name = place->in(*game).name;
     const auto& from = other->in(*game).name;
     if (other->index == place->index)
-        return refuse("'system' and 'from' are both " + name + ". Give two systems, " + example +
-                      ".");
+        return refuse(tr("system_move.system_from_both_give_two", {name, example}));
     const auto a = position_of(place->in(*game)), b = position_of(other->in(*game));
     if (a == b)
-        return refuse(name + " and " + from +
-                      " are at the same place, so there is no line between them to move along. "
-                      "Move " +
-                      name + " a little first, for example system.move systems='[\"" + name +
-                      "\"]' by='[10, 0, 0]'. Nothing was written.");
+        return refuse(tr("system_move.same_place_there_no_line", {name, from}));
     const journey_sums sums(*game);
     const auto now = sums.between(place->cluster, a, b);
     int wanted = 0;
     if (by_legs) {
         if (!whole_from(args["legs"], 1, 1000))
-            return refuse("'legs' must be a whole number from 1 to 1000, for example legs=2.");
+            return refuse(tr("system_move.legs_must_whole_number_from"));
         const auto legs = args["legs"].get<int>();
         // (The nearest distance to the present one that has so many.)
         for (int step = 0; step <= 2 * farthest && wanted == 0; ++step)
@@ -187,35 +174,35 @@ result set_distance(studio_session& on, const std::string& command, const json& 
                 if (wanted == 0 && distance > 0 && sums.of(place->cluster, distance).legs == legs)
                     wanted = distance;
         if (wanted == 0)
-            return refuse("No journey in this game has " + std::to_string(legs) +
-                          (legs == 1 ? " leg" : " legs") + ". " + name + " is " +
-                          std::to_string(now.legs) + (now.legs == 1 ? " leg" : " legs") + " from " +
-                          from + " now. Give another number, for example legs=2.");
+            return refuse(tr(
+                "system_move.no_journey_game_has_from",
+                {std::to_string(legs), (legs == 1 ? tr("system_move.leg") : tr("system_move.legs")),
+                 name, std::to_string(now.legs),
+                 (now.legs == 1 ? tr("system_move.leg") : tr("system_move.legs")), from}));
     } else {
         if (!whole_from(args["distance"], 1, farthest))
-            return refuse("'distance' must be a whole number from 1 to 32767, in units of the "
-                          "chart, for example distance=75.");
+            return refuse(tr("system_move.distance_must_whole_number_from"));
         wanted = args["distance"].get<int>();
     }
     const auto to = moved_to_distance(a, b, wanted, [&](int distance) {
         return !by_legs || sums.of(place->cluster, distance).legs == args["legs"].get<int>();
     });
     if (!to)
-        return refuse("The move would put " + name +
-                      " outside the chart, where the numbers go from -32768 to 32767. Give a "
-                      "smaller distance. Nothing was written.");
+        return refuse(tr("system_move.move_would_put_outside_chart", {name}));
     data_edit edit(on);
     if (auto ok = put_at(edit, *place, *game, *to); !ok)
         return std::unexpected(ok.error());
     return edit.finish(command, args, *game, [&](data_edit& say, const held_game& after) {
         const auto is = sums.between(place->cluster, *to, b);
-        say.say(name + " is at " + place_words(*to) + " now, " + std::to_string(is.distance) +
-                (is.distance == 1 ? " unit and " : " units and ") + std::to_string(is.legs) +
-                (is.legs == 1 ? " leg" : " legs") + " from " + from + ".");
+        say.say(tr("system_move.now_from",
+                   {name, place_words(*to), std::to_string(is.distance),
+                    (is.distance == 1 ? tr("system_move.unit") : tr("system_move.units")),
+                    std::to_string(is.legs),
+                    (is.legs == 1 ? tr("system_move.leg") : tr("system_move.legs")), from}));
         if (!by_legs && is.distance != wanted)
-            say.say("The places of the chart are whole numbers, and none on the line is exactly " +
-                    std::to_string(wanted) + (wanted == 1 ? " unit away, so" : " units away, so") +
-                    " the nearest was taken.");
+            say.say(tr("system_move.places_chart_whole_numbers_none",
+                       {std::to_string(wanted), (wanted == 1 ? tr("system_move.unit_away")
+                                                             : tr("system_move.units_away"))}));
         tell_moves(say, *game, after, {*place});
     });
 }
@@ -270,34 +257,26 @@ std::optional<std::array<int, 3>> moved_to_distance(const std::array<int, 3>& at
 
 void add_system_move_commands(std::vector<command>& all) {
     static const argument cluster{"cluster", type::whole, false,
-                                  "the cluster the systems are in, needed only where two clusters "
-                                  "have a system of that name"};
+                                  tr("system_move.cluster_systems_needed_only_where")};
     all.push_back(
-        {"system.move", true,
-         "moves one star system or several together, and says how the legs, the fuel and the days "
-         "of the journeys change. It reaches new games only",
+        {"system.move", true, tr("system_move.moves_one_star_system_several"),
          with_data_arguments(
-             {{"systems", type::list, true,
-               "the names of the systems to move, as [\"Harbour\", \"Margin\"]"},
-              {"by", type::list, true, "how far: across, down and up on the chart, as [10, 0, -5]"},
+             {{"systems", type::list, true, tr("system_move.names_systems_move_harbour_margin")},
+              {"by", type::list, true, tr("system_move.how_far_across_down_up")},
               cluster}),
          move});
     all.push_back({"system.distances",
                    false,
-                   "every two star systems with their distance and the legs, the fuel and the days "
-                   "of the journey between them",
-                   {{"system", type::text, false, "only the journeys of this system"}, cluster},
+                   tr("system_move.every_two_star_systems_their"),
+                   {{"system", type::text, false, tr("system_move.only_journeys_system")}, cluster},
                    distances});
     all.push_back(
-        {"system.set_distance", true,
-         "moves a star system along the line from another, until it is as far from it as asked. It "
-         "reaches new games only",
+        {"system.set_distance", true, tr("system_move.moves_star_system_along_line"),
          with_data_arguments(
-             {{"system", type::text, true, "the system that moves"},
-              {"from", type::text, true, "the system it is measured from, which stays"},
-              {"distance", type::whole, false, "how far, in units of the chart, as 75"},
-              {"legs", type::whole, false,
-               "in place of the distance: how many legs the journey is to have, as 2"},
+             {{"system", type::text, true, tr("system_move.system_moves")},
+              {"from", type::text, true, tr("system_move.system_measured_from_which_stays")},
+              {"distance", type::whole, false, tr("system_move.how_far_units_chart_75")},
+              {"legs", type::whole, false, tr("system_move.place_distance_how_many_legs")},
               cluster}),
          set_distance});
 }

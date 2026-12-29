@@ -17,6 +17,8 @@
 #   8. Every directory of the layered code (games/common, games/dos16, games/wide, engine) is read by the rules 3 and 5,
 #      and a side's directory whose shared twin is a building block of the hooks (games/common/<x>) is held by rule 2 too:
 #      a directory added to a side cannot slip past them.
+#   9. The files of words (lang/, app/studio/lang/) have every key the code asks for, and none that it does not
+#      (tools/lint_words.py).
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -144,6 +146,11 @@ done < <(git ls-files -- games/common games/dos16 games/wide engine | sed -n 's|
 if [ -n "$uncovered" ]; then
     echo "lint: a directory of the layered code is not read by every rule that reads its layer:"
     printf '%s' "$uncovered"
+    status=1
+fi
+# (A key with no words would be shown as it is written.)
+if ! hits=$(python3 tools/lint_words.py); then
+    echo "$hits"
     status=1
 fi
 exit $status

@@ -2,7 +2,7 @@
 // What the forms of the Systems, Ships and Parts workspaces are put together from.
 
 #include "studio/core/json_edit.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 
 #include <algorithm>

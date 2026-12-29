@@ -2,7 +2,7 @@
 // points as circles to drag. A circle let go is one change (path_model.h).
 
 #include "studio/window/app.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

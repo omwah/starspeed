@@ -6,6 +6,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
 
@@ -100,8 +101,7 @@ json row_of(const game_word& one) {
 result find(studio_session& on, const std::string&, const json& args) {
     const auto most = args.value("most", json(usual_most));
     if (!whole_from(most, 1, highest_most))
-        return refuse("The value of most must be a whole number from 1 to " +
-                      std::to_string(highest_most) + ", for example most=200.");
+        return refuse(tr("word.value_most_must_whole_number", {std::to_string(highest_most)}));
     const auto game = read_game(on.pack);
     if (!game)
         return std::unexpected(game.error());
@@ -130,14 +130,11 @@ result find(studio_session& on, const std::string&, const json& args) {
     json out{{"found", found}, {"of", all->size()}};
     json says = json::array();
     if (rows.size() < found)
-        says.push_back(
-            "Only the first " + std::to_string(rows.size()) + " of " + std::to_string(found) +
-            " are listed. Give text=... to look for fewer, or most=" +
-            std::to_string(std::min<std::size_t>(found, highest_most)) + " to list more.");
+        says.push_back(tr("word.only_first_listed_give_text",
+                          {std::to_string(rows.size()), std::to_string(found),
+                           std::to_string(std::min<std::size_t>(found, highest_most))}));
     if (found == 0)
-        says.push_back("Nothing was found among the " + std::to_string(all->size()) +
-                       " words of the pack. Capital letters do not count, and text=... is looked "
-                       "for in the words, in where they are shown and in their places.");
+        says.push_back(tr("word.nothing_found_among_words_pack", {std::to_string(all->size())}));
     if (!args.value("days", false) || found > 0)
         for (auto& line : days_wrong(*all, {}))
             says.push_back(std::move(line));
@@ -167,20 +164,17 @@ result set(studio_session& on, const std::string& command, const json& args) {
     const auto place = args["place"].get<std::string>(), text = args["text"].get<std::string>();
     const auto* const one = word_called(*all, on.pack, place);
     if (!one)
-        return core::fail(core::errc::not_found,
-                          "The pack has no words at " + place +
-                              ". A place is a file, # and where the words are in it, for example "
-                              "place=" +
-                              (all->empty()
-                                   ? std::string("menus.json#pages/main_menu/choices/0/label")
-                                   : told_place(all->front().at.front().place)) +
-                              ". The command words.find text=... lists places.");
+        return core::fail(
+            core::errc::not_found,
+            tr("word.pack_has_no_words_place",
+               {place, (all->empty() ? std::string("menus.json#pages/main_menu/choices/0/label")
+                                     : told_place(all->front().at.front().place))}));
     if (!one->why_not.empty())
-        return refuse(one->why_not + " Nothing was written.");
+        return refuse(tr("word.nothing_written", {one->why_not}));
     const auto* const talk = member_that(*one, is_talk);
     if (const auto fault = words_fault(one->words, text, talk != nullptr))
-        return refuse(*fault +
-                      (fault->ends_with('"') ? ". Nothing was written." : " Nothing was written."));
+        return refuse(*fault + (fault->ends_with('"') ? tr("word.nothing_written_2")
+                                                      : tr("word.nothing_written_3")));
     if (const auto* const system = member_that(*one, is_system_name)) {
         const auto parts = place_parts(system->place.at);
         const auto cluster = std::stoi(system->place.file.substr(9));
@@ -206,7 +200,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
             owner_of_encounter(**held) == script_owner::studio) {
             auto doc = parse_json(**held);
             if (!doc)
-                return refuse("The studio cannot read " + file + ".");
+                return refuse(tr("word.studio_cannot_read", {file}));
             doc->erase(std::string(encounter_owner_key));
             const json was = (*doc)["notice"];
             (*doc)["notice"] = text;
@@ -231,9 +225,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
             continue;
         }
         if (member.words != one->words)
-            edit.say(told_place(member.place) + " said \"" + member.words +
-                     "\" until now, though it is a copy of the same words. It says the new words "
-                     "too.");
+            edit.say(
+                tr("word.said_until_now_though_copy", {told_place(member.place), member.words}));
         if (const auto ok = edit.set(file, at, text); !ok)
             return std::unexpected(ok.error());
     }
@@ -270,16 +263,14 @@ result set(studio_session& on, const std::string& command, const json& args) {
             return;
         now = *found;
         if (now->fit && !now->fit->fits)
-            to.say(room_words(*now) + " Give shorter words, or look at them in the game.");
+            to.say(tr("word.give_shorter_words_look_them", {room_words(*now)}));
         for (const auto& line : days_wrong({*now}, {}))
             to.say(line);
         if (!one->also.empty()) {
             std::vector<std::string> places;
             for (const auto& other : one->also)
                 places.push_back(told_place(other));
-            to.say("The old words are also at " + listed(places) +
-                   ". They were not changed, because the pack does not say that they are the same "
-                   "words.");
+            to.say(tr("word.old_words_also_they_were", {listed(places)}));
         }
     });
     if (out && now)
@@ -290,34 +281,22 @@ result set(studio_session& on, const std::string& command, const json& args) {
 } // namespace
 
 void add_word_commands(std::vector<command>& all) {
+    all.push_back({"words.find",
+                   false,
+                   tr("word.lists_words_player_reads_from"),
+                   {{"text", type::text, false, tr("word.what_look_words_where_they")},
+                    {"place", type::text, false, tr("word.only_words_whose_place_begins")},
+                    {"too_long", type::flag, false, tr("word.true_only_words_do_not")},
+                    {"days", type::flag, false, tr("word.true_only_words_say_day")},
+                    {"wrong_days", type::flag, false, tr("word.true_only_words_say_day_star")},
+                    {"copies_differ", type::flag, false, tr("word.true_only_words_whose_two")},
+                    {"most", type::whole, false, tr("word.most_list_from_1_5000")}},
+                   find});
     all.push_back(
-        {"words.find",
-         false,
-         "Lists the words the player reads, from every file of the pack: where the game shows "
-         "them, whether they fit there, the places that have the same words a second time, and "
-         "the days they say. Without arguments, the first 100 of all.",
-         {{"text", type::text, false,
-           "what to look for in the words, in where they are shown and in their places (capital "
-           "letters do not count)"},
-          {"place", type::text, false,
-           "only words whose place begins so, for example content/fight_words.json"},
-          {"too_long", type::flag, false, "true: only words that do not fit where they are shown"},
-          {"days", type::flag, false, "true: only words that say a day or a number of days"},
-          {"wrong_days", type::flag, false,
-           "true: only words that say a day of a star system which the system does not have"},
-          {"copies_differ", type::flag, false,
-           "true: only words whose two copies do not say the same"},
-          {"most", type::whole, false, "the most to list, from 1 to 5000 (100 where not given)"}},
-         find});
-    all.push_back({"words.set", true,
-                   "Changes words the player reads, at every place that has them as a copy. The "
-                   "name of a star system, a part or another item is changed by system.rename, "
-                   "part.rename or item.set, which this command runs.",
-                   with_data_arguments({{"place", type::text, true,
-                                         "where the words are, as words.find tells it, for example "
-                                         "content/fight_words.json#fleet_gone"},
-                                        {"text", type::text, true, "the new words, on one line"}}),
-                   set});
+        {"words.set", true, tr("word.changes_words_player_reads_every"),
+         with_data_arguments({{"place", type::text, true, tr("word.where_words_words_find_tells")},
+                              {"text", type::text, true, tr("word.new_words_on_one_line")}}),
+         set});
 }
 
 } // namespace starspeed::studio

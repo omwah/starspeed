@@ -4,6 +4,7 @@
 #include "games/wide/supply/lighting_json.h"
 #include "studio/core/looks.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -128,16 +129,11 @@ std::string why_not_steady(const games::supply::particle_effects& kinds, const s
     for (const auto& [other, kind] : kinds)
         if (kind.rate > 0)
             steady += (steady.empty() ? "" : ", ") + other;
-    const std::string why =
-        found == kinds.end()
-            ? "The pack has no kind of particles named '" + name + "'."
-            : "The particles '" + name +
-                  "' leave in a burst only, and an emitter gives them off steadily. Give them a "
-                  "rate with particle.set, for example values={\"rate\": 16}.";
-    return why + (steady.empty()
-                      ? " It has none that an emitter can give off. The command particle.set makes "
-                        "one, for example particle.set name=steam values={}."
-                      : " An emitter can give off these: " + steady + ".");
+    const std::string why = found == kinds.end()
+                                ? tr("particles.pack_has_no_kind_particles", {name})
+                                : tr("particles.particles_leave_burst_only_emitter", {name});
+    return why + (steady.empty() ? tr("particles.has_none_emitter_can_give")
+                                 : tr("particles.emitter_can_give_off_these", {steady}));
 }
 
 } // namespace starspeed::studio

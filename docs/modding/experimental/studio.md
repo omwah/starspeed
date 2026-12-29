@@ -1428,10 +1428,10 @@ the Words workspace, and with `sound=NAME` the Sounds workspace.
 
 ### Words
 
-Every word the window shows of its own is in `app/studio/lang/en.json`, one text for each key; `{0}`, `{1}` stand
-for what is put in. The English is built into the program. The build also puts the file in `studio-data/lang/`
-beside the program, where it can be changed with no new build. Another language is a file of the same form there,
-`<code>.json`, chosen with `language=CODE`; a key it has not is shown in English. There is English only.
+Every word the window shows of its own is in `app/studio/lang/en.json`, and what the commands answer (errors, warnings
+and `describe`) in `app/studio/lang/commands/en.json`. The English is built into the program, and the files beside it, in
+`studio-data/lang/`, can be changed with no new build. [Changing the programs' words](../words.md) says how, and how to
+add a language, which the option `--language CODE` chooses. There is English only.
 
-Not in these files: the names of the script's calls in the playlist, key names, and what the commands answer
-(errors and `describe`), which the command line shares.
+Not in these files: the names of the script's calls in the playlist, key names, and the names of values and kinds that
+the commands answer with, which programs read.

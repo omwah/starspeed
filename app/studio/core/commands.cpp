@@ -13,6 +13,7 @@
 #include "studio/core/preview.h"
 #include "studio/core/scratch.h"
 #include "studio/core/sounds.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 #include "studio/core/talk_commands.h"
 #include "studio/core/timeline_script.h"
@@ -71,7 +72,7 @@ core::result<std::string> text_of(const project& pack, const std::string& path) 
     if (!text)
         return std::unexpected(text.error());
     if (!*text)
-        return missing("The pack has no file named " + path + ".");
+        return missing(tr("commands.pack_has_no_file_named", {path}));
     return std::move(**text);
 }
 
@@ -146,9 +147,7 @@ std::vector<std::string> names_in(const project& pack, std::string_view folder,
 /// The path of the set file of the scene or the room `name`.
 core::result<std::string> set_of(const std::string& name, bool room) {
     if (!s3::scene_name(name))
-        return refuse("'" + name +
-                      "' cannot be used as a name. A name has 1 to 24 lower case letters, digits "
-                      "and '_', and starts with a letter, for example quiet_hail.");
+        return refuse(tr("commands.cannot_used_name_name_has", {name}));
     return room ? games::room::set_path(name) : s3::set_path(name);
 }
 
@@ -199,12 +198,10 @@ core::result<void> keeps_pieces(const project& pack, const s3::set_record& was,
         for (const auto& [body, id] : clips) {
             const auto before = model_in(was, body), after = model_in(is, body);
             if (before != after && !after.empty() && has(before, id) && !has(after, id))
-                return refuse("The body '" + body + "' was not given the model " + after +
-                              ", because " + path + " has a clip of the " + one + " '" + id +
-                              "', which that model has not. Take the clip out first with "
-                              "clip.remove, or put " +
-                              (one == "light" ? "a light" : "an emitter") +
-                              " of that name on the model with " + command + ".");
+                return refuse(tr("commands.body_not_given_model_because",
+                                 {body, after, path, one, id,
+                                  (one == "light" ? tr("commands.light") : tr("commands.emitter")),
+                                  command}));
         }
         return {};
     };
@@ -248,9 +245,8 @@ core::result<void> keeps_names(const project& pack, const file_change& file, con
         if (std::ranges::find(kept, name) == kept.end() &&
             (script->find("\"" + name + "\"") != std::string::npos ||
              script->find("'" + name + "'") != std::string::npos))
-            return refuse("'" + name + "' was not removed, because " + found->second.script +
-                          " names it and would then not run. Take the name out of the script "
-                          "first.");
+            return refuse(
+                tr("commands.not_removed_because_names_would", {name, found->second.script}));
     return keeps_pieces(pack, *was, *is, found->second.script, *script);
 }
 
@@ -303,8 +299,7 @@ result change_member(studio_session& on, const std::string& command, const std::
     if (!text)
         return std::unexpected(text.error());
     if (!s3::scene_name(id))
-        return refuse("'" + id + "' cannot be used as a name among a scene's " + list +
-                      ". Use lower case letters, digits and '_', for example wide_view.");
+        return refuse(tr("commands.cannot_used_name_among_scenes", {id, list}));
     const auto at = member_of(*text, list, id);
     if (!at)
         return std::unexpected(at.error());
@@ -329,9 +324,7 @@ result change_member(studio_session& on, const std::string& command, const std::
     } else {
         for (const auto& [key, value] : values.items()) {
             if (key == "id" || key.find('/') != std::string::npos)
-                return refuse("'" + key +
-                              "' cannot be changed with this command. Remove the member and add "
-                              "it again under the new value.");
+                return refuse(tr("commands.cannot_changed_command_remove_member", {key}));
             const std::string place = *at + "/" + key;
             if (value.is_null() && !json_at(*text, place))
                 continue;
@@ -356,8 +349,7 @@ result remove_member(studio_session& on, const std::string& command, const std::
     if (!at)
         return std::unexpected(at.error());
     if (at->empty())
-        return missing("The scene " + scene + " has no '" + id + "' among its " + list +
-                       ". The command scene.show lists what it has.");
+        return missing(tr("commands.scene_has_no_among_command", {scene, id, list}));
     auto made = json_remove(*text, *at);
     if (!made)
         return std::unexpected(made.error());
@@ -414,9 +406,7 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
     if (!source || !target)
         return std::unexpected(!source ? source.error() : target.error());
     if (to.starts_with("room_"))
-        return refuse("'" + to +
-                      "' cannot be a new scene's name, because names that start with room_ are "
-                      "kept for the scripts of rooms. Choose another, for example quiet_hail.");
+        return refuse(tr("commands.cannot_new_scenes_name_because", {to}));
     const std::string script = std::string(own_scripts) + to + ".lua";
     const auto scripts = definitions(on.pack);
     if (!scripts)
@@ -426,12 +416,10 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
         if (!there)
             return std::unexpected(there.error());
         if (*there)
-            return refuse("The pack already has a file named " + path +
-                          ". Choose another name for the new scene.");
+            return refuse(tr("commands.pack_already_has_file_named", {path}));
     }
     if (scripts->contains(to))
-        return refuse("A script already registers a scene named '" + to +
-                      "'. Choose another name for the new scene.");
+        return refuse(tr("commands.script_already_registers_scene_named", {to}));
     const auto text = text_of(on.pack, *source);
     if (!text)
         return std::unexpected(text.error());
@@ -445,30 +433,24 @@ result copy_scene(studio_session& on, const std::string& command, const std::str
     auto done = hold(on, command, {{*target, *text}, {script, scene_script(to, shots)}});
     if (!done)
         return done;
-    (*done)["note"] = "the set file is copied; the movements of a hand-written script are not";
+    (*done)["note"] = tr("commands.set_file_copied_movements_hand");
     return done;
 }
 
 result shots_command(studio_session& on, const std::string& command, const std::string& scene,
                      const json* wanted) {
     if (!s3::scene_name(scene))
-        return refuse("'" + scene +
-                      "' cannot be a scene's name. The command pack.list shows the pack's scenes.");
+        return refuse(tr("commands.cannot_scenes_name_command_pack", {scene}));
     const std::string script = std::string(own_scripts) + scene + ".lua";
     const auto text = text_of(on.pack, script);
     if (!text || owner_of(*text) != script_owner::studio)
-        return refuse("The studio cannot change the shots of '" + scene + "', because " + script +
-                      " is not there or was changed by hand. The command scene.copy makes a new "
-                      "scene whose shots the studio can change.");
+        return refuse(tr("commands.studio_cannot_change_shots_because", {scene, script}));
     // (The studio writes timelines and rooms into the same folder: a shots script is one that
     // writing its own shots again gives back.)
     std::string plain = *text;
     std::erase(plain, '\r');
     if (scene_script(scene, shots_of(plain)) != plain)
-        return refuse("The studio cannot change the shots of '" + scene + "', because " + script +
-                      " is not a script of shots: it is a timeline or a room's script. The "
-                      "commands timeline.show and room.info show those, and scene.copy makes a "
-                      "new scene of shots.");
+        return refuse(tr("commands.studio_cannot_change_shots_because_not", {scene, script}));
     if (!wanted) {
         json out = json::array();
         for (const auto& one : shots_of(*text))
@@ -487,17 +469,13 @@ result shots_command(studio_session& on, const std::string& command, const std::
         if (!one.is_object() || !one.contains("camera") || !one["camera"].is_string() ||
             (one.contains("ticks") && !one["ticks"].is_number_integer()) ||
             one.size() > (one.contains("ticks") ? 2u : 1u))
-            return refuse(
-                "Each shot must be an object with a \"camera\" of the set and, if wanted, "
-                "\"ticks\" as a whole number, for example {\"camera\": \"wide\", "
-                "\"ticks\": 210}.");
+            return refuse(tr("commands.each_shot_must_object_camera"));
         shot made{one["camera"].get<std::string>(), one.value("ticks", shot_ticks)};
         if (std::ranges::none_of(set->cameras, [&](const auto& c) { return c.id == made.camera; }))
-            return refuse("The set of '" + scene + "' has no camera named '" + made.camera +
-                          "'. The command scene.show lists its cameras.");
+            return refuse(tr("commands.set_has_no_camera_named", {scene, made.camera}));
         if (made.ticks < 1 || made.ticks > most_ticks)
-            return refuse("A shot's ticks must be a whole number from 1 to " +
-                          std::to_string(most_ticks) + ", for example 210 for three seconds.");
+            return refuse(
+                tr("commands.shots_ticks_must_whole_number", {std::to_string(most_ticks)}));
         shots.push_back(std::move(made));
     }
     return hold(on, command, {{script, scene_script(scene, shots)}});
@@ -553,9 +531,7 @@ result list(const project& pack, const std::string& kind) {
             out[std::string(f.kind)] = names_in(pack, f.dir, f.ending);
         }
     if (!known)
-        return refuse("There is no kind named '" + kind +
-                      "'. The kinds are scenes, rooms, conversations, encounters, bodies, "
-                      "scenes2d, layouts, scripts, models, pictures and sprites.");
+        return refuse(tr("commands.there_no_kind_named_kinds", {kind}));
     return out;
 }
 
@@ -599,22 +575,18 @@ result check(const project& pack) {
 core::result<preview_of> what_to_play(const json& args) {
     preview_of out;
     if (args.contains("scene") + args.contains("room") + args.contains("encounter") != 1)
-        return refuse("Give one of scene, room and encounter, for example scene=quiet_hail.");
+        return refuse(tr("commands.give_one_scene_room_encounter"));
     out.room = args.contains("room");
     out.encounter = args.contains("encounter");
     out.name = args[out.encounter ? "encounter" : out.room ? "room" : "scene"].get<std::string>();
     if (!s3::scene_name(out.name))
-        return refuse("'" + out.name +
-                      "' cannot be the name of a scene or a room. The command pack.list shows "
-                      "the pack's scenes and rooms.");
+        return refuse(tr("commands.cannot_name_scene_room_command", {out.name}));
     if (args.contains("args"))
         out.args = args["args"].dump();
     if (args.contains("answers"))
         for (const auto& one : args["answers"]) {
             if (!one.is_number_integer())
-                return refuse(
-                    "The answers must be a list of whole numbers, one for each choice, for "
-                    "example [1,2].");
+                return refuse(tr("commands.answers_must_list_whole_numbers"));
             out.answers.push_back(one.get<int>());
         }
     return out;
@@ -623,10 +595,7 @@ core::result<preview_of> what_to_play(const json& args) {
 core::result<void> video_size_is_known(const std::string& size) {
     if (size == "720p" || size == "1080p" || size == "1440p" || size == "4k")
         return {};
-    return core::fail(core::errc::invalid,
-                      "'" + size +
-                          "' is not a size. The sizes are 720p, 1080p, 1440p and 4k, for example "
-                          "size=1080p.");
+    return core::fail(core::errc::invalid, tr("commands.not_size_sizes_720p_1080p", {size}));
 }
 
 /// Takes `lights` of the arguments, which is for a 3D scene.
@@ -636,13 +605,9 @@ core::result<void> take_lights(const json& args, preview_of& what) {
     what.lights = args["lights"].get<std::string>();
     if (what.lights != "off" && what.lights != "medium" && what.lights != "high" &&
         what.lights != "no-card")
-        return refuse("'" + what.lights +
-                      "' is not a way to draw the lighting. The ways are off, medium, high and "
-                      "no-card, which is what a computer without a graphics card draws, for "
-                      "example lights=high.");
+        return refuse(tr("commands.not_way_draw_lighting_ways", {what.lights}));
     if (what.room || what.encounter)
-        return refuse("Lighting is for the pictures of a 3D scene only: leave lights out for a "
-                      "room or an encounter.");
+        return refuse(tr("commands.lighting_pictures_3d_scene_only"));
     return {};
 }
 
@@ -652,9 +617,7 @@ result draw(studio_session& on, const json& args) {
         return draw_encounter_view(on, args);
     for (const char* key : {"view", "of", "eye", "aim", "select"})
         if (args.contains(key))
-            return refuse("'" + std::string(key) +
-                          "' is for a view of an encounter: give encounter and view too, for "
-                          "example encounter=slag_ambush view=cockpit.");
+            return refuse(tr("commands.view_encounter_give_encounter_view", {std::string(key)}));
     auto what = what_to_play(args);
     if (what)
         if (auto ok = take_lights(args, *what); !ok)
@@ -666,8 +629,7 @@ result draw(studio_session& on, const json& args) {
     for (const auto& one : given.is_array() ? given : json::array({given})) {
         if (!one.is_number_integer() || one.get<std::int64_t>() < 0 ||
             one.get<std::int64_t>() > most_ticks)
-            return refuse("A tick must be a whole number from 0 to " + std::to_string(most_ticks) +
-                          ", for example 70 for one second.");
+            return refuse(tr("commands.tick_must_whole_number_from", {std::to_string(most_ticks)}));
         ticks.push_back(one.get<std::int64_t>());
     }
     // (Lighting is drawn at a size only.)
@@ -675,13 +637,12 @@ result draw(studio_session& on, const json& args) {
                              : what->lights.empty() ? ""
                                                     : "1080p";
     if (!size.empty() && (what->room || what->encounter))
-        return refuse("A size is for the pictures of a 3D scene only: leave size out for a room "
-                      "or an encounter.");
+        return refuse(tr("commands.size_pictures_3d_scene_only"));
     if (args.contains("size"))
         if (auto ok = video_size_is_known(size); !ok)
             return std::unexpected(ok.error());
     if (ticks.empty() || ticks.size() > 64)
-        return refuse("Give from 1 to 64 ticks, for example tick=70 or tick=[0,70].");
+        return refuse(tr("commands.give_from_1_64_ticks"));
     const fs::path out = path_of(args["out"].get<std::string>());
     std::vector<std::pair<std::int64_t, fs::path>> pictures;
     json written = json::array();
@@ -704,14 +665,10 @@ result draw(studio_session& on, const json& args) {
         return done;
     const auto asks = on.pack.read(lighting_file);
     if (asks && !*asks)
-        done["says"].push_back("The pack does not ask for lighting, so the picture is the same "
-                               "whatever lights is. The command lighting.set values={} asks for "
-                               "it.");
+        done["says"].push_back(tr("commands.pack_does_not_ask_lighting"));
     else if ((what->lights == "medium" || what->lights == "high") &&
              !by->starts_with("the graphics card"))
-        done["says"].push_back("The picture was drawn without a graphics card, so it has no "
-                               "lighting, though lights is " +
-                               what->lights + ".");
+        done["says"].push_back(tr("commands.picture_drawn_without_graphics_card", {what->lights}));
     return done;
 }
 
@@ -727,14 +684,11 @@ core::result<std::unique_ptr<video_job>> video_asked(studio_session& on, const j
         return std::unexpected(ok.error());
     const std::int64_t fps = args.contains("fps") ? args["fps"].get<std::int64_t>() : 60;
     if (fps != 30 && fps != 60)
-        return core::fail(core::errc::invalid,
-                          "A video has 30 or 60 frames a second, for example fps=30.");
+        return core::fail(core::errc::invalid, tr("commands.video_has_30_60_frames"));
     const fs::path out = path_of(args["out"].get<std::string>());
     const auto ending = utf8(out.extension());
     if (ending != ".mp4" && ending != ".mkv" && ending != ".mov")
-        return core::fail(core::errc::invalid,
-                          "The video's file must end in .mp4, .mkv or .mov, for example "
-                          "out=launch.mp4.");
+        return core::fail(core::errc::invalid, tr("commands.videos_file_must_end_mp4"));
     return video_job::prepare(on.pack, on.game, *what, size, static_cast<int>(fps), out);
 }
 
@@ -759,8 +713,7 @@ json told(int number, const video_progress& one) {
 
 result film_start(studio_session& on, const json& args) {
     if (!on.stays)
-        return refuse("scene.video_start is for a studio that stays open, an agent's or a "
-                      "session's. Use scene.video, which waits until the video is made.");
+        return refuse(tr("commands.scene_video_start_studio_stays"));
     auto job = video_asked(on, args);
     if (!job)
         return std::unexpected(job.error());
@@ -812,20 +765,13 @@ result edit_set(studio_session& on, const std::string& name, const json& args, c
     // (A conversation is two files that must agree: only its own commands write them.)
     if (talk::is_talk_file(file))
         return core::fail(core::errc::invalid,
-                          file + " is part of a conversation, which this command does not write. "
-                                 "Use the talk. commands, such as talk.set_words.");
+                          tr("commands.part_conversation_which_command_does", {file}));
     if (file == cues_file)
         return core::fail(core::errc::invalid,
-                          file + " says what the sounds are, which this command does not write. "
-                                 "Use sound.set, for example sound.set name=effect.ui.confirm "
-                                 "values={\"volume\": 0.7}.");
+                          tr("commands.says_what_sounds_which_command", {file}));
     // (A data file's own commands say what a change does to saved games.)
     if (is_data_file(file))
-        return core::fail(core::errc::invalid,
-                          file +
-                              " is a data file, which this command does not write. Use data.set, "
-                              "for example data.set file=rules/fight.json at=player_hull "
-                              "value=900.");
+        return core::fail(core::errc::invalid, tr("commands.data_file_which_command_does", {file}));
     const auto text = text_of(on.pack, file);
     if (!text)
         return std::unexpected(text.error());
@@ -837,90 +783,79 @@ result edit_set(studio_session& on, const std::string& name, const json& args, c
 }
 
 const std::vector<command>& commands() {
-    static const argument scene{"scene", type::text, true, "the 3D scene's name"};
-    static const argument id{"id", type::text, true, "the body's or camera's name"};
+    static const argument scene{"scene", type::text, true, tr("commands.3d_scenes_name")};
+    static const argument id{"id", type::text, true, tr("commands.bodys_cameras_name")};
     static const argument values{"values", type::object, true,
-                                 "the keys to set, as the set file has them; null takes one away"};
-    static const argument file{"file", type::text, true, "the set file, as a path in the pack"};
-    static const argument at{"at", type::text, true,
-                             "the place, as bodies/tug/at: keys, and in a list an index or an id"};
+                                 tr("commands.keys_set_set_file_has")};
+    static const argument file{"file", type::text, true, tr("commands.set_file_path_pack")};
+    static const argument at{"at", type::text, true, tr("commands.place_bodies_tug_keys_list")};
     static const std::vector<argument> play{
-        {"scene", type::text, false, "a 3D scene's name"},
-        {"room", type::text, false, "or a room's"},
-        {"args", type::object, false, "what the script is given"},
-        {"answers", type::list, false, "the answers taken at its choices"}};
+        {"scene", type::text, false, tr("commands.3d_scenes_name_2")},
+        {"room", type::text, false, tr("commands.rooms")},
+        {"args", type::object, false, tr("commands.what_script_given")},
+        {"answers", type::list, false, tr("commands.answers_taken_choices")}};
     static const std::vector<command> all = [] {
         std::vector<argument> drawn = play;
-        drawn.push_back({"encounter", type::text, false,
-                         "an encounter's name: its cockpit as the game draws it, 140 ticks in"});
-        drawn.push_back({"view", type::text, false,
-                         "an encounter only: the ships where they are placed, as the window shows "
-                         "them: behind, cockpit or free (the composed view), or grid, above, side, "
-                         "front or composed_edit (an editing box)"});
-        drawn.push_back({"of", type::text, false,
-                         "an editing box: where the composed view looks from, behind, cockpit or "
-                         "free"});
         drawn.push_back(
-            {"eye", type::list, false, "free: where it looks from, [across, ahead, up]"});
+            {"encounter", type::text, false, tr("commands.encounters_name_cockpit_game_draws")});
         drawn.push_back(
-            {"aim", type::list, false, "free: what it looks at (the player's ship, left out)"});
-        drawn.push_back({"select", type::text, false,
-                         "an editing box: the ship chosen in it, player or ship:N"});
-        drawn.push_back({"tick", type::any, false, "the tick, or a list of them (70 a second)"});
+            {"view", type::text, false, tr("commands.encounter_only_ships_where_they")});
+        drawn.push_back({"of", type::text, false, tr("commands.editing_box_where_composed_view")});
+        drawn.push_back({"eye", type::list, false, tr("commands.free_where_looks_from_across")});
+        drawn.push_back({"aim", type::list, false, tr("commands.free_what_looks_players_ship")});
         drawn.push_back(
-            {"out", type::text, true, "the .png file (with several ticks, _<tick> is added)"});
-        drawn.push_back({"size", type::text, false,
-                         "a 3D scene only: 720p, 1080p, 1440p or 4k, drawn by the graphics card "
-                         "where there is one, with the bodies' edges smoothed"});
+            {"select", type::text, false, tr("commands.editing_box_ship_chosen_player")});
+        drawn.push_back({"tick", type::any, false, tr("commands.tick_list_them_70_second")});
+        drawn.push_back({"out", type::text, true, tr("commands.png_file_several_ticks_tick")});
+        drawn.push_back({"size", type::text, false, tr("commands.3d_scene_only_720p_1080p")});
         const argument lights{"lights", type::text, false,
-                              "a 3D scene only: how its lighting is drawn, off, medium, high or "
-                              "no-card (as a computer without a graphics card draws it)"};
+                              tr("commands.3d_scene_only_how_lighting")};
         drawn.push_back(lights);
-        std::vector<argument> filmed{{"scene", type::text, true, "the 3D scene's name"}};
+        std::vector<argument> filmed{{"scene", type::text, true, tr("commands.3d_scenes_name")}};
         filmed.insert(filmed.end(),
-                      {{"out", type::text, true, "the .mp4, .mkv or .mov file"},
-                       {"size", type::text, false, "720p, 1080p (the usual), 1440p or 4k"},
-                       {"fps", type::whole, false, "frames a second: 30 or 60 (the usual)"},
-                       {"args", type::object, false, "what the script is given"},
-                       {"answers", type::list, false, "the answers taken at its choices"},
+                      {{"out", type::text, true, tr("commands.mp4_mkv_mov_file")},
+                       {"size", type::text, false, tr("commands.720p_1080p_usual_1440p_4k")},
+                       {"fps", type::whole, false, tr("commands.frames_second_30_60_usual")},
+                       {"args", type::object, false, tr("commands.what_script_given")},
+                       {"answers", type::list, false, tr("commands.answers_taken_choices")},
                        lights});
         std::vector<command> made{
             {"describe",
              false,
-             "the commands and their arguments",
+             tr("commands.commands_their_arguments"),
              {},
              [](studio_session&, const std::string&, const json&) -> result {
                  return command_list();
              }},
             {"pack.info",
              false,
-             "the pack's name, script and state",
+             tr("commands.packs_name_script_state"),
              {},
              [](studio_session& on, const std::string&, const json&) { return info(on.pack); }},
             {"pack.list",
              false,
-             "what the pack holds",
-             {{"kind", type::text, false, "one kind only, as scenes or rooms"}},
+             tr("commands.what_pack_holds"),
+             {{"kind", type::text, false, tr("commands.one_kind_only_scenes_rooms")}},
              [](studio_session& on, const std::string&, const json& a) {
                  return list(on.pack, text_arg(a, "kind"));
              }},
             {"scene.show",
              false,
-             "a 3D scene: its set and whose its script is",
+             tr("commands.3d_scene_set_whose_script"),
              {scene},
              [](studio_session& on, const std::string&, const json& a) {
                  return show(on.pack, text_arg(a, "scene"), false);
              }},
             {"room.show",
              false,
-             "a room's set",
-             {{"room", type::text, true, "the room's name"}},
+             tr("commands.rooms_set"),
+             {{"room", type::text, true, tr("commands.rooms_name")}},
              [](studio_session& on, const std::string&, const json& a) {
                  return show(on.pack, text_arg(a, "room"), true);
              }},
             {"set.get",
              false,
-             "the value at a place of a set file",
+             tr("commands.value_place_set_file"),
              {file, at},
              [](studio_session& on, const std::string&, const json& a) -> result {
                  const auto text = text_of(on.pack, text_arg(a, "file"));
@@ -933,21 +868,21 @@ const std::vector<command>& commands() {
              }},
             {"set.set",
              true,
-             "sets the value at a place of a set file",
-             {file, at, {"value", type::any, true, "the value, as JSON"}},
+             tr("commands.sets_value_place_set_file"),
+             {file, at, {"value", type::any, true, tr("commands.value_json")}},
              [](studio_session& on, const std::string& n, const json& a) {
                  return edit_set(on, n, a, &a["value"]);
              }},
             {"set.remove",
              true,
-             "takes away a place of a set file",
+             tr("commands.takes_away_place_set_file"),
              {file, at},
              [](studio_session& on, const std::string& n, const json& a) {
                  return edit_set(on, n, a, nullptr);
              }},
             {"scene.set_body",
              true,
-             "changes or adds a body of a scene",
+             tr("commands.changes_adds_body_scene"),
              {scene, id, values},
              [](studio_session& on, const std::string& n, const json& a) {
                  return change_member(on, n, text_arg(a, "scene"), "bodies", text_arg(a, "id"),
@@ -955,7 +890,7 @@ const std::vector<command>& commands() {
              }},
             {"scene.set_camera",
              true,
-             "changes or adds a camera of a scene",
+             tr("commands.changes_adds_camera_scene"),
              {scene, id, values},
              [](studio_session& on, const std::string& n, const json& a) {
                  return change_member(on, n, text_arg(a, "scene"), "cameras", text_arg(a, "id"),
@@ -963,78 +898,71 @@ const std::vector<command>& commands() {
              }},
             {"scene.remove_body",
              true,
-             "takes a body out of a scene",
+             tr("commands.takes_body_out_scene"),
              {scene, id},
              [](studio_session& on, const std::string& n, const json& a) {
                  return remove_member(on, n, text_arg(a, "scene"), "bodies", text_arg(a, "id"));
              }},
             {"scene.remove_camera",
              true,
-             "takes a camera out of a scene",
+             tr("commands.takes_camera_out_scene"),
              {scene, id},
              [](studio_session& on, const std::string& n, const json& a) {
                  return remove_member(on, n, text_arg(a, "scene"), "cameras", text_arg(a, "id"));
              }},
             {"scene.copy",
              true,
-             "copies a scene's set as a new scene the studio owns",
+             tr("commands.copies_scenes_set_new_scene"),
              {scene,
-              {"to", type::text, true, "the new scene's name"},
-              {"ticks", type::whole, false, "how long each camera is held (210)"}},
+              {"to", type::text, true, tr("commands.new_scenes_name")},
+              {"ticks", type::whole, false, tr("commands.how_long_each_camera_held")}},
              [](studio_session& on, const std::string& n, const json& a) -> result {
                  const std::int64_t ticks = a.value("ticks", shot_ticks);
                  if (ticks < 1 || ticks > most_ticks)
-                     return refuse("The number of ticks must be a whole number from 1 to " +
-                                   std::to_string(most_ticks) + ", for example 210.");
+                     return refuse(tr("commands.number_ticks_must_whole_number",
+                                      {std::to_string(most_ticks)}));
                  return copy_scene(on, n, text_arg(a, "scene"), text_arg(a, "to"), ticks);
              }},
             {"scene.shots",
              true,
-             "the shots of a studio scene, or sets them",
-             {scene, {"shots", type::list, false, "[{\"camera\": name, \"ticks\": n}, ...]"}},
+             tr("commands.shots_studio_scene_sets_them"),
+             {scene, {"shots", type::list, false, tr("commands.camera_name_ticks_n")}},
              [](studio_session& on, const std::string& n, const json& a) {
                  return shots_command(on, n, text_arg(a, "scene"),
                                       a.contains("shots") ? &a["shots"] : nullptr);
              }},
             {"check",
              false,
-             "what the pack checker says of the pack",
+             tr("commands.what_pack_checker_says_pack"),
              {},
              [](studio_session& on, const std::string&, const json&) { return check(on.pack); }},
-            {"scene.log", false, "what a scene does, tick by tick, as the game plays it", play,
+            {"scene.log", false, tr("commands.what_scene_does_tick_tick"), play,
              [](studio_session& on, const std::string&, const json& a) { return log_of(on, a); }},
-            {"render", false, "a picture of a scene, a room or an encounter at a tick", drawn,
+            {"render", false, tr("commands.picture_scene_room_encounter_tick"), drawn,
              [](studio_session& on, const std::string&, const json& a) { return draw(on, a); }},
-            {"scene.video", false,
-             "a video of a 3D scene with its sound, drawn frame by frame by the graphics card "
-             "where there is one; it takes minutes, and needs the FFmpeg program",
-             filmed,
+            {"scene.video", false, tr("commands.video_3d_scene_sound_drawn"), filmed,
              [](studio_session& on, const std::string&, const json& a) { return film(on, a); }},
-            {"scene.video_start", false,
-             "starts a video as scene.video makes it and answers at once with its job number, so "
-             "that a long one can be waited for",
-             filmed,
+            {"scene.video_start", false, tr("commands.starts_video_scene_video_makes"), filmed,
              [](studio_session& on, const std::string&, const json& a) {
                  return film_start(on, a);
              }},
             {"scene.video_status",
              false,
-             "how a video started has got on: making (with the seconds made), done, failed or "
-             "stopped",
-             {{"job", type::whole, true, "the number scene.video_start gave"}},
+             tr("commands.how_video_started_has_got"),
+             {{"job", type::whole, true, tr("commands.number_scene_video_start_gave")}},
              [](studio_session& on, const std::string&, const json& a) {
                  return film_of(on, a, false);
              }},
             {"scene.video_stop",
              false,
-             "gives up a video started; no file is written",
-             {{"job", type::whole, true, "the number scene.video_start gave"}},
+             tr("commands.gives_up_video_started_no"),
+             {{"job", type::whole, true, tr("commands.number_scene_video_start_gave")}},
              [](studio_session& on, const std::string&, const json& a) {
                  return film_of(on, a, true);
              }},
             {"history",
              false,
-             "the changes saved, oldest first",
+             tr("commands.changes_saved_oldest_first"),
              {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.history();
@@ -1047,7 +975,7 @@ const std::vector<command>& commands() {
              }},
             {"undo",
              false,
-             "takes back the last change",
+             tr("commands.takes_back_last_change"),
              {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.undo();
@@ -1057,7 +985,7 @@ const std::vector<command>& commands() {
              }},
             {"redo",
              false,
-             "makes it again",
+             tr("commands.makes_again"),
              {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto done = on.pack.redo();
@@ -1067,7 +995,7 @@ const std::vector<command>& commands() {
              }},
             {"save",
              false,
-             "writes the changes held, and checks the pack",
+             tr("commands.writes_changes_held_checks_pack"),
              {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  const auto written = on.pack.save();
@@ -1080,7 +1008,7 @@ const std::vector<command>& commands() {
              }},
             {"discard",
              false,
-             "drops the changes held",
+             tr("commands.drops_changes_held"),
              {},
              [](studio_session& on, const std::string&, const json&) -> result {
                  on.pack.discard();
@@ -1140,16 +1068,15 @@ core::result<void> may_draw(const project& pack, const fs::path& out) {
     std::error_code error;
     const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
     if (error || out.extension() != ".png")
-        return refuse("The picture can only be written to a file whose name ends in .png.");
+        return refuse(tr("commands.picture_can_only_written_file"));
     const auto inside = real.lexically_relative(pack.dir());
     if (!inside.empty() && *inside.begin() != "..")
-        return refuse("The studio does not write a picture into the pack.");
+        return refuse(tr("commands.studio_does_not_write_picture"));
     if (fs::exists(out, error)) {
         std::ifstream in(out, std::ios::binary);
         char head[8] = {};
         if (!in.read(head, 8) || std::string_view(head, 8) != "\x89PNG\r\n\x1a\n")
-            return refuse("The studio did not write " + utf8(out) +
-                          ", because a file is already there and it is not a PNG picture.");
+            return refuse(tr("commands.studio_did_not_write_because", {utf8(out)}));
     }
     return {};
 }
@@ -1177,26 +1104,22 @@ result run_command(studio_session& on, const std::string& name, const json& args
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())
-        return missing("There is no command named '" + name +
-                       "'. The command describe lists the commands.");
+        return missing(tr("commands.there_no_command_named_command", {name}));
     if (!args.is_object())
-        return refuse("A command's arguments must be a JSON object, for example "
-                      "{\"scene\": \"quiet_hail\"}.");
+        return refuse(tr("commands.commands_arguments_must_json_object"));
     for (const auto& [key, value] : args.items()) {
         const auto takes =
             std::ranges::find_if(found->takes, [&](const argument& a) { return a.name == key; });
         if (takes == found->takes.end())
-            return refuse("The command " + name + " takes no argument named '" + key +
-                          "'. The command describe lists what each command takes.");
+            return refuse(tr("commands.command_takes_no_argument_named", {name, key}));
         if (!is_of(value, takes->kind))
-            return refuse("The argument '" + key + "' of " + name +
-                          " must be of this kind: " + std::string(type_words(takes->kind)) +
-                          ". The command describe lists what each command takes.");
+            return refuse(tr("commands.argument_must_kind_command_describe",
+                             {key, name, std::string(type_words(takes->kind))}));
     }
     for (const auto& a : found->takes)
         if (a.required && !args.contains(std::string(a.name)))
-            return refuse("The command " + name + " needs the argument '" + std::string(a.name) +
-                          "', which is " + std::string(a.what) + ".");
+            return refuse(tr("commands.command_needs_argument_which",
+                             {name, std::string(a.name), std::string(a.what)}));
     return found->run(on, name, args);
 }
 

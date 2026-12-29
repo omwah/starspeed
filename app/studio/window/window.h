@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace starspeed::studio {
 
@@ -34,7 +35,7 @@ struct window_options {
     std::string sound; ///< the Sounds workspace is shown, with this one (empty: it is not)
     std::string item;  ///< the Items workspace is shown, with this one (empty: it is not)
     std::string shown; ///< a resource the Inspector shows, as `model:ships:tug`
-    std::string language = "en"; ///< the language of the window's words
+    std::vector<std::string> troubles; ///< what the window says as it opens
     std::filesystem::path shot;  ///< draw the window into this .png with no window shown, and end
     int width = 1600, height = 900; ///< the window's size
     /// The interface's size in per cent, for this run (0: the one chosen before, else the

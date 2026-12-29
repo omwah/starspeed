@@ -4,9 +4,11 @@
 //   starspeed-studio [options] <pack dir> <command> [name=value ...]
 //   starspeed-studio [options] <pack dir> session     (one command a line on the input)
 
+#include "core/program_folder.h"
 #include "studio/core/agent.h"
 #include "studio/core/commands.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 #include "studio/window/encounter_picture.h"
 #include "studio/window/layout_view.h"
@@ -27,7 +29,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -49,42 +51,6 @@ namespace {
 namespace fs = std::filesystem;
 namespace studio = starspeed::studio;
 using json = nlohmann::ordered_json;
-
-constexpr std::string_view usage =
-    "usage: starspeed-studio [options] <pack dir> <command> [name=value ...]\n"
-    "       starspeed-studio [options] <pack dir> session\n"
-    "       starspeed-studio [options] <pack dir> agent\n"
-    "       starspeed-studio [options] <pack dir> [window [scene=NAME] [tick=N]]\n"
-    "       starspeed-studio [options] <pack dir> window talk=NAME [state=NAME]\n"
-    "       starspeed-studio [options] <pack dir> window room=NAME [select=ID]\n"
-    "       starspeed-studio [options] <pack dir> window encounter=NAME [select=player|ship:N]\n"
-    "           [view=behind|cockpit|free] [top=BOX] [bottom=BOX], where BOX is grid, above, "
-    "side,\n"
-    "           front or composed_edit\n"
-    "       starspeed-studio [options] <pack dir> window system=NAME\n"
-    "       starspeed-studio [options] <pack dir> window ship=player|CRAFT|PEOPLE/KIND\n"
-    "       starspeed-studio [options] <pack dir> window part=NAME\n"
-    "       starspeed-studio [options] <pack dir> window words=all|WORDS TO LOOK FOR|FILE#PLACE\n"
-    "       starspeed-studio [options] <pack dir> window sound=NAME\n"
-    "       starspeed-studio [options] <pack dir> window item=NAME\n"
-    "With no command, or `window`, the window opens. `window shot=FILE.png` draws it once into a\n"
-    "picture with no window shown (also select=camera:ID, body:ID or clip:NUMBER, width=N,\n"
-    "height=N, lights=off, medium, high or no-card, and around=yes, which looks at the body\n"
-    "selected from outside).\n"
-    "show=ID shows a resource in the Inspector, for example show=model:ships:tug.\n"
-    "scale=75, 100, 125, 150, 175 or 200 shows the whole interface at that per cent of its usual\n"
-    "size for this run. In the window, View > Interface size and Ctrl plus, Ctrl minus and Ctrl 0\n"
-    "change it and keep the choice.\n"
-    "language=CODE shows the window in that language, from the file CODE.json; anything the file\n"
-    "leaves out stays in English.\n"
-    "A value that reads as JSON is taken so (7, [1,2], {\"fov\":40}), else as text.\n"
-    "A command that changes the pack saves it at once. `session` reads a line of JSON for each\n"
-    "command, {\"command\": \"...\", \"args\": {...}}, and holds the changes until `save`.\n"
-    "`agent` serves an AI agent's program: the Model Context Protocol on the input and output.\n"
-    "The command `describe` lists the commands.\n"
-    "options: --by NAME      whose changes these are (kept in the history)\n"
-    "         --game FILE    the starspeed program that draws (else the one beside this one)\n"
-    "         --history DIR  where the undo histories are kept\n";
 
 #ifdef _WIN32
 std::string utf8(const fs::path& path) {
@@ -116,15 +82,13 @@ std::vector<std::string> arguments(int argc, char** argv) {
 
 /// The game's program beside this one.
 fs::path game_beside(const char* given) {
+    auto folder = starspeed::core::program_folder();
+    if (folder.empty())
+        folder = fs::absolute(given).parent_path();
 #ifdef _WIN32
-    wchar_t own[32768];
-    const DWORD length = GetModuleFileNameW(nullptr, own, 32768);
-    const fs::path self = length > 0 && length < 32768 ? fs::path(own) : fs::path(given);
-    return self.parent_path() / "starspeed.exe";
+    return folder / "starspeed.exe";
 #else
-    std::error_code error;
-    const fs::path self = fs::read_symlink("/proc/self/exe", error);
-    return (error ? fs::absolute(given) : self).parent_path() / "starspeed";
+    return folder / "starspeed";
 #endif
 }
 
@@ -142,29 +106,42 @@ starspeed::core::result<json> command(studio::studio_session& on, const std::str
         return studio::run_command(on, name, args);
     } catch (const std::exception& thrown) {
         return starspeed::core::fail(starspeed::core::errc::io,
-                                     "The command " + name +
-                                         " failed. The system says: " + thrown.what());
+                                     studio::tr("studio.command_failed", {name, thrown.what()}));
     }
 }
 
 starspeed::core::result<json> run_line(studio::studio_session& on, const std::string& line) {
     if (studio::nests_too_deep(line))
-        return starspeed::core::fail(
-            starspeed::core::errc::bad_format,
-            "The line was not read, because its lists and objects go more than 256 deep inside "
-            "each other. A command goes a few deep.");
+        return starspeed::core::fail(starspeed::core::errc::bad_format,
+                                     studio::tr("studio.line_too_deep"));
     const json asked = json::parse(line, nullptr, false);
     if (!asked.is_object() || !asked.contains("command") || !asked["command"].is_string())
         return starspeed::core::fail(starspeed::core::errc::bad_format,
-                                     "a line is {\"command\": \"...\", \"args\": {...}}");
+                                     studio::tr("studio.what_a_line_is"));
     return command(on, asked["command"].get<std::string>(),
                    asked.contains("args") ? asked["args"] : json::object());
 }
 
+/// Takes the words of `language` from the files beside this program, and prints what is wrong with
+/// them. The game's program, which this one runs, takes the same.
+std::vector<std::string> take_language(const std::string& language) {
+#ifdef _WIN32
+    _putenv_s("STARSPEED_LANGUAGE", language.c_str());
+#else
+    setenv("STARSPEED_LANGUAGE", language.c_str(), 1);
+#endif
+    auto troubles = studio::load_language(starspeed::core::program_folder(), language);
+    for (const auto& trouble : troubles)
+        std::fprintf(stderr, "starspeed-studio: %s\n", trouble.c_str());
+    return troubles;
+}
+
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
-/// The window, with what `args` from `from` on say of it.
-int window(studio::studio_session& on, const std::vector<std::string>& args, std::size_t from) {
+/// The window, with what `args` from `from` on say of it. `troubles` is what it says as it opens.
+int window(studio::studio_session& on, const std::vector<std::string>& args, std::size_t from,
+           std::vector<std::string> troubles) {
     studio::window_options options;
+    options.troubles = std::move(troubles);
     for (std::size_t i = from; i < args.size(); ++i) {
         const auto equals = args[i].find('=');
         const std::string key = args[i].substr(0, equals);
@@ -209,7 +186,7 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
         else if (key == "show")
             options.shown = value;
         else if (key == "language")
-            options.language = value;
+            options.troubles = take_language(value);
         else if (key == "shot")
             options.shot = path_of(value);
         else if (key == "width" && number >= 640 && number <= 8192)
@@ -220,25 +197,19 @@ int window(studio::studio_session& on, const std::vector<std::string>& args, std
             if (std::ranges::find(studio::interface_sizes, number) ==
                     studio::interface_sizes.end() ||
                 value != std::to_string(number)) {
-                std::fprintf(stderr,
-                             "starspeed-studio: scale=%s is not an interface size. It takes 75, "
-                             "100, 125, 150, 175 or 200, for example scale=150.\n",
-                             value.c_str());
+                std::fputs(studio::tr("studio.scale", {value}).c_str(), stderr);
                 return 2;
             }
             options.scale = static_cast<int>(number);
         } else {
-            std::fputs(usage.data(), stderr);
+            std::fputs(studio::tr("studio.usage").c_str(), stderr);
             return 2;
         }
     }
     try {
         return studio::run_window(on, options);
     } catch (const std::exception& thrown) {
-        std::fprintf(stderr,
-                     "starspeed-studio: the window stopped because of an error, and changes that "
-                     "were not saved are lost. The system says: %s\n",
-                     thrown.what());
+        std::fputs(studio::tr("studio.window_stopped", {thrown.what()}).c_str(), stderr);
         return 1;
     }
 }
@@ -251,6 +222,7 @@ int main(int argc, char** argv) {
     fs::path history = studio::default_state_dir();
     fs::path game = game_beside(argv[0]);
     std::string author = "command line";
+    std::string language;
     std::size_t at = 0;
     for (; at + 1 < args.size() && args[at].starts_with("--"); at += 2) {
         if (args[at] == "--by")
@@ -259,11 +231,14 @@ int main(int argc, char** argv) {
             game = path_of(args[at + 1]);
         else if (args[at] == "--history")
             history = path_of(args[at + 1]);
+        else if (args[at] == "--language")
+            language = args[at + 1];
         else
             break;
     }
+    [[maybe_unused]] auto troubles = take_language(starspeed::core::language_asked(language));
     if (args.size() < at + 1 || args[at].starts_with("--")) {
-        std::fputs(usage.data(), stderr);
+        std::fputs(studio::tr("studio.usage").c_str(), stderr);
         return 2;
     }
     auto pack = studio::project::open(path_of(args[at]), history);
@@ -286,9 +261,9 @@ int main(int argc, char** argv) {
         if (on.author == "command line")
             on.author = "window";
         on.stays = true;
-        return window(on, args, at + 2);
+        return window(on, args, at + 2, std::move(troubles));
 #else
-        std::fputs("starspeed-studio: this copy was built without its window\n", stderr);
+        std::fputs(studio::tr("studio.no_window").c_str(), stderr);
         return 2;
 #endif
     }
@@ -314,9 +289,7 @@ int main(int argc, char** argv) {
             answer(done);
         }
         if (on.pack.unsaved())
-            std::fputs(
-                "starspeed-studio: the session ended with changes not saved; they are dropped\n",
-                stderr);
+            std::fputs(studio::tr("studio.session_dropped").c_str(), stderr);
         return all_right ? 0 : 1;
     }
 
@@ -324,7 +297,7 @@ int main(int argc, char** argv) {
     for (std::size_t i = at + 2; i < args.size(); ++i) {
         const auto equals = args[i].find('=');
         if (equals == std::string::npos) {
-            std::fputs(usage.data(), stderr);
+            std::fputs(studio::tr("studio.usage").c_str(), stderr);
             return 2;
         }
         const std::string text = args[i].substr(equals + 1);

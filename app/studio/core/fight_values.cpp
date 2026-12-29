@@ -3,6 +3,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "studio/core/data_fields.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <charconv>
 #include <optional>
@@ -153,21 +154,18 @@ core::result<void> set_named(data_edit& edit, const held_game& game, const named
     if (!text) {
         if (text.error().code != core::errc::not_found)
             return std::unexpected(text.error());
-        return core::fail(core::errc::invalid,
-                          "The studio cannot change " + value.name + ", because the pack has no " +
-                              value.file +
-                              ", where it lies. The game takes the program's own value. Make the "
-                              "file first; docs/modding/experimental/packs.md says what is in it.");
+        return core::fail(core::errc::invalid, tr("fight_values.studio_cannot_change_because_pack",
+                                                  {value.name, value.file}));
     }
     const auto field = data_field_at(value.file, json::parse(*text, nullptr, false), value.at);
     if (!field)
-        return core::fail(core::errc::invalid, value.file + " can have no value at " + value.at +
-                                                   ", so " + value.name + " was not changed.");
+        return core::fail(core::errc::invalid, tr("fight_values.can_have_no_value_not",
+                                                  {value.file, value.at, value.name}));
     if (now.is_null() && !field->needed && !field->or_null)
         return edit.remove(value.file, value.at);
     if (!may_be(*field, now))
         return core::fail(core::errc::invalid,
-                          "The value of " + value.name + " must be " + range_words(*field) + ".");
+                          tr("fight_values.value_must", {value.name, range_words(*field)}));
     return edit.set(value.file, value.at, now);
 }
 

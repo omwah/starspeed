@@ -4,6 +4,7 @@
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "studio/core/held_game.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 
@@ -71,7 +72,7 @@ core::result<model_shape> shape_of(const held_game& game, const std::string& mod
             }
             return out;
         }
-    return core::fail(core::errc::not_found, "The pack has no model named " + model + ".");
+    return core::fail(core::errc::not_found, tr("looks.pack_has_no_model_named", {model}));
 }
 
 std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,

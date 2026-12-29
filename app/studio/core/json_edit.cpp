@@ -1,6 +1,7 @@
 #include "studio/core/json_edit.h"
 
 #include "core/json_fault.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <charconv>
@@ -41,8 +42,7 @@ public:
         node out;
         out.begin = at_;
         if (at_ >= text_.size() || depth > most_nesting)
-            return core::fail(core::errc::bad_format,
-                              "its lists and objects go too deep inside each other");
+            return core::fail(core::errc::bad_format, tr("json_edit.lists_objects_go_too_deep"));
         const char c = text_[at_];
         if (c == '{' || c == '[') {
             out.kind = c;
@@ -58,7 +58,7 @@ public:
                     key = json::parse(text_.substr(from, at_ - from)).get<std::string>();
                     if (!keys.insert(key).second)
                         return core::fail(core::errc::bad_format,
-                                          "the key '" + key + "' is given twice");
+                                          tr("json_edit.key_given_twice", {key}));
                     space();
                     ++at_; // ':'
                 }
@@ -105,10 +105,10 @@ core::result<node> scan(std::string_view text) {
     // (Judged as JSON first: the scanner then has only to find where its values lie. Its depth
     // is counted before, as the parser goes down a level a call.)
     if (nests_too_deep(text))
-        return core::fail(core::errc::bad_format,
-                          "its lists and objects go too deep inside each other");
+        return core::fail(core::errc::bad_format, tr("json_edit.lists_objects_go_too_deep"));
     if (!json::accept(text.begin(), text.end()))
-        return core::fail(core::errc::bad_format, "is not JSON" + core::json_fault_note(text));
+        return core::fail(core::errc::bad_format,
+                          tr("json_edit.not_json", {core::json_fault_note(text)}));
     return scanner(text).value(0);
 }
 
@@ -143,7 +143,7 @@ std::optional<std::size_t> child_of(std::string_view text, const node& in,
 }
 
 core::error no_place(std::string_view at) {
-    return {core::errc::not_found, "there is no '" + std::string(at) + "'"};
+    return {core::errc::not_found, tr("json_edit.there_no", {std::string(at)})};
 }
 
 /// The node the first `count` parts lead to, or null.
@@ -310,7 +310,7 @@ core::result<std::string> json_set(std::string_view text, std::string_view at, c
         return std::unexpected(root.error());
     const auto parts = place_parts(at);
     if (parts.empty())
-        return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
+        return core::fail(core::errc::invalid, tr("json_edit.name_place_file_not_whole"));
     const node* const parent = walk(text, *root, parts, parts.size() - 1);
     if (!parent || parent->kind == 's')
         return std::unexpected(no_place(at));
@@ -347,7 +347,8 @@ core::result<std::string> json_append_alike(std::string_view text, std::string_v
     const auto parts = place_parts(list);
     const node* const held = walk(text, *root, parts, parts.size());
     if (!held || held->kind != '[')
-        return core::fail(core::errc::not_found, "there is no list at " + std::string(list));
+        return core::fail(core::errc::not_found,
+                          tr("json_edit.there_no_list", {std::string(list)}));
     const auto last = std::string(list) + "/-";
     if (held->children.empty() || !value.is_object() || value.empty())
         return json_set(text, last, value);
@@ -397,7 +398,7 @@ core::result<std::string> json_replace(std::string_view text, std::string_view l
     if (!held || held->kind != '[' || count == 0 || values.empty() ||
         first + count > held->children.size())
         return core::fail(core::errc::not_found,
-                          "there are no such elements at " + std::string(list));
+                          tr("json_edit.there_no_such_elements", {std::string(list)}));
     const node& from = held->children[first];
     const auto indent = indent_of(text, from.member);
     const std::string between =
@@ -416,7 +417,7 @@ core::result<std::string> json_remove(std::string_view text, std::string_view at
         return std::unexpected(root.error());
     const auto parts = place_parts(at);
     if (parts.empty())
-        return core::fail(core::errc::invalid, "name a place in the file, not the whole of it");
+        return core::fail(core::errc::invalid, tr("json_edit.name_place_file_not_whole"));
     const node* const parent = walk(text, *root, parts, parts.size() - 1);
     const auto found = parent ? child_of(text, *parent, parts.back()) : std::nullopt;
     if (!found)

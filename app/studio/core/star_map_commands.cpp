@@ -14,6 +14,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/star_map.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 
 #include <algorithm>
@@ -91,9 +92,7 @@ core::result<held_game> ready(studio_session& on, data_edit& edit) {
         return std::unexpected(there.error());
     if (*there) {
         if (!game->texts->contains(file))
-            return refuse("The studio did not change " + file +
-                          ", because it was made by something else while the command ran. Nothing "
-                          "was written. Run the command again.");
+            return refuse(tr("star_map.studio_did_not_change_because", {file}));
         edit.made_from(file, **there);
     } else {
         std::vector<std::string_view> modules;
@@ -104,17 +103,13 @@ core::result<held_game> ready(studio_session& on, data_edit& edit) {
             return std::unexpected(manifest.error());
         if (manifest->format < games::pack::star_map_format) {
             const auto needed = std::to_string(games::pack::star_map_format);
-            return refuse("The pack has no " + file +
-                          ", and the studio did not make one, because the pack's game.toml does "
-                          "not ask for format " +
-                          needed + ", which brought that file. Write format = " + needed +
-                          " in game.toml, and run the command again. Nothing was written.");
+            return refuse(tr("star_map.pack_has_no_studio_did", {file, needed}));
         }
         edit.make(file, "{}\n");
-        edit.say("The studio makes the new file " + file + ".");
+        edit.say(tr("star_map.studio_makes_new_file", {file}));
     }
     if (const auto why = no_star_map(*game))
-        edit.say(*why + " The change shows once it has one.");
+        edit.say(tr("star_map.change_shows_once_has_one", {*why}));
     return game;
 }
 
@@ -139,34 +134,27 @@ result show(studio_session& on, const std::string&, const json&) {
 result set(studio_session& on, const std::string& command, const json& args) {
     static constexpr std::array<const char*, 7> groups{"dots", "lines", "course", "grid",
                                                        "dust", "names", "turn"};
-    const std::string example = "for example starmap.set values='{\"dots\": {\"shape\": \"ball\", "
-                                "\"size\": 12}, \"turn\": {\"yaw\": 30}}'";
+    const std::string example = tr("star_map.starmap_set_values_dots_shape");
     const auto& values = args["values"];
     if (values.empty())
-        return refuse("Give at least one value, " + example + ".");
+        return refuse(tr("star_map.give_least_one_value", {example}));
     data_edit edit(on);
     const auto game = ready(on, edit);
     if (!game)
         return std::unexpected(game.error());
     for (const auto& [group, given] : values.items()) {
         if (group == "systems")
-            return refuse("What one system looks like has a command of its own, for example "
-                          "starmap.set_system system=Harbour values='{\"size\": 14}'.");
+            return refuse(tr("star_map.what_one_system_looks_like"));
         if (std::ranges::find(groups, group) == groups.end())
-            return refuse("The star map has no values named " + group +
-                          ". It has dots, lines, course, grid, dust, names and turn, " + example +
-                          ".");
+            return refuse(tr("star_map.star_map_has_no_values", {group, example}));
         core::result<void> ok;
         if (given.is_null()) {
             ok = edit.remove(file, group);
         } else if (!given.is_object()) {
-            return refuse("The values of " + group + " must be an object, " + example +
-                          ". With null in place of it, " + group + " is as usual again.");
+            return refuse(tr("star_map.values_must_object_null_place", {group, example}));
         } else {
             if (group == "lines" && given.contains("list"))
-                return refuse("The lines of the list have commands of their own, for example "
-                              "starmap.set_line from=Harbour to=Margin and starmap.remove_line "
-                              "from=Harbour to=Margin.");
+                return refuse(tr("star_map.lines_list_have_commands_their"));
             // (A group that is there with nothing in it says something too: a grid is shown.)
             if (given.empty() && edit.value(file, group).is_null())
                 ok = edit.set(file, group, json::object());
@@ -182,8 +170,8 @@ result set(studio_session& on, const std::string& command, const json& args) {
                             parts.size() > 1 && parts[0] == group &&
                             std::ranges::find(names, parts[1]) == names.end())
                             names.push_back(parts[1]);
-                    return refuse("The star map has no value named " + name + " in " + group +
-                                  ". It has " + listed(names) + ", " + example + ".");
+                    return refuse(tr("star_map.star_map_has_no_value",
+                                     {name, group, listed(names), example}));
                 }
                 ok = value.is_null() ? edit.remove(file, at) : edit.set(file, at, value);
             }
@@ -195,11 +183,11 @@ result set(studio_session& on, const std::string& command, const json& args) {
 }
 
 result set_system(studio_session& on, const std::string& command, const json& args) {
-    const std::string known = "colour, size, shape, picture, frame, frame_colour";
-    const std::string example = "for example values='{\"colour\": [255, 214, 150], \"size\": 14}'";
+    const std::string known = tr("star_map.colour_size_shape_picture_frame");
+    const std::string example = tr("star_map.values_colour_255_214_150");
     const auto& values = args["values"];
     if (values.empty())
-        return refuse("Give at least one value, " + example + ". The values are: " + known + ".");
+        return refuse(tr("star_map.give_least_one_value_values", {example, known}));
     data_edit edit(on);
     const auto game = ready(on, edit);
     if (!game)
@@ -211,9 +199,7 @@ result set_system(studio_session& on, const std::string& command, const json& ar
     const auto at = place_of_system(edit, key_of(system));
     for (const auto& [name, value] : values.items()) {
         if (std::ranges::find(system_values, name) == system_values.end())
-            return refuse("A system has no value named " + name +
-                          " on the star map. Its values are: " + known + ", " + example +
-                          ". A value of null makes it automatic again.");
+            return refuse(tr("star_map.system_has_no_value_named", {name, known, example}));
         const auto ok = value.is_null() ? edit.remove(file, at + "/" + name, true)
                                         : edit.set(file, at + "/" + name, value);
         if (!ok)
@@ -230,21 +216,19 @@ result set_system(studio_session& on, const std::string& command, const json& ar
                 continue;
             if (const auto ok = edit.remove(file, at + "/" + name, true); !ok)
                 return std::unexpected(ok.error());
-            edit.say("The value " + std::string(name) + " of " + system.name +
-                     " went with the picture.");
+            edit.say(tr("star_map.value_went_picture", {std::string(name), system.name}));
         }
     if (const auto others = clusters_with_another(*game, *place); !others.empty())
-        edit.say("Another cluster has a system that the files call " + key_of(system) +
-                 " too, and it takes the same look.");
+        edit.say(tr("star_map.another_cluster_has_system_files", {key_of(system)}));
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         const auto look = after.content->star_map();
         const auto* const own = look ? look->of(key_of(system)) : nullptr;
         if (own && own->colour && look->shape_of(own) == look_of::shape::picture)
-            to.say(system.name + " is drawn as a picture, so its colour does not show.");
+            to.say(tr("star_map.drawn_picture_colour_does_not", {system.name}));
         for (const auto& asked : {values.value("picture", json())})
             if (asked.is_string() && !after.content->picture(asked.get<std::string>()))
-                to.say("The pack has no picture pictures/" + asked.get<std::string>() +
-                       ".png yet, so " + system.name + " is drawn as a ball until it is there.");
+                to.say(tr("star_map.pack_has_no_picture_pictures",
+                          {asked.get<std::string>(), system.name}));
     });
 }
 
@@ -261,12 +245,10 @@ core::result<std::array<system_place, 2>> ends_asked(const held_game& game, cons
         out[k] = *place;
     }
     if (key_of(out[0].in(game)) == key_of(out[1].in(game)))
-        return refuse("The line would begin and end at " + out[0].in(game).name +
-                      ". Give two systems, for example from=Harbour to=Margin.");
+        return refuse(tr("star_map.line_would_begin_end_give", {out[0].in(game).name}));
     if (out[0].cluster != out[1].cluster)
-        return refuse(out[0].in(game).name + " and " + out[1].in(game).name +
-                      " are in two clusters, and the star map shows one at a time. Give two "
-                      "systems of one cluster, for example from=Harbour to=Margin.");
+        return refuse(tr("star_map.two_clusters_star_map_shows",
+                         {out[0].in(game).name, out[1].in(game).name}));
     return out;
 }
 
@@ -290,14 +272,11 @@ int line_between(const data_edit& edit, const std::string& a, const std::string&
 }
 
 result set_line(studio_session& on, const std::string& command, const json& args) {
-    const std::string example =
-        "for example starmap.set_line from=Harbour to=Margin values='{\"colour\": [200, 96, 64], "
-        "\"width\": 2, \"dashed\": true}'";
+    const std::string example = tr("star_map.starmap_set_line_from_harbour");
     const json values = args.value("values", json::object());
     for (const auto& [name, value] : values.items())
         if (name != "colour" && name != "width" && name != "dashed")
-            return refuse("A line has no value named " + name +
-                          ". Its values are: colour, width, dashed, " + example + ".");
+            return refuse(tr("star_map.line_has_no_value_named", {name, example}));
     data_edit edit(on);
     const auto game = ready(on, edit);
     if (!game)
@@ -328,9 +307,7 @@ result set_line(studio_session& on, const std::string& command, const json& args
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         if (const auto look = after.content->star_map();
             look && look->lines.which == look_of::which_lines::none)
-            to.say("The map shows no lines now, because its lines are set to \"none\". To show "
-                   "those of the list, give starmap.set values='{\"lines\": {\"which\": "
-                   "\"listed\"}}'.");
+            to.say(tr("star_map.map_shows_no_lines_now"));
     });
 }
 
@@ -350,31 +327,25 @@ result remove_line(studio_session& on, const std::string& command, const json& a
         std::vector<std::string> known;
         if (look)
             for (const auto& line : look->lines.list)
-                known.push_back(line.from + " to " + line.to);
+                known.push_back(tr("star_map.to", {line.from, line.to}));
         return core::fail(
             core::errc::not_found,
-            "The star map's list has no line between " + a.name + " and " + b.name + ". " +
-                (known.empty() ? std::string("The list is empty.")
-                               : "Its lines are: " + listed(known) + ".") +
-                (near ? " The map also draws a line between every two systems one leg apart. To "
-                        "show only those of the list, give starmap.set values='{\"lines\": "
-                        "{\"which\": \"listed\"}}'."
-                      : "") +
-                " Nothing was written.");
+            tr("star_map.star_maps_list_has_no",
+               {a.name, b.name,
+                (known.empty() ? tr("star_map.list_empty") : tr("star_map.lines", {listed(known)})),
+                (near ? tr("star_map.map_also_draws_line_between") : "")}));
     }
     if (const auto ok = edit.remove(file, "lines/list/" + std::to_string(at)); !ok)
         return std::unexpected(ok.error());
     if (near)
-        edit.say("The map draws a line between every two systems one leg apart, so these two may "
-                 "still have one.");
+        edit.say(tr("star_map.map_draws_line_between_every"));
     return edit.finish(command, args, *game);
 }
 
 result keep_colours(studio_session& on, const std::string& command, const json& args) {
     const auto by = args["by"].get<std::string>();
     if (by != "sun" && by != "holder")
-        return refuse("'by' must be sun or holder: whether a system's colour is its sun's or that "
-                      "of whoever holds it, for example starmap.keep_colours by=sun.");
+        return refuse(tr("star_map.must_sun_holder_whether_systems"));
     data_edit edit(on);
     const auto game = ready(on, edit);
     if (!game)
@@ -407,19 +378,16 @@ result keep_colours(studio_session& on, const std::string& command, const json& 
         done.push_back(key);
     }
     if (!by_hand.empty())
-        edit.say("These had a colour set by hand, which was left as it is: " + listed(by_hand) +
-                 ".");
+        edit.say(tr("star_map.these_had_colour_set_hand", {listed(by_hand)}));
     if (!pictured.empty())
-        edit.say("These are drawn as a picture, so they were given no colour: " + listed(pictured) +
-                 ".");
+        edit.say(tr("star_map.these_drawn_picture_they_were", {listed(pictured)}));
     if (!otherwise.empty())
-        edit.say((by == "sun" ? std::string("The sun of these has no colour in the pack")
-                              : std::string("Nobody holds these")) +
-                 ", so they have the colour the map gave them otherwise: " + listed(otherwise) +
-                 ".");
+        edit.say(tr("star_map.they_have_colour_map_gave",
+                    {(by == "sun" ? tr("star_map.sun_these_has_no_colour")
+                                  : tr("star_map.nobody_holds_these")),
+                     listed(otherwise)}));
     if (!done.empty())
-        edit.say("The colours no longer change by themselves. To make one automatic again, give "
-                 "starmap.set_system with values='{\"colour\": null}'.");
+        edit.say(tr("star_map.colours_no_longer_change_themselves"));
     return edit.finish(command, args, *game);
 }
 
@@ -440,16 +408,11 @@ result make_picture(studio_session& on, const std::string& command, const json& 
         for (const auto& [name, one] : models.places)
             if (!one.sun.empty())
                 have.push_back(name);
-        return refuse(system.name +
-                      " has no model of a sun, so there is nothing to make a picture from. "
-                      "content/cockpit.json names it under scenery/models/places/" +
-                      key + "/sun. " +
-                      (have.empty() ? std::string("No system of this pack has one.")
-                                    : "These systems have one: " + listed(have) + ".") +
-                      " You can also draw a picture in another program, save it as pictures/suns/" +
-                      sun_picture_name(key) + ".png, and give starmap.set_system system=" +
-                      system.name + " values='{\"picture\": \"suns/" + sun_picture_name(key) +
-                      "\"}'. Nothing was written.");
+        return refuse(tr("star_map.has_no_model_sun_there",
+                         {system.name, key,
+                          (have.empty() ? tr("star_map.no_system_pack_has_one")
+                                        : tr("star_map.these_systems_have_one", {listed(have)})),
+                          sun_picture_name(key)}));
     }
     const auto name = sun_picture_name(key);
     const std::string picture = "pictures/suns/" + name + ".png";
@@ -459,24 +422,17 @@ result make_picture(studio_session& on, const std::string& command, const json& 
     if (!was)
         return std::unexpected(was.error());
     if (*was && !args.value("replace", false))
-        return refuse("The pack has a picture " + picture +
-                      " already, and the studio did not write over it. To put a new one in its "
-                      "place, give replace=true. To use the one there, give starmap.set_system "
-                      "system=" +
-                      system.name + " values='{\"picture\": \"suns/" + name +
-                      "\"}'. Nothing was written.");
+        return refuse(tr("star_map.pack_has_picture_already_studio", {picture, system.name, name}));
     if (!on.draw_sun)
-        return core::fail(core::errc::unsupported,
-                          "This copy of the studio was built without its window, so it cannot draw "
-                          "pictures. Use a copy that has the window.");
+        return core::fail(core::errc::unsupported, tr("star_map.copy_studio_built_without_window"));
     const auto drawn = on.draw_sun(on.pack, models.set + ":" + held->second.sun);
     if (!drawn)
         return std::unexpected(drawn.error());
     if (*was)
         edit.made_from(picture, **was);
     if (!*was || **was != *drawn)
-        edit.put(picture, *drawn, "", *was ? json("the picture before") : json(nullptr),
-                 "a picture of the model " + held->second.sun);
+        edit.put(picture, *drawn, "", *was ? json(tr("star_map.picture_before")) : json(nullptr),
+                 tr("star_map.picture_model", {held->second.sun}));
     const auto at = place_of_system(edit, key);
     auto ok = edit.set(file, at + "/picture", "suns/" + name);
     if (ok)
@@ -489,8 +445,7 @@ result make_picture(studio_session& on, const std::string& command, const json& 
     if (!*was)
         for (const auto& ledger : on.pack.files())
             if (is_ledger(ledger))
-                edit.say(ledger + " lists the pack's files, and has no entry for " + picture +
-                         " yet. Add one by hand, or with the tool that writes that list.");
+                edit.say(tr("star_map.lists_packs_files_has_no", {ledger, picture}));
     return edit.finish(command, args, *game);
 }
 
@@ -506,9 +461,8 @@ result picture(studio_session& on, const std::string&, const json& args) {
             return {};
         if (!args[key].is_number() || args[key].get<double>() < least ||
             args[key].get<double>() > most)
-            return refuse("'" + std::string(key) + "' must be a number of degrees from " +
-                          std::to_string(least) + " to " + std::to_string(most) + ", for example " +
-                          key + "=30.");
+            return refuse(tr("star_map.must_number_degrees_from_30",
+                             {std::string(key), std::to_string(least), std::to_string(most), key}));
         into = args[key].get<double>();
         return {};
     };
@@ -518,8 +472,7 @@ result picture(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(ok.error());
     if (args.contains("size")) {
         if (!whole_from(args["size"], 16, 2048))
-            return refuse("A size must be a whole number from 16 to 2048: the pixels of the "
-                          "picture's longer side, for example size=640.");
+            return refuse(tr("star_map.size_must_whole_number_from"));
         shot.size = args["size"].get<int>();
     }
     const auto game = read_game(on.pack);
@@ -528,9 +481,7 @@ result picture(studio_session& on, const std::string&, const json& args) {
     if (const auto why = no_star_map(*game))
         return refuse(*why);
     if (!on.draw_star_map)
-        return core::fail(core::errc::unsupported,
-                          "This copy of the studio was built without its window, so it cannot draw "
-                          "pictures. Use a copy that has the window.");
+        return core::fail(core::errc::unsupported, tr("star_map.copy_studio_built_without_window"));
     if (auto ok = on.draw_star_map(on.pack, shot, out); !ok)
         return std::unexpected(ok.error());
     return json{{"picture", text}};
@@ -560,8 +511,7 @@ std::optional<std::string> no_star_map(const held_game& game) {
     const auto& layout = game.content->chart_layout();
     if (layout.map && layout.mode == games::screens::chart_layout::mode_kind::space)
         return std::nullopt;
-    return "The pack's chart is not the star map in three dimensions: that one needs \"mode\": "
-           "\"space\" and a \"map\" with a picture in layouts/chart.json.";
+    return tr("star_map.packs_chart_not_star_map");
 }
 
 json star_map_shown(const held_game& game) {
@@ -635,9 +585,7 @@ json star_map_shown(const held_game& game) {
                                 {"dashed", line.dashed.value_or(is.lines.dashed)}});
     json says = json::array();
     if (!look)
-        says.push_back("The pack has no " + file +
-                       ", so the map has its usual look. The studio makes the file with the first "
-                       "change.");
+        says.push_back(tr("star_map.pack_has_no_map_has", {file}));
     if (const auto why = no_star_map(game))
         says.push_back(*why);
     if (!says.empty())
@@ -647,79 +595,48 @@ json star_map_shown(const held_game& game) {
 
 void add_star_map_commands(std::vector<command>& all) {
     static const argument cluster{"cluster", type::whole, false,
-                                  "the cluster the system is in, needed only where two clusters "
-                                  "have a system of that name"};
-    static const argument system{"system", type::text, true, "the system's name"};
-    static const argument from{"from", type::text, true, "the system at one end of the line"},
-        to{"to", type::text, true, "the system at its other end"};
-    all.push_back({"starmap.show",
-                   false,
-                   "how the star map in three dimensions looks: all that content/star_map.json "
-                   "says, each system's colour, dot, picture and frame and whether it was set by "
-                   "hand, and the lines",
-                   {},
-                   show});
-    all.push_back(
-        {"starmap.set", true, "changes how the whole star map looks",
-         with_data_arguments(
-             {{"values", type::object, true,
-               "the values to change: dots {shape, size, colours (sun or holder), picture, frame, "
-               "frame_colour, depth}, lines {which (none, listed or near), colour, width, dashed}, "
-               "course {colour, width}, grid {show, shape (squares, disc or ring), level (lowest "
-               "or "
-               "middle), colour, uprights}, dust {count, colour}, names {colour, chosen_colour}, "
-               "turn {seconds, yaw, tilt, height_drawn, room {sides, above, below}}. null makes a "
-               "value the usual one again"}}),
-         set});
-    all.push_back({"starmap.set_system", true, "changes how one star system looks on the star map",
-                   with_data_arguments(
-                       {system,
-                        cluster,
-                        {"values", type::object, true,
-                         "the values to change: colour [red, green, blue] from 0 to 255, size, "
-                         "shape (dot, ball, ring, square, star or picture), picture (its name in "
-                         "the folder pictures, without .png), frame (round or square), "
-                         "frame_colour. null makes a value automatic again"}}),
+                                  tr("star_map.cluster_system_needed_only_where")};
+    static const argument system{"system", type::text, true, tr("star_map.systems_name")};
+    static const argument from{"from", type::text, true, tr("star_map.system_one_end_line")},
+        to{"to", type::text, true, tr("star_map.system_other_end")};
+    all.push_back({"starmap.show", false, tr("star_map.how_star_map_three_dimensions"), {}, show});
+    all.push_back({"starmap.set", true, tr("star_map.changes_how_whole_star_map"),
+                   with_data_arguments({{"values", type::object, true,
+                                         tr("star_map.values_change_dots_shape_size")}}),
+                   set});
+    all.push_back({"starmap.set_system", true, tr("star_map.changes_how_one_star_system"),
+                   with_data_arguments({system,
+                                        cluster,
+                                        {"values", type::object, true,
+                                         tr("star_map.values_change_colour_red_green")}}),
                    set_system});
-    all.push_back(
-        {"starmap.set_line", true,
-         "draws a line between two star systems on the star map, or changes the one there",
-         with_data_arguments({from,
-                              to,
-                              cluster,
-                              {"values", type::object, false,
-                               "how it looks: colour [red, green, blue], width, dashed. "
-                               "null makes a value that of all lines again"}}),
-         set_line});
-    all.push_back({"starmap.remove_line", true,
-                   "takes the line between two star systems off the star map",
+    all.push_back({"starmap.set_line", true, tr("star_map.draws_line_between_two_star"),
+                   with_data_arguments({from,
+                                        to,
+                                        cluster,
+                                        {"values", type::object, false,
+                                         tr("star_map.how_looks_colour_red_green")}}),
+                   set_line});
+    all.push_back({"starmap.remove_line", true, tr("star_map.takes_line_between_two_star"),
                    with_data_arguments({from, to, cluster}), remove_line});
     all.push_back({"starmap.keep_colours", true,
-                   "writes the automatic colours of the star systems into content/star_map.json, "
-                   "so that they no longer change by themselves",
-                   with_data_arguments({{"by", type::text, true,
-                                         "sun: the colour of its sun; holder: that of whoever "
-                                         "holds it"}}),
+                   tr("star_map.writes_automatic_colours_star_systems"),
+                   with_data_arguments(
+                       {{"by", type::text, true, tr("star_map.sun_colour_sun_holder_whoever")}}),
                    keep_colours});
-    all.push_back({"starmap.make_picture", true,
-                   "makes the small picture of a star system from the model of its sun, saves it "
-                   "in pictures/suns and shows it on the star map",
+    all.push_back({"starmap.make_picture", true, tr("star_map.makes_small_picture_star_system"),
                    with_data_arguments({system,
                                         cluster,
                                         {"replace", type::flag, false,
-                                         "true: write over a picture of that name. Ask the person "
-                                         "whose pack it is before giving it"}}),
+                                         tr("star_map.true_write_over_picture_name")}}),
                    make_picture});
     all.push_back({"starmap.picture",
                    false,
-                   "a picture of the star map as the game draws it",
-                   {{"out", type::text, true, "the .png file"},
-                    {"yaw", type::any, false, "degrees the map is turned (as it opens)"},
-                    {"tilt", type::any, false,
-                     "degrees it is looked down on, 4 to 90: 90 is from straight above (as it "
-                     "opens)"},
-                    {"size", type::whole, false,
-                     "the picture's longer side at most, 16 to 2048 (as the game draws it)"}},
+                   tr("star_map.picture_star_map_game_draws"),
+                   {{"out", type::text, true, tr("star_map.png_file")},
+                    {"yaw", type::any, false, tr("star_map.degrees_map_turned_opens")},
+                    {"tilt", type::any, false, tr("star_map.degrees_looked_down_on_4")},
+                    {"size", type::whole, false, tr("star_map.pictures_longer_side_most_16")}},
                    picture});
 }
 

@@ -2,6 +2,7 @@
 
 #include "games/common/campaign/built_behaviours_json.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/value_units.h"
 
 #include <algorithm>
@@ -36,54 +37,57 @@ std::string frames_words(int frames) {
 
 std::string does_words(const combat::built_phase& phase) {
     const auto speed = [&] {
-        return "at " + std::to_string(whole(phase, "speed")) + " percent of its top speed";
+        return tr("built_behaviours.percent_top_speed", {std::to_string(whole(phase, "speed"))});
     };
-    const auto side = [&](const char* before) {
+    const auto side = [&](const std::string& before) {
         const auto& which = std::get<std::string>(phase.values.at("side"));
         return which == "either" ? std::string() : before + which;
     };
     std::string out;
     if (phase.does == "approach")
-        out = "it flies straight at the player's ship " + speed();
+        out = tr("built_behaviours.flies_straight_players_ship", {speed()});
     else if (phase.does == "circle")
-        out = "it circles the player's ship at a gap of " + std::to_string(whole(phase, "gap")) +
-              ", " + speed() + side(", turning to its ");
+        out = tr(
+            "built_behaviours.circles_players_ship_gap",
+            {std::to_string(whole(phase, "gap")), speed(), side(tr("built_behaviours.turning"))});
     else if (phase.does == "dart")
-        out = "it lines up on the player's ship and darts at it " + speed() +
-              (flag(phase, "takes_turns") ? ", one ship at a time" : "");
-    else if (phase.does == "break_away")
-        out = "it breaks away" + side(" to its ") + " " + speed();
-    else if (phase.does == "keep_formation")
         out =
-            "it keeps within " + std::to_string(whole(phase, "gap")) + " of the ship it goes with";
+            tr("built_behaviours.lines_up_on_players_ship",
+               {speed(), (flag(phase, "takes_turns") ? tr("built_behaviours.one_ship_time") : "")});
+    else if (phase.does == "break_away")
+        out = tr("built_behaviours.breaks_away", {side(tr("built_behaviours.to_its")), speed()});
+    else if (phase.does == "keep_formation")
+        out = tr("built_behaviours.keeps_within_ship_goes", {std::to_string(whole(phase, "gap"))});
     else if (phase.does == "hold_off")
-        out = "it holds off at a gap of " + std::to_string(whole(phase, "gap")) +
-              " from the player's ship";
+        out = tr("built_behaviours.holds_off_gap_from_players",
+                 {std::to_string(whole(phase, "gap"))});
     else
-        out = "it runs and leaves the fight";
+        out = tr("built_behaviours.runs_leaves_fight");
     if (phase.values.contains("fires"))
-        out += flag(phase, "fires") ? ", firing" : ", without firing";
+        out += flag(phase, "fires") ? tr("built_behaviours.firing")
+                                    : tr("built_behaviours.without_firing");
     return out;
 }
 
 std::string end_words(const combat::built_end& end) {
     const auto n = std::to_string(end.value);
     if (end.when == "nearer_than")
-        return "the gap to the player's ship is under " + n;
+        return tr("built_behaviours.gap_players_ship_under", {n});
     if (end.when == "farther_than")
-        return "the gap to the player's ship is over " + n;
+        return tr("built_behaviours.gap_players_ship_over", {n});
     if (end.when == "after")
-        return frames_words(end.value) + " have gone by";
+        return tr("built_behaviours.have_gone", {frames_words(end.value)});
     if (end.when == "has_fired")
-        return end.value == 1 ? "it has fired" : "it has fired " + n + " times";
+        return end.value == 1 ? tr("built_behaviours.has_fired")
+                              : tr("built_behaviours.has_fired_times", {n});
     if (end.when == "hull_under")
-        return "less than " + n + " percent of its hull is left";
+        return tr("built_behaviours.less_than_percent_hull_left", {n});
     if (end.when == "ships_lost")
-        return end.value == 1 ? "a ship of its people is gone"
-                              : n + " ships of its people are gone";
+        return end.value == 1 ? tr("built_behaviours.ship_people_gone")
+                              : tr("built_behaviours.ships_people_gone", {n});
     if (end.when == "rammed")
-        return "it has been rammed";
-    return "nobody is left to go with";
+        return tr("built_behaviours.has_been_rammed");
+    return tr("built_behaviours.nobody_left_go");
 }
 
 } // namespace
@@ -109,17 +113,17 @@ std::vector<std::string> built_in_words(const combat::built_behaviour& behaviour
         std::string words =
             std::to_string(i + 1) + ". " + plain(phase.name) + ": " + does_words(phase) + ".";
         for (const auto& end : phase.ends)
-            words += " When " + end_words(end) + ", it goes on to " +
-                     plain(end.go.empty() ? next : end.go) + ".";
+            words += tr("built_behaviours.when_goes_on",
+                        {end_words(end), plain(end.go.empty() ? next : end.go)});
         if (phase.does == "keep_formation" && phases.size() > 1 &&
             std::ranges::find(phase.ends, "leader_gone", &combat::built_end::when) ==
                 phase.ends.end())
-            words += " When nobody is left to go with, it goes on to " + plain(next) + ".";
+            words += tr("built_behaviours.when_nobody_left_go_goes", {plain(next)});
         out.push_back(std::move(words));
     }
     for (const auto& end : behaviour.always)
-        out.push_back("Whatever it is doing, when " + end_words(end) + ", it goes on to " +
-                      plain(end.go) + ".");
+        out.push_back(
+            tr("built_behaviours.whatever_doing_when_goes_on", {end_words(end), plain(end.go)}));
     return out;
 }
 

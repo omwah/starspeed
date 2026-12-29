@@ -3,6 +3,7 @@
 #include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 
@@ -63,8 +64,8 @@ core::result<std::size_t> bay_called(const held_game& game, const std::string& n
             return b;
         known.push_back(bays[b].name);
     }
-    return core::fail(core::errc::not_found, "The ship has no bay named " + name +
-                                                 ". Its bays are: " + listed(known) + ".");
+    return core::fail(core::errc::not_found,
+                      tr("socket_edit.ship_has_no_bay_named", {name, listed(known)}));
 }
 
 socket_choice sockets_that_take(const held_game& game, int item) {
@@ -82,12 +83,10 @@ core::result<std::set<std::size_t>> sockets_named(const held_game& game, std::si
     const auto& one = game.data().ship.bays[bay];
     const auto count = one.sockets.size();
     const auto wrong = [&](const json& what) {
-        return refuse("The bay " + one.name + " has the sockets 1 to " + std::to_string(count) +
-                      ", and not " + one_line(what) +
-                      ". Give the numbers of all its sockets that are to take the part, for "
-                      "example sockets=" +
-                      (by_bay ? "{\"" + one.name + "\": [1, 2]}."
-                              : std::string("[1, 2], or sockets=[] for none.")));
+        return refuse(tr(
+            "socket_edit.bay_has_sockets_1_not",
+            {one.name, std::to_string(count), one_line(what),
+             (by_bay ? "{\"" + one.name + "\": [1, 2]}." : tr("socket_edit.1_2_sockets_none"))}));
     };
     std::set<std::size_t> out;
     if (!numbers.is_array())

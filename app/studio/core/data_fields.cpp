@@ -4,6 +4,7 @@
 #include "games/wide/pack/json_kinds.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <charconv>
@@ -293,19 +294,20 @@ std::string range_words(const data_field& field) {
         for (const auto& one : field.one_of)
             all += (all.empty() ? "" : ", ") +
                    (one.is_string() ? one.get<std::string>() : one_line(one));
-        return "one of these: " + all;
+        return tr("data_fields.one_these", {all});
     }
-    const std::string kind = field.kind == "list" ? "a list" : "a " + field.kind;
+    const std::string kind = field.kind == "list" ? tr("data_fields.list") : "a " + field.kind;
     std::string out = field.kind == "true or false" ? "true or false" : kind;
     if (field.kind == "null")
         return "null";
     if (field.least && field.most)
-        out += (field.kind == "list" ? " of numbers from " : " from ") +
-               one_line(whole_or_not(*field.least)) + " to " + one_line(whole_or_not(*field.most));
+        out += tr("data_fields.to",
+                  {(field.kind == "list" ? tr("data_fields.numbers_from") : tr("data_fields.from")),
+                   one_line(whole_or_not(*field.least)), one_line(whole_or_not(*field.most))});
     else if (field.least)
-        out += " of " + one_line(whole_or_not(*field.least)) + " or more";
+        out += tr("data_fields.more", {one_line(whole_or_not(*field.least))});
     else if (field.most)
-        out += " of " + one_line(whole_or_not(*field.most)) + " or less";
+        out += tr("data_fields.less", {one_line(whole_or_not(*field.most))});
     return out;
 }
 

@@ -10,7 +10,7 @@
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/view_controls.h"
 #include "wide/formats/png_read.h"
 

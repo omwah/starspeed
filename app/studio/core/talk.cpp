@@ -5,6 +5,7 @@
 #include "games/wide/supply/dialogue_json.h"
 #include "render/raster.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -40,7 +41,7 @@ core::result<std::string> text_of(const project& pack, const std::string& path) 
     if (!text)
         return std::unexpected(text.error());
     if (!*text)
-        return missing("The pack has no file named " + path + ".");
+        return missing(tr("talk.pack_has_no_file_named", {path}));
     return std::move(**text);
 }
 
@@ -119,10 +120,7 @@ core::result<void> showable(const std::string& text) {
         std::size_t end = i + 1;
         while (end < text.size() && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)
             ++end;
-        return refuse("The words have a character the game cannot show: '" +
-                      text.substr(i, end - i) +
-                      "'. Only plain English letters, digits, spaces and punctuation can be used, "
-                      "for example ' and \" in place of curly quotes.");
+        return refuse(tr("talk.words_have_character_game_cannot", {text.substr(i, end - i)}));
     }
     return {};
 }
@@ -254,11 +252,11 @@ std::int64_t node_of(const conversation& talk, const json& state) {
 
 /// One thing the player can answer in a state.
 struct answer {
-    bool line = true;          ///< on the left (the list, or the node's own choices)
-    bool listed = false;       ///< a line of the state's own list
-    std::size_t place = 0;     ///< in the list, or on its side of the node
-    std::size_t choice = 0;    ///< in the state's `choices`
-    bool has_choice = false;   ///< the state says what taking it does
+    bool line = true;        ///< on the left (the list, or the node's own choices)
+    bool listed = false;     ///< a line of the state's own list
+    std::size_t place = 0;   ///< in the list, or on its side of the node
+    std::size_t choice = 0;  ///< in the state's `choices`
+    bool has_choice = false; ///< the state says what taking it does
     std::string text;
     json does = json::object(); ///< `target`, `actions`, `effects`, `when`
 };
@@ -287,9 +285,8 @@ std::vector<answer> answers_of(const conversation& talk, const json& state) {
     if (listed) {
         const json& list = state.at("list");
         for (std::size_t i = 0; i < list.size(); ++i)
-            out.push_back(
-                {true, true, i, 0, true, pool_text(talk.words, list[i].value("text", -1)),
-                 list[i]});
+            out.push_back({true, true, i, 0, true, pool_text(talk.words, list[i].value("text", -1)),
+                           list[i]});
     } else {
         const json named = side_of(held, "left");
         left = named.size();
@@ -345,8 +342,7 @@ std::string joined(const std::vector<std::string>& names) {
 core::result<const json*> need_state(const conversation& talk, const std::string& name) {
     if (const auto* const state = state_of(talk.graph, name))
         return state;
-    return missing("The conversation " + talk.at.name + " has no state named '" + name +
-                   "'. The command talk.show lists its states.");
+    return missing(tr("talk.conversation_has_no_state_named", {talk.at.name, name}));
 }
 
 bool state_name(const std::string& name) {
@@ -361,9 +357,7 @@ core::result<void> good_target(const conversation& talk, const std::string& targ
     if (target.empty() || target == "$end" || target == "$previous" || target == also ||
         state_of(talk.graph, target))
         return {};
-    return refuse("There is no state named '" + target +
-                  "' to lead to. Give a state of this conversation, $previous (back to the last "
-                  "state that is remembered) or $end (the talk is over).");
+    return refuse(tr("talk.there_no_state_named_lead", {target}));
 }
 
 // ---- making a change ---------------------------------------------------------------------------
@@ -396,8 +390,7 @@ struct work {
         if (auto ok = showable(text); !ok)
             return std::unexpected(ok.error());
         if (text.empty() || text.find('\n') != std::string::npos)
-            return refuse("A reply is one line of words and cannot be empty, for example "
-                          "\"Not yet.\"");
+            return refuse(tr("talk.reply_one_line_words_cannot"));
         const json& labels = talk.words.at("labels");
         for (std::size_t i = 0; i < labels.size(); ++i)
             if (labels[i] == text)
@@ -408,8 +401,8 @@ struct work {
             const json list = side_of(state, "list");
             for (std::size_t i = 0; i < list.size(); ++i)
                 if (const auto at = list[i].value("text", std::int64_t{-1}); at >= number)
-                    if (auto ok = graph("states/" + id + "/list/" + std::to_string(i) + "/text",
-                                        at + 1);
+                    if (auto ok =
+                            graph("states/" + id + "/list/" + std::to_string(i) + "/text", at + 1);
                         !ok)
                         return std::unexpected(ok.error());
         }
@@ -420,11 +413,9 @@ struct work {
 
     core::result<edited> done(json note = json::object()) {
         if (const auto why = unreadable(talk.at.graph_file, talk.graph_text))
-            return refuse("The change was not made, because the game would not read the "
-                          "conversation with it: " + *why);
+            return refuse(tr("talk.change_not_made_because_game", {*why}));
         if (const auto why = unreadable(talk.at.words_file, talk.words_text))
-            return refuse("The change was not made, because the game would not read the words "
-                          "with it: " + *why);
+            return refuse(tr("talk.change_not_made_because_game_would", {*why}));
         return edited{std::move(talk.graph_text), std::move(talk.words_text), std::move(note)};
     }
 };
@@ -434,11 +425,10 @@ core::result<void> has_room(const conversation& talk, std::size_t there, bool li
     const int most = line ? talk.most_lines : talk.most_buttons;
     if (static_cast<int>(there) < most)
         return {};
-    return refuse(std::string("The answer was not added, because the pack's talk screen has room "
-                              "for ") +
-                  std::to_string(most) + (line ? " lines on the left" : " buttons on the right") +
-                  " and this state has them all. Remove one first" +
-                  (line ? ", or add it as a button." : "."));
+    return refuse(
+        tr("talk.answer_not_added_because_packs",
+           {std::to_string(most), (line ? tr("talk.lines_on_left") : tr("talk.buttons_on_right")),
+            (line ? tr("talk.add_button_2") : ".")}));
 }
 
 /// The state's answers moved into a list of its own, so that a line can be added: the node's own
@@ -489,7 +479,7 @@ core::result<void> known_keys(const json& values, std::initializer_list<std::str
             std::string all;
             for (const auto one : keys)
                 all += (all.empty() ? "" : ", ") + std::string(one);
-            return refuse(what + " has no key '" + key + "'. Its keys are: " + all + ".");
+            return refuse(tr("talk.has_no_key_keys", {what, key, all}));
         }
     return {};
 }
@@ -543,8 +533,11 @@ core::result<std::vector<entry>> list(const project& pack) {
         for (const auto& one : *value) {
             if (!one.is_object())
                 continue;
-            entry made{string_of(one, "graph"), whole_of(one, "species", 0),
-                       whole_of(one, "cluster", 1), {}, string_of(one, "bin")};
+            entry made{string_of(one, "graph"),
+                       whole_of(one, "species", 0),
+                       whole_of(one, "cluster", 1),
+                       {},
+                       string_of(one, "bin")};
             made.graph_file = "dialog/" + made.name + ".json";
             if (made.words_file.find('/') == std::string::npos)
                 made.words_file = "words/" + made.words_file;
@@ -565,16 +558,15 @@ core::result<conversation> load(const project& pack, const std::string& name) {
         std::vector<std::string> names;
         for (const auto& one : *all)
             names.push_back(one.name);
-        return missing("The pack has no conversation named '" + name + "'. " +
-                       (names.empty() ? std::string("It has no conversations.")
-                                      : "Its conversations are " + joined(names) + "."));
+        return missing(tr("talk.pack_has_no_conversation_named",
+                          {name, (names.empty() ? tr("talk.has_no_conversations")
+                                                : tr("talk.conversations_2", {joined(names)}))}));
     }
     conversation out;
     out.at = *found;
     if (!is_talk_file(out.at.graph_file) || !out.at.words_file.ends_with(".json") ||
         !is_talk_file(out.at.words_file))
-        return refuse("The studio cannot edit " + name +
-                      ", because its words are not a file words/<name>.json.");
+        return refuse(tr("talk.studio_cannot_edit_because_words", {name}));
     auto graph = text_of(pack, out.at.graph_file);
     if (!graph)
         return std::unexpected(graph.error());
@@ -586,8 +578,7 @@ core::result<conversation> load(const project& pack, const std::string& name) {
     for (const auto& [path, text] : {std::pair{out.at.graph_file, &out.graph_text},
                                      std::pair{out.at.words_file, &out.words_text}})
         if (const auto why = unreadable(path, *text))
-            return refuse("The studio cannot open " + name +
-                          ", because the game does not read it as it is: " + *why);
+            return refuse(tr("talk.studio_cannot_open_because_game", {name, *why}));
     out.graph = *parse_json(out.graph_text);
     out.words = *parse_json(out.words_text);
     out.speaker = string_of(out.words, "speaker");
@@ -622,8 +613,8 @@ std::optional<content::font> lettering(const project& pack, const conversation& 
     const auto fonts = content->fonts("talk");
     if (!fonts || fonts->empty())
         return std::nullopt;
-    return (*fonts)[std::min<std::size_t>(static_cast<std::size_t>(talk.talk_font),
-                                          fonts->size() - 1)];
+    return (
+        *fonts)[std::min<std::size_t>(static_cast<std::size_t>(talk.talk_font), fonts->size() - 1)];
 }
 
 /// `words` broken at `width` units as the game breaks captions.
@@ -687,8 +678,8 @@ json describe(const conversation& talk) {
     json states = json::array();
     for (const auto& [name, state] : talk.graph.at("states").items()) {
         json one{{"name", name}};
-        for (const char* key : {"continue", "switch", "end", "remember", "on_enter", "actions",
-                                "entry"})
+        for (const char* key :
+             {"continue", "switch", "end", "remember", "on_enter", "actions", "entry"})
             if (state.contains(key))
                 one[key] = state.at(key);
         if (const auto node = node_of(talk, state); node >= 0) {
@@ -699,9 +690,8 @@ json describe(const conversation& talk) {
         }
         json answers = json::array();
         for (const auto& a : answers_of(talk, state)) {
-            json made{{"answer", answers.size()},
-                      {"kind", a.line ? "line" : "button"},
-                      {"text", a.text}};
+            json made{
+                {"answer", answers.size()}, {"kind", a.line ? "line" : "button"}, {"text", a.text}};
             for (const char* key : {"target", "actions", "effects", "when"})
                 if (a.does.contains(key))
                     made[key] = a.does.at(key);
@@ -776,13 +766,13 @@ json warnings(const project& pack, const conversation& talk) {
     const json& labels = talk.words.at("labels");
     for (const auto& [name, state] : states.items()) {
         if (!reached.contains(name))
-            warn(name, "unreached", "No start rule and no answer leads to " + name + ".");
+            warn(name, "unreached", tr("talk.no_start_rule_no_answer", {name}));
         const int node = whole_of(state, "node", -1);
         if (node < 0)
             continue;
         if (node_of(talk, state) < 0) {
-            warn(name, "no_words", name + " shows node " + std::to_string(node) +
-                                       ", which the words file does not have.",
+            warn(name, "no_words",
+                 tr("talk.shows_node_which_words_file", {name, std::to_string(node)}),
                  std::to_string(node));
             continue;
         }
@@ -796,9 +786,8 @@ json warnings(const project& pack, const conversation& talk) {
             if (only_read) {
                 continue;
             } else if (!one.has_choice) {
-                warn(name, "does_nothing", "The answer \"" + one.text + "\" of " + name +
-                                               " does nothing when it is taken.",
-                     one.text);
+                warn(name, "does_nothing",
+                     tr("talk.answer_does_nothing_when_taken", {one.text, name}), one.text);
             } else if (!one.does.contains("when")) {
                 always = true;
             }
@@ -807,30 +796,26 @@ json warnings(const project& pack, const conversation& talk) {
             always = true; // (the game gives such a node a key to go on by)
         if (!always)
             warn(name, "dead_end",
-                 answers.empty()
-                     ? name + " has no answer and nothing to go on to, so the talk stops there."
-                     : "Every answer of " + name +
-                           " has a condition, so the player may be left with none.",
+                 answers.empty() ? tr("talk.has_no_answer_nothing_go", {name})
+                                 : tr("talk.every_answer_has_condition_player", {name}),
                  std::to_string(answers.size()));
         else if (!ending.contains(name))
-            warn(name, "no_way_out", "From " + name + " the talk can never be brought to an end.");
+            warn(name, "no_way_out", tr("talk.from_talk_can_never_brought", {name}));
         std::size_t lines = 0;
         for (const auto& one : answers)
             lines += one.line;
         if (static_cast<int>(lines) > talk.most_lines)
             warn(name, "too_many_lines",
-                 name + " has " + std::to_string(lines) + " lines and the talk screen shows " +
-                     std::to_string(talk.most_lines) +
-                     "; all of them must not hold at once, or the last are not shown.",
+                 tr("talk.has_lines_talk_screen_shows",
+                    {name, std::to_string(lines), std::to_string(talk.most_lines)}),
                  std::to_string(lines));
         if (font) {
-            const auto words = flowing(
-                prose_of(talk.words.at("nodes")[static_cast<std::size_t>(node)]));
+            const auto words =
+                flowing(prose_of(talk.words.at("nodes")[static_cast<std::size_t>(node)]));
             const auto captions = (wrapped(*font, words, talk.caption_width).size() + 1) / 2;
             if (captions > many_captions)
-                warn(name, "many_captions", "What " + name + " says takes " +
-                                                std::to_string(captions) +
-                                                " captions, which is a lot to read.",
+                warn(name, "many_captions",
+                     tr("talk.what_says_takes_captions_which", {name, std::to_string(captions)}),
                      std::to_string(captions));
         }
     }
@@ -843,14 +828,14 @@ json warnings(const project& pack, const conversation& talk) {
         const auto number = static_cast<std::int64_t>(n);
         if (!nodes_used.contains(number) &&
             std::ranges::none_of(states, [](const json& s) { return s.contains("node_var"); }))
-            warn("", "unused_words", "No state says node " + std::to_string(n) +
-                                         " of the words (" + string_of(node, "name") + ").",
+            warn("", "unused_words",
+                 tr("talk.no_state_says_node_words", {std::to_string(n), string_of(node, "name")}),
                  std::to_string(n));
     }
     for (std::size_t i = 0; i < labels.size(); ++i)
         if (!replies_used.contains(i))
             warn("", "unused_reply",
-                 "The reply \"" + labels[i].get<std::string>() + "\" is not offered anywhere.",
+                 tr("talk.reply_not_offered_anywhere", {labels[i].get<std::string>()}),
                  labels[i].get<std::string>());
     return out;
 }
@@ -866,8 +851,9 @@ std::string told(const dialog::condition& c, const std::map<std::string, std::in
            (c.of_text          ? "\"" + c.text + "\""
             : !c.other.empty() ? c.other
                                : std::to_string(c.value)) +
-           (c.of_text ? std::string()
-                      : " (it is " + std::to_string(found == vars.end() ? 0 : found->second) + ")");
+           (c.of_text
+                ? std::string()
+                : tr("talk.it_is", {std::to_string(found == vars.end() ? 0 : found->second)}));
 }
 
 } // namespace
@@ -878,7 +864,7 @@ core::result<json> play(const conversation& talk, const played_from& how) {
     if (!read)
         return std::unexpected(read.error());
     if (how.picks.size() > most_picks)
-        return refuse("Give at most " + std::to_string(most_picks) + " picks.");
+        return refuse(tr("talk.give_most_picks", {std::to_string(most_picks)}));
     std::map<std::string, std::int64_t> given;
     games::text_map given_texts;
     for (const auto& [name, value] : how.values.items()) {
@@ -887,8 +873,7 @@ core::result<json> play(const conversation& talk, const played_from& how) {
         else if (value.is_string())
             given_texts[name] = value.get<std::string>();
         else
-            return refuse("The value of '" + name +
-                          "' must be a whole number or a text, for example {\"ebb.day\": 12}.");
+            return refuse(tr("talk.value_must_whole_number_text", {name}));
     }
     if (!how.state.empty()) {
         const auto state = need_state(talk, how.state);
@@ -972,10 +957,9 @@ core::result<json> play(const conversation& talk, const played_from& how) {
             break;
         const std::size_t offered = steps.back().at("offers").size();
         if (pick < 0 || static_cast<std::size_t>(pick) >= offered)
-            return refuse("The pick " + std::to_string(pick) + " is not offered in " +
-                          steps.back().at("state").get<std::string>() + ", which has " +
-                          std::to_string(offered) +
-                          " offers numbered from 0. Play without it to see them.");
+            return refuse(tr("talk.pick_not_offered_which_has",
+                             {std::to_string(pick), steps.back().at("state").get<std::string>(),
+                              std::to_string(offered)}));
         steps.back()["taken"] = pick;
         if (!runner.choose(static_cast<std::size_t>(pick)))
             break;
@@ -997,9 +981,7 @@ void tell_ending(json& note, const std::vector<std::string>& buttons) {
     for (const auto& text : buttons)
         named += (named.empty() ? "\"" : ", \"") + text + "\"";
     note["now_end_the_talk"] = buttons;
-    note["warning"] = "These buttons did nothing before and end the talk now, because choices "
-                      "are counted by place and their places had to be filled: " +
-                      named + ". Use talk.set_answer to give each another target.";
+    note["warning"] = tr("talk.these_buttons_did_nothing_before", {named});
 }
 
 // ---- changes -----------------------------------------------------------------------------------
@@ -1011,11 +993,11 @@ core::result<edited> set_words(const conversation& talk, const std::string& name
         return std::unexpected(state.error());
     const auto node = node_of(talk, **state);
     if (node < 0)
-        return refuse(name + " says nothing: it only branches or ends the talk.");
+        return refuse(tr("talk.says_nothing_only_branches_ends", {name}));
     if (auto ok = showable(text); !ok)
         return std::unexpected(ok.error());
     if (text.find_first_not_of(" \n") == std::string::npos)
-        return refuse("What a state says cannot be empty.");
+        return refuse(tr("talk.what_state_says_cannot_empty"));
     work on{talk};
     const json& held = talk.words.at("nodes")[static_cast<std::size_t>(node)];
     const std::string was = prose_of(held);
@@ -1040,7 +1022,7 @@ core::result<std::string> with_said(const std::string& words, std::size_t node,
     const auto at = "nodes/" + std::to_string(node);
     const auto held = json_at(words, at);
     if (!held || !held->is_object() || !held->contains("prose"))
-        return refuse("The conversation says nothing at " + at + ".");
+        return refuse(tr("talk.conversation_says_nothing", {at}));
     json lines = prose_for(text, prose_of(*held));
     if (held->at("prose").is_string() && lines.size() == 1)
         lines = lines[0];
@@ -1058,7 +1040,7 @@ core::result<std::string> with_reply(const std::string& words, std::size_t label
     const auto was = json_at(words, at);
     const auto nodes = json_at(words, "nodes");
     if (!was || !was->is_string() || !nodes)
-        return refuse("The conversation has no reply at " + at + ".");
+        return refuse(tr("talk.conversation_has_no_reply", {at}));
     std::string out = words;
     if (auto ok = put(out, at, text); !ok)
         return std::unexpected(ok.error());
@@ -1082,13 +1064,14 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
     const auto state = need_state(talk, name);
     if (!state)
         return std::unexpected(state.error());
-    if (auto ok = known_keys(values, {"text", "target", "actions", "effects", "when"}, "An answer");
+    if (auto ok =
+            known_keys(values, {"text", "target", "actions", "effects", "when"}, tr("talk.answer"));
         !ok)
         return std::unexpected(ok.error());
     auto answers = answers_of(talk, **state);
     if (answer_at >= answers.size())
-        return missing(name + " has " + std::to_string(answers.size()) +
-                       " answers, numbered from 0. The command talk.show lists them.");
+        return missing(
+            tr("talk.has_answers_numbered_from_0", {name, std::to_string(answers.size())}));
     work on{talk};
     const bool changes_what_it_does = values.contains("target") || values.contains("actions") ||
                                       values.contains("effects") || values.contains("when");
@@ -1099,8 +1082,7 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             return std::unexpected(ok.error());
         if (values.contains("when") && !values.at("when").is_null()) {
             if (!answers[answer_at].line)
-                return refuse("A button is always offered and cannot have a condition. Add the "
-                              "answer as a line to give it one.");
+                return refuse(tr("talk.button_always_offered_cannot_have"));
             if (auto ok = make_list(on, name); !ok)
                 return std::unexpected(ok.error());
         }
@@ -1139,7 +1121,7 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
     }
     if (values.contains("text")) {
         if (!values.at("text").is_string())
-            return refuse("The text of an answer must be a text, for example \"Not yet.\"");
+            return refuse(tr("talk.text_answer_must_text_not"));
         const auto text = values.at("text").get<std::string>();
         if (text != one.text) {
             const auto number = on.reply(text);
@@ -1172,23 +1154,21 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
     if (!state)
         return std::unexpected(state.error());
     if (kind != "line" && kind != "button")
-        return refuse("The kind of an answer is line (in the list on the left, which may have a "
-                      "condition) or button (on the right, always offered).");
+        return refuse(tr("talk.kind_answer_line_list_on"));
     const bool line = kind == "line";
     if (node_of(talk, **state) < 0)
-        return refuse(name + " says nothing, so it can offer no answer.");
-    if (auto ok = known_keys(values, {"text", "target", "actions", "effects", "when"}, "An answer");
+        return refuse(tr("talk.says_nothing_can_offer_no", {name}));
+    if (auto ok =
+            known_keys(values, {"text", "target", "actions", "effects", "when"}, tr("talk.answer"));
         !ok)
         return std::unexpected(ok.error());
     if (!values.contains("text") || !values.at("text").is_string())
-        return refuse("A new answer needs its text, for example {\"text\": \"Not yet.\"}.");
+        return refuse(tr("talk.new_answer_needs_text_text"));
     if (!line && values.contains("when"))
-        return refuse("A button is always offered and cannot have a condition. Add the answer as "
-                      "a line to give it one.");
-    const std::string target =
-        values.contains("target") && values.at("target").is_string()
-            ? values.at("target").get<std::string>()
-            : "$end";
+        return refuse(tr("talk.button_always_offered_cannot_have"));
+    const std::string target = values.contains("target") && values.at("target").is_string()
+                                   ? values.at("target").get<std::string>()
+                                   : "$end";
     if (auto ok = good_target(talk, target); !ok)
         return std::unexpected(ok.error());
     const auto answers = answers_of(talk, **state);
@@ -1222,9 +1202,7 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
     } else {
         const auto node = node_of(on.talk, *state_of(on.talk.graph, name));
         if (const auto shared = states_saying(talk, node); shared.size() > 1)
-            return refuse("A button belongs to the words, which " + joined(shared) +
-                          " share, so it would appear in each of them. Add the answer as a line "
-                          "instead, which is this state's own.");
+            return refuse(tr("talk.button_belongs_words_which_share", {joined(shared)}));
         const auto number = on.reply(text);
         if (!number)
             return std::unexpected(number.error());
@@ -1262,8 +1240,8 @@ core::result<edited> remove_answer(const conversation& talk, const std::string& 
         return std::unexpected(state.error());
     const auto answers = answers_of(talk, **state);
     if (answer_at >= answers.size())
-        return missing(name + " has " + std::to_string(answers.size()) +
-                       " answers, numbered from 0. The command talk.show lists them.");
+        return missing(
+            tr("talk.has_answers_numbered_from_0", {name, std::to_string(answers.size())}));
     work on{talk};
     if (auto ok = end_continue(on, name); !ok)
         return std::unexpected(ok.error());
@@ -1279,18 +1257,15 @@ core::result<edited> remove_answer(const conversation& talk, const std::string& 
     } else {
         const auto node = node_of(on.talk, now);
         if (const auto shared = states_saying(talk, node); shared.size() > 1)
-            return refuse("The button \"" + one.text + "\" belongs to the words, which " +
-                          joined(shared) +
-                          " share, so it would be taken from each of them. Change where it leads "
-                          "instead.");
-        if (auto ok = on.words("nodes/" + std::to_string(node) + "/right/" +
-                                   std::to_string(one.place),
-                               json());
+            return refuse(
+                tr("talk.button_belongs_words_which_share_would", {one.text, joined(shared)}));
+        if (auto ok = on.words(
+                "nodes/" + std::to_string(node) + "/right/" + std::to_string(one.place), json());
             !ok)
             return std::unexpected(ok.error());
         if (one.has_choice)
-            if (auto ok = on.graph("states/" + name + "/choices/" + std::to_string(one.choice),
-                                   json());
+            if (auto ok =
+                    on.graph("states/" + name + "/choices/" + std::to_string(one.choice), json());
                 !ok)
                 return std::unexpected(ok.error());
     }
@@ -1300,15 +1275,13 @@ core::result<edited> remove_answer(const conversation& talk, const std::string& 
 core::result<edited> add_state(const conversation& talk, const std::string& name,
                                const std::string& text, const std::string& then) {
     if (!state_name(name))
-        return refuse("'" + name +
-                      "' cannot be a state's name. A name has lower case letters, digits and '_', "
-                      "at most 40 of them, for example weld_refused.");
+        return refuse(tr("talk.cannot_states_name_name_has", {name}));
     if (state_of(talk.graph, name))
-        return refuse("The conversation already has a state named '" + name + "'.");
+        return refuse(tr("talk.conversation_already_has_state_named", {name}));
     if (auto ok = showable(text); !ok)
         return std::unexpected(ok.error());
     if (text.find_first_not_of(" \n") == std::string::npos)
-        return refuse("A new state needs the words it says.");
+        return refuse(tr("talk.new_state_needs_words_says"));
     const std::string next = then.empty() ? "$end" : then;
     if (auto ok = good_target(talk, next, name); !ok)
         return std::unexpected(ok.error());
@@ -1334,11 +1307,10 @@ core::result<edited> remove_state(const conversation& talk, const std::string& n
     auto naming = states_naming(talk, name);
     std::erase(naming, name);
     if (!naming.empty())
-        return refuse(name + " was not removed, because " + joined(naming) +
-                      " lead to it. Lead them elsewhere first.");
+        return refuse(tr("talk.not_removed_because_lead_lead", {name, joined(naming)}));
     for (const auto& rule : side_of(talk.graph, "start"))
         if (string_of(rule, "state") == name)
-            return refuse(name + " was not removed, because a start rule opens the talk there.");
+            return refuse(tr("talk.not_removed_because_start_rule", {name}));
     work on{talk};
     const auto node = node_of(talk, **state);
     if (auto ok = on.graph("states/" + name, json()); !ok)
@@ -1360,32 +1332,29 @@ core::result<edited> rename_state(const conversation& talk, const std::string& n
     if (!state)
         return std::unexpected(state.error());
     if (!state_name(to))
-        return refuse("'" + to +
-                      "' cannot be a state's name. A name has lower case letters, digits and '_', "
-                      "at most 40 of them, for example weld_refused.");
+        return refuse(tr("talk.cannot_states_name_name_has", {to}));
     if (state_of(talk.graph, to))
-        return refuse("The conversation already has a state named '" + to + "'.");
+        return refuse(tr("talk.conversation_already_has_state_named", {to}));
     work on{talk};
     // (The key itself is written anew, in the state's place.)
     const std::string was = json(name).dump() + ":";
     const auto states = on.talk.graph_text.find("\"states\"");
     const auto at = on.talk.graph_text.find(was, states);
     if (states == std::string::npos || at == std::string::npos)
-        return refuse("The studio cannot find " + name + " in the file to rename it.");
+        return refuse(tr("talk.studio_cannot_find_file_rename", {name}));
     on.talk.graph_text.replace(at, was.size(), json(to).dump() + ":");
     if (auto ok = work::read(on.talk.graph_text, on.talk.graph); !ok)
         return std::unexpected(ok.error());
     if (!state_of(on.talk.graph, to) || state_of(on.talk.graph, name))
-        return refuse("The studio cannot rename " + name + " in this file.");
+        return refuse(tr("talk.studio_cannot_rename_file", {name}));
     const json all = on.talk.graph.at("states");
     for (const auto& [id, held] : all.items()) {
         for (const char* list : {"switch", "list", "choices"}) {
             const json entries = side_of(held, list);
             for (std::size_t i = 0; i < entries.size(); ++i)
                 if (string_of(entries[i], "target") == name)
-                    if (auto ok = on.graph("states/" + id + "/" + list + "/" + std::to_string(i) +
-                                               "/target",
-                                           to);
+                    if (auto ok = on.graph(
+                            "states/" + id + "/" + list + "/" + std::to_string(i) + "/target", to);
                         !ok)
                         return std::unexpected(ok.error());
         }
@@ -1414,10 +1383,10 @@ core::result<edited> set_state(const conversation& talk, const std::string& name
     const auto state = need_state(talk, name);
     if (!state)
         return std::unexpected(state.error());
-    if (auto ok = known_keys(values,
-                             {"remember", "continue", "on_enter", "actions", "end", "node",
-                              "switch", "entry"},
-                             "A state");
+    if (auto ok = known_keys(
+            values,
+            {"remember", "continue", "on_enter", "actions", "end", "node", "switch", "entry"},
+            tr("talk.state"));
         !ok)
         return std::unexpected(ok.error());
     if (values.contains("continue") && values.at("continue").is_string())
@@ -1432,8 +1401,7 @@ core::result<edited> set_state(const conversation& talk, const std::string& name
 
 core::result<edited> set_start(const conversation& talk, const json& rules) {
     if (!rules.is_array() || rules.empty())
-        return refuse("The start rules are a list with at least one rule, for example "
-                      "[{\"state\": \"hub\"}].");
+        return refuse(tr("talk.start_rules_list_least_one"));
     work on{talk};
     if (auto ok = on.graph("start", rules); !ok)
         return std::unexpected(ok.error());
@@ -1444,8 +1412,7 @@ core::result<edited> set_boxes(const conversation& talk, const json& boxes) {
     for (const auto& [name, at] : boxes.items())
         if (!state_of(talk.graph, name) || !at.is_array() || at.size() != 2 ||
             !at[0].is_number_integer() || !at[1].is_number_integer())
-            return refuse("Each box is a state of the conversation with its place as two whole "
-                          "numbers, for example {\"hub\": [300, 120]}.");
+            return refuse(tr("talk.each_box_state_conversation_place"));
     work on{talk};
     if (!on.talk.graph.contains("_studio")) {
         if (auto ok = on.graph("_studio", json{{"boxes", boxes}}); !ok)

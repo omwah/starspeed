@@ -6,6 +6,7 @@
 #include "script/lua_runtime.h"
 #include "studio/core/command_table.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <lauxlib.h>
@@ -162,7 +163,7 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
             return std::string(judge);
         const auto carried = games::script::builtin_script(path);
         if (carried.empty())
-            return core::fail(core::errc::not_found, "no such script of the program's");
+            return core::fail(core::errc::not_found, tr("behaviours.no_such_script_programs"));
         return std::string(carried);
     };
     starspeed::script::lua_runtime runtime(std::move(services));
@@ -215,26 +216,24 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
         return 0;
     });
     const auto fail = [](const std::string& what, const starspeed::script::script_error& why) {
-        return core::fail(core::errc::invalid, what + " Lua says: " + why.message);
+        return core::fail(core::errc::invalid, tr("behaviours.lua_says", {what, why.message}));
     };
     for (const char* const own : {"starspeed.studio_listener", "starspeed.behaviours"})
         if (const auto ran = runtime.run_required(mod, own); !ran)
-            return fail("The program's own library of behaviours cannot be read.", ran.error());
+            return fail(tr("behaviours.programs_own_library_behaviours_cannot"), ran.error());
     for (const auto& file : files) {
         std::string name = file;
         std::ranges::replace(name, '/', '.');
         // (What the other files have is told all the same.)
         if (const auto ran = runtime.run_required(mod, name); !ran)
-            out["unread"].push_back("The studio cannot read the behaviours of " + file +
-                                    ".lua. A file there may only register behaviours with "
-                                    "starspeed.register_behaviour. Lua says: " +
-                                    ran.error().message);
+            out["unread"].push_back(
+                tr("behaviours.studio_cannot_read_behaviours_lua", {file, ran.error().message}));
     }
     if (const auto ran = runtime.run_required(mod, "starspeed.studio_judge"); !ran)
-        return fail("The behaviours of the pack's ships cannot be judged.", ran.error());
+        return fail(tr("behaviours.behaviours_packs_ships_cannot_judged"), ran.error());
     if (!untold.empty())
         return core::fail(core::errc::invalid,
-                          "The behaviours of the pack's ships cannot be told, because " + untold);
+                          tr("behaviours.behaviours_packs_ships_cannot_told", {untold}));
     if (out["behaviours"].empty())
         out["behaviours"] = json::array();
     if (out["peoples"].empty())
@@ -285,16 +284,16 @@ std::vector<std::string> needs_words(const json& behaviour) {
         return std::ranges::find(behaviour["needs"], need) != behaviour["needs"].end();
     };
     if (needs("thrust"))
-        out.emplace_back("It needs a ship with engines: a top_speed and an accel above 0.");
+        out.emplace_back(tr("behaviours.needs_ship_engines_top_speed"));
     else if (needs("engines"))
-        out.emplace_back("It needs a ship with engines: a top_speed above 0.");
+        out.emplace_back(tr("behaviours.needs_ship_engines_top_speed_above"));
     if (needs("turning"))
-        out.emplace_back("It needs a ship that can turn: a turn_rate above 0.");
+        out.emplace_back(tr("behaviours.needs_ship_can_turn_turn"));
     for (const auto& param : behaviour["params"]) {
         if (param["type"] == "weapon")
-            out.emplace_back("It needs a ship with a weapon.");
+            out.emplace_back(tr("behaviours.needs_ship_weapon"));
         else if (param["type"] == "ship")
-            out.emplace_back("It needs another kind of ship of the same people, to go with.");
+            out.emplace_back(tr("behaviours.needs_another_kind_ship_same"));
     }
     return out;
 }

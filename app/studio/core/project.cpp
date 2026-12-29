@@ -20,6 +20,7 @@
 #include "studio/core/script_syntax.h"
 #include "studio/core/sounds.h"
 #include "studio/core/star_map.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/word_links.h"
@@ -99,11 +100,11 @@ core::result<void> write_whole(const fs::path& path, std::string_view text) {
     temporary += "." + std::to_string(random()) + std::to_string(random()) + ".studio-writing";
     std::FILE* const out = new_file(temporary);
     if (!out)
-        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) + ".");
+        return core::fail(core::errc::io, tr("project.studio_cannot_write", {utf8(path)}));
     const bool wrote = std::fwrite(text.data(), 1, text.size(), out) == text.size();
     if (std::fclose(out) != 0 || !wrote) {
         fs::remove(temporary, error);
-        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) + ".");
+        return core::fail(core::errc::io, tr("project.studio_cannot_write", {utf8(path)}));
     }
     // (The file keeps who may read and write it.)
     if (const auto was = fs::status(path, error); !error && fs::exists(was))
@@ -112,8 +113,8 @@ core::result<void> write_whole(const fs::path& path, std::string_view text) {
     if (error) {
         const std::string why = error.message();
         fs::remove(temporary, error);
-        return core::fail(core::errc::io, "The studio cannot write " + utf8(path) +
-                                              ". The system says: " + why + ".");
+        return core::fail(core::errc::io,
+                          tr("project.studio_cannot_write_system_says", {utf8(path), why}));
     }
     return {};
 }
@@ -195,54 +196,52 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
                          const std::string& item_list) {
     const std::string& path = change.path;
     const auto refuse = [&](const std::string& why) {
-        return core::fail(core::errc::invalid, "The studio did not change " + path + ", because " +
-                                                   why + ". Nothing was written.");
+        return core::fail(core::errc::invalid,
+                          tr("project.studio_did_not_change_because", {path, why}));
     };
     if (!change.after)
-        return refuse("the studio takes no file away");
+        return refuse(tr("project.studio_takes_no_file_away"));
     if (is_sun_picture(path)) {
         for (const auto& bytes : {change.before.value_or(*change.after), *change.after})
             if (!is_png(bytes))
-                return refuse("it is not a PNG picture");
+                return refuse(tr("project.not_png_picture"));
         return {};
     }
     if (!core::utf8_text(*change.after) || (change.before && !core::utf8_text(*change.before)))
-        return refuse("it is not text the studio can read (UTF-8)");
+        return refuse(tr("project.not_text_studio_can_read"));
     // (A pack whose script does not load does not load either. One that did not before the change
     // is no fault of it.)
     if (path.ends_with(".lua") && (!change.before || !script_fault(path, *change.before)))
         if (const auto why = script_fault(path, *change.after))
-            return refuse("the game could not load it then (" + *why + ")");
+            return refuse(tr("project.game_could_not_load_then", {*why}));
     if (is_ledger(path)) {
         if (!change.before || !only_checksums_differ(*change.before, *change.after))
-            return refuse("the studio changes only the checksums in it");
+            return refuse(tr("project.studio_changes_only_checksums"));
         return {};
     }
     if (!item_list.empty() && path == item_list) {
         if (!change.before || !only_ids_differ(*change.before, *change.after))
-            return refuse("the studio changes only the lines of the items' ids in it");
+            return refuse(tr("project.studio_changes_only_lines_items"));
         return {};
     }
     if (changes_words_alone(change, makers)) {
         if (const auto why = unreadable_words(path, *change.after))
-            return refuse("the game would not read it (" + *why + ")");
+            return refuse(tr("project.game_would_not_read", {*why}));
         return {};
     }
     if (path == trade_page_file) {
         // (Whether the game reads it is judged with the rest of the change.)
         if (!change.before)
-            return refuse("the studio makes no trading page");
+            return refuse(tr("project.studio_makes_no_trading_page"));
         if (!only_items_differ(*change.before, *change.after))
-            return refuse("the studio changes only what the trading page has for each item");
+            return refuse(tr("project.studio_changes_only_what_trading"));
         return {};
     }
     if (path == engine_room_file) {
         if (!change.before)
-            return refuse("the studio makes no engine room");
+            return refuse(tr("project.studio_makes_no_engine_room"));
         if (!only_room_items_differ(*change.before, *change.after, true, true, true))
-            return refuse("the studio changes only what the engine room has for the items in the "
-                          "hold and for the parts without pictures, and what it says of empty "
-                          "sockets");
+            return refuse(tr("project.studio_changes_only_what_engine"));
         return {};
     }
     if (const auto fault = change.before
@@ -255,10 +254,9 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     if (is_set_file(path)) {
         if (change.before)
             if (const auto why = unreadable_set(path, *change.before))
-                return refuse("the game cannot read it as it is, so the studio leaves it alone (" +
-                              why->message + ")");
+                return refuse(tr("project.game_cannot_read_studio_leaves", {why->message}));
         if (const auto why = unreadable_set(path, *change.after))
-            return refuse("the game would not read it (" + why->message + ")");
+            return refuse(tr("project.game_would_not_read", {why->message}));
         return {};
     }
     if (is_data_file(path)) {
@@ -267,21 +265,21 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         // the sounds are and how the star map looks are the five it makes.)
         if (!change.before && path != lighting_file && path != looks_file &&
             path != particles_file && path != cues_file && path != star_map_file)
-            return refuse("the studio makes no new data file");
+            return refuse(tr("project.studio_makes_no_new_data"));
         for (const auto& text : {change.before.value_or("{}"), *change.after})
             if (const auto read = parse_json(text); !read)
-                return refuse("it cannot be read (" + read.error().message + ")");
+                return refuse(tr("project.cannot_read", {read.error().message}));
         return {};
     }
     if (change.before && is_system_words_file(path, *change.before)) {
         // (The second copy of the systems' lines and of the items' names: only those change.)
         auto was = parse_json(*change.before), is = parse_json(*change.after);
         if (!was || !is || !is->is_object() || !is->contains("systems"))
-            return refuse("it cannot be read");
+            return refuse(tr("project.cannot_read_2"));
         const auto& lines = is->at("systems");
         if (!lines.is_array() || lines.size() < was->at("systems").size() ||
             !std::ranges::all_of(lines, [](const auto& line) { return line.is_string(); }))
-            return refuse("its list of the systems' lines must keep the texts it has");
+            return refuse(tr("project.list_systems_lines_must_keep"));
         was->erase("systems");
         is->erase("systems");
         // (What its pages call each item, which part.rename changes: the words alone.)
@@ -292,10 +290,10 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
                 return a.type() == b.type() && a.size() == b.size();
             };
             if (!alike(old, now))
-                return refuse("its names of the items must stay a word for each");
+                return refuse(tr("project.names_items_must_stay_word"));
             for (const auto& [id, word] : old.items())
                 if (!now.is_object() || !now.contains(id) || !alike(word, now[id]))
-                    return refuse("its names of the items must stay a word for each");
+                    return refuse(tr("project.names_items_must_stay_word"));
             old = now;
         }
         // (The trading page's lines of the items, where a tool reads them here.)
@@ -310,43 +308,39 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
             const auto& now = is->at(at);
             if (!now.is_object() ||
                 !std::ranges::all_of(now, [](const json& line) { return line.is_string(); }))
-                return refuse("its lines for the trading page must be a text for each item");
+                return refuse(tr("project.lines_trading_page_must_text"));
             was->at(at) = now;
         }
         if (*was != *is)
-            return refuse("the studio changes only the systems' lines, the items' names and the "
-                          "trading page's lines in it");
+            return refuse(tr("project.studio_changes_only_systems_lines"));
         return {};
     }
     if (talk::is_talk_file(path)) {
         if (!change.before)
-            return refuse("the studio makes no new conversation file");
+            return refuse(tr("project.studio_makes_no_new_conversation"));
         if (const auto why = talk::unreadable(path, *change.before))
-            return refuse("the game cannot read it as it is, so the studio leaves it alone (" +
-                          *why + ")");
+            return refuse(tr("project.game_cannot_read_studio_leaves", {*why}));
         if (const auto why = talk::unreadable(path, *change.after))
-            return refuse("the game would not read it (" + *why + ")");
+            return refuse(tr("project.game_would_not_read", {*why}));
         return {};
     }
     if (is_encounter_file(path)) {
         if (change.before && owner_of_encounter(*change.before) != script_owner::studio)
-            return refuse("it was written or changed by hand, so the studio only reads it. The "
-                          "command encounter.improve makes a copy that stands in for it, and "
-                          "encounter.copy one that is a new encounter");
+            return refuse(tr("project.written_changed_hand_studio_only"));
         if (owner_of_encounter(*change.after) != script_owner::studio)
-            return refuse("an encounter the studio writes says so under the key _studio");
+            return refuse(tr("project.encounter_studio_writes_says_under"));
         const auto name = path.substr(11, path.size() - 16);
         if (const auto read = games::supply::read_place_encounter(*change.after, name, path); !read)
-            return refuse("the game would not read it (" + read.error().message + ")");
+            return refuse(tr("project.game_would_not_read", {read.error().message}));
         return {};
     }
     if (is_body_file(path)) {
         if (change.before && owner_of_encounter(*change.before) != script_owner::studio)
-            return refuse("it was written or changed by hand, so the studio only reads it");
+            return refuse(tr("project.written_changed_hand_studio_only_reads"));
         if (owner_of_encounter(*change.after) != script_owner::studio)
-            return refuse("a system's layout the studio writes says so under the key _studio");
+            return refuse(tr("project.systems_layout_studio_writes_says"));
         if (const auto read = games::supply::read_body_layout(*change.after, path); !read)
-            return refuse("the game would not read it (" + read.error().message + ")");
+            return refuse(tr("project.game_would_not_read", {read.error().message}));
         return {};
     }
     // (The kept copy of the version a room was taken over from, or an encounter copied from.)
@@ -356,18 +350,15 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     if (path.ends_with(".lua")) {
         if (!change.before) {
             if (owner_of(*change.after) != script_owner::studio)
-                return refuse("a script the studio makes says so in its first line");
+                return refuse(tr("project.script_studio_makes_says_first"));
             return {};
         }
         if (owner_of(*change.before) == script_owner::studio &&
             owner_of(*change.after) == script_owner::studio)
             return {};
-        return refuse("it was written or changed by hand, so the studio only reads it");
+        return refuse(tr("project.written_changed_hand_studio_only_reads"));
     }
-    return refuse("the studio writes set files (scenes/3d/, rooms/), conversations (dialog/, "
-                  "words/), encounters (encounters/), system layouts (bodies/), "
-                  "data files (such as prices.json, clusters/1.json, rules/ and content/) and "
-                  "scripts only");
+    return refuse(tr("project.studio_writes_set_files_scenes"));
 }
 
 /// The undo history on disk: the changes done and taken back, their texts kept in files named by
@@ -384,11 +375,8 @@ struct stored_history {
             return {};
         const json doc = json::parse(**text, nullptr, false);
         const auto broken = [&]() {
-            return core::fail(core::errc::bad_format,
-                              "The studio cannot read the undo history in " +
-                                  utf8(dir / "history.json") +
-                                  ". Move that file away to go on; the pack itself is not "
-                                  "changed.");
+            return core::fail(core::errc::bad_format, tr("project.studio_cannot_read_undo_history",
+                                                         {utf8(dir / "history.json")}));
         };
         if (!doc.is_object())
             return broken();
@@ -455,11 +443,8 @@ public:
         fs::create_directories(state, error);
         const fs::path held = state / "lock";
         if (!fs::create_directory(held, error) || error)
-            return core::fail(
-                core::errc::io,
-                "Another starspeed-studio is writing this pack, so nothing was written. "
-                "Wait for it to finish. If none is running, remove the folder " +
-                    utf8(held) + " and try again.");
+            return core::fail(core::errc::io,
+                              tr("project.another_starspeed_studio_writing_pack", {utf8(held)}));
         return lock(held);
     }
     lock(lock&& other) noexcept : held_(std::exchange(other.held_, {})) {}
@@ -485,22 +470,20 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
     if (status.type() == fs::file_type::not_found)
         return std::optional<std::string>();
     if (error || status.type() != fs::file_type::regular)
-        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
-                                              ", because it is not an ordinary file.");
+        return core::fail(core::errc::io,
+                          tr("project.studio_cannot_read_because_not", {utf8(path)}));
     const auto size = fs::file_size(path, error);
     if (error)
-        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
-                                              ". The system says: " + error.message() + ".");
+        return core::fail(core::errc::io, tr("project.studio_cannot_read_system_says",
+                                             {utf8(path), error.message()}));
     if (size > largest_file)
-        return core::fail(core::errc::io, "The studio did not read " + utf8(path) +
-                                              ", because it has " + std::to_string(size) +
-                                              " bytes and the studio reads at most " +
-                                              std::to_string(largest_file) + ".");
+        return core::fail(core::errc::io,
+                          tr("project.studio_did_not_read_because",
+                             {utf8(path), std::to_string(size), std::to_string(largest_file)}));
     std::ifstream in(path, std::ios::binary);
     std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     if (!in || text.size() != size)
-        return core::fail(core::errc::io, "The studio cannot read " + utf8(path) +
-                                              ". Check that you may read the file.");
+        return core::fail(core::errc::io, tr("project.studio_cannot_read_check_you", {utf8(path)}));
     return std::optional(std::move(text));
 }
 
@@ -541,9 +524,7 @@ core::result<project> project::open(const fs::path& dir, const fs::path& state_d
     const fs::path real = fs::canonical(dir, error);
     if (error || !fs::is_regular_file(real / "game.toml", error))
         return core::fail(core::errc::not_found,
-                          utf8(dir) +
-                              " is not a pack. Give the folder of a pack, which has a file named "
-                              "game.toml in it.");
+                          tr("project.not_pack_give_folder_pack", {utf8(dir)}));
     project out;
     out.dir_ = real;
     out.state_ = fs::absolute(state_dir) / hash_of(utf8(real)).substr(0, 16);
@@ -552,11 +533,7 @@ core::result<project> project::open(const fs::path& dir, const fs::path& state_d
 
 core::result<fs::path> project::place_of(const std::string& path) const {
     const auto refuse = [&]() {
-        return core::fail(
-            core::errc::invalid,
-            "The studio cannot use '" + path +
-                "', because it is not a file of the pack's own. The studio follows no "
-                "links and does not go outside the pack's folder.");
+        return core::fail(core::errc::invalid, tr("project.studio_cannot_use_because_not", {path}));
     };
     if (path.empty() || path.front() == '/' || path.find('\\') != std::string::npos ||
         path.find(':') != std::string::npos || path.find('\0') != std::string::npos)
@@ -632,14 +609,13 @@ core::result<void> judge_data(const project& pack, const step& change) {
     if (after.empty())
         return {};
     const auto refuse = [&](const std::string& why) {
-        return core::fail(core::errc::invalid, "The studio did not change " + named + ", because " +
-                                                   why + ". Nothing was written.");
+        return core::fail(core::errc::invalid,
+                          tr("project.studio_did_not_change_because", {named, why}));
     };
     if (const auto read = read_held_game(pack, after); !read) {
         if (const auto before = read_held_game(pack); !before)
-            return refuse("the game cannot read the pack as it is (" + before.error().message +
-                          ")");
-        return refuse("the game would not read it (" + read.error().message + ")");
+            return refuse(tr("project.game_cannot_read_pack", {before.error().message}));
+        return refuse(tr("project.game_would_not_read", {read.error().message}));
     }
     return {};
 }
@@ -651,15 +627,10 @@ core::result<void> project::spelled_so(const std::string& path) const {
     const auto meant = vfs::normalise_path(path);
     for (const auto& other : all)
         if (other != path && vfs::normalise_path(other) == meant)
-            return core::fail(
-                core::errc::invalid,
-                std::ranges::find(all, path) != all.end()
-                    ? "The pack has both " + other + " and " + path +
-                          ", which the game takes for one file. Keep one of them, named " + path +
-                          ", and run the command again. Nothing was written."
-                    : "The pack's file " + other + " must be named " + path +
-                          ", with the same large and small letters, for the studio to use it. "
-                          "Rename it, and run the command again. Nothing was written.");
+            return core::fail(core::errc::invalid,
+                              std::ranges::find(all, path) != all.end()
+                                  ? tr("project.pack_has_both_which_game", {other, path})
+                                  : tr("project.packs_file_must_named_same", {other, path}));
     return {};
 }
 
@@ -672,11 +643,10 @@ core::result<void> project::stage(step change, const texts_before& made_from) {
             return std::unexpected(before.error());
         if (const auto from = made_from.find(file.path);
             from != made_from.end() && *before != from->second)
-            return core::fail(core::errc::invalid,
-                              "The studio did not change " + file.path + ", because it was " +
-                                  (from->second ? "changed" : "made") +
-                                  " by something else while the command "
-                                  "ran. Nothing was written. Run the command again.");
+            return core::fail(
+                core::errc::invalid,
+                tr("project.studio_did_not_change_because_something",
+                   {file.path, (from->second ? tr("project.changed") : tr("project.made"))}));
         // (Also where the file was read: a filesystem that takes large and small letters for one
         // reads another spelling's file.)
         if (file.after)
@@ -698,20 +668,15 @@ core::result<void> project::stage(step change, const texts_before& made_from) {
             return ok;
         if (const auto why = written_by_a_tool(*makers, file.path, file.before.value_or(""),
                                                file.after.value_or("")))
-            return core::fail(core::errc::invalid, "The studio did not change " + file.path +
-                                                       ", because " + *why +
-                                                       ". Nothing was written.");
+            return core::fail(core::errc::invalid,
+                              tr("project.studio_did_not_change_because", {file.path, *why}));
         // (A room's set file that something else makes would be made again over the change.)
         if (file.before && file.path.starts_with("rooms/") && file.path.ends_with(".json"))
             if (const auto by = room_made_by(*this, file.path, *file.before);
                 by && !(file.after && takes_over(*file.after)))
-                return core::fail(core::errc::invalid,
-                                  "The studio did not change " + file.path +
-                                      ", because it is made by " + *by +
-                                      ", which would write over the change. Change that and "
-                                      "make the file again, take the file over with the command "
-                                      "room.take_over, or copy the room with room.copy. Nothing "
-                                      "was written.");
+                return core::fail(
+                    core::errc::invalid,
+                    tr("project.studio_did_not_change_because_made", {file.path, *by}));
     }
     if (auto ok = judge_data(*this, change); !ok)
         return ok;
@@ -750,9 +715,7 @@ core::result<std::vector<std::string>> project::save() {
             return std::unexpected(now.error());
         if (*now != change.before)
             return core::fail(core::errc::invalid,
-                              "The studio wrote nothing, because " + path +
-                                  " was changed by something else since the studio read it. "
-                                  "Discard the changes held, then make them again.");
+                              tr("project.studio_wrote_nothing_because_changed", {path}));
     }
     // (The history first: a change the history does not hold could not be taken back.)
     const auto done_before = history.done;
@@ -799,7 +762,7 @@ core::result<void> put(const fs::path& at, const std::optional<std::string>& tex
     std::error_code error;
     fs::remove(at, error);
     if (error)
-        return core::fail(core::errc::io, "The studio cannot remove " + utf8(at) + ".");
+        return core::fail(core::errc::io, tr("project.studio_cannot_remove", {utf8(at)}));
     return {};
 }
 
@@ -812,9 +775,8 @@ core::result<void> apply(const fs::path& dir, const step& change, bool back) {
             return std::unexpected(now.error());
         if (*now != (back ? file.after : file.before))
             return core::fail(core::errc::invalid,
-                              std::string("The studio did not ") + (back ? "undo" : "redo") +
-                                  " the change, because " + file.path +
-                                  " was changed by something else since. Nothing was written.");
+                              tr("project.studio_did_not_change_because_changed",
+                                 {(back ? tr("project.undo") : tr("project.redo")), file.path}));
     }
     for (std::size_t i = 0; i < change.changes.size(); ++i) {
         const auto& file = change.changes[i];
@@ -845,10 +807,7 @@ core::result<step> project::undo() {
     if (auto ok = history.load(); !ok)
         return std::unexpected(ok.error());
     if (history.done.empty())
-        return core::fail(
-            core::errc::not_found,
-            "There is nothing to undo, because no saved change to this pack is left to take "
-            "back.");
+        return core::fail(core::errc::not_found, tr("project.there_nothing_undo_because_no"));
     const step last = history.done.back();
     for (const auto& file : last.changes)
         if (const auto at = place_of(file.path); !at)
@@ -873,10 +832,7 @@ core::result<step> project::redo() {
         return staged_.back();
     }
     if (!staged_.empty())
-        return core::fail(
-            core::errc::not_found,
-            "There is nothing to redo, because a new change is held. Save or discard it "
-            "first.");
+        return core::fail(core::errc::not_found, tr("project.there_nothing_redo_because_new"));
     const auto held = lock::take(state_);
     if (!held)
         return std::unexpected(held.error());
@@ -884,10 +840,7 @@ core::result<step> project::redo() {
     if (auto ok = history.load(); !ok)
         return std::unexpected(ok.error());
     if (history.undone.empty())
-        return core::fail(
-            core::errc::not_found,
-            "There is nothing to redo, because no change has been undone since the last "
-            "new one.");
+        return core::fail(core::errc::not_found, tr("project.there_nothing_redo_because_no"));
     const step next = history.undone.back();
     for (const auto& file : next.changes)
         if (const auto at = place_of(file.path); !at)
@@ -943,10 +896,8 @@ core::result<void> project::copy_to(const fs::path& to) const {
             break;
     }
     if (error)
-        return core::fail(
-            core::errc::io,
-            "The studio could not copy the pack to check or preview it. The system says: " +
-                error.message() + ".");
+        return core::fail(core::errc::io,
+                          tr("project.studio_could_not_copy_pack", {error.message()}));
     for (const auto& s : staged_)
         for (const auto& change : s.changes)
             if (change.after)

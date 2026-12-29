@@ -1,6 +1,7 @@
 #include "studio/core/talk_commands.h"
 
 #include "studio/core/commands.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 
 #include <algorithm>
@@ -71,8 +72,7 @@ result hold(studio_session& on, const std::string& command, const conversation& 
 
 /// A command that changes a conversation: it is read, `edit` makes the new texts, and they are
 /// held.
-template <auto edit>
-result changed(studio_session& on, const std::string& name, const json& args) {
+template <auto edit> result changed(studio_session& on, const std::string& name, const json& args) {
     const auto talk = loaded(on, args);
     if (!talk)
         return std::unexpected(talk.error());
@@ -82,7 +82,7 @@ result changed(studio_session& on, const std::string& name, const json& args) {
 core::result<std::size_t> answer_arg(const json& args) {
     const auto at = args["answer"].get<std::int64_t>();
     if (at < 0)
-        return refuse("An answer is numbered from 0, as talk.show gives them.");
+        return refuse(tr("talk.answer_numbered_from_0_talk"));
     return static_cast<std::size_t>(at);
 }
 
@@ -91,10 +91,9 @@ result render(studio_session& on, const json& args) {
     if (!talk)
         return std::unexpected(talk.error());
     if (!on.draw_talk)
-        return refuse("This starspeed-studio was built without its window, so it cannot draw a "
-                      "conversation. Use talk.play to read it through.");
-    picture_request what{talk->at, text_arg(args, "state"),
-                         args.value("values", json::object()), args.value("caption", -1)};
+        return refuse(tr("talk.starspeed_studio_built_without_window"));
+    picture_request what{talk->at, text_arg(args, "state"), args.value("values", json::object()),
+                         args.value("caption", -1)};
     const std::string name = text_arg(args, "out");
     const fs::path out(std::u8string(name.begin(), name.end()));
     if (auto ok = may_draw(on.pack, out); !ok)
@@ -105,14 +104,16 @@ result render(studio_session& on, const json& args) {
 }
 
 const std::vector<command>& commands() {
-    static const argument talk{"talk", type::text, true, "the conversation's name"};
-    static const argument state{"state", type::text, true, "the state's name"};
+    static const argument talk{"talk", type::text, true, tr("talk.conversations_name")};
+    static const argument state{"state", type::text, true, tr("talk.states_name")};
     static const argument answer{"answer", type::whole, true,
-                                 "the answer's number, as talk.show gives it"};
-    static const argument values{"values", type::object, true,
-                                 "the keys to set; null takes one away"};
+                                 tr("talk.answers_number_talk_show_gives")};
+    static const argument values{"values", type::object, true, tr("talk.keys_set_null_takes_one")};
     static const std::vector<command> all{
-        {"talk.list", false, "the pack's conversations", {},
+        {"talk.list",
+         false,
+         tr("talk.packs_conversations"),
+         {},
          [](studio_session& on, const std::string&, const json&) -> result {
              const auto found = list(on.pack);
              if (!found)
@@ -128,14 +129,20 @@ const std::vector<command>& commands() {
              }
              return json{{"talks", out}};
          }},
-        {"talk.show", false, "a conversation: what each state says and offers", {talk},
+        {"talk.show",
+         false,
+         tr("talk.conversation_what_each_state_says"),
+         {talk},
          [](studio_session& on, const std::string&, const json& a) -> result {
              const auto found = loaded(on, a);
              if (!found)
                  return std::unexpected(found.error());
              return describe(*found);
          }},
-        {"talk.check", false, "states never reached, dead ends, long words and the like", {talk},
+        {"talk.check",
+         false,
+         tr("talk.states_never_reached_dead_ends"),
+         {talk},
          [](studio_session& on, const std::string&, const json& a) -> result {
              const auto found = loaded(on, a);
              if (!found)
@@ -144,11 +151,11 @@ const std::vector<command>& commands() {
          }},
         {"talk.play",
          false,
-         "walks the conversation: what is said, what is offered and what is left out",
+         tr("talk.walks_conversation_what_said_what"),
          {talk,
-          {"state", type::text, false, "the state to play from (else as the talk opens)"},
-          {"values", type::object, false, "variables set by hand, as {\"ebb.day\": 12}"},
-          {"picks", type::list, false, "the offers taken in turn, by their pick numbers"}},
+          {"state", type::text, false, tr("talk.state_play_from_else_talk")},
+          {"values", type::object, false, tr("talk.variables_set_hand_ebb_day")},
+          {"picks", type::list, false, tr("talk.offers_taken_turn_their_pick")}},
          [](studio_session& on, const std::string&, const json& a) -> result {
              const auto found = loaded(on, a);
              if (!found)
@@ -156,26 +163,30 @@ const std::vector<command>& commands() {
              played_from how{text_arg(a, "state"), a.value("values", json::object()), {}};
              for (const auto& one : a.value("picks", json::array())) {
                  if (!one.is_number_integer())
-                     return refuse("The picks are a list of whole numbers, for example [0,1].");
+                     return refuse(tr("talk.picks_list_whole_numbers_0"));
                  how.picks.push_back(one.get<int>());
              }
              return play(*found, how);
          }},
         {"talk.render",
          false,
-         "a picture of a state as the game shows the talk",
+         tr("talk.picture_state_game_shows_talk"),
          {talk,
-          {"state", type::text, false, "the state (else as the talk opens)"},
-          {"values", type::object, false, "variables set by hand"},
-          {"caption", type::whole, false, "which caption, from 0 (else the last, with replies)"},
-          {"out", type::text, true, "the .png file"}},
+          {"state", type::text, false, tr("talk.state_else_talk_opens")},
+          {"values", type::object, false, tr("talk.variables_set_hand")},
+          {"caption", type::whole, false, tr("talk.which_caption_from_0_else")},
+          {"out", type::text, true, tr("talk.png_file")}},
          [](studio_session& on, const std::string&, const json& a) { return render(on, a); }},
-        {"talk.set_words", true, "changes what a state says",
-         {talk, state, {"text", type::text, true, "the words; a new line breaks them by hand"}},
+        {"talk.set_words",
+         true,
+         tr("talk.changes_what_state_says"),
+         {talk, state, {"text", type::text, true, tr("talk.words_new_line_breaks_them")}},
          changed<[](const conversation& c, const json& a) {
              return set_words(c, text_arg(a, "state"), text_arg(a, "text"));
          }>},
-        {"talk.set_answer", true, "changes an answer: its text, where it leads, what it does",
+        {"talk.set_answer",
+         true,
+         tr("talk.changes_answer_text_where_leads"),
          {talk, state, answer, values},
          changed<[](const conversation& c, const json& a) -> core::result<edited> {
              const auto at = answer_arg(a);
@@ -183,46 +194,65 @@ const std::vector<command>& commands() {
                  return std::unexpected(at.error());
              return set_answer(c, text_arg(a, "state"), *at, a["values"]);
          }>},
-        {"talk.add_answer", true, "adds an answer to a state",
-         {talk, state, {"kind", type::text, false, "line (the default) or button"}, values},
+        {"talk.add_answer",
+         true,
+         tr("talk.adds_answer_state"),
+         {talk, state, {"kind", type::text, false, tr("talk.line_default_button")}, values},
          changed<[](const conversation& c, const json& a) {
              return add_answer(c, text_arg(a, "state"),
                                a.contains("kind") ? text_arg(a, "kind") : std::string("line"),
                                a["values"]);
          }>},
-        {"talk.remove_answer", true, "takes an answer away", {talk, state, answer},
+        {"talk.remove_answer",
+         true,
+         tr("talk.takes_answer_away"),
+         {talk, state, answer},
          changed<[](const conversation& c, const json& a) -> core::result<edited> {
              const auto at = answer_arg(a);
              if (!at)
                  return std::unexpected(at.error());
              return remove_answer(c, text_arg(a, "state"), *at);
          }>},
-        {"talk.add_state", true, "adds a state that says something and goes on",
-         {talk, state, {"text", type::text, true, "the words it says"},
-          {"then", type::text, false, "where it goes on: a state, $previous or $end (the default)"}},
+        {"talk.add_state",
+         true,
+         tr("talk.adds_state_says_something_goes"),
+         {talk,
+          state,
+          {"text", type::text, true, tr("talk.words_says")},
+          {"then", type::text, false, tr("talk.where_goes_on_state_previous")}},
          changed<[](const conversation& c, const json& a) {
              return add_state(c, text_arg(a, "state"), text_arg(a, "text"), text_arg(a, "then"));
          }>},
-        {"talk.remove_state", true, "takes away a state nothing leads to", {talk, state},
+        {"talk.remove_state",
+         true,
+         tr("talk.takes_away_state_nothing_leads"),
+         {talk, state},
          changed<[](const conversation& c, const json& a) {
              return remove_state(c, text_arg(a, "state"));
          }>},
-        {"talk.rename_state", true, "gives a state another name, everywhere it is used",
-         {talk, state, {"to", type::text, true, "the new name"}},
+        {"talk.rename_state",
+         true,
+         tr("talk.gives_state_another_name_everywhere"),
+         {talk, state, {"to", type::text, true, tr("talk.new_name_2")}},
          changed<[](const conversation& c, const json& a) {
              return rename_state(c, text_arg(a, "state"), text_arg(a, "to"));
          }>},
-        {"talk.set_state", true,
-         "changes remember, continue, on_enter, actions, end, node, switch or entry of a state",
+        {"talk.set_state",
+         true,
+         tr("talk.changes_remember_continue_on_enter"),
          {talk, state, values},
          changed<[](const conversation& c, const json& a) {
              return set_state(c, text_arg(a, "state"), a["values"]);
          }>},
-        {"talk.set_start", true, "sets the rules that choose the first state",
-         {talk, {"rules", type::list, true, "[{\"when\": [...], \"state\": name}, ...]"}},
+        {"talk.set_start",
+         true,
+         tr("talk.sets_rules_choose_first_state"),
+         {talk, {"rules", type::list, true, tr("talk.when_state_name")}},
          changed<[](const conversation& c, const json& a) { return set_start(c, a["rules"]); }>},
-        {"talk.place", true, "where the graph's boxes are drawn",
-         {talk, {"boxes", type::object, true, "{\"state\": [x, y], ...}"}},
+        {"talk.place",
+         true,
+         tr("talk.where_graphs_boxes_drawn"),
+         {talk, {"boxes", type::object, true, tr("talk.state_x_y")}},
          changed<[](const conversation& c, const json& a) { return set_boxes(c, a["boxes"]); }>}};
     return all;
 }
@@ -264,30 +294,26 @@ result run_command(studio_session& on, const std::string& name, const json& args
     const auto& all = commands();
     const auto found = std::ranges::find_if(all, [&](const command& c) { return c.name == name; });
     if (found == all.end())
-        return core::fail(core::errc::not_found, "There is no command named '" + name +
-                                                     "'. The command describe lists the commands.");
+        return core::fail(core::errc::not_found, tr("talk.there_no_command_named_command", {name}));
     if (!args.is_object())
-        return refuse("A command's arguments must be a JSON object, for example "
-                      "{\"talk\": \"warden\"}.");
+        return refuse(tr("talk.commands_arguments_must_json_object"));
     // (A text that reads as a number or the like, typed on the command line, is still a text.)
     json given = args;
     for (auto& [key, value] : given.items()) {
         const auto takes =
             std::ranges::find_if(found->takes, [&](const argument& a) { return a.name == key; });
         if (takes == found->takes.end())
-            return refuse("The command " + name + " takes no argument named '" + key +
-                          "'. The command describe lists what each command takes.");
+            return refuse(tr("talk.command_takes_no_argument_named", {name, key}));
         if (takes->kind == type::text && !value.is_string() && !value.is_structured())
             value = value.dump();
         if (!is_of(value, takes->kind))
-            return refuse("The argument '" + key + "' of " + name +
-                          " must be of this kind: " + std::string(type_words(takes->kind)) +
-                          ". The command describe lists what each command takes.");
+            return refuse(tr("talk.argument_must_kind_command_describe",
+                             {key, name, std::string(type_words(takes->kind))}));
     }
     for (const auto& a : found->takes)
         if (a.required && !given.contains(std::string(a.name)))
-            return refuse("The command " + name + " needs the argument '" + std::string(a.name) +
-                          "', which is " + std::string(a.what) + ".");
+            return refuse(tr("talk.command_needs_argument_which",
+                             {name, std::string(a.name), std::string(a.what)}));
     return found->run(on, name, given);
 }
 

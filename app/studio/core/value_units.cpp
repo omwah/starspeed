@@ -2,6 +2,7 @@
 
 #include "studio/core/data_fields.h"
 #include "studio/core/fight_units.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -82,23 +83,23 @@ std::string unit_of(std::string name, const std::string& file) {
 
 std::string unit_words(const std::string& unit) {
     static const std::vector<std::pair<std::string_view, std::string_view>> all{
-        {"units", "In units, 24 to a metre"},
-        {"speed", "In speed units, 12.8 to a metre a second"},
-        {"speed_a_frame", "In speed units a frame"},
-        {"speed_thousandths", "In thousandths of a speed unit"},
-        {"fine", "In 32nds of a speed unit, each frame"},
-        {"frames", "In frames, 15 to a second"},
-        {"four_frames", "In steps of 4 frames, 15 frames to a second"},
-        {"ticks", "In ticks, 60 to a second"},
-        {"percent", "In percent"},
-        {"thousandths", "In thousandths"},
-        {"mass_thousandths", "In thousandths of the unit of the ships' masses"},
-        {"angle", "65536 to a full turn"},
-        {"angle_a_frame", "65536 to a full turn, each frame"},
-        {"angle_a_tick", "65536 to a full turn, each tick"},
-        {"turn_rate", "65536 is a full turn a second"},
-        {"points", "In points of damage"},
-        {"pixels", "In pixels"}};
+        {"units", tr("value_units.units_24_metre")},
+        {"speed", tr("value_units.speed_units_12_8_metre")},
+        {"speed_a_frame", tr("value_units.speed_units_frame")},
+        {"speed_thousandths", tr("value_units.thousandths_speed_unit")},
+        {"fine", tr("value_units.32nds_speed_unit_each_frame")},
+        {"frames", tr("value_units.frames_15_second")},
+        {"four_frames", tr("value_units.steps_4_frames_15_frames")},
+        {"ticks", tr("value_units.ticks_60_second")},
+        {"percent", tr("value_units.percent")},
+        {"thousandths", tr("value_units.thousandths")},
+        {"mass_thousandths", tr("value_units.thousandths_unit_ships_masses")},
+        {"angle", tr("value_units.65536_full_turn")},
+        {"angle_a_frame", tr("value_units.65536_full_turn_each_frame")},
+        {"angle_a_tick", tr("value_units.65536_full_turn_each_tick")},
+        {"turn_rate", tr("value_units.65536_full_turn_second")},
+        {"points", tr("value_units.points_damage")},
+        {"pixels", tr("value_units.pixels")}};
     const auto found =
         std::ranges::find(all, unit, &std::pair<std::string_view, std::string_view>::first);
     return found == all.end() ? std::string() : std::string(found->second);

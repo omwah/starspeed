@@ -1,6 +1,7 @@
 #include "studio/core/agent.h"
 
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <array>
@@ -97,7 +98,7 @@ core::result<json> run_and_save(studio_session& on, const std::string& name, con
     } catch (const std::exception& thrown) {
         on.pack.discard();
         return core::fail(core::errc::io,
-                          "The command " + name + " failed. The system says: " + thrown.what());
+                          tr("agent.command_failed_system_says", {name, thrown.what()}));
     }
 }
 
@@ -122,25 +123,22 @@ std::optional<std::string> agent_reply(studio_session& on, std::string_view line
     if (line.find_first_not_of(" \t\r") == std::string_view::npos)
         return std::nullopt;
     if (nests_too_deep(line))
-        return failure(nullptr, not_a_request,
-                       "The message was not read, because its lists and objects go more than 256 "
-                       "deep inside each other. A message goes a few deep.");
+        return failure(nullptr, not_a_request, tr("agent.message_not_read_because_lists"));
     const json asked = json::parse(line, nullptr, false);
     if (asked.is_discarded())
-        return failure(nullptr, not_json,
-                       "The line is not JSON. Each message is one line of JSON.");
+        return failure(nullptr, not_json, tr("agent.line_not_json_each_message"));
     if (!asked.is_object())
-        return failure(nullptr, not_a_request, "A message must be one JSON object.");
+        return failure(nullptr, not_a_request, tr("agent.message_must_one_json_object"));
     // (A notification has no id and gets no answer; neither does an answer to us.)
     if (!asked.contains("id") || !asked.contains("method"))
         return std::nullopt;
     const json id = asked["id"];
     if (!asked["method"].is_string())
-        return failure(id, not_a_request, "A request's method must be text.");
+        return failure(id, not_a_request, tr("agent.requests_method_must_text"));
     const auto method = asked["method"].get<std::string>();
     const json params = asked.value("params", json::object());
     if (!params.is_object())
-        return failure(id, wrong_values, "A request's params must be a JSON object.");
+        return failure(id, wrong_values, tr("agent.requests_params_must_json_object"));
 
     json result;
     if (method == "initialize") {
@@ -149,33 +147,24 @@ std::optional<std::string> agent_reply(studio_session& on, std::string_view line
             std::ranges::find(versions, params["protocolVersion"].get<std::string>()) !=
                 versions.end())
             version = params["protocolVersion"].get<std::string>();
-        result = {
-            {"protocolVersion", version},
-            {"capabilities", {{"tools", json::object()}}},
-            {"serverInfo", {{"name", "starspeed-studio"}, {"version", "1"}}},
-            {"instructions",
-             "The tools look at and change one Starspeed pack. Every change is saved at once "
-             "and undo takes it back. Look before you change: pack_list, then scene_show, "
-             "encounter_options, talk_show, system_list, starmap_show, price_show, people_show, "
-             "journey_show, ship_show, craft_show, fleet_list or data_fields. After a "
-             "change, read its problems, run check, "
-             "and use render to see a moment as the game draws it. Give render's `out` as a "
-             "full path outside the pack."}};
+        result = {{"protocolVersion", version},
+                  {"capabilities", {{"tools", json::object()}}},
+                  {"serverInfo", {{"name", "starspeed-studio"}, {"version", "1"}}},
+                  {"instructions", tr("agent.tools_look_change_one_starspeed")}};
     } else if (method == "ping") {
         result = json::object();
     } else if (method == "tools/list") {
         result = tools();
     } else if (method == "tools/call") {
         if (!params.contains("name") || !params["name"].is_string())
-            return failure(id, wrong_values, "tools/call needs the tool's name, as text.");
+            return failure(id, wrong_values, tr("agent.tools_call_needs_tools_name"));
         const auto name = params["name"].get<std::string>();
         auto done = call(on, name, params.value("arguments", json::object()));
         if (!done)
-            return failure(id, wrong_values,
-                           "There is no tool named '" + name + "'. tools/list lists the tools.");
+            return failure(id, wrong_values, tr("agent.there_no_tool_named_tools", {name}));
         result = std::move(*done);
     } else {
-        return failure(id, no_method, "The studio does not have the method '" + method + "'.");
+        return failure(id, no_method, tr("agent.studio_does_not_have_method", {method}));
     }
     return written({{"jsonrpc", "2.0"}, {"id", id}, {"result", std::move(result)}});
 }

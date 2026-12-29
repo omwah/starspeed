@@ -4,6 +4,7 @@
 #include "core/sha256.h"
 #include "studio/core/feel_facts.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -36,9 +37,8 @@ fs::path file_of(const project& pack, const std::string& name) {
 
 core::result<kept_set> read_set(const fs::path& path) {
     const auto name = path.filename().u8string();
-    const std::string unreadable = "The studio cannot read a kept set of values, the file " +
-                                   std::string(name.begin(), name.end()) + " in its own folder" +
-                                   ". Keep the set again.";
+    const std::string unreadable =
+        tr("kept_sets.studio_cannot_read_kept_set", {std::string(name.begin(), name.end())});
     const auto text = read_text(path);
     if (!text)
         return std::unexpected(text.error());
@@ -69,9 +69,7 @@ core::result<void> may_be_called(const std::string& name) {
     if (!good || !parse_json(json(name).dump(-1, ' ', false, json::error_handler_t::replace)) ||
         json(name).dump(-1, ' ', false, json::error_handler_t::ignore) !=
             json(name).dump(-1, ' ', false, json::error_handler_t::replace))
-        return refuse("A set of values needs a name of 1 to " + std::to_string(longest_name) +
-                      " letters on one line, without a space before or after it, for example "
-                      "name=\"heavy and slow\".");
+        return refuse(tr("kept_sets.set_values_needs_name_1", {std::to_string(longest_name)}));
     return {};
 }
 
@@ -116,10 +114,9 @@ core::result<kept_set> kept_set_named(const project& pack, const std::string& na
     for (const auto& one : kept_sets(pack))
         names.push_back(one.name);
     return core::fail(core::errc::not_found,
-                      "No set of values is kept under the name " + name + ". " +
-                          (names.empty() ? "None is kept yet. fight.keep keeps the values the pack "
-                                           "has now, for example fight.keep name=\"as it was\"."
-                                         : "The sets kept are: " + listed(names) + "."));
+                      tr("kept_sets.no_set_values_kept_under",
+                         {name, (names.empty() ? tr("kept_sets.none_kept_yet_fight_keep")
+                                               : tr("kept_sets.sets_kept", {listed(names)}))}));
 }
 
 core::result<void> keep_set(const project& pack, const kept_set& set) {
@@ -135,9 +132,7 @@ core::result<void> keep_set(const project& pack, const kept_set& set) {
 core::result<void> forget_set(const project& pack, const std::string& name) {
     std::error_code error;
     if (!fs::remove(file_of(pack, name), error) || error)
-        return refuse("The set " + name +
-                      " could not be taken away. Check that you may write to the studio's own "
-                      "folder.");
+        return refuse(tr("kept_sets.set_could_not_taken_away", {name}));
     return {};
 }
 
@@ -161,8 +156,7 @@ core::result<with_set> put_set(studio_session& on, const held_game& game, const 
                     return std::unexpected(ok.error());
             } else if (field->there) {
                 if (value.file == fight_numbers_file && numbers_stay) {
-                    notes.push_back("The set does not have " + value.at +
-                                    ", so it stays as the pack has it.");
+                    notes.push_back(tr("kept_sets.set_does_not_have_stays", {value.at}));
                     continue;
                 }
                 took_number = took_number || value.file == fight_numbers_file;
@@ -176,9 +170,7 @@ core::result<with_set> put_set(studio_session& on, const held_game& game, const 
                                          [&, &where = file, &key = at](const auto& v) {
                                              return v.value.file == where && v.value.at == key;
                                          }))
-                    notes.push_back("The set has a value for " + at + " of " + file +
-                                    ", which this version of the game does not have. It was left "
-                                    "out.");
+                    notes.push_back(tr("kept_sets.set_has_value_which_version", {at, file}));
         std::map<std::string, std::string> texts;
         for (const char* const file : {fight_numbers_file, fight_world_file})
             if (game.texts->contains(file)) {
@@ -191,10 +183,10 @@ core::result<with_set> put_set(studio_session& on, const held_game& game, const 
         if (read)
             return with_set{std::move(edit), std::move(texts), std::move(*read), std::move(notes)};
         if (numbers_stay || !took_number)
-            return refuse("The game would not read the pack with the values of the set " +
-                          set.name + " (" + read.error().message + ").");
+            return refuse(
+                tr("kept_sets.game_would_not_read_pack", {set.name, read.error().message}));
     }
-    return refuse("The set " + set.name + " could not be put in the pack.");
+    return refuse(tr("kept_sets.set_could_not_put_pack", {set.name}));
 }
 
 std::size_t differs_in(const held_game& game, const kept_set& set) {
@@ -255,7 +247,7 @@ core::result<json> sets_compared(studio_session& on, const held_game& game, cons
         comes_to.push_back(std::move(row));
     }
     if (rows.empty())
-        says.push_back("The two are the same.");
+        says.push_back(tr("kept_sets.two_same"));
     for (const auto& words : first->notes)
         says.push_back(words);
     if (second)
@@ -266,7 +258,7 @@ core::result<json> sets_compared(studio_session& on, const held_game& game, cons
              {"differ", std::move(rows)},
              {"comes_to", std::move(comes_to)}};
     if (!b)
-        says.push_back("b is the pack as it is now, with the changes held.");
+        says.push_back(tr("kept_sets.b_pack_now_changes_held"));
     out["says"] = std::move(says);
     return out;
 }

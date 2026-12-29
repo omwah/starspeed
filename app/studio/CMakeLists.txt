@@ -18,7 +18,7 @@ add_library(starspeed_studio_core STATIC
     core/feel_facts.cpp core/kept_sets.cpp core/feel_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
     core/resources.cpp core/resource_commands.cpp
-    core/sounds.cpp core/sound_commands.cpp)
+    core/sounds.cpp core/sound_commands.cpp core/strings.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
@@ -42,6 +42,9 @@ foreach(name species clusters encounters prices talk_prices game_data cluster ru
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${schema})
 endforeach()
 configure_file(core/data_schemas.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/data_schemas.h @ONLY)
+# Its English words, the window's and the commands', built in from the files they are written in.
+starspeed_words_header(${CMAKE_CURRENT_BINARY_DIR}/generated/studio_words_en.h studio_english
+                       ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json ${CMAKE_CURRENT_SOURCE_DIR}/lang/commands/en.json)
 target_include_directories(starspeed_studio_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 add_executable(starspeed-studio main.cpp)
@@ -63,18 +66,10 @@ if(TARGET starspeed::platform)
   endif()
 
   # What the window shows that needs no window: the preview by the game, and the timeline.
-  # The window's English words are built in, from the file they are written in.
-  # Byte by byte: Microsoft's compiler refuses a string literal as long as this file.
-  file(READ lang/en.json studio_english_hex HEX)
-  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "'\\\\x\\1'," STUDIO_ENGLISH "${studio_english_hex}")
-  configure_file(window/lang_en.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/studio_lang_en.h @ONLY)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/en.json)
-
-  add_library(starspeed_studio_stage STATIC window/stage.cpp window/strings.cpp window/talk_stage.cpp
+  add_library(starspeed_studio_stage STATIC window/stage.cpp window/talk_stage.cpp
               window/timeline.cpp
               window/layout_scene.cpp window/particle_picture.cpp window/resource_picture.cpp
               window/map_scene.cpp)
-  target_include_directories(starspeed_studio_stage PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   add_library(starspeed::studio_stage ALIAS starspeed_studio_stage)
   target_include_directories(starspeed_studio_stage PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_studio_stage PUBLIC starspeed::studio_core starspeed::audio
@@ -104,15 +99,19 @@ if(TARGET starspeed::platform)
   target_link_libraries(starspeed-studio PRIVATE starspeed::studio_ui)
   target_compile_definitions(starspeed-studio PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
 
-  # The fonts and language files the window brings, put beside the program.
-  add_custom_target(starspeed-studio-data
+  # The fonts the window brings, put beside the program.
+  add_custom_target(starspeed-studio-fonts
       COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts
               $<TARGET_FILE_DIR:starspeed-studio>/studio-data/fonts
-      COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/lang
-              $<TARGET_FILE_DIR:starspeed-studio>/studio-data/lang
       VERBATIM)
-  add_dependencies(starspeed-studio starspeed-studio-data)
+  add_dependencies(starspeed-studio starspeed-studio-fonts)
 endif()
+# Its files of words, put beside the program, where they can be changed with no new build.
+add_custom_target(starspeed-studio-words
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/lang
+            $<TARGET_FILE_DIR:starspeed-studio>/studio-data/lang
+    VERBATIM)
+add_dependencies(starspeed-studio starspeed-studio-words)
 # (Beside the game, which it runs to draw its previews.)
 set_target_properties(starspeed-studio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/app)
 if(WIN32)

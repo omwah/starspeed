@@ -58,7 +58,7 @@ std::vector<std::string> scenes_with(const project& pack, const std::vector<std:
 
 /// Says what else a change to the model's looks changes.
 void say_who_has_it(data_edit& edit, const project& pack, const chosen_model& model,
-                    const char* what);
+                    const std::string& what);
 
 /// A light or an emitter a script names, on a body of a model or on one that may be of it.
 struct named_piece {
@@ -69,7 +69,7 @@ struct named_piece {
 /// What scripts call a piece of a model by, and how it is told of.
 struct piece_words {
     const char* one;       ///< "light"
-    const char* a_one;     ///< "a light"
+    const char* a_one;     ///< the key of "a light"
     std::string_view call; ///< the call of a hand-written script, as ":light("
     /// The clips of a timeline that name one: each body and the piece's name.
     std::vector<std::pair<std::string, std::string>> (*clips)(const nlohmann::ordered_json&);

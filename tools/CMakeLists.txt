@@ -27,6 +27,11 @@ target_link_libraries(starspeed_pack_tool PUBLIC starspeed::core
 add_executable(starspeed-pack pack/main.cpp)
 target_link_libraries(starspeed-pack PRIVATE starspeed::pack_tool)
 starspeed_copy_runtime_dlls(starspeed-pack)
+# (Its messages, beside it as beside the game.)
+add_custom_target(starspeed-pack-words
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/lang $<TARGET_FILE_DIR:starspeed-pack>/lang
+    VERBATIM)
+add_dependencies(starspeed-pack starspeed-pack-words)
 
 # The MT-32 render tool: plays a MIDI file through the emulated MT-32 into a WAV file, for auditioning a
 # pack's music. (A library so the tests can run it without a process.)

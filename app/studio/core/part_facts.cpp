@@ -3,6 +3,7 @@
 #include "games/common/hooks/ship_rules.h"
 #include "studio/core/fight_units.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/value_units.h"
 
 #include <algorithm>
@@ -297,8 +298,7 @@ std::vector<encounter_fit> encounters_fitting(const held_game& game, const std::
 
 std::string no_parts_of_its_own(const held_game& game) {
     if (!game.data().ship_layout)
-        return "The game has no rules/ship.json, so its ship and its parts are the original "
-               "games', which the program holds and the studio does not change.";
+        return tr("part_facts.game_has_no_rules_ship");
     if (from_program(game, items_file))
         return copy_it_first(game, items_file);
     return {};
@@ -335,11 +335,9 @@ core::result<int> part_called(const held_game& game, const std::string& name) {
     for (const int item : all)
         known.push_back(part_id(game, item));
     if (known.empty())
-        return core::fail(core::errc::not_found,
-                          "The pack has no parts. A part is an item of rules/items.json whose kind "
-                          "is fitted.");
-    return core::fail(core::errc::not_found, "The pack has no part called " + name +
-                                                 ". Its parts are: " + listed(known) + ".");
+        return core::fail(core::errc::not_found, tr("part_facts.pack_has_no_parts_part"));
+    return core::fail(core::errc::not_found,
+                      tr("part_facts.pack_has_no_part_called", {name, listed(known)}));
 }
 
 int sockets_taking(const held_game& game, int item) {
@@ -355,11 +353,11 @@ int fitted_in_new_ship(const held_game& game, int item) {
 
 const std::vector<extra_role>& extra_roles() {
     static const std::vector<extra_role> all{
-        {"gun_rate", "the main gun's rate of fire"},
-        {"drive", "the top speed and the thrust"},
-        {"turn", "the turn rate"},
-        {"shield_front", "the hits from ahead that are turned aside"},
-        {"shield_back", "the hits from astern that are turned aside"}};
+        {"gun_rate", tr("part_facts.main_guns_rate_fire")},
+        {"drive", tr("part_facts.top_speed_thrust")},
+        {"turn", tr("part_facts.turn_rate")},
+        {"shield_front", tr("part_facts.hits_from_ahead_turned_aside")},
+        {"shield_back", tr("part_facts.hits_from_astern_turned_aside")}};
     return all;
 }
 
@@ -530,19 +528,13 @@ core::result<json> part_shown(const held_game& game, int item) {
         values[one.group][one.value.name] = std::move(shown);
     }
     out["values"] = std::move(values);
-    out["says"] = json::array(
-        {"with_so_many_fitted is measured by the game's own rules on a new game's ship, with that "
-         "many of the part fitted and working and the other parts as they are. Where it needs the "
-         "socket of another part, in_place_of names the part it replaces. How the rules work "
-         "it out is in the game's code, and only the values listed here can be changed.",
-         "Only the player's ship has parts. The ships of other peoples and the launched craft have "
-         "values of their own, which ship.compare lists."});
+    out["says"] = json::array({tr("part_facts.many_fitted_measured_games_own"),
+                               tr("part_facts.only_players_ship_has_parts")});
     if (const auto taking = static_cast<std::size_t>(sockets_taking(game, item));
         taking > most_counts) {
         out["table_stops_at"] = most_counts;
-        out["says"].push_back("with_so_many_fitted stops at " + std::to_string(most_counts) +
-                              " fitted, and " + std::to_string(taking) +
-                              " sockets of the ship take the part.");
+        out["says"].push_back(tr("part_facts.many_fitted_stops_fitted_sockets",
+                                 {std::to_string(most_counts), std::to_string(taking)}));
     }
     return out;
 }

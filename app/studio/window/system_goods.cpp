@@ -3,7 +3,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 
 #include <algorithm>

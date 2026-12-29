@@ -3,6 +3,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/combat/ship_engines.h"
 #include "studio/core/fight_units.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -159,90 +160,62 @@ private:
         // (A frame turns the ship a fifteenth of its turn rate, in whole angles.)
         const auto ship = engines_of(game_, fight_);
         if ((ship ? ship->turn : n_.player_turn_rate) < 15)
-            broken("no turn", "the player's ship could not turn. Give player_turn_rate a higher "
-                              "value, for example 8192.");
+            broken("no turn", tr("feel_facts.players_ship_could_not_turn"));
         if (!ship)
             return;
         if (ship->top <= 0) {
-            broken("no top speed",
-                   "the player's ship would have no speed. Give player_speed_percent a higher "
-                   "value, for example 100.");
+            broken("no top speed", tr("feel_facts.players_ship_would_have_no"));
             return;
         }
         if (w_.thrust_accel > 0 && ship->thrust <= 0)
-            broken("no thrust", "the engines of the player's ship would be too weak to move it. "
-                                "Give thrust_accel a higher value, for example 64, or 0 for a ship "
-                                "that has its speed at once.");
+            broken("no thrust", tr("feel_facts.engines_players_ship_would_too"));
         else if (w_.thrust_accel > 0) {
             const double seconds =
                 seconds_of_frames(static_cast<double>(ship->top) * fine_units_to_a_speed /
                                   static_cast<double>(ship->thrust));
             if (seconds > 60)
-                strange("slow thrust",
-                        "the player's ship needs " + known_words(known("frames", seconds * 15)) +
-                            " to reach its top speed, which is longer than many fights last. A "
-                            "higher thrust_accel or a lower player_speed_percent shortens it.");
+                strange("slow thrust", tr("feel_facts.players_ship_needs_reach_top",
+                                          {known_words(known("frames", seconds * 15))}));
         }
         if (metres_a_second(static_cast<double>(ship->top)) < 1)
-            strange("slow ship", "the player's ship flies at most " +
-                                     speed_words(static_cast<double>(ship->top)) +
-                                     ", so it hardly moves. A higher player_speed_percent makes it "
-                                     "faster.");
+            strange("slow ship", tr("feel_facts.players_ship_flies_most_hardly",
+                                    {speed_words(static_cast<double>(ship->top))}));
         // (Where the program cuts it.)
         if (ship->top >= 32767)
-            strange("cut speed", "the player's ship is as fast as the game can fly it, and a "
-                                 "higher player_speed_percent does not make it faster.");
+            strange("cut speed", tr("feel_facts.players_ship_fast_game_can"));
         if (w_.shots_inherit_velocity == 0 && n_.gun_speed > 0 && ship->top >= n_.gun_speed)
-            strange("passes its shots",
-                    "the player's ship at its top speed is as fast as the shots of its main gun, "
-                    "which take nothing of the ship's own speed, so it flies into them. A higher "
-                    "gun_speed or shots_inherit_velocity 1 prevents that.");
+            strange("passes its shots", tr("feel_facts.players_ship_top_speed_fast"));
     }
 
     void shot_trouble() {
         if (n_.gun_speed <= 0)
-            broken("gun without speed", "the shots of the main gun would stand still. Give "
-                                        "gun_speed a value above 0, for example 800.");
+            broken("gun without speed", tr("feel_facts.shots_main_gun_would_stand"));
         else if (gun_reach(n_) <= n_.player_radius)
             broken("gun without reach",
-                   "a shot of the main gun would be gone after " + metres_words(gun_reach(n_)) +
-                       ", before it is clear of the ship itself, whose radius is " +
-                       metres_words(n_.player_radius) +
-                       ". Give gun_speed or gun_life_ticks a higher value.");
+                   tr("feel_facts.shot_main_gun_would_gone",
+                      {metres_words(gun_reach(n_)), metres_words(n_.player_radius)}));
         if (n_.bolt_speed <= 0)
-            broken("bolts without speed", "the shots of the turret and of a flown fighter would "
-                                          "stand still. Give bolt_speed a value above 0, for "
-                                          "example 1000.");
+            broken("bolts without speed", tr("feel_facts.shots_turret_flown_fighter_would"));
         for (const auto& [name, damage, whose] :
-             {std::tuple{"cannon_damage", n_.cannon_damage, "the turret's lighter gun"},
-              std::tuple{"heavy_cannon_damage", n_.heavy_cannon_damage, "the turret's heavier gun"},
-              std::tuple{"blaster_damage", n_.blaster_damage, "a flown fighter"}})
+             {std::tuple{"cannon_damage", n_.cannon_damage, tr("feel_facts.turrets_lighter_gun")},
+              std::tuple{"heavy_cannon_damage", n_.heavy_cannon_damage,
+                         tr("feel_facts.turrets_heavier_gun")},
+              std::tuple{"blaster_damage", n_.blaster_damage, tr("feel_facts.flown_fighter")}})
             if (damage <= 0)
-                strange(std::string(name) + " none", std::string("the shots of ") + whose +
-                                                         " do no damage, because " + name +
-                                                         " is 0.");
+                strange(std::string(name) + " none",
+                        tr("feel_facts.shots_do_no_damage_because", {whose, name}));
         if (n_.bolt_radius > n_.player_radius)
-            strange("vast bolts",
-                    "the shots of the turret and of a flown fighter are larger than the player's "
-                    "ship, " +
-                        metres_words(n_.bolt_radius) +
-                        " from their middle to their edge, so they "
-                        "hit nearly all they pass. 4 is a usual "
-                        "bolt_radius.");
+            strange("vast bolts", tr("feel_facts.shots_turret_flown_fighter_larger",
+                                     {metres_words(n_.bolt_radius)}));
     }
 
     void end_trouble() {
         if (n_.damage_per_hull > 10)
-            strange("ships hardly break",
-                    "a ship is gone only after damage of " + std::to_string(n_.damage_per_hull) +
-                        " times its hull, so a fight takes very long. 2 is a usual "
-                        "damage_per_hull.");
+            strange("ships hardly break", tr("feel_facts.ship_gone_only_after_damage",
+                                             {std::to_string(n_.damage_per_hull)}));
         if (n_.flee_distance > 20000)
             strange("no getting away",
-                    "a ship that runs from a fight is gone only when it is " +
-                        metres_words(n_.flee_distance) +
-                        " away, so the end of a fight takes long. 4000 to 10000 is a usual "
-                        "flee_distance.");
+                    tr("feel_facts.ship_runs_from_fight_gone", {metres_words(n_.flee_distance)}));
     }
 
     void craft_trouble() {
@@ -251,45 +224,28 @@ private:
             std::ranges::any_of(craft, [](const auto& c) { return c.parts > 0; })) {
             if (n_.blaster_full <= n_.blaster_least)
                 broken("blasters never fire",
-                       "the blasters of a flown fighter would never fire. They need more charge "
-                       "than blaster_least, which is " +
-                           std::to_string(n_.blaster_least) +
-                           ", and hold at most blaster_full, which would be " +
-                           std::to_string(n_.blaster_full) +
-                           ". Give blaster_full a value above blaster_least.");
+                       tr("feel_facts.blasters_flown_fighter_would_never",
+                          {std::to_string(n_.blaster_least), std::to_string(n_.blaster_full)}));
             if (n_.blaster_rise <= 0)
-                strange("blasters run dry",
-                        "the blasters of a flown fighter are never charged again, because "
-                        "blaster_rise is 0, so they stop for good when their first charge is "
-                        "used up.");
+                strange("blasters run dry", tr("feel_facts.blasters_flown_fighter_never_charged"));
         }
         if (n_.unguided_limit <= 0 &&
             (craft.empty() ||
              std::ranges::any_of(craft, [](const auto& c) { return c.guidance == 0; })))
-            strange("nothing unguided", "no craft without guidance can be launched, because "
-                                        "unguided_limit is 0.");
+            strange("nothing unguided", tr("feel_facts.no_craft_without_guidance_can"));
         if (w_.craft_station > 0 && n_.come_home_distance <= w_.craft_station)
-            strange("short leash", "a launched craft turns back " +
-                                       metres_words(n_.come_home_distance) +
-                                       " from the ship, which is nearer than the " +
-                                       metres_words(w_.craft_station) +
-                                       " at which it keeps its place beside the ship. A higher "
-                                       "come_home_distance prevents that.");
+            strange("short leash",
+                    tr("feel_facts.launched_craft_turns_back_from",
+                       {metres_words(n_.come_home_distance), metres_words(w_.craft_station)}));
         if (w_.wingman_range > 0 && w_.wingman_clear >= w_.wingman_fire_range)
-            strange("wingman never fires",
-                    "a craft that flies by itself breaks off before it is near enough to fire. "
-                    "wingman_clear has to be lower than wingman_fire_range.");
+            strange("wingman never fires", tr("feel_facts.craft_flies_itself_breaks_off"));
     }
 
     void bump_trouble() {
         if (w_.spin_decay_frames <= 0 && w_.hold_torque <= 0)
-            strange("endless spin",
-                    "a ship that a bump sets spinning never stops by itself, because "
-                    "spin_decay_frames and hold_torque are both 0.");
+            strange("endless spin", tr("feel_facts.ship_bump_sets_spinning_never"));
         if (w_.pair_steps_most < 64 && w_.substeps_most < 64)
-            strange("passes through",
-                    "things that fly fast can pass through each other without touching, because "
-                    "substeps_most and pair_steps_most are both low. 32 and 4096 are usual.");
+            strange("passes through", tr("feel_facts.things_fly_fast_can_pass"));
     }
 
     void fleet_trouble() {
@@ -305,11 +261,9 @@ private:
                 if (const int top = games::combat::engines_at(ship, ships, pace).top_speed;
                     n_.gun_speed > 0 && top >= shot)
                     strange("outflies " + name + "/" + kind,
-                            with_article(kind) + " of the " + called + " flies at " +
-                                speed_words(top) +
-                                ", which is as fast as the fastest shot of the main gun (" +
-                                speed_words(static_cast<double>(shot)) +
-                                "), so it can outrun the shots.");
+                            tr("feel_facts.flies_which_fast_fastest_shot",
+                               {with_article(kind), called, speed_words(top),
+                                speed_words(static_cast<double>(shot))}));
             for (std::size_t f = 0; f < people.fleets.size(); ++f)
                 for (std::size_t s = 0; s < people.fleets[f].size(); ++s) {
                     const auto& one = people.fleets[f][s];
@@ -324,9 +278,8 @@ private:
                     if (std::sqrt(far) < n_.player_radius + its->second.radius)
                         strange("starts inside " + name + "/" + std::to_string(f) + "/" +
                                     std::to_string(s),
-                                "ship " + std::to_string(s + 1) + " of fleet " +
-                                    std::to_string(f + 1) + " of the " + called +
-                                    " starts a fight touching the player's ship.");
+                                tr("feel_facts.ship_fleet_starts_fight_touching",
+                                   {std::to_string(s + 1), std::to_string(f + 1), called}));
                 }
         }
     }
@@ -334,10 +287,7 @@ private:
 
 } // namespace
 
-const char* const no_fights_words =
-    "The pack has no rules/fight_world.json that says \"world\": \"wide\", so it flies no fights "
-    "whose feel can be changed here. docs/modding/experimental/fight-world.md says what goes in "
-    "that file.";
+const char* const no_fights_words = "feel_facts.no_fights_words";
 
 bool flies_fights(const held_game& game) {
     return game.data().fight_world.world == games::combat::fight_world::kind::wide;
@@ -404,12 +354,10 @@ std::string why_idle(const held_game& game, const named_value& value) {
         return {};
     if (value.at == set_by_the_cockpit)
         return no_top_speed_words(game);
-    return value.at +
-           " of rules/fight.json does nothing in this pack's fights. Only the original "
-           "games' fights read it" +
-           (value.at == "bump_rest_frames"
-                ? ". The one these fights read is bump_rest_frames of rules/fight_world.json."
-                : ".");
+    return tr(
+        "feel_facts.rules_fight_json_does_nothing",
+        {value.at,
+         (value.at == "bump_rest_frames" ? tr("feel_facts.one_these_fights_read_bump") : ".")});
 }
 
 std::vector<felt> feel_comes_to(const held_game& game) {
@@ -436,14 +384,14 @@ std::vector<felt> feel_comes_to(const held_game& game) {
 
 std::string felt_words(const std::string& name) {
     static const std::vector<std::pair<std::string_view, std::string_view>> words{
-        {"top_speed", "The top speed of a new game's ship"},
-        {"time_to_top_speed", "The time a new game's ship takes from rest to its top speed"},
-        {"turning", "The turning of a new game's ship"},
-        {"gun_shot_speed", "The speed of a shot of the main gun"},
-        {"gun_reach", "The reach of the main gun"},
-        {"bolt_speed", "The speed of a shot of the turret"},
-        {"leash", "The distance at which a launched craft turns back"},
-        {"ram_harmless", "The speed below which a ram does no damage"}};
+        {"top_speed", tr("feel_facts.top_speed_new_games_ship")},
+        {"time_to_top_speed", tr("feel_facts.time_new_games_ship_takes")},
+        {"turning", tr("feel_facts.turning_new_games_ship")},
+        {"gun_shot_speed", tr("feel_facts.speed_shot_main_gun")},
+        {"gun_reach", tr("feel_facts.reach_main_gun")},
+        {"bolt_speed", tr("feel_facts.speed_shot_turret")},
+        {"leash", tr("feel_facts.distance_which_launched_craft_turns")},
+        {"ram_harmless", tr("feel_facts.speed_below_which_ram_does")}};
     const auto found =
         std::ranges::find(words, name, &std::pair<std::string_view, std::string_view>::first);
     return std::string(found == words.end() ? std::string_view(name) : found->second);

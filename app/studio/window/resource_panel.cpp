@@ -8,7 +8,7 @@
 #include "studio/window/particle_view.h"
 #include "studio/window/ship_view.h"
 #include "studio/window/sound_view.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/theme.h"

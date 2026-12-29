@@ -6,6 +6,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/kept_sets.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/trial.h"
 
@@ -78,7 +79,7 @@ json craft_rows(const held_game& game, const json& shown) {
             craft.turn_rate > 0 ? craft.turn_rate : fight.numbers.missile_turn_rate));
         row["weapons"] = json::array();
         if (craft.damage > 0)
-            row["weapons"].push_back(weapon("its hit", craft.damage));
+            row["weapons"].push_back(weapon(tr("ship_tool.hit"), craft.damage));
         if (craft.parts > 0) {
             json blasters = weapon("blasters", fight.numbers.blaster_damage);
             blasters["seconds_between_shots"] =
@@ -122,21 +123,18 @@ result compare(studio_session& on, const std::string&, const json&) {
 core::result<trial_of> trial_asked(studio_session& on, const json& args) {
     const bool against = args.contains("against"), encounter = args.contains("encounter");
     if (against == encounter)
-        return refuse("Say what to fight: a people, for example against=orrow size=full, or an "
-                      "encounter of the pack, for example encounter=last_copies.");
+        return refuse(tr("ship_tool.say_what_fight_people_against"));
     trial_of what;
     if (encounter) {
         if (args.contains("size"))
-            return refuse("An encounter has ships of its own, so size goes only with against, for "
-                          "example against=orrow size=full.");
+            return refuse(tr("ship_tool.encounter_has_ships_own_size"));
         what.encounter = args["encounter"].get<std::string>();
         const auto text = on.pack.read("encounters/" + what.encounter + ".json");
         if (!text)
             return std::unexpected(text.error());
         if (!*text)
-            return core::fail(core::errc::not_found, "The pack has no encounter named " +
-                                                         what.encounter +
-                                                         ". encounter.list tells which it has.");
+            return core::fail(core::errc::not_found,
+                              tr("ship_tool.pack_has_no_encounter_named", {what.encounter}));
     }
     // (The game as it is held must be one the program can start.)
     const auto game = read_game(on.pack);
@@ -158,8 +156,7 @@ core::result<trial_of> trial_asked(studio_session& on, const json& args) {
         return std::unexpected(number.error());
     const auto* const traits = game->data().traits(*number);
     if (!traits || traits->fight.empty())
-        return refuse("There is no practice fight against " + one_line(args["against"]) +
-                      ", because they have no ships that fight.");
+        return refuse(tr("ship_tool.there_no_practice_fight_against", {one_line(args["against"])}));
     what.people = *number;
     constexpr int most = 4;
     const json size = args.value("size", json("small"));
@@ -170,8 +167,7 @@ core::result<trial_of> trial_asked(studio_session& on, const json& args) {
     else if (whole_from(size, 1, most))
         what.size = size.get<int>();
     else
-        return refuse("The size of the fleet must be small, full or a whole number from 1 to " +
-                      std::to_string(most) + ", for example size=full.");
+        return refuse(tr("ship_tool.size_fleet_must_small_full", {std::to_string(most)}));
     return what;
 }
 
@@ -193,14 +189,11 @@ result try_fight(studio_session& on, const std::string&, const json& args) {
     if (args.contains("set"))
         out["fight"]["set"] = args["set"];
     if (!waits) {
-        out["says"] = json::array(
-            {"The game plays a copy of the pack, with the changes held. The copy and its saved "
-             "games are thrown away when the game ends, and the game ends with the studio."});
+        out["says"] = json::array({tr("ship_tool.game_plays_copy_pack_changes")});
         return out;
     }
     out["state"] = "ended";
-    out["says"] = json::array({"The fight was played on a copy of the pack, which is thrown away. "
-                               "Nothing in the pack was changed."});
+    out["says"] = json::array({tr("ship_tool.fight_played_on_copy_pack")});
     return out;
 }
 
@@ -226,31 +219,21 @@ json ships_compared(const held_game& game) {
     return {{"pace", pace_shown(game)},
             {"ships", std::move(rows)},
             {"left_out", std::move(left_out)},
-            {"says", json::array({"Speeds, reach and turning are as in a fight, at its pace. A "
-                                  "ship without seconds_to_top_speed does not fly by thrust."})}};
+            {"says", json::array({tr("ship_tool.speeds_reach_turning_fight_pace")})}};
 }
 
 void add_ship_tool_commands(std::vector<command>& all) {
-    all.push_back({"ship.compare",
-                   false,
-                   "all ships side by side: the player's, its craft and every people's, with what "
-                   "each takes, its speed as flown, how fast it turns and its weapons",
-                   {},
-                   compare});
     all.push_back(
-        {"ship.try",
-         false,
-         "starts a fight in the game for a person to play, on a temporary copy of the pack with "
-         "the changes held: a practice fight against a people, or an encounter",
-         {{"against", type::text, false, "the people of a practice fight, by name"},
-          {"size", type::any, false,
-           "how large its fleet is: small (the usual), full, or a number from 1 to 4"},
-          {"encounter", type::text, false, "an encounter of the pack, in place of against"},
-          {"set", type::text, false,
-           "a set of the fights' numbers that fight.keep kept, flown in place of the pack's own"},
-          {"wait", type::flag, false,
-           "true: answers when the game has ended. A command by itself always waits"}},
-         try_fight});
+        {"ship.compare", false, tr("ship_tool.all_ships_side_side_players"), {}, compare});
+    all.push_back({"ship.try",
+                   false,
+                   tr("ship_tool.starts_fight_game_person_play"),
+                   {{"against", type::text, false, tr("ship_tool.people_practice_fight_name")},
+                    {"size", type::any, false, tr("ship_tool.how_large_fleet_small_usual")},
+                    {"encounter", type::text, false, tr("ship_tool.encounter_pack_place_against")},
+                    {"set", type::text, false, tr("ship_tool.set_fights_numbers_fight_keep")},
+                    {"wait", type::flag, false, tr("ship_tool.true_answers_when_game_has")}},
+                   try_fight});
 }
 
 } // namespace starspeed::studio

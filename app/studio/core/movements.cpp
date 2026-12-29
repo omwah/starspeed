@@ -3,6 +3,7 @@
 #include "games/common/script/builtin_scripts.h"
 #include "script/lua_runtime.h"
 #include "studio/core/command_table.h"
+#include "studio/core/strings.h"
 
 #include <cstdint>
 #include <lauxlib.h>
@@ -105,7 +106,7 @@ core::result<json> movement_list(const project& pack) {
     services.carried = [](std::string_view path) -> core::result<std::string> {
         const auto carried = games::script::builtin_script(path);
         if (carried.empty())
-            return core::fail(core::errc::not_found, "no such script of the program's");
+            return core::fail(core::errc::not_found, tr("movements.no_such_script_programs"));
         return std::string(carried);
     };
     starspeed::script::lua_runtime runtime(std::move(services));
@@ -116,8 +117,8 @@ core::result<json> movement_list(const project& pack) {
         return 0;
     });
     if (const auto ran = runtime.run_required(mod, "starspeed.movements"); !ran)
-        return core::fail(core::errc::invalid,
-                          "The program's own movements cannot be read. " + ran.error().message);
+        return core::fail(core::errc::invalid, tr("movements.programs_own_movements_cannot_read",
+                                                  {ran.error().message}));
     for (const auto& path : pack.files()) {
         constexpr std::string_view folder = "scripts/movements/", ending = ".lua";
         if (!path.starts_with(folder) || !path.ends_with(ending) ||
@@ -127,11 +128,8 @@ core::result<json> movement_list(const project& pack) {
             "scripts.movements." +
             path.substr(folder.size(), path.size() - folder.size() - ending.size());
         if (const auto ran = runtime.run_required(mod, name); !ran)
-            return core::fail(core::errc::invalid,
-                              "The studio cannot read the movements of " + path +
-                                  ". A file there may only register movements with "
-                                  "starspeed.register_movement. Lua says: " +
-                                  ran.error().message);
+            return core::fail(core::errc::invalid, tr("movements.studio_cannot_read_movements_file",
+                                                      {path, ran.error().message}));
     }
     return out;
 }

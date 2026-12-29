@@ -9,6 +9,7 @@
 #include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <functional>
@@ -56,10 +57,7 @@ core::result<held_game> game_for(studio_session& on) {
     const auto& peoples = game->data().fleet_ships.peoples;
     if (std::ranges::none_of(peoples,
                              [](const auto& one) { return flown_by_behaviours(one.second); }))
-        return refuse(
-            "No ship of this pack can have a behaviour built here, because the pack's script flies "
-            "its ships itself. A script that flies them by behaviours lets the studio choose and "
-            "build them: docs/modding/experimental/packs.md says how to write one.");
+        return refuse(tr("built.no_ship_pack_can_have"));
     if (from_program(*game, ships_file))
         return refuse(copy_it_first(*game, ships_file));
     return game;
@@ -77,14 +75,11 @@ core::result<building> asked_for(studio_session& on, const json& args) {
         const auto names = names_there(*game);
         const bool scripted =
             asked.find('.') != std::string::npos && !asked.starts_with(combat::built_prefix);
-        return core::fail(
-            core::errc::not_found,
-            (scripted ? "The behaviour " + asked +
-                            " is written in a script, so the studio changes only its values, with "
-                            "fleet.set_behaviour. "
-                      : "The pack has no behaviour made of phases named " + asked + ". ") +
-                (names.empty() ? "None is made of phases yet: behaviour.new makes one."
-                               : "Those made of phases are: " + names + "."));
+        return core::fail(core::errc::not_found,
+                          (scripted ? tr("built.behaviour_written_script_studio_changes", {asked})
+                                    : tr("built.pack_has_no_behaviour_made", {asked})) +
+                              (names.empty() ? tr("built.none_made_phases_yet_behaviour")
+                                             : tr("built.those_made_phases", {names})));
     }
     building out{std::move(*game), name, {}, found->second};
     const auto text = text_of(on.pack, ships_file);
@@ -133,7 +128,7 @@ result make(studio_session& on, const std::string& command, const json& args, co
             const std::optional<std::pair<std::string, std::string>>& given = {}) {
     const auto read = read_built(of.name, now);
     if (!read)
-        return refuse(read.error().message + " Nothing was written.");
+        return refuse(tr("built.nothing_written", {read.error().message}));
     const std::string whole = std::string(combat::built_prefix) + of.name;
     auto ships = of.game.data().fleet_ships;
     ships.behaviours[of.name] = *read;
@@ -177,9 +172,8 @@ result make(studio_session& on, const std::string& command, const json& args, co
                     if (values.contains(name))
                         continue;
                     values[name] = value.get<std::string>();
-                    chosen.push_back("The " + kind + " has several to choose from for " + name +
-                                     ", and it was set to " + value.get<std::string>() +
-                                     ". Change it with fleet.set_behaviour if you want another.");
+                    chosen.push_back(tr("built.has_several_choose_from_set",
+                                        {kind, name, value.get<std::string>()}));
                 }
     }
     if (!chosen.empty())
@@ -190,7 +184,7 @@ result make(studio_session& on, const std::string& command, const json& args, co
         for (const auto& [kind, why] : its["wrong"].items())
             if (told(*before, people, "wrong", kind).is_null() ||
                 std::ranges::find(has, std::pair(people, kind)) != has.end())
-                return refuse(why.get<std::string>() + " Nothing was written.");
+                return refuse(tr("built.nothing_written", {why.get<std::string>()}));
 
     data_edit edit(on);
     if (const auto ok = write(edit); !ok)
@@ -230,7 +224,7 @@ result make(studio_session& on, const std::string& command, const json& args, co
         if (const auto then = read_held_game(on.pack, {{ships_file, *text}}))
             for (const auto& [people, kind] : has)
                 if (const auto many = fleets_too_large_now(on, of.game, *then, people))
-                    return refuse(*many + " Nothing was written.");
+                    return refuse(tr("built.nothing_written", {*many}));
     }
     return edit.finish(command, args, of.game, [&](data_edit& to, const held_game&) {
         if (say)
@@ -250,20 +244,18 @@ result make(studio_session& on, const std::string& command, const json& args, co
         };
         for (const auto& [people, kind] : has)
             new_ones(notes(*before, people, kind), notes(*after, people, kind),
-                     "About the " + kind + ": ");
+                     tr("built.about", {kind}));
         if (has.empty()) {
             const auto* const was = behaviour_of((*before)["behaviours"], whole);
             const auto* const is = behaviour_of((*after)["behaviours"], whole);
             if (is)
                 new_ones(was ? (*was)["odd"] : json(), (*is)["odd"], "");
-            to.say("No ship has the behaviour yet. fleet.set_behaviour behaviour=" + whole +
-                   " gives it to one.");
+            to.say(tr("built.no_ship_has_behaviour_yet", {whole}));
         } else {
             std::vector<std::string> ships_with_it;
             for (const auto& [people, kind] : has)
                 ships_with_it.push_back(people + "/" + kind);
-            to.say("These ships have the behaviour, in every fight: " + listed(ships_with_it) +
-                   ".");
+            to.say(tr("built.these_ships_have_behaviour_every", {listed(ships_with_it)}));
         }
     });
 }
@@ -291,15 +283,12 @@ result new_behaviour(studio_session& on, const std::string& command, const json&
         const auto found = ships.peoples.find(people);
         if (found == ships.peoples.end() || !found->second.ships.contains(kind))
             return core::fail(core::errc::not_found,
-                              "To give the behaviour to a ship, name both its people and its kind "
-                              "as fleet.list tells them, for example people=" +
-                                  ships.peoples.begin()->first + " kind=" +
-                                  ships.peoples.begin()->second.ships.begin()->first + ".");
+                              tr("built.give_behaviour_ship_name_both",
+                                 {ships.peoples.begin()->first,
+                                  ships.peoples.begin()->second.ships.begin()->first}));
         ship = &found->second.ships.at(kind);
         if (!ship->behaviour)
-            return refuse("What the " + kind +
-                          " does is written in the pack's script, so it cannot be given a "
-                          "behaviour. Leave out people and kind to make the behaviour alone.");
+            return refuse(tr("built.what_does_written_packs_script", {kind}));
         given.emplace(people, kind);
     }
     if (args.contains("phases"))
@@ -316,16 +305,15 @@ result new_behaviour(studio_session& on, const std::string& command, const json&
                                              : name_from_title(args["title"].get<std::string>());
     if (ships.behaviours.contains(name)) {
         if (args.contains("name"))
-            return refuse("The pack has a behaviour named built." + name +
-                          " already. Give another name.");
+            return refuse(tr("built.pack_has_behaviour_named_built", {name}));
         int n = 2;
         while (ships.behaviours.contains(name + "_" + std::to_string(n)))
             ++n;
         name += "_" + std::to_string(n);
     }
     if (ships.behaviours.size() >= combat::most_built_behaviours)
-        return refuse("The pack has " + std::to_string(combat::most_built_behaviours) +
-                      " behaviours made of phases, and no more fit. Remove one first.");
+        return refuse(tr("built.pack_has_behaviours_made_phases",
+                         {std::to_string(combat::most_built_behaviours)}));
     const bool first = ships.behaviours.empty();
     const building of{std::move(*game), name, {}, {}};
     return make(
@@ -338,10 +326,9 @@ result new_behaviour(studio_session& on, const std::string& command, const json&
             return put_laid_out(edit, of.at(), now, built_text(now, "    "));
         },
         [&](data_edit& to) {
-            to.say("The behaviour \"" + now["title"].get<std::string>() + "\" (built." + name +
-                   ") was made.");
+            to.say(tr("built.behaviour_built_made", {now["title"].get<std::string>(), name}));
             if (given)
-                to.say("The " + given->second + " has it now, in every fight.");
+                to.say(tr("built.has_now_every_fight", {given->second}));
         },
         given);
 }
@@ -351,7 +338,7 @@ result set_behaviour_words(studio_session& on, const std::string& command, const
     if (!of)
         return std::unexpected(of.error());
     if (!args.contains("title") && !args.contains("about"))
-        return refuse("Give a title or an about, for example title=\"Jab and break away\".");
+        return refuse(tr("built.give_title_about_title_jab"));
     json now = of->was;
     for (const char* const key : {"title", "about"})
         if (args.contains(key))
@@ -381,16 +368,12 @@ result remove_behaviour(studio_session& on, const std::string& command, const js
                 ship.behaviour->name == std::string(combat::built_prefix) + of->name)
                 has.push_back(people + "/" + kind);
     if (!has.empty())
-        return refuse("The behaviour built." + of->name +
-                      " cannot be removed, because ships have "
-                      "it: " +
-                      listed(has) +
-                      ". Give them another with fleet.set_behaviour first. Nothing was written.");
+        return refuse(tr("built.behaviour_built_cannot_removed_because", {of->name, listed(has)}));
     data_edit edit(on);
     if (const auto ok = edit.remove(ships_file, of->at(), true); !ok)
         return std::unexpected(ok.error());
     return edit.finish(command, args, of->game, [&](data_edit& to, const held_game&) {
-        to.say("The behaviour \"" + of->was["title"].get<std::string>() + "\" was removed.");
+        to.say(tr("built.behaviour_removed", {of->was["title"].get<std::string>()}));
     });
 }
 
@@ -406,9 +389,9 @@ core::result<std::size_t> phase_asked(const building& of, const json& asked) {
             return i;
     }
     return core::fail(core::errc::not_found,
-                      "The behaviour built." + of.name + " has no phase " +
-                          (asked.is_string() ? asked.get<std::string>() : asked.dump()) +
-                          ". Its phases are: " + listed(names) + ".");
+                      tr("built.behaviour_built_has_no_phase",
+                         {of.name, (asked.is_string() ? asked.get<std::string>() : asked.dump()),
+                          listed(names)}));
 }
 
 /// Every list of ends of the behaviour: of each phase, then the one looked at in all.
@@ -443,7 +426,7 @@ std::string does_asked(const json& does) {
             return {};
         all += (all.empty() ? "" : ", ") + std::string(kind.name);
     }
-    return "A phase must do one of: " + all + ". behaviour.phases tells what each is.";
+    return tr("built.phase_must_do_one_behaviour", {all});
 }
 
 result add_phase(studio_session& on, const std::string& command, const json& args) {
@@ -456,8 +439,7 @@ result add_phase(studio_session& on, const std::string& command, const json& arg
     auto& phases = now["phases"];
     const auto count = phases.size();
     if (args.contains("at") && !whole_from(args["at"], 1, static_cast<long long>(count) + 1))
-        return refuse("at must be a whole number from 1 to " + std::to_string(count + 1) +
-                      ", the place of the new phase among the others.");
+        return refuse(tr("built.must_whole_number_from_1", {std::to_string(count + 1)}));
     json one = new_phase(args["do"].get<std::string>(), phases);
     for (const char* const key : {"name", "values", "ends"})
         if (args.contains(key))
@@ -492,9 +474,7 @@ result add_phase(studio_session& on, const std::string& command, const json& arg
         },
         [&](data_edit& to) {
             if (kept)
-                to.say("What led from the last phase to the first still does. To have the ship "
-                       "run, name " +
-                       one["name"].get<std::string>() + " as the phase that an end goes on to.");
+                to.say(tr("built.what_led_from_last_phase", {one["name"].get<std::string>()}));
         });
 }
 
@@ -507,8 +487,7 @@ result set_phase(studio_session& on, const std::string& command, const json& arg
         return std::unexpected(index.error());
     if (!args.contains("do") && !args.contains("name") &&
         (!args.contains("values") || args["values"].empty()))
-        return refuse("Say what to change of the phase: values, for example values={\"speed\": "
-                      "60}, do (what it does) or name.");
+        return refuse(tr("built.say_what_change_phase_values"));
     json now = of->was;
     auto& phase = now["phases"][*index];
     const auto old_name = phase["name"].get<std::string>();
@@ -596,8 +575,7 @@ result remove_phase(studio_session& on, const std::string& command, const json& 
     if (!index)
         return std::unexpected(index.error());
     if (of->was["phases"].size() == 1)
-        return refuse("The phase is the only one of the behaviour, and a behaviour needs one. Add "
-                      "another first, or remove the behaviour with behaviour.remove.");
+        return refuse(tr("built.phase_only_one_behaviour_behaviour"));
     json now = of->was;
     const auto name = now["phases"][*index]["name"].get<std::string>();
     now["phases"].erase(*index);
@@ -613,7 +591,7 @@ result remove_phase(studio_session& on, const std::string& command, const json& 
     });
     return make(on, command, args, *of, now, phases_anew(*of, now), [&](data_edit& to) {
         if (led)
-            to.say("What led to " + name + " leads to " + next + " now, the phase after it.");
+            to.say(tr("built.what_led_leads_now_phase", {name, next}));
     });
 }
 
@@ -627,14 +605,12 @@ result move_phase(studio_session& on, const std::string& command, const json& ar
     json now = of->was;
     auto& phases = now["phases"];
     if (!whole_from(args["to"], 1, static_cast<long long>(phases.size())))
-        return refuse("to must be a whole number from 1 to " + std::to_string(phases.size()) +
-                      ", the place the phase is to have among the others.");
+        return refuse(tr("built.must_whole_number_from_1_place", {std::to_string(phases.size())}));
     const json moved = phases[*index];
     phases.erase(*index);
     phases.insert(phases.begin() + (args["to"].get<std::ptrdiff_t>() - 1), moved);
     return make(on, command, args, *of, now, phases_anew(*of, now), [&](data_edit& to) {
-        to.say("A ship begins in the first phase, " + phases[0]["name"].get<std::string>() +
-               ". An end that names no phase leads to the next in the list.");
+        to.say(tr("built.ship_begins_first_phase_end", {phases[0]["name"].get<std::string>()}));
     });
 }
 
@@ -698,96 +674,69 @@ result tell_phases(studio_session&, const std::string&, const json&) {
         }
         ends.push_back(std::move(one));
     }
-    return json{
-        {"phases", std::move(kinds)},
-        {"ends", std::move(ends)},
-        {"says",
-         {"A ship begins in the first phase. The first of its phase's ends to come true leads to "
-          "the phase it names under go, or to the next in the list, from the last to the first.",
-          "Distances are written as the ships' own numbers are, and flown at the pace of the "
-          "fights. An angle is 65536 to the whole turn, and 15 frames are a second."}}};
+    return json{{"phases", std::move(kinds)},
+                {"ends", std::move(ends)},
+                {"says",
+                 {tr("built.ship_begins_first_phase_first"),
+                  tr("built.distances_written_ships_own_numbers")}}};
 }
 
 } // namespace
 
 void add_built_commands(std::vector<command>& all) {
     static const argument behaviour{"behaviour", type::text, true,
-                                    "its name, as behaviour.list tells it, for example built.jab"};
-    static const argument phase{"phase", type::any, true, "the phase's name, or its number from 1"};
-    constexpr const char* ends_words =
-        "every end, each {\"when\": \"nearer_than\", \"value\": 1400, \"go\": \"break_away\"}; "
-        "behaviour.phases tells what there is. go is the phase it leads to (left out: the next)";
+                                    tr("built.name_behaviour_list_tells_built")};
+    static const argument phase{"phase", type::any, true, tr("built.phases_name_number_from_1")};
+    constexpr const char* ends_words = "built.ends_words";
+    all.push_back({"behaviour.phases", false, tr("built.what_ship_can_do_phase"), {}, tell_phases});
     all.push_back(
-        {"behaviour.phases",
-         false,
-         "what a ship can do in a phase of a behaviour, with its values, and what can end "
-         "a phase",
-         {},
-         tell_phases});
-    all.push_back(
-        {"behaviour.new", true,
-         "makes a behaviour of phases, with no script: the usual ones to begin with, those given, "
-         "or a copy of another's",
+        {"behaviour.new", true, tr("built.makes_behaviour_phases_no_script"),
          with_data_arguments(
-             {{"title", type::text, true, "what a person calls it, for example Jab and break away"},
-              {"about", type::text, false, "a sentence that says what it does"},
-              {"name", type::text, false, "its name in the file (left out: made from the title)"},
-              {"copy", type::text, false, "a behaviour made of phases to begin from"},
-              {"people", type::text, false, "with kind: the ship to give it to"},
-              {"kind", type::text, false,
-               "the kind of ship to give it to. Its first distances are within the ship's reach"},
-              {"phases", type::list, false,
-               "the phases, each {\"name\": \"close_in\", \"do\": \"approach\", \"values\": {}, "
-               "\"ends\": []}; behaviour.phases tells what there is"},
-              {"always", type::list, false,
-               "ends that are looked at whatever the phase is; each needs go"}}),
+             {{"title", type::text, true, tr("built.what_person_calls_jab_break")},
+              {"about", type::text, false, tr("built.sentence_says_what_does")},
+              {"name", type::text, false, tr("built.name_file_left_out_made")},
+              {"copy", type::text, false, tr("built.behaviour_made_phases_begin_from")},
+              {"people", type::text, false, tr("built.kind_ship_give")},
+              {"kind", type::text, false, tr("built.kind_ship_give_first_distances")},
+              {"phases", type::list, false, tr("built.phases_each_name_close_do")},
+              {"always", type::list, false, tr("built.ends_looked_whatever_phase_each")}}),
          new_behaviour});
-    all.push_back({"behaviour.set", true,
-                   "changes what a behaviour made of phases is called, or the sentence about it",
-                   with_data_arguments({behaviour,
-                                        {"title", type::text, false, "what a person calls it"},
-                                        {"about", type::text, false,
-                                         "a sentence that says what it does (empty: none)"}}),
+    all.push_back({"behaviour.set", true, tr("built.changes_what_behaviour_made_phases"),
+                   with_data_arguments(
+                       {behaviour,
+                        {"title", type::text, false, tr("built.what_person_calls")},
+                        {"about", type::text, false, tr("built.sentence_says_what_does_empty")}}),
                    set_behaviour_words});
-    all.push_back({"behaviour.remove", true, "removes a behaviour made of phases that no ship has",
+    all.push_back({"behaviour.remove", true, tr("built.removes_behaviour_made_phases_no"),
                    with_data_arguments({behaviour}), remove_behaviour});
     all.push_back(
-        {"behaviour.add_phase", true, "adds a phase to a behaviour made of phases",
-         with_data_arguments(
-             {behaviour,
-              {"do", type::text, true,
-               "what the ship does: approach, circle, dart, break_away, keep_formation, hold_off "
-               "or run"},
-              {"at", type::whole, false, "its place among the phases, from 1 (left out: the last)"},
-              {"name", type::text, false, "its name (left out: after what it does)"},
-              {"values", type::object, false, "its values that are not the usual ones"},
-              {"ends", type::list, false, ends_words}}),
+        {"behaviour.add_phase", true, tr("built.adds_phase_behaviour_made_phases"),
+         with_data_arguments({behaviour,
+                              {"do", type::text, true, tr("built.what_ship_does_approach_circle")},
+                              {"at", type::whole, false, tr("built.place_among_phases_from_1")},
+                              {"name", type::text, false, tr("built.name_left_out_after_what")},
+                              {"values", type::object, false, tr("built.values_not_usual_ones")},
+                              {"ends", type::list, false, tr(ends_words)}}),
          add_phase});
-    all.push_back(
-        {"behaviour.set_phase", true, "changes the values of a phase, what it does or its name",
-         with_data_arguments(
-             {behaviour,
-              phase,
-              {"values", type::object, false,
-               "the values to change, for example {\"speed\": 60}. null puts one back to the "
-               "usual"},
-              {"do", type::text, false, "what the ship is to do instead, with the usual values"},
-              {"name", type::text, false, "another name for the phase"}}),
-         set_phase});
-    all.push_back({"behaviour.set_ends", true,
-                   "says what ends a phase, or what is looked at whatever the phase is",
-                   with_data_arguments({behaviour,
-                                        {"phase", type::any, false,
-                                         "the phase's name, or its number from 1 (left out: "
-                                         "whatever the phase is)"},
-                                        {"ends", type::list, true, ends_words}}),
-                   set_ends});
-    all.push_back({"behaviour.move_phase", true, "moves a phase to another place in the list",
+    all.push_back({"behaviour.set_phase", true, tr("built.changes_values_phase_what_does"),
                    with_data_arguments(
-                       {behaviour, phase, {"to", type::whole, true, "its new place, from 1"}}),
+                       {behaviour,
+                        phase,
+                        {"values", type::object, false, tr("built.values_change_speed_60_null")},
+                        {"do", type::text, false, tr("built.what_ship_do_instead_usual")},
+                        {"name", type::text, false, tr("built.another_name_phase")}}),
+                   set_phase});
+    all.push_back({"behaviour.set_ends", true, tr("built.says_what_ends_phase_what"),
+                   with_data_arguments(
+                       {behaviour,
+                        {"phase", type::any, false, tr("built.phases_name_number_from_1_left")},
+                        {"ends", type::list, true, tr(ends_words)}}),
+                   set_ends});
+    all.push_back({"behaviour.move_phase", true, tr("built.moves_phase_another_place_list"),
+                   with_data_arguments(
+                       {behaviour, phase, {"to", type::whole, true, tr("built.new_place_from_1")}}),
                    move_phase});
-    all.push_back({"behaviour.remove_phase", true,
-                   "takes a phase out. What led to it leads to the phase after it",
+    all.push_back({"behaviour.remove_phase", true, tr("built.takes_phase_out_what_led"),
                    with_data_arguments({behaviour, phase}), remove_phase});
 }
 

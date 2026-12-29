@@ -10,7 +10,7 @@
 #include "studio/core/resources.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/stage.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

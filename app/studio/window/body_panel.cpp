@@ -3,7 +3,7 @@
 #include "studio/window/app.h"
 #include "studio/window/encounter_picture.h"
 #include "studio/window/layout_view.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

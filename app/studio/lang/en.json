@@ -462,12 +462,9 @@
   "error.size_file": "The interface size could not be read from {0}, so the display's usual size is used. The file must be a JSON object like {\"interface_size\": 150}, with 75, 100, 125, 150, 175 or 200. Choosing a size under View > Interface size writes it again.",
   "error.size_not_kept": "The interface size is changed, but it could not be kept for next time in {0}. Check that the folder can be written to. The system says: {1}",
   "error.shot": "starspeed-studio could not write the picture of the window to {0}. Check that the folder exists and can be written to.",
-  "error.language_name": "Can't use the language '{0}'. A language code may contain only letters, hyphens and underscores, such as en or pt_BR.",
-  "error.language_file": "Can't read the language file {0}.json. It must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}.",
   "error.window": "starspeed-studio could not open its window. Check that a display is available. The system says: {0}",
   "error.command_failed": "The command {0} failed. The system says: {1}",
   "error.set_unreadable": "The scene {0} cannot be shown, because the game does not read its set file. Correct the file, and it is read again. {1}",
-  "error.language_missing": "There is no language file {0}.json, so the window is shown in English. To add a language, put its file, such as fr.json, in {1}.",
 
   "panel.talks": "Talks",
   "panel.graph": "Graph",

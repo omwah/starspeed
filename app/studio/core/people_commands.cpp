@@ -4,6 +4,7 @@
 #include "games/common/campaign/encounters.h"
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 
 #include <algorithm>
@@ -30,13 +31,14 @@ std::unexpected<core::error> refuse(std::string why) {
 std::string rule_words(const attack_rule& rule, const games::hooks::species_layout& layout) {
     std::string chance;
     if (rule.chance.percent > 0)
-        chance = std::to_string(rule.chance.percent) + " times in a hundred";
+        chance = tr("people.times_hundred", {std::to_string(rule.chance.percent)});
     else if (rule.chance.mask != 0) {
         // (Of the numbers the mask leaves, those that pass.)
         int all = 0;
         for (int n = 0; n <= rule.chance.mask; ++n)
             all += (n & rule.chance.mask) == n ? 1 : 0;
-        chance = std::to_string(rule.chance.accept.size()) + " times in " + std::to_string(all);
+        chance =
+            tr("people.times", {std::to_string(rule.chance.accept.size()), std::to_string(all)});
     }
     switch (rule.what) {
     case attack_rule::kind::always:
@@ -49,12 +51,13 @@ std::string rule_words(const attack_rule& rule, const games::hooks::species_layo
         break;
     }
     const auto* const field = layout.field_at(rule.offset);
-    const char* const test = rule.test == attack_rule::compare::at_least ? " is at least "
-                             : rule.test == attack_rule::compare::above  ? " is above "
-                             : rule.test == attack_rule::compare::equals ? " is "
-                                                                         : " is not ";
-    return "where " + (field ? field->name : "byte " + std::to_string(rule.offset)) + test +
-           std::to_string(rule.value) + (chance.empty() ? "" : ", " + chance);
+    const std::string test = rule.test == attack_rule::compare::at_least ? tr("people.least")
+                             : rule.test == attack_rule::compare::above  ? tr("people.above")
+                             : rule.test == attack_rule::compare::equals ? tr("people.is")
+                                                                         : tr("people.not");
+    return tr("people.where",
+              {(field ? field->name : tr("people.byte", {std::to_string(rule.offset)})), test,
+               std::to_string(rule.value), (chance.empty() ? "" : ", " + chance)});
 }
 
 /// The place of the people `number` in the list of species.json, or none where the pack's file has
@@ -83,9 +86,8 @@ core::result<int> cluster_named(const held_game& game, const json& args) {
             return number;
         known.push_back(std::to_string(number));
     }
-    return core::fail(core::errc::not_found, "The pack has no cluster " +
-                                                 one_line(args["cluster"]) +
-                                                 ". Its clusters are: " + listed(known) + ".");
+    return core::fail(core::errc::not_found, tr("people.pack_has_no_cluster_clusters",
+                                                {one_line(args["cluster"]), listed(known)}));
 }
 
 json shown_people(const held_game& game, const games::hooks::species_traits& people) {
@@ -136,8 +138,7 @@ result show_people(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(number.error());
     const auto* const people = game->data().traits(*number);
     if (!people)
-        return refuse("Nobody and the player are not peoples of species.json, so there is nothing "
-                      "to show.");
+        return refuse(tr("people.nobody_player_not_peoples_species"));
     auto out = shown_people(*game, *people);
     const auto entry = game->data().species_entries.find(*number);
     if (entry != game->data().species_entries.end())
@@ -154,8 +155,7 @@ result set_people(studio_session& on, const std::string& command, const json& ar
         return std::unexpected(number.error());
     const auto* const people = game->data().traits(*number);
     if (!people)
-        return refuse("Nobody and the player are not peoples of species.json, so there is nothing "
-                      "to change.");
+        return refuse(tr("people.nobody_player_not_peoples_species_json"));
     std::optional<int> named;
     if (args.contains("cluster")) {
         const auto found = cluster_named(*game, args);
@@ -168,21 +168,18 @@ result set_people(studio_session& on, const std::string& command, const json& ar
     if (from_program(*game, species_file))
         return refuse(copy_it_first(*game, species_file));
     if (!place)
-        return refuse("The pack has no species.json with the " + people_words(*game, *number) +
-                      " in it, so the studio cannot change them.");
+        return refuse(tr("people.pack_has_no_species_json", {people_words(*game, *number)}));
     const auto& layout = game->data().layout;
     std::vector<std::string> fields;
     for (const auto& field : layout.fields)
         fields.push_back(field.name);
     constexpr std::array<std::string_view, 4> flags{"hailable", "never_met_on_journeys", "warrior",
                                                     "takes_no_system"};
-    const std::string takes =
-        "attacks, hailable, never_met_on_journeys, warrior, takes_no_system" +
-        (fields.empty() ? std::string() : ", and what a new game begins with: " + listed(fields));
+    const std::string takes = tr(
+        "people.attacks_hailable_never_met_on",
+        {(fields.empty() ? std::string() : tr("people.what_new_game_begins", {listed(fields)}))});
     if (args["values"].empty())
-        return refuse("Give at least one value, for example values={\"attacks\": \"never\"}. The "
-                      "values are: " +
-                      takes + ".");
+        return refuse(tr("people.give_least_one_value_values", {takes}));
     for (const auto& [name, value] : args["values"].items()) {
         core::result<void> ok;
         if (name == "attacks") {
@@ -190,14 +187,10 @@ result set_people(studio_session& on, const std::string& command, const json& ar
             if (value == "always" || value == "never")
                 rule = {{"what", value}};
             if (!rule.is_object())
-                return refuse(
-                    "The value of attacks must be always, never or a rule, for example "
-                    "values={\"attacks\": {\"what\": \"chance\", \"chance\": {\"percent\": 30}}}" +
-                    (fields.empty()
-                         ? std::string(".")
-                         : ", or values={\"attacks\": {\"what\": \"standing\", "
-                           "\"field\": \"" +
-                               fields.front() + "\", \"test\": \"at_least\", \"value\": 10}}."));
+                return refuse(tr("people.value_attacks_must_always_never",
+                                 {(fields.empty() ? std::string(".")
+                                                  : tr("people.values_attacks_what_standing_field",
+                                                       {fields.front()}))}));
             const auto clusters = named ? std::vector<int>{*named} : clusters_of(*game);
             for (const int cluster : clusters)
                 if (ok)
@@ -205,7 +198,7 @@ result set_people(studio_session& on, const std::string& command, const json& ar
                                   rule);
         } else if (std::ranges::find(flags, name) != flags.end()) {
             if (!value.is_boolean())
-                return refuse("The value of " + name + " must be true or false.");
+                return refuse(tr("people.value_must_true_false", {name}));
             const bool is = name == "hailable"                ? people->hailable
                             : name == "never_met_on_journeys" ? people->never_met_on_journeys
                             : name == "warrior"               ? people->warrior
@@ -214,14 +207,12 @@ result set_people(studio_session& on, const std::string& command, const json& ar
                 ok = edit.set(species_file, *place + "/" + name, value);
         } else if (const auto* const field = layout.field(name)) {
             if (!whole_from(value, field->least, field->most))
-                return refuse("The value of " + name + " must be a whole number from " +
-                              std::to_string(field->least) + " to " + std::to_string(field->most) +
-                              ", as rules/species_fields.json says.");
+                return refuse(
+                    tr("people.value_must_whole_number_from",
+                       {name, std::to_string(field->least), std::to_string(field->most)}));
             ok = edit.set(species_file, *place + "/starting_record/" + place_part(name), value);
         } else {
-            return refuse("The studio changes no value named " + name +
-                          " of a people here. The values are: " + takes +
-                          ". Others are changed with data.set file=species.json.");
+            return refuse(tr("people.studio_changes_no_value_named", {name, takes}));
         }
         if (!ok)
             return std::unexpected(ok.error());
@@ -230,11 +221,12 @@ result set_people(studio_session& on, const std::string& command, const json& ar
         if (args["values"].contains("attacks"))
             for (const int cluster : clusters_of(after))
                 to.say(
-                    "The " + people_words(after, *number) + " attack " +
-                    (clusters_of(after).size() > 1 ? "in cluster " + std::to_string(cluster) + ": "
-                                                   : "") +
-                    rule_words(after.data().attack_rule_of(cluster, *number), after.data().layout) +
-                    ".");
+                    tr("people.attack", {people_words(after, *number),
+                                         (clusters_of(after).size() > 1
+                                              ? tr("people.cluster", {std::to_string(cluster)})
+                                              : ""),
+                                         rule_words(after.data().attack_rule_of(cluster, *number),
+                                                    after.data().layout)}));
     });
 }
 
@@ -298,8 +290,7 @@ result show_journeys(studio_session& on, const std::string&, const json&) {
             }
             one["met_in_picks"] = std::move(picks);
         } else {
-            one["says"] = "Nobody is met here, because encounters.json has no table for the "
-                          "cluster.";
+            one["says"] = tr("people.nobody_met_here_because_encounters");
         }
         json journeys = json::array();
         for (std::size_t i = 0; i < cluster.systems.size(); ++i)
@@ -334,8 +325,7 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
     data_edit edit(on);
     const std::string table = "clusters/" + std::to_string(cluster);
     if (!edit.value(encounters_file, table).is_object())
-        return refuse("The pack's encounters.json has no table for cluster " +
-                      std::to_string(cluster) + ", so there is nothing to change.");
+        return refuse(tr("people.packs_encounters_json_has_no", {std::to_string(cluster)}));
     struct number {
         const char* name;
         int least, most;
@@ -347,22 +337,19 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
                                              {"pick_modulus", 1, 32767},
                                              {"near_from", 0, 32767},
                                              {"near_radius", 0, 32767}}};
-    const std::string takes = "meet_one_in, meet_percent, leg_length, meeting_seconds, "
-                              "pick_modulus, near_from, near_radius, ranges";
+    const std::string takes = tr("people.meet_one_meet_percent_leg");
     if (args["values"].empty() ||
         (args["values"].contains("meet_one_in") && args["values"].contains("meet_percent")))
-        return refuse("Give at least one value, and meet_one_in or meet_percent and not both, for "
-                      "example values={\"meet_one_in\": 4}. The values are: " +
-                      takes + ".");
+        return refuse(tr("people.give_least_one_value_meet", {takes}));
     for (const auto& [name, value] : args["values"].items()) {
         const auto found =
             std::ranges::find_if(numbers, [&](const number& one) { return name == one.name; });
         core::result<void> ok;
         if (found != numbers.end()) {
             if (!whole_from(value, found->least, found->most))
-                return refuse("The value of " + name + " must be a whole number from " +
-                              std::to_string(found->least) + " to " + std::to_string(found->most) +
-                              ".");
+                return refuse(
+                    tr("people.value_must_whole_number_from_2",
+                       {name, std::to_string(found->least), std::to_string(found->most)}));
             // (A leg meets someone one time in so many, or so many times in a hundred.)
             const std::string other = name == "meet_one_in"    ? "meet_percent"
                                       : name == "meet_percent" ? "meet_one_in"
@@ -372,12 +359,9 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
                 ok = edit.remove(encounters_file, table + "/" + other);
         } else if (name == "ranges") {
             const std::string how =
-                "The value of ranges must be a list of ranges of picks, each "
-                "with low, high and people, for example [{\"low\": 0, "
-                "\"high\": 4, \"people\": \"" +
-                (game->data().species_list.empty() ? std::string("raiders")
-                                                   : game->data().species_list.front().name) +
-                "\"}].";
+                tr("people.value_ranges_must_list_ranges",
+                   {(game->data().species_list.empty() ? tr("people.raiders")
+                                                       : game->data().species_list.front().name)});
             if (!value.is_array())
                 return refuse(how);
             json ranges = json::array();
@@ -399,8 +383,7 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
             }
             ok = edit.set(encounters_file, table + "/ranges", ranges);
         } else {
-            return refuse("Journeys have no value named " + name + ". The values are: " + takes +
-                          ".");
+            return refuse(tr("people.journeys_have_no_value_named", {name, takes}));
         }
         if (!ok)
             return std::unexpected(ok.error());
@@ -413,8 +396,7 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
                                 values.contains("near_from") || values.contains("near_radius") ||
                                 values.contains("meet_one_in") || values.contains("meet_percent");
         if (const auto scripts = scripts_with_a_rule(on.pack); who_is_met && !scripts.empty())
-            to.say("The script " + listed(scripts) +
-                   " also decides who is met, and the studio does not change it.");
+            to.say(tr("people.script_also_decides_who_met", {listed(scripts)}));
     });
 }
 
@@ -423,33 +405,23 @@ result set_journeys(studio_session& on, const std::string& command, const json& 
 void add_people_commands(std::vector<command>& all) {
     all.push_back({"people.show",
                    false,
-                   "the peoples of the game: when each attacks, what a new game begins with, the "
-                   "systems it holds. With people, one of them",
-                   {{"people", type::text, false, "one people's name"}},
+                   tr("people.peoples_game_when_each_attacks"),
+                   {{"people", type::text, false, tr("people.one_peoples_name")}},
                    show_people});
-    all.push_back({"people.set", true,
-                   "changes when a people attacks and what a new game begins with for it",
-                   with_data_arguments(
-                       {{"people", type::text, true, "the people's name"},
-                        {"values", type::object, true,
-                         "the values to change: attacks (always, never or a rule), the fields a "
-                         "new game begins with, as standing, and hailable, warrior, "
-                         "never_met_on_journeys, takes_no_system"},
-                        {"cluster", type::whole, false,
-                         "the cluster the rule of attack is for (all where left out)"}}),
-                   set_people});
-    all.push_back({"journey.show",
-                   false,
-                   "how often and whom a journey meets, and the legs of every journey",
-                   {},
-                   show_journeys});
     all.push_back(
-        {"journey.set", true, "changes how often and whom a journey meets, and how long a leg is",
+        {"people.set", true, tr("people.changes_when_people_attacks_what"),
          with_data_arguments(
-             {{"values", type::object, true,
-               "the values to change: meet_one_in or meet_percent, leg_length, "
-               "meeting_seconds, pick_modulus, near_from, near_radius, ranges"},
-              {"cluster", type::whole, false, "which cluster (the first where left out)"}}),
+             {{"people", type::text, true, tr("people.peoples_name")},
+              {"values", type::object, true, tr("people.values_change_attacks_always_never")},
+              {"cluster", type::whole, false, tr("people.cluster_rule_attack_all_where")}}),
+         set_people});
+    all.push_back(
+        {"journey.show", false, tr("people.how_often_whom_journey_meets"), {}, show_journeys});
+    all.push_back(
+        {"journey.set", true, tr("people.changes_how_often_whom_journey"),
+         with_data_arguments(
+             {{"values", type::object, true, tr("people.values_change_meet_one_meet")},
+              {"cluster", type::whole, false, tr("people.which_cluster_first_where_left")}}),
          set_journeys});
 }
 

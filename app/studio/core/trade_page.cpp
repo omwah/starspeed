@@ -3,6 +3,7 @@
 #include "games/common/screens/trade_page.h"
 #include "render/raster.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
@@ -58,16 +59,8 @@ core::result<trade_page> trade_page_of(const project& pack, const held_game& gam
         if (one.trade_page)
             out.reads = *one.trade_page;
         else
-            out.why_not =
-                std::string("the tool '") + one.run + "' writes " + trade_page_file +
-                ", and the studio does not know where the tool reads each item's words and "
-                "picture. Say it in " +
-                std::string(made_files_path) +
-                ", with that tool: \"trade_page\": {\"words\": \"words/screens.json#trade/about\", "
-                "\"pictures\": \"tools/trade_pictures.json\"}. The first is the place of the words "
-                "by "
-                "each item's id. The second is a file that gives, by the id of an item without a "
-                "picture of its own, the id of the item whose picture it has.";
+            out.why_not = tr("trade_page.tool_writes_studio_does_not",
+                             {one.run, trade_page_file, std::string(made_files_path)});
         break;
     }
     return out;
@@ -95,7 +88,7 @@ std::optional<std::string> trade_source_fault(const std::vector<maker>& makers,
             continue;
         const auto was = parse_json(before), is = parse_json(after);
         if (!was || !is || !was->is_object() || !is->is_object())
-            return "it cannot be read";
+            return tr("trade_page.cannot_read");
         const auto place = file == reads.words_file ? reads.words_at : std::string();
         if (!place.empty()) {
             // (A change to the file's other words is judged as it is in any other pack.)
@@ -108,7 +101,7 @@ std::optional<std::string> trade_source_fault(const std::vector<maker>& makers,
         const auto texts = place.empty() ? is : json_at(after, place);
         if (!texts || !texts->is_object() ||
             !std::ranges::all_of(*texts, [](const json& held) { return held.is_string(); }))
-            return "what the trading page is made from must be a text for each item, by its id";
+            return tr("trade_page.what_trading_page_made_from");
         return std::string();
     }
     return std::nullopt;
@@ -138,33 +131,27 @@ core::result<int> item_called(const held_game& game, const std::string& name) {
             return items.find(one.id);
         known.push_back(one.id);
     }
-    return core::fail(core::errc::not_found, "The pack has no item named " + name +
-                                                 ". Its items are: " + listed(known) + ".");
+    return core::fail(core::errc::not_found,
+                      tr("trade_page.pack_has_no_item_named", {name, listed(known)}));
 }
 
 std::optional<std::string> line_fault(const held_game& game, const std::string& words) {
-    const std::string example = " For example: words=\"Deep eye: sees ships from farther off.\"";
+    const std::string example = tr("trade_page.words_deep_eye_sees_ships");
     if (words.empty() || words.front() == ' ' || words.back() == ' ' ||
         !std::ranges::all_of(words, [](char c) { return c >= 0x20 && c < 0x7f; }))
-        return "The words of the trade page must be one line of English letters, digits and "
-               "signs, without spaces at its ends." +
-               example;
+        return tr("trade_page.words_trade_page_must_one", {example});
     const auto fit = letters_that_fit(game, words);
     if (!fit)
         return std::nullopt;
-    return "The words are too long for the trade page, which shows them on one line: about " +
-           std::to_string(*fit) + " letters fit, and these are " + std::to_string(words.size()) +
-           ". Give shorter words." + example;
+    return tr("trade_page.words_too_long_trade_page",
+              {std::to_string(*fit), std::to_string(words.size()), example});
 }
 
 std::optional<std::string> name_width_fault(const held_game& game, const std::string& name) {
     const auto fit = letters_that_fit(game, name);
     if (!fit)
         return std::nullopt;
-    return "The name is too long for the trade page, which has one line for it: about " +
-           std::to_string(*fit) +
-           " letters of it fit. Give a shorter name, for example "
-           "name=\"Deep eye\".";
+    return tr("trade_page.name_too_long_trade_page", {std::to_string(*fit)});
 }
 
 core::result<void> rename_on_trade_page(data_edit& edit, const trade_page& page,

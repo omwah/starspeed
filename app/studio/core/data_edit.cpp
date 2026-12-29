@@ -8,6 +8,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/pack_lists.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -52,16 +53,12 @@ void tell_source(json& out, const held_game& game, const std::string& file) {
     if (!from_program(game, file))
         return;
     out["from_program"] = true;
-    out["note"] = "The pack has no " + file +
-                  ", so these values are those of the program's own copy of that file.";
+    out["note"] = tr("data_edit.pack_has_no_these_values", {file});
 }
 
 std::vector<argument> with_data_arguments(std::vector<argument> takes) {
-    takes.push_back(
-        {"preview", type::flag, false, "true: only tell what would change, and change nothing"});
-    takes.push_back({"breaks_saves", type::flag, false,
-                     "true: make the change even if saved games then no longer load. Ask the "
-                     "person whose pack it is before giving it"});
+    takes.push_back({"preview", type::flag, false, tr("data_edit.true_only_tell_what_would")});
+    takes.push_back({"breaks_saves", type::flag, false, tr("data_edit.true_make_change_even_if")});
     return takes;
 }
 
@@ -130,7 +127,7 @@ core::result<void> data_edit::append(const std::string& file, const std::string&
     const auto held = json_at(*now, list);
     auto made = held && held->is_array()
                     ? json_set(*now, list + "/-", value)
-                    : core::fail(core::errc::not_found, "there is no list at " + list);
+                    : core::fail(core::errc::not_found, tr("data_edit.there_no_list", {list}));
     if (!made)
         return core::fail(made.error().code, file + ": " + made.error().message + ".");
     texts_[file] = std::move(*made);
@@ -351,13 +348,11 @@ core::result<void> data_edit::bring_ledgers_up_to_date() {
                 continue;
             // (One that was not the file's before the change either is for a person to look at.)
             if (read == read_.end() || *listed != sum(read->second)) {
-                say(ledger + " has a checksum of " + file +
-                    " that was wrong before this change too, so it was left as it is. Bring it up "
-                    "to date by hand.");
+                say(tr("data_edit.has_checksum_wrong_before_change", {ledger, file}));
                 continue;
             }
             made = with_checksum(std::move(made), file, sum(now));
-            say("The checksum of " + file + " in " + ledger + " was brought up to date.");
+            say(tr("data_edit.checksum_brought_up_date", {file, ledger}));
         }
         if (made != *held)
             texts_[ledger] = std::move(made);
@@ -383,30 +378,25 @@ void data_edit::say_who_gets_it(const held_game& before) {
             const auto place = parts[0] + "/" + parts[1];
             const auto name = value(one.file, place + "/name");
             if (one.at == place && one.was.is_null() && name.is_string()) {
-                say("Games already begun do not get " + name.get<std::string>() +
-                    ". The change reaches new games only.");
+                say(tr("data_edit.games_already_begun_do_not", {name.get<std::string>()}));
                 continue;
             }
             if (one.at.ends_with("/id") || (parts.size() > 2 && parts[2] == "formerly"))
                 continue; // (told with the name)
             if (one.at.ends_with("/name") && one.was.is_string()) {
-                say("Games already begun keep the name " + one.was.get<std::string>() +
-                    ". The change reaches new games only.");
+                say(tr("data_edit.games_already_begun_keep_name", {one.was.get<std::string>()}));
                 continue;
             }
-            say("Games already begun keep " +
-                (name.is_string() ? name.get<std::string>() : std::string("the system")) +
-                " as it was. The change reaches new games only.");
+            say(tr("data_edit.games_already_begun_keep_change",
+                   {(name.is_string() ? name.get<std::string>() : tr("data_edit.system"))}));
         } else if (one.at.find("/starting_record") != std::string::npos ||
                    one.file == "content/starting_goods.json" ||
                    (one.file == "rules/numbers.json" && starts("starting_pods")) ||
                    (one.file == "rules/ship.json" && starts("new_ship"))) {
-            say("The change reaches new games only. Games already begun keep what they have.");
+            say(tr("data_edit.change_reaches_new_games_only"));
         } else if (one.file == "prices.json" && starts("species/") && parts.size() > 1) {
-            say("Games already begun take the new prices too, except a game in which a "
-                "conversation has changed the prices of the " +
-                people_words(before, before.data().species_of(parts[1])) +
-                ". That game keeps its own prices for them.");
+            say(tr("data_edit.games_already_begun_take_new",
+                   {people_words(before, before.data().species_of(parts[1]))}));
         } else if (one.file == "prices.json" || one.file == "talk_prices.json" ||
                    one.file == "encounters.json" || one.file == "species.json" ||
                    one.file == "cues.json" || one.file.starts_with("rules/fight") ||
@@ -415,7 +405,7 @@ void data_edit::say_who_gets_it(const held_game& before) {
                     (starts("numbers") || starts("hull") || starts("hit_table") ||
                      starts("above_count") || starts("roles"))) ||
                    (one.file == "content/screen_words.json" && !adds)) {
-            say("Games already begun take the change too.");
+            say(tr("data_edit.games_already_begun_take_change"));
         }
     }
 }
@@ -423,17 +413,17 @@ void data_edit::say_who_gets_it(const held_game& before) {
 namespace {
 
 /// What a refusal for the sake of saved games says before and after what they would lack.
-constexpr const char* saves_lost_start = "games saved before it will no longer load (";
-constexpr const char* saves_lost_end = ". To make it all the same, give breaks_saves=true.";
+constexpr const char* saves_lost_start = "data_edit.saves_lost_start";
+constexpr const char* saves_lost_end = "data_edit.saves_lost_end";
 
 } // namespace
 
 std::optional<std::string> saves_lost_by(const std::string& message) {
-    const auto start = message.find(saves_lost_start);
-    const auto end = message.rfind(std::string(")") + saves_lost_end);
+    const auto start = message.find(tr(saves_lost_start));
+    const auto end = message.rfind(std::string(")") + tr(saves_lost_end));
     if (start == std::string::npos || end == std::string::npos)
         return std::nullopt;
-    const auto from = start + std::string_view(saves_lost_start).size();
+    const auto from = start + std::string_view(tr(saves_lost_start)).size();
     return from <= end ? std::optional(message.substr(from, end - from)) : std::nullopt;
 }
 
@@ -446,13 +436,12 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     if (preview)
         out["preview"] = true;
     if (changes_.empty()) {
-        say("Nothing changed, because the pack has these values already.");
+        say(tr("data_edit.nothing_changed_because_pack_has"));
         out["says"] = says_;
         return out;
     }
     const auto refuse = [](const std::string& why) {
-        return core::fail(core::errc::invalid, "The studio did not make the change, because " +
-                                                   why + " Nothing was written.");
+        return core::fail(core::errc::invalid, tr("data_edit.studio_did_not_make_change", {why}));
     };
     const auto makers = makers_of(on_.pack);
     if (!makers)
@@ -468,16 +457,16 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         // (The values the command went by are those the game had as it was read.)
         if (const auto seen = before.texts->find(file);
             seen != before.texts->end() && seen->second != was)
-            return refuse(file + " was changed by something else while the command ran.");
+            return refuse(tr("data_edit.changed_something_else_while_command", {file}));
         if (const auto why = written_by_a_tool(*makers, file, but_for_copies(file, was), now))
-            return refuse("of " + file + ": " + *why + ".");
+            return refuse(tr("data_edit.of", {file, *why}));
     }
     const auto after = read_held_game(on_.pack, texts_);
     if (!after)
-        return refuse("the game would not read it (" + after.error().message + ").");
+        return refuse(tr("data_edit.game_would_not_read", {after.error().message}));
     for (const auto& [file, now] : texts_)
         if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
-            return refuse("the game does not read " + file + ", so the change would do nothing.");
+            return refuse(tr("data_edit.game_does_not_read_change", {file}));
     for (const auto& [file, now] : texts_)
         if (const auto read = read_.find(file); read != read_.end())
             if (const auto why = no_room_on_page(*after, file, read->second, now))
@@ -491,12 +480,10 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         std::string told_lacks;
         for (const auto& one : lacks)
             told_lacks += (told_lacks.empty() ? "" : "; ") + one;
-        const std::string why = saves_lost_start + told_lacks + ")";
+        const std::string why = tr(saves_lost_start) + told_lacks + ")";
         if (!args.value("breaks_saves", false))
-            return refuse(why + saves_lost_end +
-                          " An AI agent must "
-                          "ask the person whose pack it is first.");
-        say("Games saved before this change no longer load.");
+            return refuse(tr("data_edit.ai_agent_must_ask_person", {why, tr(saves_lost_end)}));
+        say(tr("data_edit.games_saved_before_change_no"));
     } else {
         // (Those that no longer load take nothing.)
         say_who_gets_it(before);
@@ -507,7 +494,7 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     for (const auto& one : troubles) {
         std::string words = one.words;
         words.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(words.front())));
-        say("Take care: " + words);
+        say(tr("data_edit.take_care", {words}));
     }
     if (more)
         more(*this, *after);
@@ -518,8 +505,7 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
         out["changed"].push_back(file);
     if (const auto run = tools_to_run(*makers); !run.empty()) {
         out["run_again"] = run;
-        say("Files made from what changed may now be out of date. Run the tools listed "
-            "with this answer again, in the pack's folder.");
+        say(tr("data_edit.files_made_from_what_changed"));
     }
     out["says"] = says_;
     if (!after->host->notices().empty())

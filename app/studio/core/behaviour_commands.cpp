@@ -6,6 +6,7 @@
 #include "studio/core/command_table.h"
 #include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <optional>
@@ -62,11 +63,9 @@ result list_behaviours(studio_session& on, const std::string&, const json&) {
         all.push_back(shown(*reading, one));
     const auto own = written_in_scripts(*game);
     if (all.empty() && says.empty())
-        says.push_back("The pack has no behaviours in scripts/behaviours/. What its ships do is "
-                       "written in its script, or is the program's.");
+        says.push_back(tr("behaviour.pack_has_no_behaviours_scripts"));
     else if (!own.empty())
-        says.push_back("What the ships under written_in_scripts do is written in the pack's "
-                       "script, so the studio does not change it.");
+        says.push_back(tr("behaviour.what_ships_under_written_scripts"));
     json out{{"behaviours", std::move(all)}};
     if (!own.empty())
         out["written_in_scripts"] = own;
@@ -87,14 +86,16 @@ result show_behaviour(studio_session& on, const std::string&, const json& args) 
     if (!one) {
         std::string names;
         for (const auto& each : (*reading)["behaviours"])
-            names += (names.empty() ? "" : ", ") + each["name"].get<std::string>() + " (version " +
-                     each["version"].dump() + ")";
+            names +=
+                tr("behaviour.version", {(names.empty() ? "" : ", "),
+                                         each["name"].get<std::string>(), each["version"].dump()});
         return core::fail(
             core::errc::not_found,
-            "The pack has no behaviour named " + name +
-                (version ? " of version " + std::to_string(version) : "") + ". " +
-                (names.empty() ? "It has none in scripts/behaviours/." : "It has: " + names + ".") +
-                unread_words(*reading));
+            tr("behaviour.pack_has_no_behaviour_named",
+               {name, (version ? tr("behaviour.version_2", {std::to_string(version)}) : ""),
+                (names.empty() ? tr("behaviour.has_none_scripts_behaviours")
+                               : tr("behaviour.has", {names})),
+                unread_words(*reading)}));
     }
     json out = shown(*reading, *one);
     out["values"] = json::array();
@@ -122,29 +123,23 @@ result show_behaviour(studio_session& on, const std::string&, const json& args) 
         out["in_words"] = built_in_words(game->data().fleet_ships.behaviours.at(called));
         out["notes"] = (*one)["odd"];
     }
-    out["says"] = json::array(
-        {"fleet.set_behaviour gives a ship this behaviour or changes its values. A distance is "
-         "taken at the pace of the fights, as the ships' own numbers are; fleet.show tells it as "
-         "it is flown. An angle is 65536 to the whole turn, and 15 frames are a second."});
+    out["says"] = json::array({tr("behaviour.fleet_set_behaviour_gives_ship")});
     return out;
 }
 
 } // namespace
 
 void add_behaviour_commands(std::vector<command>& all) {
-    all.push_back(
-        {"behaviour.list",
-         false,
-         "the behaviours the pack's scripts have for the ships it fights, what each needs "
-         "of a ship, and which ships have it",
-         {},
-         list_behaviours});
+    all.push_back({"behaviour.list",
+                   false,
+                   tr("behaviour.behaviours_packs_scripts_have_ships"),
+                   {},
+                   list_behaviours});
     all.push_back({"behaviour.show",
                    false,
-                   "one behaviour: what it does, its values with what each may be, and why a ship "
-                   "cannot have it",
-                   {{"behaviour", type::text, true, "its name, as behaviour.list tells it"},
-                    {"version", type::whole, false, "which version (left out: the newest)"}},
+                   tr("behaviour.one_behaviour_what_does_values"),
+                   {{"behaviour", type::text, true, tr("behaviour.name_behaviour_list_tells")},
+                    {"version", type::whole, false, tr("behaviour.which_version_left_out_newest")}},
                    show_behaviour});
 }
 

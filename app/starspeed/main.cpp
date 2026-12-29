@@ -17,7 +17,9 @@
 #include "content/content.h"
 #include "core/fnv.h"
 #include "core/frame_stages.h"
+#include "core/program_folder.h"
 #include "core/sim_clock.h"
+#include "core/words.h"
 #include "dos16/audio/opl_synth.h"
 #include "dos16/sim/frame_cadence.h"
 #include "ext/mod_discovery.h"
@@ -105,19 +107,21 @@ platform::picture_scaling picture_scaling_of(settings::scaling_choice in_use) {
 struct options {
     fs::path data;
     fs::path save_dir;
-    fs::path mods_dir;                   // --mods DIR: data mods layered over the game's files (default: ./mods if it exists)
+    fs::path mods_dir; // --mods DIR: data mods layered over the game's files (default: ./mods if it
+                       // exists)
     fs::path settings_file;
     fs::path shot;
     std::vector<std::string> keys;
-    int scale = 0;                       // 0: from settings
-    std::string flight_controls;         // --flight-controls NAME: empty, from settings
+    int scale = 0;                          // 0: from settings
+    std::string flight_controls;            // --flight-controls NAME: empty, from settings
     int fight_species = 0, fight_level = 2; // --fight SPECIES[:LEVEL]: start in a practice fight
-    fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
-    bool ending = false;                 // --ending: show the end of the game
-    bool ui_test = false;                // --ui-test: the page that shows the controls
-    std::optional<bool> new_menus;       // --menus new|old: a pack game's Settings and Pause pages
-    bool walk = false;                   // --walk: make every screen the game can be asked for, say which cannot be
-    std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a room's playing in the walk
+    fs::path import_sav;           // --import-sav FILE: start from a saved game of the original
+    bool ending = false;           // --ending: show the end of the game
+    bool ui_test = false;          // --ui-test: the page that shows the controls
+    std::optional<bool> new_menus; // --menus new|old: a pack game's Settings and Pause pages
+    bool walk = false; // --walk: make every screen the game can be asked for, say which cannot be
+    std::optional<long long> walk_ticks; // --walk-ticks N: the most ticks of a 3D scene's or a
+                                         // room's playing in the walk
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -130,18 +134,19 @@ struct options {
     bool gpu_executor = false;
     // --no-gpu-executor, which is no longer taken: given, it is said and ignored
     bool no_gpu_executor = false;
-    fs::path record;                     // --record FILE: write the input of the run down
-    fs::path replay;                     // --replay FILE: play a recording, with no window
-    bool film = false;      // --film: with --replay, in a window, to fly the free camera
-    fs::path camera;        // --camera FILE: the camera file, over the one beside it
-    bool no_camera = false; // --no-camera: a video of the recording as it was played
-    bool unchecked = false; // --unchecked: a video of a recording with no checks
-    fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
-    fs::path picture_hashes;             // --picture-hashes FILE: with --replay, the hash of the picture at each mark
-    int mark_every = 0;                  // --mark-every N: with --record, a mark every N ticks
-    std::optional<std::uint32_t> seed;   // --seed N: the random stream's start
-    fs::path allow_files;                // --allow-files FILE: the files the run may read
-    fs::path trace_files; // --trace-files FILE: where the files asked for are written
+    fs::path record;         // --record FILE: write the input of the run down
+    fs::path replay;         // --replay FILE: play a recording, with no window
+    bool film = false;       // --film: with --replay, in a window, to fly the free camera
+    fs::path camera;         // --camera FILE: the camera file, over the one beside it
+    bool no_camera = false;  // --no-camera: a video of the recording as it was played
+    bool unchecked = false;  // --unchecked: a video of a recording with no checks
+    fs::path hashes;         // --hashes FILE: with --replay, where the marks' hashes go
+    fs::path picture_hashes; // --picture-hashes FILE: with --replay, the hash of the picture at
+                             // each mark
+    int mark_every = 0;      // --mark-every N: with --record, a mark every N ticks
+    std::optional<std::uint32_t> seed; // --seed N: the random stream's start
+    fs::path allow_files;              // --allow-files FILE: the files the run may read
+    fs::path trace_files;              // --trace-files FILE: where the files asked for are written
     std::optional<bool> vsync; // --vsync on|low-latency: over the settings (also STARSPEED_VSYNC)
     // --interpolation on|off: pictures drawn between the ticks, over the settings (also
     // STARSPEED_INTERPOLATION)
@@ -155,15 +160,15 @@ struct options {
     std::optional<settings::detail_choice> surface_detail;
     // --glass auto|on|off: the see-through glass of the models, over the settings
     std::optional<settings::detail_choice> glass;
-    std::string scene3d;                 // --scene3d NAME: play the 3D scene a script registered as NAME
-    std::string scene3d_args;            // --args JSON: what the scene's script is given
+    std::string scene3d;      // --scene3d NAME: play the 3D scene a script registered as NAME
+    std::string scene3d_args; // --args JSON: what the scene's script is given
     std::optional<long long> scene3d_ticks; // --ticks N: stop a headless scene after N ticks
-    std::optional<long long> shot_tick;  // --shot-tick N: the picture after the scene's tick N
-    fs::path video;                      // --video FILE: a video (or a .png) of the 3D scene
-    std::string video_size = "1080p";    // --video-size
-    int video_fps = 60;                  // --video-fps
-    long long video_owner = 0;           // --video-owner PID
-    bool log = false;                    // --log: a line for each call of a scene's script
+    std::optional<long long> shot_tick;     // --shot-tick N: the picture after the scene's tick N
+    fs::path video;                         // --video FILE: a video (or a .png) of the 3D scene
+    std::string video_size = "1080p";       // --video-size
+    int video_fps = 60;                     // --video-fps
+    long long video_owner = 0;              // --video-owner PID
+    bool log = false;                       // --log: a line for each call of a scene's script
     // --answers N,N,...: a scene's choices answered at once, in order (the default after them),
     // and each key it waits for pressed at once
     std::optional<std::vector<int>> scene3d_answers;
@@ -188,7 +193,9 @@ std::vector<std::string> split(const std::string& s, char sep) {
 }
 
 /// Where the program keeps its saved games and its `mt32-roms` folder (shared with the tools).
-fs::path default_save_dir() { return settings::default_data_dir(); }
+fs::path default_save_dir() {
+    return settings::default_data_dir();
+}
 
 int usage() {
     std::fprintf(
@@ -199,6 +206,8 @@ int usage() {
         "game, by number: from 2)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
+        "                 [--language CODE]        (the language of the program's own words: "
+        "docs/modding/words.md)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
         "                 [--ui-test]              (the page that shows the controls, for a pack "
         "that "
@@ -306,8 +315,8 @@ struct sound_devices {
     fs::path game_dir;
     const audio::cue_map& cues; ///< a game with no original driver is offered the MT-32 for these
 
-    /// The folders searched for the MT-32's ROMs: the one the settings name, the program's own data folder's
-    /// `mt32-roms`, and the game's.
+    /// The folders searched for the MT-32's ROMs: the one the settings name, the program's own data
+    /// folder's `mt32-roms`, and the game's.
     std::vector<fs::path> rom_folders(const std::string& named) const {
         return audio::mt32_search_folders(named, default_save_dir(), game_dir);
     }
@@ -334,10 +343,12 @@ struct sound_devices {
     audio::sound_device mt32(const std::string& named, int sample_rate, std::string& error) const {
         const auto roms = audio::find_mt32_roms(rom_folders(named));
         if (!roms) {
-            error = audio::mt32_available() ? "no complete set of MT-32 ROMs found" : "this build has no MT-32 synthesiser";
+            error = audio::mt32_available() ? "no complete set of MT-32 ROMs found"
+                                            : "this build has no MT-32 synthesiser";
             return {};
         }
-        std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, sample_rate, error);
+        std::shared_ptr<audio::mt32_synth> synth =
+            audio::mt32_synth::create(*roms, sample_rate, error);
         if (!synth)
             return {};
         std::unique_ptr<audio::sound_driver> driver;
@@ -360,8 +371,8 @@ struct sound_devices {
         return {std::move(heard), std::move(driver)};
     }
 
-    /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be had, and the
-    /// answer is then false.
+    /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be
+    /// had, and the answer is then false.
     bool choose(const settings::settings& s, int sample_rate, audio::sound_switch& out) const {
         std::string error;
         if (s.audio.device == "mt32") {
@@ -416,7 +427,9 @@ bool parse_args(int argc, char** argv, options& o) {
             o.data = v;
         else if (a == "--save-dir" && (v = value()))
             o.save_dir = v;
-        else if (a == "--mods" && (v = value()))
+        else if (a == "--language" && (v = value())) {
+            // (Taken before anything else: take_words.)
+        } else if (a == "--mods" && (v = value()))
             o.mods_dir = v;
         else if (a == "--settings" && (v = value()))
             o.settings_file = v;
@@ -896,8 +909,8 @@ int run_room(games::session& session, const options& o) {
             break;
         }
         ++ran;
-        // (With no player, a page over the room is closed at once; the picture of this tick, if it is the one
-        // asked for, is then the room's.)
+        // (With no player, a page over the room is closed at once; the picture of this tick, if it
+        // is the one asked for, is then the room's.)
         if (o.scene3d_answers && stack.size() > 1 &&
             !dynamic_cast<const games::room::screen*>(stack.top()))
             stack.pop();
@@ -927,7 +940,8 @@ int run_room(games::session& session, const options& o) {
             std::fprintf(stderr, "room %s: it was left before its tick %lld: no picture\n",
                          o.room.c_str(), shot_at);
         else
-            std::fprintf(stderr, "room %s: its tick %lld did not come in the %lld ticks run: no picture\n",
+            std::fprintf(stderr,
+                         "room %s: its tick %lld did not come in the %lld ticks run: no picture\n",
                          o.room.c_str(), shot_at, ran);
         return 1;
     }
@@ -935,8 +949,8 @@ int run_room(games::session& session, const options& o) {
 }
 
 /// Plays a recording with no window: its input at its ticks, until its end. Writes the hashes taken
-/// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and the
-/// last picture to `--shot` when they are given.
+/// at its marks to `--hashes`, the hashes of the picture at its marks to `--picture-hashes`, and
+/// the last picture to `--shot` when they are given.
 int run_replay(games::session& session, const games::headless_run::probe& state,
                const input::recording& recording, const options& o, const vfs::vfs& files,
                int tick_rate) {
@@ -1084,7 +1098,8 @@ int launch(int argc, char** argv) {
     // does not lock the game up. So is the one a recording kept: the game it records passed over
     // it.
     settings::settings prefs;
-    const fs::path settings_path = o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
+    const fs::path settings_path =
+        o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
     if (std::error_code ec;
         !job && !no_settings_kept && (!o.settings_file.empty() || fs::exists(settings_path, ec))) {
         std::ifstream in(settings_path);
@@ -1094,7 +1109,8 @@ int launch(int argc, char** argv) {
         if (parsed)
             prefs = std::move(*parsed);
         else {
-            std::fprintf(stderr, "%s: %s\n", settings_path.string().c_str(), parsed.error().message.c_str());
+            std::fprintf(stderr, "%s: %s\n", settings_path.string().c_str(),
+                         parsed.error().message.c_str());
             if (!o.settings_file.empty() && !settings_kept)
                 return 1;
             std::fprintf(stderr, "warning: the settings file is not used\n");
@@ -1105,7 +1121,8 @@ int launch(int argc, char** argv) {
     if (!o.flight_controls.empty())
         prefs.controls.flight = o.flight_controls;
     // (The command line's vsync, else the environment's, over the file's.)
-    if (const auto asked = o.vsync ? o.vsync : games::present::vsync_choice(std::getenv("STARSPEED_VSYNC")))
+    if (const auto asked =
+            o.vsync ? o.vsync : games::present::vsync_choice(std::getenv("STARSPEED_VSYNC")))
         prefs.video.vsync = *asked;
     // (And the drawing between the ticks.)
     if (const auto asked = o.interpolation ? o.interpolation
@@ -1417,7 +1434,8 @@ int launch(int argc, char** argv) {
         (*host)->random().seed(random_seed);
 
     if (!(*host)->flight_layers().find(prefs.controls.flight))
-        std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
+        std::fprintf(stderr,
+                     "warning: there is no flight control layer '%s'; the original's is used\n",
                      prefs.controls.flight.c_str());
 
     const auto actions = (*host)->actions();
@@ -1427,8 +1445,10 @@ int launch(int argc, char** argv) {
         const auto& known = actions->table();
         if (std::none_of(known.begin(), known.end(),
                          [&](const auto& e) { return e.action == action; }))
-            std::fprintf(stderr, "warning: the settings bind '%s', which is not an action (see docs/controls.md)\n",
-                         action.c_str());
+            std::fprintf(
+                stderr,
+                "warning: the settings bind '%s', which is not an action (see docs/controls.md)\n",
+                action.c_str());
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
@@ -1448,8 +1468,7 @@ int launch(int argc, char** argv) {
     // on any path but software. A game that does not draw on the GPU, as the original games, opens
     // it only when the executor is asked for.)
     const char* const executor_variable = std::getenv("STARSPEED_GPU_EXECUTOR");
-    const bool executor_asked =
-        games::present::software_forced(o.gpu_executor, executor_variable);
+    const bool executor_asked = games::present::software_forced(o.gpu_executor, executor_variable);
     for (const auto& said :
          games::present::removed_executor_words(o.no_gpu_executor, executor_variable))
         std::fprintf(stderr, "graphics: %s\n", said.c_str());
@@ -1656,9 +1675,10 @@ int launch(int argc, char** argv) {
             return 1;
         }
         // (Each screen made is drawn alone, a few ticks in, and fails if it is all one colour.)
-        const games::common::screen_probe probe = [&session](std::unique_ptr<games::ui::screen> made) {
-            return one_colour_of(session, std::move(made));
-        };
+        const games::common::screen_probe probe =
+            [&session](std::unique_ptr<games::ui::screen> made) {
+                return one_colour_of(session, std::move(made));
+            };
         // (Each 3D scene is played alone, a tick at a time, its picture drawn now and then.)
         auto& stack = session.screens();
         const auto clear = [&stack] {
@@ -1721,8 +1741,9 @@ int launch(int argc, char** argv) {
         return run_headless(session, o);
 
 #ifdef STARSPEED_HAVE_SDL
-    // The sound: the original's AdLib driver on an OPL2 synthesiser, or its MT-32 driver on an MT-32 one, stepped by
-    // the simulation. (These outlive the platform, which pulls its audio from the switch.)
+    // The sound: the original's AdLib driver on an OPL2 synthesiser, or its MT-32 driver on an
+    // MT-32 one, stepped by the simulation. (These outlive the platform, which pulls its audio from
+    // the switch.)
     platform::platform_config pc;
     const ext::service_ref<games::hooks::sound_setup> game_sound((*host)->services());
     const sound_devices devices{
@@ -1838,12 +1859,11 @@ int launch(int argc, char** argv) {
     // had, software; the first step that failed is the reason.)
     // (The GPU is not had where its device cannot be, or where the window or the executor on it
     // cannot: then nothing is drawn on it.)
-    const std::string gpu_not_had = !(*plat)->gpu_trouble().empty() ? (*plat)->gpu_trouble()
-                                                                    : (*plat)->executor_trouble();
+    const std::string gpu_not_had =
+        !(*plat)->gpu_trouble().empty() ? (*plat)->gpu_trouble() : (*plat)->executor_trouble();
     std::string software_why = !drawing->wants_gpu() && !pc.gpu ? "not used by this game"
-                               : software_forced
-                                   ? games::present::chosen_software_reason(renderer)
-                                   : games::present::software_reason(gpu_not_had);
+                               : software_forced ? games::present::chosen_software_reason(renderer)
+                                                 : games::present::software_reason(gpu_not_had);
     std::fprintf(stderr, "%s\n", games::present::graphics_line(gpu.get(), software_why).c_str());
     if (drawing->wants_gpu())
         std::fprintf(stderr, "graphics: %s\n", games::present::renderer_words(renderer).c_str());
@@ -1859,7 +1879,8 @@ int launch(int argc, char** argv) {
     // (Without a GPU the line above has said software and why: more is said of the executor only
     // where it was asked for.)
     if (pc.gpu && (gpu || executor_asked)) {
-        std::fprintf(stderr, "graphics: %s\n", games::present::executor_words(on_gpu_executor).c_str());
+        std::fprintf(stderr, "graphics: %s\n",
+                     games::present::executor_words(on_gpu_executor).c_str());
         if (!on_gpu_executor)
             std::fprintf(stderr, "graphics: the gpu executor was asked for: %s\n",
                          (*plat)->executor_trouble().c_str());
@@ -1871,8 +1892,9 @@ int launch(int argc, char** argv) {
     // too, for the log alone, with STARSPEED_TICK_STATS=1. Off, it costs no clock reads.
     games::present::frame_meter meter;
     bool metering = false;
-    // How many ticks were run and never drawn (the readout's last lines; with STARSPEED_TICK_STATS=1
-    // also written once a second to the standard error stream). It only counts.
+    // How many ticks were run and never drawn (the readout's last lines; with
+    // STARSPEED_TICK_STATS=1 also written once a second to the standard error stream). It only
+    // counts.
     games::present::tick_meter ticks_meter;
     const bool tick_stats = games::present::tick_stats_wanted(std::getenv("STARSPEED_TICK_STATS"));
     const auto now_ns = [] {
@@ -1886,8 +1908,8 @@ int launch(int argc, char** argv) {
     // (A pack's tunes are decoded beside the game, which they would hold up for a moment. An
     // original game keeps to what it does.)
     player.decode_in_background(!policy->pack_id().empty());
-    // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
-    // player may have sized it by hand.)
+    // What changes in the settings while the game runs. (The window is left as it is until its
+    // settings change: the player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
     preferences->set_vsync_offered(true);
     // (The graphics path is offered where the game draws on the GPU; what is chosen holds from the
@@ -1946,7 +1968,8 @@ int launch(int argc, char** argv) {
     input::recorder recorder;
     recorder.set_seed(random_seed);
     recorder.set_intro(request.intro);
-    // (Only a pack game has the menus of controls: an original game's recording does not name them.)
+    // (Only a pack game has the menus of controls: an original game's recording does not name
+    // them.)
     recorder.set_new_menus(!policy->pack_id().empty() && preferences->values().menus.new_pages);
     recorder.set_map_turns(policy->pack_id().empty() || preferences->values().video.star_map_turns);
     std::uint64_t ticks_done = 0;
@@ -2259,27 +2282,31 @@ int launch(int argc, char** argv) {
             };
             meter.add(static_cast<std::uint64_t>(now.time_since_epoch().count()),
                       static_cast<std::uint64_t>(since_drawn.count()), ns(now, after_simulation),
-                      ns(after_simulation, after_drawing), ns(after_drawing, after_present), stages);
+                      ns(after_simulation, after_drawing), ns(after_drawing, after_present),
+                      stages);
             // (For the log alone, without the readout, the ticks are counted below.)
             if (metering) {
-                ticks_meter.add(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                                               after_present.time_since_epoch())
-                                                               .count()),
-                                ticks_run);
+                ticks_meter.add(
+                    static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                   after_present.time_since_epoch())
+                                                   .count()),
+                    ticks_run);
                 std::vector<std::string> lines;
-                auto text = meter.text_lines(games::present::graphics_path(gpu.get(), software_why) + "\n" +
-                                             games::present::executor_words(on_gpu_executor));
+                auto text =
+                    meter.text_lines(games::present::graphics_path(gpu.get(), software_why) + "\n" +
+                                     games::present::executor_words(on_gpu_executor));
                 if (const auto more = ticks_meter.text_lines(); !more.empty())
                     text += "\n" + more;
-                text += "\n" + games::present::pacing_words(preferences->values().video.vsync, pacing.vsync);
+                text += "\n" + games::present::pacing_words(preferences->values().video.vsync,
+                                                            pacing.vsync);
                 // (A line is cut to the picture's width: the readout's letters are 8 pixels wide.)
                 const std::size_t across =
                     picture_width > 16 ? static_cast<std::size_t>(picture_width - 8) / 8 : 1;
                 for (std::size_t from = 0; from < text.size();) {
                     const auto to = text.find('\n', from);
                     lines.push_back(games::present::ellipsize(
-                        std::string_view(text).substr(from, to == std::string::npos ? std::string::npos
-                                                                                    : to - from),
+                        std::string_view(text).substr(
+                            from, to == std::string::npos ? std::string::npos : to - from),
                         across));
                     from = to == std::string::npos ? text.size() : to + 1;
                 }
@@ -2348,7 +2375,25 @@ int launch(int argc, char** argv) {
 
 } // namespace
 
+/// Takes the program's words from the files beside it, in the language asked for. A run that is
+/// recorded, replayed or measured keeps the English built in: it is to come out the same on every
+/// machine.
+void take_words(int argc, char** argv) {
+    std::string language;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view given = argv[i];
+        if (given == "--record" || given == "--replay" || given.starts_with("--benchmark"))
+            return;
+        if (given == "--language" && i + 1 < argc)
+            language = argv[i + 1];
+    }
+    for (const auto& wrong :
+         core::load_words({core::program_folder() / "lang"}, core::language_asked(language)))
+        std::fprintf(stderr, "%s\n", wrong.c_str());
+}
+
 int main(int argc, char** argv) {
+    take_words(argc, argv);
     const int status = launch(argc, argv);
     return files_refused ? 3 : status;
 }

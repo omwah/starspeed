@@ -6,4 +6,9 @@ if(TARGET starspeed::platform)
   target_compile_definitions(starspeed PRIVATE STARSPEED_HAVE_SDL)
 endif()
 starspeed_copy_runtime_dlls(starspeed)
+# The files of words of the game and the tools, put beside the program, where they can be changed with no new build.
+add_custom_target(starspeed-words
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/lang $<TARGET_FILE_DIR:starspeed>/lang
+    VERBATIM)
+add_dependencies(starspeed starspeed-words)
 add_subdirectory(studio)

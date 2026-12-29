@@ -1,5 +1,7 @@
 #include "studio/core/run_program.h"
 
+#include "studio/core/strings.h"
+
 #include <cstddef>
 #include <fstream>
 #include <iterator>
@@ -75,7 +77,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     const auto failed = [&](const std::string& why) {
         const auto name = program.u8string();
         return core::fail(core::errc::io,
-                          "The program " + std::string(name.begin(), name.end()) + " " + why + ".");
+                          tr("run_program.program", {std::string(name.begin(), name.end()), why}));
     };
     const auto until = std::chrono::steady_clock::now() + limit;
     program_run out;
@@ -87,7 +89,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     HANDLE into = CreateFileW(capture.wstring().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit,
                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (into == INVALID_HANDLE_VALUE)
-        return failed("ran, but its output could not be kept");
+        return failed(tr("run_program.ran_but_output_could_not"));
     STARTUPINFOW start{};
     start.cb = sizeof(start);
     start.dwFlags = STARTF_USESTDHANDLES;
@@ -108,7 +110,7 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     if (!started) {
         if (job)
             CloseHandle(job);
-        return failed("could not be started");
+        return failed(tr("run_program.could_not_started"));
     }
     const bool held = job && AssignProcessToJobObject(job, made.hProcess);
     ResumeThread(made.hThread);
@@ -128,9 +130,9 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     CloseHandle(made.hThread);
     CloseHandle(made.hProcess);
     if (!ended && stop && stop->load())
-        return failed("was stopped before it was done");
+        return failed(tr("run_program.stopped_before_done"));
     if (!ended)
-        return failed("did not finish in time and was stopped");
+        return failed(tr("run_program.did_not_finish_time_stopped"));
     // (A crash's status is past any a program of ours gives.)
     out.status = status < 256 ? static_cast<int>(status) : -1;
 #else
@@ -150,14 +152,14 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
     const int started = posix_spawn(&pid, name.c_str(), &actions, nullptr, argv.data(), environ);
     posix_spawn_file_actions_destroy(&actions);
     if (started != 0)
-        return failed("could not be started");
+        return failed(tr("run_program.could_not_started"));
     int status = 0;
     for (;;) {
         const pid_t done = waitpid(pid, &status, WNOHANG);
         if (done == pid)
             break;
         if (done < 0 && errno != EINTR)
-            return failed("was lost while it ran");
+            return failed(tr("run_program.lost_while_ran"));
         const bool asked = stop && stop->load();
         if (asked || std::chrono::steady_clock::now() > until) {
             // (Asked first, so that it takes away what it was making and stops what it
@@ -172,8 +174,8 @@ core::result<program_run> run_program(const fs::path& program, const std::vector
                 kill(pid, SIGKILL);
                 waitpid(pid, &status, 0);
             }
-            return failed(asked ? "was stopped before it was done"
-                                : "did not finish in time and was stopped");
+            return failed(asked ? tr("run_program.stopped_before_done")
+                                : tr("run_program.did_not_finish_time_stopped"));
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }

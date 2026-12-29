@@ -1,7 +1,7 @@
 // The window's maker of videos (see the header).
 #include "studio/window/video_panel.h"
 
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <SDL3/SDL.h>
 #include <array>

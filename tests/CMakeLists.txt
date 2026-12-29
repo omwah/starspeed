@@ -35,7 +35,7 @@ add_executable(starspeed_core_tests
   unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/flight_test.cpp
   unit/conversation_graphs_test.cpp unit/audio_read_test.cpp unit/midi_read_test.cpp unit/game_data_list_test.cpp
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
-  unit/hooks_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp
+  unit/hooks_test.cpp unit/words_test.cpp unit/program_words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp
   unit/graphics_report_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/sky_test.cpp
   unit/benchmark_test.cpp unit/controls_test.cpp)
 add_executable(starspeed_dos16_tests original_names_environment.cpp

@@ -7,6 +7,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -43,8 +44,7 @@ std::string text_arg(const json& args, const char* key) {
 core::result<std::pair<std::string, s3::set_record>> scene_set(const project& pack,
                                                                const std::string& scene) {
     if (!s3::scene_name(scene))
-        return refuse("'" + scene +
-                      "' cannot be a scene's name. The command pack.list shows the pack's scenes.");
+        return refuse(tr("light.cannot_scenes_name_command_pack", {scene}));
     const auto path = s3::set_path(scene);
     const auto text = text_of(pack, path);
     if (!text)
@@ -78,22 +78,18 @@ void tell_lamps(const project& pack, const supply::model_looks& looks, const std
         if (count > 0 || !one["emitters"].empty())
             bodies.push_back(std::move(one));
         if (count > lamps_a_body_medium)
-            out["says"].push_back("The body '" + id + "' has " + std::to_string(count) +
-                                  " lamps. One body is lit by the " +
-                                  std::to_string(lamps_a_body_medium) +
-                                  " strongest lamps near it at Medium and by the " +
-                                  std::to_string(lamps_a_body_high) + " strongest at High.");
+            out["says"].push_back(
+                tr("light.body_has_lamps_one_body",
+                   {id, std::to_string(count), std::to_string(lamps_a_body_medium),
+                    std::to_string(lamps_a_body_high)}));
     }
     out["bodies"] = bodies;
     if (all > lamps_a_picture)
-        out["says"].push_back("The bodies of the scene have " + std::to_string(all) +
-                              " lamps together. A picture is lit by the " +
-                              std::to_string(lamps_a_picture) + " strongest of them.");
+        out["says"].push_back(tr("light.bodies_scene_have_lamps_together",
+                                 {std::to_string(all), std::to_string(lamps_a_picture)}));
     if (giving > emitters_a_scene)
-        out["says"].push_back("The bodies of the scene have " + std::to_string(giving) +
-                              " emitters together. A scene has " +
-                              std::to_string(emitters_a_scene) +
-                              " at most, so those of the last bodies give nothing off.");
+        out["says"].push_back(tr("light.bodies_scene_have_emitters_together",
+                                 {std::to_string(giving), std::to_string(emitters_a_scene)}));
 }
 
 result show_lighting(studio_session& on, const std::string&, const json& args) {
@@ -109,11 +105,12 @@ result show_lighting(studio_session& on, const std::string&, const json& args) {
             return std::unexpected(judged.error());
         auto read = parse_json(**text);
         if (!read || !read->is_object())
-            return refuse(std::string("The studio cannot read ") + lighting_file + ", because it " +
-                          (read ? "is no object" : read.error().message) + ".");
+            return refuse(
+                tr("light.studio_cannot_read_because",
+                   {lighting_file, (read ? tr("light.no_object") : read.error().message)}));
         pack = std::move(*read);
     } else {
-        out["says"].push_back(not_asked);
+        out["says"].push_back(tr(not_asked));
     }
     const std::string scene = text_arg(args, "scene");
     if (!scene.empty()) {
@@ -153,17 +150,12 @@ result set_lighting(studio_session& on, const std::string& command, const json& 
         const bool strength = std::ranges::find(strengths, key) != std::end(strengths) &&
                               (key != flight_shade || scene.empty());
         if (!strength && key != "sun_from" && (key != "own_light" || !scene.empty()))
-            return refuse(
-                "The lighting of a " + std::string(scene.empty() ? "pack" : "scene") +
-                " has no value named '" + key +
-                "'. It takes sun, shade, lamps, shine, particles, shadow_edge" +
-                (scene.empty() ? ", flight_shade, sun_from and own_light" : " and sun_from") +
-                ", for example values={\"shade\": 140}. Null takes a value away.");
+            return refuse(tr(
+                "light.lighting_has_no_value_named",
+                {std::string(scene.empty() ? tr("light.pack") : tr("light.scene")), key,
+                 (scene.empty() ? tr("light.flight_shade_sun_from_own") : tr("light.sun_from"))}));
         if (strength && !value.is_null() && !whole_from(value, 0, 200))
-            return refuse("'" + key +
-                          "' must be a whole number from 0 to 200, in per cent of the "
-                          "usual strength, for example values={\"" +
-                          key + "\": 140}, or null, which takes it away.");
+            return refuse(tr("light.must_whole_number_from_0", {key}));
     }
     const auto game = read_game(on.pack);
     if (!game)
@@ -185,9 +177,7 @@ result set_lighting(studio_session& on, const std::string& command, const json& 
             if (name.is_string() &&
                 (name.get<std::string>().find(':') == std::string::npos ||
                  models_called(on.pack, *game, name.get<std::string>()).empty()))
-                return refuse("'own_light': the pack has no model named " +
-                              name.get<std::string>() +
-                              ". Name a model as <set>:<mesh>, for example ships:far_world.");
+                return refuse(tr("light.own_light_pack_has_no", {name.get<std::string>()}));
     for (const auto& [key, value] : values.items())
         if (const auto ok = value.is_null() ? edit.remove(file, under + key, !scene.empty())
                                             : edit.set(file, under + key, value);
@@ -197,10 +187,9 @@ result set_lighting(studio_session& on, const std::string& command, const json& 
         // (Judged here, so that a change only told is judged too.)
         const auto now = edit.text(file);
         if (const auto read = s3::read_set(now.value_or(""), file); !read)
-            return refuse("The studio did not change " + file + ", because " +
-                          read.error().message + ". Nothing was written.");
+            return refuse(tr("light.studio_did_not_change_because", {file, read.error().message}));
         if (!game->content->lighting())
-            edit.say(not_asked);
+            edit.say(tr(not_asked));
     }
     return edit.finish(command, args, *game);
 }
@@ -216,7 +205,7 @@ result list_lights(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(looks.error());
     json out{{"file", looks_file}, {"says", json::array()}};
     if (!game->content->lighting())
-        out["says"].push_back(not_asked);
+        out["says"].push_back(tr(not_asked));
     const std::string name = text_arg(args, "model");
     if (name.empty()) {
         out["with_lights"] = json::array();
@@ -255,10 +244,11 @@ core::result<std::string> place_of_lamp(const supply::model_looks& looks, const 
                 return "lamps/" + place_part(entry) + "/lights/" + std::to_string(i);
             have += (have.empty() ? "" : ", ") + found->second[i].id;
         }
-    return core::fail(core::errc::not_found,
-                      "The model " + entry + " has no light named '" + id + "'. " +
-                          (have.empty() ? "It has none. The command light.add adds one."
-                                        : "Its lights are " + have + "."));
+    return core::fail(
+        core::errc::not_found,
+        tr("light.model_has_no_light_named",
+           {entry, id,
+            (have.empty() ? tr("light.has_none_command_light_add") : tr("light.lights", {have}))}));
 }
 
 /// The keys a light may have, as light.add and light.set take them.
@@ -267,9 +257,7 @@ core::result<void> known_keys(const json& of) {
                                      "strength", "cone", "facing", "halo"};
     for (const auto& [key, value] : of.items())
         if (std::ranges::find(known, key) == std::end(known))
-            return refuse("A light has nothing named '" + key +
-                          "'. It takes id, at, colour, reach, strength, cone, facing and halo, for "
-                          "example {\"at\": [0, 530, 60], \"reach\": 900}.");
+            return refuse(tr("light.light_has_nothing_named_takes", {key}));
     return {};
 }
 
@@ -301,17 +289,15 @@ result change_light(studio_session& on, const std::string& command, const json& 
                    });
         };
         if (given.contains("id") && (!given["id"].is_string() || given["id"] == ""))
-            return refuse("A light's 'id' is its name, as text, for example \"stern\".");
+            return refuse(tr("light.lights_id_name_text_stern"));
         id = given.value("id", std::string());
         for (std::size_t n = count + 1; id.empty(); ++n)
             if (const auto name = "lamp" + std::to_string(n); !taken(name))
                 id = name;
         if (taken(id))
-            return refuse("The model " + entry + " already has a light named '" + id +
-                          "'. Give the new one another 'id', or change that one with light.set.");
+            return refuse(tr("light.model_already_has_light_named", {entry, id}));
         if (!given.contains("at"))
-            return refuse("A light needs 'at', its place on the model as three numbers (right, "
-                          "ahead, up), for example light={\"at\": [0, 530, 60]}.");
+            return refuse(tr("light.light_needs_place_on_model"));
         // (What is not given: a warm white that reaches as far as the model is large.)
         int radius = 0;
         for (const auto& name : model->models)
@@ -333,10 +319,9 @@ result change_light(studio_session& on, const std::string& command, const json& 
         if (count == 0)
             say_first(edit, on.pack, *model, id, light_words);
         if (count + 1 > lamps_a_body_medium)
-            edit.say("The model now has " + std::to_string(count + 1) +
-                     " lamps. One body is lit by the " + std::to_string(lamps_a_body_medium) +
-                     " strongest lamps near it at Medium and by the " +
-                     std::to_string(lamps_a_body_high) + " strongest at High.");
+            edit.say(tr("light.model_now_has_lamps_one",
+                        {std::to_string(count + 1), std::to_string(lamps_a_body_medium),
+                         std::to_string(lamps_a_body_high)}));
     } else {
         const auto at = place_of_lamp(*looks, entry, id);
         if (!at)
@@ -346,11 +331,10 @@ result change_light(studio_session& on, const std::string& command, const json& 
             if (const auto ok = known_keys(values); !ok)
                 return std::unexpected(ok.error());
             if (values.contains("id") && values["id"] != id)
-                return refuse("A light's id cannot be changed, because scripts name it by that. "
-                              "Remove the light and add it again under the other name.");
+                return refuse(tr("light.lights_id_cannot_changed_because"));
             for (const auto& [key, value] : values.items()) {
                 if (value.is_null() && (key == "at" || key == "colour" || key == "reach"))
-                    return refuse("A light must have '" + key + "', so it cannot be taken away.");
+                    return refuse(tr("light.light_must_have_cannot_taken", {key}));
                 if (done)
                     done = value.is_null() ? edit.remove(looks_file, *at + "/" + key)
                                            : edit.set(looks_file, *at + "/" + key, value);
@@ -373,9 +357,9 @@ result change_light(studio_session& on, const std::string& command, const json& 
     }
     if (!done)
         return std::unexpected(done.error());
-    say_who_has_it(edit, on.pack, *model, "A light");
+    say_who_has_it(edit, on.pack, *model, tr("light.light"));
     if (!game->content->lighting())
-        edit.say(not_asked);
+        edit.say(tr(not_asked));
     auto out = edit.finish(command, args, *game);
     if (out) {
         (*out)["model"] = entry;
@@ -425,7 +409,7 @@ result list_shine(studio_session& on, const std::string&, const json& args) {
                                ? found->second.at(name).shine
                                : 0;
         else
-            one["why_not"] = "It is a lamp, which gives light itself and cannot shine.";
+            one["why_not"] = tr("light.lamp_which_gives_light_itself");
         out["parts"].push_back(std::move(one));
     }
     return out;
@@ -451,16 +435,15 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
         for (const auto& [name, shines] : *parts)
             if (shines)
                 can.push_back(name);
-        return refuse(
-            (found == parts->end()
-                 ? "The model " + model->entry + " has no part named '" + part + "'."
-                 : "The part '" + part + "' of the model " + model->entry +
-                       " is a lamp, which gives light itself and cannot shine.") +
-            " The parts that can shine are these: " + (can.empty() ? "none" : listed(can)) + ".");
+        return refuse(tr("light.parts_can_shine_these",
+                         {(found == parts->end()
+                               ? tr("light.model_has_no_part_named", {model->entry, part})
+                               : tr("light.part_model_lamp_which_gives", {part, model->entry})),
+                          (can.empty() ? tr("light.none") : listed(can))}));
     }
     const auto& shine = args["shine"];
     if (!whole_from(shine, 0, 100))
-        return refuse("'shine' must be a whole number from 0 (dull) to 100, for example 40.");
+        return refuse(tr("light.shine_must_whole_number_from"));
     data_edit edit(on);
     const std::string under = "parts/" + place_part(model->entry);
     const auto has = looks->parts.find(model->entry);
@@ -485,9 +468,9 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
     }
     if (!done)
         return std::unexpected(done.error());
-    say_who_has_it(edit, on.pack, *model, "The shine of a part");
+    say_who_has_it(edit, on.pack, *model, tr("light.shine_part"));
     if (!game->content->lighting())
-        edit.say(not_asked);
+        edit.say(tr(not_asked));
     auto out = edit.finish(command, args, *game);
     if (out) {
         (*out)["model"] = model->entry;
@@ -499,58 +482,42 @@ result set_shine(studio_session& on, const std::string& command, const json& arg
 } // namespace
 
 void add_light_commands(std::vector<command>& all) {
-    const argument model{"model", type::text, true,
-                         "the model: a mesh's name, as tug, or <set>:<mesh>, as ships:tug"};
-    const argument id{"id", type::text, true, "the light's name"};
+    const argument model{"model", type::text, true, tr("light.model_meshs_name_tug_set")};
+    const argument id{"id", type::text, true, tr("light.lights_name")};
     all.push_back({"lighting.show",
                    false,
-                   "how strong the pack's lighting is; with scene, the scene's, which values are "
-                   "its own, and the lights and emitters its bodies have",
-                   {{"scene", type::text, false, "a 3D scene's name"}},
+                   tr("light.how_strong_packs_lighting_scene"),
+                   {{"scene", type::text, false, tr("light.3d_scenes_name")}},
                    show_lighting});
     all.push_back(
-        {"lighting.set", true,
-         "sets strengths of the pack's lighting, or of one scene's. A pack that has no lighting "
-         "yet asks for it from then on",
-         with_preview(
-             {{"values", type::object, true,
-               "sun, shade, lamps, shine, particles and shadow_edge in per cent (100 is the usual "
-               "look), sun_from, and for the pack flight_shade (per cent too) and own_light; null "
-               "takes one away, so that a scene has the pack's"},
-              {"scene", type::text, false, "the 3D scene they are for (else the whole pack)"}}),
+        {"lighting.set", true, tr("light.sets_strengths_packs_lighting_one"),
+         with_preview({{"values", type::object, true, tr("light.sun_shade_lamps_shine_particles")},
+                       {"scene", type::text, false, tr("light.3d_scene_they_else_whole")}}),
          set_lighting});
     all.push_back({"light.list",
                    false,
-                   "the lights on a model and the scenes that have it; or, without model, every "
-                   "model with lights",
-                   {{"model", type::text, false, "the model, as tug or ships:tug"}},
+                   tr("light.lights_on_model_scenes_have"),
+                   {{"model", type::text, false, tr("light.model_tug_ships_tug")}},
                    list_lights});
     all.push_back(
-        {"light.add", true, "puts a light on a model, in every scene that has it",
-         with_preview({model,
-                       {"light", type::object, true,
-                        "as {\"at\": [right, ahead, up], \"colour\": [255, 236, 200], \"reach\": "
-                        "900, \"strength\": 100, \"cone\": 40, \"facing\": [0, 1, 0], \"halo\": "
-                        "8, \"id\": \"work\"}; only at is needed"}}),
+        {"light.add", true, tr("light.puts_light_on_model_every"),
+         with_preview(
+             {model, {"light", type::object, true, tr("light.right_ahead_up_colour_255")}}),
          change_light});
-    all.push_back({"light.set", true, "changes a light of a model",
-                   with_preview({model,
-                                 id,
-                                 {"values", type::object, true,
-                                  "the keys to set, as light.add has them; null takes one away"}}),
-                   change_light});
-    all.push_back({"light.remove", true, "takes a light off a model", with_preview({model, id}),
-                   change_light});
-    all.push_back({"shine.list",
-                   false,
-                   "the parts of a model and how much each shines",
-                   {model},
-                   list_shine});
     all.push_back(
-        {"shine.set", true, "sets how much a part of a model catches the light",
+        {"light.set", true, tr("light.changes_light_model"),
+         with_preview(
+             {model, id, {"values", type::object, true, tr("light.keys_set_light_add_has")}}),
+         change_light});
+    all.push_back({"light.remove", true, tr("light.takes_light_off_model"),
+                   with_preview({model, id}), change_light});
+    all.push_back(
+        {"shine.list", false, tr("light.parts_model_how_much_each"), {model}, list_shine});
+    all.push_back(
+        {"shine.set", true, tr("light.sets_how_much_part_model"),
          with_preview({model,
-                       {"part", type::text, true, "the part's name, as shine.list tells it"},
-                       {"shine", type::whole, true, "0 (dull) to 100"}}),
+                       {"part", type::text, true, tr("light.parts_name_shine_list_tells")},
+                       {"shine", type::whole, true, tr("light.0_dull_100")}}),
          set_shine});
 }
 

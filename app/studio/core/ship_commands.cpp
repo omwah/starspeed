@@ -11,6 +11,7 @@
 #include "studio/core/fight_values.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_journeys.h"
 #include "studio/core/value_units.h"
 
@@ -143,18 +144,18 @@ json comes_to(const held_game& game) {
 std::string words_of_result(const std::string& name) {
     static const std::vector<std::pair<std::string_view, std::string_view>> words{
         {"power", "power"},
-        {"top_speed", "top speed as flown"},
-        {"thrust", "thrust as flown"},
-        {"turn_rate", "turn rate"},
-        {"gun_damage", "damage of a shot of its gun"},
-        {"gun_wait_ticks", "wait between shots of its gun, in ticks,"},
-        {"shield_front", "shield ahead"},
-        {"shield_back", "shield astern"},
-        {"shield_front_extra_percent", "percent of hits from ahead turned aside by extra parts"},
-        {"shield_back_extra_percent", "percent of hits from astern turned aside by extra parts"},
-        {"radar_percent", "reach of its radar, in percent,"},
-        {"drive_parts_working", "number of working drive parts"},
-        {"fuel_for_a_whole_leg", "fuel for a whole leg"}};
+        {"top_speed", tr("ship.top_speed_flown")},
+        {"thrust", tr("ship.thrust_flown")},
+        {"turn_rate", tr("ship.turn_rate")},
+        {"gun_damage", tr("ship.damage_shot_gun")},
+        {"gun_wait_ticks", tr("ship.wait_between_shots_gun_ticks")},
+        {"shield_front", tr("ship.shield_ahead")},
+        {"shield_back", tr("ship.shield_astern")},
+        {"shield_front_extra_percent", tr("ship.percent_hits_from_ahead_turned")},
+        {"shield_back_extra_percent", tr("ship.percent_hits_from_astern_turned")},
+        {"radar_percent", tr("ship.reach_radar_percent")},
+        {"drive_parts_working", tr("ship.number_working_drive_parts")},
+        {"fuel_for_a_whole_leg", tr("ship.fuel_whole_leg")}};
     const auto found =
         std::ranges::find(words, name, &std::pair<std::string_view, std::string_view>::first);
     return std::string(found == words.end() ? std::string_view(name) : found->second);
@@ -183,13 +184,11 @@ json shown_bays(const held_game& game) {
     return bays;
 }
 
-const char* const no_ship_of_its_own =
-    "The game has no rules/ship.json, so its ship is the original games', which the program holds "
-    "and the studio does not change.";
+const char* const no_ship_of_its_own = "ship.no_ship_of_its_own";
 
 result ship_told(const held_game& game) {
     if (!game.data().ship_layout)
-        return refuse(no_ship_of_its_own);
+        return refuse(tr(no_ship_of_its_own));
     json values = json::object();
     for (const auto& one : all_values(game))
         values[one.group][one.value.name] = value_shown(game, one.value);
@@ -215,10 +214,7 @@ result ship_told(const held_game& game) {
         out["hits_out_of"] = layout.hit_table.size();
     }
     out["values"] = std::move(values);
-    out["says"] = json::array(
-        {"comes_to is what the parts of a new game's ship give, worked out by the game's own "
-         "rules, "
-         "with speeds at the pace of the fights. The values are as the files have them."});
+    out["says"] = json::array({tr("ship.comes_what_parts_new_games")});
     return out;
 }
 
@@ -232,23 +228,19 @@ result set_ship(studio_session& on, const std::string& command, const json& args
     if (!game)
         return std::unexpected(game.error());
     if (!game->data().ship_layout)
-        return refuse(no_ship_of_its_own);
+        return refuse(tr(no_ship_of_its_own));
     std::vector<named_value> values;
     for (auto& one : all_values(*game))
         values.push_back(std::move(one.value));
     if (args["values"].empty())
-        return refuse("Give at least one value, for example values={\"player_mass\": 600}. The "
-                      "values are: " +
-                      listed(value_names(values)) + ".");
+        return refuse(tr("ship.give_least_one_value_values", {listed(value_names(values))}));
     data_edit edit(on);
     for (const auto& [name, now] : args["values"].items()) {
         if (name == "player_top_speed")
             return refuse(no_top_speed_words(*game));
         const auto found = std::ranges::find(values, name, &named_value::name);
         if (found == values.end())
-            return refuse("The ship has no value named " + name +
-                          ". Its values are: " + listed(value_names(values)) +
-                          ". The parts of a new game's ship are changed with ship.fit.");
+            return refuse(tr("ship.ship_has_no_value_named", {name, listed(value_names(values))}));
         if (const auto ok = set_named(edit, *game, *found, now); !ok)
             return std::unexpected(ok.error());
     }
@@ -256,8 +248,7 @@ result set_ship(studio_session& on, const std::string& command, const json& args
         say_results(to, *game, after);
         tell_tank(to, *game, after);
         if (args["values"].contains("bolt_speed"))
-            to.say("bolt_speed is also the speed of every other shot that has no speed of its "
-                   "own, those of a launched fighter among them.");
+            to.say(tr("ship.bolt_speed_also_speed_every"));
     });
 }
 
@@ -266,7 +257,7 @@ result fit_ship(studio_session& on, const std::string& command, const json& args
     if (!game)
         return std::unexpected(game.error());
     if (!game->data().ship_layout)
-        return refuse(no_ship_of_its_own);
+        return refuse(tr(no_ship_of_its_own));
     const auto& bays = game->data().ship.bays;
     const auto name = args["bay"].get<std::string>();
     const auto bay = std::ranges::find(bays, name, &games::combat::ship_shape::bay::name);
@@ -274,24 +265,22 @@ result fit_ship(studio_session& on, const std::string& command, const json& args
         std::vector<std::string> known;
         for (const auto& one : bays)
             known.push_back(one.name);
-        return core::fail(core::errc::not_found, "The ship has no bay named " + name +
-                                                     ". Its bays are: " + listed(known) + ".");
+        return core::fail(core::errc::not_found,
+                          tr("ship.ship_has_no_bay_named", {name, listed(known)}));
     }
     const auto& parts = args["parts"];
     if (parts.size() > bay->sockets.size())
-        return refuse("The bay " + name + " has " + std::to_string(bay->sockets.size()) +
-                      " sockets, and " + std::to_string(parts.size()) +
-                      " parts were given. Give one for each socket, and null for an empty one, for "
-                      "example parts=[\"" +
-                      bay->sockets.front().takes.front() + "\", null].");
+        return refuse(tr("ship.bay_has_sockets_parts_were",
+                         {name, std::to_string(bay->sockets.size()), std::to_string(parts.size()),
+                          bay->sockets.front().takes.front()}));
     for (std::size_t s = 0; s < parts.size(); ++s) {
         const auto& takes = bay->sockets[s].takes;
         if (parts[s].is_null() ||
             (parts[s].is_string() &&
              std::ranges::find(takes, parts[s].get<std::string>()) != takes.end()))
             continue;
-        return refuse("Socket " + std::to_string(s + 1) + " of the bay " + name + " takes " +
-                      listed(takes) + ", or null for nothing, and not " + one_line(parts[s]) + ".");
+        return refuse(tr("ship.socket_bay_takes_null_nothing",
+                         {std::to_string(s + 1), name, listed(takes), one_line(parts[s])}));
     }
     const auto b = static_cast<std::size_t>(bay - bays.begin());
     data_edit edit(on);
@@ -327,9 +316,7 @@ const std::vector<const char*>& craft_values() {
     return all;
 }
 
-const char* const no_craft_of_its_own =
-    "The game has no launch_types in rules/fight_shape.json, so its launched craft are the "
-    "original games', which the studio does not change.";
+const char* const no_craft_of_its_own = "ship.no_craft_of_its_own";
 
 /// The values of the craft `index`, by plain name.
 std::vector<named_value> values_of_craft(std::size_t index) {
@@ -341,7 +328,7 @@ std::vector<named_value> values_of_craft(std::size_t index) {
 
 result craft_told(const held_game& game) {
     if (game.data().fight_shape.launch_types.empty())
-        return refuse(no_craft_of_its_own);
+        return refuse(tr(no_craft_of_its_own));
     const auto fight = flown(game);
     json all = json::array();
     for (std::size_t i = 0; i < fight.shape.launch_types.size(); ++i) {
@@ -373,7 +360,7 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
         return std::unexpected(game.error());
     const auto count = game->data().fight_shape.launch_types.size();
     if (count == 0)
-        return refuse(no_craft_of_its_own);
+        return refuse(tr(no_craft_of_its_own));
     std::optional<std::size_t> index;
     std::vector<std::string> known;
     for (std::size_t i = 0; i < count; ++i) {
@@ -383,20 +370,17 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
             index = i;
     }
     if (!index)
-        return core::fail(core::errc::not_found,
-                          "The ship launches no craft called " + one_line(args["craft"]) +
-                              ". Its craft are: " + listed(known) + ", or their numbers from 1.");
+        return core::fail(core::errc::not_found, tr("ship.ship_launches_no_craft_called",
+                                                    {one_line(args["craft"]), listed(known)}));
     const auto values = values_of_craft(*index);
     if (args["values"].empty())
-        return refuse("Give at least one value, for example values={\"damage\": 300}. The values "
-                      "are: " +
-                      listed(value_names(values)) + ".");
+        return refuse(tr("ship.give_least_one_value_values_damage", {listed(value_names(values))}));
     data_edit edit(on);
     for (const auto& [name, now] : args["values"].items()) {
         const auto found = std::ranges::find(values, name, &named_value::name);
         if (found == values.end())
-            return refuse("The craft " + known[*index] + " has no value named " + name +
-                          ". Its values are: " + listed(value_names(values)) + ".");
+            return refuse(tr("ship.craft_has_no_value_named",
+                             {known[*index], name, listed(value_names(values))}));
         if (const auto ok = set_named(edit, *game, *found, now); !ok)
             return std::unexpected(ok.error());
     }
@@ -405,12 +389,11 @@ result set_craft(studio_session& on, const std::string& command, const json& arg
         const auto craft = flown(after).shape.launch_types[*index];
         const auto say = [&](const char* name, const std::string& what, int is, int flies) {
             if (args["values"].contains(name) && is != flies)
-                to.say("The " + what + " of the craft " + known[*index] + " is " +
-                       std::to_string(is) + ", which is " + std::to_string(flies) +
-                       " at the pace of the fights.");
+                to.say(tr("ship.craft_which_pace_fights",
+                          {what, known[*index], std::to_string(is), std::to_string(flies)}));
         };
         say("speed", "speed", written.speed, craft.speed);
-        say("top_speed", "top speed", written.top_speed, craft.top_speed);
+        say("top_speed", tr("ship.top_speed"), written.top_speed, craft.top_speed);
         say("accel", "acceleration", written.accel, craft.accel);
     });
 }
@@ -467,30 +450,24 @@ void say_results(data_edit& to, const held_game& before, const held_game& after)
     for (const auto& [name, now] : is.items()) {
         if (!was.contains(name) || was[name] == now)
             continue;
-        std::string words = "The " + words_of_result(name) + " of a new game's ship is now " +
-                            one_line(now) + ". It was " + one_line(was[name]) + ".";
+        std::string words = tr("ship.new_games_ship_now",
+                               {words_of_result(name), one_line(now), one_line(was[name])});
         if (const auto here = known(name, now), before_it = known(name, was[name]);
             here && before_it)
-            words += " That is " + known_words(*here) + ", and was " +
-                     whole_or_not(before_it->amount).dump() + ".";
+            words += tr("ship.that_is_and_was",
+                        {known_words(*here), whole_or_not(before_it->amount).dump()});
         to.say(words);
     }
     // (Told only where the ship flies by thrust.)
     if (was.contains("thrust") && !is.contains("thrust"))
-        to.say("A new game's ship no longer flies by thrust, because thrust_accel is 0. It flies "
-               "where its nose points, at the speed that is set. Its thrust as flown was " +
-               one_line(was["thrust"]) + ".");
+        to.say(tr("ship.new_games_ship_no_longer", {one_line(was["thrust"])}));
     else if (is.contains("thrust") && !was.contains("thrust"))
-        to.say("A new game's ship now flies by thrust. Its thrust as flown is " +
-               one_line(is["thrust"]) + ".");
+        to.say(tr("ship.new_games_ship_now_flies", {one_line(is["thrust"])}));
 }
 
 std::string no_top_speed_words(const held_game& game) {
-    return "player_top_speed of rules/fight.json does not set how fast the ship flies, because the "
-           "cockpit puts the speed of the ship's power in its place. Change player_speed_percent, "
-           "which is " +
-           std::to_string(game.data().fight_world.player_speed_percent) +
-           " now, for example values={\"player_speed_percent\": 150}.";
+    return tr("ship.player_top_speed_rules_fight",
+              {std::to_string(game.data().fight_world.player_speed_percent)});
 }
 
 result player_ship_shown(const held_game& game) {
@@ -516,38 +493,23 @@ std::vector<named_value> craft_values_of(const held_game& game, std::size_t inde
 }
 
 void add_ship_commands(std::vector<command>& all) {
-    all.push_back({"ship.show",
-                   false,
-                   "the player's ship: its bays and what a new game's ship has fitted, what its "
-                   "parts come to by the game's own rules, and every number of it with what it "
-                   "means and may be",
-                   {},
-                   show_ship});
-    all.push_back({"ship.set", true,
-                   "changes numbers of the player's ship, whichever file each lies in",
-                   with_data_arguments({{"values", type::object, true,
-                                         "the values to change, by the names ship.show gives, as "
-                                         "player_mass or thrust_accel"}}),
+    all.push_back({"ship.show", false, tr("ship.players_ship_bays_what_new"), {}, show_ship});
+    all.push_back({"ship.set", true, tr("ship.changes_numbers_players_ship_whichever"),
+                   with_data_arguments(
+                       {{"values", type::object, true, tr("ship.values_change_names_ship_show")}}),
                    set_ship});
+    all.push_back({"ship.fit", true, tr("ship.says_which_parts_new_games"),
+                   with_data_arguments(
+                       {{"bay", type::text, true, tr("ship.bays_name_ship_show_tells")},
+                        {"parts", type::list, true, tr("ship.part_each_socket_order_items")}}),
+                   fit_ship});
     all.push_back(
-        {"ship.fit", true, "says which parts a new game's ship has in one bay",
-         with_data_arguments({{"bay", type::text, true, "the bay's name, as ship.show tells it"},
-                              {"parts", type::list, true,
-                               "the part in each socket in order, as its item's id, and null for "
-                               "an empty one. Sockets left out are empty"}}),
-         fit_ship});
-    all.push_back({"craft.show",
-                   false,
-                   "the craft the ship launches: every value of each, and its speeds as flown",
-                   {},
-                   show_craft});
-    all.push_back(
-        {"craft.set", true, "changes one kind of craft the ship launches",
-         with_data_arguments({{"craft", type::any, true, "the craft's item, or its number from 1"},
-                              {"values", type::object, true,
-                               "the values to change, by the names craft.show gives, as damage or "
-                               "top_speed"}}),
-         set_craft});
+        {"craft.show", false, tr("ship.craft_ship_launches_every_value"), {}, show_craft});
+    all.push_back({"craft.set", true, tr("ship.changes_one_kind_craft_ship"),
+                   with_data_arguments(
+                       {{"craft", type::any, true, tr("ship.crafts_item_number_from_1")},
+                        {"values", type::object, true, tr("ship.values_change_names_craft_show")}}),
+                   set_craft});
 }
 
 } // namespace starspeed::studio

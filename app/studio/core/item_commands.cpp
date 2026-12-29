@@ -9,6 +9,7 @@
 #include "studio/core/part_facts.h"
 #include "studio/core/plain_outlines.h"
 #include "studio/core/price_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/trade_page.h"
 
 #include <algorithm>
@@ -60,8 +61,7 @@ result show(studio_session& on, const std::string&, const json& args) {
 core::result<std::string> text_of_value(const json& values, const char* name,
                                         const std::string& example) {
     if (!values[name].is_string())
-        return refuse(std::string("The value ") + name + " must be a text, for example values={\"" +
-                      name + "\": \"" + example + "\"}.");
+        return refuse(tr("item.value_must_text_values", {name, example}));
     return values[name].get<std::string>();
 }
 
@@ -71,35 +71,26 @@ core::result<void> change_picture(data_edit& edit, const project& pack, const he
     if (!page)
         return std::unexpected(page.error());
     if (!page->there)
-        return refuse("The pack has no trade page of its own (layouts/trade.json), and the game's "
-                      "own page shows no pictures of items. Leave picture out.");
+        return refuse(tr("item.pack_has_no_trade_page"));
     if (!page->why_not.empty())
-        return refuse("The studio cannot change the picture of an item, because " + page->why_not);
+        return refuse(tr("item.studio_cannot_change_picture_item", {page->why_not}));
     if (of.is_null()) {
         const auto lent = picture_lent_by(pack, game, item);
         if (!lent)
             return std::unexpected(lent.error());
         if (!page->plain)
-            return refuse("The pack's trade page has no plain picture (items.unpictured in "
-                          "layouts/trade.json). Say whose picture the item is to have, by the id "
-                          "or name of another item.");
+            return refuse(tr("item.packs_trade_page_has_no"));
         if (!*lent || !game.data().items->at(item).added_later)
-            return refuse(part_name(game, item) +
-                          " has a picture of its own, so the studio does not give it the plain "
-                          "one. Only an item added without a picture has that. A picture it had "
-                          "before a change comes back with undo.");
+            return refuse(tr("item.has_picture_own_studio_does", {part_name(game, item)}));
         return lend_on_trade_page(edit, *page, game, item, plain_picture);
     }
     if (!of.is_string())
-        return refuse("The value picture must be the id or name of the item whose picture this "
-                      "one is to have, for example values={\"picture\": \"" +
-                      game.data().items->at(0).id + "\"}, or null for the plain picture.");
+        return refuse(tr("item.value_picture_must_id_name", {game.data().items->at(0).id}));
     const auto picture = item_called(game, of.get<std::string>());
     if (!picture)
         return std::unexpected(picture.error());
     if (*picture == item)
-        return refuse("Say whose picture the item is to have by the id or name of another item. "
-                      "The picture it had before a change comes back with undo.");
+        return refuse(tr("item.say_whose_picture_item_have"));
     const auto lent = picture_lent_by(pack, game, *picture);
     if (!lent)
         return std::unexpected(lent.error());
@@ -118,8 +109,7 @@ core::result<void> change_outline(data_edit& edit, const project& pack, const he
                                   int item, const json& now, bool given_plain) {
     const auto outlines = plain_outlines_of(game);
     if (!now.is_string() && !now.is_null())
-        return refuse("The value outline must be the name of an outline of the plain picture, for "
-                      "example values={\"outline\": \"round\"}, or null for the usual one.");
+        return refuse(tr("item.value_outline_must_name_outline"));
     const auto name = now.is_null() && !outlines.all.empty()
                           ? core::result<std::string>(outlines.usual)
                           : outline_called(outlines, now.is_null() ? "" : now.get<std::string>());
@@ -129,17 +119,14 @@ core::result<void> change_outline(data_edit& edit, const project& pack, const he
     if (!plain)
         return std::unexpected(plain.error());
     if (!*plain && !given_plain)
-        return refuse(part_name(game, item) +
-                      " has pictures of its own, so no outline of the plain picture is seen. Leave "
-                      "outline out.");
+        return refuse(tr("item.has_pictures_own_no_outline", {part_name(game, item)}));
     return write_outline(edit, outlines, item, *name);
 }
 
 core::result<void> change_currency(data_edit& edit, const held_game& game, int item,
                                    const json& now) {
     if (!now.is_boolean())
-        return refuse("The value currency must be true or false. It is true for the item that "
-                      "every people buys, which is the game's money.");
+        return refuse(tr("item.value_currency_must_true_false"));
     const auto& items = *game.data().items;
     const auto at = "items/" + std::to_string(item) + "/currency";
     if (now == items.at(item).currency)
@@ -147,12 +134,9 @@ core::result<void> change_currency(data_edit& edit, const held_game& game, int i
     if (now == false)
         return edit.remove(items_file, at);
     if (const int other = items.currency_item(); other >= 0)
-        return refuse("The pack's money is " + items.at(other).id +
-                      ", and a pack can have one. Take it away there first, with item.set item=" +
-                      items.at(other).id + " values={\"currency\": false}.");
+        return refuse(tr("item.packs_money_pack_can_have", {items.at(other).id}));
     if (items.is_tank(item))
-        return refuse("What the fuel tank holds cannot be the money, because it is never offered. "
-                      "Choose goods in the hold or a part.");
+        return refuse(tr("item.what_fuel_tank_holds_cannot"));
     return edit.set(items_file, at, true);
 }
 
@@ -165,28 +149,19 @@ result set(studio_session& on, const std::string& command, const json& args) {
     const auto& values = args["values"];
     const std::vector<std::string> known(std::begin(value_names), std::end(value_names));
     if (values.empty())
-        return refuse("Give at least one value, for example values={\"name\": \"Lamp oil\"}. The "
-                      "values of an item are: " +
-                      listed(known) + ".");
+        return refuse(tr("item.give_least_one_value_values", {listed(known)}));
     for (const auto& [name, now] : values.items()) {
         if (name == "kind")
-            return refuse(std::string("The kind of an item cannot be changed, because saved games "
-                                      "count it by its kind. This one is ") +
-                          kind_name(game, item) +
-                          ". Add an item of the other kind with item.add, and remove this one with "
-                          "item.remove.");
+            return refuse(tr("item.kind_item_cannot_changed_because", {kind_name(game, item)}));
         if (std::ranges::find(known, name) == known.end())
-            return refuse("An item has no value named " + name +
-                          ". Its values are: " + listed(known) +
-                          ". What a part does in the ship is changed with part.set, and which "
-                          "sockets take it with part.sockets.");
+            return refuse(tr("item.item_has_no_value_named", {name, listed(known)}));
     }
     data_edit edit(on);
     json still = json::array();
     std::string name = was.name;
     // (The name first: the line the trade page says of the item may begin with it.)
     if (values.contains("name")) {
-        const auto given = text_of_value(values, "name", "Lamp oil");
+        const auto given = text_of_value(values, "name", tr("item.lamp_oil"));
         if (!given)
             return std::unexpected(given.error());
         auto left = change_name(edit, on.pack, game, item, *given);
@@ -196,15 +171,13 @@ result set(studio_session& on, const std::string& command, const json& args) {
         name = *given;
     }
     if (values.contains("words")) {
-        const auto line = text_of_value(values, "words", "Lamp oil: burned in every lamp.");
+        const auto line = text_of_value(values, "words", tr("item.lamp_oil_burned_every_lamp"));
         if (!line)
             return std::unexpected(line.error());
         if (const auto ok = change_line(edit, on.pack, game, item, name, *line); !ok)
             return std::unexpected(ok.error());
         if (!line->starts_with(name))
-            edit.say("The trade page shows no other name for the item than these words do, so they "
-                     "had better start with it, for example \"" +
-                     name + ": \".");
+            edit.say(tr("item.trade_page_shows_no_other", {name}));
         // (The line that had the old name is another now.)
         const auto old_line = trade_line(game, item);
         json others = json::array();
@@ -238,10 +211,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
             return std::unexpected(ok.error());
     if (values.contains("in_new_game")) {
         if (game.data().items->is_tank(item))
-            return refuse("A new game begins with a full tank, so in_new_game is not for " +
-                          was.id +
-                          ". How much the tank holds is the value tank of "
-                          "rules/numbers.json.");
+            return refuse(tr("item.new_game_begins_full_tank", {was.id}));
         if (const auto ok = put_in_new_game(edit, game, was.id, values["in_new_game"]); !ok)
             return std::unexpected(ok.error());
     }
@@ -269,77 +239,36 @@ result set(studio_session& on, const std::string& command, const json& args) {
 } // namespace
 
 void add_item_commands(std::vector<command>& all) {
-    static const argument item{"item", type::text, true, "the item's id, or its name"};
-    static const argument prices{
-        "prices", type::object, false,
-        "what peoples charge (sells) and pay (buys) for it, for example "
-        "{\"traders\": {\"sells\": 3, \"buys\": 2}}; a people left out is as it was"};
-    all.push_back({"item.list",
-                   false,
-                   "everything the game trades in: each item's id, name, kind and family, and how "
-                   "many things are still to be done for it",
-                   {},
-                   list});
-    all.push_back({"item.show",
-                   false,
-                   "an item in every place the pack has it: its words and picture on the trade "
-                   "page, its prices, how many a new game has, and what is still to be done",
-                   {item},
-                   show});
+    static const argument item{"item", type::text, true, tr("item.items_id_name")};
+    static const argument prices{"prices", type::object, false,
+                                 tr("item.what_peoples_charge_sells_pay")};
+    all.push_back({"item.list", false, tr("item.everything_game_trades_each_items"), {}, list});
+    all.push_back({"item.show", false, tr("item.item_every_place_pack_has"), {item}, show});
+    all.push_back({"item.add", true, tr("item.adds_item_end_packs_items"),
+                   with_data_arguments(
+                       {{"name", type::text, true, tr("item.name_player_reads")},
+                        {"kind", type::text, false, tr("item.carried_goods_hold_fitted_part")},
+                        {"like", type::text, false, tr("item.item_whose_prices_family_gets")},
+                        {"sockets", type::object, false, tr(sockets_help)},
+                        {"family", type::text, false, tr("item.family_shown_on_trade_page")},
+                        {"words", type::text, false, tr("item.line_packs_trade_page_says")},
+                        {"picture", type::text, false, tr("item.item_id_name_whose_picture")},
+                        {"outline", type::text, false, tr(outline_help)},
+                        prices,
+                        {"in_new_game", type::whole, false, tr("item.how_many_new_games_hold")}}),
+                   add_an_item});
     all.push_back(
-        {"item.add", true,
-         "adds an item at the end of the pack's items in every place at once, and says what is "
-         "left to do, as a picture of its own",
+        {"item.set", true, tr("item.changes_item_every_place_once"),
          with_data_arguments(
-             {{"name", type::text, true, "the name the player reads"},
-              {"kind", type::text, false,
-               "carried (goods in the hold), fitted (a part of the ship) or tank (what the fuel "
-               "tank holds); left out, that of the item like= names"},
-              {"like", type::text, false,
-               "an item whose prices and family it gets too, and a part's sockets"},
-              {"sockets", type::object, false, sockets_help},
-              {"family", type::text, false,
-               "the family it is shown in on the trade page; left out, that of the item like= "
-               "names, or of the first item of its kind"},
-              {"words", type::text, false,
-               "the line the pack's trade page says of it; needed where the page has such lines"},
-              {"picture", type::text, false,
-               "the item, by its id or name, whose picture it has on the pack's trade page; left "
-               "out, the plain picture where the page has one, or that of the item like= names"},
-              {"outline", type::text, false, outline_help},
-              prices,
-              {"in_new_game", type::whole, false, "how many a new game's hold has"}}),
-         add_an_item});
-    all.push_back(
-        {"item.set", true,
-         "changes an item in every place at once: its name, its words and picture on the trade "
-         "page, its family, whether it is the money, how many a new game has, and its prices",
-         with_data_arguments(
-             {item,
-              {"values", type::object, true,
-               "the values by name: name, words, picture (another item's id, or null for the plain "
-               "picture), outline (of the plain picture; null for the usual one), family, "
-               "currency, in_new_game and prices, for example {\"words\": \"Lamp oil: burned in "
-               "every "
-               "lamp.\", \"prices\": {\"traders\": {\"sells\": 3}}}"}}),
+             {item, {"values", type::object, true, tr("item.values_name_name_words_picture")}}),
          set});
-    all.push_back({"item.mentions",
-                   false,
-                   "where the pack's files mention an item, by file and line, and whether it can "
-                   "be removed",
-                   {item},
-                   item_mentions});
     all.push_back(
-        {"item.remove", true,
-         "removes an item with its prices, how many a new game has, and what the trade page and "
-         "the engine room have for it. It is refused while anything else in the pack mentions it. "
-         "Games saved before no longer load",
-         with_data_arguments(
-             {item,
-              {"mentions_checked", type::flag, false,
-               "true: a person has looked at the mentions (item.mentions lists them), and none "
-               "means this item. Ask the person whose pack it is before giving it"}}),
-         remove_an_item});
+        {"item.mentions", false, tr("item.where_packs_files_mention_item"), {item}, item_mentions});
+    all.push_back({"item.remove", true, tr("item.removes_item_prices_how_many"),
+                   with_data_arguments({item,
+                                        {"mentions_checked", type::flag, false,
+                                         tr("item.true_person_has_looked_mentions")}}),
+                   remove_an_item});
 }
 
 } // namespace starspeed::studio

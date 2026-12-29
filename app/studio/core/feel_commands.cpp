@@ -5,6 +5,7 @@
 #include "studio/core/feel_facts.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/kept_sets.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 
@@ -23,7 +24,7 @@ std::unexpected<core::error> refuse(std::string why) {
 core::result<held_game> fighting_game(studio_session& on) {
     auto game = read_game(on.pack);
     if (game && !flies_fights(*game))
-        return refuse(no_fights_words);
+        return refuse(tr(no_fights_words));
     return game;
 }
 
@@ -63,8 +64,7 @@ result show(studio_session& on, const std::string&, const json& args) {
         const auto name = std::ranges::find(names, in_small_letters(wanted));
         if (name == names.end())
             return core::fail(core::errc::not_found,
-                              "The numbers of the fights have no group " + wanted +
-                                  ". The groups are: " + listed(names) + ".");
+                              tr("feel.numbers_fights_have_no_group", {wanted, listed(names)}));
         json values = json::object();
         for (const auto& one : feel_values())
             if (one.group == *name)
@@ -84,9 +84,7 @@ result show(studio_session& on, const std::string&, const json& args) {
                 {"comes_to", std::move(comes_to)},
                 {"take_care", std::move(care)},
                 {"groups", std::move(groups)},
-                {"says", json::array({"fight.show group=gun tells what each value of a group "
-                                      "means, its unit and what it may be. comes_to is what the "
-                                      "player notices, at the pace of the fights."})}};
+                {"says", json::array({tr("feel.fight_show_group_gun_tells")})}};
 }
 
 /// Says what the player notices that is another than before.
@@ -99,8 +97,8 @@ void say_felt(data_edit& to, const held_game& before, const held_game& after) {
             continue;
         const auto had = std::ranges::find(was, now.name, &felt::name);
         if (had != was.end() && had->is.amount != now.is.amount)
-            to.say(felt_words(now.name) + " is now " + known_words(now.is) + ". It was " +
-                   known_words(had->is) + ".");
+            to.say(
+                tr("feel.now", {felt_words(now.name), known_words(now.is), known_words(had->is)}));
     }
 }
 
@@ -112,7 +110,7 @@ std::string near_names(const std::string& name) {
     for (const auto& one : feel_values())
         if (first.size() > 2 && one.value.name.find(first) != std::string::npos)
             near.push_back(one.value.name);
-    return near.empty() ? "" : " Those with a name like it are: " + listed(near) + ".";
+    return near.empty() ? "" : tr("feel.those_name_like", {listed(near)});
 }
 
 result set(studio_session& on, const std::string& command, const json& args) {
@@ -120,8 +118,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
     if (!game)
         return std::unexpected(game.error());
     if (args["values"].empty())
-        return refuse("Give at least one value, for example values={\"gun_speed\": 900}. "
-                      "fight.show tells their names.");
+        return refuse(tr("feel.give_least_one_value_values"));
     data_edit edit(on);
     for (const auto& [name, now] : args["values"].items()) {
         if (name == "player_top_speed")
@@ -132,8 +129,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
                 return one.value.name;
             });
         if (found == all.end())
-            return refuse("The fights have no value named " + name + "." + near_names(name) +
-                          " fight.show tells all of them.");
+            return refuse(tr("feel.fights_have_no_value_named", {name, near_names(name)}));
         if (const auto ok = set_named(edit, *game, found->value, now); !ok)
             return std::unexpected(ok.error());
     }
@@ -153,9 +149,7 @@ result keep(studio_session& on, const std::string&, const json& args) {
     const auto had = kept_set_named(on.pack, name);
     const bool there = had || had.error().code != core::errc::not_found;
     if (there && !args.value("replace", false))
-        return refuse("A set of values is kept under the name " + name +
-                      " already. Give another name, or replace=true to keep the values of now in "
-                      "its place.");
+        return refuse(tr("feel.set_values_kept_under_name", {name}));
     const auto set = numbers_of(*game, name);
     if (const auto ok = keep_set(on.pack, set); !ok)
         return std::unexpected(ok.error());
@@ -165,9 +159,7 @@ result keep(studio_session& on, const std::string&, const json& args) {
     return json{{"kept", name},
                 {"values", count},
                 {"replaced", there},
-                {"says", json::array({"The set is kept in the studio's own folder on this "
-                                      "computer. It is no part of the pack, and nothing in the "
-                                      "pack was changed."})}};
+                {"says", json::array({tr("feel.set_kept_studios_own_folder")})}};
 }
 
 result kept(studio_session& on, const std::string&, const json&) {
@@ -179,8 +171,7 @@ result kept(studio_session& on, const std::string&, const json&) {
     for (const auto& one : kept_sets(on.pack, &troubles))
         sets.push_back({{"name", one.name}, {"differs_in", differs_in(*game, one)}});
     json out{{"sets", std::move(sets)},
-             {"says", json::array({"differs_in counts the values that the pack has otherwise "
-                                   "now."})}};
+             {"says", json::array({tr("feel.differs_counts_values_pack_has")})}};
     for (const auto& one : troubles)
         out["says"].push_back(one);
     return out;
@@ -221,54 +212,38 @@ result forget(studio_session& on, const std::string&, const json& args) {
     if (const auto ok = forget_set(on.pack, name); !ok)
         return std::unexpected(ok.error());
     return json{{"forgotten", set ? set->name : name},
-                {"says", json::array({"The set is gone, and undo does not bring it back. Nothing "
-                                      "in the pack was changed."})}};
+                {"says", json::array({tr("feel.set_gone_undo_does_not")})}};
 }
 
 } // namespace
 
 void add_feel_commands(std::vector<command>& all) {
-    static const argument name{"name", type::text, true, "the set's name, as fight.kept tells it"};
+    static const argument name{"name", type::text, true, tr("feel.sets_name_fight_kept_tells")};
     all.push_back({"fight.show",
                    false,
-                   "how the fights feel: every number of rules/fight.json and "
-                   "rules/fight_world.json in groups, and what they come to; or, with group, what "
-                   "each value of it means, its unit, what it may be and what is usual",
-                   {{"group", type::text, false, "one group, as fight.show names it, as gun"}},
+                   tr("feel.how_fights_feel_every_number"),
+                   {{"group", type::text, false, tr("feel.one_group_fight_show_names")}},
                    show});
-    all.push_back({"fight.set", true, "changes numbers of the fights, whichever file each lies in",
-                   with_data_arguments({{"values", type::object, true,
-                                         "the values to change, by the names fight.show gives, as "
-                                         "gun_speed or restitution"}}),
+    all.push_back({"fight.set", true, tr("feel.changes_numbers_fights_whichever_file"),
+                   with_data_arguments(
+                       {{"values", type::object, true, tr("feel.values_change_names_fight_show")}}),
                    set});
-    all.push_back(
-        {"fight.keep",
-         false,
-         "keeps the numbers of the fights as they are now as a set with a name, in the "
-         "studio's own folder and not in the pack",
-         {{"name", type::text, true, "what to call the set, as \"heavy and slow\""},
-          {"replace", type::flag, false, "true: in place of the set that has the name already"}},
-         keep});
-    all.push_back({"fight.kept",
+    all.push_back({"fight.keep",
                    false,
-                   "the sets kept for this pack, and in how many values each differs from it",
-                   {},
-                   kept});
+                   tr("feel.keeps_numbers_fights_they_now"),
+                   {{"name", type::text, true, tr("feel.what_call_set_heavy_slow")},
+                    {"replace", type::flag, false, tr("feel.true_place_set_has_name")}},
+                   keep});
+    all.push_back({"fight.kept", false, tr("feel.sets_kept_pack_how_many"), {}, kept});
     all.push_back({"fight.compare",
                    false,
-                   "two sets of the fights' numbers side by side: only the values that differ, "
-                   "and what each set comes to",
-                   {{"a", type::text, true, "a set, as fight.kept tells it"},
-                    {"b", type::text, false, "the other set; left out: the pack as it is now"}},
+                   tr("feel.two_sets_fights_numbers_side"),
+                   {{"a", type::text, true, tr("feel.set_fight_kept_tells")},
+                    {"b", type::text, false, tr("feel.other_set_left_out_pack")}},
                    compare});
-    all.push_back({"fight.use", true,
-                   "gives the pack the numbers of a set that is kept, as one change",
+    all.push_back({"fight.use", true, tr("feel.gives_pack_numbers_set_kept"),
                    with_data_arguments({name}), use});
-    all.push_back({"fight.forget",
-                   false,
-                   "takes a kept set away for good. The pack stays as it is",
-                   {name},
-                   forget});
+    all.push_back({"fight.forget", false, tr("feel.takes_kept_set_away_good"), {name}, forget});
 }
 
 } // namespace starspeed::studio

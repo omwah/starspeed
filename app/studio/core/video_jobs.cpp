@@ -1,6 +1,8 @@
 // Videos made while the studio does other things (see the header).
 #include "studio/core/video_jobs.h"
 
+#include "studio/core/strings.h"
+
 #include <atomic>
 #include <system_error>
 #include <thread>
@@ -43,9 +45,7 @@ core::result<int> video_jobs::start(std::unique_ptr<video_job> job,
     const auto file = std::filesystem::absolute(out, error).lexically_normal();
     for (const auto& other : all_)
         if (!other->done && other->out == file)
-            return core::fail(core::errc::invalid,
-                              "A video of that file is being made already. Give another out, or "
-                              "stop that one with scene.video_stop.");
+            return core::fail(core::errc::invalid, tr("video_jobs.video_file_being_made_already"));
     auto& made = *all_.emplace_back(std::make_unique<one>());
     made.out = file;
     made.job = std::move(job);
@@ -60,9 +60,7 @@ core::result<int> video_jobs::start(std::unique_ptr<video_job> job,
 
 core::result<video_jobs::one*> video_jobs::numbered(int number) const {
     if (number < 1 || static_cast<std::size_t>(number) > all_.size())
-        return core::fail(core::errc::invalid,
-                          "There is no video with that number. scene.video_start gives the number "
-                          "of the video it starts, for example job=1.");
+        return core::fail(core::errc::invalid, tr("video_jobs.there_no_video_number_scene"));
     return all_[static_cast<std::size_t>(number) - 1].get();
 }
 

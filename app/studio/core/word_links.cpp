@@ -3,6 +3,7 @@
 #include "core/utf8.h"
 #include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <map>
@@ -348,7 +349,7 @@ core::result<std::string> with_text_at(std::string_view file, std::string_view t
         if (std::string(script_place) + std::to_string(++number) == at)
             return std::string(text.substr(0, one.at)) + in_quotes(words) +
                    std::string(text.substr(one.at + one.size));
-    return core::fail(core::errc::not_found, "there is no " + std::string(at));
+    return core::fail(core::errc::not_found, tr("word_links.there_no", {std::string(at)}));
 }
 
 std::vector<difference> differences(std::string_view before, std::string_view after) {

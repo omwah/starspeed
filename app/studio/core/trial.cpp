@@ -2,6 +2,7 @@
 
 #include "studio/core/run_program.h"
 #include "studio/core/scratch.h"
+#include "studio/core/strings.h"
 
 #include <array>
 #include <atomic>
@@ -85,9 +86,7 @@ trials::~trials() = default;
 
 core::result<void> trials::start(const project& pack, const fs::path& game, const trial_of& what) {
     if (playing())
-        return core::fail(core::errc::invalid,
-                          "The game of the last fight is still open. Close it before you try "
-                          "another fight.");
+        return core::fail(core::errc::invalid, tr("trial.game_last_fight_still_open"));
     last_.reset();
     auto made = std::make_unique<one>(pack.dir());
     if (const auto& room = made->room->made(); !room)
@@ -111,12 +110,13 @@ core::result<void> trials::start(const project& pack, const fs::path& game, cons
         const auto ran = run_program(game, args, dir / "printed.txt", longest, &one->stop);
         if (!ran) {
             if (!one->stop)
-                one->trouble = "The fight was not played. " + ran.error().message;
+                one->trouble = tr("trial.fight_not_played", {ran.error().message});
         } else if (ran->status != 0) {
             constexpr std::size_t most = 1200;
             const auto& said = ran->printed;
-            one->trouble = "The game stopped because of an error. The game says:\n" +
-                           (said.size() > most ? "..." + said.substr(said.size() - most) : said);
+            one->trouble =
+                tr("trial.game_stopped_because_error_game",
+                   {(said.size() > most ? "..." + said.substr(said.size() - most) : said)});
         }
         // (The copy goes as soon as nobody plays it.)
         one->room.reset();
@@ -138,9 +138,7 @@ core::result<void> trials::play(const project& pack, const fs::path& game, const
     last_->end();
     auto why = take_trouble();
     if (stopped || end_asked)
-        return core::fail(core::errc::invalid,
-                          "The fight was stopped before the game was closed. The copy of the pack "
-                          "is deleted.");
+        return core::fail(core::errc::invalid, tr("trial.fight_stopped_before_game_closed"));
     if (why)
         return core::fail(core::errc::invalid, std::move(*why));
     return {};

@@ -4,7 +4,7 @@
 // the system, and a move is not kept.
 
 #include "studio/window/layout_scene.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <array>
 #include <string>

@@ -13,6 +13,7 @@
 #include "studio/core/encounter_look.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -45,15 +46,13 @@ std::string text_arg(const json& args, const char* key) {
 }
 
 core::result<std::string> file_of(const std::string& name) {
-    const bool plain = !name.empty() && name.size() <= 64 && name.front() != '.' &&
-                       std::ranges::all_of(name, [](char c) {
-                           return std::isalnum(static_cast<unsigned char>(c)) || c == '_' ||
-                                  c == '-' || c == '.';
-                       });
+    const bool plain =
+        !name.empty() && name.size() <= 64 && name.front() != '.' &&
+        std::ranges::all_of(name, [](char c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.';
+        });
     if (!plain)
-        return refuse("'" + name +
-                      "' cannot be an encounter's name. Use letters, digits, '.', '-' and '_', at "
-                      "most 64, for example slag_ambush.");
+        return refuse(tr("encounter.cannot_encounters_name_use_letters", {name}));
     return std::string(folder) + name + ".json";
 }
 
@@ -85,9 +84,9 @@ core::result<loaded> load(const project& pack, const std::string& name) {
         for (const auto& one : names_of(pack))
             known += (known.empty() ? "" : ", ") + one;
         return core::fail(core::errc::not_found,
-                          "The pack has no encounter named " + name + ". " +
-                              (known.empty() ? "The command encounter.new makes one."
-                                             : "Its encounters are: " + known + "."));
+                          tr("encounter.pack_has_no_encounter_named",
+                             {name, (known.empty() ? tr("encounter.command_encounter_new_makes_one")
+                                                   : tr("encounter.encounters", {known}))}));
     }
     loaded out{*file, **text, {}, owner_of_encounter(**text)};
     // (Only what the game reads is taken in: the rest of the studio relies on its kinds.)
@@ -95,10 +94,7 @@ core::result<loaded> load(const project& pack, const std::string& name) {
         return std::unexpected(read.error());
     auto doc = parse_json(out.text);
     if (!doc)
-        return refuse("The studio cannot read " + *file +
-                      " as JSON it can change. The reason is: " + doc.error().message +
-                      ". Each key is written once in its object, and lists and objects go at most "
-                      "256 deep inside each other.");
+        return refuse(tr("encounter.studio_cannot_read_json_can", {*file, doc.error().message}));
     out.doc = std::move(*doc);
     for (auto it = out.doc.begin(); it != out.doc.end();)
         if (it.key() == encounter_owner_key)
@@ -133,9 +129,8 @@ std::optional<std::string> file_text(const project& pack, const std::string& fil
 }
 
 bool same_name(const std::string& a, const std::string& b) {
-    return std::ranges::equal(a, b, [](unsigned char x, unsigned char y) {
-        return std::tolower(x) == std::tolower(y);
-    });
+    return std::ranges::equal(
+        a, b, [](unsigned char x, unsigned char y) { return std::tolower(x) == std::tolower(y); });
 }
 
 /// What the encounter's file `name` says it is an improved version of (empty: nothing).
@@ -166,8 +161,8 @@ std::string file_named(const project& pack, const std::string& name) {
 
 /// What an improved version's original has changed, if anything, and what there is to merge.
 struct link {
-    std::string original;                  ///< its file's name
-    std::optional<std::string> now, base;  ///< the original now, and the version copied
+    std::string original;                 ///< its file's name
+    std::optional<std::string> now, base; ///< the original now, and the version copied
 };
 
 link link_of(const project& pack, const std::string& name, const std::string& improves) {
@@ -186,10 +181,8 @@ struct merge_plan {
     std::vector<std::string> changed, added, removed, conflicts;
 
     json told() const {
-        return {{"takes", changed},
-                {"adds", added},
-                {"takes_away", removed},
-                {"conflicts", conflicts}};
+        return {
+            {"takes", changed}, {"adds", added}, {"takes_away", removed}, {"conflicts", conflicts}};
     }
 };
 
@@ -215,8 +208,7 @@ merge_plan plan_merge(const std::string& base, const std::string& mine, const st
             continue;
         }
         plan.takes.emplace_back(name, made);
-        (made.empty() ? plan.removed : before.empty() ? plan.added : plan.changed)
-            .push_back(name);
+        (made.empty() ? plan.removed : before.empty() ? plan.added : plan.changed).push_back(name);
     }
     return plan;
 }
@@ -316,15 +308,13 @@ result show(studio_session& on, const std::string&, const json& args) {
         const link linked = link_of(on.pack, name, original);
         if (!linked.now)
             tell("'improves'",
-                 "The pack has no encounter " + path_of_name(original) +
-                     ", so this file stands in for nothing and plays as an encounter of its own, "
-                     "under the name '" + original + "'.",
+                 tr("encounter.pack_has_no_encounter_file", {path_of_name(original), original}),
                  true);
         else if (moved_on(linked, found->doc)) {
             changed = true;
-            if (const auto told = games::supply::original_moved_on(
-                    found->file, found->text, path_of_name(linked.original), *linked.now,
-                    linked.base))
+            if (const auto told = games::supply::original_moved_on(found->file, found->text,
+                                                                   path_of_name(linked.original),
+                                                                   *linked.now, linked.base))
                 tell("(file)", *told, true);
             // (What encounter.merge would do, told before anybody asks for it.)
             if (linked.base && games::supply::encounter_print(*linked.base) ==
@@ -336,9 +326,8 @@ result show(studio_session& on, const std::string&, const json& args) {
     }
     if (versions.size() > 1)
         tell("'improves'",
-             "There are " + std::to_string(versions.size()) +
-                 " improved versions of this encounter, and the game can play only one in its "
-                 "place, so it will not load the pack. Keep one of them.",
+             tr("encounter.there_improved_versions_encounter_game",
+                {std::to_string(versions.size())}),
              false);
     return json{{"file", found->file},
                 {"owner", owner_words(found->owner)},
@@ -383,8 +372,7 @@ core::result<std::string> free_file(const project& pack, const std::string& name
     if (!there)
         return std::unexpected(there.error());
     if (*there)
-        return refuse("The pack has an encounter named " + name +
-                      " already. Give the new one another name.");
+        return refuse(tr("encounter.pack_has_encounter_named_already", {name}));
     return file;
 }
 
@@ -415,17 +403,12 @@ result improve(studio_session& on, const std::string& command, const json& args)
     if (!from)
         return std::unexpected(from.error());
     if (from->doc.contains("improves"))
-        return refuse(name + " is itself an improved version, of " +
-                      from->doc.value("improves", std::string()) +
-                      ". The studio improves an original only; use encounter.copy for a new "
-                      "encounter like this one.");
+        return refuse(tr("encounter.itself_improved_version_studio_improves",
+                         {name, from->doc.value("improves", std::string())}));
     if (from->owner == script_owner::studio)
-        return refuse("The studio wrote " + name +
-                      " and may change it as it is, so it needs no improved version. Use "
-                      "encounter.set and the other commands on it.");
+        return refuse(tr("encounter.studio_wrote_may_change_needs", {name}));
     if (const auto versions = versions_of(on.pack, name); !versions.empty())
-        return refuse(name + " has an improved version already, " + versions.front() +
-                      ", and the game can play only one in its place. Change that one.");
+        return refuse(tr("encounter.has_improved_version_already_game", {name, versions.front()}));
     const std::string to = args.contains("to") ? text_arg(args, "to") : name + "_improved";
     const auto file = free_file(on.pack, to);
     if (!file)
@@ -454,12 +437,10 @@ core::result<improved> load_improved(const project& pack, const std::string& nam
         return std::unexpected(found.error());
     const std::string original = found->doc.value("improves", std::string());
     if (original.empty())
-        return refuse(name + " is not an improved version of another encounter, so it has no "
-                             "original to compare with. The command encounter.improve makes one.");
+        return refuse(tr("encounter.not_improved_version_another_encounter", {name}));
     link linked = link_of(pack, name, original);
     if (!linked.now)
-        return refuse("The pack has no encounter " + path_of_name(original) +
-                      " any more, so there is nothing to compare " + name + " with.");
+        return refuse(tr("encounter.pack_has_no_encounter_any", {path_of_name(original), name}));
     return improved{std::move(*found), std::move(linked)};
 }
 
@@ -469,8 +450,7 @@ result seen_new(studio_session& on, const std::string& command, const json& args
         return std::unexpected(found.error());
     json doc = found->version.doc;
     if (!moved_on(found->linked, doc))
-        return refuse("The original has not changed since it was copied, so there is nothing new "
-                      "to have looked at.");
+        return refuse(tr("encounter.original_has_not_changed_since"));
     doc["base_print"] = games::supply::encounter_print(*found->linked.now);
     return hold(on, command,
                 {{found->version.file, owned_encounter(doc)},
@@ -484,14 +464,10 @@ result merge_new(studio_session& on, const std::string& command, const json& arg
     const auto& [version, linked] = *found;
     json doc = version.doc;
     if (!moved_on(linked, doc))
-        return refuse("There is nothing to merge: the original has not changed since it was "
-                      "copied.");
-    if (!linked.base || games::supply::encounter_print(*linked.base) !=
-                            doc.value("base_print", std::string()))
-        return refuse("Nothing was merged, because the version you copied was not kept in " +
-                      version.file +
-                      ".base, so what you changed cannot be told from what changed in the "
-                      "original. Copy what you want by hand, then run encounter.seen_new.");
+        return refuse(tr("encounter.there_nothing_merge_original_has"));
+    if (!linked.base ||
+        games::supply::encounter_print(*linked.base) != doc.value("base_print", std::string()))
+        return refuse(tr("encounter.nothing_merged_because_version_you", {version.file}));
     const merge_plan plan = plan_merge(*linked.base, version.text, *linked.now);
     for (const auto& [part, value] : plan.takes) {
         const auto dot = part.find('.');
@@ -511,13 +487,10 @@ result merge_new(studio_session& on, const std::string& command, const json& arg
     }
     doc["base_print"] = games::supply::encounter_print(*linked.now);
     const std::string text = owned_encounter(doc);
-    if (const auto read = games::supply::read_place_encounter(text, text_arg(args, "name"),
-                                                              version.file);
+    if (const auto read =
+            games::supply::read_place_encounter(text, text_arg(args, "name"), version.file);
         !read)
-        return refuse("Nothing was merged, because your changes and the original's do not fit "
-                      "together: the game would not read the result (" + read.error().message +
-                      "). Change your version first, or copy what you want by hand and run "
-                      "encounter.seen_new.");
+        return refuse(tr("encounter.nothing_merged_because_your_changes", {read.error().message}));
     auto held = hold(on, command, {{version.file, text}, {version.file + ".base", *linked.now}});
     if (held) {
         held->update(plan.told());
@@ -530,13 +503,9 @@ result set(studio_session& on, const std::string& command, const json& args) {
     return change(on, command, args, [&](json& doc) -> core::result<void> {
         for (const auto& [key, value] : args["values"].items()) {
             if (key == "improves" || key == "base_print")
-                return refuse("The key '" + key +
-                              "' says which encounter a file is an improved version of. The "
-                              "commands encounter.improve, encounter.merge and encounter.seen_new "
-                              "write it.");
+                return refuse(tr("encounter.key_says_which_encounter_file", {key}));
             if (key == "ships")
-                return refuse("Ships are changed one at a time, with encounter.add_ship, "
-                              "encounter.set_ship and encounter.remove_ship.");
+                return refuse(tr("encounter.ships_changed_one_time_encounter"));
             // (The player's numbers, what stays and the bodies are changed member by member.)
             if ((key == "player" || key == "keeps" || key == "bodies") && value.is_object()) {
                 json into = doc.contains(key) && doc[key].is_object() ? doc[key] : json::object();
@@ -587,8 +556,8 @@ core::result<std::size_t> ship_of(const json& doc, const json& args) {
     const std::size_t count = doc.contains("ships") ? doc["ships"].size() : 0;
     const auto number = args["ship"].get<std::int64_t>();
     if (number < 1 || static_cast<std::uint64_t>(number) > count)
-        return refuse("There is no ship number " + std::to_string(number) + ". The encounter has " +
-                      std::to_string(count) + ", counted from 1.");
+        return refuse(tr("encounter.there_no_ship_number_encounter",
+                         {std::to_string(number), std::to_string(count)}));
     return static_cast<std::size_t>(number - 1);
 }
 
@@ -605,28 +574,24 @@ result set_ship(studio_session& on, const std::string& command, const json& args
 result remove_ship(studio_session& on, const std::string& command, const json& args) {
     return change(on, command, args, [&](json& doc) -> core::result<void> {
         if (args.contains("ship") == args.contains("ships"))
-            return refuse("Give either 'ship', the number of one ship, or 'ships', a list of "
-                          "several, counted from 1, for example ship=2 or ships=[1,3].");
+            return refuse(tr("encounter.give_either_ship_number_one"));
         // (The last first, so that the others keep their numbers.)
         std::set<std::size_t, std::greater<>> gone;
         for (const json& one :
              args.contains("ships") ? args["ships"] : json::array({args["ship"]})) {
             if (!one.is_number_integer())
-                return refuse("Each entry of 'ships' must be a ship's number, counted from 1, for "
-                              "example [1, 3]. The player's ship cannot be taken out.");
+                return refuse(tr("encounter.each_entry_ships_must_ships"));
             const auto at = ship_of(doc, json{{"ship", one}});
             if (!at)
                 return std::unexpected(at.error());
             gone.insert(*at);
         }
         if (gone.empty())
-            return refuse("The list 'ships' is empty. Name at least one ship by its number, for "
-                          "example ships=[1,3].");
+            return refuse(tr("encounter.list_ships_empty_name_least"));
         for (const auto at : gone)
             doc["ships"].erase(at);
         // (A hail cannot be answered by a species that has no ship there.)
-        if (doc.contains("speaks") &&
-            std::ranges::none_of(doc["ships"], [&](const json& ship) {
+        if (doc.contains("speaks") && std::ranges::none_of(doc["ships"], [&](const json& ship) {
                 return ship.value("species", json()) == doc["speaks"];
             }))
             doc.erase("speaks");
@@ -638,11 +603,9 @@ result remove_ship(studio_session& on, const std::string& command, const json& a
 result move_ships(studio_session& on, const std::string& command, const json& args) {
     return change(on, command, args, [&](json& doc) -> core::result<void> {
         const auto& by = args["by"];
-        if (by.size() != 3 || !std::ranges::all_of(by, [](const json& v) {
-                return v.is_number_integer();
-            }))
-            return refuse("'by' must be three whole numbers [across, ahead, up], for example "
-                          "[100, 0, -50].");
+        if (by.size() != 3 ||
+            !std::ranges::all_of(by, [](const json& v) { return v.is_number_integer(); }))
+            return refuse(tr("encounter.must_three_whole_numbers_across"));
         const auto moved = [&by](json& ship) {
             json place = ship.contains("place") ? ship["place"] : json{0, 0, 0};
             for (std::size_t i = 0; i < 3; ++i)
@@ -651,8 +614,7 @@ result move_ships(studio_session& on, const std::string& command, const json& ar
         };
         for (const json& one : args["ships"]) {
             if (!one.is_number_integer())
-                return refuse("Each entry of 'ships' must be a ship's number, counted from 1, "
-                              "or 0 for the player's ship, for example [0, 2].");
+                return refuse(tr("encounter.each_entry_ships_must_ships_number"));
             if (one.get<std::int64_t>() == 0) {
                 if (!doc.contains("player"))
                     doc["player"] = json::object();
@@ -678,11 +640,8 @@ core::result<std::array<double, 3>> place_arg(const json& args, const char* key)
             out[i] = given[i].get<double>();
     }
     if (!good)
-        return refuse("'" + std::string(key) +
-                      "' must be a place [across, ahead, up]: three numbers, each from -" +
-                      std::to_string(farthest_look) + " to " + std::to_string(farthest_look) +
-                      ", which is as far as a scene of the game reaches, for example " + key +
-                      "=[-4000,-2000,3000].");
+        return refuse(tr("encounter.must_place_across_ahead_up",
+                         {std::string(key), std::to_string(farthest_look), key}));
     return out;
 }
 
@@ -692,29 +651,22 @@ core::result<encounter_look> look_of(studio_session& on, const json& args, const
     encounter_look out;
     out.from = from;
     if (from != "behind" && from != "cockpit" && from != "free")
-        return refuse("'" + from +
-                      "' is not a way the composed view looks. The ways are behind, cockpit and "
-                      "free, for example " +
-                      (args.contains("of") ? "of" : "view") + "=cockpit.");
+        return refuse(
+            tr("encounter.not_way_composed_view_looks",
+               {from, (args.contains("of") ? tr("encounter.of") : tr("encounter.view"))}));
     for (const char* key : {"eye", "aim"})
         if (args.contains(key)) {
             if (from != "free")
-                return refuse("'" + std::string(key) + "' is for the free view only: the view " +
-                              from +
-                              " has its place by the player's ship. Leave it out, or give "
-                              "free, for example view=free eye=[-4000,-2000,3000] aim=[0,4000,0].");
+                return refuse(tr("encounter.free_view_only_view_has", {std::string(key), from}));
             const auto at = place_arg(args, key);
             if (!at)
                 return std::unexpected(at.error());
             (key == std::string("eye") ? out.eye : out.aim) = *at;
         }
     if (out.aim && !out.eye)
-        return refuse("'aim' says what the free view looks at, and needs 'eye', the place it looks "
-                      "from, for example eye=[-4000,-2000,3000].");
+        return refuse(tr("encounter.aim_says_what_free_view"));
     if (out.eye && out.aim && *out.eye == *out.aim)
-        return refuse(
-            "'eye' and 'aim' are the same place, so the view has no way to look. Give two "
-            "places, for example eye=[-4000,-2000,3000] aim=[0,4000,0].");
+        return refuse(tr("encounter.eye_aim_same_place_view"));
     auto shown = run_command(on, "encounter.show", {{"name", name}});
     if (!shown)
         return std::unexpected(shown.error());
@@ -727,9 +679,7 @@ core::result<encounter_look> look_of(studio_session& on, const json& args, const
         out.bodies = std::move(*bodies);
     if (!on.look_at_encounter)
         return core::fail(core::errc::unsupported,
-                          "This copy of the studio was built without its window, so it cannot show "
-                          "an encounter as the window does. Use a copy that has the window, or "
-                          "leave 'view' out of render for the game's own picture.");
+                          tr("encounter.copy_studio_built_without_window"));
     return out;
 }
 
@@ -755,8 +705,7 @@ result why(studio_session& on, const std::string&, const json& args) {
     if (args.contains("values"))
         for (const auto& [key, value] : args["values"].items()) {
             if (!value.is_number_integer())
-                return refuse("Each value of 'values' must be a whole number, for example "
-                              "{\"mod.long-ebb.day\": 12}.");
+                return refuse(tr("encounter.each_value_values_must_whole"));
             values[key] = value.get<std::int64_t>();
         }
     const std::int64_t seen = args.value("seen", std::int64_t{0});
@@ -815,22 +764,14 @@ result draw_encounter_view(studio_session& on, const json& args) {
     const bool box = view == "composed_edit" || view == "grid" || view == "above" ||
                      view == "side" || view == "front";
     if (!looks && !box)
-        return refuse("'" + view +
-                      "' is not a view of an encounter. The views are behind, cockpit, free, "
-                      "composed_edit, grid, above, side and front, for example view=cockpit.");
+        return refuse(tr("encounter.not_view_encounter_views_behind", {view}));
     if (looks && args.contains("of"))
-        return refuse("'of' says where the composed view looks from, for a picture of an editing "
-                      "box: leave it out with view=" +
-                      view + ", or give for example view=composed_edit of=cockpit.");
+        return refuse(tr("encounter.says_where_composed_view_looks", {view}));
     if (looks && args.contains("select"))
-        return refuse("'select' chooses a ship in an editing box only: leave it out with view=" +
-                      view + ", or give for example view=grid select=ship:2.");
+        return refuse(tr("encounter.select_chooses_ship_editing_box", {view}));
     for (const char* key : {"tick", "size", "lights", "args", "answers"})
         if (args.contains(key))
-            return refuse("A view shows the ships where they are placed, before anything moves: "
-                          "leave '" +
-                          std::string(key) +
-                          "' out, or leave 'view' out for the game's own picture.");
+            return refuse(tr("encounter.view_shows_ships_where_they", {std::string(key)}));
     const auto name = args["encounter"].get<std::string>();
     auto look = look_of(on, args, name,
                         looks                 ? view
@@ -850,10 +791,8 @@ result draw_encounter_view(studio_session& on, const json& args) {
                 if (select == "ship:" + std::to_string(i))
                     look->chosen = static_cast<int>(i);
             if (look->chosen < 0)
-                return refuse("'" + select +
-                              "' is no ship of the encounter. Give player, or ship: and a number "
-                              "from 1 to " +
-                              std::to_string(count) + ", for example select=ship:1.");
+                return refuse(
+                    tr("encounter.no_ship_encounter_give_player", {select, std::to_string(count)}));
         }
     }
     const auto text = args["out"].get<std::string>();
@@ -864,98 +803,89 @@ result draw_encounter_view(studio_session& on, const json& args) {
 }
 
 void add_encounter_commands(std::vector<command>& all) {
-    static const argument name{"name", type::text, true, "the encounter's name"};
-    static const argument ship{"ship", type::whole, true, "which ship, counted from 1"};
+    static const argument name{"name", type::text, true, tr("encounter.encounters_name")};
+    static const argument ship{"ship", type::whole, true,
+                               tr("encounter.which_ship_counted_from_1")};
     static const argument values{"values", type::object, true,
-                                 "the members to set; null takes one away"};
-    all.push_back({"encounter.list", false, "the pack's encounters", {}, list});
+                                 tr("encounter.members_set_null_takes_one")};
+    all.push_back({"encounter.list", false, tr("encounter.packs_encounters"), {}, list});
     all.push_back({"encounter.show",
                    false,
-                   "an encounter, whether the studio may change it and what is wrong with it",
+                   tr("encounter.encounter_whether_studio_may_change"),
                    {name},
                    show});
-    all.push_back({"encounter.options",
-                   false,
-                   "what an encounter can name: systems, species and their kinds of ship, bays",
-                   {},
-                   options});
+    all.push_back(
+        {"encounter.options", false, tr("encounter.what_encounter_can_name_systems"), {}, options});
     all.push_back({"encounter.new",
                    true,
-                   "makes an encounter with no ships at a system",
-                   {name, {"at", type::any, true, "the system's name, or a list of them"}},
+                   tr("encounter.makes_encounter_no_ships_system"),
+                   {name, {"at", type::any, true, tr("encounter.systems_name_list_them")}},
                    make_new});
     all.push_back({"encounter.copy",
                    true,
-                   "copies an encounter as a new one the studio can change",
-                   {name, {"to", type::text, true, "the new encounter's name"}},
+                   tr("encounter.copies_encounter_new_one_studio"),
+                   {name, {"to", type::text, true, tr("encounter.new_encounters_name")}},
                    copy});
     all.push_back({"encounter.improve",
                    true,
-                   "makes an improved version of a hand-written encounter, which the game plays "
-                   "in its place",
-                   {name, {"to", type::text, false, "the new file's name (without it, the name followed by _improved)"}},
+                   tr("encounter.makes_improved_version_hand_written"),
+                   {name, {"to", type::text, false, tr("encounter.new_files_name_without_name")}},
                    improve});
     all.push_back({"encounter.merge",
                    true,
-                   "takes into an improved version what changed in its original and you did not "
-                   "change (encounter.show says what it would do)",
+                   tr("encounter.takes_into_improved_version_what"),
                    {name},
                    merge_new});
-    all.push_back({"encounter.seen_new",
-                   true,
-                   "says you have looked at what changed in an improved version's original",
-                   {name},
-                   seen_new});
+    all.push_back(
+        {"encounter.seen_new", true, tr("encounter.says_you_have_looked_what"), {name}, seen_new});
     all.push_back({"encounter.set",
                    true,
-                   "sets members of an encounter, such as chance, player or keeps",
+                   tr("encounter.sets_members_encounter_such_chance"),
                    {name, values},
                    set});
     all.push_back({"encounter.add_ship",
                    true,
-                   "places one more enemy ship",
+                   tr("encounter.places_one_more_enemy_ship"),
                    {name,
-                    {"species", type::text, true, "whose ship"},
-                    {"kind", type::text, true, "a kind its script names"},
-                    {"place", type::list, true, "[across, ahead, up] in units"},
-                    {"heading", type::whole, false, "16-bit angle: 0 ahead, 32768 back"},
-                    {"pitch", type::whole, false, "16-bit angle, nose up or down"}},
+                    {"species", type::text, true, tr("encounter.whose_ship")},
+                    {"kind", type::text, true, tr("encounter.kind_script_names")},
+                    {"place", type::list, true, tr("encounter.across_ahead_up_units")},
+                    {"heading", type::whole, false, tr("encounter.16_bit_angle_0_ahead")},
+                    {"pitch", type::whole, false, tr("encounter.16_bit_angle_nose_up")}},
                    add_ship});
     all.push_back({"encounter.set_ship",
                    true,
-                   "changes a ship: species, kind, place, heading or pitch",
+                   tr("encounter.changes_ship_species_kind_place"),
                    {name, ship, values},
                    set_ship});
     all.push_back({"encounter.remove_ship",
                    true,
-                   "takes a ship out, or several as one step",
+                   tr("encounter.takes_ship_out_several_one"),
                    {name,
-                    {"ship", type::whole, false, "which ship, counted from 1"},
-                    {"ships", type::list, false, "or several, for example [1,3]"}},
+                    {"ship", type::whole, false, tr("encounter.which_ship_counted_from_1")},
+                    {"ships", type::list, false, tr("encounter.several_1_3")}},
                    remove_ship});
     all.push_back({"encounter.move",
                    true,
-                   "moves ships together by the same distance, as one step",
+                   tr("encounter.moves_ships_together_same_distance"),
                    {name,
-                    {"ships", type::list, true, "their numbers from 1; 0 is the player's ship"},
-                    {"by", type::list, true, "[across, ahead, up] in units"}},
+                    {"ships", type::list, true, tr("encounter.their_numbers_from_1_0")},
+                    {"by", type::list, true, tr("encounter.across_ahead_up_units")}},
                    move_ships});
-    all.push_back(
-        {"encounter.in_view",
-         false,
-         "whether each ship, the sun and the worlds are in the composed view, where in it, how "
-         "large, how far off and which way",
-         {name,
-          {"view", type::text, false, "behind (as it comes), cockpit or free"},
-          {"eye", type::list, false, "free: where it looks from, [across, ahead, up]"},
-          {"aim", type::list, false, "free: what it looks at (the player's ship, left out)"}},
-         in_view});
+    all.push_back({"encounter.in_view",
+                   false,
+                   tr("encounter.whether_each_ship_sun_worlds"),
+                   {name,
+                    {"view", type::text, false, tr("encounter.behind_comes_cockpit_free")},
+                    {"eye", type::list, false, tr("encounter.free_where_looks_from_across")},
+                    {"aim", type::list, false, tr("encounter.free_what_looks_players_ship")}},
+                   in_view});
     all.push_back({"encounter.why",
                    false,
-                   "whether an encounter would happen with these variables, question by question",
+                   tr("encounter.whether_encounter_would_happen_these"),
                    {name,
-                    {"values", type::object, false, "the game's variables (0 where not given)"},
-                    {"seen", type::whole, false, "how often it has happened already"}},
+                    {"values", type::object, false, tr("encounter.games_variables_0_where_not")},
+                    {"seen", type::whole, false, tr("encounter.how_often_has_happened_already")}},
                    why});
 }
 

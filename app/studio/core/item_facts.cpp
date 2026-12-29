@@ -6,6 +6,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
 #include "studio/core/plain_outlines.h"
+#include "studio/core/strings.h"
 #include "studio/core/trade_page.h"
 
 #include <algorithm>
@@ -77,8 +78,8 @@ std::string plain_mark(const held_game& game) {
     const auto room = game.texts->find(engine_room_file);
     return room != game.texts->end() && json_at(room->second, "unpictured") &&
                    json_at(room->second, "rack")
-               ? "the plain picture"
-               : "a plain mark";
+               ? tr("item_facts.plain_picture")
+               : tr("item_facts.plain_mark");
 }
 
 } // namespace
@@ -96,21 +97,16 @@ std::string no_plain_part(const held_game& game, const socket_choice& sockets) {
                          (place.value("style", std::string()) != "kinds" && bay < sockets.size() &&
                           sockets[bay].contains(place.value("slot", std::size_t{0})));
         }
-    return std::string("The engine room has no picture for it, so a player does not see it among "
-                       "the spares") +
-           (as_another ? ", and in a socket it looks like the part that the socket was made for. "
-                       : " or in a socket. ") +
-           "The studio can show a new part there as what it is only where "
-           "layouts/engine_room.json has a rack and, under unpictured, the pictures that stand for "
-           "a part without its own.";
+    return tr(
+        "item_facts.engine_room_has_no_picture",
+        {(as_another ? tr("item_facts.socket_looks_like_part_socket") : tr("item_facts.socket"))});
 }
 
 std::string no_items_of_its_own(const held_game& game) {
     if (from_program(game, items_file))
         return copy_it_first(game, items_file);
     if (!game.data().gave_items)
-        return "The pack has no rules/items.json, so its items are the original games', which the "
-               "program holds and the studio does not change.";
+        return tr("item_facts.pack_has_no_rules_items");
     return {};
 }
 
@@ -180,8 +176,7 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
     const auto& one = data.items->at(item);
     const auto name = part_name(game, item);
     if (one.name.empty())
-        out.push_back("It has no name of its own, so give it one with item.set and "
-                      "values={\"name\": \"...\"}.");
+        out.push_back(tr("item_facts.has_no_name_own_give"));
     const auto lent = picture_lent_by(pack, game, item);
     if (!lent)
         return std::unexpected(lent.error());
@@ -194,15 +189,16 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
                            (text && text->is_string() ? text->get<std::string>() : "trade_sheet") +
                            ".png";
         const bool plain = **lent == plain_picture;
-        out.push_back(
-            "It has no picture of its own. The trade page shows it with the " +
-            (plain ? std::string("plain picture") : "picture of " + part_name(game, **lent)) +
-            ". The studio draws no pictures: have one drawn into " + sheet +
-            (page->tool.empty()
-                 ? std::string(", add its place there to items.cuts in layouts/trade.json, and "
-                               "give the item that place's number in items.pictures.")
-                 : (plain ? "" : ", take the item out of " + page->reads.pictures_file) +
-                       ", and run the tool: " + page->tool + "."));
+        out.push_back(tr(
+            "item_facts.has_no_picture_own_trade",
+            {(plain ? tr("item_facts.plain_picture_2")
+                    : tr("item_facts.picture", {part_name(game, **lent)})),
+             sheet,
+             (page->tool.empty()
+                  ? tr("item_facts.add_place_there_items_cuts")
+                  : tr("item_facts.run_tool",
+                       {(plain ? "" : tr("item_facts.take_item_out", {page->reads.pictures_file})),
+                        page->tool}))}));
     }
     const bool fitted = one.kind == item_kind::fitted;
     const auto slots = hold_slots_of(pack, game, one.id);
@@ -214,31 +210,21 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
         if (!column)
             return std::unexpected(column.error());
         if (column->room && column->plain() && column->shows_plain)
-            out.push_back("The engine room shows it with the plain picture, because it has no "
-                          "picture there. A picture is given in layouts/engine_room.json, as a "
-                          "cell of its column. Where a tool writes that file, the tool must give "
-                          "it.");
+            out.push_back(tr("item_facts.engine_room_shows_plain_picture"));
         else if (column->room && !column->pictured)
             out.push_back(no_plain_part(game, sockets_that_take(game, item)));
     }
     if (!fitted) {
         if (slots->there && !slots->entry)
-            out.push_back("The engine room does not show it among what is in the hold. " +
-                          (slots->full
-                               ? std::string("The room has entries for 16 items, and it can have "
-                                             "no more.")
-                               : std::string("Its entry goes in layouts/engine_room.json, under "
-                                             "keepsakes.")));
+            out.push_back(tr("item_facts.engine_room_does_not_show",
+                             {(slots->full ? tr("item_facts.room_has_entries_16_items")
+                                           : tr("item_facts.entry_goes_layouts_engine_room"))}));
         else if (slots->entry && !slots->pictured)
-            out.push_back("The engine room shows it with " + plain_mark(game) +
-                          ", because it has no picture there. A picture is given in "
-                          "layouts/engine_room.json, under "
-                          "keepsakes. Where a tool writes that file, the tool must give it.");
+            out.push_back(tr("item_facts.engine_room_shows_because_has", {plain_mark(game)}));
     }
     // (That a part has a use without a socket is for the game to say: a craft is one.)
     if (fitted && data.ship_layout && one.added_later && sockets_taking(game, item) == 0)
-        out.push_back("No socket of the ship takes it. If it is to be fitted, say which sockets "
-                      "take it with part.sockets.");
+        out.push_back(tr("item_facts.no_socket_ship_takes_if"));
     if (one.kind != item_kind::tank && !is_sold(game, item) && in_new_game(game, item) == 0 &&
         in_new_ship(game, item) == 0 && mined_from(game, one.id).empty()) {
         // (What another file asks for by its id may be given there, or by the program.)
@@ -246,12 +232,7 @@ core::result<std::vector<std::string>> left_to_do(const project& pack, const hel
         if (!known)
             return std::unexpected(known.error());
         if (!*known)
-            out.push_back(
-                "Nobody sells " + name +
-                ", no deposit gives it, and a new game does not have it. A player gets it "
-                "only if a conversation or a script gives it. Have a people sell it, or put "
-                "some in a new game's hold (the values prices and in_new_game of "
-                "item.set).");
+            out.push_back(tr("item_facts.nobody_sells_no_deposit_gives", {name}));
     }
     return out;
 }

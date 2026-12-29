@@ -10,6 +10,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/sounds.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <array>
@@ -85,8 +86,8 @@ json entry_of(const project& pack, const std::string& name) {
 json values_of(const std::string& kind, const json& entry) {
     const json sources = entry.is_object() ? entry.at("sources") : json::array();
     json out = json::array();
-    const auto add = [&](const char* name, json value, bool there, const char* meaning,
-                         const char* may_be, json usual) {
+    const auto add = [&](const char* name, json value, bool there, const std::string& meaning,
+                         const std::string& may_be, json usual) {
         json one{{"name", name},
                  {"value", std::move(value)},
                  {"there", there},
@@ -96,43 +97,37 @@ json values_of(const std::string& kind, const json& entry) {
             one["usual"] = std::move(usual);
         out.push_back(std::move(one));
     };
-    const auto file = [&](const char* key, const char* meaning, const char* may_be) {
+    const auto file = [&](const char* key, const std::string& meaning, const std::string& may_be) {
         const int at = source_with(sources, key);
         add(key, at < 0 ? json(nullptr) : sources[static_cast<std::size_t>(at)][key], at >= 0,
             meaning, may_be, nullptr);
     };
-    file("recording", "the recording that is played",
-         "a WAV, OGG, FLAC or MP3 file of the pack, for example audio/door.wav");
+    file("recording", tr("sound.recording_played"), tr("sound.wav_ogg_flac_mp3_file"));
     if (kind == "music") {
-        file("mt32", "the MIDI file made for a Roland MT-32, for players who hear the game on one",
-             "a .mid file of the pack, for example music/title_mt32.mid");
+        file("mt32", tr("sound.midi_file_made_roland_mt"), tr("sound.mid_file_pack_music_title"));
     }
     if (kind != "ambience")
-        file("midi", "the MIDI file played on the instruments of the pack's soundfont",
-             "a .mid file of the pack, for example music/title.mid");
+        file("midi", tr("sound.midi_file_played_on_instruments"),
+             tr("sound.mid_file_pack_music_title_mid"));
     const auto held = [&](const char* key, json usual) {
         return entry.is_object() && entry.contains(key) ? entry.at(key) : usual;
     };
     const auto has = [&](const char* key) { return entry.is_object() && entry.contains(key); };
-    add("volume", held("volume", 1.0), has("volume"), "how loud it is, 1 being as recorded",
-        "a number from 0 (silent) to 1", 1.0);
+    add("volume", held("volume", 1.0), has("volume"), tr("sound.how_loud_1_being_recorded"),
+        tr("sound.number_from_0_silent_1"), 1.0);
     if (kind == "effect")
         add("priority", held("priority", 1), has("priority"),
-            "how important it is: where more effects sound at once than the game can play, those "
-            "of a lower priority end first",
-            "a whole number from 0 to 100", 1);
+            tr("sound.how_important_where_more_effects"), tr("sound.whole_number_from_0_100"), 1);
     const auto loops = [](const json& source) { return source.value("loop", false); };
     add("loop", std::ranges::any_of(sources, loops), std::ranges::any_of(sources, loops),
-        "whether it starts again at its end, until something ends it", "true or false", false);
+        tr("sound.whether_starts_again_end_until"), "true or false", false);
     const int recording = source_with(sources, "recording");
     const json start =
         recording < 0
             ? json(nullptr)
             : sources[static_cast<std::size_t>(recording)].value("loop_start_ms", json(nullptr));
     add("loop_start_ms", start.is_null() ? json(0) : start, !start.is_null(),
-        "where in the recording it goes on when it starts again, in thousandths of a second from "
-        "the beginning",
-        "a whole number, less than the recording is long", 0);
+        tr("sound.where_recording_goes_on_when"), tr("sound.whole_number_less_than_recording"), 0);
     return out;
 }
 
@@ -172,8 +167,7 @@ json sound_listed(const project& pack, const pack_sound& one) {
 json sound_shown(const project& pack, const pack_sound& one) {
     auto out = sound_listed(pack, one);
     if (one.kind == "control") {
-        out["says"] = json::array({"This is no sound to hear: the game uses it to end other "
-                                   "sounds."});
+        out["says"] = json::array({tr("sound.no_sound_hear_game_uses")});
         return out;
     }
     if (out.contains("files")) {
@@ -233,17 +227,13 @@ result show(studio_session& on, const std::string&, const json& args) {
         const auto found = all.find(name);
         if (found == all.end())
             return core::fail(core::errc::not_found,
-                              "The pack has no sound '" + name +
-                                  "', and nothing asks for one. The nearest names are " +
-                                  nearest_to(all, name) +
-                                  ". sound.show without a name lists them all.");
+                              tr("sound.pack_has_no_sound_nothing", {name, nearest_to(all, name)}));
         return sound_shown(on.pack, found->second);
     }
     const auto state = args.value("state", std::string());
     if (!state.empty() && state != "missing" && state != "broken" && state != "unasked" &&
         state != "plays")
-        return refuse("There is no state '" + state +
-                      "'. Give missing, broken, unasked or plays, for example state=missing.");
+        return refuse(tr("sound.there_no_state_give_missing", {state}));
     json list = json::array();
     std::map<std::string_view, int> count;
     for (const auto& [name, one] : all) {
@@ -256,12 +246,9 @@ result show(studio_session& on, const std::string&, const json& args) {
         out["count"][each] = count[each];
     json says = json::array();
     if (count["missing"] > 0)
-        says.push_back("Where a sound is missing the game goes on in silence. sound.set gives it "
-                       "one, for example sound.set name=effect.ui.confirm "
-                       "values={\"recording\": \"audio/confirm.wav\"}.");
+        says.push_back(tr("sound.where_sound_missing_game_goes"));
     if (count["unasked"] > 0)
-        says.push_back("Nothing the studio can see asks for the sounds whose state is unasked. A "
-                       "script may put a name together as it runs, which the studio does not see.");
+        says.push_back(tr("sound.nothing_studio_can_see_asks"));
     if (!says.empty())
         out["says"] = std::move(says);
     return out;
@@ -297,33 +284,24 @@ core::result<void> sound_change::file(const char* key) {
             return {};
         sources.erase(static_cast<std::size_t>(at));
         if (sources.empty())
-            return refuse("The sound " + sound.name +
-                          " would have nothing left to play. Give another file in its place, or "
-                          "give volume 0 to make it silent.");
+            return refuse(tr("sound.sound_would_have_nothing_left", {sound.name}));
         return {};
     }
     const bool recorded = name == "recording";
     const std::string kinds =
-        recorded ? "a WAV, OGG, FLAC or MP3 file" : "a MIDI file, whose name ends in .mid";
+        recorded ? tr("sound.wav_ogg_flac_mp3_file_2") : tr("sound.midi_file_whose_name_ends");
     const std::string example = recorded ? "audio/door.wav" : "music/title.mid";
     if (!values[key].is_string())
-        return refuse("The value " + name + " must be the path of " + kinds +
-                      " in the pack, for example \"" + example + "\", or null to take it away.");
+        return refuse(tr("sound.value_must_path_pack_null", {name, kinds, example}));
     const auto path = values[key].get<std::string>();
     if (recorded ? !is_recording(path) : !is_midi(path))
-        return refuse("The studio cannot give " + path + " as " + name + ", which must be " +
-                      kinds + " in the pack, for example " + example + ".");
+        return refuse(tr("sound.studio_cannot_give_which_must", {path, name, kinds, example}));
     if (!recorded && sound.kind == "ambience")
-        return refuse("The background sound of a place must be a recording. Give recording, for "
-                      "example \"audio/hall.flac\".");
+        return refuse(tr("sound.background_sound_place_must_recording"));
     if (name == "mt32" && sound.kind != "music")
-        return refuse("Only music is played on an MT-32, and " + sound.name +
-                      " is an effect. Give recording, for example \"audio/door.wav\".");
+        return refuse(tr("sound.only_music_played_on_mt", {sound.name}));
     if (name == "midi" && game.data().cues.soundfont().empty())
-        return refuse("The pack has no soundfont, the instruments a MIDI file is played on, so " +
-                      path +
-                      " would be silent. Name one in cues.json first, for example \"soundfont\": "
-                      "\"music/bank.sf2\", or give a recording.");
+        return refuse(tr("sound.pack_has_no_soundfont_instruments", {path}));
     const auto read = read_sound_file(on.pack, path);
     if (!read)
         return std::unexpected(read.error());
@@ -334,9 +312,7 @@ core::result<void> sound_change::file(const char* key) {
     if (made.contains("loop_start_ms")) {
         made.erase("loop_start_ms");
         if (!values.contains("loop_start_ms"))
-            edit.say("The place where the old recording went on when it started again is not kept. "
-                     "The new one starts again from its beginning. Give loop_start_ms for another "
-                     "place.");
+            edit.say(tr("sound.place_where_old_recording_went"));
     }
     const bool others_loop =
         std::ranges::any_of(sources, [](const json& s) { return s.value("loop", false); });
@@ -347,8 +323,7 @@ core::result<void> sound_change::file(const char* key) {
         std::ranges::any_of(sources, [](const json& s) { return s.contains("length_ticks"); });
     if (counted) {
         made["length_ticks"] = std::llround(read->seconds * ticks_a_second);
-        edit.say("The game counts " + path + " as " + seconds_text(read->seconds) +
-                 " long, which is its length.");
+        edit.say(tr("sound.game_counts_long_which_length", {path, seconds_text(read->seconds)}));
     }
     if (at >= 0) {
         sources[static_cast<std::size_t>(at)] = std::move(made);
@@ -368,23 +343,19 @@ core::result<void> sound_change::file(const char* key) {
 core::result<void> sound_change::loops() {
     const bool made_now = !sound.there;
     if (values.contains("loop") && !values["loop"].is_boolean() && !values["loop"].is_null())
-        return refuse("The value loop must be true, for a sound that starts again at its end, or "
-                      "false.");
+        return refuse(tr("sound.value_loop_must_true_sound"));
     std::optional<bool> loop;
     if (values.contains("loop"))
         loop = gives("loop") && values["loop"].get<bool>();
     if (sound.kind == "ambience" && loop == false)
-        return refuse("The background sound of a place always starts again at its end. Leave loop "
-                      "out, or give true.");
+        return refuse(tr("sound.background_sound_place_always_starts"));
     if (entry.value("closing", false) && loop == true)
-        return refuse("The game waits for the end of " + sound.name +
-                      ", so it cannot start again. Leave loop out, or give false.");
+        return refuse(tr("sound.game_waits_end_cannot_start", {sound.name}));
     if (!loop && made_now && (sound.loops || sound.kind == "ambience")) {
         loop = true;
-        edit.say("It starts again at its end, because it is to be heard until the game ends it. "
-                 "Give loop=false in values for a sound that plays once.");
+        edit.say(tr("sound.starts_again_end_because_heard"));
         if (sound.kind == "ambience")
-            edit.say("A background sound is heard where \"places\" in cues.json names it.");
+            edit.say(tr("sound.background_sound_heard_where_places"));
     }
     if (loop)
         for (auto& source : sources) {
@@ -398,36 +369,30 @@ core::result<void> sound_change::loops() {
             }
         }
     if (loop == true && !sound.loops && sound.kind == "effect")
-        edit.say("The game does not end " + sound.name +
-                 " by itself, so it goes on until a script ends it or all sound is stopped. Give "
-                 "loop=false in values for a sound that plays once.");
+        edit.say(tr("sound.game_does_not_end_itself", {sound.name}));
 
     const int at = source_with(sources, "recording");
     if (values.contains("loop_start_ms")) {
         if (at < 0)
-            return refuse("Only a recording has a place where it goes on when it starts again, and "
-                          "this sound has none. Give recording too, or leave loop_start_ms out.");
+            return refuse(tr("sound.only_recording_has_place_where"));
         auto& recording = sources[static_cast<std::size_t>(at)];
         const auto& start = values["loop_start_ms"];
         if (start.is_null() || start == 0) {
             recording.erase("loop_start_ms");
         } else {
             if (!whole_from(start, 0, most_start_ms))
-                return refuse("The value loop_start_ms must be a whole number of thousandths of a "
-                              "second from 0 to 600000, for example 3000 for three seconds.");
+                return refuse(tr("sound.value_loop_start_ms_must"));
             if (!recording.value("loop", false))
-                return refuse("The sound does not start again at its end, so loop_start_ms has no "
-                              "use. Give loop=true with it.");
+                return refuse(tr("sound.sound_does_not_start_again"));
             const auto path = recording["recording"].get<std::string>();
             const auto read = read_sound_file(on.pack, path);
             if (!read)
                 return std::unexpected(read.error());
             if (start.get<double>() >= read->seconds * 1000)
-                return refuse("The recording " + path + " is " + seconds_text(read->seconds) +
-                              " long, so it cannot go on from " +
-                              seconds_text(start.get<double>() / 1000) +
-                              ". Give a loop_start_ms less than " +
-                              std::to_string(static_cast<long long>(read->seconds * 1000)) + ".");
+                return refuse(
+                    tr("sound.recording_long_cannot_go_on",
+                       {path, seconds_text(read->seconds), seconds_text(start.get<double>() / 1000),
+                        std::to_string(static_cast<long long>(read->seconds * 1000))}));
             recording["loop_start_ms"] = start;
         }
     }
@@ -435,7 +400,7 @@ core::result<void> sound_change::loops() {
         const auto& recording = sources[static_cast<std::size_t>(at)];
         const auto path = recording["recording"].get<std::string>();
         if (recording.value("loop", false) && in_small_letters(path).ends_with(".mp3"))
-            edit.say("An MP3 file cannot start again without a gap. An OGG, FLAC or WAV file can.");
+            edit.say(tr("sound.mp3_file_cannot_start_again"));
     }
     return {};
 }
@@ -447,8 +412,7 @@ core::result<void> sound_change::balance() {
             entry.erase("volume");
         } else if (!volume.is_number() ||
                    !(volume.get<double>() >= 0 && volume.get<double>() <= 1)) {
-            return refuse("The value volume must be a number from 0, which is silent, to 1, which "
-                          "is as loud as the file, for example 0.7.");
+            return refuse(tr("sound.value_volume_must_number_from"));
         } else {
             entry["volume"] = volume;
         }
@@ -456,15 +420,13 @@ core::result<void> sound_change::balance() {
     if (values.contains("priority")) {
         const auto& priority = values["priority"];
         if (sound.kind != "effect")
-            return refuse("Only an effect has a priority, and " + sound.name + " is " +
-                          (sound.kind == "music" ? "music" : "a background sound") +
-                          ". Leave priority out.");
+            return refuse(tr("sound.only_effect_has_priority_leave",
+                             {sound.name, (sound.kind == "music" ? tr("sound.music")
+                                                                 : tr("sound.background_sound"))}));
         if (priority.is_null())
             entry.erase("priority");
         else if (!whole_from(priority, 0, most_priority))
-            return refuse("The value priority must be a whole number from 0 to 100, for example 3. "
-                          "Where too many effects sound at once, those of a lower priority end "
-                          "first.");
+            return refuse(tr("sound.value_priority_must_whole_number"));
         else
             entry["priority"] = priority;
     }
@@ -477,8 +439,7 @@ core::result<void> sound_change::numbers() {
         const auto text = std::to_string(number);
         if (const auto ok = edit.set(cues_path, "numbers/" + text, sound.name); !ok)
             return ok;
-        edit.say("The game asks for this sound by the number " + text +
-                 ", so \"numbers\" in cues.json gives that number to it.");
+        edit.say(tr("sound.game_asks_sound_number_numbers", {text}));
     }
     return {};
 }
@@ -510,8 +471,7 @@ core::result<void> sound_change::talk() {
         !ends || (ends->effect > 0 && !game.data().cues.by_number(ends->effect))) {
         const int number = ends ? ends->effect : free_number();
         if (number < 0)
-            return refuse("All numbers from 128 to 255 in \"numbers\" of cues.json are taken, and "
-                          "the talk needs one for its tune. Take one away first.");
+            return refuse(tr("sound.all_numbers_from_128_255"));
         if (!ends)
             if (const auto ok = edit.set(
                     cues_path, place_of_sound(silence),
@@ -521,13 +481,11 @@ core::result<void> sound_change::talk() {
                 return ok;
         if (const auto ok = edit.set(cues_path, "numbers/" + std::to_string(number), silence); !ok)
             return ok;
-        edit.say("cues.json now has " + silence +
-                 " with a number, by which a talk ends its tune when it is left.");
+        edit.say(tr("sound.cues_json_now_has_number", {silence}));
     }
     const int number = free_number();
     if (number < 0)
-        return refuse("All numbers from 128 to 255 in \"numbers\" of cues.json are taken, and the "
-                      "talk needs one for its tune. Take one away first.");
+        return refuse(tr("sound.all_numbers_from_128_255"));
     if (const auto ok = edit.set(cues_path, "numbers/" + std::to_string(number), sound.name); !ok)
         return ok;
     const auto* const people = game.data().traits(sound.people);
@@ -536,8 +494,8 @@ core::result<void> sound_change::talk() {
                      "species/" + place_part(people->name) + "/presentation/talk_tune", number);
         !ok)
         return ok;
-    edit.say("The talks of the " + people_words(game, sound.people) + " play it, by the number " +
-             std::to_string(number) + " in cues.json and as talk_tune in species.json.");
+    edit.say(tr("sound.talks_play_number_cues_json",
+                {people_words(game, sound.people), std::to_string(number)}));
     return {};
 }
 
@@ -596,23 +554,14 @@ core::result<void> sound_change::tell_left(const json& was) const {
             files += (files.empty() ? "" : " and ") + ledger;
         std::string sum;
         if (const auto bytes = on.pack.read(path); bytes && *bytes)
-            sum = " Its sha256 is " +
-                  core::sha256_hex(core::byte_view(
-                      reinterpret_cast<const std::uint8_t*>((*bytes)->data()), (*bytes)->size())) +
-                  ".";
-        edit.say("The pack lists its files, with where each comes from, in " + files + ", and " +
-                 path +
-                 " is not listed. The studio does not know where it comes from, so add it there by "
-                 "hand as the others are." +
-                 sum);
+            sum = tr("sound.sha256", {core::sha256_hex(core::byte_view(
+                                         reinterpret_cast<const std::uint8_t*>((*bytes)->data()),
+                                         (*bytes)->size()))});
+        edit.say(tr("sound.pack_lists_files_where_each", {files, path, sum}));
     }
     const bool louder = !was.empty() && entry.value("volume", 1.0) > was.value("volume", 1.0);
     if (!checks.empty() && (other_file || louder))
-        edit.say("The pack has checks of its own for its sounds, which the studio does not run: " +
-                 listed(checks) +
-                 ". They may ask for a certain recording, or refuse sounds that are too loud "
-                 "together. Save, and then run each in the pack's folder, for example python3 " +
-                 checks.front() + ".");
+        edit.say(tr("sound.pack_has_checks_own_sounds", {listed(checks), checks.front()}));
     return {};
 }
 
@@ -621,9 +570,7 @@ void sound_change::tell() const {
     if (std::ranges::any_of(file_keys, [&](const char* key) { return values.contains(key); }) &&
         source_with(sources, "mt32") >= 0 && source_with(sources, "recording") < 0 &&
         source_with(sources, "midi") < 0)
-        edit.say("Only the file for the MT-32 is left for this sound. Most players do not hear the "
-                 "game on an MT-32, and they hear nothing here. Give a recording or a MIDI file "
-                 "too, for example values={\"recording\": \"audio/title.ogg\"}.");
+        edit.say(tr("sound.only_file_mt_32_left"));
     if (!gives("recording") && !gives("midi"))
         return;
     const auto given = source_with(sources, gives("recording") ? "recording" : "midi");
@@ -634,14 +581,9 @@ void sound_change::tell() const {
             continue;
         const auto path = source[key].get<std::string>();
         if (key == "mt32")
-            edit.say("Players who hear the game on an MT-32 hear " + path +
-                     " as before. Give mt32 too, with another file or with null.");
+            edit.say(tr("sound.players_who_hear_game_on", {path}));
         else
-            edit.say("The game plays " + path +
-                     " first, because it stands before the new file in cues.json, so nothing "
-                     "sounds different yet. Take that file away too, to have the new one "
-                     "heard: choose None for it in the window, or give " +
-                     key + "=null in values.");
+            edit.say(tr("sound.game_plays_first_because_stands", {path, key}));
     }
 }
 
@@ -655,24 +597,14 @@ result set(studio_session& on, const std::string& command, const json& args) {
     const auto all = sounds_of(on, *game);
     const auto found = all.find(name);
     if (found == all.end() && kind.empty())
-        return refuse("'" + name +
-                      "' is no name of a sound. A name says its kind first (music, effect or "
-                      "ambience), then where and what it is, in small letters with dots between, "
-                      "for example effect.room.door.");
+        return refuse(tr("sound.no_name_sound_name_says", {name}));
     if (kind == "control" || (found != all.end() && found->second.kind == "control"))
-        return refuse("The sound " + name +
-                      " is not one to hear: the game uses it to end other sounds, so the studio "
-                      "leaves it alone. sound.show lists the sounds.");
+        return refuse(tr("sound.sound_not_one_hear_game", {name}));
     if (found == all.end() && !args.value("new", false) &&
         std::ranges::find(sounds_of_the_originals(), name) != sounds_of_the_originals().end())
-        return refuse("The game of a pack never asks for " + name +
-                      " by itself, so it would not be heard. sound.show lists the sounds it asks "
-                      "for. To make it for a script or a scene to play, give new=true.");
+        return refuse(tr("sound.game_pack_never_asks_itself", {name}));
     if (found == all.end() && !args.value("new", false))
-        return refuse("The pack has no sound '" + name +
-                      "', and nothing asks for one. The nearest names are " +
-                      nearest_to(all, name) +
-                      ". To make a sound that a script or a scene is to play, give new=true.");
+        return refuse(tr("sound.pack_has_no_sound_nothing_asks", {name, nearest_to(all, name)}));
     pack_sound fresh;
     fresh.name = name;
     fresh.kind = kind;
@@ -682,13 +614,10 @@ result set(studio_session& on, const std::string& command, const json& args) {
                                                 "priority",  "loop", "loop_start_ms"};
     for (const auto& [key, value] : values.items())
         if (std::ranges::find(known, key) == known.end())
-            return refuse("A sound has no value named " + key +
-                          ". Its values are: " + listed(known) + ".");
+            return refuse(tr("sound.sound_has_no_value_named", {key, listed(known)}));
     const bool to_mend = sound.there && (!sound.numbers_wanted.empty() || sound.people != 0);
     if (values.empty() && !to_mend)
-        return refuse("Give at least one value, for example values={\"volume\": 0.7}. The values "
-                      "of a sound are: " +
-                      listed(known) + ".");
+        return refuse(tr("sound.give_least_one_value_values", {listed(known)}));
 
     data_edit edit(on);
     const auto text = on.pack.read(cues_path);
@@ -703,9 +632,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
             return values.contains(key) && !values[key].is_null();
         };
         if (!gives("recording") && !gives("midi") && !gives("mt32"))
-            return refuse("The sound " + name +
-                          " is not there yet, so give the file it is to play, for example "
-                          "values={\"recording\": \"audio/door.wav\"}.");
+            return refuse(tr("sound.sound_not_there_yet_give", {name}));
         entry = json::object();
         if (sound.waits)
             entry["closing"] = true;
@@ -755,10 +682,7 @@ result set(studio_session& on, const std::string& command, const json& args) {
     if (const auto ok = change.tell_left(was); !ok)
         return std::unexpected(ok.error());
     if (!sound.asked())
-        edit.say("Nothing asks for " + name +
-                 " yet. A scene's timeline plays it where a sound clip names it, and a room's "
-                 "script with r.sound(\"" +
-                 name + "\").");
+        edit.say(tr("sound.nothing_asks_yet_scenes_timeline", {name}));
     return edit.finish(command, args, *game);
 }
 
@@ -767,26 +691,16 @@ result set(studio_session& on, const std::string& command, const json& args) {
 void add_sound_commands(std::vector<command>& all) {
     all.push_back({"sound.show",
                    false,
-                   "the sounds and music the game asks for and those cues.json has: when each is "
-                   "heard, what names it, what it plays, and whether it is missing. With name=N, "
-                   "one of them with its length and the values that can be changed",
-                   {{"name", type::text, false, "the sound's name, for example effect.ui.confirm"},
-                    {"state", type::text, false,
-                     "only those that are missing, broken (a file is not there), unasked (nothing "
-                     "asks for them) or plays"}},
+                   tr("sound.sounds_music_game_asks_those"),
+                   {{"name", type::text, false, tr("sound.sounds_name_effect_ui_confirm")},
+                    {"state", type::text, false, tr("sound.only_those_missing_broken_file")}},
                    show});
     all.push_back(
-        {"sound.set", true,
-         "changes what a sound plays and how, or gives a missing sound a file. sound.show name=N "
-         "lists the values",
+        {"sound.set", true, tr("sound.changes_what_sound_plays_how"),
          with_data_arguments(
-             {{"name", type::text, true, "the sound's name, for example effect.ui.confirm"},
-              {"values", type::object, true,
-               "the values by name, for example {\"recording\": \"audio/door.wav\", \"volume\": "
-               "0.7}: recording, mt32, midi, volume, priority, loop, loop_start_ms; null takes one "
-               "away"},
-              {"new", type::flag, false,
-               "true: make a sound nothing asks for yet, for a script or a scene to play"}}),
+             {{"name", type::text, true, tr("sound.sounds_name_effect_ui_confirm")},
+              {"values", type::object, true, tr("sound.values_name_recording_audio_door")},
+              {"new", type::flag, false, tr("sound.true_make_sound_nothing_asks")}}),
          set});
 }
 

@@ -3,7 +3,7 @@
 #include "studio/window/talk_view.h"
 
 #include "studio/window/resource_panel.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>

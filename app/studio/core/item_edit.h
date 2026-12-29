@@ -33,16 +33,10 @@ core::result<bool> found_by_id(const project& pack, const held_game& game, int i
 std::string family_fault(const std::string& name);
 
 /// What the argument `sockets` of the commands that add a part is.
-inline constexpr const char* sockets_help =
-    "which sockets take the part: the numbers of the sockets, from 1, by the names of the bays, "
-    "for example {\"drive\": [1, 3]}, or {} for none; left out, those that take the part like= "
-    "names. part.show lists a part's sockets";
+inline constexpr const char* sockets_help = "item_edit.sockets_help";
 
 /// What the argument `outline` of the commands that add an item is.
-inline constexpr const char* outline_help =
-    "the outline of the plain picture, which stands for the item where it has none of its own: in "
-    "The Long Ebb round, square, octagon or hexagon; left out, the shape of the sockets that take "
-    "it, or the usual one";
+inline constexpr const char* outline_help = "item_edit.outline_help";
 
 /// Puts how many of the item `id` a new game's hold has; 0: none.
 core::result<void> put_in_new_game(data_edit& edit, const held_game& game, const std::string& id,

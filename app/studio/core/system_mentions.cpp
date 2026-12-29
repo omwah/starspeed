@@ -5,6 +5,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <map>
@@ -258,10 +259,9 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
         } else {
             const auto doc = parse_json(**text);
             if (!doc)
-                return core::fail(core::errc::invalid, "The studio cannot look for the system in " +
-                                                           file +
-                                                           ", because the file cannot be read (" +
-                                                           doc.error().message + ").");
+                return core::fail(core::errc::invalid,
+                                  tr("system_mentions.studio_cannot_look_system_because",
+                                     {file, doc.error().message}));
             values = values_of(**text);
             own_layout = file.starts_with("bodies/") && doc->is_object() &&
                          doc->contains("system") && doc->at("system").is_string() &&
@@ -316,11 +316,7 @@ core::result<system_mentions> mentions_of(const project& pack, const held_game& 
 }
 
 std::string not_looked_for() {
-    return "The studio cannot find every mention. It does not find a number that a script gets "
-           "from "
-           "a list, a function, another script or a calculation, a number that the pack's own data "
-           "holds under a key other than system, or a name that a script puts together as it runs. "
-           "Comments are not looked at.";
+    return tr("system_mentions.studio_cannot_find_every_mention");
 }
 
 } // namespace starspeed::studio

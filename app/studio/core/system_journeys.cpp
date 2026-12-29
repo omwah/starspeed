@@ -6,6 +6,7 @@
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/travel_rules.h"
 #include "studio/core/ship_facts.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 
 #include <algorithm>
@@ -144,10 +145,10 @@ std::vector<std::string> costs_changed(const held_game& before, const held_game&
                 old.between(a.cluster, position_of(a.in(before)), position_of(b.in(before)));
             const auto is =
                 now.between(a.cluster, position_of(a.in(after)), position_of(b.in(after)));
-            const auto way = a.in(after).name + " to " + b.in(after).name;
+            const auto way = tr("system_journeys.to", {a.in(after).name, b.in(after).name});
             const auto add = [&](std::string& to, int from, int into) {
-                to += (to.empty() ? "" : "; ") + way + " " + std::to_string(from) + ", now " +
-                      std::to_string(into);
+                to += tr("system_journeys.now", {(to.empty() ? "" : "; "), way,
+                                                 std::to_string(from), std::to_string(into)});
             };
             if (was.fuel != is.fuel)
                 add(fuel, was.fuel, is.fuel);
@@ -156,16 +157,15 @@ std::vector<std::string> costs_changed(const held_game& before, const held_game&
             const auto tank = now.tank(), tank_was = old.tank();
             const bool could = !tank_was || was.fuel <= *tank_was, can = !tank || is.fuel <= *tank;
             if (could && !can)
-                out.push_back(way + " takes more fuel than a full tank holds (" +
-                              std::to_string(is.fuel) + " of " + std::to_string(*tank) +
-                              "), so the game refuses that journey now.");
+                out.push_back(tr("system_journeys.takes_more_fuel_than_full",
+                                 {way, std::to_string(is.fuel), std::to_string(*tank)}));
             else if (!could && can)
-                out.push_back(way + " can be flown on a full tank now.");
+                out.push_back(tr("system_journeys.can_flown_on_full_tank", {way}));
         }
     if (!days.empty())
-        out.insert(out.begin(), "The days of these journeys change: " + days + ".");
+        out.insert(out.begin(), tr("system_journeys.days_these_journeys_change", {days}));
     if (!fuel.empty())
-        out.insert(out.begin(), "The fuel of these journeys changes: " + fuel + ".");
+        out.insert(out.begin(), tr("system_journeys.fuel_these_journeys_changes", {fuel}));
     return out;
 }
 
@@ -180,8 +180,8 @@ void tell_moves(data_edit& to, const held_game& before, const held_game& after,
             if (other.cluster == one.cluster && other.index != one.index &&
                 !other.in(after).retired &&
                 position_of(other.in(after)) == position_of(one.in(after)))
-                to.say(one.in(after).name + " and " + other.in(after).name +
-                       " are at the same place now, so one hides the other on the map.");
+                to.say(tr("system_journeys.same_place_now_one_hides",
+                          {one.in(after).name, other.in(after).name}));
 }
 
 void tell_tank(data_edit& to, const held_game& before, const held_game& after) {
@@ -220,20 +220,21 @@ void tell_tank(data_edit& to, const held_game& before, const held_game& after) {
             way != leaves.end() && way->second.first && !way->second.second)
             stuck.push_back(one.in(after).name);
     std::string words =
-        "A full tank holds " + std::to_string(*tank) + " now. " +
-        (refused == journeys ? "Every journey between two star systems takes"
-                             : std::to_string(refused) + " of the " + std::to_string(journeys) +
-                                   (refused == 1 ? " journeys between two star systems takes"
-                                                 : " journeys between two star systems take")) +
-        " more, " + std::to_string(least) +
-        " at the least, and the game refuses a journey that takes more than the tank holds.";
+        tr("system_journeys.full_tank_holds_now_more",
+           {std::to_string(*tank),
+            (refused == journeys
+                 ? tr("system_journeys.every_journey_between_two_star")
+                 : tr("system_journeys.of_the",
+                      {std::to_string(refused), std::to_string(journeys),
+                       (refused == 1
+                            ? tr("system_journeys.journeys_between_two_star_systems")
+                            : tr("system_journeys.journeys_between_two_star_systems_take"))})),
+            std::to_string(least)});
     if (refused == journeys)
-        words += " A player can fly nowhere then.";
+        words += tr("system_journeys.player_can_fly_nowhere_then");
     else if (!stuck.empty())
-        words += " A player cannot leave " + listed(stuck) + " then.";
-    to.say("Take care: " + words +
-           " That is so in games already begun too. A ship with a damaged drive can burn more "
-           "still, so give the tank room to spare.");
+        words += tr("system_journeys.player_cannot_leave_then", {listed(stuck)});
+    to.say(tr("system_journeys.take_care_games_already_begun", {words}));
 }
 
 } // namespace starspeed::studio

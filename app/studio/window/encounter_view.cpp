@@ -6,7 +6,7 @@
 #include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>

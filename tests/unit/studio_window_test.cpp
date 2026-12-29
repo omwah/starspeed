@@ -10,6 +10,7 @@
 #include "studio/core/preview.h"
 #include "studio/core/resources.h"
 #include "studio/core/run_program.h"
+#include "studio/core/strings.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
@@ -28,7 +29,6 @@
 #include "studio/window/ship_view.h"
 #include "studio/window/sound_view.h"
 #include "studio/window/stage.h"
-#include "studio/window/strings.h"
 #include "studio/window/system_map.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
@@ -404,21 +404,23 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
 
 TEST(StudioWords, AKeyALanguageHasNotIsShownInEnglish) {
     const auto dir = fresh("studio_words");
-    std::ofstream(dir / "xx.json") << R"({"menu.file": "Fichier", "check.one": "{0} chose"})";
-    ASSERT_TRUE(studio::load_language(dir, "xx"));
+    const auto lang = dir / "studio-data/lang";
+    fs::create_directories(lang / "commands");
+    std::ofstream(lang / "xx.json") << R"({"menu.file": "Fichier", "check.one": "{0} chose"})";
+    std::ofstream(lang / "commands/xx.json") << R"({"studio.command_failed": "{1}: {0}"})";
+    EXPECT_TRUE(studio::load_language(dir, "xx").empty());
     EXPECT_EQ(studio::tr("menu.file"), "Fichier");
     EXPECT_EQ(studio::tr("menu.edit"), "Edit");
     EXPECT_EQ(studio::tr("check.one", {"1"}), "1 chose");
+    EXPECT_EQ(studio::tr("studio.command_failed", {"save", "no"}), "no: save");
     EXPECT_EQ(studio::tr("no.such_key"), "no.such_key");
-    std::ofstream(dir / "yy.json") << "[1]";
-    const auto bad = studio::load_language(dir, "yy");
-    ASSERT_FALSE(bad);
-    EXPECT_EQ(bad.error().message,
-              "Can't read the language file yy.json. It must be a JSON object that pairs each "
-              "text's key with its translation, like {\"key\": \"text\"}.");
-    EXPECT_EQ(studio::tr("menu.file"), "Fichier"); // (left as it was)
-    EXPECT_FALSE(studio::load_language(dir, "../x"));
-    ASSERT_TRUE(studio::load_language(dir, "en"));
+    // (A file that cannot be used is left out, and the others are not.)
+    std::ofstream(lang / "xx.json") << "[1]";
+    EXPECT_EQ(studio::load_language(dir, "xx").size(), 1u);
+    EXPECT_EQ(studio::tr("menu.file"), "File");
+    EXPECT_EQ(studio::tr("studio.command_failed", {"save", "no"}), "no: save");
+    EXPECT_EQ(studio::load_language(dir, "../x").size(), 1u);
+    EXPECT_TRUE(studio::load_language(dir, "en").empty());
     EXPECT_EQ(studio::tr("menu.file"), "File");
 }
 
@@ -1367,15 +1369,10 @@ TEST(StudioWindow, IsDrawnIntoAPictureWithNoDisplay) {
 
 TEST(StudioWords, ALanguageWithNoFileIsSaidToBeShownInEnglish) {
     const auto dir = fresh("studio_words_missing");
-    const auto done = studio::load_language(dir, "fr");
-    ASSERT_FALSE(done);
-    EXPECT_NE(done.error().message.find("There is no language file fr.json, so the window is "
-                                        "shown in English."),
-              std::string::npos)
-        << done.error().message;
+    EXPECT_EQ(studio::load_language(dir, "fr").size(), 1u);
     EXPECT_EQ(studio::tr("menu.file"), "File");
-    EXPECT_TRUE(studio::load_language(dir, "en"));
-    EXPECT_TRUE(studio::load_language(dir, ""));
+    EXPECT_TRUE(studio::load_language(dir, "en").empty());
+    EXPECT_TRUE(studio::load_language(dir, "").empty());
 }
 
 TEST(StudioPanels, ACheckboxWritesItsNewValueOnce) {

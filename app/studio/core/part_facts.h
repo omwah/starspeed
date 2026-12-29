@@ -44,7 +44,7 @@ std::vector<grouped_value> part_values(const held_game& game, int item);
 /// names it.
 struct extra_role {
     const char* name;
-    const char* words; ///< for a sentence: "the main gun's rate of fire"
+    std::string words; ///< for a sentence: "the main gun's rate of fire"
 };
 const std::vector<extra_role>& extra_roles();
 

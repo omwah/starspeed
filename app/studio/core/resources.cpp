@@ -6,6 +6,7 @@
 #include "studio/core/movements.h"
 #include "studio/core/particles.h"
 #include "studio/core/sounds.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 
 #include <algorithm>
@@ -363,11 +364,8 @@ core::result<void> write_ids(const project& pack, const char* name,
         std::error_code ignored;
         fs::remove(beside, ignored);
         const auto told = to.u8string();
-        return core::fail(core::errc::io,
-                          "The studio could not write down what is starred and what was looked at, "
-                          "in " +
-                              std::string(told.begin(), told.end()) +
-                              ". Check that you may write to that folder.");
+        return core::fail(core::errc::io, tr("resources.studio_could_not_write_down",
+                                             {std::string(told.begin(), told.end())}));
     }
     return {};
 }
@@ -481,14 +479,11 @@ core::result<resource> resource_called(const resource_list& list, const std::str
         return *same.front();
     if (same.empty())
         return core::fail(core::errc::not_found,
-                          "The pack has nothing called '" + name +
-                              "'. A resource is called by its kind and its name, for example "
-                              "model:ships:tug. The command resource.list lists them.");
+                          tr("resources.pack_has_nothing_called_resource", {name}));
     std::string ids;
     for (const auto* const one : same)
         ids += (ids.empty() ? "" : ", ") + one->id();
-    return core::fail(core::errc::invalid, "The pack has more than one thing called '" + name +
-                                               "'. Say which of these is meant: " + ids + ".");
+    return core::fail(core::errc::invalid, tr("resources.pack_has_more_than_one", {name, ids}));
 }
 
 namespace {

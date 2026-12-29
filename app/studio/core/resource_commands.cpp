@@ -2,6 +2,7 @@
 
 #include "studio/core/command_table.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -47,8 +48,7 @@ result list_them(studio_session& on, const std::string&, const json& args) {
         std::string kinds;
         for (const auto one : resource_kinds)
             kinds += (kinds.empty() ? "" : ", ") + std::string(one);
-        return refuse("There is no kind of resource named '" + kind + "'. The kinds are " + kinds +
-                      ", for example kind=model.");
+        return refuse(tr("resource.there_no_kind_resource_named", {kind, kinds}));
     }
     const auto marks = read_marks(on.pack);
     if (!marks)
@@ -118,7 +118,7 @@ result preview(studio_session& on, const std::string&, const json& args) {
     if (!one)
         return std::unexpected(one.error());
     if (one->kind == "script")
-        return refuse("There is no picture of a script. Read " + one->name + " itself.");
+        return refuse(tr("resource.there_no_picture_script_read", {one->name}));
     const auto text = text_arg(args, "out");
     const std::filesystem::path out(std::u8string(text.begin(), text.end()));
     if (auto ok = may_draw(on.pack, out); !ok)
@@ -127,8 +127,7 @@ result preview(studio_session& on, const std::string&, const json& args) {
     if (args.contains("size")) {
         const auto size = args["size"].get<std::int64_t>();
         if (size < 16 || size > 2048)
-            return refuse("A size must be a whole number from 16 to 2048: the pixels of the "
-                          "picture's longer side, for example size=256.");
+            return refuse(tr("resource.size_must_whole_number_from"));
         look.size = static_cast<int>(size);
     }
     const auto turned = [&](const char* key, double& into, double least,
@@ -136,13 +135,12 @@ result preview(studio_session& on, const std::string&, const json& args) {
         if (!args.contains(key))
             return {};
         if (one->kind != "model" && one->kind != "system")
-            return refuse("Only a model and a star system can be turned: leave " +
-                          std::string(key) + " out for " + one->id() + ".");
+            return refuse(tr("resource.only_model_star_system_can", {std::string(key), one->id()}));
         if (!args[key].is_number() || args[key].get<double>() < least ||
             args[key].get<double>() > most)
-            return refuse("'" + std::string(key) + "' must be a number of degrees from " +
-                          std::to_string(static_cast<int>(least)) + " to " +
-                          std::to_string(static_cast<int>(most)) + ", for example " + key + "=30.");
+            return refuse(tr("resource.must_number_degrees_from_30",
+                             {std::string(key), std::to_string(static_cast<int>(least)),
+                              std::to_string(static_cast<int>(most)), key}));
         into = args[key].get<double>();
         return {};
     };
@@ -153,17 +151,12 @@ result preview(studio_session& on, const std::string&, const json& args) {
     if (args.contains("tick")) {
         look.tick = args["tick"].get<std::int64_t>();
         if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle")
-            return refuse(
-                "Only a scene, a movement and particles have a tick: leave tick out for " +
-                one->id() + ".");
+            return refuse(tr("resource.only_scene_movement_particles_have", {one->id()}));
         if (look.tick < 0 || look.tick > 360000)
-            return refuse("A tick must be a whole number from 0 to 360000, for example 70 for one "
-                          "second.");
+            return refuse(tr("resource.tick_must_whole_number_from"));
     }
     if (!on.draw_resource)
-        return core::fail(core::errc::unsupported,
-                          "This copy of the studio was built without its window, so it cannot draw "
-                          "pictures of resources. Use a copy that has the window.");
+        return core::fail(core::errc::unsupported, tr("resource.copy_studio_built_without_window"));
     if (auto ok = on.draw_resource(on.pack, *one, look, out); !ok)
         return std::unexpected(ok.error());
     return json{{"name", one->id()}, {"picture", text}};
@@ -174,9 +167,7 @@ result star(studio_session& on, const std::string&, const json& args) {
     if (!one)
         return std::unexpected(one.error());
     if (!can_be_marked(one->id()))
-        return refuse("The studio cannot star " + one->id() +
-                      ", because its name is not UTF-8 text. Give the file another name, for "
-                      "example door.wav.");
+        return refuse(tr("resource.studio_cannot_star_because_name", {one->id()}));
     auto marks = read_marks(on.pack);
     if (!marks)
         return std::unexpected(marks.error());
@@ -192,43 +183,31 @@ result star(studio_session& on, const std::string&, const json& args) {
 } // namespace
 
 void add_resource_commands(std::vector<command>& all) {
-    const argument name{"name", type::text, true,
-                        "the resource, as model:ships:tug, or its name alone where only one has "
-                        "it"};
-    all.push_back(
-        {"resource.list",
-         false,
-         "everything the pack has: scenes, models, kinds of particles, pictures, sprites, sounds, "
-         "music, movements, rooms, conversations, encounters, star systems and scripts",
-         {{"kind", type::text, false, "one kind only, as model or sound"},
-          {"find", type::text, false, "only those with this in their name"},
-          {"used_by", type::text, false, "only what this one names, as scene:fly_by"},
-          {"starred", type::flag, false, "only those that are starred, or that are not"}},
-         list_them});
-    all.push_back({"resource.show",
+    const argument name{"name", type::text, true, tr("resource.resource_model_ships_tug_name")};
+    all.push_back({"resource.list",
                    false,
-                   "one resource: its files, what names it (used_by) and what it names (uses)",
-                   {name},
-                   show});
+                   tr("resource.everything_pack_has_scenes_models"),
+                   {{"kind", type::text, false, tr("resource.one_kind_only_model_sound")},
+                    {"find", type::text, false, tr("resource.only_those_their_name")},
+                    {"used_by", type::text, false, tr("resource.only_what_one_names_scene")},
+                    {"starred", type::flag, false, tr("resource.only_those_starred_not")}},
+                   list_them});
     all.push_back(
-        {"resource.preview",
-         false,
-         "a picture of a resource: a picture or a sprite, a model, a star system, a moment of a "
-         "scene or a movement, particles as they fly, a room, a conversation or an encounter as "
-         "the game draws it, or "
-         "the shape of a sound",
-         {name,
-          {"out", type::text, true, "the .png file"},
-          {"size", type::whole, false, "the picture's longer side at most, 16 to 2048 (256)"},
-          {"yaw", type::any, false, "a model or a star system: degrees round it (215)"},
-          {"down", type::any, false, "a model or a star system: degrees above it (22)"},
-          {"tick", type::whole, false, "a scene, a movement or particles: the tick (70 a second)"}},
-         preview});
+        {"resource.show", false, tr("resource.one_resource_files_what_names"), {name}, show});
+    all.push_back({"resource.preview",
+                   false,
+                   tr("resource.picture_resource_picture_sprite_model"),
+                   {name,
+                    {"out", type::text, true, tr("resource.png_file")},
+                    {"size", type::whole, false, tr("resource.pictures_longer_side_most_16")},
+                    {"yaw", type::any, false, tr("resource.model_star_system_degrees_round")},
+                    {"down", type::any, false, tr("resource.model_star_system_degrees_above")},
+                    {"tick", type::whole, false, tr("resource.scene_movement_particles_tick_70")}},
+                   preview});
     all.push_back({"resource.star",
                    false,
-                   "stars a resource, or takes its star away; stars are yours and are kept outside "
-                   "the pack",
-                   {name, {"on", type::flag, false, "false takes the star away"}},
+                   tr("resource.stars_resource_takes_star_away"),
+                   {name, {"on", type::flag, false, tr("resource.false_takes_star_away")}},
                    star});
 }
 

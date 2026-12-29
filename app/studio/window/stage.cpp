@@ -23,7 +23,7 @@
 #include "settings/settings.h"
 #include "studio/core/held_game.h"
 #include "studio/core/star_map.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>

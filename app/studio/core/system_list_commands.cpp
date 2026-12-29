@@ -12,6 +12,7 @@
 #include "studio/core/file_words.h"
 #include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/system_mentions.h"
 
@@ -52,9 +53,8 @@ std::optional<std::string> name_fault(const held_game& game, const std::string& 
                                       const std::optional<system_place>& but) {
     if (name.empty() || name.front() == ' ' || name.back() == ' ' ||
         std::ranges::any_of(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
-        return "The name must be one line of text without spaces at its ends, for example "
-               "name=\"Far Reach\".";
-    if (const auto fault = letters_fault(name, "name=\"Far Reach\""))
+        return tr("system_list.name_must_one_line_text");
+    if (const auto fault = letters_fault(name, tr("system_list.name_far_reach")))
         return fault;
     const auto wanted = in_small_letters(name);
     for (const auto& one : systems_of(game)) {
@@ -66,12 +66,12 @@ std::optional<std::string> name_fault(const held_game& game, const std::string& 
         const auto& system = one.in(game);
         if (wanted != in_small_letters(system.name) && wanted != in_small_letters(system.key()))
             continue;
-        return "The pack has a system called " + system.name +
-               (system.name == system.key() ? std::string()
-                                            : " already, which its files call " + system.key()) +
-               (system.retired ? ", which was taken out of new games and is still in begun ones"
-                               : std::string()) +
-               ". Capital letters do not count. Give another name.";
+        return tr("system_list.pack_has_system_called_capital",
+                  {system.name,
+                   (system.name == system.key()
+                        ? std::string()
+                        : tr("system_list.already_which_files_call", {system.key()})),
+                   (system.retired ? tr("system_list.which_taken_out_new_games") : std::string())});
     }
     return std::nullopt;
 }
@@ -125,9 +125,10 @@ std::string places_of(const std::vector<system_mention>& all) {
     std::vector<std::string> out;
     for (const auto& one : all)
         if (out.size() < most)
-            out.push_back(one.file + " line " + std::to_string(one.line) + " (" + one.text + ")");
-    return listed(out) + (all.size() > most ? ", and " + std::to_string(all.size() - most) + " more"
-                                            : std::string());
+            out.push_back(tr("system_list.line", {one.file, std::to_string(one.line), one.text}));
+    return listed(out) + (all.size() > most
+                              ? tr("system_list.more", {std::to_string(all.size() - most)})
+                              : std::string());
 }
 
 struct sorted_mentions {
@@ -153,12 +154,11 @@ std::string another_has_it(const about& what) {
     for (const int one : others)
         numbers.push_back(std::to_string(one));
     const auto& key = what.place.in(what.game).key();
-    return (numbers.size() == 1 ? "Cluster " + numbers[0] + " has a system called "
-                                : "Clusters " + listed(numbers) + " have a system called ") +
-           key +
-           " too, and a mention may mean that one. To tell them apart, give one of them an id of "
-           "its own in its cluster's file, for example \"id\": \"" +
-           plain_form(key) + "_2\", and use the id where that system is meant.";
+    return tr(
+        "system_list.too_mention_may_mean_one",
+        {(numbers.size() == 1 ? tr("system_list.cluster_has_system_called", {numbers[0]})
+                              : tr("system_list.clusters_have_system_called", {listed(numbers)})),
+         key, plain_form(key)});
 }
 
 core::result<sorted_mentions> look(studio_session& on, const about& what) {
@@ -203,29 +203,18 @@ result mentions(studio_session& on, const std::string&, const json& args) {
     out["needs_numbers_checked"] = only_numbers && !found->numbers.empty();
     json says = json::array();
     if (first)
-        says.push_back("A game begins at " + system.name + ", so it cannot be removed.");
+        says.push_back(tr("system_list.game_begins_cannot_removed", {system.name}));
     if (system.retired)
-        says.push_back(system.name +
-                       " has been removed already. The command system.restore system=" +
-                       system.name + " brings it back.");
+        says.push_back(tr("system_list.has_been_removed_already_command", {system.name}));
     if (!found->numbers.empty())
-        says.push_back(
-            "The lines under numbers give a system by a bare number, or compare one with "
-            "it. A program cannot tell which system is meant: " +
-            system.name + " is number " + std::to_string(what->place.index) +
-            ", counted from 0. A variable of the pack's own may count from 1, so that no system is "
-            "0, "
-            "and there it is " +
-            std::to_string(what->place.index + 1) + ". In a script, ss.system(\"" +
-            in_small_letters(system.key()) + "\") says it by name.");
+        says.push_back(tr("system_list.lines_under_numbers_give_system",
+                          {system.name, std::to_string(what->place.index),
+                           std::to_string(what->place.index + 1), in_small_letters(system.key())}));
     if (only_numbers && !found->numbers.empty())
-        says.push_back("Nothing else hinders the removal of " + system.name +
-                       ". When a person has looked at those lines and none means it, "
-                       "system.remove takes numbers_checked=true.");
+        says.push_back(tr("system_list.nothing_else_hinders_removal_when", {system.name}));
     if (!found->made.empty())
-        says.push_back("What is listed under written_by_tools does not hinder a removal, because "
-                       "the pack's tools write it. After the removal run them again: " +
-                       listed(tools_of(found->made)) + ".");
+        says.push_back(
+            tr("system_list.what_listed_under_written_tools", {listed(tools_of(found->made))}));
     if (const auto line = another_has_it(*what); !line.empty())
         says.push_back(line);
     says.push_back(not_looked_for());
@@ -277,14 +266,14 @@ core::result<std::string> copy_map_look(data_edit& edit, const std::string& from
         return std::string{};
     for (const auto& [name, look] : systems.items())
         if (in_small_letters(name) == to)
-            return std::string(file) + " has a look for " + name +
-                   " already. It is kept, and that of " + from_name + " is not copied.";
+            return tr("system_list.has_look_already_kept_not",
+                      {std::string(file), name, from_name});
     for (const auto& [name, look] : systems.items())
         if (in_small_letters(name) == from) {
             const auto ok = edit.set(file, "systems/" + place_part(to), look);
             if (!ok)
                 return std::unexpected(ok.error());
-            return "On the star map it looks as " + from_name + " does.";
+            return tr("system_list.on_star_map_looks_does", {from_name});
         }
     return std::string{};
 }
@@ -317,13 +306,9 @@ void say_picture(data_edit& edit, const studio_session& on, const held_game& gam
     if (picture.there)
         return;
     if (picture.needed)
-        edit.say("The page of " + name +
-                 " has a place for a picture and the pack has none for it. Until it is saved as " +
-                 picture.path +
-                 ", the pack check says that the pack is at fault. The studio makes no picture.");
+        edit.say(tr("system_list.page_has_place_picture_pack", {name, picture.path}));
     else
-        edit.say("The studio makes no picture for its page. To give it one, save it as " +
-                 picture.path + ".");
+        edit.say(tr("system_list.studio_makes_no_picture_page", {picture.path}));
 }
 
 result add(studio_session& on, const std::string& command, const json& args) {
@@ -331,15 +316,14 @@ result add(studio_session& on, const std::string& command, const json& args) {
     if (!game)
         return std::unexpected(game.error());
     if (game->clusters.empty())
-        return refuse("The pack has no clusters/<n>.json, so there is no list to add a system to.");
+        return refuse(tr("system_list.pack_has_no_clusters_n"));
     const auto name = args["name"].get<std::string>();
     if (const auto fault = name_fault(*game, name, std::nullopt))
         return refuse(*fault);
     const auto& position = args["position"];
     if (position.size() != 3 ||
         !std::ranges::all_of(position, [](const json& v) { return whole_from(v, -32768, 32767); }))
-        return refuse("The position must be three whole numbers from -32768 to 32767, across, down "
-                      "and up on the chart, for example [95, 70, 10].");
+        return refuse(tr("system_list.position_must_three_whole_numbers"));
     std::optional<system_place> like;
     if (args.contains("like")) {
         const auto wanted = args["like"].get<std::string>();
@@ -359,8 +343,8 @@ result add(studio_session& on, const std::string& command, const json& args) {
         for (const auto& [number, held] : game->clusters)
             known.push_back(std::to_string(number));
         if (std::ranges::find(known, std::to_string(asked)) == known.end())
-            return refuse("The pack has no cluster " + std::to_string(asked) +
-                          ". Its clusters are: " + listed(known) + ".");
+            return refuse(tr("system_list.pack_has_no_cluster_clusters",
+                             {std::to_string(asked), listed(known)}));
         cluster = static_cast<int>(asked);
     }
     const system_place made{"clusters/" + std::to_string(cluster) + ".json", cluster,
@@ -375,9 +359,8 @@ result add(studio_session& on, const std::string& command, const json& args) {
     data_edit edit(on);
     if (const auto ok = edit.append(made.file, "systems", entry); !ok)
         return std::unexpected(ok.error());
-    edit.say(name + " is system " + std::to_string(made.index) +
-             " of the cluster. Nobody holds it and nothing can be mined there until you change "
-             "that.");
+    edit.say(
+        tr("system_list.system_cluster_nobody_holds_nothing", {name, std::to_string(made.index)}));
     if (like) {
         const auto& from = like->in(*game);
         const auto from_key = in_small_letters(from.key());
@@ -387,41 +370,34 @@ result add(studio_session& on, const std::string& command, const json& args) {
         const auto ports = copy_ports(edit, from_key, key);
         if (!ports)
             return std::unexpected(ports.error());
-        edit.say(*look
-                     ? name + " looks like " + from.name + " from a ship there."
-                     : from.name + " has no look of its own in content/cockpit.json, so there was "
-                                   "none to copy.");
+        edit.say(*look ? tr("system_list.looks_like_from_ship_there", {name, from.name})
+                       : tr("system_list.has_no_look_own_content", {from.name}));
         const auto on_map = copy_map_look(edit, from_key, from.name, in_small_letters(key));
         if (!on_map)
             return std::unexpected(on_map.error());
         if (!on_map->empty())
             edit.say(*on_map);
         if (!ports->empty())
-            edit.say("Its docking places have the terms of those of " + from.name + ": " +
-                     listed(*ports) + ".");
+            edit.say(
+                tr("system_list.docking_places_have_terms_those", {from.name, listed(*ports)}));
         if (const auto line = page_line(*game, like->index); !line.empty()) {
             // (Another cluster's system of the same number has the line already.)
             if (!page_line(*game, made.index).empty())
-                edit.say("Its page has the line \"" + page_line(*game, made.index) +
-                         "\", because a line goes by the system's place in its cluster's file and "
-                         "another cluster has one there.");
+                edit.say(
+                    tr("system_list.page_has_line_because_line", {page_line(*game, made.index)}));
             else if (const auto ok = write_page_line(on, edit, made.index, line); !ok)
                 return std::unexpected(ok.error());
             else
-                edit.say("Its page has the line of " + from.name +
-                         " until you give it one of its own.");
+                edit.say(tr("system_list.page_has_line_until_you", {from.name}));
         }
         for (const auto& path : on.pack.files())
             if (path.starts_with("bodies/") && path.ends_with(".json") &&
                 has_layout_of(on.pack, path, from_key))
-                edit.say("Where the bodies of " + from.name + " stand is changed by " + path +
-                         ", which was not copied. Those of " + name +
-                         " stand where its look puts them until you move them.");
+                edit.say(
+                    tr("system_list.where_bodies_stand_changed_which", {from.name, path, name}));
     }
     if (entry.contains("id"))
-        edit.say("The pack's files and scripts find it as " + key +
-                 ", which is its id, because what files find a system by has only letters, digits, "
-                 "- and _.");
+        edit.say(tr("system_list.packs_files_scripts_find_which", {key}));
     say_picture(edit, on, *game, name, key);
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         for (const auto& line : journeys_changed(*game, after))
@@ -454,9 +430,7 @@ result rename(studio_session& on, const std::string& command, const json& args) 
                 ok = edit.append(place.file, place.at() + "/formerly", system.name);
             if (!ok)
                 return std::unexpected(ok.error());
-            edit.say("The name " + system.name +
-                     " is kept in the file under formerly, so that a game saved before the system "
-                     "had an id still finds its look.");
+            edit.say(tr("system_list.name_kept_file_under_formerly", {system.name}));
         }
         if (system.id.empty())
             ok = edit.set(place.file, place.at() + "/id", system.name);
@@ -472,16 +446,13 @@ result rename(studio_session& on, const std::string& command, const json& args) 
     auto out = edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
         const auto& now = place.in(after);
         if (now.name != now.key())
-            to.say("The pack's files and scripts still find the system as " + now.key() +
-                   ", so nothing else in them has to change.");
+            to.say(tr("system_list.packs_files_scripts_still_find", {now.key()}));
         // (The other places of the same words have the new name by now.)
         std::erase_if(prose, [&](const system_mention& one) {
             return to.changed_text(one.file, shortened(one.text));
         });
         if (!prose.empty())
-            to.say(
-                "Some words still have the old name. They are listed with this answer and were not "
-                "changed.");
+            to.say(tr("system_list.some_words_still_have_old"));
     });
     if (out && name != system.name)
         (*out)["still_say"] = told(prose);
@@ -495,45 +466,29 @@ result remove(studio_session& on, const std::string& command, const json& args) 
     const auto& [game, place] = *what;
     const auto& system = place.in(game);
     if (system.retired)
-        return refuse(system.name +
-                      " has been removed already. The command system.restore system=" +
-                      system.name + " brings it back.");
+        return refuse(tr("system_list.has_been_removed_already_command", {system.name}));
     if (place.index == 0)
-        return refuse("A game begins at " + system.name +
-                      ", the first system of its cluster's file, so it cannot be removed. Nothing "
-                      "was written.");
+        return refuse(tr("system_list.game_begins_first_system_clusters", {system.name}));
     const auto found = look(on, *what);
     if (!found)
         return std::unexpected(found.error());
     auto named = found->names;
     named.insert(named.end(), found->prose.begin(), found->prose.end());
     if (!named.empty())
-        return refuse("The studio did not remove " + system.name +
-                      ", because the pack still mentions it: " + places_of(named) +
-                      ". Change these first. The command system.mentions system=" + system.name +
-                      " lists them all. Nothing was written." + with_blank(another_has_it(*what)));
+        return refuse(tr("system_list.studio_did_not_remove_because",
+                         {system.name, places_of(named), with_blank(another_has_it(*what))}));
     if (!found->numbers.empty() && !args.value("numbers_checked", false))
-        return refuse("The studio did not remove " + system.name + ", which is system " +
-                      std::to_string(place.index) +
-                      ", because these lines give a system by a bare number and may mean it: " +
-                      places_of(found->numbers) +
-                      ". The command system.mentions system=" + system.name +
-                      " lists them all. Look at them, and if none means " + system.name +
-                      ", run the command again with numbers_checked=true. Nothing was written.");
+        return refuse(tr("system_list.studio_did_not_remove_which",
+                         {system.name, std::to_string(place.index), places_of(found->numbers)}));
     data_edit edit(on);
     if (const auto ok = edit.set(place.file, place.at() + "/retired", true); !ok)
         return std::unexpected(ok.error());
     if (!found->made.empty())
-        edit.say("Files that the pack's tools write still mention " + system.name + ": " +
-                 places_of(found->made) +
-                 ". Run the tools again: " + listed(tools_of(found->made)) +
-                 ". A mention that is still there after that is in the tool itself or in what it "
-                 "reads.");
+        edit.say(tr("system_list.files_packs_tools_write_still",
+                    {system.name, places_of(found->made), listed(tools_of(found->made))}));
     edit.say(not_looked_for());
     return edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
-        to.say("New games leave out " + system.name +
-               ". It stays in the file, so the other systems keep their numbers, and it can be "
-               "brought back.");
+        to.say(tr("system_list.new_games_leave_out_stays", {system.name}));
         for (const auto& line : journeys_changed(game, after))
             to.say(line);
     });
@@ -546,12 +501,12 @@ result restore(studio_session& on, const std::string& command, const json& args)
     const auto& [game, place] = *what;
     const auto& system = place.in(game);
     if (!system.retired)
-        return refuse(system.name + " has not been removed, so there is nothing to bring back.");
+        return refuse(tr("system_list.has_not_been_removed_there", {system.name}));
     data_edit edit(on);
     if (const auto ok = edit.remove(place.file, place.at() + "/retired"); !ok)
         return std::unexpected(ok.error());
     return edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
-        to.say("New games have " + system.name + " again.");
+        to.say(tr("system_list.new_games_have_again", {system.name}));
         for (const auto& line : journeys_changed(game, after))
             to.say(line);
     });
@@ -584,52 +539,33 @@ page_picture page_picture_of(const project& pack, const held_game& game, const s
 }
 
 void add_system_list_commands(std::vector<command>& all) {
-    static const argument system{"system", type::text, true, "the system's name"};
+    static const argument system{"system", type::text, true, tr("system_list.systems_name")};
     static const argument cluster{"cluster", type::whole, false,
-                                  "the cluster the system is in, needed only where two clusters "
-                                  "have a system of that name"};
+                                  tr("system_list.cluster_system_needed_only_where")};
     all.push_back(
-        {"system.add", true,
-         "adds a star system at the end of a cluster's list, so that no other system's number "
-         "changes. It reaches new games only",
+        {"system.add", true, tr("system_list.adds_star_system_end_clusters"),
          with_data_arguments(
-             {{"name", type::text, true, "the new system's name"},
-              {"position", type::list, true, "where it is on the chart: [across, down, up]"},
-              {"like", type::text, false,
-               "a system whose look, docking terms and page line it gets a copy of; left out, it "
-               "has none"},
-              {"cluster", type::whole, false,
-               "the cluster it is in; left out, that of like, or the pack's first"}}),
+             {{"name", type::text, true, tr("system_list.new_systems_name")},
+              {"position", type::list, true, tr("system_list.where_on_chart_across_down")},
+              {"like", type::text, false, tr("system_list.system_whose_look_docking_terms")},
+              {"cluster", type::whole, false, tr("system_list.cluster_left_out_like_packs")}}),
          add});
-    all.push_back(
-        {"system.rename", true,
-         "changes the name a star system is shown by. The pack's files and scripts still "
-         "find it by its first name, which is kept as its id. It lists the words that "
-         "still say the old name. It reaches new games only",
-         with_data_arguments(
-             {system, cluster, {"name", type::text, true, "the name it is to be shown by"}}),
-         rename});
+    all.push_back({"system.rename", true, tr("system_list.changes_name_star_system_shown"),
+                   with_data_arguments(
+                       {system, cluster, {"name", type::text, true, tr("system_list.name_shown")}}),
+                   rename});
     all.push_back({"system.mentions",
                    false,
-                   "where the pack's files mention a star system, by file and line: what finds it "
-                   "by its name, words that say it, what is its own, and lines that give a system "
-                   "by a bare number",
+                   tr("system_list.where_packs_files_mention_star"),
                    {system, cluster},
                    mentions});
-    all.push_back({"system.remove", true,
-                   "takes a star system out of new games. It is refused while anything in the pack "
-                   "mentions the system. Games already begun keep it, and system.restore brings it "
-                   "back",
-                   with_data_arguments(
-                       {system,
-                        cluster,
-                        {"numbers_checked", type::flag, false,
-                         "true: a person has looked at the lines that give a system by a bare "
-                         "number (system.mentions lists them), and none means this one. Ask the "
-                         "person whose pack it is before giving it"}}),
+    all.push_back({"system.remove", true, tr("system_list.takes_star_system_out_new"),
+                   with_data_arguments({system,
+                                        cluster,
+                                        {"numbers_checked", type::flag, false,
+                                         tr("system_list.true_person_has_looked_lines")}}),
                    remove});
-    all.push_back({"system.restore", true,
-                   "brings back a star system that system.remove took out of new games",
+    all.push_back({"system.restore", true, tr("system_list.brings_back_star_system_system"),
                    with_data_arguments({system, cluster}), restore});
 }
 

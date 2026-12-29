@@ -129,7 +129,8 @@ On Windows:
     cmake --install build/windows --config Release --component starspeed --prefix out\starspeed
 
 It holds `starspeed`, `starspeed-studio`, `starspeed-pack`, `starspeed-import` and `starspeed-mt32-render`,
-`studio-data/` (the studio's fonts and words), `packs/examples/`, `docs/` and `licences/`. On Windows the libraries
+`lang/` (the programs' [words](docs/modding/words.md)), `studio-data/` (the studio's fonts and words),
+`packs/examples/`, `docs/` and `licences/`. On Windows the libraries
 found by vcpkg, SDL3 among them, are copied beside the programs; the Visual C++ runtime is not. On Linux the libraries
 installed on the system (SDL3, and libmt32emu where the build used an installed one) are not copied: the machine the
 folder is copied to needs them.
@@ -167,6 +168,7 @@ viewer, Settings and Quit game.
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
 | `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
+| `--language CODE` | the language of the program's own words, from the files of [words](docs/modding/words.md) beside it; also `STARSPEED_LANGUAGE` |
 | `--ending` | show the ending of a new game |
 | `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG (for more than one screen, use `--replay`); the opening is left out unless `--intro` is given, and no settings are written |
 | `--walk` | no window: start a new game, make every screen the game can be asked for (the chart, each system's page, each species' trade page and conversation, the ending), print a line for each and exit 1 if any cannot be made; see [testing](docs/modding/experimental/testing.md#walking-every-screen) |
@@ -363,6 +365,7 @@ they are skipped without it.
 | [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
 | [docs/importing.md](docs/importing.md) | supported games, import manifests, the content pack |
 | [docs/modding/README.md](docs/modding/README.md) | mods: data and Lua |
+| [docs/modding/words.md](docs/modding/words.md) | the files of the programs' own words: changing them, and other languages |
 | [docs/modding/experimental/studio-guide.md](docs/modding/experimental/studio-guide.md) | starspeed-studio, the editor of packs: a first scene and encounter |
 | [docs/modding/experimental/benchmarks.md](docs/modding/experimental/benchmarks.md) | the benchmark: how to run it and how a pack gives sequences |
 | [docs/architecture.md](docs/architecture.md) | how the source is laid out |

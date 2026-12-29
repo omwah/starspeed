@@ -1,6 +1,6 @@
 #include "studio/window/theme.h"
 
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <cmath>
 #include <cstdlib>

@@ -8,6 +8,7 @@
 #include "studio/core/looks_edit.h"
 #include "studio/core/particles.h"
 #include "studio/core/room_model.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,8 +38,7 @@ bool plain_name(const json& name) {
     return name.is_string() && rooms::room_name(name.get<std::string>());
 }
 
-constexpr const char* plain_words =
-    "1 to 24 lower case letters, digits and '_', starting with a letter";
+constexpr const char* plain_words = "particle.plain_words";
 
 // ---- the kinds of particles ----------------------------------------------------------------
 
@@ -62,16 +62,16 @@ json told_users(const particle_users& users) {
 std::string users_words(const particle_users& users) {
     std::vector<std::string> all;
     for (const auto& one : users.models)
-        all.push_back("the model " + one);
+        all.push_back(tr("particle.model", {one}));
     for (const auto& one : users.rooms)
-        all.push_back("the room " + one);
+        all.push_back(tr("particle.room", {one}));
     for (const auto& one : users.scripts)
         all.push_back(one);
     if (all.size() < 2)
         return listed(all);
     const auto last = all.back();
     all.pop_back();
-    return listed(all) + " and " + last;
+    return tr("particle.and", {listed(all), last});
 }
 
 result list_kinds(studio_session& on, const std::string&, const json&) {
@@ -95,7 +95,7 @@ result list_kinds(studio_session& on, const std::string&, const json&) {
              {"used_by", told_users(found == users->end() ? particle_users{} : found->second)}});
     }
     if (!game->content->lighting())
-        out["says"].push_back(not_asked);
+        out["says"].push_back(tr(not_asked));
     return out;
 }
 
@@ -103,9 +103,9 @@ std::string no_such_kind(const supply::particle_effects& kinds, const std::strin
     std::vector<std::string> have;
     for (const auto& [other, kind] : kinds)
         have.push_back(other);
-    return "The pack has no kind of particles named '" + name + "'. " +
-           (have.empty() ? "It has none. The command particle.set makes one."
-                         : "It has these: " + listed(have) + ".");
+    return tr("particle.pack_has_no_kind_particles",
+              {name, (have.empty() ? tr("particle.has_none_command_particle_set")
+                                   : tr("particle.has_these", {listed(have)}))});
 }
 
 result show_kind(studio_session& on, const std::string&, const json& args) {
@@ -153,10 +153,8 @@ result change_kind(studio_session& on, const std::string& command, const json& a
         if (!there)
             return core::fail(core::errc::not_found, no_such_kind(*kinds, name));
         if (!used.none())
-            return refuse("The particles '" + name + "' were not removed, because " +
-                          users_words(used) +
-                          " give them off. Remove those emitters or bursts first, or give them "
-                          "another kind.");
+            return refuse(
+                tr("particle.particles_were_not_removed_because", {name, users_words(used)}));
         if (const auto ok = made_ready(on, *game, edit, particles_file, "{}\n"); !ok)
             return std::unexpected(ok.error());
         done = edit.remove(particles_file, at);
@@ -164,18 +162,11 @@ result change_kind(studio_session& on, const std::string& command, const json& a
         const json& values = args["values"];
         for (const auto& [key, value] : values.items())
             if (std::ranges::find(kind_keys, key) == std::end(kind_keys))
-                return refuse(
-                    "Particles have nothing named '" + key +
-                    "'. They take shape, colours, size, length, life, speed, spread, rate, gusts, "
-                    "burst, strength, fade, fall, drag and sway, for example values={\"rate\": 20, "
-                    "\"life\": 1.5}. Null takes a value away.");
+                return refuse(tr("particle.particles_have_nothing_named_they", {key}));
         if (!there && !plain_name(args["name"]))
-            return refuse("'" + name + "' cannot be the name of new particles. A name has " +
-                          plain_words + ", for example steam.");
+            return refuse(tr("particle.cannot_name_new_particles_name", {name, tr(plain_words)}));
         if (!like.empty() && there)
-            return refuse("The pack has particles named '" + name +
-                          "' already. 'like' is for new ones: give another name, or leave 'like' "
-                          "out to change these.");
+            return refuse(tr("particle.pack_has_particles_named_already", {name}));
         if (!like.empty() && !kinds->contains(like))
             return core::fail(core::errc::not_found, no_such_kind(*kinds, like));
         if (const auto ok = made_ready(on, *game, edit, particles_file, "{}\n"); !ok)
@@ -210,29 +201,26 @@ result change_kind(studio_session& on, const std::string& command, const json& a
         }
         const json now = edit.value(particles_file, at);
         if (done && there && used.emitted() && now.is_object() && !now.contains("rate"))
-            return refuse("The particles '" + name + "' must keep a 'rate', because " +
-                          users_words({used.models, used.rooms, {}}) +
-                          " give them off steadily. Remove those emitters first, or give them "
-                          "another kind.");
+            return refuse(tr("particle.particles_must_keep_rate_because",
+                             {name, users_words({used.models, used.rooms, {}})}));
         if (done && now.is_object() && !now.contains("burst"))
             for (const auto& script : used.scripts)
-                edit.say(script + " lets off a burst of the particles '" + name +
-                         (script == fight_effects_file
-                              ? "', and shows nothing of it unless they have a 'burst'."
-                              : "', which stops the scene unless they have a 'burst'."));
+                edit.say(tr("particle.lets_off_burst_particles",
+                            {script, name,
+                             (script == fight_effects_file
+                                  ? tr("particle.shows_nothing_unless_they_have")
+                                  : tr("particle.which_stops_scene_unless_they"))}));
         const bool air = now.is_object() &&
                          (now.contains("fall") || now.contains("drag") || now.contains("sway"));
         if (air && !used.models.empty())
-            edit.say("'fall', 'drag' and 'sway' are for the air of a room. Space has no air, so "
-                     "they do nothing where a model gives the particles off.");
+            edit.say(tr("particle.fall_drag_sway_air_room"));
     }
     if (!done)
         return std::unexpected(done.error());
     if (used.emitted())
-        edit.say("The change shows wherever the particles are given off: " + users_words(used) +
-                 ".");
+        edit.say(tr("particle.change_shows_wherever_particles_given", {users_words(used)}));
     if (!game->content->lighting())
-        edit.say(not_asked);
+        edit.say(tr(not_asked));
     auto out = edit.finish(command, args, *game);
     if (out)
         (*out)["name"] = name;
@@ -256,9 +244,7 @@ core::result<chosen_room> room_named(const project& pack, const std::string& nam
     if (!text)
         return std::unexpected(text.error());
     if (!*text)
-        return core::fail(core::errc::not_found,
-                          "The pack has no room named '" + name +
-                              "'. The command pack.list kind=rooms shows the rooms it has.");
+        return core::fail(core::errc::not_found, tr("particle.pack_has_no_room_named", {name}));
     out.text = **text;
     auto set = rooms::read_set(out.text, out.path);
     if (!set)
@@ -272,9 +258,8 @@ core::result<chosen_room> room_named(const project& pack, const std::string& nam
 core::result<bool> for_room(const json& args) {
     const bool room = !text_arg(args, "room").empty(), model = !text_arg(args, "model").empty();
     if (room == model)
-        return refuse("Say whose emitters are meant, a model's or a room's: give 'model', for "
-                      "example model=ships:tug, or 'room', for example room=bridge" +
-                      std::string(room ? ", but not both." : "."));
+        return refuse(tr("particle.say_whose_emitters_meant_models",
+                         {std::string(room ? tr("particle.but_not_both") : ".")}));
     return room;
 }
 
@@ -287,7 +272,7 @@ result list_emitters(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(looks.error());
     json out{{"says", json::array()}};
     if (!game->content->lighting())
-        out["says"].push_back(not_asked);
+        out["says"].push_back(tr(not_asked));
     if (args.contains("model") || args.contains("room")) {
         const auto room = for_room(args);
         if (!room)
@@ -355,13 +340,10 @@ core::result<void> known_keys(const json& of, bool room) {
     for (const auto& [key, value] : of.items())
         if (std::ranges::find(known, key) == known.end())
             return refuse(
-                "An emitter " + std::string(room ? "of a room" : "of a model") +
-                " has nothing named '" + key + "'. It takes " +
-                (room ? "id, effect, at, facing, area and baseline, for example "
-                        "{\"effect\": \"steam\", \"at\": [440, 270]}."
-                      : "id, effect, at, facing, nozzle, drive and from_damage, for example "
-                        "{\"effect\": \"wake\", \"at\": [0, -150, 0], \"facing\": [0, "
-                        "-1, 0]}."));
+                tr("particle.emitter_has_nothing_named_takes",
+                   {std::string(room ? tr("particle.room_2") : tr("particle.model_2")), key,
+                    (room ? tr("particle.id_effect_facing_area_baseline")
+                          : tr("particle.id_effect_facing_nozzle_drive"))}));
     return {};
 }
 
@@ -388,15 +370,12 @@ json way_out(const json& at) {
 core::result<void> judge_effect(data_edit& edit, const supply::particle_effects& kinds,
                                 const json& effect, bool room) {
     if (!effect.is_string())
-        return refuse("An emitter's 'effect' is the name of a kind of particles of the pack, as "
-                      "text, for example \"steam\". The command particle.list lists them.");
+        return refuse(tr("particle.emitters_effect_name_kind_particles"));
     const auto name = effect.get<std::string>();
     if (const auto why = why_not_steady(kinds, name); !why.empty())
         return refuse(why);
     if (!room && kinds.at(name).in_air())
-        edit.say("The particles '" + name +
-                 "' have 'fall', 'drag' or 'sway', which are for the air of a room. Space has no "
-                 "air, so those do nothing on a model.");
+        edit.say(tr("particle.particles_have_fall_drag_sway", {name}));
     return {};
 }
 
@@ -427,11 +406,13 @@ result change_emitter(studio_session& on, const std::string& command, const json
             return refuse(why_not_the_studios(in->path, *in->made_by));
         file = in->path;
         list = "emitters";
-        whose = "The room " + text_arg(args, "room");
+        whose = tr("particle.room_3", {text_arg(args, "room")});
         for (const auto& one : in->set.emitters)
             have.push_back(one.id);
         edit.made_from(file, in->text);
-        if (const auto ok = has_lighting_format(*game, "The studio did not change " + file); !ok)
+        if (const auto ok =
+                has_lighting_format(*game, tr("particle.studio_did_not_change", {file}));
+            !ok)
             return std::unexpected(ok.error());
     } else {
         auto named = model_named(on.pack, *game, looks->emitters, text_arg(args, "model"));
@@ -439,7 +420,7 @@ result change_emitter(studio_session& on, const std::string& command, const json
             return std::unexpected(named.error());
         model = std::move(*named);
         list = "emitters/" + place_part(model.entry);
-        whose = "The model " + model.entry;
+        whose = tr("particle.model_3", {model.entry});
         if (const auto found = looks->emitters.find(model.entry); found != looks->emitters.end())
             for (const auto& one : found->second)
                 have.push_back(one.id);
@@ -455,23 +436,17 @@ result change_emitter(studio_session& on, const std::string& command, const json
         if (const auto ok = known_keys(given, *room); !ok)
             return std::unexpected(ok.error());
         if (given.contains("id") && !plain_name(given["id"]))
-            return refuse("An emitter's 'id' is its name, " + std::string(plain_words) +
-                          ", for example \"valve\".");
+            return refuse(tr("particle.emitters_id_name_valve", {tr(plain_words)}));
         id = given.value("id", std::string());
         for (std::size_t n = have.size() + 1; id.empty(); ++n)
             if (const auto name = "emitter" + std::to_string(n);
                 std::ranges::find(have, name) == have.end())
                 id = name;
         if (std::ranges::find(have, id) != have.end())
-            return refuse(whose + " already has an emitter named '" + id +
-                          "'. Give the new one another 'id', or change that one with "
-                          "emitter.set.");
+            return refuse(tr("particle.already_has_emitter_named_give", {whose, id}));
         if (!given.contains("at") || given["at"].is_null())
-            return refuse(*room ? "An emitter needs 'at', its place in the room's units (across, "
-                                  "down), for example emitter={\"at\": [440, 270]}."
-                                : "An emitter needs 'at', its place on the model as three numbers "
-                                  "(right, ahead, up), for example emitter={\"at\": [0, -150, "
-                                  "0]}.");
+            return refuse(*room ? tr("particle.emitter_needs_place_rooms_units")
+                                : tr("particle.emitter_needs_place_on_model"));
         json made{{"id", id}, {"effect", first_steady(*kinds, *room)}, {"at", given["at"]}};
         if (!*room)
             made["facing"] = way_out(given["at"]);
@@ -479,9 +454,7 @@ result change_emitter(studio_session& on, const std::string& command, const json
             if (!value.is_null())
                 made[key] = value;
         if (made["effect"] == "")
-            return refuse("The pack has no particles that an emitter can give off. Make some "
-                          "first: the command particle.set name=steam values={} makes a little "
-                          "pale steam.");
+            return refuse(tr("particle.pack_has_no_particles_emitter"));
         if (const auto ok = judge_effect(edit, *kinds, made["effect"], *room); !ok)
             return std::unexpected(ok.error());
         done = have.empty() ? edit.set(file, list, json::array({made}))
@@ -495,9 +468,10 @@ result change_emitter(studio_session& on, const std::string& command, const json
         }
     } else if (place == have.end()) {
         return core::fail(core::errc::not_found,
-                          whose + " has no emitter named '" + id + "'. " +
-                              (have.empty() ? "It has none. The command emitter.add adds one."
-                                            : "Its emitters are " + listed(have) + "."));
+                          tr("particle.has_no_emitter_named",
+                             {whose, id,
+                              (have.empty() ? tr("particle.has_none_command_emitter_add")
+                                            : tr("particle.emitters", {listed(have)}))}));
     } else {
         // (By its number in the list: an id may be a number too, and would be taken for one.)
         const std::string at = list + "/" + std::to_string(place - have.begin());
@@ -506,13 +480,11 @@ result change_emitter(studio_session& on, const std::string& command, const json
             if (const auto ok = known_keys(values, *room); !ok)
                 return std::unexpected(ok.error());
             if (values.contains("id") && values["id"] != id)
-                return refuse("An emitter's id cannot be changed, because scripts name it by "
-                              "that. Remove the emitter and add it again under the other name.");
+                return refuse(tr("particle.emitters_id_cannot_changed_because"));
             for (const auto& [key, value] : values.items()) {
                 if (value.is_null() &&
                     (key == "at" || key == "effect" || (key == "facing" && !*room)))
-                    return refuse("An emitter must have '" + key +
-                                  "', so it cannot be taken away.");
+                    return refuse(tr("particle.emitter_must_have_cannot_taken", {key}));
                 if (key == "effect")
                     if (const auto ok = judge_effect(edit, *kinds, value, *room); !ok)
                         return std::unexpected(ok.error());
@@ -544,14 +516,12 @@ result change_emitter(studio_session& on, const std::string& command, const json
         if (!now)
             return std::unexpected(now.error());
         if (const auto read = rooms::read_set(*now, file); !read)
-            return refuse("The studio did not make the change, because the game would not read "
-                          "the room. " +
-                          read.error().message + ". Nothing was written.");
+            return refuse(tr("particle.studio_did_not_make_change", {read.error().message}));
     } else {
-        say_who_has_it(edit, on.pack, model, "An emitter");
+        say_who_has_it(edit, on.pack, model, tr("particle.emitter"));
     }
     if (!game->content->lighting())
-        edit.say(not_asked);
+        edit.say(tr(not_asked));
     auto out = edit.finish(command, args, *game);
     if (out) {
         (*out)[*room ? "room" : "model"] = *room ? text_arg(args, "room") : model.entry;
@@ -563,68 +533,41 @@ result change_emitter(studio_session& on, const std::string& command, const json
 } // namespace
 
 void add_particle_commands(std::vector<command>& all) {
-    const argument kind{"name", type::text, true, "the particles' name, as steam"};
-    const argument model{"model", type::text, false,
-                         "the model they are on: a mesh's name, as tug, or <set>:<mesh>, as "
-                         "ships:tug"};
-    const argument room{"room", type::text, false, "or the room they are in, as bridge"};
-    const argument id{"id", type::text, true, "the emitter's name"};
-    all.push_back({"particle.list",
-                   false,
-                   "the kinds of particles the pack has, and which models, rooms and scripts give "
-                   "each off",
-                   {},
-                   list_kinds});
-    all.push_back({"particle.show",
-                   false,
-                   "one kind of particles: its values as the pack has them, and what uses it",
-                   {kind},
-                   show_kind});
+    const argument kind{"name", type::text, true, tr("particle.particles_name_steam")};
+    const argument model{"model", type::text, false, tr("particle.model_they_on_meshs_name")};
+    const argument room{"room", type::text, false, tr("particle.room_they_bridge")};
+    const argument id{"id", type::text, true, tr("particle.emitters_name")};
     all.push_back(
-        {"particle.set", true,
-         "changes a kind of particles, or makes a new one: a little pale steam, or a copy of the "
-         "one 'like' names, with the values given",
+        {"particle.list", false, tr("particle.kinds_particles_pack_has_which"), {}, list_kinds});
+    all.push_back(
+        {"particle.show", false, tr("particle.one_kind_particles_values_pack"), {kind}, show_kind});
+    all.push_back(
+        {"particle.set", true, tr("particle.changes_kind_particles_makes_new"),
          with_preview({kind,
-                       {"values", type::object, true,
-                        "any of shape (dot, streak or puff), colours, size, length, life, speed, "
-                        "spread, rate, gusts, burst, strength, fade, and for rooms fall, drag and "
-                        "sway, as {\"rate\": 20, \"life\": 1.5}; null takes one away"},
-                       {"like", type::text, false, "the kind a new one is a copy of"}}),
+                       {"values", type::object, true, tr("particle.any_shape_dot_streak_puff")},
+                       {"like", type::text, false, tr("particle.kind_new_one_copy")}}),
          change_kind});
-    all.push_back({"particle.remove", true,
-                   "takes a kind of particles away; refused while a model, a room or a script "
-                   "gives it off",
+    all.push_back({"particle.remove", true, tr("particle.takes_kind_particles_away_refused"),
                    with_preview({kind}), change_kind});
     all.push_back({"emitter.list",
                    false,
-                   "what gives particles off on a model (and the scenes that have it) or in a "
-                   "room; or, with neither, every model and room with emitters",
+                   tr("particle.what_gives_particles_off_on"),
                    {model, room},
                    list_emitters});
     all.push_back(
-        {"emitter.add", true,
-         "has a model, in every scene that has it, or a room give particles off somewhere",
-         with_preview(
-             {model,
-              room,
-              {"emitter", type::object, true,
-               "on a model as {\"at\": [right, ahead, up], \"effect\": \"wake\", "
-               "\"facing\": [0, -1, 0], \"drive\": true, \"id\": \"wake\"}, with "
-               "\"from_damage\": 40 in place of drive for one that starts when the hull is "
-               "damaged, and \"nozzle\": 30 (a radius) or [7, 20] (to each side, up and down) "
-               "where they leave from a whole nozzle; in a room as {\"at\": [440, 270], "
-               "\"effect\": \"steam\", "
-               "\"facing\": [0, -1], \"area\": {\"box\": [0, 0, 60, 8]}, \"baseline\": "
-               "300}; only at is needed"}}),
+        {"emitter.add", true, tr("particle.has_model_every_scene_has"),
+         with_preview({model,
+                       room,
+                       {"emitter", type::object, true, tr("particle.on_model_right_ahead_up")}}),
          change_emitter});
-    all.push_back({"emitter.set", true, "changes an emitter of a model or a room",
-                   with_preview({id,
-                                 {"values", type::object, true,
-                                  "the keys to set, as emitter.add has them; null takes one away"},
-                                 model,
-                                 room}),
-                   change_emitter});
-    all.push_back({"emitter.remove", true, "takes an emitter off a model or out of a room",
+    all.push_back(
+        {"emitter.set", true, tr("particle.changes_emitter_model_room"),
+         with_preview({id,
+                       {"values", type::object, true, tr("particle.keys_set_emitter_add_has")},
+                       model,
+                       room}),
+         change_emitter});
+    all.push_back({"emitter.remove", true, tr("particle.takes_emitter_off_model_out"),
                    with_preview({id, model, room}), change_emitter});
 }
 

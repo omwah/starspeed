@@ -4,6 +4,7 @@
 #include "studio/core/item_facts.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/part_facts.h"
+#include "studio/core/strings.h"
 #include "studio/core/trade_page.h"
 
 #include <algorithm>
@@ -64,19 +65,15 @@ std::string outline_of(const plain_outlines& outlines, const held_game& game, in
 
 core::result<std::string> outline_called(const plain_outlines& outlines, const std::string& name) {
     if (outlines.all.empty())
-        return core::fail(core::errc::invalid,
-                          "The pack's plain picture has no outlines to choose from, so leave "
-                          "outline out. A pack names them in layouts/engine_room.json, under "
-                          "unpictured, and in layouts/trade.json, under items.");
+        return core::fail(core::errc::invalid, tr("plain_outlines.packs_plain_picture_has_no"));
     std::vector<std::string> known;
     for (const auto& one : outlines.all) {
         if (one.name == in_small_letters(name))
             return one.name;
         known.push_back(one.name);
     }
-    return core::fail(core::errc::invalid, "The plain picture has no outline called " + name +
-                                               ". Its outlines are: " + listed(known) +
-                                               ". For example: outline=" + known.front() + ".");
+    return core::fail(core::errc::invalid, tr("plain_outlines.plain_picture_has_no_outline",
+                                              {name, listed(known), known.front()}));
 }
 
 core::result<void> write_outline(data_edit& edit, const plain_outlines& outlines, int item,

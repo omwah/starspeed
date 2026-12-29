@@ -15,7 +15,7 @@ Words used here:
 ## 1. What you need
 
 The folder of programs holds `starspeed` (the game), `starspeed-studio` (the editor) and `starspeed-pack` (the pack
-checker), with `studio-data/`, `packs/examples/` and `docs/` beside them. Keep them together: the studio runs the game
+checker), with `lang/`, `studio-data/`, `packs/examples/` and `docs/` beside them. Keep them together: the studio runs the game
 beside it to draw its pictures. If you built from the source instead, the programs are in `build/<your build>/app/`
 and `build/<your build>/tools/`, and the packs are in the source tree.
 

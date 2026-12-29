@@ -3,7 +3,7 @@
 
 #include "studio/window/app.h"
 #include "studio/window/resource_panel.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

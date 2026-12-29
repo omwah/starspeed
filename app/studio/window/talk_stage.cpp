@@ -5,7 +5,7 @@
 #include "games/common/hooks/front_end.h"
 #include "games/common/screens/screens.h"
 #include "games/common/world/components.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cstdint>

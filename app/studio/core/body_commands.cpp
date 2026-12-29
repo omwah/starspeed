@@ -9,6 +9,7 @@
 #include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <array>
@@ -61,8 +62,7 @@ core::result<std::string> system_named(studio_session& on, const std::string& na
     for (const auto& s : checker_of(on).facts().systems)
         if (small_letters(s.name) == small_letters(name))
             return s.system;
-    return core::fail(core::errc::not_found,
-                      "The pack has no system named " + name + ". Its systems are: " + known + ".");
+    return core::fail(core::errc::not_found, tr("body.pack_has_no_system_named", {name, known}));
 }
 
 struct layout_file {
@@ -124,12 +124,10 @@ core::result<encounter_file> encounter_named(const project& pack, const std::str
     out.path = "encounters/" + name + ".json";
     const auto files = pack.files();
     if (std::ranges::find(files, out.path) == files.end())
-        return core::fail(core::errc::not_found,
-                          "The pack has no encounter named " + name +
-                              ". The command encounter.list names those it has.");
+        return core::fail(core::errc::not_found, tr("body.pack_has_no_encounter_named", {name}));
     const auto text = pack.read(out.path);
     if (!text || !*text)
-        return text ? refuse("The encounter " + name + " is not there.")
+        return text ? refuse(tr("body.encounter_not_there", {name}))
                     : std::unexpected(text.error());
     out.text = **text;
     const auto read = games::supply::read_place_encounter(out.text, name, out.path);
@@ -168,12 +166,12 @@ core::result<subject> subject_of(studio_session& on, const json& args) {
         else if (std::ranges::none_of(out.encounter->at, [&](const std::string& one) {
                      return small_letters(one) == small_letters(system);
                  }))
-            return refuse("The encounter " + args["encounter"].get<std::string>() +
-                          " does not happen at " + system + ". It happens at " +
-                          out.encounter->at.front() + ", for example.");
+            return refuse(
+                tr("body.encounter_does_not_happen_happens",
+                   {args["encounter"].get<std::string>(), system, out.encounter->at.front()}));
     }
     if (system.empty())
-        return refuse("Give the system's name as 'system', for example system=Harbour.");
+        return refuse(tr("body.give_systems_name_system_system"));
     const auto named = system_named(on, system);
     if (!named)
         return std::unexpected(named.error());
@@ -254,15 +252,9 @@ result keep(studio_session& on, const std::string& command, const std::string& p
 core::result<void> may_write(const subject& on_what) {
     if (on_what.encounter) {
         if (on_what.encounter->owner != script_owner::studio)
-            return refuse(on_what.encounter->path +
-                          " was written or changed by hand, so the studio only reads it. The "
-                          "command encounter.improve makes an improved version of it the studio "
-                          "can change, and encounter.copy a copy.");
+            return refuse(tr("body.written_changed_hand_studio_only", {on_what.encounter->path}));
     } else if (on_what.layout.owner != script_owner::studio) {
-        return refuse(on_what.layout.path +
-                      " was written or changed by hand, so the studio only reads it. Change the "
-                      "place in that file, or move the file out of the pack and the studio "
-                      "writes one of its own.");
+        return refuse(tr("body.written_changed_hand_studio_only_reads", {on_what.layout.path}));
     }
     return {};
 }
@@ -279,11 +271,8 @@ result move(studio_session& on, const std::string& command, const json& args) {
         std::string has;
         for (const auto& one : there)
             has += (has.empty() ? "" : ", ") + one.id;
-        return refuse(has.empty() ? "The system " + found->system +
-                                        " shows no bodies, so there is nothing to move. The "
-                                        "pack's content/cockpit.json gives them under 'scenery'."
-                                  : "The system " + found->system + " has no body named " + id +
-                                        ". Its bodies are: " + has + ".");
+        return refuse(has.empty() ? tr("body.system_shows_no_bodies_there", {found->system})
+                                  : tr("body.system_has_no_body_named", {found->system, id, has}));
     }
     json& doc = found->encounter ? found->encounter->doc : found->layout.doc;
     if (!doc.contains("bodies"))
@@ -327,7 +316,7 @@ result reset(studio_session& on, const std::string& command, const json& args) {
             doc.erase("bodies");
     }
     if (!changed)
-        return refuse("Nothing is moved there, so there is nothing to put back.");
+        return refuse(tr("body.nothing_moved_there_there_nothing"));
     return keep(on, command, found->encounter ? found->encounter->path : found->layout.path, doc);
 }
 
@@ -335,28 +324,24 @@ result reset(studio_session& on, const std::string& command, const json& args) {
 
 void add_body_commands(std::vector<command>& all) {
     static const argument system{"system", type::text, false,
-                                 "the system's name (with encounter, its first where left out)"};
+                                 tr("body.systems_name_encounter_first_where")};
     static const argument encounter{"encounter", type::text, false,
-                                    "an encounter's name: its own places, while it lasts"};
-    all.push_back({"body.list",
-                   false,
-                   "the bodies of a system and where they stand; with neither argument, the "
-                   "systems that have bodies",
-                   {system, encounter},
-                   list});
+                                    tr("body.encounters_name_own_places_while")};
+    all.push_back(
+        {"body.list", false, tr("body.bodies_system_where_they_stand"), {system, encounter}, list});
     all.push_back({"body.move",
                    true,
-                   "puts a body at a place, in the system's layout or in an encounter",
-                   {{"body", type::text, true, "sys.world, sys.second or sys.sun"},
-                    {"place", type::list, true, "[across, ahead, up] in units"},
+                   tr("body.puts_body_place_systems_layout"),
+                   {{"body", type::text, true, tr("body.sys_world_sys_second_sys")},
+                    {"place", type::list, true, tr("body.across_ahead_up_units")},
                     system,
                     encounter},
                    move});
     all.push_back(
         {"body.reset",
          true,
-         "puts a moved body, or all of them, back",
-         {{"body", type::text, false, "which one (all where left out)"}, system, encounter},
+         tr("body.puts_moved_body_all_them"),
+         {{"body", type::text, false, tr("body.which_one_all_where_left")}, system, encounter},
          reset});
 }
 

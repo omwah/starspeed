@@ -1,6 +1,7 @@
 #include "studio/core/timeline_script.h"
 
 #include "studio/core/ownership.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <array>
@@ -89,8 +90,7 @@ private:
 
     std::unexpected<core::error> wrong() const {
         return core::fail(core::errc::bad_format,
-                          "The studio cannot read the table of the timeline. It holds tables, "
-                          "texts, numbers, true and false only.");
+                          tr("timeline_script.studio_cannot_read_table_timeline"));
     }
     void skip() {
         while (at_ < text_.size() && std::isspace(static_cast<unsigned char>(text_[at_])))

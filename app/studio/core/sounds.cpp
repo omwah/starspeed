@@ -10,6 +10,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
@@ -25,95 +26,67 @@ using json = nlohmann::ordered_json;
 
 const std::vector<program_sound>& program_sounds() {
     static const std::vector<program_sound> all{
-        {names::confirm, "", "As a choice is made in a menu, in a talk or on a page."},
-        {names::refused, "",
-         "As a choice cannot be taken: an answer that is closed, a part a socket does not take, a "
-         "deal that is refused."},
-        {names::menu_departure, "main_menu", "As a game is started from the first menu."},
-        {names::title, "ship_view", "While the ship viewer is open.", true, -1, true},
-        {names::mine, "chart", "As a deposit is mined on the star chart."},
-        {names::engine_room, "engine_room", "As the engine room is opened from the cockpit."},
+        {names::confirm, "", tr("sounds.choice_made_menu_talk_on")},
+        {names::refused, "", tr("sounds.choice_cannot_taken_answer_closed")},
+        {names::menu_departure, "main_menu", tr("sounds.game_started_from_first_menu")},
+        {names::title, "ship_view", tr("sounds.while_ship_viewer_open"), true, -1, true},
+        {names::mine, "chart", tr("sounds.deposit_mined_on_star_chart")},
+        {names::engine_room, "engine_room", tr("sounds.engine_room_opened_from_cockpit")},
 
-        {names::ship_engines_start, "cockpit",
-         "As the engines of the player's ship start from a standstill."},
-        {names::craft_engines_start, "cockpit",
-         "As the engines of the craft the player flies start from a standstill."},
-        {names::ship_hum, "cockpit",
-         "As the view goes to the ship or its turret while the engines run."},
-        {names::craft_hum, "cockpit", "As the view goes to a craft while its engines run."},
-        {names::bay_doors, "doors", "As the ship is about to leave its bay.", true},
-        {names::bay_doors_open, "doors", "As the bay's doors open and the ship leaves.", true},
-        {names::bay_arrival, "arrival",
-         "As the ship flies in to its home's dock, in the program's own scene of the arrival.",
-         true},
-        {names::bay_doors_open, "arrival",
-         "As the bay's doors slide apart, in the program's own scene of the arrival.", true},
+        {names::ship_engines_start, "cockpit", tr("sounds.engines_players_ship_start_from")},
+        {names::craft_engines_start, "cockpit", tr("sounds.engines_craft_player_flies_start")},
+        {names::ship_hum, "cockpit", tr("sounds.view_goes_ship_turret_while")},
+        {names::craft_hum, "cockpit", tr("sounds.view_goes_craft_while_engines")},
+        {names::bay_doors, "doors", tr("sounds.ship_about_leave_bay"), true},
+        {names::bay_doors_open, "doors", tr("sounds.bays_doors_open_ship_leaves"), true},
+        {names::bay_arrival, "arrival", tr("sounds.ship_flies_homes_dock_programs"), true},
+        {names::bay_doors_open, "arrival", tr("sounds.bays_doors_slide_apart_programs"), true},
 
-        {names::drive_run, "cockpit",
-         "As the ship goes into the spindrive: the spin-up, and then the steady note until the "
-         "drive ends.",
-         true, -1, true},
-        {names::drive_loop, "cockpit",
-         "In place of the spin-up, where a game is loaded or the sound is switched on while the "
-         "ship is in the spindrive. It goes on until the drive ends.",
-         true, -1, true},
-        {names::klaxon, "cockpit",
-         "Again and again while a fleet is near and the ship stays in the spindrive.", true},
-        {names::drive_spin_down, "cockpit", "As the spindrive ends.", true},
-        {names::drive_slowing, "cockpit",
-         "As the ship comes out of the spindrive, and as the escape pod slows down."},
-        {names::system_damaged, "cockpit", "As the ship is struck while it is in the spindrive."},
-        {names::pass_by, "cockpit", "As a fleet is met that does not attack at once."},
+        {names::drive_run, "cockpit", tr("sounds.ship_goes_into_spindrive_spin"), true, -1, true},
+        {names::drive_loop, "cockpit", tr("sounds.place_spin_up_where_game"), true, -1, true},
+        {names::klaxon, "cockpit", tr("sounds.again_again_while_fleet_near"), true},
+        {names::drive_spin_down, "cockpit", tr("sounds.spindrive_ends"), true},
+        {names::drive_slowing, "cockpit", tr("sounds.ship_comes_out_spindrive_escape")},
+        {names::system_damaged, "cockpit", tr("sounds.ship_struck_while_spindrive")},
+        {names::pass_by, "cockpit", tr("sounds.fleet_met_does_not_attack")},
 
-        {"effect.cockpit.main_gun", "cockpit", "As the main gun fires.", false, 6},
-        {names::gun_ready, "cockpit", "As the main gun is ready to fire again."},
-        {"effect.fight.blaster", "cockpit", "As a bolt leaves another ship, a craft or the turret.",
-         false, 3},
-        {names::launch, "cockpit", "As a craft, a probe or the escape pod leaves the ship.", false,
-         5},
-        {names::hit, "cockpit",
-         "As the player's ship is struck, and as a craft the player flies strikes something."},
-        {"effect.fight.struck", "cockpit",
-         "As a shot or a beam strikes the ship or the craft the player looks out of.", false, 4},
-        {"effect.fight.glance", "cockpit", "As a bolt glances off a hull as a spark.", false, 12},
-        {"effect.cockpit.explosion", "cockpit", "As a ship or a craft blows up.", false, 9},
-        {names::pod_rush, "cockpit", "As the escape pod rushes away from the ship that is lost."},
-        {"effect.fight.over", "cockpit", "As a fight ends.", false, 24},
+        {"effect.cockpit.main_gun", "cockpit", tr("sounds.main_gun_fires"), false, 6},
+        {names::gun_ready, "cockpit", tr("sounds.main_gun_ready_fire_again")},
+        {"effect.fight.blaster", "cockpit", tr("sounds.bolt_leaves_another_ship_craft"), false, 3},
+        {names::launch, "cockpit", tr("sounds.craft_probe_escape_pod_leaves"), false, 5},
+        {names::hit, "cockpit", tr("sounds.players_ship_struck_craft_player")},
+        {"effect.fight.struck", "cockpit", tr("sounds.shot_beam_strikes_ship_craft"), false, 4},
+        {"effect.fight.glance", "cockpit", tr("sounds.bolt_glances_off_hull_spark"), false, 12},
+        {"effect.cockpit.explosion", "cockpit", tr("sounds.ship_craft_blows_up"), false, 9},
+        {names::pod_rush, "cockpit", tr("sounds.escape_pod_rushes_away_from")},
+        {"effect.fight.over", "cockpit", tr("sounds.fight_ends"), false, 24},
 
-        {names::call_placed, "call", "As the player calls somebody from the cockpit.", true},
-        {names::call_ringing, "call", "Again and again while somebody calls the ship.", true},
-        {names::call_answered, "call", "As a call takes the whole screen.", true},
-        {names::call_live, "call", "Now and then while a call goes on.", true},
-        {names::call_waiting, "call", "As the caller waits for an answer.", true},
-        {names::call_urgent, "call", "As the caller is about to end the call.", true},
-        {names::call_hung_up, "call", "As a call is hung up.", true},
-        {names::call_ended, "call", "As a call comes to its end by itself.", true},
+        {names::call_placed, "call", tr("sounds.player_calls_somebody_from_cockpit"), true},
+        {names::call_ringing, "call", tr("sounds.again_again_while_somebody_calls"), true},
+        {names::call_answered, "call", tr("sounds.call_takes_whole_screen"), true},
+        {names::call_live, "call", tr("sounds.now_then_while_call_goes"), true},
+        {names::call_waiting, "call", tr("sounds.caller_waits_answer"), true},
+        {names::call_urgent, "call", tr("sounds.caller_about_end_call"), true},
+        {names::call_hung_up, "call", tr("sounds.call_hung_up"), true},
+        {names::call_ended, "call", tr("sounds.call_comes_end_itself"), true},
 
-        {names::ending_start, "ending", "As the ending begins."},
-        {names::ending_scene[0], "ending",
-         "In the scene of the ending, at the first of four "
-         "moments."},
-        {names::ending_scene[1], "ending",
-         "In the scene of the ending, at the second of four "
-         "moments."},
-        {names::ending_scene[2], "ending",
-         "In the scene of the ending, at the third of four "
-         "moments."},
-        {names::ending_scene[3], "ending",
-         "In the scene of the ending, at the last of four "
-         "moments."},
-        {names::ending_page, "ending", "As the page of words of the ending comes up."},
-        {names::ending_outcome[0], "ending", "At the end of the ending with the first outcome.",
-         false, -1, false, true},
-        {names::ending_outcome[1], "ending", "At the end of the ending with the second outcome.",
-         false, -1, false, true},
-        {names::ending_outcome[2], "ending", "At the end of the ending with the third outcome.",
-         false, -1, false, true},
+        {names::ending_start, "ending", tr("sounds.ending_begins")},
+        {names::ending_scene[0], "ending", tr("sounds.scene_ending_first_four_moments")},
+        {names::ending_scene[1], "ending", tr("sounds.scene_ending_second_four_moments")},
+        {names::ending_scene[2], "ending", tr("sounds.scene_ending_third_four_moments")},
+        {names::ending_scene[3], "ending", tr("sounds.scene_ending_last_four_moments")},
+        {names::ending_page, "ending", tr("sounds.page_words_ending_comes_up")},
+        {names::ending_outcome[0], "ending", tr("sounds.end_ending_first_outcome"), false, -1,
+         false, true},
+        {names::ending_outcome[1], "ending", tr("sounds.end_ending_second_outcome"), false, -1,
+         false, true},
+        {names::ending_outcome[2], "ending", tr("sounds.end_ending_third_outcome"), false, -1,
+         false, true},
 
-        {names::silence, "", "As a tune is to end.", true},
-        {names::stop, "", "As everything is to be silent.", true},
-        {names::engines_quiet, "cockpit", "As the engines stop.", true},
-        {names::passage_gone_by, "cockpit", "As a fleet that was met is left behind.", true},
+        {names::silence, "", tr("sounds.tune_end"), true},
+        {names::stop, "", tr("sounds.everything_silent"), true},
+        {names::engines_quiet, "cockpit", tr("sounds.engines_stop"), true},
+        {names::passage_gone_by, "cockpit", tr("sounds.fleet_met_left_behind"), true},
     };
     return all;
 }
@@ -168,40 +141,35 @@ core::result<sound_file> read_sound_file(const project& pack, const std::string&
     };
     const auto files = pack.files();
     if (std::ranges::find(files, path) == files.end())
-        return core::fail(core::errc::not_found,
-                          "There is no file " + path +
-                              " in the pack. Put the file into the pack's folder first, for "
-                              "example as audio/door.wav, and name it by that path.");
+        return core::fail(core::errc::not_found, tr("sounds.there_no_file_pack_put", {path}));
     std::ifstream in(pack.dir() / std::filesystem::path(std::u8string(path.begin(), path.end())),
                      std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
                                           std::istreambuf_iterator<char>()};
     if (!in.is_open())
-        return refuse("The studio cannot open " + path + ". Check that you may read it.");
+        return refuse(tr("sounds.studio_cannot_open_check_you", {path}));
     constexpr std::string_view pointer = "version https://git-lfs";
     if (bytes.size() > pointer.size() && std::equal(pointer.begin(), pointer.end(), bytes.begin()))
-        return refuse(path + " has not been fetched yet: it only says where Git LFS keeps the "
-                             "sound. Run git lfs pull, and try again.");
+        return refuse(tr("sounds.has_not_been_fetched_yet", {path}));
     if (bytes.size() > audio::cue_player::largest_file)
-        return refuse(path + " is too large. The game plays files of up to 256 MB.");
+        return refuse(tr("sounds.too_large_game_plays_files", {path}));
     if (is_midi(path)) {
         const auto read = formats::decode_midi(bytes);
         if (!read)
-            return refuse("The game cannot play " + path + ": " + read.error().message + ".");
+            return refuse(tr("sounds.game_cannot_play", {path, read.error().message}));
         const auto song = audio::mt32_song::make(*read);
         if (!song)
-            return refuse("The game cannot play " + path + ": " + song.error().message + ".");
+            return refuse(tr("sounds.game_cannot_play", {path, song.error().message}));
         return sound_file{static_cast<double>(song->length()) / 1e9};
     }
     const auto clip = formats::decode_audio(bytes);
     if (!clip)
-        return refuse("The game cannot play " + path + ": " + clip.error().message +
-                      ". It plays WAV, OGG, FLAC and MP3 files of up to ten minutes.");
+        return refuse(tr("sounds.game_cannot_play_plays_wav", {path, clip.error().message}));
     if (clip->channels > 2)
-        return refuse(path + " has " + std::to_string(clip->channels) +
-                      " channels, and the game plays one or two. Export it as mono or stereo.");
+        return refuse(
+            tr("sounds.has_channels_game_plays_one", {path, std::to_string(clip->channels)}));
     if (clip->frames() == 0 || clip->rate <= 0)
-        return refuse(path + " has no sound in it.");
+        return refuse(tr("sounds.has_no_sound", {path}));
     return sound_file{static_cast<double>(clip->frames()) / clip->rate, clip->channels, clip->rate};
 }
 
@@ -234,7 +202,7 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
                 },
                 source);
             if (file && !files.contains(*file))
-                one.troubles.push_back("There is no file " + *file + " in the pack.");
+                one.troubles.push_back(tr("sounds.there_no_file_pack", {*file}));
         }
     }
     for (int number = 0; number < 256; ++number)
@@ -291,10 +259,11 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
     if (has("cockpit")) {
         const auto& world = game.data().fight_world;
         for (const auto& [number, name, when] :
-             {std::tuple{world.bump_sound, "effect.fight.bump", "As two hulls bump."},
-              std::tuple{world.heavy_sound, "effect.fight.bump_heavy", "As two hulls bump hard."},
+             {std::tuple{world.bump_sound, "effect.fight.bump", tr("sounds.two_hulls_bump")},
+              std::tuple{world.heavy_sound, "effect.fight.bump_heavy",
+                         tr("sounds.two_hulls_bump_hard")},
               std::tuple{world.scrape_sound, "effect.fight.scrape",
-                         "As one hull scrapes along another."}})
+                         tr("sounds.one_hull_scrapes_along_another")}})
             if (number >= 0)
                 by_number(number, name, when);
     }
@@ -303,12 +272,12 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
     if (has("cockpit"))
         for (const auto& name : cues.names())
             for (const auto& [prefix, when] :
-                 {std::pair{names::flight_prefix, "In the cockpit while no fight is on"},
-                  std::pair{names::fight_prefix, "In the cockpit while a fight is on"}})
+                 {std::pair{names::flight_prefix, tr("sounds.cockpit_while_no_fight_on")},
+                  std::pair{names::fight_prefix, tr("sounds.cockpit_while_fight_on")}})
                 if (name.size() > prefix.size() && name.starts_with(prefix)) {
                     auto& one = entry(name);
-                    one.heard.push_back(std::string(when) + ", at the stage of the game called " +
-                                        name.substr(prefix.size()) + ".");
+                    one.heard.push_back(tr("sounds.stage_game_called",
+                                           {std::string(when), name.substr(prefix.size())}));
                     one.loops = true;
                 }
 
@@ -324,8 +293,7 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
         if (!talking.contains(species.number) || !has("talk"))
             continue;
         const auto name = std::string(names::talk_prefix) + species.name;
-        const auto when =
-            "While a talk with the " + people_words(game, species.number) + " is open.";
+        const auto when = tr("sounds.while_talk_open", {people_words(game, species.number)});
         const auto& tune = species.presentation.talk_tune;
         const auto* const own = cues.find(name);
         if (tune) {
@@ -359,7 +327,7 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
                     places[bed.get<std::string>()].push_back(place);
             for (const auto& [bed, where] : places)
                 entry(bed).heard.push_back(
-                    "In the background of these screens: " + studio::listed(where) + ".");
+                    tr("sounds.background_these_screens", {studio::listed(where)}));
         }
 
     for (auto& [name, one] : out) {
@@ -367,17 +335,16 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
             std::vector<std::string> numbers;
             for (const int n : one.numbers_wanted)
                 numbers.push_back(std::to_string(n));
-            one.troubles.push_back("The game asks for it by the number " + studio::listed(numbers) +
-                                   ", which cues.json gives to no sound.");
+            one.troubles.push_back(
+                tr("sounds.game_asks_number_which_cues", {studio::listed(numbers)}));
         }
         if (one.there && one.people != 0)
-            one.troubles.push_back("The talk does not play it, because species.json gives the " +
-                                   people_words(game, one.people) + " no talk_tune.");
+            one.troubles.push_back(
+                tr("sounds.talk_does_not_play_because", {people_words(game, one.people)}));
         // (Which number a script or another file sends is not known.)
         if (one.there && !one.asked())
             for (const int n : one.numbers)
-                one.heard.push_back("Where a script asks for the number " + std::to_string(n) +
-                                    ".");
+                one.heard.push_back(tr("sounds.where_script_asks_number", {std::to_string(n)}));
     }
     return out;
 }

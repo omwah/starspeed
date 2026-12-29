@@ -7,6 +7,7 @@
 #include "games/common/old_names.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_game.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <charconv>
@@ -37,7 +38,7 @@ public:
     core::result<vfs::bytes> read(const std::string& path) const override {
         const auto found = files_.find(path);
         if (found == files_.end())
-            return core::fail(core::errc::not_found, "there is no " + path);
+            return core::fail(core::errc::not_found, tr("held_game.there_no", {path}));
         if (const auto given = with_.find(found->second); given != with_.end()) {
             texts_->emplace(found->second, given->second);
             return vfs::bytes(given->second.begin(), given->second.end());
@@ -46,7 +47,7 @@ public:
         if (!text)
             return std::unexpected(text.error());
         if (!*text)
-            return core::fail(core::errc::not_found, "there is no " + path);
+            return core::fail(core::errc::not_found, tr("held_game.there_no", {path}));
         texts_->emplace(found->second, **text);
         return vfs::bytes((*text)->begin(), (*text)->end());
     }
@@ -124,7 +125,7 @@ std::string held_game::species_name(int number) const {
         return "nobody";
     if (const auto* const found = data().traits(number))
         return found->name;
-    return number == 1 ? "the player's people" : "species " + std::to_string(number);
+    return number == 1 ? "the player's people" : tr("held_game.species", {std::to_string(number)});
 }
 
 std::vector<int> held_game::legs(int number, int distance) const {
@@ -234,11 +235,10 @@ core::result<held_game> read_game_of(const project& pack,
         for (const auto& [number, cluster] : out.clusters)
             for (const auto& system : cluster.systems)
                 if (system.species > 1 && !data.traits(system.species))
-                    return core::fail(core::errc::invalid,
-                                      "clusters/" + std::to_string(number) +
-                                          ".json: " + system.name + " is held by species " +
-                                          std::to_string(system.species) +
-                                          ", which species.json does not have");
+                    return core::fail(
+                        core::errc::invalid,
+                        tr("held_game.clusters_json_held_species_which",
+                           {std::to_string(number), system.name, std::to_string(system.species)}));
     out.files->log_reads(nullptr);
     for (const auto& one : asked)
         out.asked.insert(one.path);
@@ -256,10 +256,7 @@ core::result<held_game> read_held_game(const project& pack,
         if (is_data_file(path) || path.starts_with("dialog/") ||
             std::ranges::any_of(asked, [&](const auto& one) { return one.path == path; }))
             return core::fail(core::errc::unsupported,
-                              "The studio cannot judge the pack's game, because " + link +
-                                  " is a link. The game reads the file the link points to, and "
-                                  "the studio follows no links. Put the file itself in the place "
-                                  "of the link, and run the command again.");
+                              tr("held_game.studio_cannot_judge_packs_game", {link}));
     }
     return out;
 }
@@ -268,7 +265,7 @@ core::result<held_game> read_game(const project& pack) {
     auto game = read_held_game(pack);
     if (!game && game.error().code != core::errc::unsupported)
         return core::fail(core::errc::invalid,
-                          "The game cannot read the pack as it is: " + game.error().message);
+                          tr("held_game.game_cannot_read_pack", {game.error().message}));
     return game;
 }
 
@@ -277,11 +274,7 @@ bool from_program(const held_game& game, const std::string& file) {
 }
 
 std::string copy_it_first(const held_game& game, const std::string& file) {
-    return "The pack has no " + file +
-           ", so the game uses the program's own copy of that file, and the studio changes only "
-           "the pack's files. Copy " +
-           file + " from the game whose module the pack runs on (" + game.host->game_module() +
-           ") into the pack's folder first.";
+    return tr("held_game.pack_has_no_game_uses", {file, game.host->game_module()});
 }
 
 std::vector<std::string> what_saves_lack(const held_game& before, const held_game& after) {
@@ -299,8 +292,7 @@ std::vector<std::string> what_saves_lack(const held_game& before, const held_gam
         };
         for (const auto& screen : old.saving.checkpoints)
             if (!goes_on(screen))
-                out.push_back("rules/saving.json: a game saved at '" + screen +
-                              "' goes on there, and it is no checkpoint any more");
+                out.push_back(tr("held_game.rules_saving_json_game_saved", {screen}));
         // (A room is entered again over the checkpoint it is inside, or over a system's page.)
         std::set<std::string> under;
         if (old.saving.allows("room")) {
@@ -312,8 +304,7 @@ std::vector<std::string> what_saves_lack(const held_game& before, const held_gam
             if (goes_on(screen) &&
                 (!now.saving.allows("room") ||
                  (screen != "system_view" && now.saving.resume_for("room") != screen)))
-                out.push_back("rules/saving.json: a game saved in a room goes on in it over '" +
-                              screen + "', and a room is not inside that checkpoint any more");
+                out.push_back(tr("held_game.rules_saving_json_game_saved_room", {screen}));
     }
 
     // What lets a game saved before an earlier change of the pack be read.
@@ -324,17 +315,14 @@ std::vector<std::string> what_saves_lack(const held_game& before, const held_gam
                 continue; // (told above)
             const auto& is_now = now.items->at(at);
             if (item.added_later && !is_now.added_later)
-                out.push_back("rules/items.json: a game saved before '" + item.id +
-                              "' was added does not know it, and added_later is not true any more");
+                out.push_back(tr("held_game.rules_items_json_game_saved", {item.id}));
             for (const auto& former : item.formerly)
                 if (std::ranges::find(is_now.formerly, former) == is_now.formerly.end())
-                    out.push_back("rules/items.json: a game saved when '" + item.id +
-                                  "' was named '" + former +
-                                  "' has that name, and formerly does not give it any more");
+                    out.push_back(
+                        tr("held_game.rules_items_json_game_saved_when", {item.id, former}));
         }
     if (old.ship.complete() && old.ship.refit_saved && now.ship.complete() && !now.ship.refit_saved)
-        out.push_back("rules/ship.json: a game saved with a ship of other sockets is not refitted, "
-                      "as refit_saved_ships is not true any more");
+        out.push_back(tr("held_game.rules_ship_json_game_saved"));
     return out;
 }
 

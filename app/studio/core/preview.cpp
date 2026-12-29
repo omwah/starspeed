@@ -3,6 +3,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/run_program.h"
 #include "studio/core/scratch.h"
+#include "studio/core/strings.h"
 
 #include <charconv>
 #include <chrono>
@@ -53,10 +54,7 @@ core::result<std::vector<std::string>> arguments(const project& pack, const scra
                           std::ios::binary);
         out << set->dump(2);
         if (!out.flush())
-            return core::fail(core::errc::io,
-                              "The studio could not write a copy of the room to draw it without "
-                              "its particles. Check that the system's temporary folder can be "
-                              "written to and has room.");
+            return core::fail(core::errc::io, tr("preview.studio_could_not_write_copy"));
     }
     std::ofstream(room.dir() / "settings.toml").close();
     std::vector<std::string> out{"--data",
@@ -125,14 +123,13 @@ core::result<std::string> render(const project& pack, const fs::path& game, cons
         if (!ran)
             return std::unexpected(ran.error());
         if (ran->status != 0 || !fs::is_regular_file(picture, error))
-            return core::fail(core::errc::invalid, "The game gave no picture at tick " +
-                                                       std::to_string(tick) + ". The game says:\n" +
-                                                       last_words(ran->printed));
+            return core::fail(core::errc::invalid,
+                              tr("preview.game_gave_no_picture_tick",
+                                 {std::to_string(tick), last_words(ran->printed)}));
         fs::copy_file(picture, file, fs::copy_options::overwrite_existing, error);
         if (error)
             return core::fail(core::errc::io,
-                              "The studio cannot write " + utf8(file) +
-                                  ". Check that its folder exists and can be written to.");
+                              tr("preview.studio_cannot_write_check_folder", {utf8(file)}));
         constexpr std::string_view by = "drawn by ";
         if (const auto at = ran->printed.rfind(by); at != std::string::npos) {
             const auto from = at + by.size(), to = ran->printed.find('\n', from);
@@ -164,7 +161,7 @@ core::result<void> may_film(const project& pack, const fs::path& out) {
     const fs::path real = fs::weakly_canonical(fs::absolute(out, error), error);
     const auto inside = real.lexically_relative(pack.dir());
     if (!error && !inside.empty() && *inside.begin() != "..")
-        return core::fail(core::errc::invalid, "The studio does not write a video into the pack.");
+        return core::fail(core::errc::invalid, tr("preview.studio_does_not_write_video"));
     if (!fs::exists(out, error))
         return {};
     // (An MP4 or a MOV names its kind from the fifth byte; a Matroska file has its own start.)
@@ -173,8 +170,7 @@ core::result<void> may_film(const project& pack, const fs::path& out) {
     if (!in.read(head, 8) || (std::string_view(head + 4, 4) != "ftyp" &&
                               std::string_view(head, 4) != "\x1a\x45\xdf\xa3"))
         return core::fail(core::errc::invalid,
-                          "The studio did not write " + utf8(out) +
-                              ", because a file is already there and it is not a video.");
+                          tr("preview.studio_did_not_write_because", {utf8(out)}));
     return {};
 }
 
@@ -234,9 +230,9 @@ core::result<std::string> video_job::run(const std::atomic<bool>* stop) {
     }
     if (ran->status != 0 || !fs::is_regular_file(s.out, error))
         return core::fail(core::errc::invalid,
-                          "The game made no video. The game says:\n" + last_words(ran->printed));
+                          tr("preview.game_made_no_video_game", {last_words(ran->printed)}));
     const auto at = ran->printed.rfind("wrote ");
-    return at == std::string::npos ? "wrote " + utf8(s.out)
+    return at == std::string::npos ? tr("preview.wrote", {utf8(s.out)})
                                    : ran->printed.substr(at, ran->printed.find('\n', at) - at);
 }
 
@@ -262,8 +258,7 @@ core::result<std::vector<std::string>> timeline(const project& pack, const fs::p
         return std::unexpected(ran.error());
     if (ran->status != 0)
         return core::fail(core::errc::invalid,
-                          "The game could not play the scene. The game says:\n" +
-                              last_words(ran->printed));
+                          tr("preview.game_could_not_play_scene", {last_words(ran->printed)}));
     std::vector<std::string> lines;
     for (std::size_t from = 0; from < ran->printed.size();) {
         auto to = ran->printed.find('\n', from);

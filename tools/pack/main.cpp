@@ -12,6 +12,8 @@
 //   starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
 //   starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>]
 //                                [--ledger --licence <id>]
+#include "core/program_folder.h"
+#include "core/words.h"
 #include "pack/pack_tool.h"
 
 #include <iostream>
@@ -19,6 +21,10 @@
 #include <vector>
 
 int main(int argc, char** argv) {
+    namespace core = starspeed::core;
+    for (const auto& wrong :
+         core::load_words({core::program_folder() / "lang"}, core::language_asked({})))
+        std::cerr << wrong << "\n";
     std::vector<std::string> args(argv + 1, argv + argc);
     return starspeed::tools::pack::run(args, std::cout, std::cerr);
 }

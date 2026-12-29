@@ -27,8 +27,10 @@ if(TARGET mt32emu AND NOT WIN32)
 endif()
 
 if(TARGET starspeed::platform)
-  install(DIRECTORY app/studio/fonts app/studio/lang DESTINATION studio-data COMPONENT starspeed)
+  install(DIRECTORY app/studio/fonts DESTINATION studio-data COMPONENT starspeed)
 endif()
+install(DIRECTORY app/studio/lang DESTINATION studio-data COMPONENT starspeed)
+install(DIRECTORY lang DESTINATION . COMPONENT starspeed)
 
 install(DIRECTORY packs/examples DESTINATION packs COMPONENT starspeed PATTERN "__pycache__" EXCLUDE)
 install(DIRECTORY docs DESTINATION . COMPONENT starspeed)

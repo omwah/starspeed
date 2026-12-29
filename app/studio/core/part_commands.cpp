@@ -7,6 +7,7 @@
 #include "studio/core/made_files.h"
 #include "studio/core/part_facts.h"
 #include "studio/core/socket_edit.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
 
@@ -48,11 +49,9 @@ void say_words(data_edit& to, const project& pack, const held_game& game, int it
         made = made || (makers && !tool_that_writes(*makers, one.file, {}).empty());
     }
     if (!files.empty())
-        to.say(
-            "The words the player reads of " + part_name(game, item) +
-            " are not changed with it. Look whether they are still true: they are in " +
-            listed(files) + "." +
-            (made ? " A tool of the pack writes them, so change the words the tool reads." : ""));
+        to.say(tr("part.words_player_reads_not_changed",
+                  {part_name(game, item), listed(files),
+                   (made ? tr("part.tool_pack_writes_them_change") : "")}));
 }
 
 result list(studio_session& on, const std::string&, const json&) {
@@ -75,16 +74,14 @@ result set(studio_session& on, const std::string& command, const json& args) {
         values.push_back(std::move(one.value));
     const auto& id = part_id(game, item);
     if (args["values"].empty())
-        return refuse("Give at least one value, for example values={\"" + values.front().name +
-                      "\": 1}. The values of " + id + " are: " + listed(value_names(values)) + ".");
+        return refuse(tr("part.give_least_one_value_values",
+                         {values.front().name, id, listed(value_names(values))}));
     data_edit edit(on);
     for (const auto& [name, now] : args["values"].items()) {
         const auto found = std::ranges::find(values, name, &named_value::name);
         if (found == values.end())
-            return refuse("The part " + id + " has no value named " + name +
-                          ". Its values are: " + listed(value_names(values)) +
-                          ". Which sockets take it is changed with part.sockets, and what it adds "
-                          "above a count with part.bonus.");
+            return refuse(
+                tr("part.part_has_no_value_named", {id, name, listed(value_names(values))}));
         if (const auto ok = set_named(edit, game, *found, now); !ok)
             return std::unexpected(ok.error());
     }
@@ -117,10 +114,8 @@ result change_sockets(studio_session& on, const std::string& command, const json
     const auto& wanted = *named;
     for (std::size_t s = 0; s < count; ++s)
         if (!wanted.contains(s) && bay->sockets[s].takes == std::vector<std::string>{id})
-            return refuse("Socket " + std::to_string(s + 1) + " of the bay " + name +
-                          " takes only " + id +
-                          ", and a socket must take at least one part. Let it take another "
-                          "part first, with part.sockets for that part.");
+            return refuse(
+                tr("part.socket_bay_takes_only_socket", {std::to_string(s + 1), name, id}));
     // (Such an encounter could not be played any more.)
     std::vector<std::string> fitted_by;
     for (const auto& one : encounters_fitting(game, id))
@@ -128,13 +123,9 @@ result change_sockets(studio_session& on, const std::string& command, const json
         if (one.bay == name && !wanted.contains(one.socket) && one.socket < count &&
             std::ranges::find(bay->sockets[one.socket].takes, id) !=
                 bay->sockets[one.socket].takes.end())
-            fitted_by.push_back(one.encounter + " (socket " + std::to_string(one.socket + 1) + ")");
+            fitted_by.push_back(tr("part.socket", {one.encounter, std::to_string(one.socket + 1)}));
     if (!fitted_by.empty())
-        return refuse(std::string("These encounters fit the player's ship with ") + id +
-                      " in a socket of the bay " + name +
-                      " that is not to take it any more: " + listed(fitted_by) +
-                      ". Such an encounter would not start. Change the player's parts in the "
-                      "encounter first, or leave the socket as it is. Nothing was written.");
+        return refuse(tr("part.these_encounters_fit_players_ship", {id, name, listed(fitted_by)}));
     data_edit edit(on);
     if (const auto ok = take_in_sockets(edit, b, id, wanted); !ok)
         return std::unexpected(ok.error());
@@ -148,15 +139,12 @@ result change_sockets(studio_session& on, const std::string& command, const json
                         "new_ship/fitted/" + place_part(name) + "/" + std::to_string(s), nullptr);
                     !ok)
                     return std::unexpected(ok.error());
-                edit.say("Socket " + std::to_string(s + 1) + " of the bay " + name +
-                         " is now empty in a new game's ship, because it held " + id + ".");
+                edit.say(tr("part.socket_bay_now_empty_new", {std::to_string(s + 1), name, id}));
             }
     return edit.finish(command, args, game, [&](data_edit& to, const held_game& after) {
         // (Where they no longer load, begun games take nothing.)
         if (after.data().ship.bays != bays && what_saves_lack(game, after).empty())
-            to.say("Which sockets take a part is read as a game starts, so games already begun "
-                   "take the change too. What is fitted in them stays as it is where the socket "
-                   "still takes it.");
+            to.say(tr("part.which_sockets_take_part_read"));
         say_results(to, game, after);
     });
 }
@@ -177,21 +165,18 @@ result bonus(studio_session& on, const std::string& command, const json& args) {
         std::vector<std::string> known;
         for (const auto& one : extra_roles())
             known.push_back(std::string(one.name) + " (" + one.words + ")");
-        return refuse("Parts above a count cannot add to " + name +
-                      ". They can add to: " + listed(known) + ".");
+        return refuse(tr("part.parts_above_count_cannot_add", {name, listed(known)}));
     }
     const std::string at = std::string("above_count/") + role->name;
     data_edit edit(on);
     const auto held = edit.value(ship_rules_file, at);
     if (!args.contains("part")) {
         if (args.contains("above") || args.contains("percent"))
-            return refuse("Say which part adds it, for example part=" +
-                          (held.is_object() ? held.value("part", std::string("eye"))
-                                            : part_id(*game, parts_of(*game).front())) +
-                          ". Without part, above and percent, the command takes the bonus away.");
+            return refuse(tr("part.say_which_part_adds_part",
+                             {(held.is_object() ? held.value("part", std::string("eye"))
+                                                : part_id(*game, parts_of(*game).front()))}));
         if (held.is_null())
-            return refuse("No part above a count adds to " + std::string(role->words) +
-                          ", so there is nothing to take away.");
+            return refuse(tr("part.no_part_above_count_adds", {std::string(role->words)}));
         if (const auto ok = edit.remove(ship_rules_file, at, true); !ok)
             return std::unexpected(ok.error());
     } else {
@@ -201,19 +186,16 @@ result bonus(studio_session& on, const std::string& command, const json& args) {
         const auto& id = part_id(*game, *item);
         const int sockets = sockets_taking(*game, *item);
         if (sockets == 0)
-            return refuse("No socket of the ship takes " + id +
-                          ", so none can be fitted above a count. Let a socket take it first, with "
-                          "part.sockets.");
+            return refuse(tr("part.no_socket_ship_takes_none", {id}));
         json now = held.is_object() ? held : json::object();
         now["part"] = id;
         const auto number = [&](const char* key, int usual, int least,
                                 int most) -> core::result<void> {
             if (args.contains(key)) {
                 if (!whole_from(args[key], least, most))
-                    return refuse(std::string(key) + " must be a whole number from " +
-                                  std::to_string(least) + " to " + std::to_string(most) +
-                                  ", for example " + key + "=" + std::to_string(usual) +
-                                  ", and not " + one_line(args[key]) + ".");
+                    return refuse(tr("part.must_whole_number_from_not",
+                                     {std::string(key), std::to_string(least), std::to_string(most),
+                                      key, std::to_string(usual), one_line(args[key])}));
                 now[key] = args[key];
             } else if (!now.contains(key)) {
                 now[key] = usual;
@@ -237,12 +219,11 @@ result bonus(studio_session& on, const std::string& command, const json& args) {
             return std::unexpected(ok.error());
         }
         if (now["above"].get<int>() >= sockets)
-            edit.say("The ship has " + std::to_string(sockets) + " sockets that take " + id +
-                     ", so no ship has more than " + std::to_string(now["above"].get<int>()) +
-                     " and nothing is added.");
+            edit.say(tr("part.ship_has_sockets_take_no",
+                        {std::to_string(sockets), id, std::to_string(now["above"].get<int>())}));
         if (held.is_object() && held.value("part", std::string()) != id)
-            edit.say(held.value("part", std::string()) + " no longer adds to " + role->words +
-                     ", because only one part can.");
+            edit.say(tr("part.no_longer_adds_because_only",
+                        {held.value("part", std::string()), role->words}));
     }
     return edit.finish(command, args, *game, [&](data_edit& to, const held_game& after) {
         say_results(to, *game, after);
@@ -252,50 +233,27 @@ result bonus(studio_session& on, const std::string& command, const json& args) {
 } // namespace
 
 void add_part_commands(std::vector<command>& all) {
-    static const argument part{"part", type::text, true, "the part's id, or its name"};
-    all.push_back({"part.list",
-                   false,
-                   "every part a ship fits: its id and name, the bays whose sockets take it, and "
-                   "how many a new game's ship has fitted",
-                   {},
-                   list});
-    all.push_back({"part.show",
-                   false,
-                   "what a part does: what the ship gives with none of it fitted, one, two and so "
-                   "on, in units a player knows; which sockets take it; who uses and trades it; "
-                   "and the values that can be changed",
-                   {part},
-                   show});
-    all.push_back({"part.set", true, "changes values of a part. part.show lists them",
-                   with_data_arguments({part,
-                                        {"values", type::object, true,
-                                         "the values by name, for example "
-                                         "{\"power_per_cell\": 40}; null takes a value that may "
-                                         "be left out of its file"}}),
-                   set});
+    static const argument part{"part", type::text, true, tr("part.parts_id_name")};
+    all.push_back({"part.list", false, tr("part.every_part_ship_fits_id"), {}, list});
+    all.push_back({"part.show", false, tr("part.what_part_does_what_ship"), {part}, show});
     all.push_back(
-        {"part.sockets", true,
-         "says which sockets of a bay take the part. A new game's ship has a socket empty that no "
-         "longer takes what it held",
-         with_data_arguments({part,
-                              {"bay", type::text, true, "the bay's name"},
-                              {"sockets", type::list, true,
-                               "the numbers, from 1, of all sockets of the bay that are to take "
-                               "it; [] for none"}}),
-         change_sockets});
-    all.push_back(
-        {"part.bonus", true,
-         "says which part adds something where more of it is fitted than a count, or takes that "
-         "away where no part is given",
+        {"part.set", true, tr("part.changes_values_part_part_show"),
          with_data_arguments(
-             {{"adds_to", type::text, true, "gun_rate, drive, turn, shield_front or shield_back"},
-              {"part", type::text, false, "the part that adds it; left out, none does any more"},
-              {"above", type::whole, false,
-               "how many of the part add nothing; left out, as it is, or as many as a new game's "
-               "ship has"},
-              {"percent", type::whole, false,
-               "what each one above that adds, in percent; left out, as it is, or 15"}}),
-         bonus});
+             {part, {"values", type::object, true, tr("part.values_name_power_per_cell")}}),
+         set});
+    all.push_back({"part.sockets", true, tr("part.says_which_sockets_bay_take"),
+                   with_data_arguments(
+                       {part,
+                        {"bay", type::text, true, tr("part.bays_name")},
+                        {"sockets", type::list, true, tr("part.numbers_from_1_all_sockets")}}),
+                   change_sockets});
+    all.push_back({"part.bonus", true, tr("part.says_which_part_adds_something"),
+                   with_data_arguments(
+                       {{"adds_to", type::text, true, tr("part.gun_rate_drive_turn_shield")},
+                        {"part", type::text, false, tr("part.part_adds_left_out_none")},
+                        {"above", type::whole, false, tr("part.how_many_part_add_nothing")},
+                        {"percent", type::whole, false, tr("part.what_each_one_above_adds")}}),
+                   bonus});
 }
 
 } // namespace starspeed::studio

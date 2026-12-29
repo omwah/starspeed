@@ -2,6 +2,7 @@
 
 #include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/trade_page.h"
 #include "studio/core/word_links.h"
 
@@ -98,12 +99,8 @@ std::optional<std::vector<word_room>> rooms_of(const json& value) {
 }
 
 std::unexpected<core::error> wrong(const std::string& why) {
-    return core::fail(core::errc::invalid,
-                      std::string(made_files_path) +
-                          ", the list of the files the pack's tools write, cannot be read: " + why +
-                          " It is written as {\"tools\": [{\"run\": \"python3 "
-                          "tools/layouts.py\", \"writes\": [\"layouts/chart.json\"], "
-                          "\"reads\": []}]}.");
+    return core::fail(core::errc::invalid, tr("made_files.list_files_packs_tools_write",
+                                              {std::string(made_files_path), why}));
 }
 
 core::result<list> list_of(const project& pack) {
@@ -115,19 +112,16 @@ core::result<list> list_of(const project& pack) {
         return list{};
     const auto doc = parse_json(**text);
     if (!doc)
-        return wrong("it " + doc.error().message + ".");
+        return wrong(tr("made_files.it", {doc.error().message}));
     if (!doc->is_object() || !doc->contains("tools") || !doc->at("tools").is_array() ||
         doc->size() != 1u + (doc->contains("item_list") ? 1u : 0u) +
                            (doc->contains("same_words") ? 1u : 0u) +
                            (doc->contains("word_rooms") ? 1u : 0u))
-        return wrong("it must be an object with the key \"tools\", whose value is a list, and it "
-                     "may have the keys \"item_list\", \"same_words\" and \"word_rooms\".");
+        return wrong(tr("made_files.must_object_key_tools_whose"));
     if (doc->contains("item_list")) {
         const auto& list = doc->at("item_list");
         if (!list.is_string() || !list.get<std::string>().ends_with(".lua"))
-            return wrong(
-                "\"item_list\" must name the script that lists the items' ids, for example "
-                "\"items.lua\".");
+            return wrong(tr("made_files.item_list_must_name_script"));
     }
     list out;
     if (doc->contains("same_words")) {
@@ -135,23 +129,19 @@ core::result<list> list_of(const project& pack) {
         if (!pairs || std::ranges::any_of(*pairs, [](const auto& pair) {
                 return parts_of_place(pair.second).second.empty();
             }))
-            return wrong("\"same_words\" must be a list of pairs of places that hold the same "
-                         "words, as [[\"words/screens.json#systems\", "
-                         "\"content/screen_words.json#system_page/descriptions\"]].");
+            return wrong(tr("made_files.same_words_must_list_pairs"));
         out.same_words = std::move(*pairs);
     }
     if (doc->contains("word_rooms")) {
         auto rooms = rooms_of(doc->at("word_rooms"));
         if (!rooms)
-            return wrong("\"word_rooms\" must be a list of the room that words have on their page, "
-                         "as [{\"words\": \"words/screens.json#log\", \"font\": \"body\", "
-                         "\"size\": 0, \"width\": 560, \"lines\": 1}].");
+            return wrong(tr("made_files.word_rooms_must_list_room"));
         out.rooms = std::move(*rooms);
     }
     for (const auto& one : doc->at("tools")) {
         if (!one.is_object() || !one.contains("run") || !one.at("run").is_string() ||
             !one.contains("writes"))
-            return wrong("each tool must have \"run\", a text, and \"writes\", a list of files.");
+            return wrong(tr("made_files.each_tool_must_have_run"));
         maker made{one.at("run").get<std::string>(), {}, {}, {}, {}, false, false};
         for (const auto& [key, value] : one.items()) {
             if (key == "run")
@@ -159,43 +149,34 @@ core::result<list> list_of(const project& pack) {
             if (key == "trade_page") {
                 made.trade_page = trade_sources(value);
                 if (!made.trade_page)
-                    return wrong("\"trade_page\" must say where the tool reads each item's words "
-                                 "and picture, as {\"words\": \"words/screens.json#trade/about\", "
-                                 "\"pictures\": \"tools/trade_pictures.json\"}.");
+                    return wrong(tr("made_files.trade_page_must_say_where"));
                 continue;
             }
             if (key == "words") {
                 auto pairs = pairs_of_places(value);
                 if (!pairs)
-                    return wrong("\"words\" must be a list of pairs: where the tool reads words, "
-                                 "and where it "
-                                 "writes them as they are, as [[\"words/screens.json#log\", "
-                                 "\"log_words.lua\"]].");
+                    return wrong(tr("made_files.words_must_list_pairs_where"));
                 made.words = std::move(*pairs);
                 continue;
             }
             if (key == "hold_slots" || key == "part_columns") {
                 if (!value.is_boolean())
-                    return wrong("\"" + key + "\" must be true or false.");
+                    return wrong(tr("made_files.must_true_false", {key}));
                 (key == "hold_slots" ? made.hold_slots : made.part_columns) = value.get<bool>();
                 continue;
             }
             if (key == "socket_words") {
                 if (!value.is_boolean())
-                    return wrong("\"socket_words\" must be true or false.");
+                    return wrong(tr("made_files.socket_words_must_true_false"));
                 made.socket_words = value.get<bool>();
                 continue;
             }
             if (key != "writes" && key != "reads")
-                return wrong(
-                    "a tool has \"run\", \"writes\", \"reads\", \"trade_page\", "
-                    "\"words\", \"hold_slots\", \"part_columns\" and \"socket_words\", and "
-                    "not \"" +
-                    key + "\".");
+                return wrong(tr("made_files.tool_has_run_writes_reads", {key}));
             if (!value.is_array() || !std::ranges::all_of(value, [](const json& v) {
                     return v.is_string() && !v.get<std::string>().empty();
                 }))
-                return wrong("\"" + key + "\" must be a list of files.");
+                return wrong(tr("made_files.must_list_files", {key}));
             (key == "writes" ? made.writes : made.reads) = value.get<std::vector<std::string>>();
         }
         out.tools.push_back(std::move(made));
@@ -266,15 +247,13 @@ std::optional<std::string> written_by_a_tool(const std::vector<maker>& makers,
                 only_room_items_differ(before, after, one.hold_slots, one.part_columns,
                                        one.socket_words))
                 continue;
-            const std::string tail =
-                ", which would write over the change. Change what the tool makes it from, then run "
-                "the tool in the pack's folder";
+            const std::string tail = tr("made_files.which_would_write_over_change");
             if (key.empty())
-                return "it is written by the tool '" + one.run + "'" + tail;
+                return tr("made_files.written_tool", {one.run, tail});
             const auto was = json_at(before, key), is = json_at(after, key);
             if (was.has_value() != is.has_value() || (was && *was != *is))
-                return "what it has under \"" + std::string(key) + "\" is written by the tool '" +
-                       one.run + "'" + tail;
+                return tr("made_files.what_has_under_written_tool",
+                          {std::string(key), one.run, tail});
         }
     return std::nullopt;
 }

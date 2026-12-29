@@ -2,7 +2,7 @@
 
 #include "studio/window/layout_draw.h"
 #include "studio/window/resource_picture.h"
-#include "studio/window/strings.h"
+#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 
 #include <SDL3/SDL.h>

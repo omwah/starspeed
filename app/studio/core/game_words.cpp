@@ -8,6 +8,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/talk.h"
 #include "studio/core/trade_page.h"
@@ -500,9 +501,7 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
             continue;
         if (file.starts_with("rooms/"))
             if (const auto by = room_made_by(pack, file, text))
-                why_file[file] = "The room is made by " + *by +
-                                 ", which would write over the change. Change the words there, or "
-                                 "take the room over with the command room.take_over.";
+                why_file[file] = tr("game_words.room_made_which_would_write", {*by});
         // (The game looks into every file of clusters/ for the place it begins at, and has systems
         // of the numbered ones alone.)
         const bool read =
@@ -514,15 +513,13 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
                                       })
                 : !is_data_file(file) || game.asked.contains(vfs::normalise_path(file));
         if (!read)
-            why_file[file] =
-                "The game does not read " + file + ", so a change of its words would do nothing.";
+            why_file[file] = tr("game_words.game_does_not_read_change", {file});
         for (auto& one : words_in(file, *doc)) {
             if (one.in == shown_in::description) {
                 const auto index = std::stoul(place_parts(one.at).back());
-                one.shows =
-                    "What the page of the system " +
-                    (index < system_names.size() ? system_names[index] : std::to_string(index)) +
-                    " says of it.";
+                one.shows = tr(
+                    "game_words.what_page_system_says",
+                    {(index < system_names.size() ? system_names[index] : std::to_string(index))});
             }
             by_place.emplace(word_at{file, one.at}, all.size());
             all.push_back({{{file, one.at},
@@ -608,19 +605,16 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
         if (made.shows.empty())
             for (const auto& one : made.at)
                 if (one.place.file.ends_with(".lua") && !one.made_by.empty())
-                    made.shows = "Shown by the scripts that read " + one.place.file + ".";
+                    made.shows = tr("game_words.shown_scripts_read", {one.place.file});
         if (made.shows.empty())
             made.shows = main.place.file.ends_with(".lua")
-                             ? "Said by the script " + main.place.file + "."
+                             ? tr("game_words.said_script", {main.place.file})
                              : main.shows;
         if (main.place.file.ends_with(".lua") && main.made_by.empty())
-            made.why_not = "The words are in a script that a person wrote, which the studio only "
-                           "reads. Change them in " +
-                           main.place.file + ".";
+            made.why_not = tr("game_words.words_script_person_wrote_which", {main.place.file});
         else if (!main.made_by.empty())
-            made.why_not = "The tool '" + main.made_by + "' writes " + main.place.file +
-                           " and makes these words. Change them in the tool or in what it reads, "
-                           "and run it again in the pack's folder.";
+            made.why_not =
+                tr("game_words.tool_writes_makes_these_words", {main.made_by, main.place.file});
         // (All the places are changed together, so one that cannot be keeps the others as they
         // are.)
         for (const auto& one : made.at)
@@ -643,19 +637,21 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
 
 std::string room_words(const game_word& one) {
     if (one.captions)
-        return *one.captions == 1 ? "It is shown in one caption."
-                                  : "It is shown in " + std::to_string(*one.captions) +
-                                        " captions, one after another.";
+        return *one.captions == 1 ? tr("game_words.shown_one_caption")
+                                  : tr("game_words.shown_captions_one_after_another",
+                                       {std::to_string(*one.captions)});
     if (!one.fit)
-        return "The studio does not know how much room there is. Look at them in the game.";
+        return tr("game_words.studio_does_not_know_how");
     const auto& fit = *one.fit;
     const std::string has = std::to_string(one.words.size()) +
                             (one.words.size() == 1 ? " letter" : " letters"),
-                      room = "about " + std::to_string(fit.letters) +
-                             (fit.lines == 1 ? " on the line."
-                                             : " on the " + std::to_string(fit.lines) + " lines.");
-    return fit.fits ? "They fit: they have " + has + ", and there is room for " + room
-                    : "They do not fit: they have " + has + ", and there is room for " + room;
+                      room = tr("game_words.about",
+                                {std::to_string(fit.letters),
+                                 (fit.lines == 1
+                                      ? tr("game_words.on_line")
+                                      : tr("game_words.on_lines", {std::to_string(fit.lines)}))});
+    return fit.fits ? tr("game_words.they_fit_they_have_there", {has, room})
+                    : tr("game_words.they_do_not_fit_they", {has, room});
 }
 
 std::string told_place(const word_at& place) {
@@ -721,9 +717,8 @@ std::optional<std::string> no_room_on_page(const held_game& game, const std::str
             continue;
         const auto fit = std::clamp<long long>(static_cast<long long>(words.size()) * room / wide,
                                                0, static_cast<long long>(words.size()) - 1);
-        return "the words \"" + words + "\" are too long for their line in " + file +
-               ": there is room for about " + std::to_string(fit) + " letters, and they have " +
-               std::to_string(words.size()) + ". Give shorter words.";
+        return tr("game_words.words_too_long_their_line",
+                  {words, file, std::to_string(fit), std::to_string(words.size())});
     }
     return std::nullopt;
 }
@@ -737,40 +732,31 @@ std::optional<std::string> letters_fault(const std::string& words, const std::st
         while (end < words.size() && (static_cast<unsigned char>(words[end]) & 0xC0) == 0x80)
             ++end;
         // (A control character is not shown: it would break the sentence too.)
-        return (c < 0x20 || c == 0x7f
-                    ? std::string("The name has a character that is no letter or sign")
-                    : "The name has a character the game cannot show: '" +
-                          words.substr(i, end - i) + "'") +
-               ". Only plain English letters, digits, spaces and punctuation can be used, for "
-               "example " +
-               example + ".";
+        return tr("game_words.only_plain_english_letters_digits",
+                  {(c < 0x20 || c == 0x7f ? tr("game_words.name_has_character_no_letter")
+                                          : tr("game_words.name_has_character_game_cannot",
+                                               {words.substr(i, end - i)})),
+                   example});
     }
     if (const auto at = words.find_first_of("%{["); at != std::string::npos)
-        return std::string("The name must not have the sign ") + words[at] +
-               ", because the game reads %, { and [ as the place of something it fills in. Leave "
-               "the sign out, for example " +
-               example + ".";
+        return tr("game_words.name_must_not_have_sign", {words[at], example});
     return std::nullopt;
 }
 
 std::optional<std::string> words_fault(const std::string& was, const std::string& now,
                                        bool in_talk) {
     if (now.find_first_not_of(' ') == std::string::npos)
-        return "The words must not be empty. Give at least one letter, for example text=\"The "
-               "fleet has gone.\"";
+        return tr("game_words.words_must_not_empty_give");
     for (std::size_t i = 0; i < now.size(); ++i) {
         const auto c = static_cast<unsigned char>(now[i]);
         if (c == '\n' || c == '\r')
-            return "The words must be one line, without a line break. The game breaks them itself "
-                   "where they need more lines. For example text=\"The fleet has gone.\"";
+            return tr("game_words.words_must_one_line_without");
         if (c >= 0x20 && c < 0x7f)
             continue;
         std::size_t end = i + 1;
         while (end < now.size() && (static_cast<unsigned char>(now[end]) & 0xC0) == 0x80)
             ++end;
-        return "The words have a character the game cannot show: '" + now.substr(i, end - i) +
-               "'. Only plain English letters, digits, spaces and punctuation can be used, for "
-               "example ' and \" in place of curly quotes.";
+        return tr("game_words.words_have_character_game_cannot", {now.substr(i, end - i)});
     }
     const auto marks = [&](const std::string& words) {
         // (Those of `%`, which the game fills in in their order, and the others in any.)
@@ -799,14 +785,13 @@ std::optional<std::string> words_fault(const std::string& was, const std::string
     std::vector<std::string> kept = had.first;
     kept.insert(kept.end(), had.second.begin(), had.second.end());
     if (kept.empty())
-        return std::string("The game reads ") + (in_talk ? "%, { and [" : "% and {") +
-               " as the place of something it fills in, and these words have no such place. Leave "
-               "the sign out, for example write \"15 percent\".";
-    return "The words must keep " + listed(kept) +
-           (kept.size() == 1 ? ", because the game puts a name or a number in its place."
-                             : ", in this order and no others, because the game puts names and "
-                               "numbers in their place.") +
-           " The words are now \"" + was + "\"";
+        return tr("game_words.game_reads_place_something_fills",
+                  {(in_talk ? tr("game_words.and") : tr("game_words.and_2"))});
+    return tr("game_words.words_must_keep_words_now",
+              {listed(kept),
+               (kept.size() == 1 ? tr("game_words.because_game_puts_name_number")
+                                 : tr("game_words.order_no_others_because_game")),
+               was});
 }
 
 std::vector<std::string> days_wrong(const std::vector<game_word>& all, const std::string& system) {
@@ -815,12 +800,12 @@ std::vector<std::string> days_wrong(const std::vector<game_word>& all, const std
         for (const auto& day : one.days) {
             if (day.agrees.value_or(true) || (!system.empty() && day.system != system))
                 continue;
-            out.push_back("The words \"" + shortened(one.words) + "\" say day " +
-                          std::to_string(day.day) + " of " + day.system + ", and its " + day.field +
-                          " is " + std::to_string(day.now) + ". " +
-                          (one.why_not.empty() ? "Change them with words.set place=" +
-                                                     told_place(one.at.front().place) + "."
-                                               : one.why_not));
+            out.push_back(tr("game_words.words_say_day",
+                             {shortened(one.words), std::to_string(day.day), day.system, day.field,
+                              std::to_string(day.now),
+                              (one.why_not.empty() ? tr("game_words.change_them_words_set_place",
+                                                        {told_place(one.at.front().place)})
+                                                   : one.why_not)}));
         }
     return out;
 }

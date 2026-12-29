@@ -7,6 +7,7 @@
 #include "studio/core/data_edit.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/price_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_file.h"
 #include "studio/core/trade_page.h"
 
@@ -156,10 +157,8 @@ result show(studio_session& on, const std::string&, const json& args) {
                 known.push_back(table);
             return core::fail(core::errc::not_found,
                               known.empty()
-                                  ? "The pack has no tables of prices for conversations, because "
-                                    "it has no talk_prices.json."
-                                  : "The pack has no table named " + name +
-                                        ". Its tables are: " + listed(known) + ".");
+                                  ? tr("price.pack_has_no_tables_prices")
+                                  : tr("price.pack_has_no_table_named", {name, listed(known)}));
         }
         json out{{"table", name},
                  {"file", tables_file},
@@ -218,9 +217,9 @@ void say_resale(data_edit& edit, const held_game& before, const held_game& after
     const auto was = best_resale(before, item), now = best_resale(after, item);
     if (now.gain <= was.gain)
         return;
-    edit.say("One " + after.data().items->at(item).id + " bought at " + now.from + " for " +
-             std::to_string(now.paid) + " now sells at " + now.to + " for " +
-             std::to_string(now.got) + ", a gain of " + std::to_string(now.gain) + ".");
+    edit.say(tr("price.one_bought_now_sells_gain",
+                {after.data().items->at(item).id, now.from, std::to_string(now.paid), now.to,
+                 std::to_string(now.got), std::to_string(now.gain)}));
 }
 
 /// A whole number from `least` to `most`, or null; a text such as "+2" is taken as the number.
@@ -232,9 +231,8 @@ core::result<std::optional<int>> number_of(const json& given, const std::string&
     if (value.is_null())
         return std::optional<int>();
     if (!whole_from(value, least, most))
-        return refuse("The value of " + name + " must be a whole number from " +
-                      std::to_string(least) + " to " + std::to_string(most) + ", for example " +
-                      name + "=2, or null, which " + null_words + ".");
+        return refuse(tr("price.value_must_whole_number_from",
+                         {name, std::to_string(least), std::to_string(most), null_words}));
     return std::optional(value.get<int>());
 }
 
@@ -243,14 +241,13 @@ result set(studio_session& on, const std::string& command, const json& args) {
     if (!game)
         return std::unexpected(game.error());
     if (args.contains("people") == args.contains("table"))
-        return refuse("Give people, whose prices are to change, or table, a conversation's table "
-                      "of prices, and not both. For example, price.set people=" +
-                      (game->data().species_list.empty() ? std::string("traders")
-                                                         : game->data().species_list.front().name) +
-                      " item=" + game->data().items->at(0).id + " sells=2.");
+        return refuse(
+            tr("price.give_people_whose_prices_change",
+               {(game->data().species_list.empty() ? tr("price.traders")
+                                                   : game->data().species_list.front().name),
+                game->data().items->at(0).id}));
     if (!args.contains("sells") && !args.contains("buys"))
-        return refuse("Give sells (what the player is charged), buys (what the player is paid) or "
-                      "both, for example sells=2.");
+        return refuse(tr("price.give_sells_what_player_charged"));
     const auto item = item_called(*game, args["item"].get<std::string>());
     if (!item)
         return std::unexpected(item.error());
@@ -266,29 +263,25 @@ result set(studio_session& on, const std::string& command, const json& args) {
             return refuse(copy_it_first(*game, file));
         if (!edit.value(file, row).is_object())
             return core::fail(core::errc::not_found,
-                              "The pack's talk_prices.json has no table named " + name +
-                                  ". The command price.show lists the tables.");
+                              tr("price.packs_talk_prices_json_has", {name}));
     } else {
         const auto found = people_called(*game, args["people"]);
         if (!found)
             return std::unexpected(found.error());
         if (*found < 2)
-            return refuse("Prices belong to a people of the game, and not to nobody or to the "
-                          "player. The command people.show lists the peoples.");
+            return refuse(tr("price.prices_belong_people_game_not"));
         people = *found;
         row = "species/" + game->species_name(people);
     }
     if (from_program(*game, file))
         return refuse(copy_it_first(*game, file));
     if (!edit.text(file))
-        return refuse("The pack has no " + file +
-                      ", so there are no prices to change. Make the file with the text "
-                      "{\"species\": {}} in it, and run the command again.");
+        return refuse(tr("price.pack_has_no_there_no", {file}));
     std::map<std::string, int> prices;
     for (const char* const side : side_names)
         if (args.contains(side)) {
             const auto price =
-                number_of(args[side], side, 0, trade::largest_price, "stops the trade in it");
+                number_of(args[side], side, 0, trade::largest_price, tr("price.stops_trade"));
             if (!price)
                 return std::unexpected(price.error());
             prices[side] = price->value_or(0);
@@ -300,19 +293,17 @@ result set(studio_session& on, const std::string& command, const json& args) {
             return;
         const auto held = held_by(after, people);
         if (held.empty())
-            to.say("The " + people_words(after, people) +
-                   " hold no system, so these prices count only where one of their fleets trades.");
+            to.say(tr("price.hold_no_system_these_prices", {people_words(after, people)}));
         else
-            to.say("These prices hold at every system of the " + people_words(after, people) +
-                   ": " + listed(names_of(held)) + ".");
+            to.say(tr("price.these_prices_hold_every_system",
+                      {people_words(after, people), listed(names_of(held))}));
         for (const auto& system : held) {
             const auto found = after.data().system_prices.find(trade::system_key(system.key()));
             if (found == after.data().system_prices.end())
                 continue;
             for (const auto* const side : {&found->second.sells, &found->second.buys})
                 if (side->change.contains(*item) || side->price.contains(*item))
-                    to.say(system.name + " has a price of its own for " + id +
-                           ", which may be another than this one.");
+                    to.say(tr("price.has_price_own_which_may", {system.name, id}));
         }
         say_resale(to, *game, after, *item);
     });
@@ -329,8 +320,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
     if (!item)
         return std::unexpected(item.error());
     if (!args.contains("sells") && !args.contains("buys"))
-        return refuse("Give sells (what the player is charged), buys (what the player is paid) or "
-                      "both, for example buys=1, which adds 1 to what the people pay.");
+        return refuse(tr("price.give_sells_what_player_charged_buys"));
     const auto& name = place->in(*game).name;
     const auto& in_files = place->in(*game).key();
     const auto& id = game->data().items->at(*item).id;
@@ -339,7 +329,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
     if (from_program(*game, prices_file))
         return refuse(copy_it_first(*game, prices_file));
     if (!edit.text(prices_file))
-        return refuse("The pack has no prices.json, so there are no prices to change.");
+        return refuse(tr("price.pack_has_no_prices_json"));
     // (The system as the file spells it, where it is there already.)
     std::string row = "systems/" + place_part(in_files);
     if (const auto systems = edit.value(prices_file, "systems"); systems.is_object())
@@ -350,7 +340,7 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
         if (!args.contains(side))
             continue;
         const auto by = number_of(args[side], side, outright ? 0 : -trade::largest_price,
-                                  trade::largest_price, "leaves the item at the people's price");
+                                  trade::largest_price, tr("price.leaves_item_peoples_price"));
         if (!by)
             return std::unexpected(by.error());
         const auto tail = std::string("/") + side + "/" + id;
@@ -372,12 +362,9 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
         const auto here = row_at(after, people, in_files);
         // (The file gives a system's prices by what files call it, whichever cluster has it.)
         for (const int other : clusters_with_another(after, *place))
-            to.say("Cluster " + std::to_string(other) + " has a system called " + in_files +
-                   " too, and the change holds there as well.");
+            to.say(tr("price.cluster_has_system_called_too", {std::to_string(other), in_files}));
         if (!here) {
-            to.say("Nobody trades at " + name +
-                   ", so the change does nothing until a people with "
-                   "prices holds it.");
+            to.say(tr("price.nobody_trades_change_does_nothing", {name}));
             return;
         }
         for (const bool sells : {true, false}) {
@@ -387,11 +374,14 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
             const int own = price_at(after.data().prices.at(people), sells, *item);
             const int is = price_at(*here, sells, *item);
             const std::string verb = sells ? "charge " : "pay ";
-            to.say("At " + name + " the " + called +
-                   (is == 0 ? std::string(sells ? " do not sell " : " do not buy ") + id
-                            : " now " + verb + std::to_string(is) + " for " + id) +
-                   (own == 0 ? std::string(". Elsewhere they do not trade it.")
-                             : ". Elsewhere they " + verb + std::to_string(own) + "."));
+            to.say(tr(
+                "price.at_the",
+                {name, called,
+                 (is == 0
+                      ? std::string(sells ? tr("price.do_not_sell") : tr("price.do_not_buy")) + id
+                      : tr("price.now", {verb, std::to_string(is), id})),
+                 (own == 0 ? tr("price.elsewhere_they_do_not_trade")
+                           : tr("price.elsewhere_they", {verb, std::to_string(own)}))}));
             const auto found = after.data().system_prices.find(trade::system_key(in_files));
             if (found == after.data().system_prices.end())
                 continue;
@@ -400,13 +390,12 @@ result adjust(studio_session& on, const std::string& command, const json& args) 
             if (by == given.change.end())
                 continue;
             if (own == 0)
-                to.say(std::string("The change does nothing, because the ") + called +
-                       (sells ? " do not sell " : " do not buy ") + id + ". To have it traded at " +
-                       name + ", give it a price of its own there.");
+                to.say(tr("price.change_does_nothing_because_have",
+                          {called, (sells ? tr("price.do_not_sell") : tr("price.do_not_buy")), id,
+                           name}));
             else if (is != own + by->second)
-                to.say("The price is held to " + std::to_string(is) +
-                       ", because a price is from 1 to " + std::to_string(trade::largest_price) +
-                       ".");
+                to.say(tr("price.price_held_because_price_from",
+                          {std::to_string(is), std::to_string(trade::largest_price)}));
         }
         say_resale(to, *game, after, *item);
     });
@@ -442,35 +431,31 @@ core::result<void> put_prices(data_edit& edit, const std::string& file, const st
 core::result<void> set_peoples_prices(data_edit& edit, const held_game& game, int item,
                                       const std::string& id, const json& peoples) {
     const std::string example =
-        " For example: prices={\"" +
-        (game.data().species_list.empty() ? std::string("traders")
-                                          : game.data().species_list.front().name) +
-        "\": {\"sells\": 3, \"buys\": 2}}. sells is what the player is charged, and buys what the "
-        "player is paid.";
+        tr("price.prices_sells_3_buys_2",
+           {(game.data().species_list.empty() ? tr("price.traders")
+                                              : game.data().species_list.front().name)});
     if (!peoples.is_object())
-        return refuse("The prices must be given by people." + example);
+        return refuse(tr("price.prices_must_given_people", {example}));
     if (peoples.empty())
         return {};
     if (from_program(game, prices_file))
         return refuse(copy_it_first(game, prices_file));
     if (!edit.text(prices_file))
-        return refuse("The pack has no prices.json, so there are no prices to change. Make the "
-                      "file with the text {\"species\": {}} in it, and run the command again.");
+        return refuse(tr("price.pack_has_no_prices_json_there"));
     for (const auto& [name, sides] : peoples.items()) {
         const auto people = people_called(game, name);
         if (!people)
             return std::unexpected(people.error());
         if (*people < 2)
-            return refuse("Prices belong to a people of the game, and not to nobody or to the "
-                          "player. The command people.show lists the peoples.");
+            return refuse(tr("price.prices_belong_people_game_not"));
         if (!sides.is_object() || sides.empty())
-            return refuse("The prices of " + name + " must have sells, buys or both." + example);
+            return refuse(tr("price.prices_must_have_sells_buys", {name, example}));
         std::map<std::string, int> prices;
         for (const auto& [side, given] : sides.items()) {
             if (std::ranges::find(side_names, std::string_view(side)) == side_names.end())
-                return refuse("A price is sells or buys, and not " + side + "." + example);
+                return refuse(tr("price.price_sells_buys_not", {side, example}));
             const auto price =
-                number_of(given, side, 0, trade::largest_price, "stops the trade in it");
+                number_of(given, side, 0, trade::largest_price, tr("price.stops_trade"));
             if (!price)
                 return std::unexpected(price.error());
             prices[side] = price->value_or(0);
@@ -484,45 +469,34 @@ core::result<void> set_peoples_prices(data_edit& edit, const held_game& game, in
 }
 
 void add_price_commands(std::vector<command>& all) {
-    static const argument item{"item", type::text, true, "the item's id, as fuel"};
+    static const argument item{"item", type::text, true, tr("price.items_id_fuel")};
     static const argument cluster{"cluster", type::whole, false,
-                                  "the cluster the system is in, needed only where two clusters "
-                                  "have a system of that name"};
+                                  tr("price.cluster_system_needed_only_where")};
     all.push_back({"price.show",
                    false,
-                   "prices: a people's, those at a system (the people's price, what the system "
-                   "changes and the result), or a conversation's table. Without arguments, all "
-                   "the peoples' prices. sells is what the player is charged, buys what the "
-                   "player is paid, and null is not traded",
-                   {{"people", type::text, false, "whose prices"},
-                    {"system", type::text, false, "the prices at this system"},
+                   tr("price.prices_peoples_those_system_peoples"),
+                   {{"people", type::text, false, tr("price.whose_prices")},
+                    {"system", type::text, false, tr("price.prices_system")},
                     cluster,
-                    {"table", type::text, false, "a table of talk_prices.json"}},
+                    {"table", type::text, false, tr("price.table_talk_prices_json")}},
                    show});
     all.push_back(
-        {"price.set", true, "sets what a people charges and pays for an item, at all its systems",
-         with_data_arguments({{"people", type::text, false, "whose price"},
-                              {"table", type::text, false, "or a conversation's table of prices"},
+        {"price.set", true, tr("price.sets_what_people_charges_pays"),
+         with_data_arguments({{"people", type::text, false, tr("price.whose_price")},
+                              {"table", type::text, false, tr("price.conversations_table_prices")},
                               item,
-                              {"sells", type::any, false,
-                               "what the player is charged, from 1 to 127; null stops the sale"},
-                              {"buys", type::any, false,
-                               "what the player is paid, from 1 to 127; null stops the purchase"}}),
+                              {"sells", type::any, false, tr("price.what_player_charged_from_1")},
+                              {"buys", type::any, false, tr("price.what_player_paid_from_1")}}),
          set});
     all.push_back(
-        {"price.adjust", true,
-         "sets how the prices of an item at one system differ from the people's",
+        {"price.adjust", true, tr("price.sets_how_prices_item_one"),
          with_data_arguments(
-             {{"system", type::text, true, "the system's name"},
+             {{"system", type::text, true, tr("price.systems_name")},
               cluster,
               item,
-              {"sells", type::any, false,
-               "what is added to what the player is charged there, as 1 or -1, in place of what "
-               "was added before; null or 0 takes the change away"},
-              {"buys", type::any, false, "the same for what the player is paid there"},
-              {"outright", type::flag, false,
-               "true: sells and buys are the prices themselves, from 0 (not traded there) to "
-               "127"}}),
+              {"sells", type::any, false, tr("price.what_added_what_player_charged")},
+              {"buys", type::any, false, tr("price.same_what_player_paid_there")},
+              {"outright", type::flag, false, tr("price.true_sells_buys_prices_themselves")}}),
          adjust});
 }
 

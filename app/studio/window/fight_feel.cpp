@@ -91,7 +91,7 @@ void fight_feel::feel_panel(const held_game* game, const std::string& trouble) {
     }
     seen_ = true;
     if (!game || !flies_fights(*game)) {
-        coloured(colour::amber, game ? std::string(no_fights_words) : trouble);
+        coloured(colour::amber, game ? std::string(tr(no_fights_words)) : trouble);
         ImGui::End();
         return;
     }
@@ -364,7 +364,7 @@ void fight_feel::kept_panel(const held_game* game, const std::string& trouble) {
     }
     seen_ = true;
     if (!game || !flies_fights(*game)) {
-        coloured(colour::amber, game ? std::string(no_fights_words) : trouble);
+        coloured(colour::amber, game ? std::string(tr(no_fights_words)) : trouble);
         ImGui::End();
         return;
     }

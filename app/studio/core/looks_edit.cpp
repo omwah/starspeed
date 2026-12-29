@@ -4,6 +4,7 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/timeline_script.h"
 
 #include <iterator>
@@ -29,9 +30,7 @@ std::string scripts_of(const std::vector<named_piece>& named) {
 
 } // namespace
 
-const char* const not_asked =
-    "The pack does not ask for lighting, so its scenes are drawn without it. The command "
-    "lighting.set values={} asks for the usual look.";
+const char* const not_asked = "looks_edit.not_asked";
 
 core::result<void> has_lighting_format(const held_game& game, const std::string& why) {
     std::vector<std::string_view> modules;
@@ -43,9 +42,7 @@ core::result<void> has_lighting_format(const held_game& game, const std::string&
     if (manifest->format >= games::pack::lighting_format)
         return {};
     const auto needed = std::to_string(games::pack::lighting_format);
-    return refuse(why + ", because the pack's game.toml does not ask for format " + needed +
-                  ", which brought lighting. Write format = " + needed +
-                  " in game.toml, and run the command again. Nothing was written.");
+    return refuse(tr("looks_edit.because_packs_game_toml_does", {why, needed}));
 }
 
 core::result<void> made_ready(studio_session& on, const held_game& game, data_edit& edit,
@@ -58,18 +55,14 @@ core::result<void> made_ready(studio_session& on, const held_game& game, data_ed
     if (*there) {
         // (What the command goes by was read before.)
         if (!game.texts->contains(file))
-            return refuse("The studio did not change " + file +
-                          ", because it was made by something else while the command ran. Nothing "
-                          "was written. Run the command again.");
+            return refuse(tr("looks_edit.studio_did_not_change_because", {file}));
         edit.made_from(file, **there);
         return {};
     }
-    if (auto ok = has_lighting_format(game, "The pack has no " + file +
-                                                ", and the studio did not make one");
-        !ok)
+    if (auto ok = has_lighting_format(game, tr("looks_edit.pack_has_no_studio_did", {file})); !ok)
         return ok;
     edit.make(file, text);
-    edit.say("The studio makes the new file " + file + ".");
+    edit.say(tr("looks_edit.studio_makes_new_file", {file}));
     return {};
 }
 
@@ -79,12 +72,11 @@ core::result<void> is_a_model(const project& pack, const held_game& game, const 
         const auto all = models_called(pack, game, "");
         for (std::size_t i = 0; i < all.size() && i < 12; ++i)
             have += (have.empty() ? "" : ", ") + all[i];
-        return core::fail(core::errc::not_found, "The pack has no model named '" + name +
-                                                     "'. Name a mesh of one of its "
-                                                     "sets, for example model=" +
-                                                     (all.empty() ? "ships:tug" : all.front()) +
-                                                     ". It has " + (have.empty() ? "none" : have) +
-                                                     (all.size() > 12 ? " and more." : "."));
+        return core::fail(core::errc::not_found,
+                          tr("looks_edit.pack_has_no_model_named",
+                             {name, (all.empty() ? tr("looks_edit.ships_tug") : all.front()),
+                              (have.empty() ? tr("looks_edit.none") : have),
+                              (all.size() > 12 ? tr("looks_edit.more") : ".")}));
     }
     return {};
 }
@@ -100,16 +92,16 @@ std::vector<std::string> scenes_with(const project& pack, const std::vector<std:
 }
 
 void say_who_has_it(data_edit& edit, const project& pack, const chosen_model& model,
-                    const char* what) {
+                    const std::string& what) {
     const auto scenes = scenes_with(pack, model.models);
-    edit.say(std::string(what) + " belongs to the model " + model.entry +
-             ", so the change shows wherever that model is drawn. " +
-             (scenes.empty() ? "No scene's set file has a body of it."
-                             : "These scenes have a body of it: " + listed(scenes) + "."));
+    edit.say(tr("looks_edit.belongs_model_change_shows_wherever",
+                {std::string(what), model.entry,
+                 (scenes.empty() ? tr("looks_edit.no_scenes_set_file_has")
+                                 : tr("looks_edit.these_scenes_have_body", {listed(scenes)}))}));
 }
 
-const piece_words light_words{"light", "a light", ":light(", light_clips};
-const piece_words emitter_words{"emitter", "an emitter", ":emit(", emitter_clips};
+const piece_words light_words{"light", "looks_edit.a_light", ":light(", light_clips};
+const piece_words emitter_words{"emitter", "looks_edit.an_emitter", ":emit(", emitter_clips};
 
 std::vector<named_piece> pieces_named(const project& pack, const std::vector<std::string>& models,
                                       const piece_words& words) {
@@ -157,11 +149,8 @@ void say_first(data_edit& edit, const project& pack, const chosen_model& model,
     for (const auto& one : named)
         if (const auto name = "'" + one.id + "'"; std::ranges::find(names, name) == names.end())
             names.push_back(name);
-    edit.say("The model " + model.entry + " had no " + words.one +
-             "s, so a script could ask it for any. From now on a script that asks it for " +
-             words.a_one + " it has not stops there. These scripts name other " + words.one +
-             "s than '" + id + "' (" + listed(names) + "): " + scripts_of(named) +
-             ". Check whether they mean this model.");
+    edit.say(tr("looks_edit.model_had_no_s_script",
+                {model.entry, words.one, tr(words.a_one), id, listed(names), scripts_of(named)}));
 }
 
 core::result<void> not_named_by_scripts(data_edit& edit, const project& pack,
@@ -178,21 +167,18 @@ core::result<void> not_named_by_scripts(data_edit& edit, const project& pack,
     const bool several = std::ranges::any_of(
         sure, [&](const named_piece& one) { return one.path != sure.front().path; });
     if (!sure.empty())
-        return refuse("The " + std::string(words.one) + " '" + id + "' was not removed, because " +
-                      scripts_of(sure) + (several ? " name it" : " names it") +
-                      " and would then not run. Take the clip or the call out first.");
+        return refuse(tr("looks_edit.not_removed_because_would_then",
+                         {std::string(words.one), id, scripts_of(sure),
+                          (several ? tr("looks_edit.name") : tr("looks_edit.names"))}));
     if (!perhaps.empty())
-        edit.say("These scripts name " + std::string(words.a_one) + " '" + id +
-                 "': " + scripts_of(perhaps) + ". Another model has " + words.a_one +
-                 " of that name too, so the studio cannot tell which model they mean. Check "
-                 "whether they mean " +
-                 model.entry + ", which no longer has it.");
+        edit.say(tr(
+            "looks_edit.these_scripts_name_another_model",
+            {std::string(tr(words.a_one)), id, scripts_of(perhaps), tr(words.a_one), model.entry}));
     return {};
 }
 
 std::vector<argument> with_preview(std::vector<argument> takes) {
-    takes.push_back(
-        {"preview", type::flag, false, "true: only tell what would change, and change nothing"});
+    takes.push_back({"preview", type::flag, false, tr("looks_edit.true_only_tell_what_would")});
     return takes;
 }
 
