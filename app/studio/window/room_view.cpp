@@ -5,12 +5,12 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/room_model.h"
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
-#include "studio/core/strings.h"
 #include "studio/window/view_controls.h"
 #include "wide/formats/png_read.h"
 

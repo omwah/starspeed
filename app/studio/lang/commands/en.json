@@ -246,7 +246,6 @@
   "commands.argument_must_kind_command_describe": "The argument '{0}' of {1} must be of this kind: {2}. The command describe lists what each command takes.",
   "commands.command_needs_argument_which": "The command {0} needs the argument '{1}', which is {2}.",
 
-  "data.null": " or null",
   "data.says_what_sounds_which_has": "{0} says what the sounds are, which has commands of its own. Use sound.show and sound.set, for example sound.set name=effect.ui.confirm values={\"volume\": 0.7}.",
   "data.not_data_file_studio_knows": "{0} is not a data file the studio knows. The command data.fields without arguments lists the data files, for example rules/fight.json.",
   "data.studio_cannot_read_because": "The studio cannot read {0}, because it {1}.",
@@ -1163,7 +1162,6 @@
   "room.where_pilot_stands_use": "Where the pilot stands to use '{0}'",
   "room.leads_room_which_pack_has": "'{0}' leads to the room '{1}', which the pack has not.",
   "room.entry_2": "The entry '{0}'",
-  "room.not_there": "not there",
   "room.cannot_rooms_name_name_has_1": "'{0}' cannot be a room's name. A name has 1 to 24 lower case letters, digits and '_', and starts with a letter, for example back_room.",
   "room.pack_already_has_file_named": "The pack already has a file named {0}. Choose another name.",
   "room.already_registers_room_named_choose": "{0} already registers a room named '{1}'. Choose another name.",

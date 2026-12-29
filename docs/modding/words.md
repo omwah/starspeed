@@ -20,6 +20,7 @@ A file is one JSON object, with a text for each key:
     "item.studio_cannot_change_picture_item": "The studio cannot change the picture of an item, because {0}",
 
 - `{0}`, `{1}` and on stand for what the program puts in. They may be moved, repeated or left out.
+- An empty text counts as one that is not given. To show nothing, write a space.
 - The key stays as it is. Change the text only.
 - `\"` is a quotation mark, `\n` a new line and `\\` a backslash. Files are in UTF-8. A game's screens can show only the
   characters its fonts have.
@@ -39,10 +40,10 @@ The studio's window also takes `window language=de`. The studio starts the game 
 
 ## When a file is wrong
 
-The English words are also built into the programs. A file that is not JSON, or that has something other than a text for
-a key, is left out whole and the built-in English stands in for it. The program prints a warning that names the file and
-says what is wrong with it, and the studio's window shows it too. A language for which there is no file at all is told in
-the same way. A program runs without any of the files.
+The English words are also built into the programs. A file that is not JSON, that is larger than 16 MB, or that has
+something other than a text for a key, is left out whole and the built-in English stands in for it. The program prints a
+warning that names the file and says what is wrong with it, and the studio's window shows it too. A language for which
+there is no file at all is told in the same way. A program runs without any of the files.
 
 ## Recordings
 

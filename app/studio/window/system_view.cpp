@@ -1,6 +1,7 @@
 #include "studio/window/system_view.h"
 
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/core/system_mentions.h"
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
@@ -8,7 +9,6 @@
 #include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 #include "studio/window/system_map.h"
 
 #include <algorithm>

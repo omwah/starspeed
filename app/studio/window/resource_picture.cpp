@@ -16,12 +16,12 @@
 #include "studio/core/movements.h"
 #include "studio/core/particles.h"
 #include "studio/core/sounds.h"
+#include "studio/core/strings.h"
 #include "studio/core/talk.h"
 #include "studio/core/timeline_script.h"
 #include "studio/window/layout_scene.h"
 #include "studio/window/particle_picture.h"
 #include "studio/window/stage.h"
-#include "studio/core/strings.h"
 #include "studio/window/talk_stage.h"
 #include "wide/formats/png_read.h"
 

@@ -1,8 +1,8 @@
 // The path of a movement in the inspector: from above and from the side, with the movement's
 // points as circles to drag. A circle let go is one change (path_model.h).
 
-#include "studio/window/app.h"
 #include "studio/core/strings.h"
+#include "studio/window/app.h"
 
 #include <algorithm>
 #include <cmath>

@@ -94,7 +94,7 @@ bool camera_path::jumps_at(std::uint64_t tick) const {
 }
 
 std::string camera_path::text() const {
-    std::string out = core::tr("film_camera.starspeed_camera_1");
+    std::string out = "starspeed-camera 1\n"; // (the file's first line, which `read` asks for)
     for (const auto& k : keys) {
         out += std::to_string(k.tick);
         if (k.how == key::kind::game) {

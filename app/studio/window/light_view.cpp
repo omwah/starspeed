@@ -5,11 +5,11 @@
 
 #include "studio/core/held_game.h"
 #include "studio/core/looks.h"
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

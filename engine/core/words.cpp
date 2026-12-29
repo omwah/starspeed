@@ -4,6 +4,7 @@
 #include "starspeed_words_en.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -45,21 +46,21 @@ struct all_words {
 };
 
 all_words& words() {
-    static all_words all;
+    // (Never taken down: a thread, or what is taken down as the program ends, may still ask.)
+    static auto& all = *new all_words;
     return all;
 }
 
-/// The text of `file`; nothing where there is no such file.
-std::optional<std::string> text_in(const std::filesystem::path& file) {
-    std::error_code error;
-    if (!std::filesystem::is_regular_file(file, error))
-        return std::nullopt;
-    std::ifstream in(file, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), {});
-}
+/// More than any file of words needs; a longer one is not read.
+constexpr std::uintmax_t most_bytes = 16 << 20;
 
-/// Lays the texts of a file of words over `into`; says why, where it cannot be used.
-std::optional<std::string> lay_over(table& into, const std::string& text) {
+/// Lays the texts of `file` over `into`; says why, where it cannot be used.
+std::optional<std::string> lay_over(table& into, const std::filesystem::path& file) {
+    std::error_code error;
+    if (const auto size = std::filesystem::file_size(file, error); !error && size > most_bytes)
+        return tr("words.is_too_large");
+    std::ifstream in(file, std::ios::binary);
+    const std::string text(std::istreambuf_iterator<char>(in), {});
     const auto read = nlohmann::json::parse(text, nullptr, false);
     if (read.is_discarded())
         return tr("words.is_not_json", {json_fault_note(text)});
@@ -68,8 +69,12 @@ std::optional<std::string> lay_over(table& into, const std::string& text) {
     for (const auto& [key, value] : read.items())
         if (!value.is_string())
             return tr("words.is_no_text", {key});
+    // (An empty text is as good as none: the studio's window cannot have a button of no words, and
+    // a text that begins with a NUL is empty to it.)
     for (const auto& [key, value] : read.items())
-        into.insert_or_assign(key, value.get<std::string>());
+        if (const auto& words = value.get_ref<const std::string&>();
+            !words.empty() && !words.contains('\0'))
+            into.insert_or_assign(key, words);
     return std::nullopt;
 }
 
@@ -139,11 +144,11 @@ std::vector<std::string> load_words(const std::vector<std::filesystem::path>& fo
             if (name.empty())
                 continue;
             const auto file = folder / (name + ".json");
-            const auto text = text_in(file);
-            if (!text)
+            std::error_code error;
+            if (!std::filesystem::is_regular_file(file, error))
                 continue;
             found = found || name == wanted;
-            if (const auto why = lay_over(*made, *text))
+            if (const auto why = lay_over(*made, file))
                 wrong.push_back(tr("words.file_left_out", {utf8(file), *why}));
         }
     if (!wanted.empty() && wanted != "en" && !found) {

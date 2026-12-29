@@ -341,7 +341,7 @@ void say_who_is_faster(data_edit& to, const held_game& before, const held_game& 
                               {with_article(kind, true), tr(measure.words), with_article(other)}));
                 else if (mine_is < its_is && mine_was >= its_was)
                     to.say(tr("fleet.now",
-                              {with_article(other, true), measure.words, with_article(kind)}));
+                              {with_article(other, true), tr(measure.words), with_article(kind)}));
             }
         }
 }

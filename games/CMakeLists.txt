@@ -1,5 +1,5 @@
 include(embed_text)
-add_library(starspeed_game_animation STATIC common/animation/animation_system.cpp common/animation/sprite.cpp)
+add_library(starspeed_game_animation STATIC common/animation/animation_system.cpp common/animation/sprite.cpp common/animation/packed_picture.cpp)
 add_library(starspeed::game_animation ALIAS starspeed_game_animation)
 target_include_directories(starspeed_game_animation PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_animation PUBLIC starspeed::core starspeed::content)

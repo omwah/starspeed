@@ -1484,7 +1484,6 @@
   "exporter.sound_driver_program_whose_music": "the sound driver for {0}: a program whose music data is not decoded (the engine does not play it)",
   "exporter.file_empty": "the file is empty",
 
-  "film_camera.starspeed_camera_1": "starspeed-camera 1\n",
   "film_camera.larger_than_camera_file_can": "{0} is larger than a camera file can be (16 MB).",
   "film_camera.line": "{0}, line {1}: {2}",
   "film_camera.not_camera_file_first_line": "this is not a camera file; its first line is `starspeed-camera 1`.",
@@ -4175,7 +4174,8 @@
   "sprite_json.dye_mask": "'dye_mask': {0}",
   "sprite_json.dye_mask_must_palette_picture": "'dye_mask' must be a palette picture ({0}), and '{1}' is {2}",
   "sprite_json.dye_mask_must_sheets_size": "'dye_mask' must be of the sheet's size, as each of its pixels tells of the sheet's pixel in the same place: '{0}' is {1} by {2}, and '{3}' is {4} by {5}",
-  "sprite_json.warning_picture_sheet_cannot_used": "warning: {0}: the picture of its sheet {1} cannot be used: {2}. The sprite is not drawn.\n",
+  "sprite_json.not_the_picture_it_was": "it is not the picture it was",
+  "sprite_json.warning_picture_sheet_cannot_used": "warning: {0}: the picture of its sheet {1} cannot be used: {2}. The frames cut from it are not drawn.\n",
   "sprite_json.must": "'{0}' must be {1}",
   "sprite_json.whole_number_from_0_1000": "a whole number from 0 to 1000",
   "sprite_json.two_whole_numbers_from_1": "two whole numbers from 1 to 16384",
@@ -4818,6 +4818,7 @@
   "withheld_screens.ending_names_no_picture_pictures": "the ending names no picture (pictures/ending.png)",
   "withheld_screens.there_no_scenes_2d_ending": "there is no scenes/2d/ending.json, the ending's scene",
 
+  "words.is_too_large": "The file is larger than a file of words can be (16 MB).",
   "words.is_not_json": "The file is not JSON{0}.",
   "words.is_no_object": "The file must be a JSON object that pairs each text's key with its translation, like {\"key\": \"text\"}.",
   "words.is_no_text": "The value of \"{0}\" in it must be a text, like \"{0}\": \"text\".",

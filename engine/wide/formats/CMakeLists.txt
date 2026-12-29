@@ -1,5 +1,5 @@
 # The readers of the packs' files: glTF models, Aseprite sprites, PNG pictures.
-add_library(starspeed_wide_formats STATIC png_read.cpp gltf_read.cpp aseprite_read.cpp aseprite_impl.cpp)
+add_library(starspeed_wide_formats STATIC png_read.cpp png_rows.cpp gltf_read.cpp aseprite_read.cpp aseprite_impl.cpp)
 add_library(starspeed::wide_formats ALIAS starspeed_wide_formats)
 target_include_directories(starspeed_wide_formats PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(starspeed_wide_formats PUBLIC starspeed::core starspeed::content

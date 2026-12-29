@@ -1,7 +1,7 @@
 #include "studio/window/layout_view.h"
 
-#include "studio/window/layout_draw.h"
 #include "studio/core/strings.h"
+#include "studio/window/layout_draw.h"
 #include "studio/window/theme.h"
 #include "studio/window/view_controls.h"
 

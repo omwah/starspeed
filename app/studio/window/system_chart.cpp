@@ -2,9 +2,9 @@
 // them, and from the side, which shows how high each is. The pointer and the arrow keys choose a
 // system and move it.
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 
 #include <algorithm>

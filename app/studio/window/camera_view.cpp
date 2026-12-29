@@ -2,8 +2,8 @@
 // outside, with the path, a level grid at the target, a line dropped to it from each point, and
 // the points as circles to drag.
 
-#include "studio/window/app.h"
 #include "studio/core/strings.h"
+#include "studio/window/app.h"
 
 #include <algorithm>
 #include <cmath>
