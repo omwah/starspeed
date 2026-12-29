@@ -495,9 +495,18 @@ std::unique_ptr<png_rows> png_rows::open(std::span<const std::uint8_t> file) {
             return nullptr;
         const std::string_view name(reinterpret_cast<const char*>(file.data()) + at + 4, 4);
         const auto body = file.subspan(at + 8, size);
+        // (A chunk that is damaged, or must be known to read the picture and is not, is for
+        // `decode_png`. The pixels have one more checksum, but that is known with the last row
+        // alone, and wrong rows would be given before it.)
+        const bool needed = (file[at + 4] & 0x20) == 0;
+        if (lodepng_chunk_check_crc(file.data() + at) != 0 ||
+            (needed && name != "IHDR" && name != "PLTE" && name != "IDAT" && name != "IEND"))
+            return nullptr;
+        if (name == "PLTE" && (size == 0 || size % 3 != 0 || size > 768))
+            return nullptr;
         if (name == "PLTE" && pixel == 1) {
             auto& colours = out->palette_.emplace().colors;
-            for (std::size_t i = 0; i < size / 3 && i < colours.size(); ++i)
+            for (std::size_t i = 0; i < size / 3; ++i)
                 colours[i] = {body[i * 3], body[i * 3 + 1], body[i * 3 + 2]};
         } else if (name == "tRNS" && pixel == 3) {
             return nullptr; // (one colour of it is clear)

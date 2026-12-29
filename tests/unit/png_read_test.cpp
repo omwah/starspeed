@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <lodepng.h>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -47,7 +48,6 @@ std::vector<std::uint8_t> by_lodepng(const std::vector<unsigned char>& file) {
 }
 
 /// The same file with its pixels' chunk in pieces of `size` bytes, as most programs write one.
-/// (The pieces have no checksums of their own: those are not looked at.)
 std::vector<unsigned char> in_pieces(const std::vector<unsigned char>& file, std::size_t size) {
     std::vector<unsigned char> out(file.begin(), file.begin() + 8);
     const auto put = [&out](std::size_t n, const unsigned char* name, const unsigned char* data) {
@@ -56,6 +56,7 @@ std::vector<unsigned char> in_pieces(const std::vector<unsigned char>& file, std
         out.insert(out.end(), name, name + 4);
         out.insert(out.end(), data, data + n);
         out.insert(out.end(), 4, 0);
+        lodepng_chunk_generate_crc(out.data() + out.size() - n - 12);
     };
     for (const unsigned char* at = file.data() + 8; at < file.data() + file.size();
          at = lodepng_chunk_next_const(at, file.data() + file.size())) {
@@ -262,6 +263,33 @@ TEST(png_read, the_rows_of_a_large_file_are_the_whole_pictures_however_it_is_pac
             EXPECT_TRUE(by_rows(in_pieces(file, size)) == rgba)
                 << "blocks of kind " << kind << ", in pieces of " << size;
     }
+}
+
+TEST(png_read, a_palette_that_is_damaged_is_refused_though_the_pixels_are_whole) {
+    const auto file = formats::encode_png(two_entries_one_colour());
+    ASSERT_TRUE(file);
+    std::vector<std::uint8_t> changed(file->begin(), file->end());
+    ASSERT_TRUE(formats::decode_png(changed));
+    const std::string_view name = "PLTE";
+    const auto at = std::search(changed.begin(), changed.end(), name.begin(), name.end());
+    ASSERT_TRUE(at != changed.end());
+    at[5] = static_cast<std::uint8_t>(at[5] ^ 1);
+    EXPECT_FALSE(formats::png_rows::open(changed));
+    EXPECT_FALSE(formats::decode_png(changed));
+    EXPECT_FALSE(formats::decode_png_top(changed, 1));
+}
+
+TEST(png_read, no_row_is_given_of_a_file_whose_pixels_are_damaged_anywhere) {
+    // (Pixels that are packed as they are: every row but one would be had from the damaged file.)
+    std::vector<unsigned char> rgba(std::size_t{20} * 20 * 4, 7), file;
+    lodepng::State state;
+    state.encoder.auto_convert = 0;
+    state.encoder.zlibsettings.btype = 0;
+    ASSERT_EQ(lodepng::encode(file, rgba, 20, 20, state), 0u);
+    ASSERT_TRUE(formats::png_rows::open(file));
+    file[file.size() - 40] ^= 1;
+    EXPECT_FALSE(formats::png_rows::open(file));
+    EXPECT_FALSE(formats::decode_png(file));
 }
 
 TEST(png_read, a_file_that_is_damaged_is_found_bad_or_gives_what_it_held) {
