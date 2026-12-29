@@ -192,6 +192,13 @@ public:
     voice_id play_voice(std::string_view name, double fade_in = 0);
     /// Fades the tune playing out over `seconds` (the MT-32's own tunes over one second).
     void fade_out_music(double seconds);
+    /// The `music` cue asked for last, until something stops or fades it or the music's switch is
+    /// turned (empty: none). It is told whether or not anything could be heard of it, so that who
+    /// keeps a tune playing asks again only after something has ended it.
+    std::string_view tune() const { return tune_; }
+    /// Reads and decodes what `play` would play for this cue now, so that starting it later does
+    /// not hold the game up. Nothing for a name with no cue or with the music switched off.
+    void prepare(std::string_view name);
     /// Fades the voice `play_voice` returned out over `fade_seconds` (20 to 40 ms keeps it from
     /// clicking) and stops it; at once for 0 or less. A voice that has ended is left alone.
     void stop_voice(voice_id id, double fade_seconds);
@@ -295,6 +302,7 @@ private:
     std::size_t clip_budget_ = default_clip_budget;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
     std::string music_off_, stop_;
+    std::string tune_;        ///< the tune asked for last, and not ended since
     std::string ambience_;    ///< the background sound asked for last
     bool effects_on_ = true; ///< the effects' switch, which the background sound follows
     bool driver_tune_ = false;                  ///< the last tune went to the driver

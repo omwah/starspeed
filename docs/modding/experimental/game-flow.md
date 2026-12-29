@@ -110,6 +110,9 @@ Three more steps of `world_events` are optional: the original games' answer to e
 - `cockpit_clock(view)` is asked every frame the cockpit is drawn, for a [dial](layouts-cockpit.md#dials) or a bar whose
   source is `ebb_days`. It answers a `clock_reading` (`screens/instruments.h`): the `day` the dial reads and a `warning`
   that lights the dial's lamp. Without it the day is 0 and there is no warning. It changes nothing.
+- `music_stage(view)` is asked as the cockpit's tune is about to start. The word it answers, `early` say, chooses the
+  cues: `music.flight.early` while no fight is on and `music.fight.early` while one is
+  ([sound](sound.md#music-for-a-screen)). Without it, or empty, the cockpit has no tune of its own. It changes nothing.
 
 ## Refusing to trade
 

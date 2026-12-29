@@ -52,6 +52,13 @@ struct screen_context {
         if (sound)
             sound->fade_out_music(seconds);
     }
+    /// The tune asked for last and not ended since (empty: none, or no player).
+    std::string_view tune() const { return sound ? sound->tune() : std::string_view(); }
+    /// Reads what the sound of this name would play now, so that starting it takes no time.
+    void prepare(std::string_view name) const {
+        if (sound)
+            sound->prepare(name);
+    }
     /// Whether the game has a cue of this name (false with no player: nothing would be heard).
     bool has_cue(std::string_view name) const { return sound && sound->has_cue(name); }
     /// Starts the sound of this name as a voice that can be stopped (see `stop_voice`); 0 when
