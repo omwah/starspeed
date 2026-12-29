@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::common {
@@ -72,6 +73,7 @@ private:
     void compose(); ///< the stars and the scene (or the planet) into `picture_`
     void layout_page();
     void begin_page();
+    std::string_view outcome_tune() const; ///< the cue heard once the planet is up
     void begin_planet();
     void begin_fades();
     void end_fades(); ///< the planet is held, or the closing words are set over it
