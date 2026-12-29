@@ -91,7 +91,11 @@ new_game_place place_at(const nlohmann::json& from, const std::string& where) {
     if (const auto with = from.find("with"); with != from.end()) {
         if (!with->is_object() || with->size() > 16)
             refuse(where, core::tr("new_game.has_not_object_most_16"));
-        for (const auto& [name, value] : with->items()) {
+        // (Walked by iterator: GCC 15 at -O2 takes items() here to read a value that was never
+        // set.)
+        for (auto entry = with->begin(); entry != with->end(); ++entry) {
+            const std::string& name = entry.key();
+            const auto& value = entry.value();
             if (plain(name) && value.is_number_integer() && value.get<long long>() >= -32768 &&
                 value.get<long long>() <= 32767)
                 out.numbers[name] = value.get<int>();

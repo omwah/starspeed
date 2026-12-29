@@ -1,9 +1,9 @@
 #include "studio/window/body_panel.h"
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_picture.h"
 #include "studio/window/layout_view.h"
-#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

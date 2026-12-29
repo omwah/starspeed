@@ -104,8 +104,7 @@ class frame_cutter final : public anim::frame_source {
 public:
     /// (`only` not -1: that frame alone.)
     frame_cutter(const std::vector<anim::sprite_frame>& frames, opened_sheet sheet,
-                 std::optional<opened_sheet> mask, int only, std::string where,
-                 std::string picture)
+                 std::optional<opened_sheet> mask, int only, std::string where, std::string picture)
         : where_(std::move(where)), picture_(std::move(picture)) {
         planes_[0].opened = std::move(sheet);
         if (mask)
@@ -177,12 +176,12 @@ private:
             p.all = std::move(*all);
             return true;
         }
-        std::fputs(core::tr("sprite_json.warning_picture_sheet_cannot_used",
-                            {where_, picture_,
-                             all ? core::tr("sprite_json.not_the_picture_it_was")
-                                 : all.error().message})
-                       .c_str(),
-                   stderr);
+        std::fputs(
+            core::tr("sprite_json.warning_picture_sheet_cannot_used",
+                     {where_, picture_,
+                      all ? core::tr("sprite_json.not_the_picture_it_was") : all.error().message})
+                .c_str(),
+            stderr);
         return false;
     }
     std::size_t place_of(int row, std::size_t line) const {
@@ -621,8 +620,8 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
         for (auto& frame : *frames)
             frame.picture.format = content::pixel_format::rgba8;
         out.late = std::make_shared<const anim::late_frames>(
-            *frames, [frames = *frames, sheet = *opened, mask = std::move(late_mask), only = only, where,
-                      picture] {
+            *frames, [frames = *frames, sheet = *opened, mask = std::move(late_mask), only = only,
+                      where, picture] {
                 return std::make_unique<frame_cutter>(frames, sheet, mask, only, where, picture);
             });
     } else {

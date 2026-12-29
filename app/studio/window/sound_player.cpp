@@ -1,8 +1,8 @@
 #include "studio/window/sound_player.h"
 
+#include "studio/core/strings.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/resource_picture.h"
-#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 
 #include <SDL3/SDL.h>

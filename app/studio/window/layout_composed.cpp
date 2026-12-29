@@ -1,9 +1,9 @@
 // The composed view of the layout views: what the player will see of the ships, as the game draws
 // them. Ships are only chosen in it, and nothing of how it is looked at is kept in the pack.
 
+#include "studio/core/strings.h"
 #include "studio/window/layout_draw.h"
 #include "studio/window/layout_view.h"
-#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 #include "studio/window/view_controls.h"
 

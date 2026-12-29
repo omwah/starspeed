@@ -11,8 +11,8 @@
 #include "games/wide/combat/wide_fight.h"
 #include "games/wide/combat/wide_species.h"
 #include "games/wide/scene3d/scene3d_script.h"
-#include "studio/window/stage.h"
 #include "studio/core/strings.h"
+#include "studio/window/stage.h"
 
 #include <chrono>
 #include <map>

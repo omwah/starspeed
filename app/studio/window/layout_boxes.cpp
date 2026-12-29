@@ -1,9 +1,9 @@
 // The editing boxes of the layout views: the 3D grid and the flat ones. Both show the world through
 // a `pane`, so that what the pointer does is written once for all of them.
 
+#include "studio/core/strings.h"
 #include "studio/window/layout_draw.h"
 #include "studio/window/layout_view.h"
-#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 #include "studio/window/view_controls.h"
 

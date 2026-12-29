@@ -3,8 +3,8 @@
 // join them to the commands that keep such a move. As it stands they are those the game shows for
 // the system, and a move is not kept.
 
-#include "studio/window/layout_scene.h"
 #include "studio/core/strings.h"
+#include "studio/window/layout_scene.h"
 
 #include <array>
 #include <string>

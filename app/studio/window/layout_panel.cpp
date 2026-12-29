@@ -1,12 +1,12 @@
 // The Encounter view's composed view and editing boxes, and what their pointer and keys ask for
 // done by the `encounter.` commands.
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_picture.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
-#include "studio/core/strings.h"
 #include "studio/window/theme.h"
 
 #include <imgui.h>

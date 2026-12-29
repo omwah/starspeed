@@ -1,9 +1,9 @@
 // The Systems workspace's goods: what each people charges and pays for each item, beside what is
 // charged and paid at the system shown. A price chosen in the table is changed above it.
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
-#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 
 #include <algorithm>

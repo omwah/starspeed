@@ -2,10 +2,10 @@
 
 #include "games/wide/supply/lighting_json.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

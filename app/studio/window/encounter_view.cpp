@@ -1,12 +1,12 @@
 #include "studio/window/encounter_view.h"
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/body_panel.h"
 #include "studio/window/encounter_picture.h"
 #include "studio/window/form_parts.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
