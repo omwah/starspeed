@@ -16,7 +16,7 @@ import ending_places
 import font
 import places
 
-CHOICES = ["What do we need?", "What can I pay with?", "How long?", "Fuel", "Cast off.", "Not yet.",
+CHOICES = ["What do we need?", "How can I convince them to help?", "How long?", "Fuel", "Cast off.", "Not yet.",
            "Ask the Vellid to take us in.", "Ask the Orrow to take us in.", "Ask the Sesh to take us in.",
            "Tell me of the Ebb.", "Tell me of the others.", "We need a tide chart.", "Ask at Lectern.", "The Orrow?",
            "The Sesh?", "Pay in instruments.", "Carry your archive out.", "I know where the Sesh herd.",

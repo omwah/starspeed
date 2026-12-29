@@ -317,8 +317,9 @@ TEST(long_ebb_feel, the_tug_meets_a_ship_by_its_own_boxes_and_not_by_a_sphere_ro
 
 namespace {
 
-/// Metres a second for a velocity in fine units a frame (24 units to the metre, 17.5 frames a
-/// second).
+/// Metres a second for a velocity in fine units a frame (24 units to the metre), as the
+/// bounds below were written: by 17.5 frames a second. The fight runs at 15, so each is in truth
+/// six sevenths of the figure.
 double metres_a_second(double fine_a_frame) {
     return fine_a_frame / fine_units * 17.5 / 24;
 }
