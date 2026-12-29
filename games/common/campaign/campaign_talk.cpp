@@ -1128,6 +1128,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         table->set_item_pictures([this](const trade::item& one) {
             return screens::find_named_picture(*content_, "goods", one.id);
         });
+        std::vector<std::string> refusal_words;
+        for (const auto& row : content_->trading().refusals)
+            refusal_words.push_back(row.message);
+        table->set_refusal_words(refusal_words);
         table->set_refusals(refuses);
     }
     table->set_extra_buttons(content_->trading().default_extra_buttons, trade_button_ways(species));

@@ -2726,6 +2726,108 @@ TEST(trade_over_a_room, fits_small_spaces_long_names_and_many_goods_and_the_keys
     }
 }
 
+TEST(trade_over_a_room, the_buttons_stay_where_they_are_whatever_the_page_says) {
+    // A refusal of about 80 characters, which takes more lines than what the page says otherwise.
+    kinds_spec spec;
+    const std::string why =
+        "We will not hand over any salt while there is any kelp of yours on the table.";
+    spec.goods = R"({"plate": 2, "coin": 4, "kelp": 2, "ink": 1})";
+    spec.files["rules/trade_refusals.json"] =
+        R"({"refusals": [{"offered": ["kelp"], "refused": ["salt"], "message": ")" + why + R"("}]})";
+    int n = 0;
+    for (const auto& space :
+         {core::layout_space{640, 360, core::layout_space::pixel_shape::square},
+          core::layout_space{480, 270, core::layout_space::pixel_shape::square},
+          core::layout_space{1280, 720, core::layout_space::pixel_shape::square},
+          core::layout_space{320, 180, core::layout_space::pixel_shape::square}}) {
+        SCOPED_TRACE(std::to_string(space.width) + "x" + std::to_string(space.height));
+        over_run t(kinds_pack("over_still" + std::to_string(n++), spec), space);
+        ASSERT_NE(t.table, nullptr);
+        const auto places = [&] {
+            std::vector<int> out;
+            for (const char* id : {"deal", "clear", "leave"}) {
+                const auto a = area_of(t.table->controls(), id);
+                out.insert(out.end(), {a.x, a.y, a.w, a.h});
+            }
+            return out;
+        };
+        const auto still = places();
+        while (t.focus() != t.line("kelp"))
+            t.s.tap("key:down");
+        EXPECT_EQ(places(), still);
+        t.s.tap("key:left");
+        ASSERT_EQ(t.on_table("kelp"), 1);
+        EXPECT_EQ(places(), still);
+        while (t.focus() != t.line("salt"))
+            t.s.tap("key:up");
+        EXPECT_EQ(t.table->said(), why);
+        EXPECT_EQ(places(), still) << "the refusal moved the buttons";
+        // From the refused good straight to the deal, and a click there: it is pressed.
+        const auto [x, y] = middle_of(area_of(t.table->controls(), "deal"));
+        t.s.feed({input::input_event::kind::pointer, {}, false, x, y});
+        t.s.tick();
+        EXPECT_EQ(places(), still);
+        click(t.s);
+        EXPECT_EQ(t.focus(), "deal");
+        EXPECT_EQ(t.table->said(), "Take something for it.");
+        EXPECT_EQ(places(), still);
+        // The pointer over every good leaves them there too.
+        for (const auto& c : std::vector(t.table->controls()->placed())) {
+            if (!c.shown || c.area.w == 0)
+                continue;
+            point_at(t.s, c.area.x + 10, c.area.y + c.area.h / 2);
+            EXPECT_EQ(places(), still) << c.id;
+        }
+    }
+}
+
+TEST(trade_over_a_room, the_money_and_the_fuel_are_cut_short_where_the_words_are_very_large) {
+    kinds_spec spec;
+    spec.items.replace(spec.items.find("\"name\": \"Coin\""), 14,
+                       "\"name\": \"Sterling marks of the northern shore\"");
+    over_run t(kinds_pack("over_money", spec),
+               {200, 320, core::layout_space::pixel_shape::square});
+    ASSERT_NE(t.table, nullptr);
+    render::indexed_renderer measuring;
+    const auto& font = t.run.game->font();
+    bool found = false;
+    for (const auto& w : t.run.draw(*t.table)) {
+        if (!w.text.starts_with("Ster") || w.y > 40)
+            continue;
+        found = true;
+        EXPECT_TRUE(w.text.ends_with("...")) << w.text;
+        EXPECT_GE(w.x, 0);
+        EXPECT_LE(w.x + measuring.text_width(font, w.text), 200);
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST(default_trade_page, what_a_listener_adds_to_the_hold_at_a_deal_is_kept_at_the_next) {
+    kinds_run t(kinds_pack("deal_listener"));
+    ASSERT_NE(t.table, nullptr);
+    const int ink = t.item("ink"), was = t.count_of("ink");
+    int heard = 0;
+    t.run.host->events().subscribe<hooks::trade_completed>([&](hooks::trade_completed&) {
+        if (heard++ == 0)
+            for (const auto e : t.run.game->world().view<trade::ship_cargo>())
+                t.run.game->world().get<trade::ship_cargo>(e).goods.add(ink, 3);
+    });
+    t.press(t.line(false, "salt"));
+    t.press(t.line(false, "salt"));
+    t.press(t.line(true, "salt"));
+    t.press("deal");
+    ASSERT_EQ(heard, 1) << t.table->said();
+    EXPECT_EQ(t.count_of("ink"), was + 3) << "the page does not show what was added";
+    t.press(t.line(false, "salt"));
+    t.press(t.line(false, "salt"));
+    t.press(t.line(true, "salt"));
+    t.press("deal");
+    ASSERT_EQ(heard, 2) << t.table->said();
+    for (const auto e : t.run.game->world().view<trade::ship_cargo>())
+        EXPECT_EQ(t.run.game->world().get<trade::ship_cargo>(e).goods.count(ink), was + 3)
+            << "the next deal lost it";
+}
+
 TEST(default_trade_page, is_the_one_list_in_a_frame_where_there_is_no_room_for_two) {
     auto spec = kinds_spec{};
     spec.toml = head + "\n[display]\nwidth = 480\nheight = 640\ntruecolour = true\n";

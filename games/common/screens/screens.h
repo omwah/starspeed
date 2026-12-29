@@ -2375,6 +2375,9 @@ public:
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// What the species will not trade, by what is on the table (the page of one table only).
     void set_refusals(trade::refusal_rule rule) { session_.set_refusals(std::move(rule)); }
+    /// The words the game's rows refuse with: the default page keeps room for the longest, so that
+    /// its buttons stay where they are whatever it says.
+    void set_refusal_words(const std::vector<std::string>& words);
     /// The sentence the default page says now: what was last said, or else why no deal can be made
     /// while something refused is asked for, or how the deal stands.
     std::string said() const {
@@ -2431,6 +2434,10 @@ private:
     /// Says `words` until the next thing done: plainly (0), as good news (1) or as a refusal (2).
     void say(std::string words, int as);
     std::string sentence(bool& bad) const;
+    /// How many lines, `most` at the most, the longest sentence the page can say takes in `room`
+    /// units, where a name of a good has `names_room` on its line.
+    int sentence_rows(const render::renderer& r, const content::font& font, int room,
+                      int names_room, int most);
     /// How the deal stands, in a sentence.
     std::string state_words() const;
     /// Puts one of an item on the table: asked for (`requested`) or offered.

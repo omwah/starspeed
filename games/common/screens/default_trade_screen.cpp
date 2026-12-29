@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace starspeed::games::screens {
@@ -119,6 +120,7 @@ struct trade_screen::pack_page {
         int x = 0, w = 0; ///< inside the panel
         int title_y = 0, heads_y = 0, totals_y = 0, said_y = 0;
         std::vector<std::string> said;
+        int said_rows = 1; ///< the lines kept for it, whatever it says, so that nothing moves
         // The one list: its columns end at these, and the last starts and is as wide as told.
         int aboard = 0, pays = 0, asks = 0, trade_x = 0, trade_w = 0, icon = 0;
         bool short_heads = false;
@@ -130,7 +132,13 @@ struct trade_screen::pack_page {
     } at;
     std::vector<good> goods; ///< by the item's number
     std::set<int> cut;       ///< the items whose names their lines have no room for
+    int most_lines = 0; ///< the most lines the one list has had, which its panel stays as high as
     bool laid = false;
+    /// Every refusal the page may have to say: those the game's rows have, and those met here.
+    std::set<std::string> refusals;
+    /// How many lines the longest of the page's sentences takes, by the room for it, the size of
+    /// the words, how many refusals there are and the room the names have.
+    std::map<std::tuple<int, int, std::size_t, int>, std::size_t> longest;
     std::pair<std::string, int> gone; ///< the good whose last was just taken off the table
 
     int u(int twelfths) const { return std::max(1, twelfths * at.unit / 12); }
@@ -159,6 +167,10 @@ void trade_screen::set_words(const supply::trade_page_words& words) {
 void trade_screen::set_tells_fuel(bool tells) {
     if (page_)
         page_->tells_fuel = tells;
+}
+void trade_screen::set_refusal_words(const std::vector<std::string>& words) {
+    if (page_)
+        page_->refusals.insert(words.begin(), words.end());
 }
 void trade_screen::set_item_pictures(
     std::function<std::shared_ptr<const content::image>(const trade::item&)> find) {
@@ -250,6 +262,9 @@ screen_action trade_screen::press_button(int button) {
             say(d.refilled_fuel ? words.done_filled : words.done, good_news);
             if (on_deal_)
                 on_deal_(d);
+            // (Whoever was told of the deal may have changed what the ship holds.)
+            session_.set_holdings(cargo_->goods);
+            session_.set_fuel(cargo_->fuel);
         } else {
             const auto* why = session_.refusal_on_table();
             say(why ? *why : state_words(), bad);
@@ -397,6 +412,43 @@ std::string trade_screen::sentence(bool& bad) const {
     return page.cut.contains(item) ? item_name(item) + ". " + state_words() : state_words();
 }
 
+int trade_screen::sentence_rows(const render::renderer& r, const content::font& font, int room,
+                                int names_room, int most) {
+    auto& page = *page_;
+    for (const auto& one : session_.refusals())
+        page.refusals.insert(one.message);
+    const std::tuple key{room, font.rows_in_units(), page.refusals.size(), names_room};
+    auto [at, fresh] = page.longest.try_emplace(key, 1);
+    if (fresh) {
+        const auto& w = page.words;
+        const auto see = [&](const std::string& words) {
+            at->second = std::max(at->second, ui::wrap_text(r, font, words, room).size());
+        };
+        const std::vector<std::string> states{w.choose, w.fair,
+                                              w.offer_more + "9999" + w.offer_more_end,
+                                              w.take_something, w.want_more};
+        for (const auto* words : {&w.done, &w.done_filled, &w.none_left, &w.table_full,
+                                  &w.tank_full, &w.not_sold, &w.not_bought, &w.no_page})
+            see(*words);
+        for (const auto& words : states)
+            see(words);
+        for (const auto& words : page.refusals)
+            see(words);
+        // (A name with no room on its line is told before how the deal stands.)
+        for (const auto& g : page.goods) {
+            if (g.pays == 0 && g.asks == 0)
+                continue;
+            const auto name = item_name(g.item) + ". ";
+            if (!page.at.ledger)
+                see(name + w.take_back);
+            if (r.text_width(font, item_name(g.item)) > names_room)
+                for (const auto& words : states)
+                    see(name + words);
+        }
+    }
+    return std::min(most, static_cast<int>(at->second));
+}
+
 const content::font& trade_screen::page_font(const screen_context& ctx) const {
     return page_->under ? page_->under->font(ctx) : ctx.font;
 }
@@ -462,15 +514,19 @@ void trade_screen::place_parts(const render::renderer& r, const content::font& f
         const int top = at.title_y + at.text + page.u(8);
         const auto buttons = rows_of_buttons(labels, at.w, at.gap + 3, 10 * at.text, false);
         const int button_y = m + at.panel.h - page.u(12) - height_of(buttons);
-        at.said = sentence_in(at.w, 4);
-        at.said_y = button_y - page.u(6) - static_cast<int>(at.said.size()) * at.text;
-        const int bottom = at.said_y - page.u(6), h = bottom - top;
         const int lw = (at.w - 2 * page.u(8)) * 36 / 100, mw = at.w - 2 * page.u(8) - 2 * lw;
+        at.price_w = widest("", [](const good& g) { return std::max(g.pays, g.asks); });
+        // (The least a name can have: on a line with a count, beside a scroll bar.)
+        const int names_room = lw - 2 * page.u(4) - ui::scroll_bar_width(at.row - 1, lw / 8) -
+                               at.gap - at.row - at.price_w - wide("x99") - page.u(28);
+        at.said_rows = sentence_rows(r, font, at.w, names_room, 4);
+        at.said = sentence_in(at.w, static_cast<std::size_t>(at.said_rows));
+        at.said_y = button_y - page.u(6) - at.said_rows * at.text;
+        const int bottom = at.said_y - page.u(6), h = bottom - top;
         at.left = {at.x, top, lw, h};
         at.right = {at.x + at.w - lw, top, lw, h};
         at.middle = {at.x + lw + page.u(8), top, mw, h};
         at.head_h = at.text + page.u(6);
-        at.price_w = widest("", [](const good& g) { return std::max(g.pays, g.asks); });
         // The table: a half for each side, the bar, and what is told of the ship under it.
         const auto& t = at.middle;
         const int foot = page.u(22) + (table_foot().empty() ? 0 : at.text);
@@ -537,17 +593,20 @@ void trade_screen::place_parts(const render::renderer& r, const content::font& f
     int head = 0, foot = 0, rows = 0;
     for (at.without = 0; at.without <= 4; ++at.without) {
         buttons = rows_of_buttons(labels, at.w, at.gap, at.w, at.without >= 4);
-        at.said = sentence_in(at.w - page.u(6), at.without >= 1 ? 2 : 4);
+        at.said_rows = sentence_rows(r, font, at.w - page.u(6), at.w - columns - page.u(9),
+                                     at.without >= 1 ? 2 : 4);
+        at.said = sentence_in(at.w - page.u(6), static_cast<std::size_t>(at.said_rows));
         head = edge + (at.without >= 3 ? 0 : at.text + page.u(4) + 1 + page.u(4)) + at.text +
                page.u(3);
         foot = page.u(4) + 1 + page.u(5) + (at.without >= 2 ? 0 : at.text + page.u(5)) +
-               static_cast<int>(at.said.size()) * at.text + page.u(6) + height_of(buttons) + edge;
+               at.said_rows * at.text + page.u(6) + height_of(buttons) + edge;
         rows = (H - 2 * margin - head - foot) / at.row;
         if (rows >= std::min(2, static_cast<int>(lines.size())))
             break;
     }
     at.without = std::min(at.without, 4);
-    rows = std::clamp(rows, 1, std::max(1, static_cast<int>(lines.size())));
+    page.most_lines = std::max(page.most_lines, static_cast<int>(lines.size()));
+    rows = std::clamp(rows, 1, std::max(1, page.most_lines));
     at.panel = {at.framed                          ? (W - at.w - 2 * edge) / 2
                 : W - at.w - 2 * edge < 2 * margin ? (W - at.w - 2 * edge) / 2
                                                    : margin,
@@ -557,8 +616,7 @@ void trade_screen::place_parts(const render::renderer& r, const content::font& f
     at.heads_y = at.panel.y + head - page.u(3) - at.text;
     at.list = {at.x, at.panel.y + head, at.w, rows * at.row - 1};
     const int end = at.panel.y + at.panel.h;
-    at.said_y =
-        end - edge - height_of(buttons) - page.u(6) - static_cast<int>(at.said.size()) * at.text;
+    at.said_y = end - edge - height_of(buttons) - page.u(6) - at.said_rows * at.text;
     at.totals_y = at.said_y - (at.without >= 2 ? 0 : page.u(5) + at.text);
     at.trade_x = at.x + at.w - bar_w - at.trade_w - page.u(4);
     at.asks = at.trade_x - between;
@@ -589,7 +647,7 @@ void trade_screen::add_buttons(ui::control_page& page, const render::renderer& r
     const auto shape =
         rows_of_buttons(labels, at.w, gap, at.ledger ? at.w : 10 * at.text, at.without >= 4);
     const int high = at.row - 1;
-    const int top = at.said_y + static_cast<int>(at.said.size()) * at.text + page_->u(6);
+    const int top = at.said_y + at.said_rows * at.text + page_->u(6);
     const bool barred = session_.refusal_on_table() != nullptr;
     const int n = static_cast<int>(words.size());
     for (int b = 0; b < n; ++b) {
@@ -1044,8 +1102,12 @@ void trade_screen::draw_default(screen_context& ctx) {
         pen.fill({middle + 1, a.y + 2, right, a.h - 4}, "scroll_bar");
         pen.fill({middle, a.y - 2, 1, a.h + 4}, "text");
     };
-    const auto foot = table_foot();
+    auto foot = table_foot();
     if (at.ledger) {
+        // (The money and the fuel have two thirds of the line at the most where the title needs
+        // it.)
+        foot =
+            cut_words(r, font, foot, std::max(at.w * 2 / 3, at.w - p.u(12) - pen.width(species_)));
         const int room = at.w - (foot.empty() ? 0 : pen.width(foot) + p.u(12));
         std::string title = w.title + species_;
         if (pen.width(title) > room)
@@ -1124,7 +1186,10 @@ void trade_screen::draw_default(screen_context& ctx) {
     const bool good_news =
         !bad && (message_.empty() ? good_offer_ : p.said_as == pack_page::tone::good);
     const auto* tone = bad ? "danger_edge" : good_news ? "heading" : "text";
+    // (In the middle of the lines kept for it on the page of two lists, else in the first.)
     int y = at.said_y;
+    if (!at.ledger)
+        y += (at.said_rows - static_cast<int>(at.said.size())) * at.text / 2;
     for (const auto& line : at.said) {
         if (at.ledger)
             pen.text(at.x + p.u(6), y, line, tone);
