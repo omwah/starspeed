@@ -272,6 +272,10 @@ const content::font& screen::font_of(const content::font& own, const std::string
 }
 
 const content::font& screen::words_font(const ui::screen_context& ctx, bool small) const {
+    return font_of(game_font(ctx, small), assets_.words_in);
+}
+
+const content::font& screen::game_font(const ui::screen_context& ctx, bool small) const {
     const auto& cut = small && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     if (assets_.words.as_cut())
         return cut;
@@ -1235,7 +1239,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                               picture_only_ = false;
                           },
                           [this](const ui::screen_context& on) -> const content::font& {
-                              return words_font(on);
+                              return game_font(on);
                           }});
         return ui::screen_action::push(std::move(page));
     }
@@ -1423,12 +1427,13 @@ void screen::draw(ui::screen_context& ctx) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(c.colour & 0xFF);
         int x = c.x;
-        const int width = r.text_width(words_font(ctx), c.text);
+        const auto& font = font_of(words_font(ctx), c.font);
+        const int width = r.text_width(font, c.text);
         if (c.align == sequence::align::centre)
             x -= width / 2;
         else if (c.align == sequence::align::right)
             x -= width;
-        r.draw_text({}, words_font(ctx), style, x, c.y, c.text);
+        r.draw_text({}, font, style, x, c.y, c.text);
     }
     // The words said, each in its box over who says it, and a choice's answers in the strip.
     const auto hint = ui::page_hint_for(ctx.input);

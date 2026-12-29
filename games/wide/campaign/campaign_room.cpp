@@ -336,6 +336,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         read->emplace(std::string(font), found);
         return found;
     };
+    if (!set.font.empty() && !font_of(set.font)) {
+        why = core::tr("campaign_room.font_game_has_none",
+                       {room::set_path(script->options().set.value_or(room_name)), set.font});
+        return nullptr;
+    }
+    a.words_in = set.font;
     setup.has_font = [font_of](std::string_view font) { return font_of(font) != nullptr; };
     auto director = std::make_unique<room::director>(std::move(setup));
     if (auto taken = director->take_set(set); !taken) {

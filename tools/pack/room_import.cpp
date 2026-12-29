@@ -182,7 +182,7 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
         {"marks", {}},
         {"(map)",
          {"seed", "colour", "outline", "shape", "backdrop", "paletted", "scale_far", "scale_near",
-          "arrows"}},
+          "arrows", "font"}},
     };
     return allowed;
 }
@@ -927,6 +927,8 @@ private:
             doc["outline"] = p->value;
         if (const auto* p = find(map_properties_, "arrows"))
             doc["arrows"] = p->value;
+        if (const auto* p = find(map_properties_, "font"))
+            doc["font"] = p->value;
 
         std::set<std::string> ids;
         const auto take_id = [&](const tiled_object& o) -> core::result<void> {
@@ -1223,7 +1225,7 @@ private:
         if (doc.contains("entries") ||
             std::ranges::any_of(objects, [](const ordered& o) { return o.contains("exit"); }))
             format = 3;
-        if (doc.contains("arrows") ||
+        if (doc.contains("arrows") || doc.contains("font") ||
             std::ranges::any_of(objects, [](const ordered& o) { return o.contains("scaled"); }))
             format = 6;
         doc["format"] = format;

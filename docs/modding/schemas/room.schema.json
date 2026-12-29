@@ -16,6 +16,7 @@
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner: a palette picture on the game's palette, or one in full colour (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
     "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
+    "font": {"description": "(Format 6.) The font of fonts/ (its name, with no .json) the room's words are in: its captions, the names over its things, the line at its foot, and what is said and answered in a box that names none. It is drawn as cut (default: the game's own font).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "arrows": {"description": "(Format 6.) \"walk\": the arrow keys and a pad's directions walk the player's actor while they are held, and Tab and a pad's shoulders go from one thing to the next; \"things\" (the default): the arrows go from one thing to the next.", "enum": ["things", "walk"]},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {

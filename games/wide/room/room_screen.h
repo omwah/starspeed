@@ -88,6 +88,8 @@ public:
         /// Whether the arrows walk the player's actor, where the room has one that walks (else they
         /// go from one thing to the next).
         bool arrows_walk = false;
+        /// The font of the room's words, one `font` gives (empty: the game's own).
+        std::string words_in;
         /// Told once as the room is entered (before its script first runs), as an object is
         /// clicked or chosen (its id), and once as it is left.
         std::function<void()> entered;
@@ -342,6 +344,9 @@ private:
     const content::font& font_of(const content::font& own, const std::string& name) const;
     /// The screen's font, or its small one, at the size of this room's words (`assets::words`).
     const content::font& words_font(const ui::screen_context& ctx, bool small = false) const;
+    /// The game's own, as large as on its default pages (what `words_font` is where the room names
+    /// none).
+    const content::font& game_font(const ui::screen_context& ctx, bool small = false) const;
     /// Those two fonts enlarged, made as each is first drawn (none: not enlarged).
     mutable std::array<std::optional<content::font>, 2> enlarged_;
     /// The measures of the boxes for `font`, from the default talk page's.

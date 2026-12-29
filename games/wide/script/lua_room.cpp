@@ -1182,7 +1182,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         constexpr const char* call = "r.caption";
         auto& now = room_now(l, call);
         luaL_checktype(l, 1, LUA_TTABLE);
-        only_keys(l, 1, {"text", "x", "y", "colour", "align", "ticks"}, call);
+        only_keys(l, 1, {"text", "x", "y", "colour", "align", "ticks", "font"}, call);
         room::caption c;
         if (field(l, 1, "text") == LUA_TNIL)
             return starspeed::script::lua_fail(l, "lua_room.text_needed", {call});
@@ -1197,6 +1197,10 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         c.align = align == "centre"  ? sequence::align::centre
                   : align == "right" ? sequence::align::right
                                      : sequence::align::left;
+        c.font = string_field(l, 1, "font", call).value_or("");
+        if (const auto& has = now.room->setup().has_font; !c.font.empty() && (!has || !has(c.font)))
+            return starspeed::script::lua_fail(l, "lua_room.caption_game_has_no_font",
+                                               {call, c.font.c_str()});
         const auto ticks = whole_field(l, 1, "ticks", 0, room::ceilings::ticks, call).value_or(0);
         c.until = ticks > 0 ? now.room->tick() + ticks : -1;
         auto made = now.room->add_caption(std::move(c));

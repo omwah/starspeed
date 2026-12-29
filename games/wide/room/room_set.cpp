@@ -802,9 +802,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
-                 {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
-                  "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "emitters",
-                  "arrows", "made_by", "made_print", "improved_from", "base_print"},
+                 {"format",     "space",         "shape",     "backdrop",     "colour", "outline",
+                  "seed",       "objects",       "walkable",  "walk_behinds", "scale",  "actors",
+                  "entries",    "windows",       "emitters",  "arrows",       "font",   "made_by",
+                  "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -822,7 +823,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
-    for (const char* key : {"arrows"})
+    for (const char* key : {"arrows", "font"})
         if (doc.contains(key) && out.format < 6) {
             in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
             return bad();
@@ -833,6 +834,13 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             return bad();
         }
         out.arrows_walk = *arrows == "walk";
+    }
+    if (const auto font = doc.find("font"); font != doc.end()) {
+        if (!font->is_string() || !sequence::plain_name(font->get<std::string>())) {
+            in.fail("", core::tr("room_set.font_must_name_font"));
+            return bad();
+        }
+        out.font = font->get<std::string>();
     }
     // (What made the file and what a person has made of it since, for the studio's and the
     // generator's sake: the game does nothing with these.)

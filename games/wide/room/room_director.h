@@ -38,6 +38,7 @@ struct caption {
     std::string text;
     int x = 0, y = 0;
     int colour = 255;
+    std::string font; ///< the font of `fonts/` it is in (empty: the room's words')
     sequence::align align = sequence::align::left;
     std::int64_t until = -1; ///< the tick it goes at (-1: until taken away)
 };

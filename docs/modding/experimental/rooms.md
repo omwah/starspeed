@@ -212,12 +212,13 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"things"`: they go from one thing to the next | `"things"` |
+| `font` | (format 6) the font of `fonts/` its words are in (`"talk"` for `fonts/talk.json`): its captions, the names over its things, the line at its foot, and what is said and answered in a box that names no `font`. It is drawn as cut, as a box's is. A font the game has not stops the room from being entered, and the check tells of it | the game's own |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
@@ -311,7 +312,7 @@ is for that, with `seed = "game"` where each game is to have its own.
 
 | Call | What it does |
 |---|---|
-| `r.caption{text, x, y, colour, align, ticks}` | words at (`x`, `y`) of the room's space (the top of their letters), in the game's font; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
+| `r.caption{text, x, y, colour, align, ticks, font}` | words at (`x`, `y`) of the room's space (the top of their letters), in `font`, one of the pack's `fonts/` by its name (`"closing"` for `fonts/closing.json`; the first font its file lists; drawn as cut; one the game has not is an error), or else in the room's `font`, or else the game's; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
 | `r.clear(number)`, `r.clear()` | takes one caption away, or all of them |
 | `r.sound(cue)` | starts a sound of `cues.json`, and answers its number, which no other sound of the room is given (a name the game has no sound of plays nothing, and the log says so once) |
 | `r.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |
@@ -366,7 +367,7 @@ are as large as the words on the game's [default pages](packs.md#the-pages-a-pac
 units are (to the nearest quarter of the font's size): in a 1280 by 720 game a room of 1280 by 720 units has letters as many pixels high as one of 640 by 360. So a room
 finer than the pages has its letters take more of its units: count on that for a caption's place and a box's `w`. A room as coarse as
 the pages, or coarser, has them as the font is cut. So have a game without `truecolour`,
-a game that runs on a module of its own, which has no default pages, and a box that names a `font`: it is drawn as cut, its measures in the room's units.
+a game that runs on a module of its own, which has no default pages, and words in a `font` that the room's set file, a box or a caption names: it is drawn as cut, its measures in the room's units.
 
 **The boxes.** The words are in the default talk page's words box: a panel with a frame, the speaker's name on its
 first line where there is one, as wide as the longest line needs and at most two fifths of the room's width, or 160

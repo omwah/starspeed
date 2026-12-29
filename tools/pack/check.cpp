@@ -5001,6 +5001,8 @@ private:
                 continue;
             }
             check_room_set(path, *set);
+            if (!set->font.empty())
+                layout_font(path, "'font'", set->font);
             read_sets.emplace(stem_of(path), std::move(*set));
         }
         // The boxes a room's words and choices are laid in: the pack's `speech` (a words box) and
