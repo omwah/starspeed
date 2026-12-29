@@ -152,4 +152,21 @@ TEST(lighting_check, a_blow_lets_off_kinds_of_particles_the_pack_has_in_a_burst)
     EXPECT_TRUE(has(told("wake"), "the kind of particles 'wake' has no 'burst' in "
                                   "content/particles.json, so a blow or a blast lets none of it "
                                   "off."));
+    // Kinds that would not fly in a fight as they say.
+    const auto warned = [](const std::vector<problem>& found, std::string_view what) {
+        return std::ranges::any_of(found, [&](const problem& p) {
+            return p.warning && format(p).find(what) != std::string::npos;
+        });
+    };
+    std::ofstream(pack / "content/particles.json", std::ios::binary)
+        << R"({"sparks": {"shape": "dot", "colours": [[9, 9, 9]], "size": [1, 1], "life": 1,
+                          "speed": [9, 9], "spread": 70, "burst": 9},
+               "sinking": {"shape": "dot", "colours": [[9, 9, 9]], "size": [1, 1], "life": 1,
+                           "speed": [9, 9], "spread": 180, "burst": 9, "fall": 20}})";
+    EXPECT_TRUE(warned(told("sinking"), "'sinking' has a 'fall', 'drag' or 'sway'"));
+    EXPECT_FALSE(warned(told("sinking"), "'spread' under 180"));
+    EXPECT_FALSE(warned(told("sparks"), "'spread' under 180")) << "a blow's go to one side";
+    std::ofstream(pack / "rules/fight_effects.json", std::ios::binary)
+        << R"({"destroyed": [{"life": 9, "particles": ["sparks"]}]})";
+    EXPECT_TRUE(warned(check_pack(pack), "'sparks' has a 'spread' under 180"));
 }

@@ -246,6 +246,18 @@ TEST(StudioParticles, ABurstInAScriptKeepsItsKind) {
     const auto users = studio::users_of_particles(on.pack);
     ASSERT_TRUE(users);
     EXPECT_TRUE(users->at("wisp").scripts.empty()) << "a comment lets nothing off";
+    // (A file nested deeper than any stack goes is read as far as the game reads it.)
+    constexpr std::size_t deep = 100000;
+    spill(on, blows,
+          R"({"dealt": {"bolt": {"hull": {"particles": ["sparks"]}}}, "taken": 3,
+              "destroyed": [{"particles": ["pieces"]}, )" +
+              std::string(deep, '[') + std::string(deep, ']') + R"(], "sheet": )" +
+              std::string(deep, '[') + std::string(deep, ']') + "}");
+    const auto nested = studio::users_of_particles(on.pack);
+    ASSERT_TRUE(nested);
+    EXPECT_EQ(nested->at("pieces").scripts, std::vector<std::string>{blows});
+    EXPECT_EQ(nested->at("sparks").scripts,
+              (std::vector<std::string>{blows, "scripts/by_hand.lua"}));
 }
 
 TEST(StudioParticles, TheEffectOfAShotIsNoKindOfParticles) {

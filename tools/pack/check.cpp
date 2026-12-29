@@ -1682,12 +1682,33 @@ private:
             if (one.burst > 0)
                 known += (known.empty() ? "" : ", ") + name;
         bool any = false;
-        const auto judge = [&](const std::string& place, const std::vector<std::string>& names) {
+        const auto judge = [&](const std::string& place, const std::vector<std::string>& names,
+                               bool blast) {
             for (const auto& name : names) {
                 any = true;
                 const auto kind = kinds->find(name);
-                if (kind != kinds->end() && kind->second.burst > 0)
+                if (kind != kinds->end() && kind->second.burst > 0) {
+                    if (kind->second.in_air())
+                        add_warning(file, place + ".particles",
+                                    "the kind of particles '" + name +
+                                        "' has a 'fall', 'drag' or "
+                                        "'sway' in " +
+                                        kinds_file +
+                                        ". Those work in the air of a room alone: in a fight the "
+                                        "particles fly straight on. Name a kind without them, for "
+                                        "example a copy of '" +
+                                        name + "' with the three left out.");
+                    if (blast && kind->second.spread < 180)
+                        add_warning(file, place + ".particles",
+                                    "the kind of particles '" + name +
+                                        "' has a 'spread' under 180 "
+                                        "in " +
+                                        kinds_file +
+                                        ", so the particles of a blast all leave to one side, "
+                                        "towards the top of the map. Name a kind that flies all "
+                                        "ways, with \"spread\": 180.");
                     continue;
+                }
                 add(file, place + ".particles",
                     (kind == kinds->end()
                          ? kinds_file + " has no kind of particles '" + name + "'."
@@ -1705,9 +1726,10 @@ private:
                 for (std::size_t r = 0; r < results.size(); ++r)
                     judge(std::string(ours ? "taken" : "dealt") + "." + weapons[w] + "." +
                               results[r],
-                          effects.look(static_cast<int>(w), static_cast<int>(r), ours).particles);
+                          effects.look(static_cast<int>(w), static_cast<int>(r), ours).particles,
+                          false);
         for (std::size_t k = 0; k < effects.destroyed.size(); ++k)
-            judge("destroyed[" + std::to_string(k) + "]", effects.destroyed[k].particles);
+            judge("destroyed[" + std::to_string(k) + "]", effects.destroyed[k].particles, true);
         if (any && !files_.exists(std::string(games::supply::lighting_path)))
             add_warning(file, "particles",
                         "The pack has no " + std::string(games::supply::lighting_path) +
