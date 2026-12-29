@@ -17,7 +17,7 @@ is `content/stations.json` (what `tools/bodies3d.py` writes; the cockpit's `seco
 | Size across, high, along the spine | 71,000 x 11,162 x 71,000 | 20,804 x 23,418 x 112,690 | 51,797 x 56,116 (its stalk) x 49,385 |
 | Longest, in tug lengths (1,040) and at 24 units a metre | 68; 3.0 km | 108; 4.7 km | 54; 2.3 km |
 | Triangles, colours | 180,837 near by, 45,364 where the tug arrives, 22 | 15,344, 19 | 117,444 near by, 33,468 where the tug arrives, 21 |
-| Hit boxes | 155 | 59 | 112 |
+| Hit boxes | 163 | 59 | 112 |
 | Share of its surface in a box | 0.906 | 0.932 | 0.924 |
 | Lamps | 31 | 50 | 39 |
 | Dock mark (x, y, z) | 33,185, -330, -1,303 | 6,433, -15,074, -4,391 | -8, 27, -26,022 |
@@ -181,7 +181,8 @@ A dome is eight boxes, glass and land together, and no ship or shot goes through
 one line through the stalk share one. That makes 112 (120 with the domes in tiers). Lectern's rings are cut into straight pieces, ten to an
 eighth of the outer one with the walls of its dock, three of the middle one and two of the inner, and a box at each saddle; its drum and its dome are
 eight-sided. What is open is open to flight: the tug goes through the gaps between the rings and the corridors, and not through the glass.
-That makes 155, which is why a body of scenery may have 192 boxes (a ship has 64). Left out: the aerial's tip, the railing, the lamps, and on Anvil's
+The dome is three slabs one on another, with a low ring on each of the two steps between them, so that a ship's nose is
+stopped at the glass and not inside it (`the_tugs_nose_is_stopped_at_the_glass_of_lecterns_dome`). That makes 163, which is why a body of scenery may have 192 boxes (a ship has 64). Left out: the aerial's tip, the railing, the lamps, and on Anvil's
 deck the pipes and the small sheds along the edge. `check_models.py` asks that at least 0.9 of each one's surface is in a box, that
 no box is in the bay or in the way into it, and that every number is in the 16-bit range.
 
@@ -194,6 +195,10 @@ it, it turns with the station.
  The way in is clear of every box for 24,000 units out from the mouth (a test and
 `check_models.py` hold it).
 
+The camera of the docking view (`layouts/cinematic.json`, `dock`) stands 1,500 units behind the tug, so under the mouth,
+and 440 over it and 300 to its right: from higher up or further aside the bay's wall would be between them, for the mouth
+is 912 by 800 and 986 under the mark (`the_dock_view_sees_the_tug_at_every_dock_and_on_its_way_in`).
+
 At Shepherd the lower domes are nearest that way, their glass 5,000 units above the mouth and 9,000 to the side.
 
 **Anvil's dock is flush in a wall** (`Station.alongside`, `berth` in `anvil_station.py`): a square hatch of two leaves in a round-cornered painted frame, a row of lit windows over it
@@ -201,7 +206,8 @@ and four lamps, low in the back wall of the after bay on the right. Nothing stan
 deep, 8,832 along the spine and 7,072 high. The tug lies along the back wall as it lies at the ark: its nose along the
 spine (to the heel), its left side the ark's `DOCK_GAP` (170) off the wall and its underside as far off the floor, the
 middle of its crew door at the hatch, turned as the station is. It comes along the station's right side and goes in
-sideways by its thruster (`flown_along_its_side_and_in_sideways_the_tug_docks_at_anvils_back_wall`).
+sideways by its thruster (`flown_along_its_side_and_in_sideways_the_tug_docks_at_anvils_back_wall`). Its `out` pushes
+the tug straight off the wall when it is let go.
 
 **Lectern's dock is worked the same way** (`docks` and `door` in `lectern_station.py`): the tug lies along the back wall of the
 bay, its nose along the ring, and goes in sideways from a place abeam. The door is a square with round corners in a gold

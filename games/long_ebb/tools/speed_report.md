@@ -191,7 +191,7 @@ go on testing it, so that the option stays good:
   fast setting (3), and the pilot's win of the kites' fight at it
 - `long_ebb_fights.the_sesh_run_ends_the_fight_at_the_fast_setting`
 - `long_ebb_cockpit.flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_ark` and `..._at_a_station`
-  (24,000 units out at the fast setting, braking with `dock_hand`, see "Docking at speed")
+  (Shepherd's; 24,000 units out at the fast setting, braking with `dock_hand`, see "Docking at speed")
 - `long_ebb_speed.the_shipped_setting_is_100_and_the_speed_reports_fast_setting_is_1150`: the rules
   file says 100, the report says 100 for the setting as shipped and 1150 for the fast setting.
 
@@ -220,15 +220,23 @@ put 1150 on themselves and pass either way.
 
 At the fast setting the dock's terms (40 units, a speed of 2, 15 frames, lined within 2048) are not
 changed and can be met, but not by a single cut of the throttle: a frame of the tug at its top is
-258 units, the tug stops from the top in 11,762 units, and a controller that shuts the throttle as
-late as the engines can stop it came to rest 59 to 61 units from the mark (the ark's, and
-Shepherd's), some 20 units over the tolerance (6,000 units out). A flight with a hand
-(`dock_hand` in `tests/long_ebb_cockpit_test.cpp`) shuts the throttle to come to rest about 400
-units short and then presses the throttle key's one step (20 speed units, 1 percent of the top: 2.5
-units a frame) to creep to the mark and shut it there; the ark and the three stations dock this way
-from 24,000 units out (the flight reaches 66,207 fine units a frame before it brakes) in under 600
-frames at the fast setting. A pilot does the same by hand. The docking work that loosens the dock's
-terms (a larger tolerance, a speed that scales with the setting) would make the creep unnecessary.
+258 units and the tug stops from the top in 11,762 units, so a hand that shuts the throttle once, as
+late as it safely can, comes to rest some 270 units short of the ark's mark and 205 short of
+Shepherd's. A flight with a hand (`dock_hand` in `tests/long_ebb_cockpit_test.cpp`) aims that stop
+400 units short, then presses the throttle key's one step (20 speed units, 1 percent of the top: 2.5
+units a frame) to creep to the mark and shuts it there. The ark and Shepherd, whose docks are flown
+into nose first, are docked at this way from 24,000 units out (the flight reaches 66,208 fine units a
+frame before it brakes): in 434 frames at the ark (25 seconds) and 521 at Shepherd (30 seconds), at
+rest within 4 units of the mark. A pilot does the same by hand. The docking work that loosens the
+dock's terms (a larger tolerance, a speed that scales with the setting) would make the creep
+unnecessary.
+
+Anvil's and Lectern's docks are in the back wall of a bay in the station's side, and the tug lies
+along that wall: it is not flown in at speed. It flies along the side as far as the hatch, 5,000 units
+off the mark, and goes in sideways by its thruster, which the setting does not change
+(`flown_along_its_side_and_in_sideways_the_tug_docks_at_anvils_back_wall` and
+`flown_along_the_outer_ring_and_in_sideways_the_tug_docks_at_lectern`, both at the setting as
+shipped): the thruster is held for 1,174 frames, 67 seconds, at each.
 
 ### Found by the work
 

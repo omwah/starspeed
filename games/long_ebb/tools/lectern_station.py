@@ -1013,6 +1013,10 @@ def boxes(s):
         for n in range(4):
             solid(s, n * SECTOR, r * np.tan(SECTOR / 2), -r, r, z0, z1)
     solid(s, 0.0, DOME * 0.45, -DOME * 0.45, DOME * 0.45, DOME_AT + 0.122, DOME_AT + 0.160)
+    # (a lower ring on each step of the slabs, where a ship's nose went as far as 480 units into the glass)
+    for r, z0, z1 in ((DOME * 0.88, DOME_AT + 0.070, DOME_AT + 0.090), (DOME * 0.62, DOME_AT + 0.122, DOME_AT + 0.142)):
+        for n in range(4):
+            solid(s, n * SECTOR, r * np.tan(SECTOR / 2), -r, r, z0, z1)
     solid(s, 0.0, 0.125, -0.125, 0.125, -0.075, -0.046)
     solid(s, 0.0, 0.035, -0.035, 0.035, -0.104, -0.075)
 

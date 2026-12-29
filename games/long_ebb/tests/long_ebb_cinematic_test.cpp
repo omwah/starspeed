@@ -875,7 +875,7 @@ hull_run fly_at_a_hull(quiet_fight& game, int large, int flown, const std::strin
     const auto layout = the_layout();
     auto& world = game.world();
     auto& screen = game.screen();
-    const auto big = world.bodies[static_cast<std::size_t>(large)];
+    const auto& big = world.bodies[static_cast<std::size_t>(large)]; // (it may turn)
     const auto* hull = world.scenery_hull(large);
     EXPECT_NE(hull, nullptr);
     if (!hull)
@@ -1046,44 +1046,69 @@ TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_lecterns_ring
     SKIP_WITHOUT_LARGE_FILES();
     // (The station's axes: x right, y ahead, z up out of the rings' plane; the gap between the
     // outer ring and the middle one is 3,600 units wide and its middle 27,100 from the middle.)
-    flights_keep_the_camera("Lectern", 36000,
-                            {{"into a dock and at its back wall", {60000, -330, -700}, {0, -330, -700}, 900},
-                             {"at the outer ring", {-60000, 7000, 0}, {0, 0, 0}, 900},
-                             {"at the dome", {0, 0, 40000}, {0, 0, 0}, 900},
-                             {"down through a gap", {27100, 0, 700}, {27100, 0, -9000}, 900},
-                             {"up through a gap", {0, 27100, -700}, {0, 27100, 9000}, 900},
-                             {"to the dock", {45000, -330, -1303}, {33185, -330, -1303}, 900}},
+    flights_keep_the_camera(
+        "Lectern", 36000,
+        {{"into a dock and at its back wall", {60000, -330, -700}, {0, -330, -700}, 900},
+         {"at the outer ring", {-60000, 7000, 0}, {0, 0, 0}, 900},
+         {"at the dome", {0, 0, 40000}, {0, 0, 0}, 900},
+         {"down through a gap", {27100, 0, 700}, {27100, 0, -9000}, 900},
+         {"up through a gap", {0, 27100, -700}, {0, 27100, 9000}, 900},
+         {"to the dock", {45000, -330, -1303}, {33185, -330, -1303}, 900}},
+        false);
+}
+
+TEST(long_ebb_cinematic, the_views_from_outside_keep_to_the_tug_at_shepherds_domes) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (The station's axes: z up its stalk, twelve domes about it, the dock in its foot.)
+    flights_keep_the_camera("Shepherd", 30000,
+                            {{"from the right", {60000, 0, 0}, {0, 0, 0}, 900},
+                             {"from the left", {-60000, 0, 0}, {0, 0, 0}, 900},
+                             {"from ahead", {0, 60000, 0}, {0, 0, 0}, 900},
+                             {"at the head", {0, 0, 60000}, {0, 0, 0}, 900},
+                             {"to the dock", {-8, 27, -45000}, {-8, 27, -26022}, 900}},
                             false);
 }
 
-TEST(long_ebb_cinematic, the_dock_view_sees_the_tug_in_lecterns_bay_and_on_its_way_in) {
-    SKIP_WITHOUT_LARGE_FILES();
+namespace {
+
+/// The tug put still on its way into the dock of `system` (a body of scenery of `radius`), `outs`
+/// units along `way` (the body's axes) from the mark and lying as the dock asks, the dock's view
+/// shown: at each the camera is in no hull, the tug is in the picture, and no part of the station
+/// is between the two.
+void the_dock_view_sees_the_tug(const char* system, const char* place, int radius,
+                                const std::array<std::int64_t, 3>& way,
+                                const std::vector<std::int64_t>& outs) {
+    SCOPED_TRACE(system);
     const auto layout = the_layout();
-    quiet_fight game("starspeed_long_ebb_cinematic_dock_lectern", "Lectern");
+    quiet_fight game("starspeed_long_ebb_cinematic_dock_view", system);
     ASSERT_TRUE(game.begin());
     auto& world = game.world();
-    const int large = scenery_of(world, 36000);
+    const int large = scenery_of(world, radius);
     ASSERT_GE(large, 0);
-    const auto station = world.bodies[static_cast<std::size_t>(large)];
+    const auto& station = world.bodies[static_cast<std::size_t>(large)]; // (Shepherd's turns)
     const auto* const hull = world.scenery_hull(large);
     ASSERT_NE(hull, nullptr);
-    const auto mark = json_of("content/cockpit.json")
+    const auto dock = json_of("content/cockpit.json")
                           .at("scenery")
                           .at("second")
                           .at("places")
-                          .at("lectern")
-                          .at("dock")
-                          .at("at")
-                          .get<std::array<std::int64_t, 3>>();
+                          .at(place)
+                          .at("dock");
+    const auto mark = dock.at("at").get<std::array<std::int64_t, 3>>();
+    const auto turn = dock.at("turn").get<std::array<int, 3>>();
+    const auto angle = [&](std::size_t k) {
+        return static_cast<wide::angle>(static_cast<std::uint16_t>(turn[k])) << 16;
+    };
     const int index = index_of(layout, "dock");
     const double half =
         std::tan(layout.views[static_cast<std::size_t>(index)].fov * 3.14159265358979 / 360.0);
-    // From 5,000 units out, where it goes in sideways, to the mark: at each place the tug is still.
-    for (const std::int64_t out : {5000, 3000, 2000, 1200, 600, 250, 0}) {
+    for (const std::int64_t out : outs) {
         SCOPED_TRACE(out);
         auto& tug = world.bodies[0];
-        tug.at = tug.previous = beside(station, {mark[0] + out, mark[1], mark[2]});
-        tug.set_facing(station.facing);
+        tug.at = tug.previous = beside(
+            station, {mark[0] + way[0] * out, mark[1] + way[1] * out, mark[2] + way[2] * out});
+        tug.set_facing(
+            wide::multiply(station.facing, wide::from_angles(angle(0), angle(1), angle(2))));
         tug.drift = {}, tug.spin = {}, tug.speed = 0;
         ASSERT_TRUE(game.screen().show_cinematic(index));
         for (int step = 0; step < 6; ++step) {
@@ -1105,8 +1130,20 @@ TEST(long_ebb_cinematic, the_dock_view_sees_the_tug_in_lecterns_bay_and_on_its_w
         }
         if (out == 0) {
             const auto picture = game.walk->picture();
-            shoot(picture, "dock_at_lectern.png");
+            shoot(picture, std::string("dock_at_") + place + ".png");
             EXPECT_GT(lit_in_the_middle(picture), 60000);
         }
     }
+}
+
+} // namespace
+
+TEST(long_ebb_cinematic, the_dock_view_sees_the_tug_at_every_dock_and_on_its_way_in) {
+    SKIP_WITHOUT_LARGE_FILES();
+    // (At the ark and in the side bays the tug goes in sideways, at Shepherd's foot nose up.)
+    const std::vector<std::int64_t> outs{5000, 3000, 2000, 1200, 600, 250, 0};
+    the_dock_view_sees_the_tug("Harbour", "harbour", 17000, {1, 0, 0}, {600, 250, 0});
+    the_dock_view_sees_the_tug("Lectern", "lectern", 36000, {1, 0, 0}, outs);
+    the_dock_view_sees_the_tug("Anvil", "anvil", 59000, {1, 0, 0}, outs);
+    the_dock_view_sees_the_tug("Shepherd", "shepherd", 30000, {0, 0, -1}, outs);
 }

@@ -554,6 +554,7 @@ def berth(s):
     painted frame, the shape of the radiators' own, with a row of lit windows over it and four lamps."""
     y0, y1 = BAYS[0]
     y, z = s.alongside((BACK, WIDE), (y0, y1), (FLOOR, BELT))
+    s.out = [1, 0, 0]                     # (let go, the tug is pushed straight off the wall, out of the mouth)
     x, side = BACK + 0.0010, (1, 0, 0)
     # the frame, and the dark gap between it and the leaves
     outer, inner = rounded(0.0052, 0.0050, 0.0014, 2), rounded(0.0042, 0.0040, 0.0008, 2)
