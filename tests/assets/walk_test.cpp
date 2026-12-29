@@ -645,8 +645,8 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
     const auto saves = starspeed::test_files::temp_root() /
                        (std::string("starspeed_fought_") + (hyperspeed ? "2" : "1"));
     int exploded = 0;
-    // (Nine rounds, each fight at each detail; with STARSPEED_WALKS=1 three, in which each fight and each detail comes
-    // once.)
+    // (Nine rounds, each fight at each detail; with STARSPEED_WALKS=1 three, in which each fight
+    // and each detail comes once.)
     const int apart = from_env("STARSPEED_WALKS", 9) == 1 ? 4 : 1;
     for (int round = 0; round < 9; round += apart) {
         // (single ships of two species, and the first one's carrier with its turrets)
