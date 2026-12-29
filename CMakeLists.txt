@@ -31,6 +31,21 @@ if(STARSPEED_LTO AND NOT MSVC)
   endif()
 endif()
 
+# The program optimised in a Debug build, its tests not: STARSPEED_FAST_CHECKS=ON compiles the program, the vendored
+# libraries and those built from their own source with -O2, and tests/ (with the games' own tests) without. NDEBUG is
+# not defined, so every assert stays, and the standard library's own checks, which GCC's turns off where it is optimised,
+# are kept on. tools/check.sh builds so: its tests spend their time in the program. GCC and Clang only.
+option(STARSPEED_FAST_CHECKS "Optimise the program but not its tests, and keep the asserts (GCC and Clang)" OFF)
+set(starspeed_library_options "") # (for a library that is built without the project's own options: cmake/mt32.cmake)
+if(STARSPEED_FAST_CHECKS)
+  if(MSVC)
+    message(WARNING "STARSPEED_FAST_CHECKS is for GCC and Clang; it is not applied with MSVC")
+  else()
+    set(starspeed_library_options -O2 -D_GLIBCXX_ASSERTIONS)
+    add_compile_options(${starspeed_library_options})
+  endif()
+endif()
+
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(deps)
 include(mt32)
@@ -50,9 +65,8 @@ endif()
 
 # A compiler warning in the program's own code stops the build (-Werror) where STARSPEED_WERROR is ON. tools/check.sh
 # turns it on in its Debug builds with GCC and Clang; it is off by default, so that a build of one's own, and a Release
-# build above all, is never stopped by a warning a newer compiler adds (GCC 15, optimising, gives some from inside the standard
-# library's headers that look mistaken; the checks build no Release configuration and do not count them). Set here, after the libraries are found and the vendored ones added,
-# so that it reaches the program's directories alone, as -ffp-contract=off does. GCC and Clang only.
+# build above all, is never stopped by a warning a newer compiler adds. Set here, after the libraries are found and the
+# vendored ones added, so that it reaches the program's directories alone, as -ffp-contract=off does. GCC and Clang only.
 option(STARSPEED_WERROR "Treat compiler warnings in the program's own code as errors (GCC and Clang)" OFF)
 if(STARSPEED_WERROR)
   if(MSVC)
