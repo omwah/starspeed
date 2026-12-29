@@ -161,7 +161,7 @@ TEST(StudioParticles, WhatThereIsIsTold) {
                 return one;
         return json();
     };
-    EXPECT_EQ(kind("vapour")["used_by"]["models"], json::array({"courier"}));
+    EXPECT_EQ(kind("vapour")["used_by"]["models"], json::array({"courier", "raider"}));
     EXPECT_EQ(kind("drip")["used_by"]["rooms"], json::array({"berth"}));
     EXPECT_FALSE(kind("sparks")["steady"].get<bool>());
     EXPECT_TRUE(kind("wisp")["for_rooms"].get<bool>());
@@ -417,12 +417,12 @@ TEST(StudioParticles, TheFirstEmitterOfAModelTellsOfScriptsThatNameOthers) {
 TEST(StudioParticles, TheyAreAmongWhatThePackHas) {
     auto on = opened("starspeed_studio_particle_resources");
     const json list = run(on, "resource.list", {{"kind", "particle"}})["resources"];
-    ASSERT_EQ(list.size(), 5U);
+    ASSERT_EQ(list.size(), 7U);
     EXPECT_EQ(list[0]["name"], "particle:drip");
     EXPECT_EQ(run(on, "resource.show", {{"name", "particle:drip"}})["used_by"],
               json::array({"room:berth"}));
     EXPECT_EQ(run(on, "resource.show", {{"name", "wake"}})["used_by"],
-              json::array({"model:ships:courier"}));
+              json::array({"model:fleet.raiders:raider", "model:ships:courier"}));
     // Put on a timeline, they leave the emitter of the body that gives them off.
     run(on, "timeline.new", {{"scene", "leak"}, {"from", "ashgate_hail"}, {"beats", 20}});
     const auto drop = [](const char* name, const char* body) {
