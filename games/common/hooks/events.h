@@ -419,6 +419,27 @@ struct undocked {
                         field("body", &undocked::body), field("port", &undocked::port));
     }
 };
+/// A frame of a cockpit's flight has run: about fifteen a second, in the drive too, and none while
+/// a page, the pause or anything else over the cockpit holds it. Not in a practice fight.
+struct flight_frame {
+    int frame = 0;      ///< how many this cockpit has run, this one included
+    int system = -1;    ///< where the cockpit is (-1: at no system)
+    bool fight = false; ///< a fight is on
+    static constexpr auto description() {
+        return describe("flight_frame", event_kind::notice, field("frame", &flight_frame::frame),
+                        field("system", &flight_frame::system),
+                        field("fight", &flight_frame::fight));
+    }
+};
+/// A timer a script started (`ss.timer.start`) has run out.
+struct timer_ended {
+    std::string mod;  ///< whose it is
+    std::string name; ///< what the script called it
+    static constexpr auto description() {
+        return describe("timer_ended", event_kind::notice, field("mod", &timer_ended::mod),
+                        field("name", &timer_ended::name));
+    }
+};
 /// A craft (or missile) has left its bay.
 struct craft_launched {
     int launch_type = 0; ///< its kind, from 0
@@ -720,7 +741,7 @@ using all_events =
                fight_ended, trade_completed, trade_button, deposit_mined, screen_opened,
                screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
                journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
-               docked, undocked, craft_launched, craft_recalled, cockpit_opened, ship_destroyed,
+               docked, undocked, craft_launched, craft_recalled, flight_frame, timer_ended, cockpit_opened, ship_destroyed,
                ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
                trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
                standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,

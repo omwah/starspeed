@@ -317,7 +317,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "ending_reached", "chart_opened", "chart_closed", "journey_chosen",
                               "departed", "time_passed", "meeting", "drive_exit", "arrived",
                               "dock_approach", "docked", "undocked", "craft_launched",
-                              "craft_recalled", "cockpit_opened", "ship_destroyed",
+                              "craft_recalled", "flight_frame", "timer_ended",
+                              "cockpit_opened", "ship_destroyed",
                               "ship_lost", "ship_hit", "enemy_destroyed", "talk_left",
                               "trade_opened", "trade_closed", "trade_refused", "mining_failed",
                               "hold_changed", "part_fitted", "part_removed", "standing_changed",
@@ -360,6 +361,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::undocked{4, "sys.bay", ""});
     publish(hooks::craft_launched{2, 7});
     publish(hooks::craft_recalled{2, 7});
+    publish(hooks::flight_frame{30, 4, true});
+    publish(hooks::timer_ended{"m", "gate"});
     publish(hooks::cockpit_opened{4, true});
     publish(hooks::ship_destroyed{3});
     publish(hooks::ship_lost{});
@@ -423,6 +426,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: undocked\tbody=sys.bay port= system=4",
                         "m: craft_launched\tindex=7 launch_type=2",
                         "m: craft_recalled\tindex=7 launch_type=2",
+                        "m: flight_frame\tfight=true frame=30 system=4",
+                        "m: timer_ended\tmod=m name=gate",
                         "m: cockpit_opened\tquiet=true system=4",
                         "m: ship_destroyed\tspecies=3",
                         "m: ship_lost\t",

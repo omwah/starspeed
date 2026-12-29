@@ -10,6 +10,8 @@
 /// - `ss.scene3d(name, opts, fn)` and `ss.play_scene3d(name, args, opts)`: 3D scenes
 ///   (lua_scene3d.h), and `ss.room(name, opts, fn)` and `ss.room_open(name, args)`: rooms
 ///   (lua_room.h), where the top level gives the loader the wide side's parts (lua_parts.h);
+/// - `ss.timer.start(name, ticks)`, `ss.timer.stop(name)`, `ss.timer.left(name)`: timers that the
+///   cockpit's clock counts down, told as the event `timer_ended`;
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
 ///   `e.cancelled`. A handler of what is told while a fight is on (`fight_started`, and any event

@@ -891,6 +891,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         else
             publish(hooks::craft_recalled{type, index});
     };
+    a.on_clock = [this, at = system_number(system)](int frames, bool ran, bool fight) {
+        run_timers();
+        if (ran && events_ && events_->heard<hooks::flight_frame>())
+            publish(hooks::flight_frame{frames, at, fight});
+    };
     // What the scripts are told of the fight as its step goes: the blows on the ship and the
     // enemies destroyed. Only where one hears them: the step does none of it otherwise.
     if (events_ && events_->heard<hooks::ship_hit>())
@@ -1050,7 +1055,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
         a.on_destroyed = {}, a.on_docking = {}, a.on_craft = {}, a.adopt_chart = {};
-        a.on_ship_hit = {}, a.on_enemy_destroyed = {};
+        a.on_ship_hit = {}, a.on_enemy_destroyed = {}, a.on_clock = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
         a.ring = {}, a.answer_offer = {};

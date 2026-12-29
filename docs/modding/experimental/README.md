@@ -17,6 +17,7 @@ does not is told in the terminal.
 | `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |
 | `screen.open(name, with)` | asks for a screen of the game's catalogue (see [requests](#what-a-handler-may-ask-for)) |
+| `timer.start(name, ticks)`, `timer.stop(name)`, `timer.left(name)` | [timers](#after-a-time-and-as-the-ship-flies) that count as the ship flies |
 | `autosave()` | asks for the game's [automatic save](saves.md#the-automatic-save-a-script-asks-for), made at the next moment the game may be saved; true, or false with no game being played |
 | `talk.open(species)` | asks for a talk with the species at the system the ship is at |
 | `offer_call(species, opts)` | a [call](#calls) from the species rings in the cockpit when it can; true, or false and why not |
@@ -362,6 +363,8 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `undocked` | `system`, `body`, `port` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it, or the pilot has let it go from a port that held it (from the home's bay: as the cockpit that leaves it comes) |
 | `craft_launched` | `launch_type`: its kind, from 0, `index`: its object in the cockpit's world | notice (a missile is one too) |
 | `craft_recalled` | `launch_type`, `index`: the object it was | notice: a recalled craft is back in its bay |
+| `flight_frame` | `frame`: how many this cockpit has run, from 1, `system`, `fight`: a fight is on | notice: a frame of a cockpit's flight has run ([after a time, and as the ship flies](#after-a-time-and-as-the-ship-flies)) |
+| `timer_ended` | `mod`: the id of the mod it is of, `name` | notice: a [timer](#after-a-time-and-as-the-ship-flies) has run out |
 | `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |
 | `ship_destroyed` | `species`: whose ships were in the cockpit (0: none) | moment: the breaking-up has been seen out, before the page that follows (which forgets the game) |
 | `ship_lost` | | moment: the escape pod is home, before the screen its arrival leads to is made |
@@ -456,6 +459,36 @@ order: `part_removed` and `part_fitted` (bay by bay, socket by socket), `hold_ch
 tick it came in (`why` `game` for the hold), before the screens' `screen_opened` and `screen_closed`. Nothing is told of
 what a game starts with, of what a saved game is loaded with, or of a cluster begun. While a fight is on, all of these
 are told as anything told in a fight is: its handlers draw no random number and what they ask for waits.
+
+## After a time, and as the ship flies
+
+A timer counts the cockpit's time down, 70 ticks to a second, and tells the event `timer_ended` as it runs out:
+
+```lua
+local ss = starspeed
+ss.on("undocked", function() ss.timer.start("gate", 20 * 70) end)
+ss.on("timer_ended", function(e)
+  if e.mod == "my-mod" and e.name == "gate" then ss.notice("The gate is closed.", { now = true }) end
+end)
+```
+
+| Name | What it does |
+|---|---|
+| `timer.start(name, ticks)` | starts the mod's timer `name` (1 to 64 letters, digits, `_`, `-` and `.`), 1 to 100,000,000 ticks long; one of that name that runs starts again. At most 64 of a mod's run at once |
+| `timer.stop(name)` | stops it, and nothing is told; true, or false where none of that name runs |
+| `timer.left(name)` | the ticks it has left, or nil where none of that name runs |
+
+They count while a cockpit flies, in the drive and in a fight too, and stand still while a page, the pause, a room, a
+talk's page or the chart is over it, or there is no cockpit. They are kept with the saved game (as the game's variables
+`mod_timer.<mod>.<name>`). With no game being played each raises an error. A room waits with
+[`r.wait`](rooms.md#the-rooms-function) instead.
+
+`flight_frame` is told after each frame of a cockpit's flight, about fifteen a second (the pace at which a species'
+`think` is called), at the same moments as the timers count. Its handler runs each time, so keep it short and look first
+at whether there is anything to do; where a time is all that is wanted, a timer costs less. While a fight is on, a
+handler of either event draws no random number, as [any handler then](#events-of-the-screens-and-of-the-scripts-own).
+
+Neither runs in a practice fight, which leaves nothing in the game.
 
 ## Lines on the message bar
 

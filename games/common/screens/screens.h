@@ -1415,6 +1415,9 @@ public:
         /// Told of a craft (or missile) launched (`launched`) or a recalled one back in its bay:
         /// its kind and its object in the fight.
         std::function<void(bool launched, int type, int index)> on_craft;
+        /// Told of each tick of the cockpit's clock, once it has run: the frames it has run so far,
+        /// whether one ran in the tick, and whether a fight is on.
+        std::function<void(int frames, bool ran, bool fight)> on_clock;
         /// Told of each blow on the player's ship, once it is dealt, and of each enemy ship (or
         /// part of one) destroyed: its species, model and object in the fight. Only given where a
         /// script hears them: without them the step does nothing of the kind.

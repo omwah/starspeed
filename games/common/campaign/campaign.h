@@ -1261,6 +1261,9 @@ private:
     /// being made.
     std::deque<std::string> practice_notices_;
     bool practising_ = false;
+    /// A tick of the scripts' timers (`starspeed.timer`), which are the game's variables
+    /// `mod_timer.<mod>.<name>`, each the ticks left: one that runs out goes, and is told of.
+    void run_timers();
     /// Writes the automatic save where the screen `autosave_over` asked resumes (`save_site_`).
     void make_autosave();
     /// Has the screen ask for the automatic save. False: it is no place or time for one. `why`:

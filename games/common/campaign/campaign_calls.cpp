@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::common {
 
@@ -135,6 +136,25 @@ std::optional<screens::combat_screen::assets::ringing> campaign::ring_call(entt:
     };
     return screens::combat_screen::assets::ringing{
         name, named(look.ringing_words), named(look.ringing_light), look.ring_every_ticks};
+}
+
+void campaign::run_timers() {
+    auto* const vars = mod_variables();
+    if (!vars)
+        return;
+    std::vector<std::string> ended;
+    for (auto at = vars->lower_bound(hooks::timer_prefix);
+         at != vars->end() && at->first.starts_with(hooks::timer_prefix);)
+        if (--at->second <= 0) {
+            ended.push_back(at->first.substr(hooks::timer_prefix.size()));
+            at = vars->erase(at);
+        } else {
+            ++at;
+        }
+    // (Told once all have run: a handler may start one of the same name, or stop another.)
+    for (const auto& one : ended)
+        if (const auto dot = one.find('.'); dot != std::string::npos)
+            publish(hooks::timer_ended{one.substr(0, dot), one.substr(dot + 1)});
 }
 
 bool campaign::say_notice_now(std::string_view line) {

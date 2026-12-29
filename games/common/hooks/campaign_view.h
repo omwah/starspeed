@@ -29,6 +29,8 @@ struct game_data;
 
 /// The world's named integers (the player entity's variables).
 using variable_map = std::map<std::string, std::int64_t>;
+/// What the variables that hold the scripts' timers begin with: `mod_timer.<mod>.<name>`.
+inline const std::string timer_prefix = "mod_timer.";
 
 /// A running campaign as rule code sees it. A reference is good for the call it is given to.
 class campaign_view {

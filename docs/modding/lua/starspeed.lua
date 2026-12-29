@@ -508,6 +508,24 @@ function starspeed.dock_ship(port) end
 ---@field ring? integer how long it rings, in ticks (default 2100)
 ---@field again? integer how long after an unanswered story call it rings again, in ticks (default 4200)
 
+starspeed.timer = {}
+
+---Starts the mod's timer `name`, or starts it again: the event `timer_ended` {mod, name} is told once a cockpit has
+---flown for `ticks` ticks (70 a second).
+---@param name string
+---@param ticks integer
+function starspeed.timer.start(name, ticks) end
+
+---Stops the timer; whether there was one.
+---@param name string
+---@return boolean
+function starspeed.timer.stop(name) end
+
+---The ticks the timer has left, or nil where none of that name runs.
+---@param name string
+---@return integer?
+function starspeed.timer.left(name) end
+
 ---Asks for the game's automatic save ("autosave" in the load dialog), made at the next moment the game may be saved.
 ---True, or false with no game being played. Not in the main chunk.
 ---@return boolean asked

@@ -2764,6 +2764,7 @@ void combat_screen::run_clock(screen_context& ctx) {
     // a tick in which the fight's clock stands (a warning, a meeting, a blow in the drive, a page
     // over the cockpit) moves nothing, and the frames after it come as they would have.)
     clock_ticks();
+    bool ran = false;
     // The game's clock misses one simulation tick in seven.
     if (++clock_skip_ >= clock_skip_ticks)
         clock_skip_ = 0;
@@ -2773,7 +2774,10 @@ void combat_screen::run_clock(screen_context& ctx) {
         note_frame_begins();
         frame();
         note_frame_ran();
+        ran = true;
     }
+    if (assets_.on_clock)
+        assets_.on_clock(static_cast<int>(frames_made_), ran, holds_a_fight());
     play_waiting(ctx);
 }
 

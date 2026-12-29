@@ -42,6 +42,7 @@ constexpr int most_actions = 32;    ///< a mod's
 constexpr int most_ship_rules = 64; ///< a mod's
 constexpr int most_handlers = 16;   ///< a mod's, for one event or one rule
 constexpr int most_pages = 32;      ///< a mod's
+constexpr int most_timers = 64;     ///< a mod's, running at once
 constexpr int most_lines = 8;       ///< a mod's, in the menus
 constexpr const char* species_wanted = "lua_mod_loader.species_wanted";
 
@@ -792,6 +793,54 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
                                           static_cast<std::uint64_t>(amount));
         lua_pushinteger(l, value);
+        return 1;
+    });
+    // The mod's timers (hooks::timer_prefix): the game's variables, which the cockpit's clock counts
+    // down (`campaign::run_timers`), so that a saved game has them.
+    const auto timer_name = [id = mod.id()](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string_view name(text, size);
+        const bool plain = !name.empty() && name.size() <= 64 &&
+                           std::ranges::all_of(name, [](unsigned char c) {
+                               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                                      (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
+                           });
+        if (!plain)
+            starspeed::script::lua_fail(l, "lua_mod_loader.timer_name");
+        return hooks::timer_prefix + id + "." + std::string(name);
+    };
+    mod.define("timer.start", [timer_name, variables, unsettled, whole_number,
+                               own = hooks::timer_prefix + mod.id() + "."](lua_State* l) {
+        unsettled("timer");
+        const std::string name = timer_name(l);
+        const lua_Integer ticks = whole_number(l, 2, "number");
+        if (ticks < 1 || ticks > 100'000'000)
+            return starspeed::script::lua_fail(l, "lua_mod_loader.timer_ticks");
+        auto& values = variables(l);
+        if (!values.contains(name)) {
+            int running = 0;
+            for (auto at = values.lower_bound(own);
+                 at != values.end() && at->first.starts_with(own); ++at)
+                ++running;
+            if (running >= most_timers)
+                return starspeed::script::lua_fail(l, "lua_mod_loader.timer_most", {most_timers});
+        }
+        values[name] = ticks;
+        return 0;
+    });
+    mod.define("timer.stop", [timer_name, variables, unsettled](lua_State* l) {
+        unsettled("timer");
+        lua_pushboolean(l, variables(l).erase(timer_name(l)) != 0);
+        return 1;
+    });
+    mod.define("timer.left", [timer_name, variables, unsettled](lua_State* l) {
+        unsettled("timer");
+        const auto& values = variables(l);
+        if (const auto at = values.find(timer_name(l)); at != values.end())
+            lua_pushinteger(l, at->second);
+        else
+            lua_pushnil(l);
         return 1;
     });
     mod.define("register_action", [this, &mod, registered, pages](lua_State* l) {
