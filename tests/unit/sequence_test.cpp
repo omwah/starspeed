@@ -641,7 +641,8 @@ TEST(menu_screen, a_picture_in_full_colour_is_drawn_over_the_page_where_there_is
     page.background = "under";
     page.full_colour = "over";
     games::sequence::menu_screen screen(page, nullptr, pictures);
-    const input::input_state input;
+    const input::bindings bindings;
+    const input::input_state input(bindings);
     const auto font = small_font();
     const games::ui::theme colours;
     // The red and green of a corner, at 2 pixels to a unit in full colour and in 256 colours.
