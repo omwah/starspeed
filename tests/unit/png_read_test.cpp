@@ -1,9 +1,14 @@
 // Reading PNG files of a pack.
 #include "formats/modern/png.h"
 #include "wide/formats/png_read.h"
+#include "wide/formats/png_rows.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <lodepng.h>
+#include <span>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -23,6 +28,61 @@ content::image two_entries_one_colour() {
     pal.colors[2] = {200, 100, 50};
     img.pal = pal;
     return img;
+}
+
+/// The pixels of a file of 8 bits as the vendored reader gives them, as `decode_png` lays them out:
+/// indices or values as they are, colours with an alpha.
+std::vector<std::uint8_t> by_lodepng(const std::vector<unsigned char>& file) {
+    lodepng::State state;
+    state.decoder.color_convert = 0;
+    unsigned w = 0, h = 0;
+    std::vector<unsigned char> out;
+    if (lodepng::decode(out, w, h, state, file) != 0)
+        return {};
+    if (state.info_png.color.colortype != LCT_RGB)
+        return out;
+    std::vector<std::uint8_t> wide;
+    for (std::size_t i = 0; i < out.size(); i += 3)
+        wide.insert(wide.end(), {out[i], out[i + 1], out[i + 2], 255});
+    return wide;
+}
+
+/// The same file with its pixels' chunk in pieces of `size` bytes, as most programs write one.
+std::vector<unsigned char> in_pieces(const std::vector<unsigned char>& file, std::size_t size) {
+    std::vector<unsigned char> out(file.begin(), file.begin() + 8);
+    const auto put = [&out](std::size_t n, const unsigned char* name, const unsigned char* data) {
+        for (const int by : {24, 16, 8, 0})
+            out.push_back(static_cast<unsigned char>(n >> by));
+        out.insert(out.end(), name, name + 4);
+        out.insert(out.end(), data, data + n);
+        out.insert(out.end(), 4, 0);
+        lodepng_chunk_generate_crc(out.data() + out.size() - n - 12);
+    };
+    for (const unsigned char* at = file.data() + 8; at < file.data() + file.size();
+         at = lodepng_chunk_next_const(at, file.data() + file.size())) {
+        const std::size_t n = lodepng_chunk_length(at);
+        const auto* const data = lodepng_chunk_data_const(at);
+        if (!lodepng_chunk_type_equals(at, "IDAT")) {
+            out.insert(out.end(), at, at + n + 12);
+            continue;
+        }
+        for (std::size_t i = 0; i < n; i += size)
+            put(std::min(size, n - i), at + 4, data + i);
+    }
+    return out;
+}
+
+/// The rows `png_rows` gives of a file, one after another (none where it finds the file bad).
+std::vector<std::uint8_t> by_rows(std::span<const std::uint8_t> file) {
+    const auto rows = formats::png_rows::open(file);
+    if (!rows)
+        return {};
+    std::vector<std::uint8_t> out;
+    const auto line = static_cast<std::size_t>(rows->width()) *
+                      (rows->format() == content::pixel_format::rgba8 ? 4 : 1);
+    while (const auto* const row = rows->next())
+        out.insert(out.end(), row, row + line);
+    return rows->bad() ? std::vector<std::uint8_t>{} : out;
 }
 
 } // namespace
@@ -158,6 +218,8 @@ TEST(png_read, the_top_of_a_picture_is_the_first_rows_of_the_whole_whatever_filt
             ASSERT_EQ(lodepng::encode(file, rgba, w, h, state), 0u);
             const auto all = formats::decode_png(file);
             ASSERT_TRUE(all) << all.error().message;
+            EXPECT_EQ(all->pixels, by_lodepng(file))
+                << "colour " << colour << ", filter " << filter;
             const auto top = formats::decode_png_top(file, 11);
             ASSERT_TRUE(top) << top.error().message;
             EXPECT_EQ(top->width, all->width);
@@ -172,6 +234,83 @@ TEST(png_read, the_top_of_a_picture_is_the_first_rows_of_the_whole_whatever_filt
             // All the rows, or more than there are, or a file cut short.
             EXPECT_EQ(formats::decode_png_top(file, 400)->pixels, all->pixels);
             EXPECT_FALSE(formats::decode_png_top(std::span(file).first(60), 11));
+        }
+    }
+}
+
+TEST(png_read, the_rows_of_a_large_file_are_the_whole_pictures_however_it_is_packed_and_cut) {
+    // (Larger than what is held of it at a time; parts that repeat from far back, and noise.)
+    constexpr unsigned w = 301, h = 400;
+    std::vector<unsigned char> rgba(std::size_t{w} * h * 4);
+    unsigned noise = 5;
+    for (std::size_t i = 0; i < rgba.size(); ++i) {
+        noise = noise * 1103515245u + 12345u;
+        const bool still = (i / 9000) % 3 == 0;
+        rgba[i] = still ? 0
+                  : i >= 30000 && (i / 5000) % 2 == 0
+                      ? rgba[i - 30000]
+                      : static_cast<unsigned char>((noise >> 16) & ((i / 700) % 2 == 0 ? 3 : 255));
+    }
+    for (const unsigned kind : {0u, 1u, 2u}) {
+        lodepng::State state;
+        state.encoder.auto_convert = 0;
+        state.encoder.zlibsettings.btype = kind;
+        state.encoder.zlibsettings.windowsize = 32768;
+        std::vector<unsigned char> file;
+        ASSERT_EQ(lodepng::encode(file, rgba, w, h, state), 0u);
+        EXPECT_TRUE(by_rows(file) == rgba) << "blocks of kind " << kind;
+        for (const std::size_t size : {std::size_t{1}, std::size_t{7}, std::size_t{8192}})
+            EXPECT_TRUE(by_rows(in_pieces(file, size)) == rgba)
+                << "blocks of kind " << kind << ", in pieces of " << size;
+    }
+}
+
+TEST(png_read, a_palette_that_is_damaged_is_refused_though_the_pixels_are_whole) {
+    const auto file = formats::encode_png(two_entries_one_colour());
+    ASSERT_TRUE(file);
+    std::vector<std::uint8_t> changed(file->begin(), file->end());
+    ASSERT_TRUE(formats::decode_png(changed));
+    const std::string_view name = "PLTE";
+    const auto at = std::search(changed.begin(), changed.end(), name.begin(), name.end());
+    ASSERT_TRUE(at != changed.end());
+    at[5] = static_cast<std::uint8_t>(at[5] ^ 1);
+    EXPECT_FALSE(formats::png_rows::open(changed));
+    EXPECT_FALSE(formats::decode_png(changed));
+    EXPECT_FALSE(formats::decode_png_top(changed, 1));
+}
+
+TEST(png_read, no_row_is_given_of_a_file_whose_pixels_are_damaged_anywhere) {
+    // (Pixels that are packed as they are: every row but one would be had from the damaged file.)
+    std::vector<unsigned char> rgba(std::size_t{20} * 20 * 4, 7), file;
+    lodepng::State state;
+    state.encoder.auto_convert = 0;
+    state.encoder.zlibsettings.btype = 0;
+    ASSERT_EQ(lodepng::encode(file, rgba, 20, 20, state), 0u);
+    ASSERT_TRUE(formats::png_rows::open(file));
+    file[file.size() - 40] ^= 1;
+    EXPECT_FALSE(formats::png_rows::open(file));
+    EXPECT_FALSE(formats::decode_png(file));
+}
+
+TEST(png_read, a_file_that_is_damaged_is_found_bad_or_gives_what_it_held) {
+    constexpr unsigned w = 40, h = 30;
+    std::vector<unsigned char> rgba(std::size_t{w} * h * 4);
+    for (std::size_t i = 0; i < rgba.size(); ++i)
+        rgba[i] = static_cast<unsigned char>(i * i / 77);
+    std::vector<unsigned char> file;
+    ASSERT_EQ(lodepng::encode(file, rgba, w, h), 0u);
+    ASSERT_TRUE(by_rows(file) == rgba);
+    for (std::size_t i = 0; i < file.size(); ++i) {
+        const auto cut = std::span(file).first(i);
+        EXPECT_FALSE(formats::decode_png(cut)) << "cut short at " << i;
+        // (From the first chunk after the header on: a changed header is another picture's.)
+        if (i < 33)
+            continue;
+        for (const unsigned char by : {1, 16, 128}) {
+            auto changed = file;
+            changed[i] = static_cast<unsigned char>(changed[i] ^ by);
+            const auto had = by_rows(changed);
+            EXPECT_TRUE(had.empty() || had == rgba) << "byte " << i << " changed by " << int{by};
         }
     }
 }

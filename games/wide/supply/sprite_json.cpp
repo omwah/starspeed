@@ -98,6 +98,112 @@ void cut_frames(std::vector<anim::sprite_frame>& frames, const content::image& s
     }
 }
 
+/// Cuts the frames of a sheet in full colour, and of its dye mask, from its rows as they are
+/// unpacked: no more rows are held than the tallest frame has.
+class frame_cutter final : public anim::frame_source {
+public:
+    /// (`only` not -1: that frame alone.)
+    frame_cutter(const std::vector<anim::sprite_frame>& frames, opened_sheet sheet,
+                 std::optional<opened_sheet> mask, int only, std::string where,
+                 std::string picture)
+        : where_(std::move(where)), picture_(std::move(picture)) {
+        planes_[0].opened = std::move(sheet);
+        if (mask)
+            planes_[1].opened = std::move(*mask);
+        masked_ = mask.has_value();
+        std::map<std::array<int, 4>, std::size_t> places; // (last row first, for the order)
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            const auto& f = frames[i];
+            if (only >= 0 && static_cast<std::size_t>(only) != i)
+                continue;
+            tallest_ = std::max(tallest_, f.h);
+            const auto [at, fresh] = places.try_emplace({f.y + f.h, f.x, f.w, f.h}, cuts_.size());
+            if (fresh)
+                cuts_.push_back({f, {}});
+            cuts_[at->second].frames.push_back(static_cast<int>(i));
+        }
+        for (const auto& [place, cut] : places)
+            order_.push_back(cut);
+    }
+
+    bool step(const taker& take) override {
+        if (next_ == order_.size())
+            return false;
+        auto& cut = cuts_[order_[next_]];
+        for (; rows_ < cut.about.y + cut.about.h; ++rows_)
+            if (!read_row(planes_[0]) || (masked_ && !read_row(planes_[1])))
+                return false; // (told of: the frames left have no pictures)
+        anim::take_full_colour(cut.about, row_of(planes_[0]),
+                               masked_ ? row_of(planes_[1]) : anim::row_of_pixels());
+        take(cut.frames, cut.about);
+        cut.about = {};
+        return ++next_ < order_.size();
+    }
+
+private:
+    struct plane {
+        opened_sheet opened;
+        std::unique_ptr<picture_rows> from;
+        std::optional<content::image> all; ///< where it is not read by rows
+        std::vector<std::uint8_t> lately;  ///< the last `tallest_` rows, each at its number's rest
+        std::size_t line = 0;
+    };
+    struct one_cut {
+        anim::sprite_frame about;
+        std::vector<int> frames;
+    };
+
+    bool read_row(plane& p) {
+        if (rows_ == 0) {
+            p.line = static_cast<std::size_t>(p.opened.about.width) *
+                     static_cast<std::size_t>(p.opened.about.bytes_per_pixel());
+            if (p.opened.rows)
+                p.from = p.opened.rows();
+            if (p.from)
+                p.lately.resize(p.line * static_cast<std::size_t>(tallest_));
+        }
+        if (p.from) {
+            if (const auto* const row = p.from->next()) {
+                std::copy_n(row, p.line, p.lately.data() + place_of(rows_, p.line));
+                return true;
+            }
+            p.from = nullptr;
+        }
+        if (p.all)
+            return true;
+        auto all = p.opened.unpack();
+        if (all && all->width == p.opened.about.width && all->format == p.opened.about.format &&
+            all->height >= p.opened.about.height && all->valid()) {
+            p.all = std::move(*all);
+            return true;
+        }
+        std::fputs(core::tr("sprite_json.warning_picture_sheet_cannot_used",
+                            {where_, picture_,
+                             all ? core::tr("sprite_json.not_the_picture_it_was")
+                                 : all.error().message})
+                       .c_str(),
+                   stderr);
+        return false;
+    }
+    std::size_t place_of(int row, std::size_t line) const {
+        return static_cast<std::size_t>(row % tallest_) * line;
+    }
+    anim::row_of_pixels row_of(const plane& p) const {
+        if (p.all)
+            return
+                [&p](int y) { return p.all->pixels.data() + static_cast<std::size_t>(y) * p.line; };
+        return [this, &p](int y) { return p.lately.data() + place_of(y, p.line); };
+    }
+
+    std::string where_, picture_;
+    std::array<plane, 2> planes_;
+    bool masked_ = false;
+    int tallest_ = 1, rows_ = 0;
+    std::vector<one_cut> cuts_;
+    std::vector<std::size_t> order_;
+    std::size_t next_ = 0;
+};
+
 /// Reads the places of a sprite's frames in its sheet, whose size `sheet` tells (`cut_frames` gives
 /// them their pictures).
 core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
@@ -472,7 +578,7 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
     out.pal_first = sheet->pal_first, out.pal_last = sheet->pal_last;
 
     std::optional<content::image> mask;
-    std::function<core::result<content::image>()> unpack_mask;
+    std::optional<opened_sheet> late_mask;
     if (in.contains("dye_mask")) {
         const auto& named = in.at("dye_mask");
         if (!named.is_string() || !plain(named.get<std::string>(), 64))
@@ -486,8 +592,7 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
             return std::unexpected(
                 bad(where, core::tr("sprite_json.dye_mask", {found.error().message})));
         auto* const read = &found->about;
-        unpack_mask = found->unpack;
-        if (read->format != content::pixel_format::indexed8 || (!unpack_mask && !read->valid()) ||
+        if (read->format != content::pixel_format::indexed8 || (!found->unpack && !read->valid()) ||
             !read->pal)
             return std::unexpected(bad(
                 where, core::tr("sprite_json.dye_mask_must_palette_picture",
@@ -498,9 +603,15 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
                 core::tr("sprite_json.dye_mask_must_sheets_size",
                          {name, std::to_string(read->width), std::to_string(read->height), picture,
                           std::to_string(sheet->width), std::to_string(sheet->height)})));
-        mask = std::move(*read);
-        out.palette = mask->pal;
-        out.pal_first = mask->pal_first, out.pal_last = mask->pal_last;
+        out.palette = read->pal;
+        out.pal_first = read->pal_first, out.pal_last = read->pal_last;
+        if (unpack) {
+            if (!found->unpack)
+                found->unpack = [all = *read] { return all; };
+            late_mask = std::move(*found);
+        } else {
+            mask = std::move(*read);
+        }
     }
 
     auto frames = read_frames(in.at("frames"), *sheet, where, picture, only);
@@ -510,19 +621,9 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
         for (auto& frame : *frames)
             frame.picture.format = content::pixel_format::rgba8;
         out.late = std::make_shared<const anim::late_frames>(
-            [frames = *frames, unpack, unpack_mask, only, where, picture] {
-                auto made = frames;
-                const auto pixels = unpack();
-                auto dyes = unpack_mask ? unpack_mask() : content::image{};
-                if (pixels && dyes)
-                    cut_frames(made, *pixels, unpack_mask ? &*dyes : nullptr, only);
-                else
-                    std::fputs(core::tr("sprite_json.warning_picture_sheet_cannot_used",
-                                        {where, picture,
-                                         (pixels ? dyes.error() : pixels.error()).message.c_str()})
-                                   .c_str(),
-                               stderr);
-                return made;
+            *frames, [frames = *frames, sheet = *opened, mask = std::move(late_mask), only = only, where,
+                      picture] {
+                return std::make_unique<frame_cutter>(frames, sheet, mask, only, where, picture);
             });
     } else {
         cut_frames(*frames, *sheet, mask ? &*mask : nullptr, only);

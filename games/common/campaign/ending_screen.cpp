@@ -273,12 +273,20 @@ void ending_screen::apply_group(int index) {
         r.current[c] += r.delta[c];
 }
 
+std::string_view ending_screen::outcome_tune() const {
+    return cues::ending_outcome[static_cast<std::size_t>(std::clamp(assets_.variant, 0, 2))];
+}
+
 ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     const bool key = ctx.input.any_pressed();
     const auto& planet = assets_.layout.planet;
     if (!started_) {
         started_ = true;
         ctx.play(cues::ending_start);
+        // (The outcome's tune is long to decode: it is begun now, and heard once the planet is up.
+        // Where it would be decoded here and now, it is not: this scene would stand still.)
+        if (ctx.sound && ctx.sound->decodes_in_background())
+            ctx.prepare(outcome_tune());
     }
     switch (phase_) {
     case phase::scene: {
@@ -369,8 +377,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             if (!out) {
                 if (planet_y_ - 1 <= planet.stop_y) {
                     // The outcome's tune plays first, and the colours wait for its end (at most a minute).
-                    ctx.play(cues::ending_outcome[static_cast<std::size_t>(
-                        std::clamp(assets_.variant, 0, 2))]);
+                    ctx.play(outcome_tune());
                     phase_ = phase::tune;
                     ticks_ = 0;
                 } else {

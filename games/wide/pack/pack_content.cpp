@@ -40,6 +40,7 @@
 #include "games/wide/supply/viewer_json.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/png_read.h"
+#include "wide/formats/png_rows.h"
 
 #include <algorithm>
 #include <array>
@@ -263,6 +264,28 @@ core::result<void> check_ids(const content::cluster& cluster, const std::string&
                                        {std::to_string(i), all[i].name, all[i].id,
                                         std::to_string(j), all[j].name})));
     return {};
+}
+
+/// The rows of a PNG file (null: they are not to be had one at a time, or the file is no longer
+/// the picture `was`).
+std::unique_ptr<supply::picture_rows> rows_of_png(std::shared_ptr<const core::byte_vector> file,
+                                                  const content::image& was) {
+    class file_rows final : public supply::picture_rows {
+    public:
+        file_rows(std::shared_ptr<const core::byte_vector> held,
+                  std::unique_ptr<formats::png_rows> rows)
+            : held_(std::move(held)), rows_(std::move(rows)) {}
+        const std::uint8_t* next() override { return rows_->next(); }
+
+    private:
+        std::shared_ptr<const core::byte_vector> held_;
+        std::unique_ptr<formats::png_rows> rows_;
+    };
+    auto rows = formats::png_rows::open(*file);
+    if (!rows || rows->width() != was.width || rows->height() < was.height ||
+        rows->format() != was.format)
+        return nullptr;
+    return std::make_unique<file_rows>(std::move(file), std::move(rows));
 }
 
 /// A content source that answers from the files of a pack.
@@ -1154,12 +1177,28 @@ private:
                     return std::unexpected(about.error());
                 if (rows > 0)
                     about->height = std::min(about->height, rows);
-                const auto held = std::make_shared<const core::byte_vector>(std::move(*bytes));
-                return supply::opened_sheet{std::move(*about), [held, rows] {
-                                                return rows > 0
-                                                           ? formats::decode_png_top(*held, rows)
-                                                           : formats::decode_png(*held);
-                                            }};
+                // (One frame alone, as the pilot's page shows, may not be asked for in the whole
+                // game: its file is read again then, and not held until it is.)
+                const auto held =
+                    rows > 0 ? nullptr
+                             : std::make_shared<const core::byte_vector>(std::move(*bytes));
+                const auto file_bytes = [&files = files_, held, file] {
+                    if (held)
+                        return held;
+                    auto again = files.read(std::string(supply::sprites_folder) + file);
+                    return std::make_shared<const core::byte_vector>(again ? std::move(*again)
+                                                                           : core::byte_vector{});
+                };
+                auto by_rows = [file_bytes, was = *about] {
+                    return rows_of_png(file_bytes(), was);
+                };
+                return supply::opened_sheet{
+                    std::move(*about),
+                    [file_bytes, rows] {
+                        return rows > 0 ? formats::decode_png_top(*file_bytes(), rows)
+                                        : formats::decode_png(*file_bytes());
+                    },
+                    std::move(by_rows)};
             },
             layers ? supply::sprite_loader(
                          [this](const std::string& layer) { return read_sprite(layer, false); })
