@@ -71,6 +71,13 @@ SCALE = 100
 LIMIT = 2000
 WORLD_LIMIT = 20000
 ARK_LIMIT = A2.LIMIT
+# The Orrow's forge is a crowd of boxes on one long foundation, each radiator with its fins (tools/anvil_station.py).
+FORGE_LIMIT = 16000
+# The Sesh's station has twelve domes, each with a thousand panes of glass and a country in it, which are drawn only near by
+# (detail_levels.py's BUILT: a quarter of them where the tug arrives, and fewer from farther off).
+DOMES_LIMIT = 120000
+# The Vellid's station is three rings with a window for each window, and gardens on them; near by only, as the Sesh's.
+RINGS_LIMIT = 200000
 # How often each edge of the twenty-sided solid is cut for a world's ball: 20 x FINE x FINE faces,
 # each some 3 units across where the world rests in the window.
 FINE = 28
@@ -80,10 +87,10 @@ MOST_COLOURS = 64
 RAMPS = {
     "harbour": ("steel", "paint", "grey", "glow", "dust", "sesh"),
     "margin": ("vellid", "dust", "glow"),
-    "lectern": ("vellid", "dust", "glow"),
-    "anvil": ("grey", "orrow", "glow"),
+    "lectern": ("vellid", "dust", "glow", "grey", "paint", "go", "ice"),
+    "anvil": ("grey", "orrow", "glow", "paint"),
     "slag": ("orrow", "grey", "glow", "ice"),
-    "shepherd": ("ice", "sesh", "signal", "glow", "paint"),
+    "shepherd": ("ice", "sesh", "signal", "glow", "paint", "grey"),
     "lowwater": ("ice", "warden", "steel"),
 }
 # The seed of each place's noise.
@@ -799,7 +806,10 @@ def lowwater(frame, seed):
 def colours_of(mesh, mat):
     """The colour run of a material as ark.py, ark_mk2.py and stations.py give one: `lit` by the place's sun, a
     `lamp` that gives light of its own, a `fire` (one colour however it is lit, with no glow about
-    it), or `night`: lit by the sun, and a lamp's colour where it is turned from it."""
+    it), `night`: lit by the sun, and a lamp's colour where it is turned from it, or `run`: its colours told one by
+    one."""
+    if mat[0] == "run":
+        return tuple(P["ramps"][name][0] + k for name, k in mat[1])
     if mat[0] == "lamp":
         return lantern(mesh, mat[1], mat[2])
     if mat[0] == "fire":
@@ -809,10 +819,10 @@ def colours_of(mesh, mat):
     return lit(mat[1], mat[2])
 
 
-def station(place):
+def station(place, detail=1):
     """A place's station (stations.py has its shape): a face of it is lit by the place's sun, a lamp
     shows one colour however it is lit, and paper or cloth with a lamp inside shows the lamp by night."""
-    parts = T.build(place)
+    parts = T.build(place, detail)
     mesh = Mesh()
     tris = np.array(parts.tris)
     mesh.add(tris, [colours_of(mesh, mat) for mat in parts.mats],
@@ -830,6 +840,12 @@ def limit_of(model):
         return A2.SAILS_LOANS_LIMIT
     if model in ARKS:
         return ARK_LIMIT if model == "ark" else A2.LOANS_LIMIT
+    if model == "anvil_station":
+        return FORGE_LIMIT
+    if model == "shepherd_station":
+        return DOMES_LIMIT
+    if model == "lectern_station":
+        return RINGS_LIMIT
     return WORLD_LIMIT if model in WORLDS.values() else LIMIT
 
 
@@ -915,6 +931,10 @@ def glb(name, mesh):
 # units): the ark's windows and lamps stand 0.4 to 2.6 thousandths of a unit out of her hull, which a distant view's
 # depth cannot tell apart (tools/fight_tables.py gives her meshes of the set `ships` the same).
 DECAL_GAP = {name: 0.004 for name in ARKS}
+# (and the forge's windows, fins and painted lines, 0.6 to 4 thousandths)
+DECAL_GAP["anvil_station"] = 0.004
+# (and the windows, bands and lines on the Vellid's rings, 0.4 to 3 thousandths)
+DECAL_GAP["lectern_station"] = 0.004
 
 
 def closed(name):
@@ -924,9 +944,9 @@ def closed(name):
     return name not in ARKS and name != "lowwater" and not name.endswith("_station") and name != "harbour_world"
 
 
-# The worlds that are meshes of their own colours: the light moves evenly over them, with no bands (a mesh's `smooth`; a
-# ball is always lit so).
-SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater")
+# The worlds that are meshes of their own colours, and the round white rings of the Vellid's station: the light moves
+# evenly over them, with no bands (a mesh's `smooth`; a ball is always lit so).
+SMOOTH = ("margin", "lectern", "anvil", "slag", "shepherd", "lowwater", "lectern_station")
 
 # Harbour's world and the suns, painted as balls from a picture beside their model (<name>_ball.png).
 BALLS = ("harbour_world",) + tuple(place + "_sun" for place in PLACES)
@@ -1021,6 +1041,12 @@ def main():
             with open(os.path.join(game, "models", name + ".glb"), "wb") as f:
                 f.write(glb(name, mesh))
             print("%-14s %4d triangles, %2d colours" % (name, len(mesh.tris), len(set(mesh.mats))))
+        # (the coarser forms of a station that is built coarser, and not simplified by detail_levels.py)
+        for suffix, _, detail in detail_levels.BUILT.get(place + "_station", ()):
+            mesh = station(place, detail)
+            with open(os.path.join(game, "models", "%s_station_%s.glb" % (place, suffix)), "wb") as f:
+                f.write(glb(place + "_station", mesh))
+            print("%-14s %4d triangles (%s)" % (place + "_station", len(mesh.tris), suffix))
         with open(os.path.join(game, "models", place + "_sun_ball.png"), "wb") as f:
             f.write(sun_picture(place))
     for path, text in ((os.path.join(game, "models", "bodies.json"), set_list()),

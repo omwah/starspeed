@@ -80,6 +80,7 @@ script world are so made only for an original game.
 | `games/common/dialog` | the conversation runner |
 | `games/common/trade`, `survey` | the trade model; survey and mining |
 | `games/common/screens`, `ui` | the screens both kinds use (the cockpit's frame loop, chart, trade page, engine room, status page, menus, file dialog) and the toolkit under them |
+| `games/common/art` | the pictures built into the program for the pages a pack gets by default, their ledger, and the scripts that make them |
 | `games/common/animation`, `present` | the animation interpreter; the presentation's interface |
 | `games/common/world`, `audio` | the world's components and variables; the names of the sound cues |
 | `games/dos16` | the engine parts only the original games run on: their fight's world (`combat`), their fight view, cockpit and opening screen (`screens`), the opening movie (`opening`), their presentation and renderer of models (`present`, `space3d`), their content and pages' layouts (`supply`), their campaign's loading and saved games (`campaign`), their run (`host`), the scripts' flat world (`script`) and their sound drivers' description (`audio`) |

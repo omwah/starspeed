@@ -70,8 +70,8 @@ def paint(picture, depth, tris, colours, eye, at, focal, up=(0.0, 1.0, 0.0)):
         if x0 > x1 or y0 > y1:
             continue
         area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
-        if area > -1e-9:                              # (a face turned from the eye is not drawn, as in the game)
-            continue
+        if abs(area) < 1e-9:                          # (both sides of a face are drawn: the game draws both of a
+            continue                                  # model that is not closed, as the glass of the Sesh's domes)
         px, py = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
         wa = ((x[1] - px) * (y[2] - py) - (x[2] - px) * (y[1] - py)) / area
         wb = ((x[2] - px) * (y[0] - py) - (x[0] - px) * (y[2] - py)) / area
@@ -94,11 +94,10 @@ def corners(box, unit):
     """The eight corners of a hit box (content/stations.json) in the model's axes."""
     half = np.array(box["size"], dtype=np.float64) / 2
     middle = np.array(box["from"], dtype=np.float64) + half
-    roll = box.get("turn", (0, 0, 0))[2] / 65536.0 * 2 * np.pi
-    right, up = np.array([np.cos(roll), 0.0, -np.sin(roll)]), np.array([np.sin(roll), 0.0, np.cos(roll)])
+    right, ahead, up = T.turn_of(*(np.array(box.get("turn", (0, 0, 0))) / 65536.0 * 2 * np.pi)).T
     out = []
     for n in range(8):
-        p = middle + (1 if n & 1 else -1) * half[0] * right + (1 if n & 2 else -1) * half[1] * np.array([0.0, 1.0, 0.0]) + \
+        p = middle + (1 if n & 1 else -1) * half[0] * right + (1 if n & 2 else -1) * half[1] * ahead + \
             (1 if n & 4 else -1) * half[2] * up
         out.append(np.array([-p[0], p[2], p[1]]) * unit)
     return out
@@ -166,12 +165,14 @@ def main():
         # its dock from 6,000 units off the mark: outward of the mouth, a little to one side and above
         at = body["dock"]["at"]
         tug = np.array([[-at[0], at[2], at[1]]], dtype=np.float64) / unit
-        # (the tug lies nose inward: 1,040 long along the body's x, 430 wide along its y, 373 high)
-        half = np.array([520.0, 186.0, 215.0]) / unit
+        # (the tug lies nose inward: 1,040 long along the body's x, 430 wide along its y, 373 high; in a bay at a
+        # station's foot its length is along the body's z)
+        at_foot = body["dock"]["turn"][1] != 0
+        half = np.array([215.0, 520.0, 186.0] if at_foot else [520.0, 186.0, 215.0]) / unit
         hull = block(tug[0] - half, tug[0] + half)
         grey = lit(hull, [[P["ramps"]["paint"][0] + k for k in (2, 5, 8, 10, 12)]] * len(hull), light)
         mark = tug[0]
-        eye = mark + np.array([-5400.0, 1500.0, 2200.0]) / unit
+        eye = mark + np.array([-2200.0, -5400.0, 1500.0] if at_foot else [-5400.0, 1500.0, 2200.0]) / unit
         wide, high = 960, 540
         sheet = np.zeros((high, 2 * wide, 3), dtype=np.uint8)
         sheet[:] = SKY

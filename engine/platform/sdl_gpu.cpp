@@ -1243,7 +1243,7 @@ core::result<void> sdl_gpu_surface::draw_samples(const render::mesh_layer& layer
         if (!samples_back_)
             return std::unexpected(refused("a layer"));
     }
-    const auto instances = instances_of(rings_of(layer), particles_of(layer));
+    const auto instances = instances_of(rings_of(layer), particles_of(layer), panes_of(layer));
     if (!instances.empty()) {
         const auto size = static_cast<std::uint32_t>(instances.size());
         if (auto sized = samples_->size_instances(size); !sized)

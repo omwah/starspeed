@@ -7,6 +7,7 @@
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
 #include "games/wide/present/particles.h"
+#include "render/panes.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
 
@@ -1654,6 +1655,36 @@ void show_details(const mesh_model& model, mesh_placement& place, bool shown) {
     place.patterned = pattern_share(radius_on_picture(model, place), round);
 }
 
+/// Adds the glass of `model`, drawn as `object` and placed so in a layer's last sample, to `out`.
+void glass_of(const view3d& view, const draw_object& object, const paint_target& target,
+              const mesh_model& model, const mesh_placement& place,
+              std::vector<render::gpu_pane>& out) {
+    if (model.panes.empty())
+        return;
+    auto light = place.light;
+    float share = 1;
+    // (By the sun of a lit view, where it has one and the object is lit by it.)
+    if (view.sun && view.shaded && object.sunlit && light != std::array<float, 3>{}) {
+        const auto o =
+            object.real_orientation ? *object.real_orientation : real_of(object.orientation);
+        for (std::size_t r = 0; r < 3; ++r) {
+            double along = 0;
+            for (std::size_t c = 0; c < 3; ++c)
+                along += o[r][c] * view.sun->toward[c];
+            light[r] = static_cast<float>(along);
+        }
+        share = std::clamp(object.sun_share, 0.0f, 1.0f);
+    }
+    add_panes(model, place, light, share, window_pixels(view, target), out);
+}
+
+/// The glass gathered in `panes` for a layer, which it leaves empty: the furthest first.
+std::vector<render::gpu_pane> taken_far_to_near(std::vector<render::gpu_pane>& panes) {
+    auto out = std::exchange(panes, {});
+    render::far_to_near(out);
+    return out;
+}
+
 /// The sample of its layer a pass is drawn in: `s` of `samples`, or each where there is one.
 int sample_named(std::size_t s, std::size_t samples) {
     return samples > 1 ? static_cast<int>(s) : -1;
@@ -1729,14 +1760,15 @@ std::shared_ptr<kept_depths> depths_to_keep(const view3d& view, const paint_targ
 /// Flat-shaded triangles in software.
 class software_painter final : public model_painter {
 public:
-    software_painter(mesh_source meshes, detail_choice detail)
-        : meshes_(std::move(meshes)), choice_(std::move(detail)) {}
+    software_painter(mesh_source meshes, detail_choice detail, detail_choice glass)
+        : meshes_(std::move(meshes)), choice_(std::move(detail)), glass_(std::move(glass)) {}
 
     void begin(const view3d& view, paint_target target) override {
         view_ = view;
         target_ = target;
         depth_ready_ = false;
         placed_.assign(samples_of(target), {});
+        panes_.clear();
         detail_.begin();
         kept_places_ = depths_to_keep(view, target);
     }
@@ -1761,6 +1793,8 @@ public:
                                         place_in_sample(view_, object, target_, s, placed_.size()));
                 show_details(*model, placed_[s].back().second, details_shown(choice_, false));
             }
+            if (details_shown(glass_, false))
+                glass_of(view_, object, target_, *model, placed_.back().back().second, panes_);
             return;
         }
         if (!depth_ready_) {
@@ -1806,7 +1840,9 @@ public:
                  {},
                  false,
                  sample_named(s, placed_.size()),
-                 std::move(particles)});
+                 std::move(particles),
+                 s + 1 == placed_.size() ? taken_far_to_near(panes_)
+                                         : std::vector<render::gpu_pane>{}});
         }
         placed_.clear();
         target_ = {};
@@ -1828,10 +1864,11 @@ public:
 
 private:
     mesh_source meshes_;
-    detail_choice choice_;
+    detail_choice choice_, glass_;
     view3d view_{};
     detail_memory detail_;
     std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)
+    std::vector<render::gpu_pane> panes_; ///< for the pass of a layer's last sample
     /// The parts of a model that are drawn and their triangles, counted once for the model (and
     /// again where another has taken its place): telling which are reads every index.
     struct counted {
@@ -1863,8 +1900,10 @@ private:
 /// Meshes on the GPU.
 class gpu_painter final : public model_painter {
 public:
-    gpu_painter(mesh_source meshes, std::shared_ptr<render::gpu_surface> gpu, detail_choice detail)
-        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)) {}
+    gpu_painter(mesh_source meshes, std::shared_ptr<render::gpu_surface> gpu, detail_choice detail,
+                detail_choice glass)
+        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)),
+          glass_(std::move(glass)) {}
 
     ~gpu_painter() override {
         for (auto& [model, kept] : uploaded_)
@@ -1878,6 +1917,7 @@ public:
         view_ = view;
         target_ = target;
         samples_.assign(samples_of(target), {});
+        panes_.clear();
         detail_.begin();
         kept_places_ = depths_to_keep(view, target);
         sunlit_.clear();
@@ -1898,6 +1938,8 @@ public:
             show_details(*model, samples_[s].placed.back().second,
                          details_shown(choice_, !gpu_->lost()));
         }
+        if (target_.layer && details_shown(glass_, !gpu_->lost()))
+            glass_of(view_, object, target_, *model, samples_.back().placed.back().second, panes_);
         const auto* kept = upload(*model);
         if (!kept)
             return;
@@ -1947,7 +1989,9 @@ public:
                                       depth);
                      },
                      true, std::move(sample.glows), false, sample_named(s, samples_.size()),
-                     std::move(particles)});
+                     std::move(particles),
+                     s + 1 == samples_.size() ? taken_far_to_near(panes_)
+                                              : std::vector<render::gpu_pane>{}});
             } else {
                 // (The layer is laid over the target straight from what the GPU read back.)
                 std::vector<float> depth;
@@ -2668,7 +2712,8 @@ private:
 
     mesh_source meshes_;
     std::shared_ptr<render::gpu_surface> gpu_;
-    detail_choice choice_;
+    detail_choice choice_, glass_;
+    std::vector<render::gpu_pane> panes_; ///< for the pass of a layer's last sample
     std::map<std::shared_ptr<const render::pattern>, int> patterns_;
     view3d view_{};
     paint_target target_{};
@@ -2692,12 +2737,13 @@ using gpu_slot = std::shared_ptr<std::shared_ptr<render::gpu_surface>>;
 /// itself). Without a GPU it is the software painter all along.
 class chosen_painter final : public model_painter {
 public:
-    chosen_painter(mesh_source meshes, gpu_slot gpu, detail_choice detail)
-        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)) {}
+    chosen_painter(mesh_source meshes, gpu_slot gpu, detail_choice detail, detail_choice glass)
+        : meshes_(std::move(meshes)), gpu_(std::move(gpu)), choice_(std::move(detail)),
+          glass_(std::move(glass)) {}
 
     void begin(const view3d& view, paint_target target) override {
         if (!on_gpu_ && *gpu_ && !(*gpu_)->lost()) {
-            painter_ = make_gpu_painter(meshes_, *gpu_, choice_);
+            painter_ = make_gpu_painter(meshes_, *gpu_, choice_, glass_);
             on_gpu_ = true;
         }
         chosen().begin(view, target);
@@ -2716,13 +2762,13 @@ public:
 private:
     model_painter& chosen() {
         if (!painter_)
-            painter_ = make_software_painter(meshes_, choice_);
+            painter_ = make_software_painter(meshes_, choice_, glass_);
         return *painter_;
     }
 
     mesh_source meshes_;
     gpu_slot gpu_;
-    detail_choice choice_;
+    detail_choice choice_, glass_;
     std::unique_ptr<model_painter> painter_;
     bool on_gpu_ = false;
 };
@@ -2766,19 +2812,22 @@ public:
     // models used them.)
     std::unique_ptr<model_painter> make_painter(const space3d::trig& /*trig*/) override {
         if (*gpu_ && !(*gpu_)->lost())
-            return make_gpu_painter(meshes_, *gpu_, detail_);
+            return make_gpu_painter(meshes_, *gpu_, detail_, glass_);
         // (Software until a GPU is given: see `chosen_painter`.)
-        return std::make_unique<chosen_painter>(meshes_, gpu_, detail_);
+        return std::make_unique<chosen_painter>(meshes_, gpu_, detail_, glass_);
     }
     bool wants_gpu() const override { return true; }
     bool draws_meshes() const override { return static_cast<bool>(meshes_); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { *gpu_ = std::move(gpu); }
-    void show_surface_detail(std::optional<bool> shown) override {
-        *detail_ = !shown ? surface_detail::automatic
-                          : (*shown ? surface_detail::on : surface_detail::off);
-    }
+    void show_surface_detail(std::optional<bool> shown) override { *detail_ = as_choice(shown); }
+    void show_glass(std::optional<bool> shown) override { *glass_ = as_choice(shown); }
 
 private:
+    static surface_detail as_choice(std::optional<bool> shown) {
+        return !shown ? surface_detail::automatic
+                      : (*shown ? surface_detail::on : surface_detail::off);
+    }
+
     int per_unit_;
     int frame_width_ = 0, frame_height_ = 0;
     bool framed_ = false;
@@ -2786,6 +2835,8 @@ private:
     mesh_source meshes_;
     gpu_slot gpu_;
     std::shared_ptr<surface_detail> detail_ =
+        std::make_shared<surface_detail>(surface_detail::automatic);
+    std::shared_ptr<surface_detail> glass_ =
         std::make_shared<surface_detail>(surface_detail::automatic);
 };
 
@@ -2980,7 +3031,131 @@ namespace {
 
 using vec3_of_ball = std::array<double, 3>;
 
+/// How much more a pane covers along its face than straight on, of what it leaves there.
+constexpr float glass_edge = 0.4f;
+/// The colour of the sun on glass.
+constexpr std::array<double, 3> glass_glint{255, 250, 238};
+
 } // namespace
+
+void glaze(mesh_model& model, const std::string& material, float cover, float shine) {
+    std::vector<mesh_model::part> solid;
+    for (auto& part : model.parts) {
+        if (part.material != material || part.lamp) {
+            solid.push_back(std::move(part));
+            continue;
+        }
+        part.glass = std::clamp(cover, 0.0f, 1.0f);
+        part.shine = std::clamp(shine, 0.0f, 1.0f);
+        model.panes.push_back(std::move(part));
+    }
+    model.parts = std::move(solid);
+}
+
+float glass_cover(float cover, float facing) {
+    const float along = 1 - std::clamp(facing, 0.0f, 1.0f);
+    return cover + (1 - cover) * glass_edge * along * along * along;
+}
+
+void add_panes(const mesh_model& model, const mesh_placement& place,
+               const std::array<float, 3>& light, float share, const render::rect& cut,
+               std::vector<render::gpu_pane>& out) {
+    if (model.panes.empty() || wholly_outside(model, place, cut))
+        return;
+    using vec3 = std::array<double, 3>;
+    const auto dot = [](const vec3& a, const vec3& b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    };
+    const vec3 sun{light[0], light[1], light[2]};
+    const bool lit = dot(sun, sun) > 0;
+    const std::array<double, 4> edges{static_cast<double>(cut.x), static_cast<double>(cut.y),
+                                      static_cast<double>(cut.x) + cut.w,
+                                      static_cast<double>(cut.y) + cut.h};
+    for (const auto& part : model.panes) {
+        if (!well_formed(part))
+            continue;
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            std::array<vec3, 3> at{}, cam{};
+            bool behind = false, ahead = false;
+            for (std::size_t n = 0; n < 3; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                at[n] = {p.x, p.y, p.z};
+                cam[n] = place.camera_of({p.x, p.y, p.z});
+                (cam[n][2] < near_depth ? behind : ahead) = true;
+            }
+            if (!ahead)
+                continue;
+            // (Cut at the nearest the original draws, as a solid face is.)
+            std::array<vec3, 4> poly{cam[0], cam[1], cam[2]};
+            std::size_t sides = 3;
+            if (behind) {
+                sides = 0;
+                for (std::size_t n = 0; n < 3; ++n) {
+                    const auto &from = cam[n], &to = cam[(n + 1) % 3];
+                    const bool from_in = from[2] >= near_depth, to_in = to[2] >= near_depth;
+                    if (from_in)
+                        poly[sides++] = from;
+                    if (from_in != to_in) {
+                        const double k = (near_depth - from[2]) / (to[2] - from[2]);
+                        poly[sides++] = {from[0] + k * (to[0] - from[0]),
+                                         from[1] + k * (to[1] - from[1]), near_depth};
+                    }
+                }
+            }
+            std::array<std::array<float, 3>, 4> corners{};
+            std::array<double, 4> reach{edges[2], edges[3], edges[0], edges[1]};
+            for (std::size_t n = 0; n < sides; ++n) {
+                const auto on = place.on_picture(poly[n]);
+                corners[n] = {static_cast<float>(on[0]), static_cast<float>(on[1]),
+                              static_cast<float>(near_depth / on[2] * place.nearer)};
+                reach = {std::min(reach[0], on[0]), std::min(reach[1], on[1]),
+                         std::max(reach[2], on[0]), std::max(reach[3], on[1])};
+            }
+            if (reach[0] >= edges[2] || reach[1] >= edges[3] || reach[2] <= edges[0] ||
+                reach[3] <= edges[1])
+                continue;
+            auto normal = cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                                {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+            const double length = std::sqrt(dot(normal, normal));
+            if (!(length > 0))
+                continue;
+            vec3 look{};
+            for (std::size_t k = 0; k < 3; ++k) {
+                normal[k] /= length;
+                look[k] = place.eye[k] - (at[0][k] + at[1][k] + at[2][k]) / 3;
+            }
+            const double away = std::sqrt(dot(look, look));
+            const double facing = away > 0 ? dot(normal, look) / away : 1;
+            const double cover = glass_cover(part.glass, static_cast<float>(std::abs(facing)));
+            double bright = 1, glint = 0;
+            if (lit) {
+                const double turned = dot(normal, sun);
+                bright = 0.55 + 0.45 * std::abs(turned) * share;
+                // (The sun thrown at the eye: it and the eye on one side of the pane.)
+                if (away > 0 && turned * facing > 0 && part.shine > 0) {
+                    const double thrown = 2 * turned * facing - dot(look, sun) / away;
+                    if (thrown > 0)
+                        glint = 0.6 * part.shine * share * std::pow(thrown, 140);
+                }
+            }
+            // The glint laid over the tint, as one colour and one coverage.
+            const double under = cover * (1 - glint), whole = under + glint;
+            render::gpu_pane pane;
+            for (std::size_t k = 0; k < 3; ++k) {
+                const double colour = 255.0 * std::clamp(part.colour[k], 0.0f, 1.0f) * bright;
+                pane.rgba[k] = static_cast<std::uint8_t>(
+                    std::clamp(whole > 0 ? (colour * under + glass_glint[k] * glint) / whole : 0.0,
+                               0.0, 255.0) +
+                    0.5);
+            }
+            pane.rgba[3] = static_cast<std::uint8_t>(std::clamp(whole, 0.0, 1.0) * 255 + 0.5);
+            for (std::size_t n = 2; n < sides; ++n) {
+                pane.corners = {corners[0], corners[n - 1], corners[n]};
+                out.push_back(pane);
+            }
+        }
+    }
+}
 
 mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
     mesh_model out;
@@ -3236,6 +3411,15 @@ std::size_t detail_of(const mesh_model& model, double radius, std::size_t was) {
     return std::clamp(was, asked, kept);
 }
 
+float reach_of(const mesh_model& model) {
+    float out = 0;
+    for (const auto* parts : {&model.parts, &model.panes})
+        for (const auto& part : *parts)
+            for (const auto& p : part.points)
+                out = std::max(out, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+    return out;
+}
+
 void bound_mesh(mesh_model& model) {
     model.box.reset();
     for (const auto& part : model.parts)
@@ -3402,6 +3586,7 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     made.glow = part.glow;
     made.raised = part.raised;
     made.lit_by = part.lit_by;
+    made.glass = part.glass;
     made.pattern = part.pattern, made.mark = part.mark;
     made.lay = part.lay, made.strength = part.strength;
     std::map<std::uint32_t, std::uint32_t> kept;
@@ -3841,16 +4026,19 @@ void find_glass(mesh_model& model, std::span<const lamp_place> lamps) {
     model.parts = std::move(parts);
 }
 
-std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail) {
-    return std::make_unique<software_painter>(std::move(meshes), std::move(detail));
+std::unique_ptr<model_painter> make_software_painter(mesh_source meshes, detail_choice detail,
+                                                     detail_choice glass) {
+    return std::make_unique<software_painter>(std::move(meshes), std::move(detail),
+                                              std::move(glass));
 }
 
 std::unique_ptr<model_painter> make_gpu_painter(mesh_source meshes,
                                                 std::shared_ptr<render::gpu_surface> gpu,
-                                                detail_choice detail) {
+                                                detail_choice detail, detail_choice glass) {
     if (!gpu)
-        return make_software_painter(std::move(meshes), std::move(detail));
-    return std::make_unique<gpu_painter>(std::move(meshes), std::move(gpu), std::move(detail));
+        return make_software_painter(std::move(meshes), std::move(detail), std::move(glass));
+    return std::make_unique<gpu_painter>(std::move(meshes), std::move(gpu), std::move(detail),
+                                         std::move(glass));
 }
 
 std::unique_ptr<presentation>

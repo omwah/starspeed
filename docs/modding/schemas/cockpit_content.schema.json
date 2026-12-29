@@ -464,9 +464,9 @@
                                         "maximum": 255
                                     },
                                     "hull": {
-                                        "description": "The body's own hit boxes in its model's frame (x right, y ahead, z up), whole fight units, as the boxes of content/hit_boxes.json (from, size, optional turn about the box's own middle; up to 64). Given, ships, craft and the player's ship are kept out of these boxes (the hull's true shape, gaps and all) and not out of the sphere of body_radius. Left out: the sphere.",
+                                        "description": "The body's own hit boxes in its model's frame (x right, y ahead, z up), whole fight units, as the boxes of content/hit_boxes.json (from, size, optional turn about the box's own middle; up to 192). Given, ships, craft and the player's ship are kept out of these boxes (the hull's true shape, gaps and all) and not out of the sphere of body_radius. Left out: the sphere.",
                                         "type": "array",
-                                        "maxItems": 64,
+                                        "maxItems": 192,
                                         "items": {
                                             "type": "object"
                                         }
@@ -497,6 +497,17 @@
                                                 }
                                             },
                                             "turn": {
+                                                "type": "array",
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "items": {
+                                                    "type": "integer",
+                                                    "minimum": -32768,
+                                                    "maximum": 32767
+                                                }
+                                            },
+                                            "out": {
+                                                "description": "The way a ship that is let go is pushed, in the body's frame, not all zero (from the body's middle through the mark if left out).",
                                                 "type": "array",
                                                 "minItems": 3,
                                                 "maxItems": 3,
@@ -583,7 +594,7 @@
                                                     }
                                                 },
                                                 "out": {
-                                                    "description": "The way a released ship is to be pushed, in the body's frame, not all zero. Checked, and not used yet.",
+                                                    "description": "The way a released ship is to be pushed, in the body's frame, not all zero (from the body's middle through the mark if left out).",
                                                     "type": "array",
                                                     "minItems": 3,
                                                     "maxItems": 3,

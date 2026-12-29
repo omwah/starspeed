@@ -306,7 +306,7 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
 
 using port_look = cockpit_content::scenery_look::second_look::place::port_look;
 
-/// A port's `at` and `turn` (`at` needed).
+/// A port's `at`, `turn` and `out` (`at` needed).
 bool read_port_mark(reader& r, const json& v, const std::string& here, port_look& port) {
     const auto* mark = list_at(v, "at");
     if (!mark)
@@ -317,12 +317,22 @@ bool read_port_mark(reader& r, const json& v, const std::string& here, port_look
     if (const auto* t = list_at(v, "turn");
         t && !r.numbers(*t, 3, -32768, 32767, port.turn.data(), here + " 'turn'"))
         return false;
+    if (const auto* a = list_at(v, "out")) {
+        std::array<int, 3> way{};
+        if (!r.numbers(*a, 3, -32768, 32767, way.data(), here + " 'out'"))
+            return false;
+        if (way[0] == 0 && way[1] == 0 && way[2] == 0)
+            return r.fail(here + " 'out'", "All three numbers are zero, which is no direction. "
+                                           "Give one such as [1, 0, 0], or leave 'out' out.");
+        port.out = way;
+    }
     return true;
 }
 
 /// A body's `dock` (one port, with its limits and words).
 bool read_dock(reader& r, const json& v, const std::string& here, port_look& port) {
-    if (!r.keys(v, {"at", "turn", "tolerance", "approach", "speed", "lined", "hold", "docked"},
+    if (!r.keys(v,
+                {"at", "turn", "out", "tolerance", "approach", "speed", "lined", "hold", "docked"},
                 here) ||
         !read_port_mark(r, v, here, port))
         return false;
@@ -371,18 +381,7 @@ bool read_listed_port(reader& r, const json& v, const std::string& system, const
     if (system.size() + 1 + port.id.size() > 64)
         return r.fail(here + " 'id'", "The port's full name, the system's name, a dot and the id, "
                                       "is longer than 64 characters. Give a shorter id.");
-    if (!read_port_mark(r, v, here, port))
-        return false;
-    if (const auto* a = list_at(v, "out")) {
-        std::array<int, 3> way{};
-        if (!r.numbers(*a, 3, -32768, 32767, way.data(), here + " 'out'"))
-            return false;
-        if (way[0] == 0 && way[1] == 0 && way[2] == 0)
-            return r.fail(here + " 'out'", "All three numbers are zero, which is no direction. "
-                                           "Give one such as [1, 0, 0], or leave 'out' out.");
-        port.out = way;
-    }
-    return true;
+    return read_port_mark(r, v, here, port);
 }
 
 /// A body's ports: its list `ports`, or the one of its `dock`, or none.

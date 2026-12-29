@@ -1,0 +1,304 @@
+# The program's built-in pictures, with what made each, its SHA-256 and its licence. Written by
+# tools/make_art.py. Everything is of kits by Kenney (kenney.nl), CC0; LICENSE lists them.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "f27d374b7b5a66f54bf2471ffd8b183b75a6040f5d9513ddc2e3ff6922321ebd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/books.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "393edeafaa948c4bde5bd992e5696f235fc869f549812178ac70de6dc1778e4b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/bottle.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "42da26eee60ea50a8854e0ed5a957ff5e0cdd1b3ea9673da2c1ed7fa410cf5cc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/bread.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "af35dee5e45a47d8cec5d252a685b00d035b0abac60e772efb64661a2498272a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/bucket.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "532db14fb72c1fa4d4fa2bf35166cf0809dde81f99a34ef5d45ce895e8952898"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/canvas.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "aae83f53e8ae28a318a773eeb344cf82ef92de00014190ea97730744dc0d9d26"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/cheese.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "a4ac16c88303446c208e4993b2a3c5a1dd704b9d533c38ff84fc41abd26bc74b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/chest.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "f6152ce68712ae1bf0fbbcad1965e7da6f03f5a80bf57a5c3283cdce8d29d79a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/coins.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "78c9b47c71ee611150e5ac6827f69431c3484af57070497592b39ea96c9875a7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/crate.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "f8ac5977a96569b37d34a01a983755e33b8a19af01813135641d5d9646e829d7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/crystal.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "1e23da5910595e4f27fb2b18464babc8ab2278d1806a7ccdc9b16332fddcd98d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/fish.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "79df4a32b1efc44dac10c04fd03443bc6d661b6249d091eba0345adc9645ccea"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/fuel.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "fae4b366231751c427811b135b559189bc1d1b6952bdc564902a082b65c47273"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/hammer.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "c9d8705e7d8d7720eeca81af1da401893cb74564fc2895a401c87ba85105c52e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/lantern.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "1c0a1a5ec19c46510430fa28066dc16cc2f6bb0074d4d63142383ad658cdcc0a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/letters.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "b0f96b1ff4a3a2174f1ed049d49356dd996649b8588a050d563a84f94831f712"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/oil.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "51ef838082b50b3f888a30a15c4122b1b8b28e54aebf39d8c82b381be5a3dba9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/part.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "11808a00cdcdcebc850409d6c582810a8fdbf61746968463348df6aabbb3e1c1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/planks.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "67dbc03141bcfaafad65c6d9791a8d2e771809263e937f77cce3118080d3a7c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/rope.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "24f862d4c60fa0b39a96db4b33db652ff58e9b3352e8ae10146d954bd6fd72f3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/stone.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "3fdad9adaf75861f0a6ea5af89434549b1d533449440a5c10f9fdf012a983edb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "goods/tar.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "9c20dec14a420935eaf449a33dcaa3847555fe6c88603591acec26cc3a24d67d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/divider.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "133f414501a207b23b93de36fd51bc95e2a08f5cc85312a9d7bbd2f4738c5043"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/fly.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "5420bccd194785fe3c59e9bbf976ca5edccd59384513f091fed115cf597909fc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/frame.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "1b85bbafa25d91cb664d61eeff512202b8e26d5565d88b27ad5561768f454155"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/leave.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "7d1d04e3f5097a753a1b61c06250a3efef90e5fae1bb89761c0e65ca8794386c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/mine.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "c87b5843e3382ecdea95c65e11182b9da6ba401866b5865c99f3f104b0a521e9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/other.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "d7849b16f391346a30f7bd0c95a58c4575a0f2d19a34577d96642593e9bf80d6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/ship.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "c6b9a0da889d780efd30375a3b39fedbcd8c789f828f1b408d2ff49811abc31f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/talk.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "fbfe70b155e641f40b18f422bcb52171387cbaba75f1263ed6c1e3c12c579ed6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "marks/trade.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "1fe3036f64c59ce89de0e3e3b166357a691470c520dce10262490844bdd489a2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/0.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "5e68cbc76d007fee7c1d4b157d4407bb93bcb4d798433ba52793c560bbcfee60"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/1.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "0cb0417f2fd58eb4cf749f376cd2fbb89aaba393bd37fbc622db90c8d6c8878c"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/2.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "45a5dabe1e0a46ebe5dd4959ac12bd400b641e6b2162391095e49efe739dca23"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/3.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "ff2246f9ee55695923f9901bd05e970d78065a8066bde822aea4d01e93095258"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/4.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "c664e738e1f07af94d0bd1f629f97defbaafa876fee60998d6bc40dfbe44b9a3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/5.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "3acdccc1eb71582dcd32cee2af72adf7b0abc622b33907e77536093d107af283"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/6.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "a4ce5ae570844e78ac736e1474e728dd1e137afcdf289afcb049e2a0ad9c5897"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/7.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "252024974c272d782c85a88ac47f69c153fe4c642931fdb0b66c007b01785229"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/8.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "0c1bceebe9473b1691bab0b689b660d4b156cbb66391c3bab333b77a37ab318a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "planets/9.png"
+generator = "tools/make_art.py"
+command = "python3 -I games/common/art/tools/make_art.py <kits folder>"
+sha256 = "e3ed3536f9626bab39d85ca2b0afbb5e961fd1a8ec1639aaa42464f35e84ab76"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/make_art.py"
+generator = "hand-written"
+sha256 = "a17824d9f943557ab6266a101d3706832be4096a8595efcca459114c196980d7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/render_goods.py"
+generator = "hand-written"
+sha256 = "924ffd5854440bbb821267e91148a2c3b59bb8899e203893cc8ec5a6f5e3ddbc"
+licence = "CC0-1.0"

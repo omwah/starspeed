@@ -4,6 +4,8 @@
   "large_plate": {"kind": "detail", "title": "Large hull plates"},
   "hammered": {"kind": "detail", "title": "Hammered iron"},
   "soot_plate": {"kind": "detail", "title": "Hammered plate with rivets"},
+  "forge_iron": {"kind": "colour", "title": "Sooted iron plates", "size": 0.08},
+  "forge_works": {"kind": "colour", "title": "The forge's works, with slots and lit windows", "size": 0.065},
   "cloth": {"kind": "detail", "title": "Battened cloth"},
   "paper": {"kind": "detail", "title": "Creased paper"},
   "tug_number": {"kind": "mark", "title": "The tug's number"},

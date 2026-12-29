@@ -207,6 +207,17 @@ core::result<settings> parse_settings(std::string_view toml_text) {
                             "example surface_detail = \"on\".");
         s.video.surface_detail = *detail;
     }
+    {
+        std::string way = "auto";
+        if (!(r = read(t, "video", "glass", way)))
+            return std::unexpected(r.error());
+        const auto glass = surface_detail_of(way);
+        if (!glass)
+            return fail(errc::invalid, "settings: [video] glass is \"" + way +
+                                           "\", which is not accepted. Give \"auto\", \"on\" or "
+                                           "\"off\", for example glass = \"on\".");
+        s.video.glass = *glass;
+    }
     if (!(r = read(t, "video", "detail", s.video.detail)))
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "field_of_view", s.video.field_of_view)))
@@ -415,6 +426,8 @@ std::string to_toml(const settings& s) {
         video.insert("lights", lights_word(s.video.lights));
     if (s.video.surface_detail != detail_choice::automatic)
         video.insert("surface_detail", surface_detail_word(s.video.surface_detail));
+    if (s.video.glass != detail_choice::automatic)
+        video.insert("glass", surface_detail_word(s.video.glass));
     t.insert("video", std::move(video));
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},

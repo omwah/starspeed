@@ -75,6 +75,12 @@ private:
 /// A point of `b` (x to its right, y ahead, z up, in its units) in the world, in fine units.
 std::array<std::int64_t, 3> point_of(const combat::wide::body& b, double x, double y, double z);
 
+/// The lamps `own` of the model of `b`, a body of scenery, seen from `eye` (fine units), each at
+/// `percent` of its strength: a body far off is drawn nearer and smaller, and its lamps with it.
+std::vector<render::lamp> lamps_of_scenery(const combat::wide::body& b,
+                                           const std::vector<supply::model_light>& own,
+                                           const combat::wide::vec& eye, int percent);
+
 /// The bodies of a star system as they were placed, for `view_sun` (null: the view has none).
 struct placed_bodies {
     const wide_scenery_bodies* bodies = nullptr;

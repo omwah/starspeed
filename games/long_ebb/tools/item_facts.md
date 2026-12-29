@@ -82,9 +82,7 @@ one of each loan from the tug.
 
 From the Warden (`words/warden.json`):
 
-> There is no money between peoples. A coin is only as good as whoever stands behind it, and nobody stands behind one
-> across the whole Shoal. We hardly deal with each other. So it is goods for goods: the Marrow's parts, and the last of
-> our garden seed. Coils, lenses, screens, a case of seed. Spend it carefully.
+> We barter: coils, lenses and screens from the Marrow, and the last of our garden seed. Spend it carefully.
 
 From the Orrow (`words/orrow.json`):
 

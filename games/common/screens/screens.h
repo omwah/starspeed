@@ -201,8 +201,15 @@ public:
         fuel_words_ = std::move(words);
         fuel_aboard_ = std::move(aboard);
     }
-    /// The colours the default page's menu is drawn in (the scheme of the game's other menus).
-    void set_menu_scheme(ui::page_scheme scheme) { scheme_ = ui::scheme_finder(std::move(scheme)); }
+    /// Makes it a pack's default page, in the space of `metrics`: the system's picture (a planet
+    /// where it has none), what is known of it and the menu's lines as buttons, all framed. It
+    /// leaves out what the game does not have. Set before the page's words and pictures.
+    void set_default_page(const default_metrics& metrics);
+    /// The colours the default page is in (the scheme of the game's other menus).
+    void set_menu_scheme(ui::page_scheme scheme);
+    /// The default page's controls: the lines of its menu are "menu/menu:<n>", from 0, and those of
+    /// what is known, where they scroll, "facts/fact:<n>". Null for a page laid out by a record.
+    const ui::control_set* controls() const;
     /// What mining last said (empty before any mining).
     const std::string& message() const { return status_; }
     /// The menu's line the cursor is on, from 0.
@@ -233,12 +240,16 @@ public:
 private:
     bool mining_offered_ = true;
     system_view_layout layout_ = original_system_view_layout();
-    ui::scheme_finder scheme_;
-    std::optional<render::rect> menu_room_; ///< the frame the default page's menu has room in
-    /// Makes the default page's menu as large as its lines' words need: where each line is (none on
-    /// another page, whose layout says where the menu is).
-    std::vector<render::rect> fit_menu(const render::renderer& r, const content::font& font);
-    ui::answer_list_look menu_look() const;
+    // The default page (default_system_page.cpp).
+    struct pack_page;
+    std::shared_ptr<pack_page> page_; ///< (none on another page)
+    /// What is known of the system: what each fact is, and what it is here.
+    std::vector<std::pair<std::string, std::string>> facts_told() const;
+    void lay_out(const render::renderer& r, const content::font& font);
+    ui::control_skin page_skin() const;
+    ui::menu::result handle_page(screen_context& ctx);
+    void draw_page(screen_context& ctx);
+    void draw_menu_button(const ui::control_paint& on, const std::string& label, int what);
     /// The page's body font: the large one, or the small one of the cockpit's messages.
     const content::font& body_font(const screen_context& ctx) const {
         return layout_.font == system_view_layout::body_font::small && ctx.cockpit_font
@@ -2302,8 +2313,11 @@ const char* trade_status_message(trade::status st);
 /// offer from the left list, a request from the right), A settles the deal, C clears the table, Tab
 /// switches between components and resources, Escape leaves.
 ///
-/// Laid out for a pack's frame (`set_page_metrics`) it is one page instead: each list holds the
-/// items of every family under a heading for the family, and the table holds items of any family.
+/// A pack's default page (`set_page_metrics`) is one page instead, of the interface's controls,
+/// with the items of every family under headings, and the table holds items of any family. Over a
+/// room (`opens_over`) it is a panel at the side with one list, in which Left and Right give and
+/// take a good; with no room it is framed, with what the ship has, the table and what they have
+/// side by side (or the one list, where the page is too small for three).
 class trade_screen final : public screen {
 public:
     std::string_view name() const override { return "trade"; }
@@ -2316,48 +2330,59 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    core::layout_space layout() const override {
-        return metrics_ ? metrics_->space : core::layout_space{};
-    }
-    /// Lays the page out by `metrics` (a pack's frame and font) and moves it with the arrow keys
-    /// alone: the lists, then the buttons under them (the deal, the clear and the pack's extra
-    /// buttons). The two kinds of goods are one table: a deal may hold items of any family.
-    void set_page_metrics(const default_metrics& metrics) {
-        metrics_ = metrics;
-        session_.set_one_table(true);
-    }
-    /// The buttons a pack adds after the deal and the clear (at most `most_default_extra_buttons`),
-    /// and what they call. Only the page laid out for a pack's frame has them.
+    core::layout_space layout() const override;
+    /// Makes it a pack's default page, in the space of `metrics` (a pack's frame and font). The two
+    /// kinds of goods are one table: a deal may hold items of any family. (What follows, to
+    /// `set_item_pictures`, is of that page alone, and set after this.)
+    void set_page_metrics(const default_metrics& metrics);
+    /// The colours it is in (the scheme of the game's other menus).
+    void set_menu_scheme(ui::page_scheme scheme);
+    void set_words(const supply::trade_page_words& words);
+    /// Whether the fuel aboard is told (not in a game that has none).
+    void set_tells_fuel(bool tells);
+    /// Where the pack's own picture of an item comes from (null for one it has none of: a built-in
+    /// one is drawn).
+    void set_item_pictures(
+        std::function<std::shared_ptr<const content::image>(const trade::item&)> find);
+    void opens_over(ui::screen_backdrop under) override;
+    /// The buttons a pack adds between the clear and the leaving (at most
+    /// `most_default_extra_buttons`), and what they call. Only the default page has them.
     void set_extra_buttons(std::vector<trade_extra_button> buttons, trade_extra_ways ways) {
         extras_ = std::move(buttons);
         ways_ = std::move(ways);
     }
 
-    /// One line of a list of the page laid out for a pack's frame: the heading of a family (`item`
-    /// -1, the words in `words`) or an item (`item` its number).
+    /// One line of a list of the default page: the heading of a family (`item` -1, the words in
+    /// `words`) or an item (`item` its number).
     using line = trade_line;
     /// The lines of the player's list (`right` false) or the species' list, in the order of the
     /// game's families, each family's heading before its items; a family with no items has none.
     std::vector<line> lines(bool right) const;
-    /// The line each list's cursor is on, the first line each shows, whether the keys are at the
-    /// buttons and which button is marked.
-    std::size_t cursor_line(bool right) const { return right ? right_cursor_ : left_cursor_; }
-    std::size_t first_line(bool right) const { return right ? right_first_ : left_first_; }
-    bool at_buttons() const { return in_buttons_; }
-    int marked_button() const { return button_; }
+    /// The lines of the one list: every item of either.
+    std::vector<line> all_lines() const;
     /// The words of the buttons, in order.
     std::vector<std::string> button_words() const;
+    /// The default page's controls: an item is "goods/item:<n>" in the one list, "yours/yours:<n>"
+    /// and "theirs/theirs:<n>" in the two, "give:<n>" and "take:<n>" on the table; the buttons are
+    /// "deal", "clear", "extra:<n>" and "leave". Null for the page that is not one.
+    const ui::control_set* controls() const;
+    /// Whether the default page, as last laid out, has the one list, and whether it is over a room.
+    bool one_list() const;
+    bool over_a_screen() const;
 
     const trade::session& session() const { return session_; }
     /// What decides whether a deal is made, in place of the original's test.
     void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
     /// What the species will not trade, by what is on the table (the page of one table only).
     void set_refusals(trade::refusal_rule rule) { session_.set_refusals(std::move(rule)); }
-    /// The line the page laid out for a pack's frame says now: what was last said, or else why
-    /// no deal can be made while something refused is asked for.
+    /// The words the game's rows refuse with: the default page keeps room for the longest, so that
+    /// its buttons stay where they are whatever it says.
+    void set_refusal_words(const std::vector<std::string>& words);
+    /// The sentence the default page says now: what was last said, or else why no deal can be made
+    /// while something refused is asked for, or how the deal stands.
     std::string said() const {
-        const auto* why = session_.refusal_on_table();
-        return message_.empty() && why ? *why : message_;
+        bool bad = false;
+        return page_ ? sentence(bad) : message_;
     }
     /// Lets the keys of the save and load dialog work on the page.
     void set_file_dialog(file_keys::opener open, std::string refusal = {}) {
@@ -2380,22 +2405,52 @@ private:
     std::size_t left_cursor_ = 0, right_cursor_ = 0;
     std::string message_;
     bool good_offer_ = false; ///< whether what is on the table would be accepted
-    void draw_default(screen_context& ctx);
+
+    // The default page (default_trade_screen.cpp).
+    struct pack_page;
+    std::shared_ptr<pack_page> page_; ///< (none on another page)
     screen_action update_pack_page(screen_context& ctx);
-    /// Puts each list's cursor on an item line (the first, at first), and the keys on the list that has any.
-    void place_cursors();
+    void draw_default(screen_context& ctx);
+    /// Lays the page and its controls out as things stand.
+    void lay_out(const render::renderer& r, const content::font& font);
+    void place_parts(const render::renderer& r, const content::font& font);
+    void add_one_list(ui::control_page& page);
+    void add_three_parts(ui::control_page& page);
+    ui::control_skin page_skin() const;
+    /// The money and the fuel aboard, where the game has them.
+    std::string table_foot() const;
+    /// How wide the name of an item may be on its line laid in `a`.
+    int name_room(const render::renderer& r, const content::font& font, const render::rect& a,
+                  int item, bool theirs) const;
+    void add_buttons(ui::control_page& page, const render::renderer& r, const content::font& font);
+    void draw_good(const ui::control_paint& on, int item);
+    void draw_shelf_line(const ui::control_paint& on, int item, bool theirs);
+    void draw_tile(const ui::control_paint& on, int item, bool taken);
+    void draw_item_picture(render::renderer& r, int item, const render::rect& area, bool dim);
+    const content::font& page_font(const screen_context& ctx) const;
+    /// The pack's own picture of an item, or the built-in one that comes nearest.
+    const content::image* picture_of(int item);
+    static void name_headings(std::vector<line>& lines);
+    /// Says `words` until the next thing done: plainly (0), as good news (1) or as a refusal (2).
+    void say(std::string words, int as);
+    std::string sentence(bool& bad) const;
+    /// How many lines, `most` at the most, the longest sentence the page can say takes in `room`
+    /// units, where a name of a good has `names_room` on its line.
+    int sentence_rows(const render::renderer& r, const content::font& font, int room,
+                      int names_room, int most);
+    /// How the deal stands, in a sentence.
+    std::string state_words() const;
+    /// Puts one of an item on the table: asked for (`requested`) or offered.
+    void put_on_table(int item, bool requested);
+    bool take_back(int item, bool requested);
+    /// One less (-1: given back, or offered) or one more (1) of an item taken.
+    void adjust(int item, int by);
+    /// One more of an item the way it is going.
+    void one_more(int item);
     /// What one side of the table holds (what is offered, or what is requested), of every family.
     std::vector<int> table_items(bool requested) const;
-    /// The scroll bar of the left list or the right one, of `count` lines (there is one only
-    /// where they are more than the list shows).
-    ui::scroll_bar list_bar(const default_trade_geometry& g, bool right, std::size_t count) const;
-    /// Presses a button of the page laid out for a pack's frame.
+    /// Presses a button of the default page: the deal, the clear, the pack's own, the leaving.
     screen_action press_button(int button);
-    std::optional<default_metrics> metrics_;
-    bool in_buttons_ = false; ///< the cursor is on the buttons under the lists
-    int button_ = 0;          ///< which button: the deal, the clear, then the pack's
-    std::size_t left_first_ = 0, right_first_ = 0; ///< the first line each list shows
-    bool placed_ = false;      ///< the cursors have been put on the first items
     bool page_pushed_ = false; ///< a page a button opened was over this one
     std::vector<trade_extra_button> extras_;
     trade_extra_ways ways_;

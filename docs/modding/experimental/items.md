@@ -24,6 +24,13 @@ must give the file.
 | `added_later` | optional: the item was added after games had been saved. A saved game with no count or price of it is read with none held and the game's own price; without it such a save is refused |
 | `outline` | optional: which outline of the [plain picture](layouts-engine_room.md#a-part-without-a-picture) the item is shown with while it has no picture of its own, for example `"round"`. The names are those of the pack's layouts; one they do not have stops the launcher. Left out, it is the usual plain picture |
 
+**Its picture on the default trade page** is the pack's `pictures/goods/<id>.png`; without one the page takes the
+program's own for the id or for the family, where it has one ([the names](packs.md#the-pages-a-pack-gets-by-default)),
+and otherwise one of the kind. So `{"id": "hemp", "family": "rope"}` is shown as a rope.
+The picture may be in full colour, where what its PNG says is clear (`rgba`) shows the page behind it, or a palette PNG,
+in its own colours, where entry 0 is clear and nothing else is: the transparency a palette PNG may carry of its own is not
+read, so keep entry 0 for the ground round the good.
+
 **The number of an item** is its place in the list, counted from 0. A price row has one price for each item and a
 holding one count for each `fitted` item and each `carried` one, in the order of the list. The list has 1 to 64 items,
 at most one `tank` and at most one `currency` (not the tank's).

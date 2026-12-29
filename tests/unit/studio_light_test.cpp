@@ -144,6 +144,16 @@ TEST(StudioLight, APartMadeDullKeepsItsTexture) {
     EXPECT_FALSE(on.pack.unsaved());
 }
 
+TEST(StudioLight, APartMadeDullStaysGlass) {
+    auto on = opened("starspeed_studio_light_glass");
+    auto text = json::parse(slurp(on.pack.dir() / looks));
+    text["parts"]["buoy"]["trim"]["glass"] = 14;
+    spill(on, looks, text.dump(2));
+    const auto dull = json::parse(there_and_back(
+        on, "shine.set", {{"model", "buoy"}, {"part", "trim"}, {"shine", 0}}, looks));
+    EXPECT_EQ(dull["parts"]["buoy"]["trim"].dump(), "{\"glass\":14}");
+}
+
 TEST(StudioLight, TheLightsAndPartsOfAModelAreTold) {
     auto on = opened("starspeed_studio_light_told");
     const json told = run(on, "light.list", {{"model", "ships:courier"}});

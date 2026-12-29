@@ -393,6 +393,8 @@ int control_set::height_of(const control_node& node, int width) const {
         return rows * row_ + std::max(0, rows - 1) * gap_;
     }
     case control_kind::scroll:
+        if (node.options.line_height > 0)
+            return node.count * node.options.line_height;
         return node.count * row_ + (node.count - 1) * line_gap_;
     default:
         return row_;
@@ -476,6 +478,7 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         s.shown = node.count;
         s.count = static_cast<int>(node.children.size());
         s.bar_w = s.count > s.shown ? scroll_bar_width(row_, area.w / 8) : 0;
+        s.headings = node.options.headings;
         s.area = area;
         s.stops = node.options.stops;
         int& first = scroll_[path].first;
@@ -483,13 +486,15 @@ void control_set::place(const control_node& node, const render::rect& area, cons
         const int group = static_cast<int>(scrollers_.size());
         scrollers_.push_back(s);
         const int w = area.w - (s.bar_w ? s.bar_w + gap_ : 0);
+        const int own = node.options.line_height;
+        const int high = own > 0 ? own : row_, step = own > 0 ? own : row_ + line_gap_;
         for (int i = 0; i < s.count; ++i) {
             placed_control from = in;
             from.scroll_group = group;
             from.line = i;
             from.shown = i >= first && i < first + s.shown;
             put(node.children[static_cast<std::size_t>(i)],
-                {area.x, area.y + (i - first) * (row_ + line_gap_), w, row_}, from);
+                {area.x, area.y + (i - first) * step, w, high}, from);
         }
         scrollers_[static_cast<std::size_t>(group)].end = placed_.size();
     } else {
@@ -552,9 +557,17 @@ void control_set::focus_on(std::string_view id) {
     const int at = index_of(id);
     if (at >= 0 && placed_[static_cast<std::size_t>(at)].focusable && focus_ != id) {
         focus_ = id;
+        focus_by_pointer_ = false;
         focus_index_ = at;
         focus_ticks_ = 0;
     }
+}
+
+void control_set::point_focus(std::string_view id) {
+    if (focus_ == id)
+        return;
+    focus_on(id);
+    focus_by_pointer_ = focus_ == id;
 }
 
 bool control_set::follow_focus() {
@@ -570,6 +583,13 @@ bool control_set::follow_focus() {
     int& first = scroll_[s.id].first;
     const int was = first;
     first = std::clamp(first, c.line + 1 - s.shown, c.line);
+    // (The words over the line, where the area has room for both; not for a line the pointer is on,
+    // which would move from under it.)
+    if (s.headings && !focus_by_pointer_ && s.shown >= 2 && first == c.line)
+        for (const auto& d : placed_)
+            if (d.scroll_group == c.scroll_group && d.line == c.line - 1 &&
+                d.node->kind == control_kind::words)
+                first = c.line - 1;
     return first != was;
 }
 
@@ -759,6 +779,12 @@ void control_set::click(int at, int x, std::vector<control_event>& out) {
     } else if (n.kind == control_kind::button) {
         // (It acts as the pointer is let go over it: sliding off first takes the press back.)
         pressing_ = c.id;
+    } else if (n.kind == control_kind::line && n.options.steps > 0 &&
+               x >= c.area.x + c.area.w - n.options.steps) {
+        out.push_back({control_event::kind::changed,
+                       c.id,
+                       x < c.area.x + c.area.w - n.options.steps / 2 ? -1 : 1,
+                       {}});
     } else if (n.kind == control_kind::choice) {
         // (The arrow before the value goes back; anywhere else goes on.)
         const int middle = c.area.x + value_column(c.area.w, gutter_);
@@ -932,7 +958,7 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
         hover_ = pointed < 0 ? std::string() : placed_[static_cast<std::size_t>(pointed)].id;
         // (The pointer takes the focus only when it moves.)
         if (pointed >= 0 && !busy && typing_.empty())
-            focus_on(placed_[static_cast<std::size_t>(pointed)].id);
+            point_focus(placed_[static_cast<std::size_t>(pointed)].id);
     }
 
     if (!typing_.empty()) {
@@ -949,7 +975,7 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
     if (clicked) {
         pointer_hover_ = true;
         if (!taken_by_bar && pointed >= 0 && placed_[static_cast<std::size_t>(pointed)].focusable) {
-            focus_on(placed_[static_cast<std::size_t>(pointed)].id);
+            point_focus(placed_[static_cast<std::size_t>(pointed)].id);
             held_ = focus_;
             click(pointed, x, out);
         }
@@ -982,6 +1008,10 @@ std::vector<control_event> control_set::handle(const input::input_state& in) {
                                  : std::clamp(n.value + by, 0, count - 1),
                            out);
                 }
+            } else if (at >= 0 && (direction == way::left || direction == way::right) &&
+                       placed_[static_cast<std::size_t>(at)].node->options.steps > 0) {
+                out.push_back(
+                    {control_event::kind::changed, focus_, direction == way::left ? -1 : 1, {}});
             } else {
                 move(direction, fresh);
             }

@@ -327,6 +327,25 @@ bool flight_lights::light(present::view3d& view, const combat::wide_fight& fight
     return true;
 }
 
+std::vector<render::lamp> lamps_of_scenery(const combat::wide::body& b,
+                                           const std::vector<supply::model_light>& own,
+                                           const combat::wide::vec& eye, int percent) {
+    const auto nearer = scenery_nearer(std::hypot((b.at.x - double(eye.x)) / 256.0,
+                                                  (b.at.y - double(eye.y)) / 256.0,
+                                                  (b.at.z - double(eye.z)) / 256.0),
+                                       b.radius);
+    lamp_gatherer gathered(eye, percent);
+    gathered.add_model(b, own);
+    auto lamps = gathered.take();
+    for (auto& l : lamps) {
+        for (auto& part : l.at)
+            part *= nearer;
+        l.reach *= static_cast<float>(nearer);
+        l.clear *= static_cast<float>(nearer);
+    }
+    return lamps;
+}
+
 void flight_lights::add_scenery(std::vector<render::lamp>& lamps, const placed_bodies& placed,
                                 const combat::wide::wide_world& world,
                                 const combat::wide::vec& eye) const {
@@ -342,20 +361,8 @@ void flight_lights::add_scenery(std::vector<render::lamp>& lamps, const placed_b
         const auto& b = world.bodies[static_cast<std::size_t>(index)];
         if (!own || b.state() == 0)
             continue;
-        // (A body far off is drawn nearer and smaller, and its lamps with it.)
-        const auto nearer = scenery_nearer(std::hypot((b.at.x - double(eye.x)) / 256.0,
-                                                      (b.at.y - double(eye.y)) / 256.0,
-                                                      (b.at.z - double(eye.z)) / 256.0),
-                                           b.radius);
-        lamp_gatherer gathered(eye, from_.lighting->lamps);
-        gathered.add_model(b, *own);
-        for (auto l : gathered.take()) {
-            for (auto& part : l.at)
-                part *= nearer;
-            l.reach *= static_cast<float>(nearer);
-            l.clear *= static_cast<float>(nearer);
-            lamps.push_back(l);
-        }
+        const auto its = lamps_of_scenery(b, *own, eye, from_.lighting->lamps);
+        lamps.insert(lamps.end(), its.begin(), its.end());
     }
 }
 

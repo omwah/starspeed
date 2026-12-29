@@ -156,11 +156,15 @@
 // ways) is inside it within the world (a sphere of the largest radius, 2^31 fine units, and the
 // ship near the middle of the world) cannot be left, and the camera is then held within the world,
 // in it, at the last place tried. A view's place that is out of every hull but behind a part of one
-// thinner than its distance stays there: the camera is kept out of hulls, not from behind them; and
-// one only just inside a hull on its far side from the ship (16 units or less, along the line from
-// the ship) is put just out of that side, as a place a little further out would be, so that a ship
-// rocking beside a thin wall does not make the camera go to and fro between the wall's far side and
-// the ship.
+// thinner than its distance stays there: the camera is kept out of hulls, not from behind them. But
+// a camera that was held short of a hull at the step before is held short of it still when the
+// view's place comes out on the far side (the bow's camera of a ship that flies at a thin wall),
+// and until nothing is between the view's place and the ship: it does not go through the wall. It
+// then goes back to the view's place at 2,240 units a second, and not in one step, unless a hull is
+// on that way or the view was put elsewhere meanwhile. And one only just inside a hull on its far
+// side from the ship (16 units or less, along the line from the ship) is put just out of that side,
+// as a place a little further out would be, so that a ship rocking beside a thin wall does not make
+// the camera go to and fro between the wall's far side and the ship.
 //
 // The hulls are the bodies' as the fight keeps ships out of them: a ship's or craft's model boxes,
 // and a body of scenery's own hull boxes (`wide_world::scenery_hull`, a station's or the ark's) or,
@@ -313,6 +317,11 @@ private:
     // Kept from step to step so that the camera keeps to one way while it still serves; no part of
     // the fight.
     int way_ = -1;
+    // Whether the camera was held short of a hull between it and the ship at the last step.
+    bool held_ = false;
+    // How far from the view's place that left it, in the ship's axes; once it is let go, what is
+    // left of it on the camera's way back (0: it is there).
+    combat::wide::vec64 short_by_;
 };
 
 } // namespace starspeed::games::screens

@@ -49,6 +49,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
+| 11 | parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the looks |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -909,7 +910,7 @@ two to a cell, with no cell for the plating.
 | `rules/fleet_ships.json` | the ships of the peoples the game fights, for its script: their numbers and weapons, and which ships a fleet has and where they start; see [the ships of other peoples](#the-ships-of-other-peoples) | [fleet ships](../schemas/fleet_ships.schema.json) |
 | `rules/fight_world.json` | that the fights are flown in the wide world (`"world": "wide"`: a pack without it flies none; the original games' world is refused) and its numbers: see [the wide world](fight-world.md) | [fight world](../schemas/fight_world.schema.json) |
 | `content/lighting.json` | asks for [lighting](lighting.md) and says how strong it is (format 8) | [lighting](../schemas/lighting.schema.json) |
-| `content/model_looks.json` | [lamps](lighting.md#lamps) on models, which of their parts [shine](lighting.md#shine), and where [particles](lighting.md#particles) leave them (format 8) | [model looks](../schemas/model_looks.schema.json) |
+| `content/model_looks.json` | [lamps](lighting.md#lamps) on models, which of their parts [shine](lighting.md#shine) or are [glass](lighting.md#glass) (format 11), and where [particles](lighting.md#particles) leave them (format 8) | [model looks](../schemas/model_looks.schema.json) |
 | `textures/textures.json`, `textures/<name>.png` | the [textures](textures.md) models may wear; `content/model_looks.json` says which do (format 9) | [textures](../schemas/textures.schema.json) |
 | `content/star_map.json` | [how the star map in three dimensions looks](layouts-chart.md#how-the-star-map-looks) (format 10) | [star map](../schemas/star_map.schema.json) |
 | `content/particles.json` | the kinds of [particles](lighting.md#particles) (format 8) | [particles](../schemas/particles.schema.json) |
@@ -952,30 +953,45 @@ the game is drawn in. A game with `[display]` and `truecolour` has its `width` b
 game has the original games' 320 by 200. The page's space is the frame divided by whole pixels to a unit, as many as
 set about thirty lines of the game's `body` font to the frame's height (a 1920 by 1080 game with a font twelve rows
 high gets 640 by 360 units, 3 pixels to a unit, and one with no `[display]` gets 320 by 200), so it is not the
-original games' places scaled up. The pages use the game's `body` font and the program's colours.
+original games' places scaled up. The pages use the game's `body` font. The system and the trade page are in the
+colours of the pack's menus ([`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus)); a trade page over
+a room is in the room's space and in the font of its words.
 
 | Screen | Default page | Replaced by |
 |---|---|---|
-| `system_view` | the system's name, its facts and picture in panels, the menu in a panel under them, a line of keys | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
+| `system_view` | one framed page: the system's name, its picture (or a planet) beside what is known of it, the menu as rows of buttons | `layouts/system_view.json` (a layout of the game's gives the original games' six lines, each dimmed where it does not apply) |
 | `chart` (no cockpit) | the systems as a list, `>` before the chosen one, a line of keys; a list longer than the page scrolls and the heading says where in it the chosen system is | `layouts/chart.json` |
-| `trade` | one page: a title bar, two lists with a heading for each family of items, the table between them, the deal and the clear (and the pack's extra buttons), a message bar, a line of keys | `layouts/trade.json` |
+| `trade` | over a [room](rooms.md), one panel at the side with every good on a line; with no room behind it, a framed page of what you have, the table and what they have. Both have the deal, the clear, the pack's extra buttons and the way out | `layouts/trade.json` |
 | `talk` | a scene panel and the words side by side, the replies as buttons under them, a line of keys | `layouts/talk.json` |
 
-The pages are drawn with plain panels and the program's colours; the program has no pictures for a
-pack, so a pack that wants a picture puts it in its `pictures/` folder (a picture the pack has is
-drawn scaled to fit its panel, in proportion, and a page the pack has no picture for has no
-picture). In a space under 480 units wide the pages keep a plainer arrangement, without the scene,
-the picture panel and the table panel.
+**Pictures.** The program has a small set of pictures of its own for the system and the trade page, so that a pack
+with none still has a page to look at: twenty-one goods, ten planets, the marks of the menu's lines and the ornaments of the frame
+(they are CC0; `games/common/art` has them, with the ledger of where each is from). A pack's own picture always goes
+first:
 
-- The system page has the name above, the facts (owner, status, position, deposits, the game's line
-  about the system, what mining said) in a panel on the left, the system's picture in a panel on its
-  right, the menu in a panel under them (as wide as its lines need) and the keys under that. The picture is the pack's
-  `pictures/systems/<name>.png`, the system's name in lower case, with a space turned to `-` and an
+- a good: `pictures/goods/<id>.png`, the item's id in [`rules/items.json`](items.md). Without one, a built-in picture
+  of the item's id, or else of its family: `books`, `bottle`, `bread`, `bucket`, `canvas`, `cheese`, `chest`, `coins`,
+  `crate`, `crystal`, `fish`, `fuel`, `hammer`, `lantern`, `letters`, `oil`, `part`, `planks`, `rope`, `stone` or `tar`; else the fuel for
+  a `tank` item, a machine's part for a `fitted` one and a crate for any other. A picture is fitted to its place in
+  proportion; a square of 96 pixels or more with a clear ground (`rgba`, or entry 0 of a palette PNG) looks best;
+- a system: `pictures/systems/<name>.png`; without one, one of the planets before stars, always the same for the system.
+
+The chart and the talk page are drawn with plain panels: a picture the pack has is drawn scaled to fit its panel, in
+proportion, and a page the pack has no picture for has no picture. In a space under 480 units wide they keep a plainer
+arrangement, without the scene.
+
+- The system page has the name above (on two lines when it is long), the picture on the left, what is known on the right
+  and the menu under them. What is known is a line each for the owner, the status, the position, the fuel aboard and the
+  deposits, then the game's line about the system. A line is there only when it has something to say: the fuel in a game
+  that has the `travel` subsystem, the deposits in a game that has `mining`, and the owner of a place of the player's own people only
+  when the pack has a name for them (`system_page.player` of `content/screen_words.json`). What does not fit scrolls, by the
+  wheel or by going up from the menu. The menu's buttons are two or three to a row, or one where their words need the
+  width; more rows than fit scroll. The picture fills its place, cut at the edges where its shape is another. It is the
+  pack's `pictures/systems/<name>.png`, the system's name in lower case, with a space turned to `-` and an
   apostrophe or any other character not plain left out ("Hale's Reach": `hales-reach.png`; the
   rule is in [the system view's layout](layouts-system_view.md); the same file
   `layouts/system_view.json` names with `picture`; `starspeed-pack check` says each system whose
-  picture the page looks for and does not find). A system with no picture has the facts across the
-  whole row.
+  picture the page looks for and does not find).
 - The chart (the list of systems) tells the journey to the chosen system in the right half beside
   the list: the fuel it needs, the fuel aboard and how far it is, with the first, second and fifth
   of the `chart` words of `content/screen_words.json` before them (`FUEL TO CROSS: `, `FUEL
@@ -984,7 +1000,7 @@ the picture panel and the table panel.
   colour when the ship has less. Nothing is told while the ship is at the chosen system. A pack's
   own `plain` layout tells the same lines where it gives their places (see [the chart's
   layout](layouts-chart.md)). A game that has the `travel` subsystem also has the fuel aboard in
-  the system page's facts, in the same words, under the position.
+  the system page's facts (`Fuel aboard: ` where the pack gives no words for it).
 - The talk page has a scene panel on the left and the words in a panel on the right, with the
   speaker's name above them; the replies are a menu of buttons under them, one to a row, as wide as the
   longest needs (one longer than two thirds of the page goes on in a second line), the chosen one lit and
@@ -997,17 +1013,24 @@ the picture panel and the table panel.
   `pictures/systems/<system>.png` when the talk is at a system, else the speaker's name alone in the
   panel. A conversation whose `pan` names a [sprite speaker](sprites.md) has that in the panel instead,
   fitted to it, idling and talking.
-- The trade page is one page. It has a title bar, the two lists (what you offer, what they sell) with a panel
-  between them for the table (the values offered and asked, what is given and got, the casings and
-  the fuel), a rule, the buttons (deal and clear), a bar for the message, and the keys. Each list holds
-  the items of every family of the game's list of items ([`rules/items.json`](items.md)) under a heading for
-  the family (its name in capitals, the underscores spaces), in the order the families first occur in the
-  list; a family with nothing in a list has no heading there, so a list of one family has one heading. The
-  headings are not lines to choose: Up and Down, the wheel and the pointer pass over them, and a long list
-  scrolls with its headings (a scroll bar at its right edge says that it goes on, and which part is shown). The page opens on the first heading's rows, on the list you offer, or on what they sell when the
-  ship holds nothing they buy. The table holds items of any family at once, and the deal settles them all
-  together: what is offered must be worth at least what is asked, whatever families they are of. The
-  chosen list has the highlighted frame; the chosen line or button is filled.
+- The trade page is one page, laid out in one of two ways.
+  - Opened from a **room**, it is one panel at the left of the room, which stays in view. Each good that either side
+    would trade has one line: its picture, its name, how many you have aboard, what they pay for one, what they ask for
+    one, and what is on the table of it (`Give 2`, `Take 1`). In a small space the panel goes without the pictures, and
+    then without the count aboard, rather than cut the names.
+  - With **no room behind it**, it is a framed page: what you have with what they pay on the left, what they have with
+    what they ask on the right, and between them the table, with the pictures of what is given and taken, a bar that
+    shows which way the deal leans, and the fuel aboard. In a small space (320 by 200, say) the frame holds the one list
+    of the room's page instead.
+
+  In both, the goods are under a heading for each family of the game's list of items ([`rules/items.json`](items.md)),
+  its name with the underscores spaces, in the order the families first occur in the list; a family with nothing to
+  trade has no heading. Headings are not lines to choose, and a long list scrolls with its headings. The table holds
+  items of any family at once, and the deal settles them all together: what is offered must be worth at least what is
+  asked. A line over the buttons says how the deal stands (`Offer 3 more.`), or why something was refused; a good they
+  will not trade now is grey, and says why when it is chosen. Money is told only when the game has an item that is its
+  `currency`, and the fuel only in a game that has the `travel` subsystem or where they sell it. The words are the
+  `trade_page` group of `content/screen_words.json`.
   A pack may add buttons after the clear (at most four), each opening a page of the game or running an
   action a script handles, with the file `layouts/trade_buttons.json`:
 
@@ -1016,9 +1039,8 @@ the picture panel and the table panel.
         {"label": "HAGGLE", "target": {"action": "haggle"}}
       ]}
 
-  A button takes `label` and `target` only: the page puts the buttons in its row of buttons, each as wide as
-  three would be (narrower where there are more), so there is no `place`. Right goes along the buttons from
-  the deal. What a target may be, how a script hears an action and what `starspeed-pack check` says are in
+  A button takes `label` and `target` only: the page puts the buttons between the clear and the way out, in up to
+  three rows, so there is no `place`. Right goes along the buttons from the deal. What a target may be, how a script hears an action and what `starspeed-pack check` says are in
   [the trading page's layout](layouts-trade.md#extra-buttons-a-page-or-an-action-for-the-pack). A pack that
   gives its own `layouts/trade.json` has the original games' page, with their two pages (or, with `"one_page":
   true`, one page like the default page); it puts the extra
@@ -1026,28 +1048,36 @@ the picture panel and the table panel.
   not used (the check says so).
 
 A default menu offers only what the game has and what can apply: no `Mine a deposit` without the `mining`
-subsystem, no `Fly` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the
+subsystem, no `Return to ship` without `fights` and a cockpit (the cockpit's picture and the ship's models; the line opens the
 cockpit at the system, which a game that names no cockpit species, `fights.cockpit` of `game.json`, cannot make: the
-line does nothing there and `starspeed --walk` says so), no `View ship`
+line does nothing there and `starspeed --walk` says so), no `Look at the ship`
 without `ship` and the models, no `Talk to` or `Trade with` at a system whose owner has no conversation or prices
-(or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Leave` is always there. The first
-line highlighted is the first that works. The menu is made to hold its six lines at most, so it fits whatever the game
-has.
+(or in a game without `talks` or `trade`). Such a line is not shown, not dimmed; `Back`, the line that leaves, is always there. The menu
+opens with its first working line highlighted (`Return to ship` or a line the game added, say), and with `Back` only where there is no other. Its words are the page's own (`Trade with `, `Back`) where the pack gives none in `system_page.menu` of
+`content/screen_words.json`.
 A pack's own system page layout has the same lines left out and closed up for what the game cannot
 do (not those a single system cannot, which stay dimmed), whether or not its `menu_without` lists
 them; see the [system view's layout](layouts-system_view.md).
 
 These pages are moved with the arrow keys alone, and the choosing and back keys: Up and Down move (in a list, a menu
 or the chart), Return chooses (on the chart it travels to the chosen system), Escape goes back, and Left and Right go
-between the two lists and the buttons of the trade page, between pages of a long chart list, or between pages of
-words in a talk. They are the menu actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`), so
+between buttons, between pages of a long chart list, or between pages of words in a talk. On the trade page Down from
+the last good goes to the buttons, Up from them goes back, and:
+
+- in the one list (over a room, or in a small space), Left gives one of the good (or puts back one that was taken) and Right
+  takes one (or puts back one that was given); Return puts on one more, the way the good already goes;
+- on the page of two lists, Left and Right go from one list over the goods on the table to the other list; Return on a
+  good of a list puts one on the table, and Return on one on the table takes one back.
+
+They are the menu actions (`ui.up`, `ui.down`, `ui.left`, `ui.right`, `ui.select`, `ui.back`), so
 the player's own bindings for them apply, and the gamepad's d-pad and face buttons work as in the
 menus.
 
 The mouse works as in the menus too: moving the pointer over a line of a list, a choice or a button
 chooses it, a left click on a line does what Return does on it (on the chart it travels), a click on
 empty space or on a dimmed line does nothing, and the wheel moves the chosen line of a list three
-lines at a time (on the chart the list scrolls to follow it). A list longer than its page has a scroll bar at
+lines at a time (on the chart the list scrolls to follow it; on the system and the trade page the wheel scrolls the
+list and leaves the choice). In the trade page's one list, a click on the arrows at a line's end gives or takes one. A list longer than its page has a scroll bar at
 its side: a click on one of its arrows moves the chosen line as a notch of the wheel does, and one above or
 below its block moves it a page. A pointer at rest where a page opens
 chooses nothing.
@@ -1191,7 +1221,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
 - **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
-  palette and no entry numbers, and the screens below do not draw it. The backdrop of a
+  palette and no entry numbers, and the screens below do not draw it. The pictures of the default system and trade pages and the backdrop of a
   [room](rooms.md#a-backdrop-in-full-colour) may be either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
@@ -1200,7 +1230,7 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | Picture | Without a palette picture |
   |---|---|
   | `background` of a page of `menus.json` | the page's words are drawn in the colours the last screen left (often near black) |
-  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | the system page shows no picture |
+  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | a system page of the pack's own layout shows no picture; the default page looks for `pictures/systems/<system>.png` and shows it in full colour as well |
   | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |

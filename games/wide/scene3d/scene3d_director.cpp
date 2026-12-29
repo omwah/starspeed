@@ -673,6 +673,15 @@ const std::vector<supply::model_light>* director::lamps_of(int slot) const {
     return supply::look_of(setup_.looks, world_.model_of(slot));
 }
 
+const std::vector<supply::model_light>* director::system_lamps_of(int slot) const {
+    if (setup_.looks.empty() || !system_ || !system_->lamps || !look_)
+        return nullptr;
+    for (const auto& item : look_->bodies.items)
+        if (!item.model.empty() && world_.slot_of(item.id) == slot)
+            return supply::look_of(setup_.looks, look_->bodies.set + ":" + item.model);
+    return nullptr;
+}
+
 void director::light(int slot, const std::string& id, int level) {
     if (!world_.id_of(slot).empty())
         lamp_levels_[{slot, id}] = {world_.id_of(slot), std::clamp(level, 0, 100)};

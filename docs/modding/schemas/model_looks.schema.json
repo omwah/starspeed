@@ -15,7 +15,7 @@
         "additionalProperties": {
           "type": "object",
           "additionalProperties": false,
-          "anyOf": [{"required": ["shine"]}, {"required": ["texture"]}],
+          "anyOf": [{"required": ["shine"]}, {"required": ["texture"]}, {"required": ["glass"]}],
           "dependentRequired": {"size": ["texture"], "strength": ["texture"], "turn": ["texture"], "shift": ["texture"], "lay": ["texture"]},
           "properties": {
             "texture": {"description": "The name of a texture in textures/textures.json, of the kind detail or colour; null leaves the part bare.", "type": ["string", "null"], "pattern": "^[a-z0-9_-]{1,64}$"},
@@ -24,7 +24,8 @@
             "turn": {"description": "Degrees the texture is turned on the face.", "type": "number", "minimum": -360, "maximum": 360},
             "shift": {"description": "Repeats the texture is moved along and across the face.", "type": "array", "items": {"type": "number", "minimum": -1000, "maximum": 1000}, "minItems": 2, "maxItems": 2},
             "lay": {"description": "faces: on each flat face (the usual way); round: by the direction from the middle, for a world (a texture of six squares); sun: the same for a body that gives light; file: where the model's file says.", "enum": ["faces", "round", "sun", "file"]},
-            "shine": {"description": "How much the part catches the light of the sun and of lamps, in hard glints: 0 (dull, as without the key) to 100. The more it shines, the brighter and the smaller the glint.", "type": "integer", "minimum": 0, "maximum": 100}
+            "shine": {"description": "How much the part catches the light of the sun and of lamps, in hard glints: 0 (dull, as without the key) to 100. The more it shines, the brighter and the smaller the glint.", "type": "integer", "minimum": 0, "maximum": 100},
+            "glass": {"description": "The part is see-through glass, tinted in its own colour: how much of what is behind it that colour covers, looked at straight on, per cent. Along its face it covers more. A part of glass wears no texture (pack format 11).", "type": "integer", "minimum": 1, "maximum": 90}
           }
         }
       }

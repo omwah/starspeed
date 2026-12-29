@@ -15,6 +15,9 @@
   {"id": "bell_below", "at": [0, -890, -86], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18},
   {"id": "bell_left", "at": [-86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18},
   {"id": "bell_right", "at": [86, -890, 0], "colour": [170, 235, 240], "reach": 170, "strength": 100, "halo": 18}
+]}, "lectern_station": {"lights": [
+  {"id": "lantern", "at": [0, 0, 9000], "colour": [255, 226, 160], "reach": 52000, "strength": 75},
+  {"id": "dock", "at": [35000, -900, -150], "colour": [255, 240, 210], "reach": 5000, "strength": 130}
 ]}},
  "emitters": {
  "tug": [
@@ -86,11 +89,37 @@
   "ark": {
     "all": {"texture": "large_plate", "size": 0.12, "strength": 80}},
   "lectern_station": {
-    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+    "all": {"texture": null},
+    "e6_10_13_109_111": {"texture": "large_plate", "size": 0.045, "strength": 40, "shine": 45},
+    "e5_8_11_109_111": {"texture": "large_plate", "size": 0.045, "strength": 40, "shine": 45},
+    "e35_41_45_85_88": {"shine": 85},
+    "e201": {"glass": 14, "shine": 80}},
   "anvil_station": {
-    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+    "all": {"texture": null},
+    "e2_3_4_5_6": {"texture": "forge_iron"},
+    "e1_2_3_4_5": {"texture": "forge_iron", "shift": [0.4, 0.3]},
+    "e2_4_5_6_7": {"texture": "forge_iron", "shift": [0.2, 0.6]},
+    "e1_33_2_3_5": {"texture": "forge_iron", "size": 0.08},
+    "e33_3_4_5_6": {"texture": "forge_works"},
+    "e1_2_3_4_4": {"texture": "forge_works", "shift": [0.37, 0.21]},
+    "e33_4_5_6_7": {"texture": "forge_works", "shift": [0.71, 0.55]},
+    "e1_33_34_35_36": {"texture": "forge_works", "shift": [0.15, 0.8]}},
   "shepherd_station": {
-    "all": {"texture": "large_plate", "size": 0.24, "strength": 80}},
+    "all": {"texture": "large_plate", "size": 0.05, "strength": 70},
+    "e200": {"glass": 10, "shine": 75},
+    "e194_196_199_201_203": {"texture": null, "shine": 70},
+    "e194_196_198_200_202": {"texture": null, "shine": 70},
+    "e35_39_42_44_47": {"texture": null},
+    "e3_5_8_10_12": {"texture": null},
+    "e3_7_10_12_15": {"texture": null},
+    "e90": {"texture": null},
+    "e2_3_4_5_6": {"texture": null},
+    "e194_197_200_203_205": {"texture": null, "shine": 70},
+    "e35_37_40_42_44": {"texture": "ground", "size": 0.06, "strength": 70},
+    "e35_38_41_44_46": {"texture": "ground", "size": 0.06, "strength": 70},
+    "e34_37_39_40_42": {"texture": "ground", "size": 0.06, "strength": 70},
+    "e34_36_37_39_40": {"texture": "ground", "size": 0.06, "strength": 80},
+    "e34_35_36_37_38": {"texture": "ground", "size": 0.06, "strength": 80}},
   "harbour_world": {"all": {"texture": "ground", "lay": "round", "strength": 190}},
   "far_world": {"all": {"texture": "ground", "lay": "round", "strength": 190}},
   "margin": {"all": {"texture": "ground", "lay": "round", "strength": 130}},
@@ -127,6 +156,8 @@
   "ark": [
     {"texture": "ark_emblem", "at": [0.0, 0.04, 0.104], "facing": "up", "size": [0.12, 0.12], "parts": ["e18_20_21_23_24", "e18_21_23_24_26", "e19_21_24_26_28"]}],
   "anvil_station": [
-    {"texture": "dock_sign", "at": [0.24, 0.86, 0.0], "facing": "right", "size": [0.15, 0.15]}]},
+    {"texture": "dock_sign", "at": [0.1703, -0.25, 0.069], "facing": "right", "size": [0.026, 0.026]},
+    {"texture": "orrow_emblem", "at": [0.158, 0.135, -0.02], "facing": "right", "size": [0.040, 0.040]},
+    {"texture": "orrow_emblem", "at": [-0.158, 0.135, -0.02], "facing": "left", "size": [0.040, 0.040]}]},
  "same_as": {"tug_beside_ark": "tug", "ark_chart": "ark", "ark_weld": "ark", "ark_chart_weld": "ark", "ark_line": "ark", "ark_chart_line": "ark", "ark_weld_line": "ark", "ark_chart_weld_line": "ark", "ark_unfurled": "ark"}
 }
