@@ -9,6 +9,7 @@ gathers the names.
 | Maker | What | Used in | Licence |
 |---|---|---|---|
 | [Kenney](https://kenney.nl) | Furniture Kit, Pirate Kit, Survival Kit, Food Kit, Graveyard Kit, Animated Characters Bundle, Retro Textures Fantasy: models and textures, drawn into pictures and sprites (none of Kenney's own files is included) | Small Rooms | CC0 1.0 |
+| [Kenney](https://kenney.nl) | Factory, Food, Furniture, Holiday, Platformer, Space and Survival kits, Planets, Board Game Icons, Game Icons, Fantasy UI Borders: drawn into pictures (`games/common/art/LICENSE`) | the default trade and system pages | CC0 1.0 |
 
 Some pictures of the example packs Small Flight and Small Trade were made with an image-generation tool and then
 converted; each is marked so in its pack's `ASSETS.toml`.
