@@ -462,9 +462,9 @@ puts the sprite at `at` of the conversation's 1920 x 1080 space and names the te
 writes both JSON files from the figure's own file: its `LOOP`, the one long turn the speaker played before whatever
 was said, split in two, `talk` the loop's frames with the jaw open and `idle` the others, each run of one frame shown
 as long as the loop showed it (the loop's entries were TICKS steps of the scene, a step two ticks of the 18.2 Hz
-clock: the Warden's 77 of the game's 70 Hz ticks, the Vellid's and the Orrow's 154, the Sesh's 138). No pixel is
-new: the sheets are the flip-books' pictures as they were, byte for byte, and a frame the loop never showed is in
-neither tag. The Warden is the exception: its frames are
+clock: the Warden's 77 of the game's 70 Hz ticks, the Vellid's and the Orrow's 154, the Sesh's 138). The sheets
+are in full colour, their edges and what is thin in them partly clear, so a speaker lies on any terrain (`pictures.py
+tools/build . orrow_speaker` packs one alone); a frame the loop never showed is in neither tag. The Warden is the exception: its frames are
 new ones and `tools/warden_call.py` gives both its turns, in the game's ticks. `scenes/2d/<terrain>.json` gives the picture's size and the two runs of colours to turn. The engine
 reads both (a sprite speaker and a terrain scene).
 
@@ -517,8 +517,7 @@ game's words, which the sprite does not know: they are there for a rhythm like s
 
 Frames that are there already are kept: empty the directory of `warden.*.png` after a change to the figure. The sheet's
 script takes whatever a frame does not move from the first frame, so that a still body does not crawl with the
-render's grain, lets the lamp and the eyes spill a little light, and mixes the browns of the mask and the
-bare arm of the palette's own (`BROWN` in `bridge_warden_sheet.py`).
+render's grain, and lets the lamp and the eyes spill a little light.
 
 The terrain behind it is the bridge that is walked about, by `shell`, `desk` and `outside` of `bridge_room.py`, without
 the middle pot of the sill, which would grow out of the Warden's shoulder. Harbour's sun and world are as far apart
@@ -957,13 +956,17 @@ measures (`bridge_room.py`), and `tools/boarding_sheets.py` makes the game's fil
 
     blender --background --factory-startup --python "$PWD/tools/boarding_rooms.py" -- "$PWD/tools/build/boarding" all
     python3 tools/boarding_sheets.py tools/build/boarding .
-    python3 tools/boarding_sheets.py tools/build/boarding --only tug_lock .     # one room's, from its renders alone (tug_lock_up, tug_lock.0 to .12)
+    python3 tools/boarding_sheets.py tools/build/boarding --only tug_lock .     # one room's, from its renders alone (tug_lock_up, tug_lock_hoist, tug_lock.0 to .12)
     python3 tools/boarding_sheets.py --places .     # the set files and scripts/boarding_places.lua alone; --check: they are as written
+
+The backdrops and the sprites are in full colour, and the sprites' edges and shadows are soft.
 
 - **A backdrop for each room** (`pictures/tug_bridge_room.png`, `tug_lock_room.png`, `ark_lock_room.png`, 1920 x 1080), its
   doors shut and without the hoist. The tug's rooms are small, so they are drawn cut open with black about them, and the
   pilot is as large as on the ark.
-- **The hoist** (`sprites/boarding_hoist_tug_bridge`, `boarding_hoist_tug_lock`) is a sprite the script moves with the pilot.
+- **The hoist** (`sprites/boarding_hoist_tug_bridge`, `boarding_hoist_tug_lock`) is a sprite the script moves with the pilot,
+  and `boarding_hoist_<room>_floor` its shadow on the deck, which fades as the hoist leaves (`going`, `away`) and comes as
+  it arrives (`coming`, `here`).
 - **Each door has two sprites** of thirteen pictures: `sprites/boarding_<door>` is what changes as it opens, under
   whoever walks there, and `boarding_<door>_over` the wall and the leaf, over whoever is beyond it. So the pilot shows
   through the opening alone.
@@ -1036,8 +1039,12 @@ and light, and `tools/bridge_pilot_sheets.py` packs them (`sprites/bridge_pilot_
       python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .
 - **Three pilots.** The room's pilot actor is marked `"pilot": true`, so it wears the costume of the suit chosen at a new
   game (`pilot.json`), one of `sprites/bridge_pilot_1` to `_3`, in the chosen colours. Their walks are timed for a speed
-  of 290, and they turn through three views between (`turn_<from>_<to>`). A sheet keeps the three colours a scheme
-  changes on entries of their own (`tools/pilot_schemes.json`), and is not meant to be drawn without a scheme.
+  of 290, and they turn through three views between (`turn_<from>_<to>`). The picture beside a
+  sheet (`_dyes.png`) tells which pixels are of the three colours a scheme changes, each on entries of its own
+  (`tools/pilot_schemes.json`), and the sheet is not meant to be drawn without a scheme.
+- **The figures are in full colour, over their own soft shadows.** `tools/floor_shadow.py` renders, for each frame, what
+  the figure takes of the room's light from the floor (`<frame>.shadow.png`), and `tools/full_colour.py` lays the figure
+  over it once, in the sheet. The shadow is gone at an ellipse about the feet, so a sheet stays small.
 - **What hides who walks** is outlined part by part (a table's top, column and foot): one outline round a thing with a
   waist takes in bare floor, which then covers them. A thing hides who stands farther off than its middle.
 - **The colours.** The backdrop keeps to the palette without its grey ramp, which breaks the dark blues into blotches.

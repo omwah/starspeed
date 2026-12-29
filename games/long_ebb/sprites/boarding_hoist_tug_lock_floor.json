@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "sheet": "boarding_hoist_tug_lock_floor.png",
+  "frames": [
+    {"cut": [0, 0, 339, 308], "origin": [-1452, -772], "ticks": 70},
+    {"cut": [1662, 0, 1, 1], "origin": [0, 0], "ticks": 70},
+    {"cut": [0, 0, 339, 308], "origin": [-1452, -772], "ticks": 8},
+    {"cut": [339, 0, 338, 307], "origin": [-1452, -773], "ticks": 8},
+    {"cut": [677, 0, 338, 306], "origin": [-1452, -774], "ticks": 8},
+    {"cut": [1015, 0, 331, 303], "origin": [-1453, -777], "ticks": 8},
+    {"cut": [1346, 0, 316, 297], "origin": [-1455, -783], "ticks": 8},
+    {"cut": [1662, 0, 1, 1], "origin": [0, 0], "ticks": 8},
+    {"cut": [1662, 0, 1, 1], "origin": [0, 0], "ticks": 8},
+    {"cut": [1346, 0, 316, 297], "origin": [-1455, -783], "ticks": 8},
+    {"cut": [1015, 0, 331, 303], "origin": [-1453, -777], "ticks": 8},
+    {"cut": [677, 0, 338, 306], "origin": [-1452, -774], "ticks": 8},
+    {"cut": [339, 0, 338, 307], "origin": [-1452, -773], "ticks": 8},
+    {"cut": [0, 0, 339, 308], "origin": [-1452, -772], "ticks": 8}
+  ],
+  "tags": {
+    "here": {"from": 0, "to": 0},
+    "away": {"from": 1, "to": 1},
+    "going": {"from": 2, "to": 7, "repeat": 1},
+    "coming": {"from": 8, "to": 13, "repeat": 1}
+  },
+  "hit": "box"
+}

@@ -138,13 +138,15 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
     auto file = formats::decode_aseprite(bytes, caps);
     if (!file)
         return std::unexpected(bad(where, file.error().message));
-    if (file->transparent != 0)
+    if (!file->full_colour && file->transparent != 0)
         return std::unexpected(
             bad(where, "its transparent colour is entry " + std::to_string(file->transparent) +
                            ", and the game's clear colour is entry 0 (in Aseprite: Sprite > "
                            "Properties, Transparent Color 0)"));
     anim::sprite_sheet out;
-    if (palette) {
+    if (file->full_colour) {
+        // (Its own colours, each pixel's: it has no palette.)
+    } else if (palette) {
         content::palette own = palette->colours;
         for (int e = 1; e < file->colours; ++e)
             own.colors[static_cast<std::size_t>(e)] = file->pal.colors[static_cast<std::size_t>(e)];
@@ -179,8 +181,18 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         f.y = (k / grid->columns) * file->height;
         f.w = file->width, f.h = file->height;
         f.ticks = ticks[static_cast<std::size_t>(k)];
-        f.picture = std::move(file->frames[static_cast<std::size_t>(k)]);
-        f.picture.pal.reset();
+        auto& drawn = file->frames[static_cast<std::size_t>(k)];
+        if (file->full_colour) {
+            anim::sprite_frame whole; // (the frame alone is its sheet here)
+            whole.w = f.w, whole.h = f.h;
+            anim::take_full_colour(whole, drawn, nullptr);
+            f.picture = std::move(whole.picture);
+            f.part_x = whole.part_x, f.part_y = whole.part_y;
+            drawn = {};
+        } else {
+            f.picture = std::move(drawn);
+            f.picture.pal.reset();
+        }
         out.frames.push_back(std::move(f));
     }
 
@@ -244,8 +256,27 @@ content::image sheet_of(const anim::sprite_sheet& sprite) {
         sheet.width = std::max(sheet.width, f.x + f.w);
         sheet.height = std::max(sheet.height, f.y + f.h);
     }
-    sheet.pixels.assign(
-        static_cast<std::size_t>(sheet.width) * static_cast<std::size_t>(sheet.height), 0);
+    const bool full = !sprite.frames.empty() &&
+                      sprite.frames.front().picture.format == content::pixel_format::rgba8;
+    const auto pixel = full ? 4 : 1;
+    sheet.pixels.assign(static_cast<std::size_t>(sheet.width) *
+                            static_cast<std::size_t>(sheet.height) *
+                            static_cast<std::size_t>(pixel),
+                        0);
+    if (full) {
+        sheet.format = content::pixel_format::rgba8;
+        for (const auto& f : sprite.frames) {
+            const auto& part = f.picture;
+            const auto row = static_cast<std::ptrdiff_t>(part.width) * pixel;
+            for (int y = 0; y < part.height; ++y)
+                std::copy_n(part.pixels.begin() + y * row, row,
+                            sheet.pixels.begin() +
+                                (static_cast<std::ptrdiff_t>(f.y + f.part_y + y) * sheet.width +
+                                 f.x + f.part_x) *
+                                    pixel);
+        }
+        return sheet;
+    }
     for (const auto& f : sprite.frames)
         for (int y = 0; y < f.h; ++y)
             std::copy_n(f.picture.pixels.begin() + static_cast<std::ptrdiff_t>(y) * f.w, f.w,
@@ -261,6 +292,9 @@ std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string
     const auto old = nlohmann::ordered_json::parse(kept, nullptr, false);
     const bool keep = !old.is_discarded() && old.is_object();
     std::string out = "{\n  \"format\": 1,\n  \"sheet\": " + json(sheet).dump() + ",\n";
+    // (The mask is a picture of the maker's own beside the sheet, which the import does not write.)
+    if (keep && old.contains("dye_mask") && old.at("dye_mask").is_string())
+        out += "  \"dye_mask\": " + old.at("dye_mask").dump() + ",\n";
     out += "  \"frames\": [\n";
     for (std::size_t k = 0; k < sprite.frames.size(); ++k) {
         const auto& f = sprite.frames[k];
@@ -352,7 +386,12 @@ std::string sprite_difference(const anim::sprite_sheet& json_sprite,
         if (a.origin_x != b.origin_x || a.origin_y != b.origin_y)
             return frame + "'s origin is " + pair_text(a.origin_x, a.origin_y) + ", in the .ase " +
                    pair_text(b.origin_x, b.origin_y);
-        if (a.picture.pixels != b.picture.pixels)
+        if (a.picture.format != b.picture.format)
+            return frame + " is " +
+                   (a.picture.format == content::pixel_format::rgba8 ? "in full colour"
+                                                                     : "of palette colours") +
+                   ", in the .ase it is not";
+        if (a.picture.pixels != b.picture.pixels || a.part_x != b.part_x || a.part_y != b.part_y)
             return frame + "'s pixels are not the .ase's";
     }
     // (The JSON may add to the .ase's tags what an Aseprite file cannot say: a 'next', and the

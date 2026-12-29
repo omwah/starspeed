@@ -24,6 +24,7 @@ local automatons = require("scripts.automatons")
 local GROUND = { 95, 32 }
 local HATCH, ELEVATOR = "effect.bay.doors", "effect.engine_room.open"
 local HOIST = "effect.bay.turn"
+local SHADOW = 48 -- the ticks the hoist's shadow on the deck takes to come
 
 local function skip(r)
   if r.entry() == "back" then r.leave() else r.go_to("bridge", { entry = "walked" }) end
@@ -49,13 +50,15 @@ local function walk(r, pilot, way, from, to)
 end
 
 -- The pilot rides the hoist, for so many ticks: from the deck to out of sight, or from there to the deck, where it goes
--- gently.
+-- gently. Its shadow on the deck goes as it leaves, and comes as it arrives.
 local function ride(r, pilot, way, at, ticks, arrives)
-  local hoist = r.object("hoist")
+  local hoist, shadow = r.object("hoist"), r.object("hoist_floor")
   local x, y = way.walk[at][1], way.walk[at][2]
   pilot:face("s")
   r.sound(HOIST)
+  shadow:set_state(arrives and "away" or "going")
   for tick = 0, ticks do
+    if arrives and tick == ticks - SHADOW then shadow:set_state("coming") end
     local left = arrives and ticks - tick or tick
     local part = left * left -- (of ticks * ticks: how far it is from the deck)
     local across, up = way.ride[1] * part // (ticks * ticks), way.ride[2] * part // (ticks * ticks)

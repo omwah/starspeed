@@ -18,26 +18,30 @@ ROOT = os.path.dirname(HERE)
 LEDGER = "ASSETS.toml"
 ALLOWED = ["CC0-1.0", "Bitstream-Vera"]
 
-PALETTE = ["tools/palette.py", "tools/palette.json"]
 SHEETS = ("tools/sheets.py", "python3 tools/sheets.py <renders>", ["tools/render/render.py", "tools/render/people.py",
-          "tools/render/workshop.py", "tools/render/view.py"], "CC0-1.0")
+          "tools/render/workshop.py", "tools/render/quay.py", "tools/render/view.py"], "CC0-1.0")
+BACKDROPS = ("tools/backdrops.py", "python3 tools/backdrops.py <renders>", ["tools/palette.py", "tools/render/render.py",
+             "tools/render/quay.py", "tools/render/overview.py", "tools/render/view.py"], "CC0-1.0")
 KENNEY = "rendered from Kenney's CC0 kits (kenney.nl), which LICENSE lists, and shapes of the scripts' own"
 # (path, generator, command, inputs, licence, comment), tried in order; `*` stands for anything.
 RULES = [
+    ("pictures/quay.png", "starspeed-pack room import", "starspeed-pack room import rooms/quay.tmj",
+     ["rooms/quay.tmj", "rooms/tiles/quay.png"], "CC0-1.0", "the backdrop, drawn from the map's tiles"),
     ("pictures/chandlery.png", "starspeed-pack room import", "starspeed-pack room import rooms/chandlery.tmj",
      ["rooms/chandlery.tmj", "rooms/tiles/chandlery.png"], "CC0-1.0", "the backdrop, drawn from the map's tiles"),
     ("pictures/workshop.png", "starspeed-pack room import", "starspeed-pack room import rooms/workshop.tmj",
      ["rooms/workshop.tmj", "rooms/tiles/chandlery.png", "rooms/tiles/workshop.png"], "CC0-1.0",
      "the backdrop, drawn from the map's tiles"),
-    ("pictures/*", "tools/backdrops.py", "python3 tools/backdrops.py", PALETTE, "CC0-1.0", None),
-    ("sprites/harbourmaster.ase", "tools/figures.py", "python3 tools/figures.py", PALETTE, "CC0-1.0", None),
+    ("pictures/*", *BACKDROPS, KENNEY),
     ("sprites/*.json", *SHEETS, None),
     ("sprites/*", *SHEETS, KENNEY),
     ("rooms/tiles/*.tsj", *SHEETS, None),
     ("rooms/tiles/*", *SHEETS, KENNEY),
-    ("tools/palette.json", *SHEETS, None),
+    ("tools/palette.json", *BACKDROPS, None),
     ("tools/pieces.json", *SHEETS, None),
     ("rooms/*.tmj", "tools/tiled_rooms.py", "python3 tools/tiled_rooms.py", ["tools/pieces.json"], "CC0-1.0", None),
+    ("rooms/quay.json", "starspeed-pack room import", "starspeed-pack room import rooms/quay.tmj",
+     ["rooms/quay.tmj"], "CC0-1.0", None),
     ("rooms/chandlery.json", "starspeed-pack room import", "starspeed-pack room import rooms/chandlery.tmj",
      ["rooms/chandlery.tmj"], "CC0-1.0",
      "the states of the tide clock and of Maren were written once by hand; each import keeps them"),
@@ -82,7 +86,7 @@ def entry(path):
 def text():
     lines = ["# Every file of this pack, with what made it (\"hand-written\" for what no script made), its SHA-256 and its",
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-rooms --provenance",
-             "# packs/examples/small-rooms/ASSETS.toml`. The rooms' tiles, and the sprites seen in them, are rendered from",
+             "# packs/examples/small-rooms/ASSETS.toml`. The rooms' tiles, their sprites and the menus' pictures are rendered from",
              "# Kenney's CC0 kits (kenney.nl; LICENSE lists them) by the scripts in tools/; every other picture and sound",
              "# was made by the scripts in tools/ for this pack; the font atlases are drawn from the DejaVu typefaces.",
              "", "[ledger]", "version = 1", "allowed = %s" % json.dumps(ALLOWED), ""]

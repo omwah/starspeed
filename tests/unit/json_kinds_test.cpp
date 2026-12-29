@@ -181,6 +181,7 @@ TEST(JsonKinds, PlacesAreTheReadersPaths) {
     using v = std::vector<std::string>;
     EXPECT_EQ(names("menus.json"), v{"menus"});
     EXPECT_EQ(names("rules/saving.json"), v{"saving"});
+    EXPECT_EQ(names("rules/new_game.json"), v{"new game"});
     EXPECT_EQ(names("layouts/cockpit.json"), v{"cockpit layout"});
     EXPECT_EQ(names("layouts/cockpits/seat.json"), v{"cockpit layout"});
     EXPECT_EQ(names("layouts/controls_test.json"), v{"controls page"});

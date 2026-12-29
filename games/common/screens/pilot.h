@@ -3,6 +3,7 @@
 // chose, and the game's text variables that hold the choice.
 
 #include "games/common/animation/sprite.h"
+#include "games/common/screens/sprite_colour.h"
 #include "games/common/world/text_variables.h"
 #include "render/renderer.h"
 
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -140,10 +142,20 @@ inline constexpr std::string_view pilot_standing_tag = "stand_s";
 /// The table of 256 that puts a costume's entries in the colours of `scheme`: every entry is
 /// itself but those of the ramps the scheme names.
 std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::size_t scheme);
+/// That table with the suit's ramps, as sprites are drawn with it.
+sprite_dye pilot_dye(const pilot_suit& suit, std::size_t scheme);
 
 /// The suit's figure standing, in the colours of `scheme`, in true colour with coverage, cut to
 /// what is drawn of it (entry 0 is clear). Empty where the sheet has no colours of its own.
 content::image pilot_picture(const pilot_suit& suit, std::size_t scheme);
+
+/// The rectangle of `picture`, in true colour, that holds its pixels at least half opaque: the
+/// figure without its soft shadow (none: it has no such pixel).
+std::optional<render::rect> solid_part(const content::image& picture);
+
+/// `sheet` with the picture of one frame alone, the one the page shows (the standing tag's first):
+/// the frames of a figure that walks are many, and a room reads the costume worn for itself.
+std::shared_ptr<const animation::sprite_sheet> standing_only(const animation::sprite_sheet& sheet);
 
 /// A palette picture in true colour with coverage (entry 0 clear only where `clear` is set).
 content::image true_colour(const content::image& picture, bool clear);

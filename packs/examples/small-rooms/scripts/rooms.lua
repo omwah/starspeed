@@ -1,10 +1,8 @@
--- Small Rooms' one script: Maren's chandlery on Hollin's quay and the workshop behind it, two rooms
--- (rooms/chandlery.json and rooms/workshop.json, made from the Tiled maps rooms/*.tmj).
+-- Small Rooms' one script: Hollin's quay, Maren's chandlery on it and the workshop behind that, three rooms
+-- (rooms/quay.json, rooms/chandlery.json and rooms/workshop.json, made from the Tiled maps rooms/*.tmj).
 --
--- The way in: Tamsin Reed, the harbour-master, is the talk of Hollin's page. Her line "Take me to the
--- chandlery." sets the game's variable mod.small-rooms.go_in (an effect of her graph, dialog/harbour.json);
--- as her talk closes, this script asks for the chandlery (starspeed.room_open), which opens over the page by
--- its entry "street". Entered so, and not by a talk's room: action, the chandlery may show a talk of its own.
+-- A new game starts on the quay (rules/new_game.json), by its entry "boat". Nothing lies under the rooms: Escape opens
+-- the Pause menu, and the game is saved and loaded in whichever room the player is in (rules/saving.json).
 --
 -- The story of the evening: Maren's tide clock has stopped, and its winding key is lost in the workshop. The
 -- key is on the workshop's pegboard; taking it is kept in mod.small-rooms.key, winding the clock in
@@ -12,24 +10,39 @@
 -- the player acts, before it is shown, so leaving in the middle changes nothing.
 local ss = starspeed
 
-local KEY, WOUND, GO_IN = "mod.small-rooms.key", "mod.small-rooms.wound", "mod.small-rooms.go_in"
+local KEY, WOUND = "mod.small-rooms.key", "mod.small-rooms.wound"
 
 local function get(name)
   return ss.game.playing() and ss.vars.get(name) or 0
 end
 
-ss.on("talk_closed", function(e)
-  if e.species == 2 and get(GO_IN) == 1 then
-    ss.vars.set("go_in", 0)
-    ss.room_open("chandlery", {}, { entry = "street" })
-  end
-end)
-
 -- The ways between the rooms are exits of their set files (no handler of the script's runs for them); the event
 -- room_clicked, told of every object acted on, lets the script knock a door's sound for each.
-local DOORS = { front_door = true, curtain = true, doorway = true }
+local DOORS = { shop_door = true, front_door = true, curtain = true, doorway = true }
 ss.on("room_clicked", function(e)
   if DOORS[e.object] then ss.sound("effect.room.door") end
+end)
+
+-- The quay, where a new game starts: the chandlery's door is the way on, and the rest is there to be looked at.
+ss.room("quay", function(r, args)
+  local captain = r.player()
+
+  if not r.loaded() and r.entry() == "boat" then
+    r.say_background({ by = captain, text = "Hollin, and the chandler's lamp is still lit." })
+  end
+
+  local SEEN = {
+    window = "Lamps, coils of rope, and somebody at the counter.",
+    sign = "A ship on a blue board: the chandler's.",
+    tower = "The old harbour tower. Nobody has lit it yet.",
+    boat = "Made fast. She will keep until morning.",
+    ship = "A merchantman, unloaded today and riding high.",
+    cart = "Stores for the chandlery, by the chalk marks.",
+    landing = "Casks and crates, still damp from the crossing.",
+  }
+  for id, words in pairs(SEEN) do
+    r.object(id).on_click = function() r.say({ by = captain, text = words }) end
+  end
 end)
 
 -- The chandlery. Maren (an object of the set file, a sprite in several states) talks with her conversation shown in

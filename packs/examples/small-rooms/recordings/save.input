@@ -1,24 +1,20 @@
 starspeed-input 1
 # expect-screen: room.workshop
 # Small Rooms: into the workshop as clock.input goes, and the key taken. Alt+G opens the save dialog over the room
-# (rules/saving.json names a room inside the page of a system): "rooms" and Return save the game in the room. Alt+L
-# opens the load dialog: "rooms" and Return load it. The game resumes at the page of Hollin with the workshop over it
-# as it stood (the key gone from its peg, the captain where he stood), and a click on the signal lantern puts up its
-# choice of shutters, the script's handlers given again (the room's function ran again, r.loaded() true).
+# (rules/saving.json names a room a checkpoint): "rooms" and Return save the game in the room. Alt+L opens the load
+# dialog: "rooms" and Return load it. The game resumes in the workshop, with nothing under it, as it stood (the key gone
+# from its peg, the captain where the save left them), and a click on the signal lantern puts up its choice of shutters,
+# the script's handlers given again (the room's function ran again, r.loaded() true).
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
 # 720, which in a room are the room's own.
 seed 3
 intro 0
 10 down key:return
 11 up key:return
-40 down key:return
-41 up key:return
-80 down key:return
-81 up key:return
-150 down key:return
-151 up key:return
-200 down key:return
-201 up key:return
+60 pointer 574 340
+61 pointer 576 342
+70 down mouse:left
+71 up mouse:left
 300 pointer 830 398
 301 pointer 832 400
 310 down mouse:left

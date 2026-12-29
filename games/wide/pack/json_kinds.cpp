@@ -118,6 +118,8 @@ const written_kind written[] = {
      "rules/fleet_ships.json", false, "peoples", "", "peoples:object behaviours:object"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
+    {"new game", "where a new game starts", "new_game.schema.json", "rules/new_game.json", false,
+     "starts", "", "starts system:string"},
     {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
      "", "ports:object bump_speed:integer bump_percent:integer"},
     {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",
@@ -197,7 +199,7 @@ const written_kind written[] = {
     {"window pages layout", "a window pages layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
      "space shape window:array backdrop clear:integer menu:object menu_controls:object "
-     "file_dialog:object status_page mod_page quit_prompt"},
+     "file_dialog:object status_page mod_page quit_prompt full_colour:string"},
     {"controls page", "the page that shows the controls", "", "layouts/controls_test.json", false,
      "", "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
     {"form look", "how a script's form looks", "form_look.schema.json", "layouts/controls/*.json",
@@ -279,7 +281,7 @@ const written_kind written[] = {
     {"sprite", "a sprite", "sprite.schema.json", "sprites/*.json", false,
      "format sheet frames tags", "",
      "format:integer sheet:string frames:objects tags:object events:object points:object "
-     "layers:object hit:string"},
+     "layers:object hit:string dye_mask:string"},
     {"3d scene", "a 3D scene", "scene3d.schema.json", "scenes/3d/*.json", false, "format",
      "bodies cameras cockpits",
      "format:integer seed system:object sky:object space:array shape palette_species "

@@ -8,8 +8,10 @@
 #include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,18 +60,45 @@ struct menu_page {
     int clear = 0; ///< the colour of the page under everything
     /// A picture drawn at the page's corner, with its colours (empty: none).
     std::string background;
+    /// A picture in full colour drawn over it, as large as the page, where the game draws full
+    /// colour (empty: none). The page's colours stay the background's.
+    std::string full_colour;
     std::vector<page_words> words;
     /// Where the lines go: the first's corner, their width and the step from one to the next.
     int x = 100, y = 80, width = 120, step = 10;
     /// The chosen line's bar: `bar_height` rows high (0: `step`, so that the bars of the lines
     /// meet), from `bar_top` rows below the line's top (the words are drawn from there).
     int bar_top = -1, bar_height = 0;
-    /// The words of each line stand in the middle of the bar's width, not at its left.
-    bool centred = false;
     ui::theme colours;
+    align lines_place = align::left; ///< the words in the bar: at its left, or in its middle
+    /// The lines are buttons on a panel, as those of Settings and Pause are, in the colours of
+    /// those menus: a page that says neither where its lines go nor their colours. The panel is
+    /// where `buttons_at` says; what that leaves out, the page chooses.
+    bool buttons = false;
+    struct button_place {
+        std::optional<int> x, y, width;
+    };
+    button_place buttons_at;
+    /// The room round a button's words, and about the panel's edge, with a font `rows` high.
+    static int button_pad(int rows) { return std::max(4, rows / 3); }
+    /// How wide a line's words may be, in a font `rows` high.
+    int words_room(int rows) const {
+        const int pad = button_pad(rows);
+        return !buttons ? width
+                        : std::min(space.width - 2 * pad, buttons_at.width.value_or(space.width)) -
+                              4 * pad;
+    }
     /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
     ui::menu_list_look lines_look() const {
-        return {x, y, width, step, bar_top, bar_height, colours, lines_room(), centred};
+        return {x,
+                y,
+                width,
+                step,
+                bar_top,
+                bar_height,
+                colours,
+                lines_room(),
+                lines_place == align::centre};
     }
     /// How many lines there is room for, down to the page's bottom: more are scrolled. (A line of
     /// which two thirds are on the page is on it: the words stand in the upper part of their bar.)

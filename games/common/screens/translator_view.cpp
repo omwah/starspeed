@@ -217,7 +217,10 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         render::view inside;
         inside.origin_x = l.scene.x, inside.origin_y = l.scene.y;
         inside.max_x = scene.width - 1, inside.max_y = scene.height - 1;
-        speaker_view_->draw(r, inside, 0, 0);
+        // (A `space` says how wide a scene the sheet is drawn for: the scene here is this wide.)
+        const int drawn_for = speaker_view_->speaker().space_w;
+        const auto scale = drawn_for > 0 ? sprite_scale{scene.width, drawn_for} : sprite_scale{};
+        speaker_view_->draw(r, inside, 0, 0, scale);
     }
     const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     const int rel = elapsed - node_tick_;

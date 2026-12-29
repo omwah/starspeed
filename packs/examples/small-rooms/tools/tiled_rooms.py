@@ -1,11 +1,10 @@
-"""Writes the maps of Small Rooms' two rooms as the Tiled editor's JSON, painted with the tiles of rooms/tiles/, from
+"""Writes the maps of Small Rooms' three rooms as the Tiled editor's JSON, painted with the tiles of rooms/tiles/, from
 which `starspeed-pack room import` makes the rooms' set files and their backdrops. Python standard library alone; Tiled
 need not be installed.
 
     python3 tools/tiled_rooms.py [<out folder: the pack's directory>]
     python3 tools/tiled_rooms.py --check     # exits 1 if a map is not what this writes
-    starspeed-pack room import rooms/chandlery.tmj
-    starspeed-pack room import rooms/workshop.tmj
+    starspeed-pack room import rooms/quay.tmj            (and chandlery.tmj, workshop.tmj)
 
 This is how the maps were first laid out. A map is an ordinary one of Tiled's: open it, paint, move things, save and
 import it, and this script is not needed again (it would write the map as it was).
@@ -16,9 +15,9 @@ The pieces' places in the sheets and their shapes are tools/pieces.json's, which
 
     floor, walls, fittings, furniture, goods     tile layers: the backdrop
     objects        hotspots (rectangles) and sprite objects (points, with the property sprite). Exits say where they go
-                   (exit: leave, or room:entry); walk_to names a point of the layer marks
+                   (exit: room:entry, or leave); walk_to names a point of the layer marks
     marks          the points the objects' walk_to name
-    entries        street and workshop (the chandlery), shop (the workshop)
+    entries        boat and shop (the quay), street and workshop (the chandlery), shop (the workshop)
     walkable       the floor (a polygon), and holes of the class "hole", the feet of what stands on it
     walk_behinds   the counter, and each thing on the floor by its shape, in as many parts as it takes
     actors         the captain, the player's, where the room puts its feet with no entry
@@ -183,7 +182,7 @@ def chandlery():
     counter = (896, at(back) - 111, 384, at(front) - at(back) + 115)
     m.layer("objects", [
         m.rect("front_door", (138, FOOT - 262, 108, 262),
-               [text("name", "The door to the quay"), text("exit", "leave")] + m.stand("front_door", 192, at(STAND))),
+               [text("name", "The door to the quay"), text("exit", "quay:shop")] + m.stand("front_door", 192, at(STAND))),
         m.rect("window", (392, FOOT - 248, 240, 138),
                [text("name", "The window on the harbour")] + m.stand("window", 440, at(1.5))),
         m.point("clock", 320, at(.5),
@@ -249,7 +248,35 @@ def workshop():
     return m.json(9)
 
 
-MAPS = {"chandlery": chandlery, "workshop": workshop}
+def quay():
+    """The way in: the chandlery's front, and the harbour beside it. Its view is one piece, as large as the room."""
+    m = Map(["quay"])
+    m.paint("view", [("quay", 0, 0)])
+    m.paint("goods", [above("cart", 1, 15), above("landing", 14, 15)])
+    near = at(STAND)
+    m.layer("objects", [
+        m.rect("shop_door", (522, FOOT - 262, 108, 262),
+               [text("name", "The door of the chandlery"), text("exit", "chandlery:street")] + m.stand("shop_door", 576, near)),
+        m.rect("window", (264, FOOT - 246, 236, 134),
+               [text("name", "The lit window")] + m.stand("window", 384, near)),
+        m.rect("sign", (640, 256, 78, 64), [text("name", "The sign")] + m.stand("sign", 680, near)),
+        m.rect("tower", (784, 108, 64, 150), [text("name", "The harbour tower")] + m.stand("tower", 816, near)),
+        m.rect("boat", (922, 380, 180, 80), [text("name", "The boat that brought you")] + m.stand("boat", 960, near)),
+        m.rect("ship", (1034, 40, 246, 338), [text("name", "A merchantman at her mooring")] + m.stand("ship", 1130, near)),
+        m.rect("cart", m.box("cart"), [text("name", "A cart of stores")] + m.stand("cart", 340, 660, "w")),
+        m.rect("landing", m.box("landing"), [text("name", "Goods just landed")] + m.stand("landing", 870, 660, "e")),
+    ])
+    m.layer("marks", m.marks)
+    m.layer("entries", [m.point("boat", 960, at(1.8), [text("facing", "s")]),
+                        m.point("shop", 576, at(1.8), [text("facing", "s")])])
+    m.layer("walkable", [m.polygon("floor", [(30, at(2.4)), (200, at(2.4)), (200, at(1.1)), (1250, at(1.1)), (1250, 708), (30, 708)]),
+                         m.hole("cart", 2.2), m.hole("landing", 2.0)])
+    m.layer("walk_behinds", [b for p in ("cart", "landing") for b in m.behind(p)])
+    m.captain(960, at(1.8), "s")
+    return m.json(3)
+
+
+MAPS = {"quay": quay, "chandlery": chandlery, "workshop": workshop}
 
 
 def written(made):

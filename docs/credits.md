@@ -8,7 +8,7 @@ gathers the names.
 
 | Maker | What | Used in | Licence |
 |---|---|---|---|
-| [Kenney](https://kenney.nl) | Furniture Kit, Pirate Kit, Survival Kit, Food Kit, Graveyard Kit, Animated Characters Bundle, Retro Textures Fantasy: models and textures, drawn into pictures and sprites (none of Kenney's own files is included) | Small Rooms | CC0 1.0 |
+| [Kenney](https://kenney.nl) | Furniture Kit, Pirate Kit, Survival Kit, Food Kit, Graveyard Kit, Fantasy Town Kit, Watercraft Pack, Animated Characters Bundle, Retro Textures Fantasy: models and textures, drawn into pictures and sprites (none of Kenney's own files is included) | Small Rooms | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Space Kit 2.0, Weapon Pack 1.0, Watercraft Kit 2.1: five models, made into the ships, the missile and the buoy, which its title picture shows too (Kenney's own files are included, in `packs/examples/small-flight/tools/kenney/`) | Small Flight | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Factory, Food, Furniture, Holiday, Platformer, Space and Survival kits, Planets, Board Game Icons, Game Icons, Fantasy UI Borders: drawn into pictures (`games/common/art/LICENSE`) | the default trade and system pages | CC0 1.0 |
 

@@ -127,6 +127,17 @@ TEST(pack_walk, the_walk_reaches_the_chart_and_the_trade_page_of_each_species) {
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
 }
 
+TEST(pack_walk, the_walk_opens_each_place_a_new_game_starts_at) {
+    const auto pack = copy_of_example("small-trade");
+    write(pack / "rules/new_game.json", "{\"starts\": [{\"sequence\": \"credits\"}, "
+                                        "{\"room\": \"store_room\", \"entry\": \"hall\"}]}");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--walk", said), 0) << said;
+    EXPECT_NE(said.find("walk: new game (sequence credits): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: new game (room store_room, entry hall): made"), std::string::npos)
+        << said;
+}
+
 TEST(pack_walk, an_ending_whose_outcomes_have_no_words_is_reported_with_the_words_it_lacks) {
     const auto pack = copy_of_pack("ending_no_words");
     give_ending(pack, false, true);

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "sheet": "bridge_pilot_3.png",
+  "dye_mask": "bridge_pilot_3_dyes.png",
   "frames": [
     {"cut": [0, 0, 210, 450], "origin": [105, 385], "ticks": 150},
     {"cut": [210, 0, 210, 450], "origin": [105, 385], "ticks": 90},

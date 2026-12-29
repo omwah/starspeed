@@ -215,7 +215,11 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         [&](const std::string& file) -> core::result<content::image> {
             if (file == name + ".png")
                 return sheet;
-            return core::fail(core::errc::not_found, "sprites/" + file + ": not written");
+            // (The dye mask named by hand, beside the sheet.)
+            const auto picture = read_bytes(folder / file, 64u * 1024 * 1024);
+            if (!picture)
+                return std::unexpected(picture.error());
+            return formats::decode_png(*picture);
         },
         layer);
     if (!check)
@@ -234,11 +238,14 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const auto told = [](std::size_t n, const std::string& what) {
         return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
     };
-    std::string out =
-        "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
-        told(sprite->frames.size(), "frame") + ", " + told(sprite->tags.size(), "tag") + ", " +
-        told(sprite->points.size(), "point") + ", from " + from +
-        (palette ? " (on the game's palette, " + palette->from + ")" : std::string()) + "\n";
+    std::string out = "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
+                      told(sprite->frames.size(), "frame") + ", " +
+                      told(sprite->tags.size(), "tag") + ", " +
+                      told(sprite->points.size(), "point") + ", from " + from +
+                      (sheet.format == content::pixel_format::rgba8 ? " (in full colour)"
+                       : palette ? " (on the game's palette, " + palette->from + ")"
+                                 : std::string()) +
+                      "\n";
     if (options.ledger) {
         const std::string command =
             "starspeed-pack sprite import " + from +

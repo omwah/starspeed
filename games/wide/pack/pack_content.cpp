@@ -752,10 +752,12 @@ public:
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
         auto page = read_pilot_page(**text, path, files_, [this](const std::string& name) {
-            return read_sprite(name, true);
+            return read_sprite(name, true, screens::pilot_standing_tag);
         });
         if (!page)
             return std::unexpected(page.error());
+        for (auto& suit : page->suits)
+            suit.sheet = screens::standing_only(*suit.sheet);
         pilot_ = std::make_shared<const screens::pilot_page>(std::move(*page));
         return {};
     }
@@ -1107,9 +1109,10 @@ private:
         return supply::game_palette_in(files_);
     }
     /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
-    /// with `layers`, the sprites its layers name (which may have none of their own).
+    /// with `layers`, the sprites its layers name (which may have none of their own); with
+    /// `standing`, the picture of that tag's first frame alone.
     core::result<std::shared_ptr<const animation::sprite_sheet>>
-    read_sprite(const std::string& name, bool layers) const {
+    read_sprite(const std::string& name, bool layers, std::string_view standing = {}) const {
         if (!safe(name))
             return core::fail(core::errc::invalid, "'" + name + "' is not a plain name");
         const std::string path = std::string(supply::sprites_folder) + name + ".json";
@@ -1131,13 +1134,14 @@ private:
                 return std::unexpected(sprite.error());
             return std::make_shared<const animation::sprite_sheet>(std::move(*sprite));
         }
-        auto sprite = supply::read_sprite(
-            **text, path,
-            [this](const std::string& file) -> core::result<content::image> {
+        auto sprite = supply::read_sprite_standing(
+            **text, path, standing,
+            [this](const std::string& file, int rows) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(supply::sprites_folder) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
-                return formats::decode_png(*bytes);
+                return rows > 0 ? formats::decode_png_top(*bytes, rows)
+                                : formats::decode_png(*bytes);
             },
             layers ? supply::sprite_loader(
                          [this](const std::string& layer) { return read_sprite(layer, false); })

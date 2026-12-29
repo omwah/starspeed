@@ -84,7 +84,7 @@ TEST(pack_form_check, a_look_nothing_names_is_a_warning) {
 
 TEST(pack_form_check, a_form_in_a_pack_of_an_older_format_is_an_error) {
     const auto pack = copy_of("format");
-    change(pack / "game.toml", "format = 7", "format = 6");
+    change(pack / "game.toml", "format = 11", "format = 6");
     const auto found = check_pack(pack);
     EXPECT_NE(told(found, "pack format 7 brought: say format = 7"), nullptr) << all_of(found);
 }

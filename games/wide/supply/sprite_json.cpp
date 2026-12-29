@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstddef>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -71,11 +72,10 @@ core::result<anim::sprite_direction> direction_of(const json& v) {
     return core::fail(core::errc::invalid, "");
 }
 
-/// Reads the frames of a sprite from its sheet.
-core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
-                                                          const content::image& sheet,
-                                                          const std::string& where,
-                                                          const std::string& picture) {
+/// Reads the frames of a sprite from its sheet, and from its dye mask where it has one.
+core::result<std::vector<anim::sprite_frame>>
+read_frames(const json& frames, const content::image& sheet, const content::image* mask,
+            const std::string& where, const std::string& picture, int only) {
     if (!frames.is_array() || frames.empty() ||
         frames.size() > static_cast<std::size_t>(limits::frames))
         return std::unexpected(bad(where, "'frames' must be a list of 1 to 4096 frames"));
@@ -112,6 +112,10 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
                     bad(where, here + " 'origin' must be two whole numbers from -4096 to 4096"));
             frame.origin_x = f.at("origin")[0], frame.origin_y = f.at("origin")[1];
         }
+        if (only >= 0 && static_cast<int>(i) != only) {
+            out.push_back(std::move(frame));
+            continue;
+        }
         if (frame.x + frame.w > sheet.width || frame.y + frame.h > sheet.height)
             return std::unexpected(bad(where, here + " is not wholly inside the sheet " + picture +
                                                   " (" + std::to_string(sheet.width) + " by " +
@@ -126,6 +130,12 @@ core::result<std::vector<anim::sprite_frame>> read_frames(const json& frames,
     // (Cut only once every frame is known good, so that a sprite refused for its size holds
     // nothing.)
     for (auto& frame : out) {
+        if (only >= 0 && &frame != &out[static_cast<std::size_t>(only)])
+            continue;
+        if (sheet.format == content::pixel_format::rgba8) {
+            anim::take_full_colour(frame, sheet, mask);
+            continue;
+        }
         frame.picture.width = frame.w, frame.picture.height = frame.h;
         frame.picture.pixels.resize(static_cast<std::size_t>(frame.w) *
                                     static_cast<std::size_t>(frame.h));
@@ -383,30 +393,48 @@ core::result<std::vector<anim::sprite_layer>> read_layers(const json& layers,
     return out;
 }
 
-} // namespace
+/// The first frame of the tag `tag` of the sprite `in`, and how far down its sheet that frame ends;
+/// {-1, 0} where the sprite does not say so plainly (then it is read whole).
+std::pair<int, int> frame_of(const json& in, std::string_view tag) {
+    const std::pair<int, int> all{-1, 0};
+    const auto &tags = in.at("tags"), &frames = in.at("frames");
+    if (!tags.is_object() || !frames.is_array())
+        return all;
+    const auto found = tags.find(tag);
+    if (found == tags.end() || !found->is_object() || !found->contains("from") ||
+        !whole(found->at("from"), 0, static_cast<int>(frames.size()) - 1))
+        return all;
+    const int from = found->at("from");
+    const auto& f = frames[static_cast<std::size_t>(from)];
+    if (!f.is_object() || !f.contains("cut") || !numbers(f.at("cut"), 4, 0, limits::side))
+        return all;
+    return {from, f.at("cut")[1].get<int>() + f.at("cut")[3].get<int>()};
+}
 
-core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::string& where,
-                                             const sheet_loader& load,
-                                             const sprite_loader& layers) {
+/// The sprite, with the pictures of all its frames, or (`tag` not empty) of that tag's first alone.
+core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std::string& where,
+                                                std::string_view tag, const sheet_top_loader& load,
+                                                const sprite_loader& layers) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(bad(where, "is not JSON" + core::json_fault_note(text)));
     if (!in.is_object())
         return std::unexpected(bad(where, "must be an object"));
-    if (const auto key = stray_key(
-            in, {"format", "sheet", "frames", "tags", "events", "points", "layers", "hit"});
+    if (const auto key = stray_key(in, {"format", "sheet", "dye_mask", "frames", "tags", "events",
+                                        "points", "layers", "hit"});
         !key.empty())
         return std::unexpected(bad(where, "'" + key +
-                                              "' is not a key of a sprite (format, sheet, frames, "
-                                              "tags, events, points, layers, hit)"));
+                                              "' is not a key of a sprite (format, sheet, "
+                                              "dye_mask, frames, tags, events, points, layers, "
+                                              "hit)"));
     for (const char* key : {"format", "sheet", "frames", "tags"})
         if (!in.contains(key))
             return std::unexpected(bad(where, std::string("'") + key + "' is needed"));
     if (in.at("format") != 1)
         return std::unexpected(bad(where, "'format' must be 1"));
     if (!in.at("sheet").is_string() || !plain(in.at("sheet").get<std::string>(), 64))
-        return std::unexpected(bad(where, "'sheet' must be the plain name of a palette picture "
-                                          "beside the sprite (in sprites/)"));
+        return std::unexpected(bad(where, "'sheet' must be the plain name of a picture beside the "
+                                          "sprite (in sprites/), for example \"ila.png\""));
     anim::sprite_sheet out;
     if (in.contains("hit")) {
         if (in.at("hit") == "box")
@@ -417,19 +445,58 @@ core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::s
             return std::unexpected(bad(where, "'hit' must be \"box\" or \"pixels\""));
     }
     const auto picture = in.at("sheet").get<std::string>();
-    auto sheet = load(picture);
+    const auto [only, rows] = tag.empty() ? std::pair{-1, 0} : frame_of(in, tag);
+    auto sheet = load(picture, rows);
     if (!sheet)
         return std::unexpected(bad(where, "'sheet': " + sheet.error().message));
-    if (sheet->format != content::pixel_format::indexed8 || !sheet->valid())
+    // (A palette picture, whose entries they are even where it brings no colours of its own, or one
+    // in full colour.)
+    const bool full = sheet->format == content::pixel_format::rgba8;
+    if (!sheet->valid() || (!full && sheet->format != content::pixel_format::indexed8))
         return std::unexpected(bad(where, "'sheet' must be a palette picture (" +
-                                              std::string(make_palette_words) + "), and '" +
+                                              std::string(make_palette_words) +
+                                              ") or one in full colour (a PNG of red, green, blue "
+                                              "and alpha), and '" +
                                               picture + "' is " + not_palette_words(*sheet)));
     if (sheet->width > limits::side || sheet->height > limits::side)
         return std::unexpected(bad(where, "'sheet' " + picture + " is larger than 4096 by 4096"));
     out.palette = sheet->pal;
     out.pal_first = sheet->pal_first, out.pal_last = sheet->pal_last;
 
-    auto frames = read_frames(in.at("frames"), *sheet, where, picture);
+    std::optional<content::image> mask;
+    if (in.contains("dye_mask")) {
+        const auto& named = in.at("dye_mask");
+        if (!named.is_string() || !plain(named.get<std::string>(), 64))
+            return std::unexpected(bad(where, "'dye_mask' must be the plain name of a palette "
+                                              "picture beside the sprite (in sprites/), for "
+                                              "example \"ila_dyes.png\""));
+        if (!full)
+            return std::unexpected(bad(where, "'dye_mask' goes with a sheet in full colour, and '" +
+                                                  picture +
+                                                  "' is a palette picture, which is dyed by its "
+                                                  "own entries: leave 'dye_mask' out"));
+        const auto name = named.get<std::string>();
+        auto read = load(name, rows);
+        if (!read)
+            return std::unexpected(bad(where, "'dye_mask': " + read.error().message));
+        if (read->format != content::pixel_format::indexed8 || !read->valid() || !read->pal)
+            return std::unexpected(bad(where, "'dye_mask' must be a palette picture (" +
+                                                  std::string(make_palette_words) + "), and '" +
+                                                  name + "' is " + not_palette_words(*read)));
+        if (read->width != sheet->width || read->height != sheet->height)
+            return std::unexpected(bad(
+                where, "'dye_mask' must be of the sheet's size, as each of its pixels tells of "
+                       "the sheet's pixel in the same place: '" +
+                           name + "' is " + std::to_string(read->width) + " by " +
+                           std::to_string(read->height) + ", and '" + picture + "' is " +
+                           std::to_string(sheet->width) + " by " + std::to_string(sheet->height)));
+        mask = std::move(*read);
+        out.palette = mask->pal;
+        out.pal_first = mask->pal_first, out.pal_last = mask->pal_last;
+    }
+
+    auto frames =
+        read_frames(in.at("frames"), *sheet, mask ? &*mask : nullptr, where, picture, only);
     if (!frames)
         return std::unexpected(frames.error());
     out.frames = std::move(*frames);
@@ -451,6 +518,21 @@ core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::s
         out.layers = std::move(*read);
     }
     return out;
+}
+
+} // namespace
+
+core::result<anim::sprite_sheet> read_sprite(std::string_view text, const std::string& where,
+                                             const sheet_loader& load,
+                                             const sprite_loader& layers) {
+    return read_frames_of(
+        text, where, {}, [&load](const std::string& file, int) { return load(file); }, layers);
+}
+
+core::result<anim::sprite_sheet>
+read_sprite_standing(std::string_view text, const std::string& where, std::string_view tag,
+                     const sheet_top_loader& load, const sprite_loader& layers) {
+    return read_frames_of(text, where, tag, load, layers);
 }
 
 core::result<anim::sprite_speaker>

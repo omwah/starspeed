@@ -4,7 +4,6 @@
 // handing over to the trade page, and saved in the middle.
 #include "content/content.h"
 #include "core/error.h"
-#include "core/sha256.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
@@ -406,8 +405,8 @@ TEST(long_ebb_talk, each_people_met_on_a_journey_has_its_ship_from_inside_as_a_s
 }
 
 // Holds a speaker built as a whole figure in its hall to what such a figure owes: each frame of
-// its sprite inside the speaker's place over its terrain, none naming a colour the terrain turns or
-// one of the toolkit's, and the frame it rests on first its standing one (the sheet's first).
+// its sprite inside the speaker's place over its terrain, in full colour, and the frame it rests on
+// first its standing one (the sheet's first).
 void expect_a_whole_figure(const std::string& speaker, const std::string& terrain_name,
                            int side = 640) {
     const auto load = [](const std::string& file) { return picture_of("scenes/2d/", file); };
@@ -427,11 +426,9 @@ void expect_a_whole_figure(const std::string& speaker, const std::string& terrai
         EXPECT_EQ(frame.h, side) << i;
         EXPECT_LE(left + frame.w, terrain->width) << i;
         EXPECT_LE(top + frame.h, terrain->height) << i;
-        // No colour of the runs the terrain turns: the figure must not flicker with the hall's
-        // lights; and none of the last sixteen, the toolkit's.
-        EXPECT_TRUE(std::ranges::none_of(frame.picture.pixels, [](std::uint8_t p) {
-            return (p >= 176 && p <= 191) || p >= 240;
-        })) << i;
+        // In full colour: the figure does not flicker with the colours the terrain turns, and takes
+        // none of the toolkit's.
+        EXPECT_EQ(frame.picture.format, content::pixel_format::rgba8) << i;
     }
     const int idle = sheet.tag_index(read->idle);
     ASSERT_GE(idle, 0);
@@ -644,44 +641,22 @@ TEST(long_ebb_talk, each_people_opens_its_own_scene_and_each_picture_is_differen
 
 namespace {
 
-/// A speaker as its flip-book had it before it was a sprite: the sheet (scenes/2d/<name>.png then,
-/// sprites/<name>.png now) by its SHA-256, and each of its frames, 640 by 640 and `across` to a
-/// row, by the first sixteen digits of the SHA-256 of its pixels, row by row; and which of the
-/// frames the flip-book's loop showed with the jaw open (the sprite's `talk`) and shut (its
-/// `idle`). (The Warden's frames are not its flip-book's: it has a test of its own.)
+/// A speaker as its flip-book had it before it was a sprite: how many frames its sheet has, 640 by
+/// 640 and `across` to a row, and which of them the flip-book's loop showed with the jaw open (the
+/// sprite's `talk`) and shut (its `idle`). (The Warden's frames are not its flip-book's: it has a
+/// test of its own.)
 struct old_flip_book {
     const char* name;
     int across;
-    const char* sheet;
-    std::vector<std::string> frames;
+    int frames;
     std::set<int> talk, idle;
 };
 
 const std::array<old_flip_book, 3>& old_flip_books() {
     static const std::array<old_flip_book, 3> books{{
-        {"vellid",
-         4,
-         "de451c6d787cf617a3ab5cd93ae6642a5a9ae507bceaaa1918d35717cb06be90",
-         {"0278e29323fa7065", "5205ea50fdc5617e", "f5aac3003c42686f", "320e5ab518680fee",
-          "717c04778cdc33c0", "cc21564d13f927a3", "fc0a65e34e13e069", "7b14dd7537d75150",
-          "024dfb6bd195e692"},
-         {2, 3, 4, 6},
-         {0, 1, 5, 8}},
-        {"orrow",
-         4,
-         "a2e9da142e96813657510381f99da751f8f3e212e5d730812339aa77f878eaa0",
-         {"06b955f77a6533a9", "d9c12b0f310a981d", "a9e8c8d9eb6e938b", "e66f3855c950931f",
-          "c2daf7340600d35d", "a8dc5968010fb748", "4842fbdbb48f9c1f", "e58c06b102e4669c"},
-         {2, 3, 4, 6},
-         {0, 1, 5}},
-        {"sesh",
-         4,
-         "b5183cea15c76ad51f9c7b76fda320b6a9833726dbe3721ab9a22fcceec474eb",
-         {"ed714e6af938e899", "33a9821c851f7df0", "f9df16fd844c4f13", "71e355caecd4c320",
-          "8025ce8f285c7608", "1a014c99f0486242", "9ebe19f1e90515a9", "96fe847f0e56c656",
-          "4d789c6cd6c37e22"},
-         {2, 3, 4, 5, 6, 7},
-         {0, 1}},
+        {"vellid", 4, 9, {2, 3, 4, 6}, {0, 1, 5, 8}},
+        {"orrow", 4, 8, {2, 3, 4, 6}, {0, 1, 5}},
+        {"sesh", 4, 9, {2, 3, 4, 5, 6, 7}, {0, 1}},
     }};
     return books;
 }
@@ -692,20 +667,15 @@ int old_frame_of(const old_flip_book& book, const games::animation::sprite_frame
         frame.x / 640 >= book.across)
         return -1;
     const int k = frame.y / 640 * book.across + frame.x / 640;
-    return k < static_cast<int>(book.frames.size()) ? k : -1;
+    return k < book.frames ? k : -1;
 }
 
 } // namespace
 
-TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_for_pixel) {
+TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_in_full_colour) {
     SKIP_WITHOUT_LARGE_FILES();
     for (const auto& book : old_flip_books()) {
         SCOPED_TRACE(book.name);
-        // The sheet is the flip-book's picture, byte for byte: the same pixels, the same palette.
-        const auto bytes = text_of(std::string("sprites/") + book.name + ".png");
-        EXPECT_EQ(
-            core::sha256_hex({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}),
-            book.sheet);
         const auto speaker = read_speaker(book.name);
         ASSERT_TRUE(speaker) << speaker.error().message;
         const auto& sheet = *speaker->sheet;
@@ -714,23 +684,8 @@ TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_f
         EXPECT_EQ(speaker->at_y, 20);
         EXPECT_EQ(speaker->space_w, 1920);
         EXPECT_EQ(speaker->space_h, 1080);
-        // Its colours are the terrain's (the game's palette), as the flip-book's were.
-        const auto terrain_file = "scenes/2d/" +
-                                  json_of("scenes/2d/" + std::string(book.name) + ".json")
-                                      .at("terrain")
-                                      .get<std::string>() +
-                                  ".json";
-        const auto terrain = games::supply::read_terrain_scene(
-            text_of(terrain_file), terrain_file,
-            [](const std::string& file) { return picture_of("scenes/2d/", file); });
-        ASSERT_TRUE(terrain && terrain->pal && sheet.palette);
-        for (int i = std::max(1, sheet.pal_first); i <= sheet.pal_last; ++i) {
-            const auto& a = sheet.palette->colors[static_cast<std::size_t>(i)];
-            const auto& b = terrain->pal->colors[static_cast<std::size_t>(i)];
-            EXPECT_TRUE(a.r == b.r && a.g == b.g && a.b == b.b) << "colour " << i;
-        }
-        // Every frame the engine cut is one of the flip-book's, pixel for pixel; frames with the
-        // jaw open in `talk`, shut in `idle`.
+        // Every frame the engine cut is one of the flip-book's, clear around the figure; frames
+        // with the jaw open in `talk`, shut in `idle`.
         const auto tag = [&](const std::string& name) -> const games::animation::sprite_tag& {
             const int at = sheet.tag_index(name);
             EXPECT_GE(at, 0) << name;
@@ -749,9 +704,13 @@ TEST(long_ebb_talk, each_speakers_sprite_shows_its_old_flip_books_frames_pixel_f
             ASSERT_GE(old, 0) << "frame " << i << " is not a frame of the old sheet";
             EXPECT_EQ(frame.origin_x, 0);
             EXPECT_EQ(frame.origin_y, 0);
-            EXPECT_EQ(core::sha256_hex(frame.picture.pixels).substr(0, 16),
-                      book.frames[static_cast<std::size_t>(old)])
-                << "frame " << i << " (the old frame " << old << ")";
+            ASSERT_EQ(frame.picture.format, content::pixel_format::rgba8) << i;
+            EXPECT_EQ(frame.picture.pixels[3], 0) << "frame " << i << ": its corner is clear";
+            // (Edges as smooth as the renderer makes them: pixels neither clear nor solid.)
+            int soft = 0;
+            for (std::size_t at = 3; at < frame.picture.pixels.size(); at += 4)
+                soft += frame.picture.pixels[at] > 0 && frame.picture.pixels[at] < 255;
+            EXPECT_GT(soft, 500) << "frame " << i;
             (i <= idle.to ? shown_idle : shown_talk).insert(old);
         }
         EXPECT_EQ(shown_idle, book.idle);

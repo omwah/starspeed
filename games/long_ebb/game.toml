@@ -9,8 +9,8 @@ api = 1
 # (Lighting in 3D scenes, content/lighting.json, the tug's lamps, content/model_looks.json, and the rooms' dust and
 # steam, content/particles.json, came with format 8. The surfaces of the ships, the ark and the stations, textures/ and
 # the textures and markings of content/model_looks.json, came with format 9, and the even light on the worlds, `smooth` in
-# models/bodies.json, with format 10, and
-# the glass of the domes at Shepherd, content/model_looks.json, with format 11.)
+# models/bodies.json, with format 10. The people and machines of the bridge, whose sprites are in full colour with soft
+# shadows, and the glass of the domes at Shepherd, content/model_looks.json, came with format 11.)
 format = 11
 module = "starspeed.long_ebb"
 # The game's rules are its own: the numbers, items, ship, species' fields and systems are in

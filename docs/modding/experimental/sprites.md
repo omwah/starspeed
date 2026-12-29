@@ -1,23 +1,27 @@
 # Sprites (experimental)
 
-A sprite is a set of frames cut from one palette picture, each frame shown for its own number of
+A sprite is a set of frames cut from one picture, each frame shown for its own number of
 ticks, gathered into named runs called **tags**. A talk's speaker can be a sprite: it plays its
 `idle` tag while it is silent and its `talk` tag while it says a node's words, with a mouth (or any
 part) drawn over it as a **layer** that moves with the frames. The flip-books of
 [the conversation's layout](layouts-talk.md#the-scene-a-pack-gives) (`kind: "speaker"`) still work
 as before; a sprite speaker is a second kind of scene, `kind: "sprite"`.
 
-A sprite is given as JSON and a palette picture (`sprites/<name>.json`, below), or as an Aseprite
+A sprite is given as JSON and a picture (`sprites/<name>.json`, below), or as an Aseprite
 file the game reads as it is (`sprites/<name>.ase`, [below](#a-sprite-drawn-in-aseprite-spritesnamease)).
+The picture is a palette picture, whose pixels are there or not, or one
+[in full colour](#a-sprite-in-full-colour), whose pixels may be half clear: a figure then has smooth
+shading, soft edges and a soft shadow on the floor.
 
 A [room](rooms.md)'s objects are sprites too, played in named states (small-trade's lamp wheel,
-`sprites/lamp_wheel.json`).
+`sprites/lamp_wheel.json`, in full colour).
 
 The example pack `packs/examples/small-flight` has one: the wardens' speaker at Ashgate
-(`scenes/2d/warden.json`). Both its sprites are Aseprite files drawn by `tools/sprites.py`: the
+(`scenes/2d/warden.json`). Both its sprites are Aseprite files in full colour painted by `tools/sprites.py`: the
 mouth, `sprites/warden_mouth.ase`, is read as it is; the body, `sprites/warden.ase`, is brought in
 by `starspeed-pack sprite import` as `sprites/warden.json` and its sheet, to which the mouth layer
-is added by hand.
+is added by hand. The two speakers of `packs/examples/small-trade` (`scenes/2d/quayfolk.json`, `wickers.json`) are
+sprites in full colour too.
 
 A pack with sprites says `format = 3` in its `game.toml` ([pack formats](packs.md#which-starspeed-a-pack-needs)):
 a starspeed from before sprites then refuses it, saying a newer one is needed, where it would
@@ -43,15 +47,15 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
   "format": 1,
   "sheet": "warden.png",
   "frames": [
-    {"cut": [0, 0, 80, 96], "origin": [40, 95], "ticks": 150},
-    {"cut": [80, 0, 80, 96], "origin": [40, 95], "ticks": 60}
+    {"cut": [0, 0, 320, 384], "origin": [160, 383], "ticks": 150},
+    {"cut": [320, 0, 320, 384], "origin": [160, 383], "ticks": 60}
   ],
   "tags": {
     "idle": {"from": 0, "to": 1},
     "talk": {"from": 0, "to": 1, "direction": "pingpong", "repeat": 0}
   },
   "events": {"talk": {"1": "blink"}},
-  "points": {"mouth": {"at": [40, 44]}},
+  "points": {"mouth": {"at": [160, 176]}},
   "layers": {"mouth": {"sprite": "warden_mouth", "at_point": "mouth"}},
   "hit": "pixels"
 }
@@ -60,13 +64,14 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
 | Key | What it is |
 |---|---|
 | `format` | 1 |
-| `sheet` | a palette PNG beside the file, in `sprites/`, on [the game's palette](packs.md#the-games-palette); its colour 0 is clear. At most 4096 by 4096; its name at most 64 letters, as names are below |
+| `sheet` | a PNG beside the file, in `sprites/`: a palette picture on [the game's palette](packs.md#the-games-palette), its colour 0 clear, or one [in full colour](#a-sprite-in-full-colour). At most 4096 by 4096; its name at most 64 letters, as names are below |
+| `dye_mask` | for a sheet in full colour, a palette PNG beside it that says which of its pixels a costume's colours change (see [below](#dyes)); without it none do |
 | `frames` | 1 to 4096 frames, numbered from 0 in the order given, whose cuts come to at most 67108864 pixels (64 MPx) all told (the game cuts each frame out of the sheet once, so this bounds what a sprite holds). `cut` is the rectangle of the sheet, `[x, y, width, height]`; `origin` the point of the frame that is put where the sprite is placed (its feet, say), from the cut's top left corner (default `[0, 0]`; each from -4096 to 4096); `ticks` how long it is shown |
 | `tags` | 1 to 256 named runs of frames, the tags their `mirror_as` make counted (see below) |
 | `events` | for a tag of `tags` (not one a `mirror_as` makes, which takes its tag's), names fired as its frames come up: the frame's number (as text, 1 to 4 digits) and a name; at most 256 a tag |
 | `points` | up to 32 named points that move with the frames (see below) |
 | `layers` | up to 8 sprites drawn over this one (see below) |
-| `hit` | what of a frame a pointer hits: `"box"` (its cut, the default) or `"pixels"` (the pixels that are not clear). A [room](rooms.md)'s object without an `area` of its own is pointed at so; the talk pages do not use it |
+| `hit` | what of a frame a pointer hits: `"box"` (its cut, the default) or `"pixels"` (the pixels that are not clear; in full colour, those at least half opaque, so that a soft shadow is not pointed at). A [room](rooms.md)'s object without an `area` of its own is pointed at so; the talk pages do not use it |
 
 Names of tags, events, points and layers are letters, digits, `.`, `-` and `_`, at most 32, not beginning with `.`.
 
@@ -96,21 +101,57 @@ plays the tag `tags` names for it (`"tags": {"idle": "shut"}`), or else its own 
 name, or else shows its first frame, still. Layers are drawn in the order of their names. A layer's
 sprite may not have layers of its own. A flipped sprite flips its layers too.
 
+## A sprite in full colour
+
+A sheet may be an RGB or RGBA PNG in place of a palette picture. Nothing more is said in the JSON: the sheet is simply in
+full colour, as [a room's backdrop](rooms.md#a-backdrop-in-full-colour) may be. Each pixel is shown in its own colour, and
+as clear as its alpha says: what is behind shows through. A pack may have sprites of both kinds in one room.
+
+- **A shadow** is part of the picture: black (or any dark colour) at a low alpha under the feet. It darkens whatever floor
+  the figure stands on. A palette sprite can only have a shadow whose pixels are there or not, a dark blot.
+- **At another size** (a room's [scale line](rooms.md#walking)) the picture is scaled smoothly: each pixel drawn is the mean
+  of what it covers, and the edges stay soft. A palette sprite is stretched to the nearest pixel, as before.
+- **The game need not say `truecolour`** (under `[display]` in `game.toml`). One that does not shows such sprites in their own
+  colours all the same, a pixel to a unit, and is drawn as before everywhere else. A picture made of 256 colours alone (a
+  test's) shows the nearest colour of the game's palette for a pixel at least half opaque, and nothing for the others.
+- **What it takes.** A pixel takes four bytes where a palette sprite's takes one. The game holds of each frame only the
+  part that is not clear, so room left about a figure costs nothing while the game runs; it does take time to read, so do not
+  leave more than the figure needs. A room reads the sprites it shows as it is entered, and lets them go as it is left.
+- **The format.** A pack with such a sprite says `format = 11` or later in its `game.toml`.
+
+### Dyes
+
+The suits of [`pilot.json`](pilot.md) are drawn in the player's colours. A palette sprite is dyed by its own entries. A
+sprite in full colour has no entries, so it brings a mask: `dye_mask` names a palette PNG of the sheet's size, on [the game's
+palette](packs.md#the-games-palette). Where the mask is 0 the pixel keeps its colour. Elsewhere the mask gives the entry of
+the suit's ramp that the pixel is nearest to.
+
+```json
+{"format": 1, "sheet": "pilot_1.png", "dye_mask": "pilot_1_dyes.png", "frames": [...], "tags": {...}}
+```
+
+Draw the cloth on the sheet in the colours of its ramp, or in any colour between two neighbours of it: a pixel a third of the
+way from entry 150 to entry 151 comes out a third of the way between the two entries the scheme puts there, so smooth
+shading stays smooth in every colour. A scheme that gives a ramp two materials by turns (17, 33, 18, 34, ...) gives their
+mixture. A pixel that is a little off its ramp stays as much off it. Without a mask a sprite in full colour cannot be
+dyed: a suit that names it is refused, and says so.
+
 ## A sprite drawn in Aseprite: `sprites/<name>.ase`
 
 Where there is no `sprites/<name>.json`, the game reads `sprites/<name>.ase`, an Aseprite file, as
-it is. It must be of **indexed colour** (Sprite > Color Mode > Indexed) on the game's palette:
+it is. It is of **indexed colour** (Sprite > Color Mode > Indexed) on the game's palette, or in **full
+colour** (Sprite > Color Mode > RGB Color), which [the sprite is then in](#a-sprite-in-full-colour):
 
 | In the file | In the sprite |
 |---|---|
-| the frames | the frames, each the whole canvas; its pixels are the indices of its visible layers laid over each other in their order, a pixel of the transparent colour leaving what is under it. Hidden layers, reference layers and layers inside a hidden group are not drawn; layer opacity, blend modes and a cel's z-index are not used (the frame is indices, not colours). Linked cels are followed |
+| the frames | the frames, each the whole canvas; its pixels are the indices of its visible layers laid over each other in their order, a pixel of the transparent colour leaving what is under it. Hidden layers, reference layers and layers inside a hidden group are not drawn; layer opacity, blend modes and a cel's z-index are not used (the frame is indices, not colours). Linked cels are followed. In a file in full colour its pixels are the colours of those layers blended over each other by their alpha, the cel's opacity and the layer's (a group's opacity and a cel's z-index are not used); each drawn layer must be in the blend mode Normal |
 | each frame's duration | its ticks (see [Time](#time)). A frame of 0 ms takes the file's speed (the milliseconds its header gives every frame, as Aseprite does); where that is 0 too, the frame lasts one tick |
 | the tags | the tags: their frames, direction (forward, reverse, ping-pong, ping-pong reverse) and repeat (0, for ever, or how many passes, a pass being once from one end to the other, as Aseprite counts them). A tag's name is letters, digits, `.`, `-` and `_`, at most 32, not beginning with `.`. At least one tag |
 | the slice `origin` | the frames' origin: from each of its keys to the next, the key's pivot, or without one the middle of its rectangle (rounded down); a key of no size gives `[0, 0]`. Frames before its first key have `[0, 0]` |
 | every other slice | a point of that name, the same way; a key of no size leaves the point off the frames to the next key. At most 32 such slices, each point within 4096 of the frame's corner |
-| the palette | entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. The picture is found as the game mounts the pack, its bundled mods over it. A pack with no such picture, or whose picture behind the menus is full colour or grey, takes the file's own palette. No pixel may be of an entry the file's palette has not |
+| the palette | in full colour it is not used. Of indexed colour: entry 0 is clear: the transparent colour must be entry 0 (Sprite > Properties). Where the pack's menus show a palette picture, every entry the file's palette has from 1 on must be that picture's colour ([the game's palette](packs.md#the-games-palette)): the sprite's indices are drawn on it. The picture is found as the game mounts the pack, its bundled mods over it. A pack with no such picture, or whose picture behind the menus is full colour or grey, takes the file's own palette. No pixel may be of an entry the file's palette has not |
 
-An Aseprite file holds no `events`, `layers` or `hit`: such a sprite has none (and its `hit` is
+An Aseprite file holds no `events`, `layers`, `dye_mask` or `hit`: such a sprite has none (and its `hit` is
 `"box"`). A sprite of an Aseprite file may be a layer of another sprite (small-flight's mouth is),
 but may not have layers of its own. Aseprite's own JSON export (a sprite sheet and its `.json`) is
 not read: give the `.ase`, or import it.
@@ -123,7 +164,7 @@ import would write: in rows, left to right, as many to a row as fit 4096 wide. F
 fit a sheet of 4096 by 4096 are refused.
 
 **What is refused**, naming the file and what is wrong: a file that is not an Aseprite file, is in
-full colour or grey, is cut short or has bytes after its end, whose chunks run out of their frame
+grey, is in full colour with a drawn layer in another blend mode than Normal, is cut short or has bytes after its end, whose chunks run out of their frame
 or do not hold what they say (`frame 0, chunk 3: the cel is not the size its chunk says`), with a
 tilemap layer or cel, a layer of a kind it does not know, more than 64 layers, more than 64 cels in a frame, more
 than 255 tags (or its tags given twice), a tag's direction other than Aseprite's four, more than 128 keys of the
@@ -143,7 +184,7 @@ frames out of the file, a slice keyed on a frame the file has not; no tags.
 
 **`starspeed-pack sprite import sprites/<name>.ase`** writes the same sprite as
 `sprites/<name>.json` and its sheet `sprites/<name>.png`, to see and to add to: it keeps the
-`events`, `layers` and `hit` of a `sprites/<name>.json` there before, and the `next` and
+`events`, `layers`, `dye_mask` and `hit` of a `sprites/<name>.json` there before, and the `next` and
 `mirror_as` of each of its tags the file has too, so that the file can be drawn again in Aseprite
 and imported again (a JSON there before that cannot be read refuses the import, which would lose
 them). It holds the file to the game's palette found in the pack's own files (or the
@@ -160,7 +201,7 @@ A conversation's entry in the list of conversations names its speaker's scene wi
 speaker:
 
 ```json
-{"kind": "sprite", "sprite": "warden", "at": [40, 95], "space": [80, 96],
+{"kind": "sprite", "sprite": "warden", "at": [160, 383], "space": [320, 384],
  "idle": "idle", "talk": "talk", "talk_ticks": {"least": 70, "per_letter": 3, "most": 700}}
 ```
 
@@ -171,7 +212,7 @@ speaker:
 | `at` | where the sprite's origin is put on the scene, from its top left corner (each from -4096 to 4096); needed |
 | `idle`, `talk` | the tags played while the speaker is silent and while it speaks (default `"idle"` and `"talk"`); the sprite must have both |
 | `talk_ticks` | how long the speaker talks for a node's words: `least` ticks, and `per_letter` more for each byte of their UTF-8 that is not a space (a letter of plain ASCII is one, an accented letter two or more), at most `most` (each 0 to 70000; defaults 70, 4 and 1400; `least` may not be above `most`, which is 1400 where only `least` is given). Words that come to 0 ticks (a `least` of 0 and no letters) are not talked: the speaker plays `idle` |
-| `space` | the size of the scene, each 1 to 16384: the plain talk page fits it to its frame. Without it, what the first frame reaches from the scene's corner |
+| `space` | the size of the scene, each 1 to 16384: the plain talk page fits it to its frame, and the translator fits its width to the terrain's. Without it, on the plain page, what the first frame reaches from the scene's corner |
 | `speaker`, `species`, `terrain` | notes, not used (`species` a whole number from 0 to 1000) |
 
 The speaker talks from the moment a node's words come up (the talk's first node, and each node a
@@ -179,9 +220,11 @@ choice leads to) for the ticks `talk_ticks` gives, playing `talk` from its start
 from its start. A tag the speaker ends in by `next` is followed by its layers.
 
 **On the translator** (a pack with `layouts/talk.json`): the terrain is drawn at the layout's
-`scene` corner and the sprite over it, inside the terrain (what lies outside is cut off). The
-sheet's colours take the place of the flip-book's own, as far as the layout's `scene_colours` let
-them.
+`scene` corner and the sprite over it, inside the terrain (what lies outside is cut off). With a
+`space`, the sprite and its `at` are scaled so that the space is as wide as the terrain: a sheet drawn
+twice as large for a terrain 320 wide has a `space` 640 wide. Without one, a pixel of the sheet is a
+unit of the page. The sheet's colours take the place of the flip-book's own, as far as the layout's
+`scene_colours` let them.
 
 **On the plain talk page** (a pack with no talk layout): the scene's frame shows the sprite speaker,
 fitted to the frame in proportion (`space`, scaled nearest), in place of the pack's picture of the
@@ -193,8 +236,8 @@ A sprite speaker shows only in a talk: a scene of kind `sprite` named where a fl
 ## Drawing
 
 A frame is drawn with the renderer's sprite calls (colour 0 clear; flipped with a negative width;
-stretched nearest-neighbour, by the same steps as every stretched picture), so the software and the
-GPU pictures are the same. The renderer also has `draw_sprite_remapped`, which draws a frame with
+stretched nearest-neighbour, by the same steps as every stretched picture; one in full colour is dyed
+and scaled first, and then blended by its alpha), so the software and the GPU pictures are the same. The renderer also has `draw_sprite_remapped`, which draws a frame with
 each colour put through a table of 256 (a shadow, a tint, a colour swapped), colour 0 staying
 clear; the talk pages do not use it yet.
 
@@ -208,7 +251,8 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - a frame without `ticks`, or a cut not wholly inside the sheet
   (`'frames' 7 is not wholly inside the sheet warden.png (640 by 96)`);
 - frames whose cuts come to more than 64 MPx all told, named at the frame that passes it;
-- a sheet that is not a palette picture;
+- a sheet that cannot be read as a picture;
+- a `dye_mask` beside a palette sheet, one that is not a palette picture, or one that is not of the sheet's size;
 - a tag whose `from` or `to` is not a frame of the sprite, or whose `from` is after its `to`;
 - a `mirror_as` that names a tag there is already, a `next` that names no tag (neither one of
   `tags` nor one a `mirror_as` makes);
@@ -220,7 +264,8 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - an Aseprite file the game refuses, as [above](#a-sprite-drawn-in-aseprite-spritesnamease)
   (`sprites/odd.ase: its palette differs from the game's (that of pictures/title.png, behind the
   menus) in entries 1-255: ...`);
-- a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later.
+- a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later, or with a sprite in full colour
+  whose `game.toml` does not say `format = 11` or later.
 
 *Warnings*: a sprite that no speaker, no layer, no room's set file and no suit of [pilot.json](pilot.md) names (the game never shows it; a room's
 script may still make an object of it), a sheet on

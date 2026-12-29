@@ -227,6 +227,7 @@ void file_dialog_screen::draw(screen_context& ctx) {
     r.clear(0, 0);
     r.draw_sprite({}, 0, 0,
                   window_backdrop(l, panel_.get(), assets_.instruments, assets_.backdrop));
+    draw_full_colour_view(r, l.space, assets_.view.get());
     r.fill_rect({}, {static_cast<render::color_index>(d.fill), render::color_op::replace},
                 l.window);
     auto text = [&](int x, int y, const std::string& words, int colour) {

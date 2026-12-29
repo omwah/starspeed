@@ -140,6 +140,20 @@ inline constexpr int star_map_format = 10;
 /// a starspeed from before refuses the list or the looks.
 inline constexpr int even_light_format = 10;
 
+/// The pack format that brought sprites in full colour (a sheet of `sprites/` that is an RGB or
+/// RGBA PNG, with its `dye_mask`, or an Aseprite file in full colour): a pack that has one needs
+/// it, as a starspeed from before refuses the sprite only as its room is entered.
+inline constexpr int full_colour_sprites_format = 11;
+
+/// The pack format that brought `rules/new_game.json` (where a new game starts) and a room that is
+/// a checkpoint itself in `rules/saving.json`: a pack that has either needs it, as a starspeed from
+/// before leaves the first unread and refuses the second.
+inline constexpr int new_game_format = 11;
+
+/// The pack format that brought a menu page's and the window pages' picture in full colour
+/// (`full_colour` of menus.json and layouts/window_pages.json).
+inline constexpr int full_colour_views_format = 11;
+
 /// The pack format that brought parts of glass (`glass` in `content/model_looks.json`): a pack that
 /// has one needs it, as a starspeed from before refuses the looks.
 inline constexpr int glass_format = 11;

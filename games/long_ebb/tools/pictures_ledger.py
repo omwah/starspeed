@@ -39,7 +39,7 @@ PILOTS = (BLENDER + "tools/bridge_pilots.py -- <A|B|C> tools/build/pilots frames
 PILOT_INPUTS = ["tools/bridge_pilot_sheets.py", "tools/bridge_pilots.py", "tools/pilot_frames.py", "tools/pilot_rig.py",
                 "tools/pilot_schemes.json", "tools/pilots.py", "tools/parts.py", "tools/sdf.py", "tools/suit_a.py",
                 "tools/suit_b.py", "tools/suit_c.py", "tools/bridge_room.py", "tools/blend.py", "tools/quantise.py",
-                "tools/palette.json"]
+                "tools/palette.json", "tools/floor_shadow.py", "tools/full_colour.py"]
 
 
 def entries():
@@ -48,7 +48,7 @@ def entries():
         out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
     # the ark's bridge as a room: its picture and its set file (the three pilots' sheets are below)
     bridge = (WINDOW_FIRST + BLENDER + "tools/rooms.py -- bridge_room,bridge_glass tools/build --gpu && python3 tools/pictures.py tools/build . bridge_room")
-    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/warden.py", "clusters/1.json", *WINDOW_INPUTS]
+    inputs = ROOM_INPUTS + ["tools/bridge_room.py", "tools/full_colour.py", "tools/warden.py", "clusters/1.json", *WINDOW_INPUTS]
     out.append(("pictures/bridge_room.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_room")))
     out.append(("pictures/bridge_glass.png", "tools/pictures.py", bridge, inputs, sum(b"bridge_glass")))
     out.append(("rooms/bridge.json", "tools/bridge_room.py", "python3 tools/bridge_room.py .", ["tools/bridge_room.py"], None))
@@ -58,12 +58,13 @@ def entries():
         out.append(("sprites/bridge_warden.%s" % end, "tools/warden_body/bridge_warden_sheet.py",
                     BLENDER + "tools/warden_body/bridge_warden.py -- tools/build/warden_body frames && "
                               "python3 tools/warden_body/bridge_warden_sheet.py tools/build/warden_body .",
-                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py")], None))
+                    body + ["tools/%s" % n for n in ("sdf.py", "blend.py", "quantise.py", "palette.json", "bridge_room.py",
+                                                  "floor_shadow.py", "full_colour.py")], None))
     # and seen from near at its desk, for a talk or a call
     figure = [n for n in body if "bridge_warden" not in n and "warden_frames" not in n]
-    call = figure + ["tools/warden_body/bridge_warden_sheet.py", "tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
+    call = figure + ["tools/warden_body/warden_frames.py", "tools/warden_body/call_warden.py",
                      "tools/warden_body/call_warden_sheet.py", "tools/warden_call.py", "tools/speaker_sprites.py", "tools/vellid.py",
-                     "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", *ROOM_INPUTS, "tools/bridge_room.py", *WINDOW_INPUTS]
+                     "tools/orrow.py", "tools/sesh.py", "tools/sdf.py", "tools/full_colour.py", *ROOM_INPUTS, "tools/bridge_room.py", *WINDOW_INPUTS]
     out.append(("sprites/warden.png", "tools/warden_body/call_warden_sheet.py",
                 WINDOW_FIRST + BLENDER + "tools/warden_body/call_warden.py -- tools/build frames && "
                 "python3 tools/warden_body/call_warden_sheet.py tools/build .", list(dict.fromkeys(call)), sum(b"bridge")))
@@ -76,7 +77,8 @@ def entries():
                                   "python3 tools/automaton_sheets.py tools/build/automatons . %s" % (kind, kind),
                         ["tools/%s" % t for t in ("automaton.py", "automaton_frames.py", "automaton_kit.py", "automaton_poses.py",
                                                   "automaton_sheets.py", "bridge_pilots.py", "bridge_pilot_sheets.py", "pilots.py",
-                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json")], None))
+                                                  "bridge_room.py", "blend.py", "quantise.py", "palette.json", "floor_shadow.py",
+                                                  "full_colour.py")], None))
     # the engine room's fans turning: the room built again for each step, with the room's own seed
     out.append(("pictures/room_fans.png", "tools/pictures.py",
                 BLENDER + "tools/rooms.py -- room_fans tools/build && python3 tools/pictures.py tools/build . room_fans",
@@ -151,7 +153,8 @@ def entries():
         # plays silent and speaking) with the scene that names it, written from the figure's own file
         # (the Warden's sheet is above)
         if speaker != "warden":
-            out.append(("sprites/%s.png" % speaker, "tools/pictures.py", ROOMS, inputs, sum(terrain.encode())))
+            frames = BLENDER + "tools/rooms.py -- '%s.*' tools/build --gpu && python3 tools/pictures.py tools/build . %s_speaker" % (speaker, speaker)
+            out.append(("sprites/%s.png" % speaker, "tools/pictures.py", frames, inputs + ["tools/full_colour.py"], sum(terrain.encode())))
         for n in ("sprites/%s.json" % speaker, "scenes/2d/%s.json" % speaker):
             out.append((n, "tools/speaker_sprites.py", SPEAKER_SPRITES,
                         ["tools/speaker_sprites.py", "tools/places.py", "tools/warden_call.py", "tools/warden_body/lib/mouth_track.py", "tools/vellid.py", "tools/orrow.py",
@@ -166,11 +169,11 @@ def entries():
     out.append(("pictures/bridge_room_planet.png", "tools/bridge_planet.py",
                 BLENDER + "tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build .",
                 ["tools/bridge_planet.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb",
-                 "pictures/bridge_room.png", "tools/pilot_schemes.json", "tools/palette.json"], 1))
+                 "pictures/bridge_room.png", "tools/palette.json"], 1))
     out.append(("pictures/bridge_glass_planet.png", "tools/bridge_planet.py",
                 BLENDER + "tools/bridge_planet.py -- tools/build && python3 tools/bridge_planet.py tools/build .",
                 ["tools/bridge_planet.py", "tools/bridge_room.py", "tools/blend.py", "tools/far_world.py", "models/far_world.glb",
-                 "pictures/bridge_room.png", "pictures/bridge_glass.png", "tools/pilot_schemes.json", "tools/palette.json"], 1))
+                 "pictures/bridge_room.png", "pictures/bridge_glass.png", "tools/palette.json"], 1))
     # the three peoples' ships from inside: a second terrain for each speaker (cabins.py builds them
     # round the thing the speaker's own file stands before it)
     for people, files in (("vellid", ["tools/vellid.py", "tools/orrow.py"]), ("orrow", ["tools/orrow.py"]),
@@ -185,7 +188,7 @@ def entries():
         out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))
     # the rooms of the walk aboard the ark: pictures, their doors and the tug's hoist, and the set files
     walk = BLENDER + "tools/boarding_rooms.py -- tools/build/boarding all && python3 tools/boarding_sheets.py tools/build/boarding ."
-    inputs = ["tools/%s" % n for n in ("boarding_sheets.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "pictures.py", "ark_mk2.py",
+    inputs = ["tools/%s" % n for n in ("boarding_sheets.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "full_colour.py", "pictures.py", "ark_mk2.py",
                                        "ships.py", "blend.py", "quantise.py", "palette.json")] + ["models/ark.glb"]
     for n in ("tug_bridge", "tug_lock", "ark_lock"):
         out.append(("pictures/%s_room.png" % n, "tools/boarding_sheets.py", walk, inputs, None))
@@ -194,19 +197,19 @@ def entries():
     for n in ("tug_below", "tug_cockpit"):
         out.append(("rooms/%s.json" % n, "tools/boarding_sheets.py", "python3 tools/boarding_sheets.py --places .",
                     ["tools/boarding_sheets.py", "tools/boarding_rooms.py", "tools/bridge_room.py"], None))
-    for n in ("hoist_tug_bridge", "hoist_tug_lock", "tug_hatch", "tug_hatch_over", "ark_hatch", "ark_hatch_over", "ark_elevator",
+    for n in ("hoist_tug_bridge", "hoist_tug_bridge_floor", "hoist_tug_lock", "hoist_tug_lock_floor", "tug_hatch", "tug_hatch_over", "ark_hatch", "ark_hatch_over", "ark_elevator",
               "ark_elevator_over"):
         for kind in ("png", "json"):
             out.append(("sprites/boarding_%s.%s" % (n, kind), "tools/boarding_sheets.py", walk, inputs, None))
     # the suit locker of the tug's airlock room, laid over the room's picture
     locker = BLENDER + "tools/suit_locker.py -- tools/build/locker all && python3 tools/suit_locker.py tools/build/locker ."
-    inputs = ["tools/%s" % n for n in ("suit_locker.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
+    inputs = ["tools/%s" % n for n in ("suit_locker.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "full_colour.py", "pictures.py", "blend.py", "quantise.py", "palette.json")]
     for n in ("suit_locker", "suit_locker_floor"):
         for kind in ("png", "json"):
             out.append(("sprites/%s.%s" % (n, kind), "tools/suit_locker.py", locker, inputs, sum(b"tug_lock")))
     # the seat of the tug's bridge, and the glass of its windows (which are painted anew in its picture, too)
     about = BLENDER + "tools/tug_cockpit.py -- tools/build/tug_cockpit all && python3 tools/tug_cockpit.py tools/build/tug_cockpit ."
-    inputs = ["tools/%s" % n for n in ("tug_cockpit.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "cockpit_art.py", "pictures.py", "ark_mk2.py", "blend.py", "quantise.py", "palette.json")]
+    inputs = ["tools/%s" % n for n in ("tug_cockpit.py", "boarding_rooms.py", "boarding_clip.py", "bridge_room.py", "cockpit_art.py", "full_colour.py", "pictures.py", "ark_mk2.py", "blend.py", "quantise.py", "palette.json")]
     for n in ("tug_chair",):
         for kind in ("png", "json"):
             out.append(("sprites/%s.%s" % (n, kind), "tools/tug_cockpit.py", about, inputs, sum(b"tug_bridge")))
@@ -216,8 +219,8 @@ def entries():
     for n in SCENES_3D:
         out.append(("scenes/3d/%s.json" % n, "tools/scene_timelines.py", "python3 tools/scene_timelines.py", [], None))
     for n in (1, 2, 3):
-        for kind in ("png", "json"):
-            out.append(("sprites/bridge_pilot_%d.%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
+        for kind in (".png", "_dyes.png", ".json"):
+            out.append(("sprites/bridge_pilot_%d%s" % (n, kind), "tools/bridge_pilot_sheets.py", PILOTS, PILOT_INPUTS, None))
     return out
 
 

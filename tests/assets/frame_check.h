@@ -205,6 +205,8 @@ public:
         kept_->place_layer(v, x, y, w, h, layer);
     }
     render::frame describe_frame() override { return kept_->describe_frame(); }
+    bool draws_full_colour() const override { return kept_->draws_full_colour(); }
+    int pixels_per_unit() const override { return kept_->pixels_per_unit(); }
     bool keeps_brushes() const override { return kept_->keeps_brushes(); }
     void keep_world(render::world_brushes& w) override {
         // (The one that draws at once is given a copy: the kept one may exchange it.)

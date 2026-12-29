@@ -452,6 +452,8 @@ TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_t
          }},
         {"saving.schema.json",
          [](const fs::path& rel, const json&) { return rel == "rules/saving.json"; }},
+        {"new_game.schema.json",
+         [](const fs::path& rel, const json&) { return rel == "rules/new_game.json"; }},
         {"star_map.schema.json",
          [](const fs::path& rel, const json&) { return rel == "content/star_map.json"; }},
         {"window_pages.schema.json",
@@ -520,8 +522,9 @@ TEST(dialog_schema, the_room_and_sprite_schemas_refuse_what_their_readers_refuse
     EXPECT_TRUE(refused(sprite_schema, sprite, [](json& d) { d["frames"][0]["ticks"] = 7001; }));        // maximum
     EXPECT_TRUE(refused(sprite_schema, sprite, [](json& d) { d["hit"] = "corners"; }));
     const auto saving_schema = read_json(schema_dir / "saving.schema.json");
-    EXPECT_TRUE(refused(saving_schema, read_json(source / "packs/examples/small-rooms/rules/saving.json"),
-                        [](json& d) { d["checkpoints"].push_back("chart"); }));                       // uniqueItems
+    EXPECT_TRUE(refused(saving_schema,
+                        read_json(source / "packs/examples/small-rooms/rules/saving.json"),
+                        [](json& d) { d["checkpoints"].push_back("room"); })); // uniqueItems
 }
 
 TEST(dialog_schema, the_checker_reports_a_keyword_it_does_not_judge_and_counts_as_json_schema_does) {

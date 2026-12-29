@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::ui {
 
@@ -89,6 +90,12 @@ struct page_scheme {
 /// Every colour of a theme in `scheme`, as entries of `palette`. (A menu over a picture always has
 /// its panel; one of the scheme's own single colours that could not be read there is left out.)
 control_theme theme_in(const page_scheme& scheme, const content::palette& palette);
+
+/// Puts the colours of the scheme `name` (or `own`, in its place) into `palette`, each in an entry
+/// that is not `used`, from the last down as far as there are any, and gives those entries: over a
+/// picture that leaves entries free a theme is then of the scheme's very colours.
+std::vector<int> put_scheme_colours(std::string_view name, const std::optional<scheme_colours>& own,
+                                    std::span<const bool, 256> used, content::palette& palette);
 
 /// `theme_in` for what is drawn again and again: found once for each palette.
 class scheme_finder {

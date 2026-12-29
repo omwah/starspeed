@@ -128,6 +128,9 @@ public:
         /// closes. Null where the game has none (none: the key does nothing).
         std::function<std::unique_ptr<ui::screen>(std::shared_ptr<screens::pause_request> asked)>
             pause;
+        /// Whether nothing of the game is under the room (a new game starts in it): the leave key,
+        /// and an exit that would leave it for what is under it, open the Pause menu instead.
+        bool alone = false;
         /// How many deals the game's trade pages have made all told (to count those of a page
         /// opened over the room; none: none are counted).
         std::function<std::uint64_t()> deals;
@@ -380,6 +383,10 @@ private:
     mutable int strip_stood_ = 0;
     /// Whether the small line at the foot of the room is up.
     bool foot_hint_shown() const;
+    /// Whether the leave key keeps the player in the room: held there, or nothing is under it.
+    bool kept_in() const;
+    /// The Pause menu over the room (nothing where the game has none).
+    ui::screen_action open_pause();
     /// The font of that line, and how far down the room it stands.
     const content::font& foot_hint_font(const ui::screen_context& ctx) const;
     int foot_hint_top(const ui::screen_context& ctx) const;
@@ -400,6 +407,8 @@ private:
     void click_at(int x, int y);
     /// What the Pause menu opened over the room is asked (null: none was).
     std::shared_ptr<screens::pause_request> paused_;
+    /// An exit out of a room with nothing under it was taken: the Pause menu opens next.
+    bool pause_asked_ = false;
     /// The save and load keys: a save waits for the room to be at rest.
     bool save_held_ = false;
     std::int64_t refused_ = 0; ///< the caption that says a save was refused (0: none)

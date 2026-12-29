@@ -15,6 +15,7 @@
 #include "render/indexed_renderer.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
+#include "wide/formats/png_read.h"
 
 #include <array>
 #include <cstdint>
@@ -65,12 +66,10 @@ core::result<anim::sprite_sheet> read(const std::string& text, int frames = 4,
     return supply::read_sprite(
         text, "sprites/test.json",
         [frames](const std::string& file) -> core::result<content::image> {
-            if (file == "flat.png") {
-                auto rgba = strip(frames);
-                rgba.format = content::pixel_format::rgba8;
-                rgba.pixels.assign(static_cast<std::size_t>(rgba.width) * 3 * 4, 255);
-                rgba.pal.reset();
-                return rgba;
+            if (file == "short.png") { // (a picture that has not the pixels it says)
+                auto cut = strip(frames);
+                cut.pixels.resize(3);
+                return cut;
             }
             return strip(frames);
         },
@@ -241,7 +240,7 @@ TEST(sprite_reader, what_is_wrong_is_refused_naming_the_file_and_the_place) {
          "'layers' l 'at_point' must name a point of 'points'"},
         {sprite_text(tags, {1, 1, 1, 1}, R"(, "hit": "round")"),
          "'hit' must be \"box\" or \"pixels\""},
-        {R"({"format": 1, "sheet": "flat.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
+        {R"({"format": 1, "sheet": "short.png", "frames": [{"cut": [0, 0, 4, 3], "ticks": 1}], "tags": {"a": {"from": 0, "to": 0}}})",
          "'sheet' must be a palette picture"},
     };
     for (const auto& [text, why] : cases) {
@@ -392,10 +391,8 @@ TEST(sprite_draw, a_frame_is_drawn_at_its_origin_flipped_about_it_scaled_and_rem
     EXPECT_EQ(r.get_pixel(0, 8, 8), 2);
     EXPECT_EQ(r.get_pixel(0, 7, 8), 0);
     // Remapped: colour 2 shown as 9.
-    std::array<render::color_index, 256> remap{};
-    for (int i = 0; i < 256; ++i)
-        remap[static_cast<std::size_t>(i)] = static_cast<render::color_index>(i);
-    remap[2] = 9;
+    auto remap = screens::sprite_dye::none();
+    remap.table[2] = 9;
     r.clear(0, 0);
     screens::draw_sprite_frame(r, {}, 10, 10, *s, 1, false, &remap);
     EXPECT_EQ(r.get_pixel(0, 10, 8), 9);
@@ -517,6 +514,17 @@ std::vector<std::uint8_t> tick_and_draw(ui::screen& talk, render::indexed_render
     return r.screen_image().pixels;
 }
 
+/// Gives `r` small-flight's palette, as the pages before a talk leave it: a sprite in full colour
+/// is drawn in the nearest of the renderer's colours.
+void take_flight_palette(render::indexed_renderer& r) {
+    std::ifstream in(source / "packs/examples/small-flight/pictures/title.png", std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), {});
+    const auto title =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    ASSERT_TRUE(title && title->pal);
+    r.set_palette(0, title->pal->colors);
+}
+
 } // namespace
 
 TEST(sprite_talk, the_plain_talk_page_draws_the_wardens_sprite_talking_then_resting) {
@@ -529,6 +537,7 @@ TEST(sprite_talk, the_plain_talk_page_draws_the_wardens_sprite_talking_then_rest
     const auto* speaker = talk->speaker_sprite();
     ASSERT_NE(speaker, nullptr) << "the conversation's pan is a sprite speaker";
     render::indexed_renderer r;
+    take_flight_palette(r);
     // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
     std::vector<std::uint8_t> talking;
     for (int t = 0; t < 14; ++t)
@@ -566,8 +575,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
         fs::copy_file(source / "packs/examples/small-flight/sprites" / file,
                       dir / "sprites" / file);
     // (The mouth is brought in from its Aseprite file as its JSON and sheet, as the pack tool's
-    // import writes them: an Aseprite file must be on the pack's palette, and small-trade's is
-    // another.)
+    // import writes them.)
     {
         std::ifstream in(source / "packs/examples/small-flight/sprites/warden_mouth.ase",
                          std::ios::binary);
@@ -584,7 +592,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
                    static_cast<std::streamsize>(png->size()));
     }
     std::ofstream(dir / "scenes/2d/wickers.json")
-        << R"({"kind": "sprite", "sprite": "warden", "at": [230, 150]})";
+        << R"({"kind": "sprite", "sprite": "warden", "space": [1280, 720], "at": [920, 600]})";
     loaded_pack run(dir);
     ASSERT_NE(run.game, nullptr);
     auto page = run.game->meet(3, 1);
@@ -594,6 +602,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     ASSERT_NE(talk->speaker_sprite(), nullptr);
     render::indexed_renderer r;
     tick_and_draw(*page, r, run.game->font());
+    // (The sheet is drawn for a scene four times the terrain's 320 across.)
     // The middle of the warden's face: frame 4 (talking, the head at rest, its middle at (40, 34))
     // has its origin (40, 95) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
     EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 95 + 34), 233);
@@ -618,6 +627,7 @@ TEST(sprite_talk, a_speaker_drawn_in_an_aseprite_file_is_read_as_it_is_and_drawn
     EXPECT_TRUE(speaker->speaker().sheet->layers.empty());
     EXPECT_EQ(speaker->speaker().sheet->frames.size(), 8u);
     render::indexed_renderer r;
+    take_flight_palette(r);
     // (Into the talk tag's second frame, where her head is a pixel lower than at rest.)
     std::vector<std::uint8_t> talking;
     for (int t = 0; t < 14; ++t)

@@ -13,6 +13,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -171,12 +172,42 @@ TEST(sprite_ase, layers_with_uuids_are_read) {
     EXPECT_EQ(read->frames[0].picture.pixels, std::vector<std::uint8_t>(12, 1));
 }
 
+TEST(sprite_ase, a_file_in_full_colour_keeps_its_colours_and_blends_its_layers) {
+    // (Two layers: one of an opaque colour but for a clear pixel, and over its left half one half
+    // clear in a layer half opaque, so a quarter of it shows.)
+    const auto read = read_ase("rgba_layers.ase");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->palette);
+    const auto whole = anim::whole_cut(read->frames[0]);
+    ASSERT_EQ(whole.format, content::pixel_format::rgba8);
+    ASSERT_EQ(whole.pixels.size(), 4u * 3 * 4);
+    const auto at = [&](int x, int y) {
+        const auto* const p = &whole.pixels[static_cast<std::size_t>(y * 4 + x) * 4];
+        return std::array<int, 4>{p[0], p[1], p[2], p[3]};
+    };
+    EXPECT_EQ(at(3, 0), (std::array<int, 4>{200, 100, 40, 255}));
+    EXPECT_EQ(at(3, 2), (std::array<int, 4>{0, 0, 0, 0})) << "the clear pixel";
+    const auto mixed = at(0, 0);
+    EXPECT_NEAR(mixed[0], 150, 2);
+    EXPECT_NEAR(mixed[1], 75, 2);
+    EXPECT_NEAR(mixed[2], 94, 2);
+    EXPECT_EQ(mixed[3], 255);
+    // What the import writes of it is read back the same.
+    const auto sheet = supply::sheet_of(*read);
+    ASSERT_EQ(sheet.format, content::pixel_format::rgba8);
+    const auto again = supply::read_sprite(
+        supply::sprite_json_text(*read, "s.png", ""), "sprites/s.json",
+        [&](const std::string&) -> core::result<content::image> { return sheet; }, {});
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(supply::sprite_difference(*again, *read), "");
+}
+
 TEST(sprite_ase, what_the_game_cannot_draw_is_refused_saying_why) {
     const struct {
         const char* file;
         const char* says;
     } cases[] = {
-        {"rgba.ase", "is in full colour (RGBA): a sprite must be of indexed colour"},
+        {"rgba_multiply.ase", "the layer 'shade' is blended in another mode than Normal"},
         {"grey.ase", "is in grey"},
         {"other_palette.ase", "its palette differs from the game's (that of the test) in "
                               "entries 5, 9-11"},
@@ -290,6 +321,9 @@ TEST(sprite_ase, what_the_import_writes_is_read_as_the_same_sprite_keeping_layer
               std::string::npos)
         << text;
     EXPECT_NE(text.find(R"("hit": "pixels")"), std::string::npos) << text;
+    EXPECT_NE(supply::sprite_json_text(*ase, "speaker.png", R"({"dye_mask": "suit_dyes.png"})")
+                  .find(R"("dye_mask": "suit_dyes.png")"),
+              std::string::npos);
     const auto back =
         supply::read_sprite(text, "sprites/speaker.json",
                             [&](const std::string& file) -> core::result<content::image> {

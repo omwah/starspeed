@@ -6,6 +6,8 @@
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +17,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -503,6 +506,160 @@ TEST(menu_screen, the_keys_pass_over_a_line_that_cannot_be_chosen_and_choose_ano
     EXPECT_TRUE(session.screens().empty());
 }
 
+TEST(menu_screen,
+     a_page_that_lays_out_no_lines_has_them_as_buttons_with_their_words_in_the_middle) {
+    const auto m = read_menus(R"({"pages": {"main_menu": {
+        "space": [640, 360], "shape": "square", "words": [{"text": "TITLE", "x": 20, "y": 20}],
+        "buttons": {"x": 40, "y": 60, "width": 200},
+        "choices": [{"label": "A", "action": "quit"}, {"label": "B", "action": "quit"},
+                    {"label": "C", "action": "quit"}]}}})");
+    const auto* const read = m.page("main_menu");
+    ASSERT_TRUE(read);
+    ASSERT_TRUE(read->buttons);
+    auto session = new_session();
+    std::vector<int> chosen;
+    auto lines = [&] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 3; ++i)
+            out.push_back({{"LINE", i != 1}, [&chosen, i] {
+                               chosen.push_back(i);
+                               return games::ui::screen_action::none();
+                           }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(*read, lines, nullptr));
+    auto* const page = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    session.draw();
+    // The three stand one under another from the panel's top, inside its width.
+    std::array<std::pair<int, int>, 3> rows{};
+    for (int line = 0; line < 3; ++line) {
+        int top = 0, bottom = 0;
+        for (int y = 0; y < 360; ++y)
+            if (page->line_at(140, y) == line)
+                bottom = y, top = top ? top : y;
+        EXPECT_GT(top, line ? rows[static_cast<std::size_t>(line - 1)].second : 60) << line;
+        EXPECT_GT(bottom, top) << line;
+        rows[static_cast<std::size_t>(line)] = {top, bottom};
+    }
+    EXPECT_FALSE(page->line_at(39, rows[0].first));
+    EXPECT_FALSE(page->line_at(241, rows[0].first));
+    // The words of the last line, whose button is plain, are as far from its left as its right, and
+    // from its top as its bottom.
+    const auto shot = session.renderer().snapshot();
+    const int scale = shot.width / 640;
+    const auto at = [&](int x, int y) {
+        return shot.pixels[static_cast<std::size_t>(y * shot.width + x)];
+    };
+    int button_left = 0, button_right = 0;
+    for (int x = 0; x < 640; ++x)
+        if (page->line_at(x, rows[2].first) == 2)
+            button_right = x, button_left = button_left ? button_left : x;
+    const int in = 3 * scale;
+    const auto ground = at(button_left * scale + in, rows[2].first * scale + in);
+    int left = shot.width, right = 0, top = shot.height, bottom = 0;
+    for (int y = rows[2].first * scale + in; y < (rows[2].second + 1) * scale - in; ++y)
+        for (int x = button_left * scale + in; x < (button_right + 1) * scale - in; ++x)
+            if (at(x, y) != ground)
+                left = std::min(left, x), right = std::max(right, x), top = std::min(top, y),
+                bottom = std::max(bottom, y);
+    ASSERT_LT(left, right);
+    EXPECT_NEAR(left + right, (button_left + button_right + 1) * scale, 4 * scale);
+    EXPECT_NEAR(top + bottom, (rows[2].first + rows[2].second + 1) * scale, 4 * scale);
+    // The keys pass over the line that cannot be chosen, and a click takes only the line it is on.
+    session.tap("key:down");
+    EXPECT_EQ(page->selected(), 2);
+    session.tap("key:return");
+    const auto click = [&](int x, int y) {
+        using starspeed::input::input_event;
+        session.feed({input_event::kind::pointer, {}, false, x, y});
+        session.tick();
+        session.feed({input_event::kind::button, "mouse:left", true, 0, 0});
+        session.tick();
+        session.feed({input_event::kind::button, "mouse:left", false, 0, 0});
+        session.tick();
+    };
+    click(140, rows[0].first + 2);
+    click(140, rows[1].first + 2);
+    click(400, rows[0].first + 2);
+    EXPECT_EQ(chosen, (std::vector<int>{2, 0}));
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().top()->name(), "quit_prompt");
+}
+
+TEST(menu_screen, a_page_has_buttons_or_lines_of_words_and_not_both) {
+    const auto told = [](const std::string& more) {
+        const auto m =
+            games::sequence::read_menus(R"({"pages": {"main_menu": {)" + more +
+                                            R"("choices": [{"label": "A", "action": "quit"}]}}})",
+                                        "menus.json");
+        return m ? std::string() : m.error().message;
+    };
+    EXPECT_EQ(told(""), "");
+    EXPECT_EQ(told(R"("lines": {"align": "centre"}, )"), "");
+    EXPECT_NE(told(R"("lines": {"x": 10}, "buttons": {"x": 10}, )").find("one or the other"),
+              std::string::npos);
+    EXPECT_NE(told(R"("buttons": {"step": 10}, )").find("step"), std::string::npos);
+    EXPECT_NE(told(R"("lines": {"align": "right"}, )").find("\"align\": \"centre\""),
+              std::string::npos);
+}
+
+TEST(menu_screen, words_in_the_middle_of_their_bar_move_across_and_nothing_else_does) {
+    auto page = three_lines(games::sequence::menu_page::backing::back);
+    const auto lines = [] {
+        return std::vector<games::sequence::live_line>{
+            {{"LINE", true}, [] { return games::ui::screen_action::none(); }}};
+    };
+    const auto shown = [&] {
+        auto session = new_session();
+        session.screens().push(
+            std::make_unique<games::sequence::menu_screen>(page, lines, nullptr));
+        session.draw();
+        return session.renderer().snapshot();
+    };
+    const auto left = shown();
+    page.lines_place = games::sequence::align::centre;
+    const auto middle = shown();
+    EXPECT_NE(left.pixels, middle.pixels);
+    EXPECT_EQ(std::ranges::count(left.pixels, page.colours.highlight_text),
+              std::ranges::count(middle.pixels, page.colours.highlight_text));
+}
+
+TEST(menu_screen, a_picture_in_full_colour_is_drawn_over_the_page_where_there_is_full_colour) {
+    auto under = std::make_shared<content::image>();
+    under->width = 640, under->height = 360;
+    under->pixels.assign(640 * 360, 7);
+    under->pal = content::palette{};
+    under->pal->colors[7] = {200, 0, 0};
+    auto over = std::make_shared<content::image>();
+    over->format = content::pixel_format::rgba8;
+    over->width = 2, over->height = 2;
+    over->pixels = {0, 90, 0, 255, 0, 90, 0, 255, 0, 90, 0, 255, 0, 90, 0, 255};
+    const auto pictures = [&](std::string_view name) -> std::shared_ptr<const content::image> {
+        return name == "under" ? under : over;
+    };
+    auto page = three_lines(games::sequence::menu_page::backing::back);
+    page.background = "under";
+    page.full_colour = "over";
+    games::sequence::menu_screen screen(page, nullptr, pictures);
+    const input::bindings bindings;
+    const input::input_state input(bindings);
+    const auto font = small_font();
+    const games::ui::theme colours;
+    // The red and green of a corner, at 2 pixels to a unit in full colour and in 256 colours.
+    const auto corner = [&](render::renderer& r) {
+        games::ui::screen_context ctx{r, input, font, colours};
+        screen.draw(ctx);
+        const auto& shown = r.screen_image();
+        if (shown.format == content::pixel_format::indexed8)
+            return std::pair{int{r.palette().colors[shown.pixels.front()].r}, 0};
+        return std::pair{int{shown.pixels[0]}, int{shown.pixels[1]}};
+    };
+    render::two_plane_renderer full(2, page.space);
+    EXPECT_EQ(corner(full), (std::pair{0, 90}));
+    render::indexed_renderer indexed(page.space);
+    EXPECT_EQ(corner(indexed), (std::pair{200, 0}));
+}
+
 TEST(menu_screen, a_page_asked_again_after_what_it_opened_has_gone) {
     auto session = new_session();
     int asked = 0;
@@ -774,7 +931,8 @@ TEST(menu_screen, centred_words_stand_in_the_middle_of_their_bar) {
     const auto marked = [](bool centred, const std::string& label) {
         auto session = new_session();
         auto page = three_lines(games::sequence::menu_page::backing::back);
-        page.centred = centred;
+        page.lines_place =
+            centred ? games::sequence::align::centre : games::sequence::align::left;
         const auto lines = [label] {
             std::vector<games::sequence::live_line> out;
             for (const auto& words : {std::string("X"), label})
@@ -810,10 +968,9 @@ TEST(menus, the_words_of_the_lines_are_at_the_left_unless_the_page_centres_them)
         return R"({"pages": {"main_menu": {"lines": {"step": 30)" + lines +
                R"(}, "choices": [{"label": "x", "action": "quit"}]}}})";
     };
-    EXPECT_FALSE(read_menus(with("").c_str()).page("main_menu")->centred);
-    EXPECT_FALSE(read_menus(with(R"(, "align": "left")").c_str()).page("main_menu")->centred);
+    EXPECT_FALSE(read_menus(with("").c_str()).page("main_menu")->lines_look().centred);
+    EXPECT_FALSE(read_menus(with(R"(, "align": "left")").c_str()).page("main_menu")->lines_look().centred);
     const auto set = read_menus(with(R"(, "align": "centre")").c_str());
-    EXPECT_TRUE(set.page("main_menu")->centred);
     EXPECT_TRUE(set.page("main_menu")->lines_look().centred);
     for (const char* wrong : {R"("right")", R"("")", "1"}) {
         const auto made =

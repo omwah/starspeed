@@ -4,9 +4,9 @@
 // layers (a mouth) following it.
 
 #include "games/common/animation/sprite.h"
+#include "games/common/screens/sprite_colour.h"
 #include "render/renderer.h"
 
-#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,15 +23,19 @@ struct sprite_scale {
 };
 
 /// Draws frame `frame` of `sheet` with the frame's origin at (`x`, `y`) of `v`, flipped left to
-/// right where `flipped` (about the origin), each colour put through `remap` where it is given
-/// (`renderer::draw_sprite_remapped`). With a `scale`, (`x`, `y`) is in scaled units and the frame
-/// is stretched nearest-neighbour from the place its top left corner scales to the place its
-/// bottom right one does, so that frames side by side stay side by side. Returns what was drawn.
-std::optional<render::rect>
-draw_sprite_frame(render::renderer& r, const render::view& v, int x, int y,
-                  const animation::sprite_sheet& sheet, int frame, bool flipped,
-                  const std::array<render::color_index, 256>* remap = nullptr,
-                  sprite_scale scale = {});
+/// right where `flipped` (about the origin), its colours those `dye` makes of them where it is
+/// given (`renderer::draw_sprite_remapped`; a frame in full colour by its dye mask, and unchanged
+/// without one). With a `scale`, (`x`, `y`) is in scaled units and the frame is stretched
+/// nearest-neighbour from the place its top left corner scales to the place its bottom right one
+/// does, so that frames side by side stay side by side; a frame in full colour is scaled with
+/// smooth edges. `kept` holds the pictures made of frames in full colour from one drawing to the
+/// next (none: they are made each time). Returns what was drawn.
+std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render::view& v, int x,
+                                              int y, const animation::sprite_sheet& sheet,
+                                              int frame, bool flipped,
+                                              const sprite_dye* dye = nullptr,
+                                              sprite_scale scale = {},
+                                              sprite_pictures* kept = nullptr);
 
 /// A sprite as it plays, with its layers (a mouth) following it: the body plays a tag, each layer
 /// the tag the sprite's `tags` names for it there, or one of the same name, or its first frame,
@@ -52,8 +56,7 @@ public:
     /// Draws the figure with its origin at (`origin_x`, `origin_y`) of a scene whose top left
     /// corner is at (`x`, `y`) of `v`, all of it at `scale`: the body, its layers over it.
     void draw(render::renderer& r, const render::view& v, int x, int y, int origin_x, int origin_y,
-              sprite_scale scale = {},
-              const std::array<render::color_index, 256>* remap = nullptr) const;
+              sprite_scale scale = {}, const sprite_dye* dye = nullptr) const;
     /// The rectangle of the body's frame shown, its origin at (`origin_x`, `origin_y`) (none:
     /// no frame).
     std::optional<render::rect> bounds(int origin_x, int origin_y) const;
@@ -78,6 +81,7 @@ private:
     animation::sprite_player body_;
     std::vector<animation::sprite_player> layers_;
     bool ended_ = false;
+    mutable sprite_pictures kept_; ///< of its frames in full colour, as they were last drawn
 };
 
 /// A talk's speaker that is a sprite, as it plays.

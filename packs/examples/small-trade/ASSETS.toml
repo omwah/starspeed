@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "18bafe2c751adcbee0bfadfe25acfae655d56f46fd1246aa72dbae49511784d5"
+sha256 = "165bd35aef63474d148d8bb695a4172d1794f96a8fb50bcf0c20ca735fbaa832"
 licence = "CC0-1.0"
 
 [[file]]
@@ -183,7 +183,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "1bff9a17cbf0926ddddbc4c724eadfd33628f3bc49b240455425db77d9990a5c"
+sha256 = "ad64e7b6525c452c06113b15bcbfd05ddbc3c69522e1e3c57d648c97153ffdcf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -244,7 +244,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "28f4f4abab9e86badc890525a6fedf9bac2a936526209aa483b1435a7a5a70df"
+sha256 = "1b28facbcf16ab9c78c24bf7640d171cb14eb341c64eab1de22880e86610f833"
 licence = "CC0-1.0"
 
 # prompt: one wide 16:9 retro science-fiction illustration, no text or lettering: a painted navigation star-chart seen from straight above that fills the whole picture edge to edge, with no frame, no border, no lamps and no machinery. A dark deep-blue starfield dusted with many tiny faint stars and a soft violet nebula haze, thin pale-blue gridlines and a few clearly visible concentric range rings centred in the middle, the middle two thirds calm so that markers can be drawn over it, slightly darker toward the edges, no large bright stars, no planets, no ships, flat painted style. Four of the pack's own pictures were passed as style references only (palette, painted look, lighting).
@@ -277,7 +277,7 @@ path = "pictures/lamp_hall.png"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
 inputs = ["tools/palette.json"]
-sha256 = "f1224756077c414f8541956088f3e9f09502585e900d8d1ee05c82279bd6ceb4"
+sha256 = "98d3d89c05fedba1e6b9a588a11e34b24f30ed982ab7614b72bef330b063692d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -503,16 +503,10 @@ licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/2d/quayfolk.json"
-generator = "hand-written"
-sha256 = "087492d02f1a3e34eb975e196f2bf96feba8cb1d4e12b6e3aebe3bb07b3039e7"
-licence = "CC0-1.0"
-
-[[file]]
-path = "scenes/2d/quayfolk.png"
-generator = "tools/art.py"
-command = "python3 tools/art.py"
-inputs = ["tools/palette.json"]
-sha256 = "b3fc67f23f27a9459336718cbfbd4705475c919cb7b6f4b7ecd7a20e68873c3a"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "569ecea78ae48b8f10913ea18730ee20757de2fe37425f835380e3ff423b4a3c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -532,16 +526,10 @@ licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/2d/wickers.json"
-generator = "hand-written"
-sha256 = "729b080af99037dab680a19dd3be2cc1f6fc8d6e03dc03018b1d938f40069986"
-licence = "CC0-1.0"
-
-[[file]]
-path = "scenes/2d/wickers.png"
-generator = "tools/art.py"
-command = "python3 tools/art.py"
-inputs = ["tools/palette.json"]
-sha256 = "dd2d3cbe60bf2a9259afd408f4c1f60835ec8119f646777934b9341a0973bfb5"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "b3bc359a0f23b93ac61b337c4e7efb4d47f218af49ffac58f500f144eae893cf"
 licence = "CC0-1.0"
 
 [[file]]
@@ -578,48 +566,80 @@ licence = "CC0-1.0"
 path = "sprites/captain.json"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "fe0e43689b6f09ff318db4be66c2d6f8d28501de64eddd2d0ddafbc54f5e0e4b"
+inputs = ["tools/soft.py"]
+sha256 = "24b9872f275a6bb72675941fb9a922a09f75229a7f0f55ebdabfcfc12d51af66"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/captain.png"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "7272840ff8f61f6c0df66a7dfef0de1c2bbcc40395ad0df48c30249f96599a27"
+inputs = ["tools/soft.py"]
+sha256 = "62b03b547dc14c90307bd4d4d04cd5054a36369eef22e9d6f275c1fd2ff4d4b3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/keeper.json"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "215950078fd39deeb9793d4ca4b3de89bb77fa42bc3280a1990f67ef72b413db"
+inputs = ["tools/soft.py"]
+sha256 = "90b048dac8a76fe22faf7f2304352558d9317459dce3d619a9878c93c5997d90"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/keeper.png"
 generator = "tools/actor_art.py"
 command = "python3 tools/actor_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "b778caae22c71f8c5ee7f412777920774d31f9068814c96a257cd9edb0da1aba"
+inputs = ["tools/soft.py"]
+sha256 = "9389fb8d3705fbfda08df9a2e73ffa12ec875f50a5d34553701f4e97456da8b6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/lamp_wheel.json"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "7282046933b1aa32959009d222ef031e821de687aa67c3cfdadcc5564063ab12"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "0da3bbca51f3a7a06498cfdb41c26c919cfe9c6ae08eb10d0bcb8276da2a6f2d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/lamp_wheel.png"
 generator = "tools/room_art.py"
 command = "python3 tools/room_art.py"
-inputs = ["tools/palette.json"]
-sha256 = "e77563adcecc1984144afe3e0242f0a99afa104131a88db8dd27cfa15bca6bac"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "4a419a25b3acc74b9ac38a8236e3a5d1819db5c012ba495c7eac2091b30d3ecb"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/quayfolk.json"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "22f3146de52152d96cfd33b48655fdd111cd411464536b7925079301dcc256bd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/quayfolk.png"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "f1f58a3c97aeda67b85e3bf06055d5619d30da74b6dd56364342ebfd1d0b0e26"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/wickers.json"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "5ab8719ef5b66a6b5a8fa9d30e4738c933153d49c87d3cc0434e01254d54482f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/wickers.png"
+generator = "tools/speakers.py"
+command = "python3 tools/speakers.py"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "940bd18e946852b982fea91029521b44c032243193e6cab773c0ba54f5b7f365"
 licence = "CC0-1.0"
 
 [[file]]
@@ -631,13 +651,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/actor_art.py"
 generator = "hand-written"
-sha256 = "26c182665bab83ce73179308b0f1aa713141856e68dbcd97579dfa59b178e64a"
+sha256 = "1d398ced39cb3f437c1b228758a28d3d9030c7fb56dbd65775e1e406ddc4e2dd"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/art.py"
 generator = "hand-written"
-sha256 = "55aa9022a8d66083c9471fc141144f7fb14f9797dfbd2006dbd8cb36cb42bcf7"
+sha256 = "ac665bfff442d7b1d8c19fba13dae4e9f8e530f0d2af227afaf6e5fca99c1c65"
 licence = "CC0-1.0"
 
 [[file]]
@@ -649,7 +669,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "b029604019943b029044cd56e8f44605e921bcbb2917a8fa4bbac7fb5b261d5e"
+sha256 = "3841310b21d91c6fccf1a522f8d1adb6b2750de89c83865f78bc776e01cae62a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -675,7 +695,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/pngio.py"
 generator = "hand-written"
-sha256 = "06ced44bb56cab9d8b916a1c803a82dfeb2b74782a65acd9ea0cd616230cf676"
+sha256 = "bbeee4750f20519f806c20669b1df52f500bee0573bf4da8d6cef277f2d409ff"
 licence = "CC0-1.0"
 
 [[file]]
@@ -687,13 +707,25 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/room_art.py"
 generator = "hand-written"
-sha256 = "925c2bee451de22763765692d927acc14e1968ad4dadaccc18545f52ec994ee0"
+sha256 = "54050c8c49c8199780731fd01b600387f92fc40472b7cc703e4dc696dc2840c7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/soft.py"
+generator = "hand-written"
+sha256 = "cd86ab05530b5449cdf61b31b773929e76ca53d9c8f71a8e3edef9709073ed62"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/sounds.py"
 generator = "hand-written"
 sha256 = "1be223f3b395dbe2d02bf90463f7af1c027da1181edb3f3a2ae07b874efea731"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/speakers.py"
+generator = "hand-written"
+sha256 = "c168cd79a513d204bddb9e82005638e48e3ab76771f1f3dba591ebf2c59d9b07"
 licence = "CC0-1.0"
 
 [[file]]

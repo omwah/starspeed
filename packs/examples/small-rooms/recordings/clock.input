@@ -1,27 +1,24 @@
 starspeed-input 1
 # expect-screen: room.chandlery
-# Small Rooms: into the chandlery as harbour.input goes. A click on the curtain walks the captain to it, and its exit
-# goes on to the workshop by its entry "shop". A click on the brass key (a sprite, pointed at by its pixels) takes it
-# from the pegboard; Return skips the captain's words. A click on the signal lantern (an Aseprite sprite) puts up a
-# choice of its shutters: Up twice and Return take "Green.", and the lantern shows green. A click on the doorway goes
-# back to the chandlery by its entry "workshop"; a click on the tide clock winds it (its state "winding", twice round,
-# then "running") and it chimes (its frames fire "chime", which rings the bell). Return skips Maren's words; a click
-# on her shows her talk, which opens at its "thanks" state now (room_state:thanked=1 and room_state:state:maren:nod);
-# Return goes on, Down and Return take "Let the clock chime." (room_state:state:clock:chime).
+# Small Rooms: New game starts on the quay, and a click on the chandlery's door goes in. A click on the curtain walks
+# the captain to it, and its exit goes on to the workshop by its entry "shop". A click on the brass key (a sprite,
+# pointed at by its pixels) takes it from the pegboard; Return skips the captain's words. A click on the signal lantern
+# (an Aseprite sprite) puts up a choice of its shutters: Up twice and Return take "Green.", and the lantern shows green.
+# A click on the doorway goes back to the chandlery by its entry "workshop"; a click on the tide clock winds it (its
+# state "winding", twice round, then "running") and it chimes (its frames fire "chime", which rings the bell). Return
+# skips Maren's words; a click on her shows her talk, which opens at its "thanks" state now (room_state:thanked=1 and
+# room_state:state:maren:nod); Return goes on, Down and Return take "Let the clock chime."
+# (room_state:state:clock:chime).
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
 # 720, which in a room are the room's own.
 seed 3
 intro 0
 10 down key:return
 11 up key:return
-40 down key:return
-41 up key:return
-80 down key:return
-81 up key:return
-150 down key:return
-151 up key:return
-200 down key:return
-201 up key:return
+60 pointer 574 340
+61 pointer 576 342
+70 down mouse:left
+71 up mouse:left
 300 pointer 830 398
 301 pointer 832 400
 310 down mouse:left

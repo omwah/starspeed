@@ -5,7 +5,7 @@
   "seed": 5,
   "objects": [
     {"id": "front_door", "name": "The door to the quay", "area": {"box": [138, 218, 108, 262]},
-     "walk_to": [192, 497], "facing": "n", "exit": "leave"},
+     "walk_to": [192, 497], "facing": "n", "exit": {"room": "quay", "entry": "shop"}},
     {"id": "window", "name": "The window on the harbour", "area": {"box": [392, 232, 240, 138]},
      "walk_to": [440, 500], "facing": "n"},
     {"id": "clock", "name": "The tide clock", "sprite": "tide_clock", "at": [320, 487],

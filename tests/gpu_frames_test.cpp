@@ -31,6 +31,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -248,9 +249,9 @@ TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out
     speaker->sheet = body;
     speaker->at_x = 10, speaker->at_y = 12;
     speaker->least = 5, speaker->per_letter = 1, speaker->most = 40;
-    std::array<color_index, 256> remap{};
+    auto remap = games::screens::sprite_dye::none();
     for (int i = 0; i < 256; ++i)
-        remap[static_cast<std::size_t>(i)] = static_cast<color_index>(255 - i);
+        remap.table[static_cast<std::size_t>(i)] = static_cast<color_index>(255 - i);
     for (const int k : {1, 2, 3}) {
         SCOPED_TRACE(k);
         two_plane_renderer r(k, space_of(48, 30));
@@ -267,6 +268,44 @@ TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out
             expect_same(r, "tick " + std::to_string(tick));
             talker.step();
         }
+    }
+}
+
+TEST_F(gpu_frame, a_sprite_in_full_colour_with_a_soft_shadow_comes_out_as_in_software) {
+    // (A solid middle, edges that thin out and a black shadow of a quarter and less, dyed or not,
+    // turned about and at other scales, over a floor of the palette and over one in full colour.)
+    games::animation::sprite_sheet sheet;
+    games::animation::sprite_frame f;
+    f.w = 12, f.h = 10, f.origin_x = 6, f.origin_y = 8, f.part_x = 1, f.part_y = 2;
+    f.picture.width = 10, f.picture.height = 7;
+    f.picture.format = content::pixel_format::rgba8;
+    f.dye_mask.width = 10, f.dye_mask.height = 7;
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 10; ++x) {
+            const bool solid = x > 2 && x < 7 && y < 5;
+            const int a = solid ? 255 : y >= 5 ? 64 - 6 * std::abs(x - 5) : 25 * x;
+            for (const int v : {solid ? 40 * x % 256 : 0, solid ? 200 : 0, solid ? 30 * y : 0, a})
+                f.picture.pixels.push_back(static_cast<std::uint8_t>(v));
+            f.dye_mask.pixels.push_back(static_cast<std::uint8_t>(solid && x < 5 ? 40 + y : 0));
+        }
+    sheet.frames.push_back(f);
+    auto dye = games::screens::sprite_dye::none();
+    for (int i = 40; i < 50; ++i)
+        dye.table[static_cast<std::size_t>(i)] = static_cast<color_index>(i + 100);
+    for (const int k : {1, 2}) {
+        SCOPED_TRACE(k);
+        two_plane_renderer r(k, space_of(60, 40));
+        r.set_palette(0, ramp());
+        r.clear(0, 90);
+        r.draw_sprite({}, 0, 20, rgba_picture(60, 20, {90, 120, 60, 255}));
+        games::screens::sprite_pictures kept;
+        for (int row = 0; row < 2; ++row) {
+            const int y = 14 + 20 * row;
+            games::screens::draw_sprite_frame(r, {}, 8, y, sheet, 0, false, nullptr, {}, &kept);
+            games::screens::draw_sprite_frame(r, {}, 24, y, sheet, 0, true, &dye, {}, &kept);
+            games::screens::draw_sprite_frame(r, {}, 28, y, sheet, 0, false, &dye, {3, 2}, &kept);
+        }
+        expect_same(r, "full colour");
     }
 }
 

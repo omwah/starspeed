@@ -1,0 +1,28 @@
+starspeed-input 1
+# expect-screen: room.quay
+# Small Rooms: New game starts on the quay (rules/new_game.json), the captain just off the boat. A click on the floor
+# walks the captain across the quay, a click on the chandlery's door goes in, and a click on the shop's front door comes
+# out again by the quay's entry "shop". Escape opens the Pause menu, as nothing lies under the room, and Escape closes it.
+# The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
+# 720, which in a room are the room's own.
+seed 3
+intro 0
+10 down key:return
+11 up key:return
+60 pointer 698 598
+61 pointer 700 600
+70 down mouse:left
+71 up mouse:left
+260 pointer 574 340
+261 pointer 576 342
+270 down mouse:left
+271 up mouse:left
+460 pointer 190 340
+461 pointer 192 342
+470 down mouse:left
+471 up mouse:left
+640 down key:escape
+641 up key:escape
+680 down key:escape
+681 up key:escape
+720 end

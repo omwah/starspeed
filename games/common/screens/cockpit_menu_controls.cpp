@@ -49,21 +49,9 @@ void cockpit_menu_screen::dress() {
     const auto& asked = assets_.layout.menu_controls;
     const auto* const scheme =
         asked.colours ? &*asked.colours : ui::colours_of_scheme(asked.scheme);
-    std::vector<content::rgb> colours;
-    if (scheme)
-        for (const auto& c : ui::scheme_colour_names)
-            colours.push_back(scheme->*c.colour);
-    else
-        colours.assign(ui::default_scheme_colours().begin(), ui::default_scheme_colours().end());
-    int entry = 255;
-    for (std::size_t i = colours.size(); i-- > 0;) {
-        while (entry > 0 && used[entry])
-            --entry;
-        if (entry <= 0)
-            break;
-        looked.colors[static_cast<std::size_t>(entry)] = colours[i];
-        assets_.palette.colors[static_cast<std::size_t>(entry--)] = colours[i];
-    }
+    for (const int entry : ui::put_scheme_colours(asked.scheme, asked.colours, used, looked))
+        assets_.palette.colors[static_cast<std::size_t>(entry)] =
+            looked.colors[static_cast<std::size_t>(entry)];
     auto theme =
         scheme ? ui::scheme_theme(*scheme, looked) : ui::scheme_theme(ui::default_scheme, looked);
     for (const auto& [name, own] : asked.theme)

@@ -1,7 +1,7 @@
 {
   "format": 5,
   "made_by": "tools/boarding_sheets.py",
-  "made_print": "65eb1b46eb2e1d1ec0cfcdf33653e18f92141038b2f172a1a7e9b90a54e36407",
+  "made_print": "84acc684a1501efde343351d9abc0b5e71b246f33c7f9aa52ed75572e339f826",
   "space": [1920, 1080],
   "backdrop": "tug_lock_room",
   "outline": false,
@@ -15,6 +15,18 @@
       "name": "The hoist",
       "walk_to": [1583, 967],
       "facing": "s"
+    },
+    {
+      "id": "hoist_floor",
+      "sprite": "boarding_hoist_tug_lock_floor",
+      "baseline": 1,
+      "states": {
+        "here": {"tag": "here"},
+        "away": {"tag": "away"},
+        "going": {"tag": "going", "next": "away"},
+        "coming": {"tag": "coming", "next": "here"}
+      },
+      "state": "here"
     },
     {"id": "locker_floor", "sprite": "suit_locker_floor", "baseline": 1},
     {

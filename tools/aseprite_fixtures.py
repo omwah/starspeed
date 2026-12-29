@@ -18,7 +18,10 @@ What it writes (the art is a few coloured blocks, made here):
   speaker.json, speaker.png the same sprite written as a sprite's JSON and its sheet, worked out here on their own: the
                            test holds the two routes to give the same sprite
   uuid.ase                 a small sprite whose layers carry UUIDs
-  rgba.ase, grey.ase       full colour and grey: refused
+  rgba.ase                 full colour, one layer: read
+  rgba_layers.ase          full colour, a half-clear cel in a layer half opaque over an opaque one: read
+  rgba_multiply.ase        full colour, a layer in the mode Multiply: refused
+  grey.ase                 grey: refused
   other_palette.ase        entries 5 and 9-11 not the test palette's: refused
   transparent3.ase         its transparent colour entry 3: refused
   tilemap.ase              a tilemap layer: refused
@@ -162,8 +165,8 @@ def old_palette_chunk(colours):
     return chunk(0x0004, body)
 
 
-def layer_chunk(name, flags=1, kind=0, level=0, uuid=None, tileset=None):
-    body = struct.pack("<HHHHHHB", flags, kind, level, 0, 0, 0, 255) + bytes(3) + text(name)
+def layer_chunk(name, flags=1, kind=0, level=0, uuid=None, tileset=None, blend=0, opacity=255):
+    body = struct.pack("<HHHHHHB", flags, kind, level, 0, 0, blend, opacity) + bytes(3) + text(name)
     if tileset is not None:
         body += struct.pack("<I", tileset)
     if uuid is not None:
@@ -370,6 +373,13 @@ def files():
     out["speaker.json"], out["speaker.png"] = speaker_json()
     out["uuid.ase"] = small(uuid=True)
     out["rgba.ase"] = small(depth=32)
+    under = [(200, 100, 40, 255)] * 11 + [(0, 0, 0, 0)]
+    for name, blend in (("rgba_layers.ase", 0), ("rgba_multiply.ase", 1)):
+        out[name] = ase(4, 3, [(100, [
+            palette_chunk(PALETTE), layer_chunk("body"), layer_chunk("shade", blend=blend, opacity=128),
+            cel_chunk(0, dict(kind="fixed", w=4, h=3, pixels=b"".join(bytes(c) for c in under))),
+            cel_chunk(1, dict(kind="raw", w=2, h=3, pixels=bytes((0, 0, 255, 128)) * 6)),
+            tags_chunk([("idle", 0, 0, 0, 0)])])], depth=32)
     out["grey.ase"] = small(depth=16)
     other = list(PALETTE)
     for e in (5, 9, 10, 11):

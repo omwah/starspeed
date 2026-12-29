@@ -189,11 +189,9 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
             return {};
         };
         for (const auto& name : saving.checkpoints) {
+            // (A room is one by itself: a game saved in it resumes in it, with nothing under it.)
             if (name == "room")
-                return fail(errc::invalid,
-                            std::string(saving_file) +
-                                ": 'room' is no checkpoint: a room is saved in inside one, "
-                                "named in 'inside' (\"room\": \"system_page\")");
+                continue;
             if (auto ok = check(name); !ok)
                 return std::unexpected(ok.error());
         }
@@ -213,6 +211,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
             if (auto ok = check(page); !ok)
                 return std::unexpected(ok.error());
         }
+        if (auto ok = g->judge_new_game(); !ok)
+            return std::unexpected(ok.error());
     }
     g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;

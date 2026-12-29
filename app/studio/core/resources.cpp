@@ -421,9 +421,10 @@ resource_list resources_of(studio_session& on) {
         if (in_folder(path, "sprites/", ".json")) {
             const auto name = stem_in(path, "sprites/", ".json");
             resource one{"sprite", name, name, {path}, 0, {}, {}};
-            if (const auto sheet = "sprites/" + text_in(doc_of(pack, path), "sheet");
-                files.contains(sheet))
-                one.files.push_back(sheet);
+            const auto doc = doc_of(pack, path);
+            for (const char* key : {"sheet", "dye_mask"})
+                if (const auto picture = "sprites/" + text_in(doc, key); files.contains(picture))
+                    one.files.push_back(picture);
             out.all.push_back(std::move(one));
         }
     add_sounds(on, files, out);

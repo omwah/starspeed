@@ -102,6 +102,21 @@ TEST(pack_picture_check, a_full_colour_menu_background_is_told_with_what_it_does
         << joined(lines);
 }
 
+TEST(pack_picture_check, a_picture_in_full_colour_over_a_menu_is_told_when_it_cannot_be_shown) {
+    EXPECT_TRUE(lines_of(copy_of("small-rooms", "pcheck_rooms")).empty());
+    const auto pack = copy_of("small-rooms", "pcheck_view");
+    fs::copy_file(pack / "pictures/title.png", pack / "pictures/title_full.png",
+                  fs::copy_options::overwrite_existing);
+    fs::remove(pack / "pictures/pause_full.png");
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"menus.json: page 'main_menu'", "'full_colour' names",
+                             "pictures/title_full.png", "is a palette picture",
+                             "It must be an RGB or RGBA PNG"}))
+        << joined(lines);
+    EXPECT_TRUE(says(lines, {"layouts/window_pages.json", "there is no picture 'pause_full'"}))
+        << joined(lines);
+}
+
 TEST(pack_picture_check, a_full_colour_system_picture_is_told_for_the_page_that_would_show_none) {
     const auto pack = copy_of("small-trade", "pcheck_system");
     make_full_colour(pack / "pictures/systems/quay.png");
@@ -216,6 +231,10 @@ TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not
 
 TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_readers_words) {
     const auto pack = copy_of("small-trade", "pcheck_sheets");
+    // (A flip-book, which is a palette picture, in the place of the sprite the example ships.)
+    for (const char* file : {"quayfolk.json", "quayfolk.png"})
+        fs::copy_file(source / "tests/fixtures/scenes" / file, pack / "scenes/2d" / file,
+                      fs::copy_options::overwrite_existing);
     make_full_colour(pack / "scenes/2d/quayfolk.png");
     make_full_colour(pack / "scenes/2d/quay.png");
     const auto lines = lines_of(pack);

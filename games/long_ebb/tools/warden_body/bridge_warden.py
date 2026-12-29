@@ -2,7 +2,8 @@
 
     blender --background --factory-startup --python bridge_warden.py -- <out dir> <frames|name,...> [eyes=<kind>] [samples=<n>]
 
-Every frame is <out dir>/<frame>.png, twice as large as in the sprite. The cloth goes on from pose to pose, so a movement
+Every frame is <out dir>/<frame>.png, twice as large as in the sprite, and beside it its shadow on the floor,
+<frame>.shadow.png. The cloth goes on from pose to pose, so a movement
 is always gone through whole; frames there already are not rendered again. bridge_warden_sheet.py makes the sprite."""
 import os
 import sys
@@ -15,6 +16,7 @@ import bpy  # noqa: E402
 import blend as B  # noqa: E402
 import bridge_room as room  # noqa: E402
 from blend import pal  # noqa: E402
+from floor_shadow import FloorShadow  # noqa: E402
 from warden_frames import FRAMES, KINDS, SIZE, TURN, TURNS, movement, turning  # noqa: E402
 
 R = room.R
@@ -51,6 +53,14 @@ def main():
     s.render.border_min_y, s.render.border_max_y = max(0, 1 - (y + BOX[1]) / room.HEIGHT), 1 - y / room.HEIGHT
     s.render.film_transparent = True
     s.render.image_settings.color_mode = "RGBA"
+    shadow = FloorShadow(floor)
+
+    def shoot(name):
+        shadow.render(os.path.join(out, name + ".shadow.png"))
+        s.render.filepath = os.path.join(out, name + ".part.png")
+        bpy.ops.render.render(write_still=True)
+        os.replace(s.render.filepath, os.path.join(out, name + ".png"))
+
     W.settle(movement("stand", 0), steps=12)
     for what, ticks in KINDS.items():
         want = [n for n in names if n.split("_")[0] == what and not os.path.exists(os.path.join(out, n + ".png"))]
@@ -73,9 +83,7 @@ def main():
                 if name in want:
                     W.root.rotation_euler = (0, 0, R(turn))
                     W.lift(.16 if way == "s" else 0.0)
-                    s.render.filepath = os.path.join(out, name + ".part.png")
-                    bpy.ops.render.render(write_still=True)
-                    os.replace(s.render.filepath, os.path.join(out, name + ".png"))
+                    shoot(name)
         for i in range(8):                                            # and back to standing, before the next
             W.pose(F.mix(movement(what, n - 1), movement("stand", 0), i / 7))
     for k in range(3):                                                # the quarter turns
@@ -85,9 +93,7 @@ def main():
             if name in names and not os.path.exists(os.path.join(out, name + ".png")):
                 W.root.rotation_euler = (0, 0, R(angles[k]))
                 W.lift(max(0.0, .16 * (1 - angles[k] / 90)))
-                s.render.filepath = os.path.join(out, name + ".part.png")
-                bpy.ops.render.render(write_still=True)
-                os.replace(s.render.filepath, os.path.join(out, name + ".png"))
+                shoot(name)
 
 
 if __name__ == "__main__":

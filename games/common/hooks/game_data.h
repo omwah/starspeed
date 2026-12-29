@@ -10,6 +10,7 @@
 #include "games/common/combat/fleet_ships.h"
 #include "games/common/combat/ship_shape.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/hooks/new_game.h"
 #include "games/common/hooks/save_points.h"
 #include "games/common/hooks/species_layout.h"
 #include "games/common/hooks/traits.h"
@@ -189,6 +190,9 @@ struct game_data {
     combat::ship_shape ship; ///< the player's ship as the game gives it (`rules/ship.json`)
     /// Where the game may be saved (`rules/saving.json`); the originals' rule where it gives none.
     save_points saving;
+    /// Where a new game starts (`rules/new_game.json`); as the game's flow or the original has it
+    /// where it gives none.
+    new_game_start new_game;
     /// The ship's shape resolved against the game's items (null: the game gave none, and its ship
     /// is the original games').
     std::shared_ptr<const combat::ship_layout> ship_layout;

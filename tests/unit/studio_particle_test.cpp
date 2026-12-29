@@ -348,7 +348,7 @@ TEST(StudioParticles, TheFirstOfAPackMakesItsFiles) {
          {"content/lighting.json", "textures/textures.json", kinds, looks, blows})
         fs::remove(on.pack.dir() / file);
     auto manifest = slurp(on.pack.dir() / "game.toml");
-    manifest.replace(manifest.find("\nformat = 10"), 12, "\nformat = 7");
+    manifest.replace(manifest.find("\nformat = 11"), 12, "\nformat = 7");
     spill(on, "game.toml", manifest);
     refused(on, "particle.set", {{"name", "steam"}, {"values", json::object()}},
             "Write format = 8 in game.toml");

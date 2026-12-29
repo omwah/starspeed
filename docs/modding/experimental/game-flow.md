@@ -48,6 +48,10 @@ A flow must not change the game: it is asked, and the campaign opens the screen.
 A flow that answers `game_started` says where a new game begins, so the new game has no opening fight to leave the ship
 adrift ten units off the home base: the ship is at the system it starts in, and its first journey is measured from there.
 
+A pack may say it without a script, and for more kinds of place, in
+[`rules/new_game.json`](packs.md#where-a-new-game-starts-rulesnew_gamejson); the file then stands and the flow is not
+asked where the game begins.
+
 A name the campaign has no screen of, or a screen that cannot be made with the arguments (a system page for a system
 that has none, a screen of content the game lacks), is refused: the reason is written to the error stream, once for each
 name, and the campaign goes on as if the flow had given no answer.

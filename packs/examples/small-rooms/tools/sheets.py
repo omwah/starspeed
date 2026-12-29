@@ -2,15 +2,14 @@
 
     python3 tools/sheets.py <renders>            (the folder render.py was given)
 
-    rooms/tiles/chandlery.png, .tsj     the tile sheets, 64 by 48 pixels a tile, in full colour with their soft shadows,
-    rooms/tiles/workshop.png, .tsj      and the tilesets by which the Tiled editor and the import know them. Each piece
+    rooms/tiles/quay.png, .tsj          the tile sheets, 64 by 48 pixels a tile, in full colour with their soft shadows,
+    ... chandlery, workshop             and the tilesets by which the Tiled editor and the import know them. Each piece
                                         (a door, a barrel, a counter's end) is whole in the sheet, one stamp in Tiled
     tools/pieces.json                   where each piece is, and what of it a thing covers: tools/tiled_rooms.py's
-    tools/palette.json                  the palette's 215 colours, made for the sprites and the drawn pictures together
     sprites/captain, maren, tide_clock, key, fire (.png, .json) and sprites/lantern.ase
 
-A sprite is a palette picture, whose pixels are there or not: its edges are cut at half, and a figure's soft shadow
-is left out but for the dark of it under the feet. Then run backdrops.py, figures.py and tiled_rooms.py, and import the maps.
+The sprites are in full colour, as the rooms are: their edges and their shadows are soft. Then run backdrops.py and
+tiled_rooms.py, and import the maps.
 """
 import json
 import os
@@ -23,10 +22,6 @@ import numpy as np
 from PIL import Image
 
 import aseio
-import backdrops
-import figures
-import palette
-import pngio
 from view import ANGLE, DEPTH, TILE, UNIT, WALL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,9 +39,10 @@ SHOP = ["floor_by_wall", "floor_pool", "wall_plain", "wall_brace", "door_quay", 
         "bell", "books"] + ["loft_stores", "loft_goods"] * (WALL > 7) + ["ship_hung"] * (WALL > 8)
 WORK = ["sfloor", "sfloor_fire", "swall_plain", "swall_door", "swall_window", "swall_lamp", "pegboard", "wall_shelf",
         "stove", "bench", "anvil", "grindstone", "logs", "shavings"]
+QUAY = ["quay", "cart", "landing"]
 # The things that stand on the floor or the counter: a map's hotspots, holes and walk-behinds follow their shapes.
 STANDING = ["barrels", "barrel", "crates", "table", "chair", "stool", "rope_coil", "bucket", "bell", "bench", "anvil",
-            "grindstone"]
+            "grindstone", "cart", "landing"]
 
 
 def load(name):
@@ -196,86 +192,29 @@ def write_sheet(sheet, names, found):
     return rows * COLUMNS
 
 
-# ---- the palette --------------------------------------------------------------------------------------------------
-
-def lab(c):
-    c = np.asarray(c, "f8") / 255
-    c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-    x = c @ np.array([[.4124, .2126, .0193], [.3576, .7152, .1192], [.1805, .0722, .9505]]) / np.array([.9505, 1, 1.089])
-    f = np.where(x > .008856, np.cbrt(x), 7.787 * x + 16 / 116)
-    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
-
-
-def nearest(points, table):
-    out = np.empty(len(points), "i4")
-    for i in range(0, len(points), 20000):
-        out[i:i + 20000] = ((points[i:i + 20000, None] - table[None]) ** 2).sum(-1).argmin(1)
-    return out
-
-
-def make_palette(sprites):
-    """215 colours for what is drawn on the palette: the sprites, and the pictures drawn in the ramps."""
-    random = np.random.default_rng(1)
-    pools = [a[a[..., 3] > 0][:, :3] * 255 for a in sprites]
-    palette.BY_RAMP = True
-    ramps = np.array(palette.ramps())
-    for rows in (backdrops.title().rows, figures.harbourmaster(mouth=1).rows):
-        drawn = np.array(rows).ravel()
-        pools.append(ramps[drawn[(drawn > 0) & (drawn < 216)]])
-    palette.BY_RAMP = False
-    seen = np.concatenate([p[random.integers(0, len(p), min(len(p), 40000))] for p in pools])
-    points = lab(seen)
-    middles = points[random.integers(0, len(points), 1)]
-    far = ((points - middles[0]) ** 2).sum(-1)
-    while len(middles) < 215:       # (each next one likelier the farther it is from those there, so that rare colours count)
-        c = points[random.choice(len(points), p=far / far.sum())]
-        middles = np.vstack([middles, c])
-        far = np.minimum(far, ((points - c) ** 2).sum(-1))
-    for _ in range(25):
-        near = nearest(points, middles)
-        for k in range(215):
-            if (near == k).any():
-                middles[k] = points[near == k].mean(0)
-    near = nearest(points, middles)
-    colours = np.array([seen[near == k].mean(0) if (near == k).any() else seen[0] for k in range(215)]).round().astype(int)
-    colours = colours[np.argsort(colours @ [.3, .59, .11], kind="stable")]
-    write_json("tools/palette.json", ["%02x%02x%02x" % tuple(int(v) for v in c) for c in colours], indent=0)
-
-
 # ---- the sprites --------------------------------------------------------------------------------------------------
 
-def solid(a, feet=None):
-    """A frame with no half-clear pixel. `feet`: keep the darkest of the shadow, that under the feet."""
-    a, dark = a.copy(), is_shadow(a)
-    there = (a[..., 3] >= .5) & ~dark
-    if feet:
-        there |= dark & (a[..., 3] >= feet)
-        a[..., :3][dark] = (.115, .070, .052)
-    a[..., 3] = there
-    a[..., :3][~there] = 0
-    return a
-
-
-def on_palette(a):
-    table = lab(np.array(palette.table())[1:216])
-    rgb = (a[..., :3] * 255 + .5).astype("u1").reshape(-1, 3)
-    colours, which = np.unique(rgb, axis=0, return_inverse=True)
-    out = (nearest(lab(colours), table) + 1)[which.ravel()].reshape(a.shape[:2])
-    out[a[..., 3] == 0] = 0
+def figure(a):
+    """A frame as it is drawn: a soft shadow faded out before the frame's sides and its foot."""
+    a = soft(a)
+    y, dark = np.arange(a.shape[0]), is_shadow(a)
+    fade = np.clip((a.shape[0] - 1 - y) / 14, 0, 1)[:, None].repeat(a.shape[1], 1)
+    a[..., 3][dark] *= fade[dark]
+    out = (a * 255 + .5).astype("u1")
+    out[out[..., 3] < 2] = 0
     return out
 
 
 def write_sprite(name, frames, origin, ticks, tags, hit="pixels", **more):
     h, w = frames[0].shape[:2]
     across = min(len(frames), 15)
-    sheet = np.zeros((-(-len(frames) // across) * h, across * w), "i4")
+    sheet = np.zeros((-(-len(frames) // across) * h, across * w, 4), "u1")
     listed = []
     for i, a in enumerate(frames):
         x, y = i % across * w, i // across * h
-        sheet[y:y + h, x:x + w] = on_palette(a)
+        sheet[y:y + h, x:x + w] = a
         listed.append({"cut": [x, y, w, h], "origin": list(origin), "ticks": ticks[i]})
-    pngio.write_indexed(os.path.join(ROOT, "sprites", name + ".png"), sheet.shape[1], sheet.shape[0], sheet.tolist(),
-                        palette.table())
+    Image.fromarray(sheet).save(os.path.join(ROOT, "sprites", name + ".png"), optimize=True)
     rest = {"tags": tags, **more, "hit": hit}
     text = '{\n  "format": 1,\n  "sheet": "%s.png",\n  "frames": [\n' % name
     text += ",\n".join("    " + json.dumps(f) for f in listed) + "\n  ],\n"
@@ -313,27 +252,25 @@ def write_sprites(shots):
                   "chime": run(13, 16, repeat=3)}, events={"chime": {"13": "chime"}}, points={"head": {"at": [44, 4]}})
     write_sprite("key", shots["key"], (16, 5), [70], {"idle": run(0, 0)})
     write_sprite("fire", shots["fire"], (40, 54), [8] * 4 + [6] * 4, {"low": run(0, 3), "high": run(4, 7)}, hit="box")
-    lantern = [on_palette(a) for a in shots["siglantern"]]
-    h, w = lantern[0].shape
-    aseio.write_indexed(os.path.join(ROOT, "sprites/lantern.ase"), w, h, [(1000, a.tolist()) for a in lantern],
-                        palette.table(), tags=[(n, i, i, 0, 0) for i, n in enumerate(("dark", "red", "green", "white"))],
-                        slices=[("origin", [(0, 28, 72, 1, 1, None)]), ("head", [(0, 28, 4, 1, 1, None)])])
+    lantern = shots["siglantern"]
+    h, w = lantern[0].shape[:2]
+    aseio.write_rgba(os.path.join(ROOT, "sprites/lantern.ase"), w, h, [(1000, [r.tobytes() for r in a]) for a in lantern],
+                     tags=[(n, i, i, 0, 0) for i, n in enumerate(("dark", "red", "green", "white"))],
+                     slices=[("origin", [(0, 28, 72, 1, 1, None)]), ("head", [(0, 28, 4, 1, 1, None)])])
     print("wrote sprites/lantern.ase")
 
 
 def main():
     found = {}
-    tiles = {sheet: write_sheet(sheet, names, found) for sheet, names in (("chandlery", SHOP), ("workshop", WORK))}
+    tiles = {sheet: write_sheet(sheet, names, found) for sheet, names in (("quay", QUAY), ("chandlery", SHOP), ("workshop", WORK))}
     with open(os.path.join(HERE, "pieces.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write('{\n "angle": %s, "floor": %s, "wall": %d, "front_row": %d,\n "columns": %d, "tile": [%d, %d], "tiles": %s,\n'
                 % (json.dumps(ANGLE), json.dumps(round(FLOOR, 4)), WALL, FRONT_ROW, COLUMNS, TW, TH, json.dumps(tiles)))
         f.write(' "pieces": {\n%s\n }\n}\n' % ",\n".join("  %s: %s" % (json.dumps(n), json.dumps(p)) for n, p in found.items()))
     print("wrote tools/pieces.json")
-    shots = {name: [solid(load(form % i), feet) for i in range(count)] for name, form, count, feet in (
-        ("captain", "captain_%03d", 96, .62), ("maren", "maren_%03d", 53, None), ("clock", "clock_%02d", 17, None),
-        ("key", "key_%03d", 1, None), ("fire", "fire_%03d", 8, None), ("siglantern", "siglantern_%03d", 4, None))}
-    make_palette([np.concatenate([a.reshape(-1, 1, 4) for a in s]) for s in shots.values()])
-    write_sprites(shots)
+    write_sprites({name: [figure(load(form % i)) for i in range(count)] for name, form, count in (
+        ("captain", "captain_%03d", 96), ("maren", "maren_%03d", 53), ("clock", "clock_%02d", 17), ("key", "key_%03d", 1),
+        ("fire", "fire_%03d", 8), ("siglantern", "siglantern_%03d", 4))})
 
 
 if __name__ == "__main__":

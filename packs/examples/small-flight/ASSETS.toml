@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "4e987a5d7a39c80f316033a4767c8bb0e7c2a61cf41088d33098b5219e4fa3b1"
+sha256 = "956e8e5e31acbd7f7ecef6e1b97b16a4811b8a5eb794d98a49cf66a509628209"
 licence = "CC0-1.0"
 
 [[file]]
@@ -144,7 +144,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "9d2ca181c532b59d5886897de84cf7a0ed2bfcb682ab30ee36bdaaba6a92445e"
+sha256 = "154dd54d95030b7d02bf180c287c1ccaa3d6836451150e5a1b5bbb376f921a11"
 licence = "CC0-1.0"
 
 [[file]]
@@ -465,7 +465,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/2d/warden.json"
 generator = "hand-written"
-sha256 = "255cdf306ee6b2186a4997e1a2aa154f0a7f9447731868f928902f4641d18067"
+sha256 = "60e7cc72cd2cfb2280924414585397d470557916ccaf5f8e750023fe271dd4fd"
 licence = "CC0-1.0"
 
 [[file]]
@@ -514,8 +514,8 @@ licence = "CC0-1.0"
 path = "sprites/warden.ase"
 generator = "tools/sprites.py"
 command = "python3 tools/sprites.py"
-inputs = ["tools/palette.json"]
-sha256 = "5114a6d8560b94f0d9026f96ef0943bc3260b8487a45b2f7d2e7c843018aba31"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "1586a74892efdcda471a35755635e66d28c224da2b0a57d44fe318631b8592e6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -523,7 +523,7 @@ path = "sprites/warden.json"
 generator = "starspeed-pack sprite import"
 command = "starspeed-pack sprite import sprites/warden.ase"
 inputs = ["sprites/warden.ase"]
-sha256 = "324733cf59eaf1753652281c3dca32cf272a27d3603b46a756a7d25ee139208e"
+sha256 = "316bd29726bf1f4a21694922e57d1576187a7d9a2b207ec13e0777ae14d736bb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -531,15 +531,15 @@ path = "sprites/warden.png"
 generator = "starspeed-pack sprite import"
 command = "starspeed-pack sprite import sprites/warden.ase"
 inputs = ["sprites/warden.ase"]
-sha256 = "ffd7ecf307017270e324a7aec4bfe3f672618c3c37e176982675ea1af4173cbe"
+sha256 = "5c62d4c1aee36e946c0f616038e3d130b92744cf375c10044aac55fb83a4e6c3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/warden_mouth.ase"
 generator = "tools/sprites.py"
 command = "python3 tools/sprites.py"
-inputs = ["tools/palette.json"]
-sha256 = "2cb8c3df6483edbf64f6354a015a6a2784ee9e78642ceb56428b59b70646f408"
+inputs = ["tools/soft.py", "tools/palette.py"]
+sha256 = "e59bf781fcfa0f16953d73c55842ac234539a6ba5893a66e8adca39aa1319bf6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -586,7 +586,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/aseio.py"
 generator = "hand-written"
-sha256 = "8e3df51d40b0ac6b8a7520e188131b8a1cd6fce1c4d725b940931d832a78dd1d"
+sha256 = "226240b4aad868acce0cad0937bceb4e80dca2ae32e8e5038234ed7406e606a6"
 licence = "CC0-1.0"
 
 [[file]]
@@ -658,7 +658,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "e47365bcef78233310846e6f8882aeddcfae52df2cc7bf200cd84d96a900867a"
+sha256 = "7ce06059c3f9c449481a96e7185f750dfa519a9a42457835f697c6d5973606ad"
 licence = "CC0-1.0"
 
 [[file]]
@@ -706,9 +706,15 @@ sha256 = "64ac55164cdd2fff09a403ede2c23aa62cded14260246f5b50c61a662419a7e0"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/soft.py"
+generator = "hand-written"
+sha256 = "8724587f1cf2af4a8a78ad24a5c409cfd1a09359ce290a26e468376aeaf93350"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/sprites.py"
 generator = "hand-written"
-sha256 = "7625ac5ffa1cad3e2bdf9db6589432bd18952e3a8a65d6ae438c99461c44d017"
+sha256 = "18922de249ab5c318a918923ffd94bed30089cd2823d1d2098f11db9ae677c95"
 licence = "CC0-1.0"
 
 [[file]]

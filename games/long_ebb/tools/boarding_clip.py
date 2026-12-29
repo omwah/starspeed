@@ -1,10 +1,10 @@
-"""Puts the renders of tools/boarding_rooms.py on the game's palette and has a pilot walk through them.
+"""Brings the renders of tools/boarding_rooms.py to the look of the game's rooms and has a pilot walk through them.
 
     python3 tools/boarding_clip.py <renders dir> <out dir> stills        # the rooms, empty and with who is in them
     python3 tools/boarding_clip.py <renders dir> <out dir> clip          # the whole way, there and back (boarding.mp4)
 
-The pilot and the automatons are the game's own sprites (the pilot's sheet through a scheme of pilot.json, whose entries
-are left as they are), drawn at the size the ark's bridge draws them. Needs numpy, scipy, Pillow and ffmpeg."""
+The pilot and the automatons are the game's own sprites (the pilot in the colours of the sheet), drawn at the size the
+ark's bridge draws them. Needs numpy, scipy, Pillow and ffmpeg."""
 import json
 import math
 import os
@@ -20,19 +20,19 @@ from scipy.ndimage import gaussian_filter, median_filter
 
 import boarding_rooms as way
 import bridge_room as room
+import full_colour as F
 import quantise as Q
 from pictures import bloom
 
 GAME = os.path.join(HERE, "..")
-P = Q.pal()
 FPS = 30
 TICKS = 70                # the game's to a second
 PACE = room.PILOT_SPEED / room.unit(room.NEAR)      # units of the floor to a second
 
 
 def picture(src, name, first=None, room_of=None):
-    """A render on the palette. The ark's is cooled as her bridge's is (pictures.bridge_room). With `first`, whatever
-    has not moved since that render is taken from it, so that nothing crawls as a hatch opens."""
+    """A render in the rooms' colours (0 to 1), and as it was. The ark's is cooled as her bridge's is (pictures.bridge_room).
+    With `first`, whatever has not moved since that render is taken from it, so that nothing crawls as a hatch opens."""
     rgb = Q.read_rgba(os.path.join(src, name + ".png"), (room.WIDTH, room.HEIGHT))[..., :3].copy()
     name = room_of or name                            # (the room it is of, where its file is named otherwise)
     if name.startswith("tug_bridge"):                 # (past the cut ends of its side walls a sliver of the views outside shows)
@@ -60,7 +60,7 @@ def picture(src, name, first=None, room_of=None):
         moved = gaussian_filter(np.abs(rgb - first).max(axis=-1), 1.5) > 0.014
         rgb = np.where(moved[..., None], rgb, first)
     ours = rgb
-    # (Warm light on blue steel is a dull olive, and the palette's nearest is a strong green: such a grey is made plain.)
+    # (Warm light on blue steel is a dull olive: such a grey is made plain.)
     most, least = rgb.max(axis=-1), rgb.min(axis=-1)
     plain = np.clip((0.42 - (most - least) / np.maximum(most, 0.02)) / 0.12, 0, 1) * (rgb[..., 1] >= rgb[..., 2]) * np.clip((rgb[..., 1] / np.maximum(rgb[..., 0], 0.02) - 0.9) / 0.06, 0, 1)
     rgb = rgb + (rgb.mean(axis=-1, keepdims=True) - rgb) * plain[..., None]
@@ -71,24 +71,14 @@ def picture(src, name, first=None, room_of=None):
     if name.startswith("tug"):
         dull = dull * (1 - np.clip((r / b - 1.12) / 0.1, 0, 1) * np.clip((0.92 - g / r) / 0.04, 0, 1))
     rgb = rgb * (1 + dull * (np.array([0.74, 0.98, 1.26] if name.startswith("ark") else [0.86, 0.99, 1.14], dtype=np.float32) - 1))
-    # (Of the lightest greens only what a green lamp needs.)
-    first, count = P["ramps"]["sesh"]
-    allowed = Q.entries(P, without=["grey", "warden", "sesh", "vellid"]) + list(range(first + 12, first + count))
-    return Q.quantise(bloom(rgb, 0.8, 0.35), sorted(allowed), dither=0.03, p=P), ours
+    return bloom(rgb, 0.8, 0.35), ours
 
 
 class Sprite:
-    def __init__(self, name, scheme=None):
+    def __init__(self, name):
         with open(os.path.join(GAME, "sprites", name + ".json"), encoding="utf-8") as f:
             self.set = json.load(f)
-        self.sheet = Q.read_indexed(os.path.join(GAME, "sprites", self.set["sheet"]))
-        if scheme is not None:
-            with open(os.path.join(GAME, "pilot.json"), encoding="utf-8") as f:
-                suit = next(s for s in json.load(f)["suits"] if s["costume"] == name)
-            table = np.arange(256, dtype=np.uint8)
-            for key, (first, count) in suit["ramps"].items():
-                table[first:first + count] = suit["schemes"][scheme]["colours"][key]
-            self.sheet = table[self.sheet]
+        self.sheet = Image.open(os.path.join(GAME, "sprites", self.set["sheet"])).convert("RGBA")
         self.tags = dict(self.set["tags"])
         for tag, t in list(self.tags.items()):
             if "mirror_as" in t:
@@ -107,8 +97,8 @@ class Sprite:
                 break
             ticks -= f["ticks"]
         x, y, w, h = f["cut"]
-        cut, (ox, oy) = self.sheet[y:y + h, x:x + w], f["origin"]
-        return (cut[:, ::-1], w - ox, oy) if t.get("mirrored") else (cut, ox, oy)
+        cut, (ox, oy) = self.sheet.crop((x, y, x + w, y + h)), f["origin"]
+        return (cut.transpose(Image.Transpose.FLIP_LEFT_RIGHT), w - ox, oy) if t.get("mirrored") else (cut, ox, oy)
 
     def draw(self, onto, tag, ticks, at, clip=None):
         """Draws a frame with its feet at a place of the floor, as large as the room has it there."""
@@ -116,18 +106,16 @@ class Sprite:
         k = room.unit(at[1]) / room.unit(room.NEAR)
         px, py = room.seen(*at)
         x0, y0 = int(round(px - ox * k)), int(round(py - oy * k))
-        w, h = int(round(cut.shape[1] * k)), int(round(cut.shape[0] * k))
-        cols = np.minimum((np.arange(w) / k).astype(int), cut.shape[1] - 1)
-        rows = np.minimum((np.arange(h) / k).astype(int), cut.shape[0] - 1)
-        part = cut[rows][:, cols]
+        w, h = int(round(cut.width * k)), int(round(cut.height * k))
+        part = np.asarray(cut.resize((w, h), Image.LANCZOS), np.float32) / 255
         X0, Y0, X1, Y1 = max(0, x0), max(0, y0), min(onto.shape[1], x0 + w), min(onto.shape[0], y0 + h)
         if X0 >= X1 or Y0 >= Y1:
             return
         part = part[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
-        there = part > 0
+        a = part[..., 3:]
         if clip is not None:
-            there &= clip[Y0:Y1, X0:X1]
-        onto[Y0:Y1, X0:X1][there] = part[there]
+            a = a * clip[Y0:Y1, X0:X1, None]
+        onto[Y0:Y1, X0:X1] = part[..., :3] * a + onto[Y0:Y1, X0:X1] * (1 - a)
 
 
 def polygon(pts):
@@ -146,32 +134,32 @@ def doorway(which):
 
 
 class Hoist:
-    """The tug's hoist as it moves: cut from a picture with it and one without."""
+    """The tug's hoist as it moves: cut from a picture with it and one without, by how much of each pixel is its own."""
 
     def __init__(self, src, name, there, gone, at):
-        self.at, self.picture, self.gone = at, there, gone
-        half = way.HOIST["w"] / 2
-        (x, y), k = at, half + 0.12
-        near = np.abs(Rooms.raw(src, name[0]) - Rooms.raw(src, name[1])).max(axis=-1) > 0.028
-        body = [room.seen(x + a * half, y + b * half, 0.12) for a, b in ((-1, 1), (1, 1), (1, -1))]
-        body += [room.seen(x + half, y - half, -0.05), room.seen(x - half, y - half, -0.05), room.seen(x - half, y - half, 0.12)]
-        around = [room.seen(*p) for p in ((x - k, y - k, -0.05), (x + k, y - k, -0.05), (x + k, y + k, 2.1), (x - k, y + k, 2.1))]
-        self.mask = (median_filter(near, size=3) & polygon(around)) | polygon(body)
+        self.at, self.gone = at, gone
+        a = Q.read_rgba(os.path.join(src, name + ".png"), (room.WIDTH, room.HEIGHT))[..., 3]
+        self.sprite = F.cut_out(there, a, gone)
+        # Its shadow: how much darker the room is about it (the light it throws back is let go), brought to nothing farther off.
+        x, y = room.seen(*at)
+        rows, cols = np.mgrid[0:room.HEIGHT, 0:room.WIDTH]
+        out = np.hypot((cols - x) / 330, (rows - y) / 210)
+        dark = 1 - gaussian_filter(there.mean(-1), 2) / np.maximum(gaussian_filter(gone.mean(-1), 2), 0.02)
+        inside = np.minimum(1, a * 4)                 # (under it the shadow goes on, or a light line would be left round it)
+        dark = np.where(inside > 0, np.maximum(dark, 0.45 * inside), dark)
+        self.shadow = np.clip(dark - 0.03, 0, 0.8) * (1 - F.between(out, 0.55, 1))
 
     def draw(self, z, clip=None):
         """The room with the hoist `z` above where it stands."""
-        out = self.gone.copy()
         (x0, y0), (x1, y1) = room.seen(*self.at), room.seen(*self.at, z)
         dx, dy = int(round(x1 - x0)), int(round(y1 - y0))
-        rows, cols = np.nonzero(self.mask)
-        r, c = rows + dy, cols + dx
-        ok = (r >= 0) & (r < room.HEIGHT) & (c >= 0) & (c < room.WIDTH)
-        rows, cols, r, c = rows[ok], cols[ok], r[ok], c[ok]
-        if clip is not None:
-            ok = clip[r, c]
-            rows, cols, r, c = rows[ok], cols[ok], r[ok], c[ok]
-        out[r, c] = self.picture[rows, cols]
-        return out
+        part, left, top = F.trimmed(self.sprite)
+        moved = Image.new("RGBA", (room.WIDTH, room.HEIGHT))
+        moved.paste(Image.fromarray(part, "RGBA"), (left + dx, top + dy))
+        moved = np.asarray(moved, np.float32) / 255
+        a = moved[..., 3:] * (1 if clip is None else clip[..., None])
+        out = self.gone * (1 - self.shadow * max(0.0, 1 - abs(z)))[..., None]
+        return out * (1 - a) + moved[..., :3] * a
 
 
 class Rooms:
@@ -199,7 +187,7 @@ class Rooms:
             self.at[name], base[name] = [shut] + [m[0] for m in made], made[-1][1]
             if name == "tug_lock":
                 gone = picture(src, "tug_lock_up", first)[0]
-                self.hoist[name] = Hoist(src, ("tug_lock.0", "tug_lock_up"), shut, gone, way.LANDED)
+                self.hoist[name] = Hoist(src, "tug_lock_hoist", shut, gone, way.LANDED)
         self.wall = {"tug_lock": way.LOCK["y"], "ark_lock": way.ARK_WALL, "ark_elevator": room.BULKHEAD + 0.1}
         # The crates in the ark's room hide who passes behind them.
         self.clear = np.ones((room.HEIGHT, room.WIDTH), dtype=bool)
@@ -211,7 +199,7 @@ class Rooms:
                 (x0, y0), (x1, y1) = at[i], at[(i + 1) % 4]
                 self.clear &= ~polygon([room.seen(x0, y0, cz), room.seen(x1, y1, cz), room.seen(x1, y1, cz + h), room.seen(x0, y0, cz + h)])
             self.clear &= ~polygon([room.seen(x, y, cz + h) for x, y in at])
-        self.pilot = Sprite("bridge_pilot_1", 0)
+        self.pilot = Sprite("bridge_pilot_1")
         self.fitter, self.porter = Sprite("automaton_fitter"), Sprite("automaton_porter")
         self.loaded, self.part = Sprite("automaton_porter_loaded"), Sprite("automaton_part")
 
@@ -223,7 +211,7 @@ class Rooms:
         x, half, y = way.HOIST["x"], way.HOIST["w"] / 2 + 0.3, way.REAR - 0.12
         self.sill = ~polygon([room.seen(*p) for p in ((x - half - 0.4, y, -0.02), (x + half, y, -0.02), (x + half, y, 0.16), (x + half, y + 0.24, 0.16),
                                                       (x - half - 0.4, y + 0.24, 0.16), (x - half - 0.4, y, 0.16))])
-        self.hoist["tug_bridge"] = Hoist(src, ("tug_bridge", "tug_bridge_down"), there, gone, (way.HOIST["x"], way.HOIST["y"]))
+        self.hoist["tug_bridge"] = Hoist(src, "tug_bridge_hoist", there, gone, (way.HOIST["x"], way.HOIST["y"]))
 
     @staticmethod
     def raw(src, name):
@@ -360,7 +348,7 @@ def main():
     rooms = Rooms(src, steps=what == "clip")
     if what == "stills":
         def keep(name, idx):
-            Q.write_indexed(os.path.join(out, name + ".png"), idx, P, clear=False)
+            F.write_room(os.path.join(out, name + ".png"), idx)
         w = way.WALKS
         for name in ("tug_bridge", "tug_lock", "ark_lock"):
             keep("empty_%s" % name, rooms.at[name][0])
@@ -380,10 +368,8 @@ def main():
                            "-movflags", "+faststart", path], stdin=subprocess.PIPE)
     shots = script()
     for i, (name, k, pilot, dark, hoist) in enumerate(shots):
-        rgb = Q.to_rgb(rooms.show(name, k, pilot, i / FPS, hoist), P)
-        if dark:
-            rgb = (rgb * (1.0 - dark)).astype(np.uint8)
-        ff.stdin.write(rgb.tobytes())
+        rgb = np.clip(rooms.show(name, k, pilot, i / FPS, hoist) * (1.0 - dark), 0, 1)
+        ff.stdin.write(np.rint(rgb * 255).astype(np.uint8).tobytes())
     ff.stdin.close()
     if ff.wait():
         raise SystemExit("ffmpeg failed")

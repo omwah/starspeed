@@ -40,6 +40,9 @@ material from dark to light, and name the runs in `ramps`. A scheme puts each ru
 [the game's palette](packs.md#the-games-palette); entries in no run keep their own colours. One sheet so serves every
 scheme.
 
+A costume may be [in full colour](sprites.md#a-sprite-in-full-colour): its sprite then needs a [`dye_mask`](sprites.md#dyes),
+which says of each pixel of the cloth which entry of a ramp it is. The ramps and schemes are written the same way.
+
 ## The name in the words
 
 `{pilot}` in a conversation's words ([`words/<speaker>.json`](dialogue.md)), in what is said or in a reply, is the

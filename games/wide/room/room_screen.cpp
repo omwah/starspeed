@@ -662,7 +662,9 @@ void screen::act_now(int index) {
         assets_.clicked(d.at(index).record.id);
     // (An exit leaves the room, back or on to another: its `on_click` is not run.)
     if (const auto& exit = d.at(index).record.exit) {
-        if (exit->leave)
+        if (exit->leave && assets_.alone)
+            pause_asked_ = true;
+        else if (exit->leave)
             d.leave();
         else
             d.go_to({exit->room, exit->entry, {}});
@@ -990,18 +992,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             clicks_.clear();
             if (asked && failed(script.skip(d)))
                 return finish(ctx);
-        } else if (ctx.input.pressed("room.leave") && d.held()) {
+        } else if (std::exchange(pause_asked_, false)) {
+            if (auto opened = open_pause(); opened.what != ui::screen_action::kind::none)
+                return opened;
+        } else if (ctx.input.pressed("room.leave") && kept_in()) {
             // (Held in the room: the key skips what may be skipped, else it opens the Pause menu.)
             if (d.may_skip()) {
                 d.skip_held();
                 d.skip_lines();
-            } else if (assets_.pause) {
-                paused_ = std::make_shared<screens::pause_request>();
-                paused_->over_room = true;
-                paused_->may_save = at_rest();
-                if (auto menu = assets_.pause(paused_))
-                    return ui::screen_action::push(std::move(menu));
-                paused_.reset();
+            } else if (auto opened = open_pause(); opened.what != ui::screen_action::kind::none) {
+                return opened;
             }
         } else if (ctx.input.pressed("room.leave") && script.options().leave_by_key) {
             return finish(ctx);
@@ -1391,6 +1391,22 @@ void screen::draw(ui::screen_context& ctx) {
     r.draw_text({}, font, style, x + 6, y + 2, text);
 }
 
+bool screen::kept_in() const {
+    return assets_.room->held() || (assets_.alone && assets_.pause);
+}
+
+ui::screen_action screen::open_pause() {
+    if (!assets_.pause)
+        return ui::screen_action::none();
+    paused_ = std::make_shared<screens::pause_request>();
+    paused_->over_room = true;
+    paused_->may_save = at_rest();
+    if (auto menu = assets_.pause(paused_))
+        return ui::screen_action::push(std::move(menu));
+    paused_.reset();
+    return ui::screen_action::none();
+}
+
 // The small line at the foot of a room, naming the control that skips it (where it is watched) or
 // leaves it, over a shadow of itself so that it reads on any picture.
 bool screen::foot_hint_shown() const {
@@ -1400,7 +1416,7 @@ bool screen::foot_hint_shown() const {
     const auto& hint = d.may_skip()    ? d.held_skip_hint()
                        : options.skips ? options.skip_hint
                                        : options.leave_hint;
-    return !hint.empty() && (skips || (options.leave_by_key && !d.held()));
+    return !hint.empty() && (skips || (options.leave_by_key && !kept_in()));
 }
 
 const content::font& screen::foot_hint_font(const ui::screen_context& ctx) const {

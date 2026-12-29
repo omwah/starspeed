@@ -4,9 +4,10 @@
 
 writes <out dir>/<name>.png, in this order: `out_ahead`, `out_left`, `out_right` (what the tug's windows throw into it, docked:
 the ark's own model from where the tug lies at her airlock), then `tug_bridge` and `tug_bridge_down` (its hoist there, and gone
-down), `tug_lock.<k>` (the hatch opening from 0, closed, to STEPS, open) and `tug_lock_up` (the hoist gone up), `ark_lock.<k>`
-(her hatch opening) and `ark_elevator.<k>` (the door of her elevator opening, her hatch open). tools/boarding_clip.py puts them on the
-palette and has the pilot walk them.
+down; and `tug_bridge_hoist`, how much of each pixel is the hoist's), `tug_lock.<k>` (the hatch opening from 0, closed, to STEPS, open) and `tug_lock_up` (the hoist gone up; and
+`tug_lock_hoist`), `ark_lock.<k>`
+(her hatch opening) and `ark_elevator.<k>` (the door of her elevator opening, her hatch open). tools/boarding_clip.py brings them to the
+look of the game's rooms and has the pilot walk them.
 
 The rooms are made as the ark's bridge is (bridge_room.py): the same camera, light and measure (its pilot is 1.8 metres tall
 and 2.75 units, so a unit is about 0.65 of a metre), so that its pilots and its automatons fit them as they are.
@@ -1017,6 +1018,23 @@ def plant(M):
             room._leaf((x, y, 0.6), i * 2 * math.pi / count + ring * 0.5 + rnd.uniform(-.15, .15), lean, long * rnd.uniform(.88, 1.1), wide, m)
 
 
+def alone(build):
+    """A room for the picture of its hoist alone, clear about it, in which what stands before it still hides it."""
+    import bpy
+    own, put = set(), globals()["hoist"]
+
+    def noted(*args, **more):
+        before = set(bpy.data.objects)
+        put(*args, **more)
+        own.update(set(bpy.data.objects) - before)
+    globals()["hoist"] = noted
+    made = build()
+    globals()["hoist"] = put
+    for o in bpy.data.objects:
+        o.is_holdout = o not in own
+    return made
+
+
 def main():
     import blend as B
     import bpy
@@ -1024,10 +1042,10 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     quick = int(args[args.index("--quick") + 1]) if "--quick" in args else 1
     OUT["dir"] = os.path.abspath(args[0])
-    names = ["out_ahead", "out_left", "out_right", "tug_bridge", "tug_bridge_down", "tug_lock_up"]
+    names = ["out_ahead", "out_left", "out_right", "tug_bridge", "tug_bridge_down", "tug_bridge_hoist", "tug_lock_up", "tug_lock_hoist"]
     names += ["%s.%d" % (n, k) for n in ("tug_lock", "ark_lock", "ark_elevator") for k in range(STEPS + 1)]
     makes = {"tug_bridge": lambda k: tug_bridge(), "tug_bridge_down": lambda k: tug_bridge(False), "tug_lock": tug_lock,
-             "tug_lock_up": lambda k: tug_lock(0, False), "ark_lock": ark_lock, "ark_elevator": lambda k: ark_lock(STEPS, k)}
+             "tug_lock_up": lambda k: tug_lock(0, False), "tug_bridge_hoist": lambda k: alone(tug_bridge), "tug_lock_hoist": lambda k: alone(tug_lock), "ark_lock": ark_lock, "ark_elevator": lambda k: ark_lock(STEPS, k)}
     if args[1] != "all":
         names = args[1].split(",")
     for name in names:
@@ -1036,7 +1054,7 @@ def main():
         rooms.use_gpu()
         bpy.context.scene.cycles.samples = 64
         made = outside(what) if what.startswith("out_") else makes[what](int(k or 0))
-        B.render(os.path.join(OUT["dir"], name + ".png"), made["width"], made["height"], made["samples"], False, quick if not what.startswith("out_") else 1)
+        B.render(os.path.join(OUT["dir"], name + ".png"), made["width"], made["height"], made["samples"], what.endswith("_hoist"), quick if not what.startswith("out_") else 1)
         print("made", name, flush=True)
 
 

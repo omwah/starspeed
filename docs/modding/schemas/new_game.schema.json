@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "new game",
+  "description": "rules/new_game.json: where a new game starts (pack format 11). Experimental.",
+  "type": "object",
+  "required": ["starts"],
+  "properties": {
+    "starts": {
+      "description": "The place a new game opens, or a list of places that open one after another, each as the one before it is left.",
+      "oneOf": [
+        {"$ref": "#/$defs/place"},
+        {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/place"}}
+      ]
+    },
+    "system": {"description": "The system the ship is at, by its name (the first of the cluster if absent).", "type": "string", "minLength": 1, "maxLength": 64}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "arguments": {"description": "What the script is given.", "type": "object"},
+    "place": {
+      "description": "One place, by one of the keys room, scene3d, sequence, screen and page.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["room"],
+          "properties": {
+            "room": {"$ref": "#/$defs/name", "description": "A room a script registers."},
+            "entry": {"$ref": "#/$defs/name", "description": "The entry of its set file it is entered by."},
+            "arguments": {"$ref": "#/$defs/arguments"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["scene3d"],
+          "properties": {
+            "scene3d": {"$ref": "#/$defs/name", "description": "A 3D scene a script registers."},
+            "arguments": {"$ref": "#/$defs/arguments"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["sequence"],
+          "properties": {"sequence": {"$ref": "#/$defs/name", "description": "A sequence: sequences/<name>.json."}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["screen"],
+          "properties": {
+            "screen": {"$ref": "#/$defs/name", "description": "A screen of the game: chart, system_view, cockpit, talk, trade and the others."},
+            "with": {
+              "description": "What the screen is asked for, such as the species of a talk.",
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {"pattern": "^[A-Za-z0-9_-]{1,64}$"},
+              "additionalProperties": {
+                "anyOf": [
+                  {"type": "integer", "minimum": -32768, "maximum": 32767},
+                  {"type": "string", "maxLength": 64}
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["page"],
+          "properties": {"page": {"$ref": "#/$defs/name", "description": "A page of menus.json."}},
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

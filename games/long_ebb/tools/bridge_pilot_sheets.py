@@ -1,12 +1,13 @@
 """Makes the pilots' sprites of the frames bridge_pilots.py renders.
 
-    bridge_pilot_sheets.py <rendered frames> <game dir>      # sprites/bridge_pilot_<n>.png and .json, pilot_schemes.json
-    bridge_pilot_sheets.py <rendered frames> <game dir> --worn <n>   # the same, already in scheme n of each (from 1)
+    bridge_pilot_sheets.py <rendered frames> <game dir>      # sprites/bridge_pilot_<n>.png, _dyes.png and .json, pilot_schemes.json
     bridge_pilot_sheets.py <rendered frames> --schemes <png> # a picture of every pilot in every scheme
 
-The three colours a scheme changes are kept on the sheet as sixteen shades each, on entries nothing else of the pilots
-uses: 144 to 159 the first, 128 to 143 the second, 112 to 127 the third. A scheme is a table of 256 entries that puts
-those 48 on other entries of the palette and leaves the rest as they are, so one sheet serves every scheme."""
+The sheets are in full colour, each figure over its own soft shadow. The three colours a scheme changes are told by a
+mask beside the sheet (`_dyes.png`): sixteen shades each, on entries nothing else of the pilots uses: 144 to 159 the
+first, 128 to 143 the second, 112 to 127 the third. On the sheet those pixels have the colours of these entries, or lie
+between two of them. A scheme is a table of 256 entries that puts those 48 on other entries of the palette and leaves
+the rest as they are, so one sheet serves every scheme."""
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
+import full_colour  # noqa: E402
 import quantise as Q  # noqa: E402
 from pilot_frames import FRAMES, KINDS, REST, TURNING, WALK  # noqa: E402
 
@@ -31,23 +33,12 @@ with open(os.path.join(HERE, "pilot_schemes.json"), encoding="utf-8") as _f:
     SCHEMES = json.load(_f)
 SLOT = [SCHEMES["ranges"][k] for k in ("first", "second", "third")]
 SHADES = 16
-# What the pilots' own colours (glass, rubber, brass, leather) may use: none of the schemes', no violet in the darks.
+REACH = 100, 40          # how far from the feet a shadow goes
+
+
+# What the pilots' own colours (glass, rubber, brass, leather) are near: none of the schemes', no violet in the darks.
 OWN = [i for i in Q.entries(P, only=["grey", "steel", "paint", "glow", "signal", "ice", "go", "stop"])] + \
     list(range(P["ramps"]["vellid"][0] + 9, P["ramps"]["vellid"][0] + 16))
-SHADOW = P["ramps"]["grey"][0]
-
-
-def blue(size=64, seed=7):
-    """Noise with no low frequencies (0 to 1, it tiles). An even pattern would show as a weave where the room draws
-    a figure smaller."""
-    a = np.random.default_rng(seed).random((size, size))
-    for _ in range(12):
-        a = a - gaussian_filter(a, 1.6, mode="wrap")
-        a = a.ravel().argsort().argsort().reshape(size, size) / (size * size)
-    return a
-
-
-GRAIN = blue()
 
 
 def load(src, which, name):
@@ -61,6 +52,17 @@ def slot_of(slots):
     return np.where(slots.max(-1) > 0.45, k + 1, np.where(slots.min(-1) > 0.2, 4, 0))
 
 
+def toned(rgb, a):
+    """The pilots' glass, rubber and brass: as light as rendered, in the hues of the game's palette, which has greys
+    where the render's are faintly brown."""
+    lab, near = Q.oklab(rgb), Q.oklab(COLOURS[Q.quantise(rgb, OWN, dither=0, p=P)])
+    on = (a > .5).astype(np.float32)
+    much = np.maximum(gaussian_filter(on, 1.2), 1e-3)
+    for i in (1, 2):
+        lab[..., i] = np.where(gaussian_filter(on, 1.2) > .05, gaussian_filter(near[..., i] * on, 1.2) / much, lab[..., i])
+    return Q.srgb(lab)
+
+
 def ends(src, which):
     """The darkest and the lightest each of the three colours gets, standing: what its sixteen shades span."""
     got = [[], [], []]
@@ -72,21 +74,40 @@ def ends(src, which):
     return [tuple(np.percentile(np.concatenate(g), (1.0, 99.6))) for g in got]
 
 
-def frame(src, which, name, span):
+def along(colours, t):
+    """The colours at places `t` (0 to 15) of sixteen, each a little of those beside it, as the game dyes: two ramps
+    taken by turns come out as their mixture."""
+    c = np.pad(colours, ((1, 1), (0, 0)), mode="reflect")
+    c = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
+    k = np.clip(t.astype(int), 0, SHADES - 2)
+    return c[k] + (c[k + 1] - c[k]) * (t - k)[..., None]
+
+
+def cloth(src, which, name, span):
+    """A frame: its colours, how much of each pixel it covers, which of the three colours each pixel is of (0: none)
+    and where in that colour's sixteen shades it lies."""
     rgb, a, slots = load(src, which, name)
-    h, w = a.shape
-    idx = Q.quantise(rgb, OWN, dither=0, p=P)
-    grain = np.tile(GRAIN, (h // 64 + 1, w // 64 + 1))[:h, :w] - .5
     l, k = Q.oklab(rgb)[..., 0], slot_of(slots)
-    idx = np.where(k == 4, BROWN[np.clip(np.rint(l / .78 * (SHADES - 1) + grain * 1.3), 0, SHADES - 1).astype(int)], idx)
+    rgb = toned(rgb, a)
+    rgb = np.where((k == 4)[..., None], along(COLOURS[BROWN], np.clip(l / .78, 0, 1) * (SHADES - 1)), rgb)
+    t = np.zeros_like(l)
     for i in range(3):
         lo, hi = span[i]
-        step = np.clip(np.rint((l - lo) / (hi - lo) * (SHADES - 1) + grain * 1.3), 0, SHADES - 1).astype(int)
-        idx = np.where(k == i + 1, SLOT[i] + step, idx)
-    y, x = np.mgrid[0:h, 0:w]
-    out = np.hypot((x - FEET[0]) / 66.0, (y - FEET[1] - 2) / 19.0)
-    shadow = np.where(out + .45 * (grain + .5) < 1.0, SHADOW, 0)
-    return np.where(a < .5, shadow, idx).astype(np.uint8)
+        t = np.where(k == i + 1, np.clip((l - lo) / (hi - lo), 0, 1) * (SHADES - 1), t)
+    return rgb, a, np.where(k == 4, 0, k), t
+
+
+def frame(src, which, name, span):
+    """A frame laid over its shadow, and its mask."""
+    rgb, a, k, t = cloth(src, which, name, span)
+    mask = np.zeros(a.shape, dtype=np.uint8)
+    for i in range(3):
+        ramp = COLOURS[SLOT[i]:SLOT[i] + SHADES]
+        low = np.clip(t.astype(int), 0, SHADES - 2)
+        rgb = np.where((k == i + 1)[..., None], ramp[low] + (ramp[low + 1] - ramp[low]) * (t - low)[..., None], rgb)
+        mask = np.where((k == i + 1) & (a > 0), SLOT[i] + np.rint(t).astype(int), mask)
+    under = full_colour.shadow(os.path.join(src, which, name + ".shadow.png"), BOX, FEET, REACH)
+    return full_colour.over(rgb, a, under), mask.astype(np.uint8)
 
 
 def cell(f, name):
@@ -134,29 +155,32 @@ def picture(src, path):
     d = ImageDraw.Draw(im)
     for r, (which, p) in enumerate(pilots.items()):
         span = ends(src, which)
-        views = [frame(src, which, "stand_%s_0" % way, span) for way in "sen"]
+        views = [cloth(src, which, "stand_%s_0" % way, span) for way in "sen"]
         for c, s in enumerate(p["schemes"]):
             t = np.array(table(s), dtype=np.uint8)
-            for i, v in enumerate(views):
-                rgb = Image.fromarray(Q.to_rgb(t[v], P)).crop(cut)
-                mask = Image.fromarray(((v > 0) * 255).astype(np.uint8)).crop(cut)
-                im.paste(rgb, (c * cw + (0, 160, 320)[i], r * ch + 40), mask)
+            for i, (rgb, a, k, at) in enumerate(views):
+                for one in range(3):
+                    rgb = np.where((k == one + 1)[..., None], along(COLOURS[t[SLOT[one]:SLOT[one] + SHADES]], at), rgb)
+                whole = Image.fromarray(full_colour.over(rgb, a), "RGBA").crop(cut)
+                im.paste(whole, (c * cw + (0, 160, 320)[i], r * ch + 40), whole)
             d.text((c * cw + 16, r * ch + 10), "%d.%d  %s" % (r + 1, c + 1, s["name"]), font=font(20), fill=(232, 236, 240))
     im.save(path)
 
 
-def write(src, game, worn=None):
+def write(src, game):
     from collections import OrderedDict
     os.makedirs(os.path.join(game, "sprites"), exist_ok=True)
     w, h = BOX[0] - 2 * SIDE, BOX[1]
     feet, head = [FEET[0] - SIDE, FEET[1]], [HEAD[0] - SIDE, HEAD[1]]
     for which, p in SCHEMES["pilots"].items():
         span = ends(src, which)
-        sheet = np.zeros((h * -(-len(FRAMES) // ACROSS), w * ACROSS), dtype=np.uint8)
+        sheet = np.zeros((h * -(-len(FRAMES) // ACROSS), w * ACROSS, 4), dtype=np.uint8)
+        dyes = np.zeros(sheet.shape[:2], dtype=np.uint8)
         frames, tags, turns = [], OrderedDict(), OrderedDict()
         for k, name in enumerate(FRAMES):
             x, y = k % ACROSS * w, k // ACROSS * h
-            sheet[y:y + h, x:x + w] = cell(frame(src, which, name, span), name)
+            for whole, part in zip((sheet, dyes), frame(src, which, name, span)):
+                whole[y:y + h, x:x + w] = cell(part, name)
             what, way, step = name.split("_")
             if what == "turn":
                 turns.setdefault(way, []).append({"cut": [x, y, w, h], "origin": feet, "ticks": TURNING[int(step)]})
@@ -176,25 +200,22 @@ def write(src, game, worn=None):
                 tags["turn_%s_%s" % (x, y)] = {"from": len(frames), "to": len(frames) + len(row) - 1,
                                                "mirror_as": "turn_%s_%s" % (x.replace("e", "w"), y.replace("e", "w"))}
                 frames += row
-        if worn:
-            sheet = np.array(table(p["schemes"][worn - 1]), dtype=np.uint8)[sheet]
-        Q.write_indexed(os.path.join(game, "sprites", p["sprite"] + ".png"), sheet, P)
+        full_colour.write(os.path.join(game, "sprites", p["sprite"] + ".png"), sheet)
+        Q.write_indexed(os.path.join(game, "sprites", p["sprite"] + "_dyes.png"), dyes, P)
         lines = ",\n    ".join(json.dumps(f) for f in frames)
         tag = ",\n    ".join("%s: %s" % (json.dumps(n), json.dumps(t)) for n, t in tags.items())
         with open(os.path.join(game, "sprites", p["sprite"] + ".json"), "w", encoding="utf-8") as f:
-            f.write('{\n  "format": 1,\n  "sheet": "%s.png",\n  "frames": [\n    %s\n  ],\n  "tags": {\n    %s\n  },\n'
-                    '  "points": {"head": {"at": %s}},\n  "hit": "pixels"\n}\n' % (p["sprite"], lines, tag, json.dumps(head)))
+            f.write('{\n  "format": 1,\n  "sheet": "%s.png",\n  "dye_mask": "%s_dyes.png",\n  "frames": [\n    %s\n  ],\n  "tags": {\n    %s\n  },\n'
+                    '  "points": {"head": {"at": %s}},\n  "hit": "pixels"\n}\n' % (p["sprite"], p["sprite"], lines, tag, json.dumps(head)))
 
-
-    if not worn:
-        out = {"from": {k: [v, v + SHADES - 1] for k, v in SCHEMES["ranges"].items()}, "pilots": {}}
-        for p in SCHEMES["pilots"].values():
-            out["pilots"][p["sprite"]] = {"colours": p["colours"], "schemes": [
-                dict(name=s["name"], **{k: shades(*s[k]) for k in ("first", "second", "third")}) for s in p["schemes"]]}
-        t = json.dumps(out, indent=1)
-        t = re.sub(r"\[[^\[\]{}]*\]", lambda m: " ".join(m.group(0).split()).replace("[ ", "[").replace(" ]", "]"), t)
-        with open(os.path.join(game, "pilot_schemes.json"), "w", encoding="utf-8") as f:
-            f.write(t + "\n")
+    out = {"from": {k: [v, v + SHADES - 1] for k, v in SCHEMES["ranges"].items()}, "pilots": {}}
+    for p in SCHEMES["pilots"].values():
+        out["pilots"][p["sprite"]] = {"colours": p["colours"], "schemes": [
+            dict(name=s["name"], **{k: shades(*s[k]) for k in ("first", "second", "third")}) for s in p["schemes"]]}
+    t = json.dumps(out, indent=1)
+    t = re.sub(r"\[[^\[\]{}]*\]", lambda m: " ".join(m.group(0).split()).replace("[ ", "[").replace(" ]", "]"), t)
+    with open(os.path.join(game, "pilot_schemes.json"), "w", encoding="utf-8") as f:
+        f.write(t + "\n")
 
 
 def main():
@@ -202,7 +223,7 @@ def main():
     if sys.argv[2] == "--schemes":
         picture(src, sys.argv[3])
     else:
-        write(src, sys.argv[2], int(sys.argv[4]) if sys.argv[3:4] == ["--worn"] else None)
+        write(src, sys.argv[2])
 
 
 if __name__ == "__main__":

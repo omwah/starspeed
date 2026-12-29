@@ -49,7 +49,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the looks |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -92,7 +92,8 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows. Only a [room's backdrop in full
-  colour](rooms.md#a-backdrop-in-full-colour) is shown in colours of its own.
+  colour](rooms.md#a-backdrop-in-full-colour) and [sprites in full colour](sprites.md#a-sprite-in-full-colour) are shown in
+  colours of their own.
 
 The original games take none of this: their pictures are the same at every window size.
 
@@ -915,6 +916,7 @@ two to a cell, with no cell for the plating.
 | `content/star_map.json` | [how the star map in three dimensions looks](layouts-chart.md#how-the-star-map-looks) (format 10) | [star map](../schemas/star_map.schema.json) |
 | `content/particles.json` | the kinds of [particles](lighting.md#particles) (format 8) | [particles](../schemas/particles.schema.json) |
 | `rules/ports.json` | the docking ports of the bodies of the systems: the terms of docking at each; wide-world games only ([docking ports](ports.md)) | [ports](../schemas/ports.schema.json) |
+| `rules/new_game.json` | the place a new game starts in, any place the game has; see [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (format 11) | [new game](../schemas/new_game.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
@@ -1101,7 +1103,7 @@ dark background): a picture's colours take the other entries ([the game's palett
        "main_menu": {
          "background": "title",
          "words": [{"text": "MY GAME", "x": 160, "y": 30, "align": "centre"}],
-         "lines": {"x": 120, "y": 80, "width": 80, "step": 12},
+         "buttons": {"x": 100, "y": 70, "width": 120},
          "choices": [
            {"label": "New game", "action": "new_game", "cluster": 1},
            {"label": "Load game", "action": "load_game"},
@@ -1109,10 +1111,20 @@ dark background): a picture's colours take the other entries ([the game's palett
            {"label": "Quit", "action": "quit"}]}}}
 
 A page has `choices` (1 to 32 lines), and may have a `background` picture drawn at its corner with its colours, a
-colour to `clear` to, `words` to show, where its `lines` go and their `colours`, and what backing out (Escape) does:
+colour to `clear` to, `words` to show, where its `buttons` go, or its `lines` and their `colours`, and what backing
+out (Escape) does:
 `quit` (the question whether to end the game; the first page's way out unless it says otherwise), `back` (the
 others') or `none`. `first` names the page the game starts at (`main_menu` unless it says otherwise). The screen of a
 page reports the page's name, as the screen of a sequence reports `sequence.<name>`.
+
+The lines are **buttons** on a panel, as those of Settings and Pause are, each with its words in its middle, in the
+colours of those menus ([`menu_controls`](layouts-window-pages.md#the-colours-of-the-new-menus)). `buttons` says where
+the panel goes: the corner `x` and `y`, and its `width`, each of which may be left out (the page then puts the panel in
+the middle, below the `words` in its upper half, as wide as the longest line needs). The panel is as high as the lines
+need, and scrolls where the page has no room for them all. The keys, a pad and the pointer work as in those menus.
+
+A page that says `lines` or `colours` has its lines as **words** instead, laid out by those two, with a bar behind the
+chosen one. The rest of this part is about such pages.
 
 Where the lines are more than there is room for from `lines.y` to the bottom of the page, as many as fit are shown,
 the chosen one always among them, with a scroll bar beside them (left of the lines, or to their right where there is
@@ -1133,7 +1145,7 @@ the bar's width instead (`"left"` is the default); words wider than the bar star
 
 | Action | What choosing the line does |
 |---|---|
-| `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
+| `new_game` | a new game, in `cluster` (default 1), at the place [`rules/new_game.json`](#where-a-new-game-starts-rulesnew_gamejson) names if the pack has the file; the line cannot be chosen if the pack has no such cluster |
 | `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest first); one of them is loaded; the line cannot be chosen while there are none |
 | `settings` | the program's settings; only in a game that can draw them: one whose content has the cockpit, or that gives a [layout of the window pages](layouts-window-pages.md) not over it (a line is refused otherwise) |
 | `menu` | the page named `page`, over this one |
@@ -1155,6 +1167,45 @@ a save be made from it. With a [practice ship](#the-ship) it flies a copy of tha
 
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).
+
+### Where a new game starts: `rules/new_game.json`
+
+A new game starts where the pack says, in any place a game can have:
+
+```json
+{"starts": {"room": "quay", "entry": "boat"}}
+```
+
+`starts` is one place, named by one of these keys:
+
+- `room`: a [room](rooms.md) a script registers, with `entry` (one of the entries of its set file) and `arguments` (an
+  object the script is given) if you want them;
+- `scene3d`: a [3D scene](scenes-3d.md) a script registers, with `arguments`;
+- `sequence`: a sequence of the pack, `sequences/<name>.json`;
+- `screen`: a screen of the game, such as `chart`, `system_view`, `cockpit`, `talk` or `trade`, with `with`, what it is
+  asked for by name: `{"screen": "talk", "with": {"species": 3}}`;
+- `page`: a page of `menus.json`.
+
+`starts` may also be a list of 1 to 16 places. Each opens as the one before it is left, so a sequence can lead into a
+room:
+
+```json
+{"starts": [{"sequence": "arrival"}, {"room": "quay", "entry": "boat"}], "system": "Hollin"}
+```
+
+`system` is the system the ship is at, by its name; without it that is the first of the cluster.
+
+- When the last place is a room, nothing lies under it, and [the leave key opens the Pause
+  menu](rooms.md#a-room-with-nothing-under-it). To let the game be saved there, name `room` a checkpoint in
+  [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson). When the last place is something else and
+  is left, the game goes back to its title.
+- The file stands before a [flow](game-flow.md)'s answer to `game_started`. Without the file a new game starts as
+  before: where the flow says, else in the opening fight or on the chart.
+- [The pilot](pilot.md) is asked for before the first place opens.
+- Only the pack's own file counts. A mod cannot change it.
+- `starspeed-pack check` refuses a place the game does not have, and says which kinds of place there are;
+  `starspeed --walk` opens each place and has a line for it (`new game (room quay, entry boat)`). A place that cannot be
+  opened while playing is told on the error stream, and the next one opens.
 
 **What a pack cannot do yet.** A pack that gives no cockpit (a picture, the ship models and `layouts/cockpit.json`) is
 played on its plain chart. The journey is made there, by the drive, and the chart opens a system's page, where the game
@@ -1221,8 +1272,9 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
 - **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
-  palette and no entry numbers, and the screens below do not draw it. The pictures of the default system and trade pages and the backdrop of a
-  [room](rooms.md#a-backdrop-in-full-colour) may be either.
+  palette and no entry numbers, and the screens below do not draw it. The pictures of the default system and trade
+  pages, the backdrop of a [room](rooms.md#a-backdrop-in-full-colour) and the sheet of a
+  [sprite](sprites.md#a-sprite-in-full-colour) may be either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
 - **Where a palette picture is needed**, and what the game does without one:
@@ -1235,12 +1287,19 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
   | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
   | the `picture` of a `scenes/2d/*.json` (a speaker's frames, a terrain) | the conversation cannot be shown; a terrain that cannot be read stops the launcher |
-  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` (indexed colour, on this palette) | the sprite cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
+  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` | one [in full colour](sprites.md#a-sprite-in-full-colour) is drawn in its own colours; a grey one cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
   | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | one in full colour is drawn [in its own colours](rooms.md#a-backdrop-in-full-colour), and the sprites and words in the game's palette; one on a palette of its own gives the room's sprites that palette's colours, which are not theirs |
 
   `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
   out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
   in palette effects ([drawing](drawing.md)).
+- **A full-colour picture behind the menus.** A page of `menus.json`, and `layouts/window_pages.json`
+  (Settings, Pause, the save and load window), may name one with `full_colour` beside its palette picture
+  (`background` or `backdrop`): `"background": "title", "full_colour": "title_full"`. It is an RGB or RGBA PNG,
+  drawn over the palette picture and as large as the page, so one of twice the page's size (1280 by 720 for a page of
+  640 by 360) shows every pixel in a window that large. The page's words take their colours from the palette picture all
+  the same, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]` and
+  `format = 11`; `check` says what is missing.
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
   layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`
   lists the pictures that differ.

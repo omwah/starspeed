@@ -114,6 +114,8 @@ target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles
 target_sources(starspeed_wide_tests PRIVATE unit/glass_test.cpp) # see-through glass: the looks, the panes, their drawing by the processor
 target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
 target_sources(starspeed_unit_tests PRIVATE unit/room_full_colour_test.cpp) # rooms over a backdrop in full colour: its pixels unchanged, what is drawn over it, a game of 256 colours
+target_sources(starspeed_unit_tests PRIVATE unit/new_game_test.cpp) # where a new game starts (rules/new_game.json): the file, each kind of place, the room with nothing under it, a save in it
+target_sources(starspeed_unit_tests PRIVATE unit/sprite_full_colour_test.cpp) # sprites in full colour: their soft shadows, sizes, dyes, and what is refused
 target_sources(starspeed_unit_tests PRIVATE unit/room_words_test.cpp) # the size of a room's words: as large as on the game's pages, in the example packs' rooms
 target_sources(starspeed_wide_tests PRIVATE unit/lighting_test.cpp) # a surface's colour and content/lighting.json
 target_sources(starspeed_wide_tests PRIVATE unit/textures_test.cpp) # patterns and markings on models: their files, laid on faces, drawn by the processor
@@ -364,7 +366,7 @@ if(UNIX)
   add_test(NAME small_trade_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-trade/tools/tiled_rooms.py --check)
 endif()
 
-# small-rooms' Tiled maps of its two rooms and its ledger are what the scripts that write them write (needs python3).
+# small-rooms' Tiled maps of its three rooms and its ledger are what the scripts that write them write (needs python3).
 if(UNIX)
   add_test(NAME small_rooms_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/tiled_rooms.py --check)
   add_test(NAME small_rooms_ledger_is_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/ledger.py --check)

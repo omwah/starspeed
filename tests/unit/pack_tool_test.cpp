@@ -1484,9 +1484,9 @@ TEST(pack_tool, the_trading_tables_refusals_are_checked) {
     };
     rows("tea");
     // (Said to be of a format from before the refusals.)
-    edit_all(to / "game.toml", "format = 7", "format = 6");
+    edit_all(to / "game.toml", "format = 11", "format = 6");
     EXPECT_NE(all_of(check_pack(to)).find("format = 7"), std::string::npos);
-    edit_all(to / "game.toml", "format = 6", "format = 7");
+    edit_all(to / "game.toml", "format = 6", "format = 11");
     const auto found = check_pack(to);
     EXPECT_TRUE(found.empty()) << all_of(found);
     rows("cocoa");

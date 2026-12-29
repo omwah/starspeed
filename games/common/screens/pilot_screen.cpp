@@ -48,6 +48,55 @@ std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::si
     return table;
 }
 
+sprite_dye pilot_dye(const pilot_suit& suit, std::size_t scheme) {
+    sprite_dye out;
+    out.table = pilot_table(suit, scheme);
+    for (const auto& ramp : suit.ramps)
+        out.runs.emplace_back(ramp.first, ramp.count);
+    return out;
+}
+
+std::shared_ptr<const animation::sprite_sheet> standing_only(const animation::sprite_sheet& sheet) {
+    auto out = std::make_shared<animation::sprite_sheet>();
+    out->tags = sheet.tags;
+    out->hit = sheet.hit;
+    out->palette = sheet.palette;
+    out->pal_first = sheet.pal_first, out->pal_last = sheet.pal_last;
+    const int tag = sheet.tag_index(pilot_standing_tag);
+    const int kept = tag < 0 ? -1 : sheet.tags[static_cast<std::size_t>(tag)].from;
+    out->frames.resize(sheet.frames.size());
+    for (std::size_t i = 0; i < sheet.frames.size(); ++i) {
+        const auto& from = sheet.frames[i];
+        auto& to = out->frames[i];
+        if (static_cast<int>(i) == kept) {
+            to = from;
+            continue;
+        }
+        to.x = from.x, to.y = from.y, to.w = from.w, to.h = from.h;
+        to.origin_x = from.origin_x, to.origin_y = from.origin_y, to.ticks = from.ticks;
+    }
+    return out;
+}
+
+std::optional<render::rect> solid_part(const content::image& picture) {
+    if (picture.format != content::pixel_format::rgba8 || !picture.valid())
+        return std::nullopt;
+    int left = picture.width, top = picture.height, right = -1, bottom = -1;
+    for (int y = 0; y < picture.height; ++y)
+        for (int x = 0; x < picture.width; ++x)
+            if (picture
+                    .pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) +
+                             static_cast<std::size_t>(x)) *
+                                4 +
+                            3] >= 128) {
+                left = std::min(left, x), right = std::max(right, x);
+                top = std::min(top, y), bottom = y;
+            }
+    if (right < 0)
+        return std::nullopt;
+    return render::rect{left, top, right - left + 1, bottom - top + 1};
+}
+
 content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
     if (!suit.sheet || !suit.sheet->palette)
         return {};
@@ -57,6 +106,8 @@ content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
     const auto& frame = suit.sheet->frames[static_cast<std::size_t>(
         suit.sheet->tags[static_cast<std::size_t>(tag)].from)];
     const auto& art = frame.picture;
+    if (art.format == content::pixel_format::rgba8)
+        return dyed(frame, pilot_dye(suit, scheme), *suit.sheet->palette);
     if (art.format != content::pixel_format::indexed8 || !art.valid())
         return {};
     // (Cut to what is drawn, so that the figure fills its place whatever room the frame leaves.)
@@ -127,6 +178,7 @@ void pilot_screen::choose_suit(std::size_t n) {
     choice_.suit = n;
     choice_.scheme = std::min(choice_.scheme, page_->suits[n].schemes.size() - 1);
     figure_.reset();
+    figure_sized_ = {};
 }
 
 void pilot_screen::choose_colours(std::size_t n) {
@@ -134,6 +186,7 @@ void pilot_screen::choose_colours(std::size_t n) {
         return;
     choice_.scheme = n;
     figure_.reset();
+    figure_sized_ = {};
 }
 
 void pilot_screen::suggest(std::size_t n) {
@@ -375,14 +428,30 @@ void pilot_screen::draw(ui::screen_context& ctx) {
         fill({figure_x - 10, figure_y - 10, figure_w + 20, figure_h + 20}, colors.panel);
     const auto& picture = figure();
     if (picture.width > 0 && picture.height > 0) {
-        // (Fitted to its place by its own shape, the feet at the bottom.)
-        int w = figure_w, h = figure_w * picture.height / picture.width;
-        if (h > figure_h) {
+        // (Fitted to its place by its own shape, the feet at the bottom; a soft shadow lies about
+        // it and does not count.)
+        const auto solid =
+            solid_part(picture).value_or(render::rect{0, 0, picture.width, picture.height});
+        int w = figure_w, h = figure_w * solid.h / solid.w;
+        const bool by_height = h > figure_h;
+        if (by_height) {
             h = figure_h;
-            w = figure_h * picture.width / picture.height;
+            w = figure_h * solid.w / solid.h;
         }
-        r.draw_sprite_scaled({}, figure_x + (figure_w - w) / 2, figure_y + figure_h - h, w, h,
-                             picture);
+        const int left = figure_x + (figure_w - w) / 2, top = figure_y + figure_h - h;
+        const bool smooth = std::ranges::any_of(suit.sheet->frames, [](const auto& f) {
+            return f.picture.format == content::pixel_format::rgba8;
+        });
+        if (smooth && r.draws_full_colour()) {
+            const int num = by_height ? figure_h : figure_w, den = by_height ? solid.h : solid.w;
+            const int k = r.pixels_per_unit();
+            const auto& drawn =
+                figure_sized_.sized_of(picture, -solid.x, -solid.y, num, den, false, k);
+            r.draw_sprite_scaled({}, left + drawn.x, top + drawn.y, drawn.picture.width / k,
+                                 drawn.picture.height / k, drawn.picture);
+        } else {
+            r.draw_sprite_scaled({}, left, top, w, h, picture);
+        }
     }
 
     text(rows_x, 40, looks_only_ && !words.looks_title.empty() ? words.looks_title : words.title,
