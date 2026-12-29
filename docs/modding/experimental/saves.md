@@ -101,7 +101,7 @@ The original games are saved from the cockpit, outside a battle. A game that giv
 
 | Key | What it is |
 |---|---|
-| `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on (not `room`: a room is inside one) |
+| `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on (with pack format 11 also `room`: a save resumes in the room, with nothing under it) |
 | `inside` | optional: pages that sit inside a checkpoint, by name. A save made on one resumes at that checkpoint. `room` (pack format 6) is inside `chart`, `system_page`, `system_view` or `cockpit`: see [saving in a room](rooms.md#saving-in-a-room) |
 | `refusal` | optional: 1 to 60 printable letters the pause menu and the save key say where the game may not be saved (default: the game's line for a battle) |
 
@@ -163,12 +163,15 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   special table of the offer that opened it, `texts` `table`) with an empty table; the engine room resumes with the
   ship as the room had it at the save. Leaving a page resumed this way goes on to the game as a loaded game at rest
   does (a talk first follows the game's flow, as it does anywhere).
+* `checkpoints` may name `room` (pack format 11), for a game whose places are its rooms: the game may be saved in a
+  room at rest, and resumes in that room as it stood, with nothing under it (see [where a new game
+  starts](packs.md#where-a-new-game-starts-rulesnew_gamejson)). The `resume` then has `screen` `room` and the same
+  `room` as below. `room` is a checkpoint or inside one, not both.
 * `inside` may name `room` (pack format 6): the game may then be saved in a [room](rooms.md#saving-in-a-room) at
   rest, and resumes at the checkpoint named (`chart`, `system_page`, `system_view` or `cockpit`, made at the system
   the ship is at) with the room entered over it again as it stood: the `resume` holds `room`, the room's `name`, the
   `args` it was entered with and its `state` (its tick, where its random numbers stand, the entry it was entered by,
-  and each object's state, whether it shows, its place, its name and an actor's facing), at most 1 MiB. `room` is no
-  checkpoint (naming it in `checkpoints` is refused), and a `resume` with a `room` that the game's file does not name
+  and each object's state, whether it shows, its place, its name and an actor's facing), at most 1 MiB. A `resume` with a `room` that the game's file does not name
   inside its checkpoint, or that is wrong in any key, refuses the load, naming the place.
   A room is not saved in where its checkpoint could not bring back what is pending (a journey under way, a cockpit
   that holds a fight or a fleet that may fight, or the drive's rush, a room entered from a talk between ships): the

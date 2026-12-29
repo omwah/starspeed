@@ -49,7 +49,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), reported in the same way |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -916,6 +916,7 @@ two to a cell, with no cell for the plating.
 | `content/star_map.json` | [how the star map in three dimensions looks](layouts-chart.md#how-the-star-map-looks) (format 10) | [star map](../schemas/star_map.schema.json) |
 | `content/particles.json` | the kinds of [particles](lighting.md#particles) (format 8) | [particles](../schemas/particles.schema.json) |
 | `rules/ports.json` | the docking ports of the bodies of the systems: the terms of docking at each; wide-world games only ([docking ports](ports.md)) | [ports](../schemas/ports.schema.json) |
+| `rules/new_game.json` | the place a new game starts in, any place the game has; see [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (format 11) | [new game](../schemas/new_game.schema.json) |
 | `rules/saving.json` | where the game may be saved: its checkpoints, the pages inside them and where a save made elsewhere resumes; see [the saved game](saves.md) | [saving](../schemas/saving.schema.json) |
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
@@ -1102,7 +1103,7 @@ The pointer is over a line where its bar is.
 
 | Action | What choosing the line does |
 |---|---|
-| `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
+| `new_game` | a new game, in `cluster` (default 1), at the place [`rules/new_game.json`](#where-a-new-game-starts-rulesnew_gamejson) names if the pack has the file; the line cannot be chosen if the pack has no such cluster |
 | `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest first); one of them is loaded; the line cannot be chosen while there are none |
 | `settings` | the program's settings; only in a game that can draw them: one whose content has the cockpit, or that gives a [layout of the window pages](layouts-window-pages.md) not over it (a line is refused otherwise) |
 | `menu` | the page named `page`, over this one |
@@ -1124,6 +1125,45 @@ a save be made from it. With a [practice ship](#the-ship) it flies a copy of tha
 
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).
+
+### Where a new game starts: `rules/new_game.json`
+
+A new game starts where the pack says, in any place a game can have:
+
+```json
+{"starts": {"room": "quay", "entry": "boat"}}
+```
+
+`starts` is one place, named by one of these keys:
+
+- `room`: a [room](rooms.md) a script registers, with `entry` (one of the entries of its set file) and `arguments` (an
+  object the script is given) if you want them;
+- `scene3d`: a [3D scene](scenes-3d.md) a script registers, with `arguments`;
+- `sequence`: a sequence of the pack, `sequences/<name>.json`;
+- `screen`: a screen of the game, such as `chart`, `system_view`, `cockpit`, `talk` or `trade`, with `with`, what it is
+  asked for by name: `{"screen": "talk", "with": {"species": 3}}`;
+- `page`: a page of `menus.json`.
+
+`starts` may also be a list of 1 to 16 places. Each opens as the one before it is left, so a sequence can lead into a
+room:
+
+```json
+{"starts": [{"sequence": "arrival"}, {"room": "quay", "entry": "boat"}], "system": "Hollin"}
+```
+
+`system` is the system the ship is at, by its name; without it that is the first of the cluster.
+
+- When the last place is a room, nothing lies under it, and [the leave key opens the Pause
+  menu](rooms.md#a-room-with-nothing-under-it). To let the game be saved there, name `room` a checkpoint in
+  [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson). When the last place is something else and
+  is left, the game goes back to its title.
+- The file stands before a [flow](game-flow.md)'s answer to `game_started`. Without the file a new game starts as
+  before: where the flow says, else in the opening fight or on the chart.
+- [The pilot](pilot.md) is asked for before the first place opens.
+- Only the pack's own file counts. A mod cannot change it.
+- `starspeed-pack check` refuses a place the game does not have, and says which kinds of place there are;
+  `starspeed --walk` opens each place and has a line for it (`new game (room quay, entry boat)`). A place that cannot be
+  opened while playing is told on the error stream, and the next one opens.
 
 **What a pack cannot do yet.** A pack that gives no cockpit (a picture, the ship models and `layouts/cockpit.json`) is
 played on its plain chart. The journey is made there, by the drive, and the chart opens a system's page, where the game

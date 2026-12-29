@@ -679,14 +679,30 @@ kept with the game): the same in a replay, and others at each entry. Nothing of 
 A game begun or loaded drops a room that is up, with its threads. What its script wrote to the game's variables and
 store is in any save made after.
 
+### A room with nothing under it
+
+A new game may start in a room ([`rules/new_game.json`](packs.md#where-a-new-game-starts-rulesnew_gamejson)), and a game
+saved where `room` is a checkpoint resumes in one. No page lies under such a room, so the player is never put out of the
+game by it: the leave key and an exit `"leave"` open the Pause menu (go on, load, save, the Settings, end the game), and
+the hint of the leave key is not shown. The rooms gone on to from it (an exit to a room, `r.go_to`) are the same.
+`r.leave()` in its script still leaves the room, and the game goes back to its title.
+
 ### Saving in a room
 
 A game may be saved in a room where its [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson)
-names a room inside a checkpoint:
+names a room inside a checkpoint, or a checkpoint itself:
 
 ```json
 {"checkpoints": ["chart", "system_view"], "inside": {"room": "system_view"}}
 ```
+
+```json
+{"checkpoints": ["room"]}
+```
+
+The second (pack format 11) is for a game whose places are its rooms: the game resumes in the room itself, with nothing
+under it, as [a new game that starts in a room](#a-room-with-nothing-under-it) begins. The rest of this section holds
+for both; "its checkpoint" is then the room.
 
 The checkpoint is the one the game resumes at under the room: `chart`, `system_page`, `system_view` or `cockpit`, made
 at the system the ship is at. There, the save key (Alt with the guided missile's key, G) opens the save dialog over a
@@ -733,7 +749,7 @@ loaded is not counted as entered again (`room.<name>.entered`).
 
 The saved room is read as a damaged or hostile file would be: every key and range is checked, and a wrong one refuses
 the load, naming the place (the game stays as it was); a room no script registers now is not entered, and the game
-loads at its checkpoint with a warning. A saved game made in a room by a game whose `rules/saving.json` no longer names
+loads at its checkpoint with a warning (where the room is the checkpoint, at the place a new game starts). A saved game made in a room by a game whose `rules/saving.json` no longer names
 a room inside its checkpoint is refused. A saved game made before rooms could be saved loads as it did. What a room
 keeps comes to 1 MiB at the most, a technical ceiling: past it the save is refused, naming it.
 

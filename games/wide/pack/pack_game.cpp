@@ -452,9 +452,10 @@ private:
     mutable pack_textures textures_;
 };
 
-/// The presentation of a game of 256 colours that has a room or a sprite in full colour: what is drawn with
-/// holds the room's own colours beside the palette's entries, a pixel to a unit. Everything else is
-/// the presentation's below, and what a screen draws by entries comes out as it does without.
+/// The presentation of a game of 256 colours that has a room or a sprite in full colour: what is
+/// drawn with holds the room's own colours beside the palette's entries, a pixel to a unit.
+/// Everything else is the presentation's below, and what a screen draws by entries comes out as it
+/// does without.
 class full_colour_rooms final : public present::presentation {
 public:
     explicit full_colour_rooms(std::unique_ptr<present::presentation> below)
@@ -531,13 +532,13 @@ bool has_full_colour_sprite(const vfs::vfs& files) {
                 return true;
         } else if (path.ends_with(".json")) {
             const auto text = files.read(path);
-            const auto sprite = text
-                                    ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
-                                    : nlohmann::json();
+            const auto sprite =
+                text ? nlohmann::json::parse(text->begin(), text->end(), nullptr, false)
+                     : nlohmann::json();
             if (!sprite.is_object() || !sprite.contains("sheet") || !sprite["sheet"].is_string())
                 continue;
-            const auto sheet =
-                files.read(std::string(supply::sprites_folder) + sprite["sheet"].get<std::string>());
+            const auto sheet = files.read(std::string(supply::sprites_folder) +
+                                          sprite["sheet"].get<std::string>());
             if (sheet && sheet->size() > 25 &&
                 ((*sheet)[25] == 2 || (*sheet)[25] == 4 || (*sheet)[25] == 6))
                 return true;
@@ -765,14 +766,15 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                                               std::to_string(list->entries.size()) +
                                               " meshes of models/ships.json");
     }
-    // (Where the game may be saved: the pack's own file only.)
-    if (const auto layers = files.read_layers(common::saving_file); layers)
-        for (const auto& layer : *layers)
-            if (layer.origin == pack) {
-                const std::string text(layer.data.begin(), layer.data.end());
-                if (auto added = common::add_game_data(data, common::saving_file, text); !added)
-                    return added;
-            }
+    // (Where the game may be saved and where a new one starts: the pack's own files only.)
+    for (const auto file : {common::saving_file, common::new_game_file})
+        if (const auto layers = files.read_layers(std::string(file)); layers)
+            for (const auto& layer : *layers)
+                if (layer.origin == pack) {
+                    const std::string text(layer.data.begin(), layer.data.end());
+                    if (auto added = common::add_game_data(data, file, text); !added)
+                        return added;
+                }
     // (A game with its own rules that gives no ship is listed by `inherited_rules` as having the
     // originals'.)
     return {};

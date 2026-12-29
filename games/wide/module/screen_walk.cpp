@@ -570,6 +570,22 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
                     : screens::species_name(engine.content_of_game().strings(), species)) +
                ")";
     };
+    // (Where the pack says a new game starts, each place as the game opens it.)
+    const auto& start = engine.data().new_game.places;
+    for (std::size_t i = 0; i < start.size(); ++i) {
+        const std::string label = "new game (" + std::string(hooks::key_of(start[i].what)) + " " +
+                                  start[i].name +
+                                  (start[i].entry.empty() ? "" : ", entry " + start[i].entry) + ")";
+        std::string why;
+        auto place = engine.make_new_game_place(i, why);
+        using kind = hooks::new_game_place::kind;
+        if (!place)
+            walk.not_made(label, "not made: " + why);
+        else if (start[i].what == kind::sequence || start[i].what == kind::scene3d)
+            walk.made(label); // (its first picture may be dark; a scene is played below)
+        else
+            walk.judge(label, std::move(place));
+    }
     walk.ask("chart", "chart", {});
     // (The systems in the order of the cluster's file.)
     std::vector<std::pair<int, entt::entity>> systems;

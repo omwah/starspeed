@@ -304,8 +304,11 @@ private:
         if (place.empty()) {
             // (A reader's "is not JSON (line 3, column 5, ..., near `"a": 1`)" has no place of its
             // own: the colon in it belongs to the words of the file.)
+            // So does one further on in a sentence, as before an example.
             const auto inner = what.starts_with("is not JSON") ? std::string::npos : what.find(": ");
-            if (inner != std::string::npos) {
+            const std::string head = what.substr(0, inner);
+            if (inner != std::string::npos && head.find(", ") == std::string::npos &&
+                head.find(". ") == std::string::npos) {
                 place = what.substr(0, inner);
                 what = what.substr(inner + 2);
             } else {
@@ -2409,7 +2412,10 @@ private:
                 }
             }
             read_front_files();
+        } else if (has(std::string(games::common::new_game_file))) {
+            read_front_files(); // (a sequence a new game starts with, in a pack with no menus)
         }
+        check_new_game();
         for (const auto& path : in_folder("sequences", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
@@ -2452,8 +2458,12 @@ private:
         const auto pictures = [this](std::string_view name) { return content().picture(name); };
         auto front = gp::read_front_files(files_, pictures, screens,
                                           !whole_ || gp::content_draws_window_pages(content()));
-        if (!front)
-            add_error("menus.json", front.error());
+        if (!front) {
+            // (What is wrong with where a new game starts is told of that file.)
+            const std::string start(games::common::new_game_file);
+            add_error(front.error().message.starts_with(start) ? start : "menus.json",
+                      front.error());
+        }
     }
 
     /// The pictures, clusters and words of the menus.
@@ -4531,6 +4541,69 @@ private:
                     ", before the measured part does (tick " + std::to_string(needed) + ")");
     }
 
+    /// The places rules/new_game.json starts a new game at, each with where in the file it is (none
+    /// where the file cannot be read, which reading the game's data tells).
+    std::vector<std::pair<std::string, games::hooks::new_game_place>> new_game_places() const {
+        const std::string path(games::common::new_game_file);
+        games::hooks::new_game_start start;
+        if (has(path) && !lfs_.contains(path))
+            if (const auto text = read_text(dir_ / path)) {
+                try {
+                    games::hooks::read_new_game(json::parse(*text), start);
+                } catch (const std::exception&) {
+                    return {};
+                }
+            }
+        std::vector<std::pair<std::string, games::hooks::new_game_place>> out;
+        for (std::size_t i = 0; i < start.places.size(); ++i)
+            out.emplace_back("starts, place " + std::to_string(i + 1), std::move(start.places[i]));
+        return out;
+    }
+
+    /// Where a new game starts, and a room that is a checkpoint itself, need the pack format that
+    /// brought them; and what the file names must be there: a screen the pack's content can make,
+    /// a system of a cluster. (Its rooms and 3D scenes are judged with those the menus name.)
+    void check_new_game() {
+        const std::string path(games::common::new_game_file);
+        const bool given = has(path);
+        const auto* const game = given || has("rules/saving.json") ? loaded_game() : nullptr;
+        const bool room_kept =
+            game && game->data().saving.declared && game->data().saving.is_checkpoint("room");
+        if (manifest_ && (given || room_kept) && manifest_->format < gp::new_game_format)
+            add(std::string(gp::manifest_file), "format",
+                (given ? "The pack says where a new game starts (" + path + ")"
+                       : std::string("The game is saved in a room by itself (\"room\" in the "
+                                     "'checkpoints' of rules/saving.json)")) +
+                    ", which pack format " + std::to_string(gp::new_game_format) +
+                    " brought. Say format = " + std::to_string(gp::new_game_format) +
+                    ", so that a starspeed from before says it is too old for the game.");
+        for (const auto& [place, start] : new_game_places())
+            if (start.what == games::hooks::new_game_place::kind::screen && whole_ &&
+                !gp::content_makes(content(), start.name))
+                add(path, place,
+                    "A new game starts at the screen '" + start.name +
+                        "', and the pack has not the files that screen is made of. Give them, or "
+                        "start the game at another place, for example {\"screen\": \"chart\"} or "
+                        "{\"room\": \"quay\"}.");
+        if (!game || game->data().new_game.system.empty())
+            return;
+        const auto wanted = games::trade::system_key(game->data().new_game.system);
+        std::string some; // (a system there is, for the example)
+        for (const int n : cluster_numbers_)
+            if (const auto cluster = lazy_->cluster(n); cluster && *cluster)
+                for (const auto& system : (*cluster)->systems) {
+                    if (games::trade::system_key(system.key()) == wanted)
+                        return;
+                    if (some.empty())
+                        some = system.key();
+                }
+        add(path, "system",
+            "The ship of a new game starts at the system '" + game->data().new_game.system +
+                "', and no cluster of the pack has a system of that name. Name one of its systems, "
+                "for example \"system\": \"" +
+                some + "\", or leave 'system' out for the first of the cluster.");
+    }
+
     /// The menu lines, sequence steps and conversations' actions that name a 3D scene: the file,
     /// the place in it and the name.
     std::vector<std::tuple<std::string, std::string, std::string>> scene3d_names() const {
@@ -4577,6 +4650,9 @@ private:
         for (const auto& [path, s] : benchmark_sequences())
             if (s.kind == games::benchmark::sequence_kind::scene3d)
                 named.emplace_back(path, "scene3d", s.scene);
+        for (const auto& [place, start] : new_game_places())
+            if (start.what == games::hooks::new_game_place::kind::scene3d)
+                named.emplace_back(std::string(games::common::new_game_file), place, start.name);
         return named;
     }
 
@@ -4614,7 +4690,21 @@ private:
         for (const auto& r : registered)
             all += (all.empty() ? "" : ", ") + r;
         for (const auto& [file, place, name] : named)
-            if (std::ranges::find(registered, name) == registered.end())
+            if (std::ranges::find(registered, name) != registered.end())
+                continue;
+            else if (file == games::common::new_game_file)
+                add(file, place,
+                    "A new game starts with the 3D scene '" + name +
+                        "', and no script of the game registers a scene of that name with "
+                        "starspeed.scene3d. " +
+                        (registered.empty()
+                             ? "The scripts register no 3D scene at all: register it, for example "
+                               "starspeed.scene3d(\"" +
+                                   name + "\", function(s, args) end)."
+                             : "The scenes registered are " + all +
+                                   ": name one of them, for example {\"scene3d\": \"" +
+                                   registered.front() + "\"}."));
+            else
                 add(file, place,
                     "names the 3D scene '" + name +
                         "', which no script of the game registers (starspeed.scene3d)" +
@@ -4963,6 +5053,11 @@ private:
             if (s.kind == games::benchmark::sequence_kind::room)
                 named.emplace_back(path, "room",
                                    s.scene + (s.entry.empty() ? std::string() : ":" + s.entry));
+        for (const auto& [place, start] : new_game_places())
+            if (start.what == games::hooks::new_game_place::kind::room)
+                named.emplace_back(
+                    std::string(games::common::new_game_file), place,
+                    start.name + (start.entry.empty() ? std::string() : ":" + start.entry));
         const bool registers = std::ranges::any_of(names_, [this](const std::string& n) {
             if (!n.ends_with(".lua") || lfs_.contains(vfs::normalise_path(n)))
                 return false;
@@ -5186,6 +5281,10 @@ private:
             const std::string name = asked.substr(0, colon);
             const std::string entry =
                 colon == std::string::npos ? std::string() : asked.substr(colon + 1);
+            if (file == games::common::new_game_file) {
+                judge_start_room(file, place, name, entry, registered, set_of(name));
+                return;
+            }
             if (std::ranges::find(registered, name) == registered.end()) {
                 add(file, place,
                     what + " the room '" + name +
@@ -5220,6 +5319,42 @@ private:
                             exit->room + (exit->entry.empty() ? std::string() : ":" + exit->entry),
                             "goes to");
             }
+    }
+
+    /// The room a new game starts in: one the scripts register, by an entry its set file has.
+    void judge_start_room(const std::string& file, const std::string& place,
+                          const std::string& name, const std::string& entry,
+                          const std::vector<std::string>& registered,
+                          const games::room::room_set* set) {
+        if (std::ranges::find(registered, name) == registered.end()) {
+            std::string all;
+            for (const auto& r : registered)
+                all += (all.empty() ? "" : ", ") + r;
+            add(file, place,
+                "A new game starts in the room '" + name +
+                    "', and no script of the game registers a room of that name with "
+                    "starspeed.room. " +
+                    (registered.empty()
+                         ? std::string("The scripts register no room at all: register it, for "
+                                       "example starspeed.room(\"") +
+                               name + "\", function(r, args) end)."
+                         : "The rooms registered are " + all + ": name one of them, for example "
+                               "{\"room\": \"" + registered.front() + "\"}."));
+            return;
+        }
+        if (entry.empty() || (set && set->entry(entry)))
+            return;
+        std::string some;
+        if (set)
+            for (const auto& e : set->entries)
+                some += (some.empty() ? "" : ", ") + e.id;
+        add(file, place,
+            "A new game starts in the room '" + name + "' by the entry '" + entry +
+                "', and the room's set file has no entry of that name. " +
+                (some.empty() ? "It has no entries: leave 'entry' out, for example {\"room\": \"" +
+                                    name + "\"}."
+                              : "It has " + some + ": name one of them, for example {\"room\": \"" +
+                                    name + "\", \"entry\": \"" + set->entries.front().id + "\"}."));
     }
 
     /// A room's set file judged against the pack: its backdrop is a picture of the pack's (and,

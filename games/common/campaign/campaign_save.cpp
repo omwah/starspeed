@@ -242,7 +242,8 @@ core::result<void> campaign::save_from(std::string_view screen, const hooks::scr
                            data().saving.allows(room_over);
     if (const auto resume = over_page ? room_over : data().saving.resume_for(screen);
         !resume.empty()) {
-        if (const auto names = screen_names(); std::ranges::find(names, resume) == names.end())
+        if (const auto names = screen_names();
+            resume != "room" && std::ranges::find(names, resume) == names.end())
             return fail(errc::invalid,
                         "the checkpoint '" + resume + "' is not a screen of the game");
         if (!screen_left_out_by(resume).empty())
@@ -633,6 +634,8 @@ campaign::load_saved_game(const std::filesystem::path& file) {
             if (!read)
                 return bad("\"room\": " + read.error().message);
             resume_room = std::move(*read);
+        } else if (resume->screen == "room") {
+            return bad("it resumes in a room, and has no \"room\"");
         }
     }
     entt::registry loaded;
@@ -815,6 +818,20 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         // (A game loaded over a cockpit has no cockpit above the engine room it resumes in: the
         // old one goes with the game it was in.)
         cockpits().cockpit_shown().reset();
+        // (A room that is a checkpoint itself has nothing under it. One that is not entered again
+        // leaves the game where a new one starts, with what the saved game holds.)
+        if (resume->screen == "room" && resume_room) {
+            if (auto room = make_room(resume_room->name, resume_room->args, why,
+                                      {std::string(), 0, resume_room->state, false, {}, true}))
+                return room;
+            std::fprintf(stderr,
+                         "warning: the saved game was saved in the room '%s', which is not "
+                         "entered again: %s\n",
+                         resume_room->name.c_str(), why.c_str());
+            if (auto first = new_game_places_from(0))
+                return first;
+            return make_loaded_cockpit();
+        }
         if (auto screen = screen_of_step({resume->screen, resume->args}, why)) {
             // (A room saved in is entered again over it, standing as it was.)
             if (resume_room) {

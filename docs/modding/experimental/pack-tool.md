@@ -182,7 +182,10 @@ is clean has none. It reads and judges:
     show the save and load dialog (no cockpit and no `layouts/window_pages.json`: the keys would do nothing). Of
     [windows](rooms.md#windows): a `glass` that is no picture of the pack's, no grey picture, or not the size of the box
     about the corners; a `system` the pack has not, or a body it has not there; and a set file of format 4 in a pack
-    that does not say `format = 7`.
+    that does not say `format = 7`. Of [where a new game starts](packs.md#where-a-new-game-starts-rulesnew_gamejson): a
+    place of `rules/new_game.json` the game does not have (a room, an entry, a 3D scene, a sequence, a screen, a page of
+    the menus), a `system` that is not in the cluster, and the file, or `room` as a checkpoint, in a pack that does not
+    say `format = 11`.
     *Warnings*: an object wholly off the room's space, a backdrop not of the size of the
     room's space, a set file no room is entered with, a room's talk said by an object its set file has not (its script
     may make it first), an actor outside every walkable area, a player's actor with no walkable area, a `walk_to` off

@@ -26,7 +26,8 @@ store room ([`small-trade`](../../../packs/examples/small-trade/README.md)) and 
 | Windows | panes of the backdrop that show what is truly outside: the world, the sun, the ships | the set file's `windows` (format 4) | [windows](rooms.md#windows) |
 | Trade over a room | the game's trade page over the room, its trader told as it opens and closes | the script's `r.trade`, `on_trade` | [trade](rooms.md#trade-over-a-room) |
 | A room's state from a talk | a conversation's actions that change the room it is shown in | `room_state:` in a graph's `actions` | [room_state](rooms.md#a-rooms-state-from-a-talk) |
-| Saving in a room | the save key in a room at rest; the load enters the room again as it stood | `rules/saving.json` (`"inside": {"room": ...}`) | [saving](rooms.md#saving-in-a-room) |
+| A new game that starts in a room | the room opens first, with nothing under it: the leave key opens the Pause menu | `rules/new_game.json` | [where a new game starts](packs.md#where-a-new-game-starts-rulesnew_gamejson) |
+| Saving in a room | the save key in a room at rest; the load enters the room again as it stood | `rules/saving.json` (`"inside": {"room": ...}`, or `"checkpoints": ["room"]`) | [saving](rooms.md#saving-in-a-room) |
 | A room drawn in Tiled | a map of the Tiled editor, exported as JSON, made into a set file by the pack tool | `rooms/<name>.tmj` | [Tiled](tiled-rooms.md) |
 | The preview | a picture of what a set file says, drawn over its backdrop | `starspeed-pack room preview` | [preview](tiled-rooms.md#the-preview) |
 
@@ -43,17 +44,19 @@ scripts/<s>.lua         starspeed.room("<room>", {set = "<room>", talks = {...}}
   |           +-- sprites/<sheet>.png        the JSON's sheet, beside it: a palette picture, or one in full colour
   +-- dialog/<graph>.json  a conversation the room shows: its actions room_state:... change the room
 dialog/conversations.json  each conversation's "pan": scenes/2d/<pan>.json, a sprite speaker (kind "sprite")
-rules/saving.json        "inside": {"room": "system_view"}: the game may be saved in a room over that checkpoint
+rules/new_game.json      "starts": {"room": "<room>", "entry": "<entry>"}: a new game starts in it
+rules/saving.json        "inside": {"room": "system_view"}: the game may be saved in a room over that checkpoint;
+                         "checkpoints": ["room"]: in a room by itself
 layouts/boxes.json       the boxes "speech" and "strip" over a room's words and answers (as it likes)
 layouts/window_pages.json  where the save and load dialog is drawn, in a game with no cockpit
 cues.json                the sounds r.sound and r.music name
 ASSETS.toml              each file's entry; an import prints the entry of what it writes (--ledger)
 ```
 
-- **A room is entered** by a conversation's action `room:<room>` or `room:<room>:<entry>`, a menu line or a sequence
-  step, a script's `starspeed.room_open` (a request, opened at the next safe point), or another room's exit or
-  `r.go_to`. A room entered from a talk shows no talk of its own (rooms do not nest): small-rooms enters its
-  chandlery by a script's request as the harbour-master's talk closes, so the chandlery may show Maren's.
+- **A room is entered** by a new game's start (`rules/new_game.json`), a conversation's action `room:<room>` or
+  `room:<room>:<entry>`, a menu line or a sequence step, a script's `starspeed.room_open` (a request, opened at the
+  next safe point), or another room's exit or `r.go_to`. A room entered from a talk shows no talk of its own (rooms do
+  not nest); one entered by a script's request as that talk closes may.
 - **A set file made from a map** is what the game reads; the map is the author's. `starspeed-pack check` imports the
   map again and warns where the set file is not what it imports to. A map cannot hold an object's `states`: write them
   by hand in the set file once, and each import keeps them.
@@ -75,7 +78,7 @@ reports a part a pack's format is too low for, naming the format to say.
 | 5 | walking: set files of format 2 (walkable areas, walk-behinds, a scale line, actors, an object's `baseline`, `walk_to` and `facing`) and the actors' calls |
 | 6 | entries and exits (set files of format 3), a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:`, saving in a room, and the calls `r.go_to`, `r.entry`, `r.loaded`, `r.var`, `r.set_var` and `r.trade` |
 | 7 | windows (set files of format 4), a set file's `outline` and an actor's `pilot` |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour), with their `dye_mask` |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour), with their `dye_mask`; where a new game starts (`rules/new_game.json`) and `room` as a checkpoint of `rules/saving.json` |
 
 A set file says its own `format` too: 1 for a room, 2 with walking, 3 with entries or exits, 4 with windows. The import writes the
 lowest that holds what the map has.
@@ -203,7 +206,7 @@ file and the line. The walk (below) plays every room and says which cannot be ma
 - **Recordings**: `starspeed --data <pack> --record FILE` writes what the player did; `--replay FILE --shot FILE.png`
   plays it with no window and prints the screen it ends on and the state's hash, the same on every machine
   ([recorded input](testing.md#recorded-input)). The pointer is told in the room's units, so a recording plays the same
-  at any window size. small-rooms' four recordings enter both rooms, talk, trade, save and load; a line
+  at any window size. small-rooms' four recordings enter its three rooms, talk, trade, save and load; a line
   `# expect-screen: room.<room>` names the screen each must end on.
 - **A save in a room**: save with Alt+G in a room at rest, load with Alt+L; the room comes back as it stood, its
   function run again with `r.loaded()` true ([saving in a room](rooms.md#saving-in-a-room)).

@@ -457,7 +457,10 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     if (!chart && !(no_chart && current_cluster_ == cluster_index && ticks_ == 0 &&
                     !world_.view<player_tag>().empty()))
         return nullptr;
-    // The game's flow says where a new game starts; with no answer it is as the original begins it.
+    // The game's own file says where a new game starts (`rules/new_game.json`), else its flow; with
+    // neither it is as the original begins it.
+    if (auto first = start_of_new_game())
+        return first;
     {
         hooks::flow_event event;
         event.what = hooks::flow_event::kind::game_started;

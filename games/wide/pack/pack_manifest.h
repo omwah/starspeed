@@ -145,6 +145,11 @@ inline constexpr int even_light_format = 10;
 /// starspeed from before refuses the sprite only as its room is entered.
 inline constexpr int full_colour_sprites_format = 11;
 
+/// The pack format that brought `rules/new_game.json` (where a new game starts) and a room that is
+/// a checkpoint itself in `rules/saving.json`: a pack that has either needs it, as a starspeed from
+/// before leaves the first unread and refuses the second.
+inline constexpr int new_game_format = 11;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

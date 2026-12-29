@@ -2,6 +2,8 @@
 
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/game_data_files.h"
+#include "games/common/hooks/new_game.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
 #include "games/common/sequence/menu_screen.h"
@@ -13,6 +15,8 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -80,8 +84,42 @@ sequence::room_maker rooms_of(common::campaign& game) {
     };
 }
 
+std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
+                                      const sequence::menu_page& page);
+
+/// The sequence `name` over the game (null where the pack's front end did not read it).
+std::unique_ptr<ui::screen> sequence_named(const front_state& state, const std::string& name) {
+    const auto* const files = state.files();
+    if (!files || !files->sequences.contains(name))
+        return nullptr;
+    auto& game = *state.campaign();
+    return std::make_unique<sequence::sequence_screen>(
+        "sequence." + name, files->sequences.find(name)->second, pictures_of(game), scenes_of(game),
+        rooms_of(game));
+}
+
+/// The places of a new game that are the front end's: a sequence, or a page of the menus.
+common::campaign::front_place_maker places_of(const std::shared_ptr<front_state>& state) {
+    return
+        [held = std::weak_ptr<front_state>(state)](
+            const hooks::new_game_place& place, std::string& why) -> std::unique_ptr<ui::screen> {
+            const auto kept = held.lock();
+            if (kept && place.what == hooks::new_game_place::kind::sequence)
+                if (auto made = sequence_named(*kept, place.name))
+                    return made;
+            if (kept && place.what == hooks::new_game_place::kind::page)
+                if (const auto* const menus = kept->menus())
+                    if (const auto* const page = menus->page(place.name))
+                        return make_page(kept, *page);
+            why = "the pack has none of that name";
+            return nullptr;
+        };
+}
+
 /// Notes the run and reads the pack's files, once; false with `why` said if they cannot be.
-bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
+bool read_once(const std::shared_ptr<front_state>& shared, hooks::host_view& view,
+               std::string& why) {
+    auto& state = *shared;
     if (!state.host)
         state.host = dynamic_cast<host::game_host*>(&view);
     auto* const game = state.campaign();
@@ -95,6 +133,7 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
             ext::service_ref<hooks::screen_catalog>(state.host->services())->names();
         state.read = read_front_files(state.host->files(), pictures_of(*game), screens,
                                       content_draws_window_pages(game->content_of_game()));
+        game->set_front_places(places_of(shared));
     }
     if (!*state.read) {
         why = state.read->error().message;
@@ -102,9 +141,6 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
     }
     return true;
 }
-
-std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
-                                      const sequence::menu_page& page);
 
 /// The list of saved games, laid out as `page`, of which the one chosen is loaded in its place.
 std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::menu_page page) {
@@ -162,13 +198,8 @@ std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state
         return [] { return ui::screen_action::pop(); };
     case menu_choice::action::sequence:
         return [state, target = choice.target]() -> ui::screen_action {
-            const auto* const files = state->files();
-            if (!files || !files->sequences.contains(target))
-                return ui::screen_action::none();
-            const auto at = files->sequences.find(target);
-            return ui::screen_action::push(std::make_unique<sequence::sequence_screen>(
-                "sequence." + target, at->second, pictures_of(*state->campaign()),
-                scenes_of(*state->campaign()), rooms_of(*state->campaign())));
+            auto played = sequence_named(*state, target);
+            return played ? ui::screen_action::push(std::move(played)) : ui::screen_action::none();
         };
     case menu_choice::action::scene3d:
         return [&game, target = choice.target] {
@@ -241,19 +272,19 @@ public:
     explicit pack_front_end(std::shared_ptr<front_state> state) : state_(std::move(state)) {}
 
     bool ready(hooks::host_view& view, std::string& why) override {
-        return read_once(*state_, view, why);
+        return read_once(state_, view, why);
     }
     const content::font& font(hooks::host_view& view) override {
-        (void)read_once(*state_, view, ignored_);
+        (void)read_once(state_, view, ignored_);
         return state_->campaign() ? state_->campaign()->font() : none_;
     }
     const content::font& cockpit_font(hooks::host_view& view) override {
-        (void)read_once(*state_, view, ignored_);
+        (void)read_once(state_, view, ignored_);
         return state_->campaign() ? state_->campaign()->cockpit_font() : none_;
     }
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view& view, const hooks::launch_request& request) override {
-        if (std::string why; !read_once(*state_, view, why))
+        if (std::string why; !read_once(state_, view, why))
             return core::fail(core::errc::invalid, why);
         auto& game = *state_->campaign();
         const auto& files = *state_->files();
@@ -268,10 +299,7 @@ public:
             screens.push_back(std::move(first));
         }
         if (request.plays() && request.intro && files.has_title())
-            screens.push_back(std::make_unique<sequence::sequence_screen>(
-                "sequence." + std::string(title_sequence),
-                files.sequences.find(title_sequence)->second, pictures_of(game), scenes_of(game),
-                rooms_of(game)));
+            screens.push_back(sequence_named(*state_, std::string(title_sequence)));
         if (auto asked = common::add_requested_screens(&game, request, screens); !asked)
             return std::unexpected(asked.error());
         return screens;
@@ -364,12 +392,47 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
         wanted = menus->targets(menu_choice::action::sequence);
         out.menus = std::move(*menus);
     }
+    // (Where a new game starts may be a sequence or a page of the menus. A file that cannot be
+    // read is refused as the game's data is.)
+    std::set<std::string> started; // (the sequences only a new game's start names)
+    const std::string start_path(common::new_game_file);
+    hooks::new_game_start start;
+    if (files.exists(start_path))
+        if (const auto text = files.read(start_path)) {
+            try {
+                hooks::read_new_game(nlohmann::json::parse(text_of(*text)), start);
+            } catch (const std::exception&) {
+                start = {};
+            }
+        }
+    for (const auto& place : start.places) {
+        if (place.what == hooks::new_game_place::kind::sequence) {
+            if (std::ranges::find(wanted, place.name) == wanted.end())
+                started.insert(place.name);
+            wanted.push_back(place.name);
+        } else if (place.what == hooks::new_game_place::kind::page &&
+                   (!out.menus || !out.menus->page(place.name))) {
+            return core::fail(core::errc::invalid,
+                              start_path + ": a new game starts at the page '" + place.name +
+                                  "', and " + menus_path +
+                                  " has no page of that name. Name one of its pages, for example "
+                                  "{\"page\": \"" +
+                                  (out.menus ? out.menus->first : std::string("main_menu")) +
+                                  "\"}, or another place, for example {\"room\": \"quay\"}.");
+        }
+    }
     if (files.exists(sequence_file(title_sequence)))
         wanted.emplace_back(title_sequence);
     for (const auto& name : wanted) {
         if (out.sequences.contains(name))
             continue;
         const auto path = sequence_file(name);
+        if (!files.exists(path) && started.contains(name))
+            return core::fail(core::errc::invalid,
+                              start_path + ": a new game starts with the sequence '" + name +
+                                  "', and there is no " + path +
+                                  ". Give that file, or name another place, for example "
+                                  "{\"room\": \"quay\"}.");
         if (!files.exists(path))
             return core::fail(core::errc::invalid, menus_path + ": a line plays the sequence '" +
                                                        name + "', and there is no " + path);

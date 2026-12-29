@@ -118,6 +118,8 @@ const written_kind written[] = {
      "rules/fleet_ships.json", false, "peoples", "", "peoples:object behaviours:object"},
     {"saving", "where the game may be saved", "saving.schema.json", "rules/saving.json", false,
      "checkpoints", "", "checkpoints inside refusal"},
+    {"new game", "where a new game starts", "new_game.schema.json", "rules/new_game.json", false,
+     "starts", "", "starts system:string"},
     {"docking ports", "the docking ports", "ports.schema.json", "rules/ports.json", false, "ports",
      "", "ports:object bump_speed:integer bump_percent:integer"},
     {"ship", "the ship", "ship.schema.json", "rules/ship.json", false, "bays", "",

@@ -353,10 +353,11 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     a.room = std::move(director);
     a.arguments = arguments;
     a.chain = how.chain;
-    a.go = [self, unsaved = how.unsaved, over = how.over](const room::going_on& next, int chain,
+    a.alone = how.alone;
+    a.go = [self, unsaved = how.unsaved, over = how.over, alone = how.alone](const room::going_on& next, int chain,
                                          std::string& why_not) {
         return self->make_room(next.room, next.args, why_not,
-                               {next.entry, chain, nullptr, unsaved, over});
+                               {next.entry, chain, nullptr, unsaved, over, alone});
     };
     a.script = std::move(script);
     const bool in_game = self->mod_variables() != nullptr;

@@ -107,6 +107,10 @@ struct room_entering {
     /// The screen the room is over, where a game saved in it resumes on that screen in place of
     /// the checkpoint the game names a room inside (empty: that checkpoint).
     std::string over = {};
+    /// Whether nothing of the game is under the room (a new game starts in it, or a saved game
+    /// loads in it alone): the player does not leave it for the title by the leave key, which
+    /// opens the Pause menu instead.
+    bool alone = false;
 };
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -539,6 +543,14 @@ public:
     /// What a menu's new game opens: where the game asks for a pilot (`pilot.json`), the page that
     /// makes one, which then begins the game with it; else as `begin_new_game`.
     std::unique_ptr<ui::screen> new_game_from_menu(int cluster_index);
+    /// The screen of one of the places a new game starts at (`rules/new_game.json`), in the game in
+    /// hand: null with `why` where it cannot be made.
+    std::unique_ptr<ui::screen> make_new_game_place(std::size_t index, std::string& why);
+    /// What makes the places that are the front end's, a sequence and a page of the menus (none:
+    /// the program has neither).
+    using front_place_maker =
+        std::function<std::unique_ptr<ui::screen>(const hooks::new_game_place&, std::string& why)>;
+    void set_front_places(front_place_maker maker) { front_places_ = std::move(maker); }
 
     /// A try of the pack's encounter `name`: a new game that is thrown away, the ship at the
     /// first place the encounter names, and the encounter begun there whatever its conditions,
@@ -911,6 +923,13 @@ private:
     /// a name or arguments the campaign cannot make a screen of (the reason is said on the error
     /// stream, once for each name).
     std::unique_ptr<ui::screen> follow_flow(const hooks::flow_event& event);
+    /// The places a new game starts at: whether each screen named is one of the game's, those from
+    /// `index` on, one after another, and the first of them with the ship put at its system (null:
+    /// the game names none, or none can be made, as the error stream says).
+    core::result<void> judge_new_game() const;
+    std::unique_ptr<ui::screen> new_game_places_from(std::size_t index);
+    std::unique_ptr<ui::screen> start_of_new_game();
+    front_place_maker front_places_;
     /// What the end of a talk held at a system leads to.
     struct system_talk_end {
         enum class kind {
