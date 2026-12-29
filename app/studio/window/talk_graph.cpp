@@ -2,9 +2,8 @@
 // line from each answer to where it leads. The boxes are placed by the studio until they are
 // dragged; where they were put is kept in the graph file.
 
-#include "studio/window/talk_view.h"
-
 #include "studio/core/strings.h"
+#include "studio/window/talk_view.h"
 
 #include <algorithm>
 #include <cmath>

@@ -2,8 +2,8 @@
 
 #include "studio/window/talk_view.h"
 
-#include "studio/window/resource_panel.h"
 #include "studio/core/strings.h"
+#include "studio/window/resource_panel.h"
 
 #include <algorithm>
 #include <cctype>

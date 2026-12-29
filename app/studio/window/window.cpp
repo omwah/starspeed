@@ -3,11 +3,11 @@
 #include "engine/platform/gpu.h"
 #include "formats/modern/png.h"
 #include "studio/core/project.h"
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/layout_view.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>

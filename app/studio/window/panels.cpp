@@ -1,5 +1,6 @@
 // The window's frame and its panels other than the playlist.
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/encounter_view.h"
 #include "studio/window/item_view.h"
@@ -7,7 +8,6 @@
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
 #include "studio/window/sound_view.h"
-#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/word_view.h"

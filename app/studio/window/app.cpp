@@ -1,6 +1,7 @@
 #include "studio/window/app.h"
 
 #include "games/wide/scene3d/scene3d_set.h"
+#include "studio/core/strings.h"
 #include "studio/core/timeline_script.h"
 #include "studio/core/trial.h"
 #include "studio/window/encounter_view.h"
@@ -10,7 +11,6 @@
 #include "studio/window/resource_panel.h"
 #include "studio/window/ship_view.h"
 #include "studio/window/sound_view.h"
-#include "studio/core/strings.h"
 #include "studio/window/system_view.h"
 #include "studio/window/talk_view.h"
 #include "studio/window/word_view.h"

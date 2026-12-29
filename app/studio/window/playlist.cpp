@@ -1,9 +1,9 @@
 // The playlist: what the scene does, track by track, on a ruler of bars. For a scene that is no
 // timeline of the studio's it is read only (the timeline's own playlist is editor.cpp).
 
+#include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/resource_panel.h"
-#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>

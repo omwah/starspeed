@@ -8,9 +8,9 @@
 #include "games/common/world/components.h"
 #include "studio/core/held_game.h"
 #include "studio/core/resources.h"
+#include "studio/core/strings.h"
 #include "studio/window/resource_picture.h"
 #include "studio/window/stage.h"
-#include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cmath>
