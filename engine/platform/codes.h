@@ -17,6 +17,11 @@ input::input_code make_code(std::string_view device, std::string_view name);
 /// follows "pad:" in a binding. The face buttons are named by where they are. Empty for a button without a name.
 std::string_view pad_button_name(int n);
 
+/// Whether `code` is written as a device gives it, so that something can press it: a key's name as
+/// `make_code` makes it (which keys there are is not known here), a button of a gamepad's, or one
+/// of the mouse's.
+bool is_code(std::string_view code);
+
 /// The pushes of a gamepad's right stick and triggers that count as held, for `axis_events`.
 struct axis_pushes {
     bool left = false, right = false, up = false, down = false; ///< the right stick's

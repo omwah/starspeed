@@ -225,6 +225,16 @@ TEST(pack_manifest, a_games_own_keys_are_the_defaults_under_the_players) {
     keys.apply_overrides(players);
     EXPECT_EQ(keys.codes("flight.heave_up"), codes{"key:p"});
     EXPECT_EQ(keys.codes("flight.spindrive"), codes{"key:j"});
+    // The next game's actions have the program's own keys again.
+    EXPECT_EQ(games::ui::action_registry().defaults().all(), games::ui::default_bindings().all());
+    EXPECT_NE(actions.defaults().all(), games::ui::default_bindings().all());
+    // The menus can always be worked and left.
+    const auto greedy = games::pack::read_pack_manifest(
+        head + "[bindings]\n\"ui.select\" = [\"key:x\"]\n\"ui.back\" = []\n");
+    ASSERT_TRUE(greedy) << greedy.error().message;
+    EXPECT_TRUE(games::pack::apply_pack_bindings(actions, *greedy).empty());
+    EXPECT_EQ(actions.defaults().codes("ui.select"), (codes{"key:x", "mouse:left"}));
+    EXPECT_EQ(actions.defaults().codes("ui.back"), (codes{"key:escape", "mouse:right"}));
     // What is not in the settings file's form is refused.
     for (const char* bad : {"bindings = 3\n", "[bindings]\n\"flight.fire\" = \"key:w\"\n",
                             "[bindings]\n\"flight.fire\" = [3]\n"}) {

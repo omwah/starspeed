@@ -201,9 +201,16 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
                                              const pack_manifest& manifest) {
     std::vector<std::string> faults;
-    for (const auto& [action, codes] : manifest.bindings.all())
-        if (const auto given = actions.set_defaults(manifest.id, action, codes); !given)
-            faults.push_back(given.error().message);
+    const auto before = actions.defaults();
+    for (const auto& [action, given] : manifest.bindings.all()) {
+        auto codes = given;
+        // (What no player can take from the menus, no game can: they could not be left else.)
+        for (const auto& code : before.codes(action))
+            if (ui::always_bound(action, code) && std::ranges::find(codes, code) == codes.end())
+                codes.push_back(code);
+        if (const auto set = actions.set_defaults(manifest.id, action, std::move(codes)); !set)
+            faults.push_back(set.error().message);
+    }
     return faults;
 }
 

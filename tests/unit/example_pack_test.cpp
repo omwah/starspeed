@@ -718,14 +718,17 @@ TEST(example_flight_pack, the_packs_own_keys_work_in_the_game_and_the_check_judg
     for (std::size_t at = 0; (at = recorded.find("key:b\n", at)) != std::string::npos;)
         recorded.replace(at, 5, "key:1");
     EXPECT_NE(ends().find(", screen room.berth,"), std::string::npos);
-    // A key that is another action's too, and an action there is none of, are warnings.
+    // A key that is another action's too, an action there is none of, and a code no key gives, are
+    // warnings.
     write(pack / "game.toml", toml + "\n[bindings]\n\"flight.heave_down\" = [\"key:s\"]\n"
-                                     "\"flight.heave_upp\" = [\"key:w\"]\n");
+                                     "\"flight.heave_upp\" = [\"key:w\"]\n"
+                                     "\"flight.heave_up\" = [\"key:W\"]\n");
     const auto found = check_pack(pack);
     EXPECT_FALSE(has_errors(found)) << all_of(found);
     EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.spindrive")) << all_of(found);
     EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "flight.heave_upp")) << all_of(found);
-    EXPECT_EQ(found.size(), 2u) << all_of(found);
+    EXPECT_TRUE(has_problem(found, "game.toml", "[bindings]", "key:W")) << all_of(found);
+    EXPECT_EQ(found.size(), 3u) << all_of(found);
 }
 
 TEST(example_flight_pack,

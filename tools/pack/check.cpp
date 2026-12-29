@@ -75,6 +75,7 @@
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "pack/tiled_tiles.h"
+#include "platform/codes.h"
 #include "render/pattern.h"
 #include "render/raster.h"
 #include "vfs/vfs.h"
@@ -404,6 +405,11 @@ private:
             return;
         for (const auto& fault : key_faults_)
             add_warning(file, "[bindings]", fault);
+        for (const auto& [action, codes] : manifest_->bindings.all())
+            for (const auto& code : codes)
+                if (!platform::is_code(code))
+                    add_warning(file, "[bindings]",
+                                core::tr("check.bindings_code", {code, action}));
         const auto& table = game->actions()->table();
         const auto before = games::ui::binding_conflicts(module_keys_, table);
         for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table))

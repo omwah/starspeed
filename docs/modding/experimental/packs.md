@@ -115,7 +115,8 @@ a key is written):
     "flight.airplane" = []             # A with Alt was its key: it has none
 
 - The list takes the place of the action's default keys, all of them; an action that is not named keeps its own. An
-  empty list leaves the action without a key until the player gives it one.
+  empty list leaves the action without a key until the player gives it one. The menus alone always keep the left click
+  that chooses (`ui.select`), and the right click and Escape that go back (`ui.back`).
 - They are defaults: what the player chose in the settings goes over them, for this game as for every other, and
   restoring the defaults in the Settings comes back to them.
 - The maneuvering thrusters (`flight.sway_...`, `flight.heave_...`, `flight.surge_...` and `flight.roll_...`) have no
@@ -125,7 +126,8 @@ a key is written):
   clear those whose key you want.
 - A key of the game's own script (`register_action`) is given in the script, not here.
 - A pack that has the table says `format = 11`. `starspeed-pack check` reports one that does not, and warns of an action
-  there is none of, a code that is no key, button or mouse button, and two actions used on the same screen that share a
+  there is none of, a code that is not written as the controls say (a key's name in lower case, with `_` for a space; a
+  gamepad's or the mouse's button by its name there), and two actions used on the same screen that share a
   key because of the table. The game starts all the same, without the entries it cannot use.
 
 ## A game's own module, script and mods

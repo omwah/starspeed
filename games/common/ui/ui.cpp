@@ -524,14 +524,16 @@ std::vector<std::string> actions_sharing(const input::bindings& b, const std::st
     return out;
 }
 
+bool always_bound(std::string_view action, std::string_view code) {
+    return (action == "ui.select" && code == "mouse:left") ||
+           (action == "ui.back" && (code == "mouse:right" || code == "key:escape"));
+}
+
 std::vector<input::input_code> rebound(const std::string& action,
                                        const std::vector<input::input_code>& codes,
                                        const input::input_code& code) {
     const auto kind = [](const input::input_code& c) { return c.substr(0, c.find(':')); };
-    const auto stays = [&](const input::input_code& c) {
-        return (action == "ui.select" && c == "mouse:left") ||
-               (action == "ui.back" && (c == "mouse:right" || c == "key:escape"));
-    };
+    const auto stays = [&](const input::input_code& c) { return always_bound(action, c); };
     std::vector<input::input_code> out;
     bool placed = false;
     for (const auto& old : codes) {
