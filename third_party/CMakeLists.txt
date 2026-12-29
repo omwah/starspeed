@@ -42,7 +42,8 @@ target_include_directories(starspeed_lodepng SYSTEM PUBLIC lodepng)
 if(MSVC)
   target_compile_options(starspeed_lodepng PRIVATE /w)
 else()
-  target_compile_options(starspeed_lodepng PRIVATE -w)
+  # (Optimized in a debug build too: a large picture takes three times as long to unpack without.)
+  target_compile_options(starspeed_lodepng PRIVATE -w $<$<CONFIG:Debug>:-O2>)
 endif()
 
 # The headers of the audio readers (their code is compiled in engine/formats).

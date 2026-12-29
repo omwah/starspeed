@@ -3269,7 +3269,18 @@ void light_evenly(mesh_model& model) {
     const auto evened = [](const mesh_model::part& part) {
         return !part.lamp && !part.run.empty();
     };
-    std::map<place, meeting> meetings;
+    // (Of a station's some hundred thousand points, looked up twice each. A place with a zero below
+    // nought is the same as with one above.)
+    struct place_hash {
+        std::size_t operator()(const place& at) const {
+            std::uint64_t h = 0;
+            for (const float v : at)
+                h = (h ^ std::bit_cast<std::uint32_t>(v == 0 ? 0.0f : v)) * 0x9E3779B97F4A7C15u,
+                h ^= h >> 32;
+            return static_cast<std::size_t>(h);
+        }
+    };
+    std::unordered_map<place, meeting, place_hash> meetings;
     for (const auto& part : model.parts)
         if (evened(part))
             for (const auto& p : part.points) {
@@ -3694,6 +3705,14 @@ std::size_t raise_decals(mesh_model& model, double gap) {
     };
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> grid;
     std::vector<std::uint32_t> large;
+    // (What nearly every pair is told apart by, close together in memory: a station has some
+    // hundred thousand faces, and tens of millions of pairs are tried.)
+    struct face_reach {
+        vec3 n{}, lo{}, hi{};
+        std::size_t part = 0;
+        std::array<std::int64_t, 3> from{}; ///< the first cell of its widened box
+    };
+    std::vector<face_reach> reaches(faces.size());
     for (std::size_t i = 0; i < faces.size(); ++i) {
         std::array<std::int64_t, 3> from{}, to{};
         std::int64_t reach = 1;
@@ -3702,6 +3721,7 @@ std::size_t raise_decals(mesh_model& model, double gap) {
             to[k] = cell_of(faces[i].hi[k] + gap, k);
             reach *= to[k] - from[k] + 1;
         }
+        reaches[i] = {faces[i].n, faces[i].lo, faces[i].hi, faces[i].part, from};
         if (reach > 64) {
             large.push_back(static_cast<std::uint32_t>(i));
             continue;
@@ -3715,21 +3735,25 @@ std::size_t raise_decals(mesh_model& model, double gap) {
     std::vector<std::vector<std::size_t>> under(faces.size());
     const auto try_pair = [&](std::size_t i, std::size_t j) {
         ++tried;
-        if (faces[i].part == faces[j].part)
+        const auto &f = reaches[i], &g = reaches[j];
+        if (f.part == g.part || dot3(f.n, g.n) < 0.9999)
             return;
-        if (lies_over(faces[i], faces[j], gap))
+        bool f_over = true, g_over = true;
+        for (std::size_t k = 0; k < 3; ++k) {
+            f_over = f_over && !(f.hi[k] < g.lo[k] - gap || f.lo[k] > g.hi[k] + gap);
+            g_over = g_over && !(g.hi[k] < f.lo[k] - gap || g.lo[k] > f.hi[k] + gap);
+        }
+        if (f_over && lies_over(faces[i], faces[j], gap))
             under[i].push_back(j);
-        if (lies_over(faces[j], faces[i], gap))
+        if (g_over && lies_over(faces[j], faces[i], gap))
             under[j].push_back(i);
     };
     for (const auto& [at, list] : grid)
         for (std::size_t a = 0; a < list.size(); ++a)
             for (std::size_t b = a + 1; b < list.size(); ++b) {
-                const auto& f = faces[list[a]];
-                const auto& g = faces[list[b]];
-                if (key(cell_of(std::max(f.lo[0], g.lo[0]) - gap, 0),
-                        cell_of(std::max(f.lo[1], g.lo[1]) - gap, 1),
-                        cell_of(std::max(f.lo[2], g.lo[2]) - gap, 2)) != at) {
+                const auto& f = reaches[list[a]].from;
+                const auto& g = reaches[list[b]].from;
+                if (key(std::max(f[0], g[0]), std::max(f[1], g[1]), std::max(f[2], g[2])) != at) {
                     ++tried;
                     continue;
                 }
@@ -3738,10 +3762,23 @@ std::size_t raise_decals(mesh_model& model, double gap) {
     std::vector<bool> is_large(faces.size(), false);
     for (const auto i : large)
         is_large[i] = true;
-    for (const auto i : large)
-        for (std::size_t j = 0; j < faces.size(); ++j)
-            if (j != i && (!is_large[j] || j > i))
+    // (Most faces face another way than a large one: told by their normals alone, roughly, which
+    // lie closer together still.)
+    std::vector<std::array<float, 3>> ways;
+    if (!large.empty())
+        for (const auto& f : faces)
+            ways.push_back({static_cast<float>(f.n[0]), static_cast<float>(f.n[1]),
+                            static_cast<float>(f.n[2])});
+    for (const auto i : large) {
+        const auto way = ways[i];
+        for (std::size_t j = 0; j < faces.size(); ++j) {
+            const auto& w = ways[j];
+            if (way[0] * w[0] + way[1] * w[1] + way[2] * w[2] < 0.999f)
+                ++tried;
+            else if (j != i && (!is_large[j] || j > i))
                 try_pair(i, j);
+        }
+    }
     // Each face's layer: one above the highest of those it lies over (at most `most_raised`).
     std::vector<int> layer(faces.size(), 0);
     for (int round = 0; round < most_raised; ++round) {
