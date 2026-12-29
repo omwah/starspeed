@@ -323,7 +323,9 @@ private:
                 file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
             if (!model)
                 return {};
-            auto made = finished(*model, entry, list->lamp_glow);
+            const auto whole = std::string(name) + ":" + entry.name;
+            const auto* const parts = supply::look_of(looks().parts, whole);
+            auto made = finished(*model, entry, list->lamp_glow, parts);
             if (!entry.ball.empty())
                 make_ball(made, entry.ball, path);
             for (const auto& level : entry.levels) {
@@ -337,11 +339,10 @@ private:
                                  path.c_str(), level.file.c_str(), read.error().message.c_str());
                     break;
                 }
-                made.levels.push_back(
-                    {finished(*read, entry, list->lamp_glow), static_cast<float>(level.under)});
+                made.levels.push_back({finished(*read, entry, list->lamp_glow, parts),
+                                       static_cast<float>(level.under)});
             }
-            const auto whole = std::string(name) + ":" + entry.name;
-            if (const auto* const parts = supply::look_of(looks().parts, whole)) {
+            if (parts) {
                 shine(made, *parts);
                 for (auto& level : made.levels)
                     shine(level.model, *parts);
@@ -401,11 +402,18 @@ private:
         return *looks_;
     }
 
-    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say.
+    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say, its
+    /// parts that `parts` (null: none) has as glass made that.
     static present::mesh_model finished(const formats::gltf_model& model,
                                         const supply::mesh_entry& entry,
-                                        const supply::mesh_lamp_glow& glow) {
+                                        const supply::mesh_lamp_glow& glow,
+                                        const std::map<std::string, supply::part_look>* parts) {
         auto made = present::make_mesh_model(model, entry.scale);
+        if (parts)
+            for (const auto& [part, look] : *parts)
+                if (look.glass > 0)
+                    present::glaze(made, part, static_cast<float>(look.glass) / 100.0f,
+                                   static_cast<float>(look.shine) / 100.0f);
         // (A list's settings of depth and glow, each of which changes nothing where it is not
         // given. The lamps are found first, so that a lamp is raised whole.)
         made.glows = glow.look;
@@ -422,10 +430,7 @@ private:
     /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
     void make_ball(present::mesh_model& made, const std::string& file,
                    const std::string& list) const {
-        float radius = 0;
-        for (const auto& part : made.parts)
-            for (const auto& p : part.points)
-                radius = std::max(radius, std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z));
+        const float radius = present::reach_of(made);
         const auto refused = [&](const std::string& why) {
             std::fprintf(stderr,
                          "warning: %s: the ball's picture models/%s cannot be used: %s. The mesh "
@@ -474,6 +479,7 @@ public:
     void show_surface_detail(std::optional<bool> shown) override {
         below_->show_surface_detail(shown);
     }
+    void show_glass(std::optional<bool> shown) override { below_->show_glass(shown); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override {
         below_->use_gpu(std::move(gpu));
     }

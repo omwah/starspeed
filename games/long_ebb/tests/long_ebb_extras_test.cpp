@@ -132,9 +132,9 @@ TEST(long_ebb_extras,
         }
         // (The three stations' meshes come after the ark's, in the order of their systems.)
         for (const auto& [name, model, shot] :
-             {std::tuple{"The great lantern of Lectern", 19, "viewer_station_lectern"},
+             {std::tuple{"The archive of Lectern", 19, "viewer_station_lectern"},
               std::tuple{"The forge of Anvil", 20, "viewer_station_anvil"},
-              std::tuple{"The riding station of Shepherd", 21, "viewer_station_shepherd"}})
+              std::tuple{"The domes of Shepherd", 21, "viewer_station_shepherd"}})
             if (ship.name == name) {
                 keep(picture, shot);
                 EXPECT_EQ(ship.model, model) << name;
@@ -146,9 +146,9 @@ TEST(long_ebb_extras,
         ASSERT_TRUE(press(*game.walk, "key:space")); // (the next ship)
     }
     EXPECT_EQ(names, (std::vector<std::string>{"The Marrow, salvage tug", "The Patient Hand",
-                                               "The great lantern of Lectern", "The forge of Anvil",
-                                               "The riding station of Shepherd", "Hornet", "Gnat",
-                                               "Maul", "Hail buoy", "Heavy bolt", "Vellid kite",
+                                               "The archive of Lectern", "The forge of Anvil",
+                                               "The domes of Shepherd", "Hornet", "Gnat", "Maul",
+                                               "Hail buoy", "Heavy bolt", "Vellid kite",
                                                "Orrow hammer", "Orrow spark", "Sesh skiff"}));
     EXPECT_EQ(lines.size(), 14u) << "each has a line of its own";
     EXPECT_EQ(game.walk->screen_name(), "ship_view") << "after the last, the first again";

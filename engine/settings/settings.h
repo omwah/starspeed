@@ -154,7 +154,8 @@ constexpr lights_choice lights_drawn(lights_choice choice, bool card) {
 }
 
 /// Whether the patterns and markings a pack gives its models are drawn (`[video]
-/// surface_detail`): as the player who never chose (`automatic`, see `detail_drawn`), or on or off.
+/// surface_detail`), or its glass (`[video] glass`): as the player who never chose (`automatic`,
+/// see `detail_drawn`), or on or off.
 enum class detail_choice { automatic, on, off };
 
 /// The word of a choice in the settings file and on the command line: "auto", "on" or "off".
@@ -215,6 +216,8 @@ struct settings {
         lights_choice lights = lights_choice::automatic;
         /// The patterns and markings on the models of a pack that has them.
         detail_choice surface_detail = detail_choice::automatic;
+        /// The see-through glass of the models of a pack that has any.
+        detail_choice glass = detail_choice::automatic;
     } video;
     struct {
         double volume = 0.8;

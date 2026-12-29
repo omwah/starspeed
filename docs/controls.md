@@ -121,6 +121,11 @@ graphics card and Off without one. It is taken at the next picture.
 "auto", which a player who never chose has, it is On with a graphics card and Off without one. It is taken at the next
 picture.
 
+**See-through glass** (Settings, Display, See-through glass: On, Off; `[video] glass = "auto"`, `"on"` or `"off"`;
+`--glass`, over the settings). Offered in a pack game whose models have [glass](modding/experimental/lighting.md#glass);
+turned off, their panes are left open. As "auto", which a player who never chose has, it is On with a graphics card and
+Off without one. It is taken at the next picture.
+
 **The original games' cockpit at 60 Hz.** Their fight world moves 15 times a second: a frame every 4 ticks of the game's
 clock, which skips one tick in 7, so frames come 4, 5 and 5 ticks apart (57, 71 and 71 ms). Shown as they came, each
 frame stayed 3, 4 or 5 refreshes of a 60 Hz display, or 4, 4, 4, by the phase of the refreshes against the ticks alone,

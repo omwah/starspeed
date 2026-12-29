@@ -72,7 +72,9 @@ struct shape_parts {
 
 /// The shape of a model's `boxes` (the flat world's lists, whole units, `x y z` the corner and
 /// `dx dy dz` the size), each box widened to fine units. With no boxes, one cube of half side
-/// `radius` units about the origin. At most 64 boxes.
+/// `radius` units about the origin. Of a list of more than 64 boxes all are solid, and the first 64
+/// give the weight, the middle and the gyration (which a body of scenery, never moved by a bump,
+/// has no use for).
 shape shape_of(std::span<const hit_box> boxes, std::int32_t radius);
 /// The same with the weights and the lost boxes of `parts`.
 shape shape_of(std::span<const hit_box> boxes, std::int32_t radius, const shape_parts& parts);

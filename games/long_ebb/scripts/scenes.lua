@@ -19,12 +19,15 @@
 --                       for Fair wind the Marrow beside her and, last, the world she was bound for; for Cast off
 --                       nobody by
 --
--- Watched alone: starspeed --data games/long_ebb --scene3d <name> (first_sight with --args '{"system": 3}', and
--- '{"system": 3, "replaced": true}' for its arrival in a cockpit where no fight may come; leaving_the_shoal with
--- '{"outcome": "cast_off"}' for Cast off).
+-- Watched alone: starspeed --data games/long_ebb --scene3d <name>. first_sight is given its system and view, with
+-- --args '{"system": 3, "view": "middle"}', and "replaced": true as well for its arrival in a cockpit where no fight
+-- may come; leaving_the_shoal is given '{"outcome": "cast_off"}' for Cast off.
 local ss = starspeed
 
 local harbour = ss.system("harbour")
+-- The side a system's station stands to as the ship arrives, where it is large and the first sight's camera must turn to
+-- show all of it.
+local first_view = { [ss.system("lectern")] = "left", [ss.system("shepherd")] = "right" }
 -- The loans the ark needs, by the item that is each.
 local loans = { "tide_chart", "keel_weld", "wake_line" }
 
@@ -130,7 +133,8 @@ ss.on("drive_exit", function(e)
       if e.replaceable then ss.dock_ship("harbour.dock") end
     end
   elseif ss.vars.get("mod.long-ebb.sighted_" .. e.system) == 0 then
-    if ss.play_scene3d("first_sight", { system = e.system, replaced = e.replaceable },
+    if ss.play_scene3d("first_sight", { system = e.system, view = first_view[e.system] or "middle",
+                                         replaced = e.replaceable },
                        { place = place, once = false }) then
       ss.vars.set("sighted_" .. e.system, 1)
     end

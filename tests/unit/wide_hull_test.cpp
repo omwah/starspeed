@@ -5,12 +5,15 @@
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/combat/wide_world.h"
 #include "games/wide/supply/cockpit_content_json.h"
+#include "games/wide/supply/hit_boxes_json.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -134,6 +137,30 @@ TEST(wide_hull, the_tug_is_stopped_by_a_box_of_the_hull_and_not_by_the_sphere_ro
     EXPECT_LT(nearest, (100 + 20) * 256 + 4 * 256) << "it came to the face";
     // (The sphere would have kept it 1000 units off.)
     EXPECT_LT(nearest, 1000 * 256);
+}
+
+TEST(wide_hull, a_body_of_scenery_may_have_as_many_as_192_boxes_and_the_last_is_as_solid) {
+    // The block is the last of 192 boxes, the others off to one side.
+    std::vector<hit_box> many(wide::scenery_spec::most_hull_boxes - 1,
+                              box(700, 700, 700, 10, 10, 10));
+    many.push_back(block().front());
+    ASSERT_EQ(many.size(), 192u);
+    sortie s;
+    const int ark = s.body(1000, 6000, many);
+    ASSERT_GE(ark, 2);
+    for (int f = 0; f < 1500; ++f)
+        s.frame(72);
+    EXPECT_GE(s.gap_to(ark), (100 + 20) * 256 - 2);
+    EXPECT_LT(s.gap_to(ark), (100 + 60) * 256);
+    // A list of more is refused, with the number it may have.
+    std::string list = "[";
+    for (int i = 0; i < 193; ++i)
+        list += std::string(i ? "," : "") + R"({"from": [0, 0, 0], "size": [1, 1, 1]})";
+    const auto read = supply::read_hit_box_list(nlohmann::json::parse(list + "]"),
+                                                "content/cockpit.json", "'hull'");
+    ASSERT_FALSE(read);
+    EXPECT_NE(read.error().message.find("has more than 192 boxes"), std::string::npos)
+        << read.error().message;
 }
 
 TEST(wide_hull, boxes_in_units_of_sixteen_are_a_body_sixteen_times_as_large) {
@@ -370,7 +397,7 @@ TEST(wide_hull, a_dock_or_hull_the_pack_made_wrong_is_refused_and_a_dock_is_hash
     spec.ports = {bad};
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     spec.ports.clear();
-    spec.hull.assign(65, box(0, 0, 0, 1, 1, 1));
+    spec.hull.assign(wide::scenery_spec::most_hull_boxes + 1, box(0, 0, 0, 1, 1, 1));
     EXPECT_EQ(s.w.add_scenery(spec), -1);
     // A dock changes the hash only through its own words: it is the same fight otherwise.
     sortie with, without;

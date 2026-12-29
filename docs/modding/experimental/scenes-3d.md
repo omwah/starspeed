@@ -365,6 +365,7 @@ The star system:
 | `fleet` | `"none"`: no ships of the system (`"default"`, the fleet an arrival there shows, is not read yet) | `"none"` |
 | `turned` | the starting turn of `sys.world`, `sys.second` or `sys.sun` (65536 to the turn) in place of the data's; a body that turns turns from there at the data's pace | the data's |
 | `frozen` | `true`: the bodies that turn do not | `false` |
+| `lamps` | `true`: the [lamps](lighting.md#lamps) of its bodies' models (a station's) light the scene, as they do in flight | `false` |
 
 The system's bodies are all put, or none is: where the game's fights take fewer bodies of a system's scenery or sky
 than it has (`rules/fight_world.json`'s `scenery_bodies` and `sky_bodies`), none is shown, as in a fight there. The
@@ -498,7 +499,7 @@ The system is the set file's [`system`](#the-set-file), or the script's:
 
 | Call | What it does |
 |---|---|
-| `s.system{at = ..., hide = {...}, turned = {...}, frozen = true}` | sets the scene in the star system `at`, with the keys of the set file's `system`; only before the scene's first wait, and only in a scene not in one already |
+| `s.system{at = ..., hide = {...}, turned = {...}, frozen = true, lamps = true}` | sets the scene in the star system `at`, with the keys of the set file's `system`; only before the scene's first wait, and only in a scene not in one already |
 | `s.has(id)` | whether the scene has the body `id` (of its own, or of its system: a body of the system's sky too); for `"<body>.dock"`, whether it has that body and the body has a docking place |
 | `starspeed.system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in. Not only in scenes |
 

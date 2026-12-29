@@ -2864,20 +2864,46 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
     ASSERT_EQ(record.size(), 3u);
     // A probe's places are in hit box units (16 of the fight's), in the station's frame: x to its
     // right, y along its spine, z up. `chord_end` is on a hoop near the end of one of its straight
-    // pieces (a box rolled the wrong way would not hold it), `open` inside that hoop, between its
-    // spokes.
+    // pieces (a box rolled the wrong way would not hold it), `open` between two hoops; at Anvil,
+    // which has no hoop, they are in the horn and in the open under it, and at Shepherd in one of
+    // its uppermost domes and between two of its passageways. Shepherd's bay is at its foot
+    // (`foot`), open downward, and not in its right side.
     struct station {
         const char* system;
         const char* model;
         int longest;
         std::size_t boxes;
         std::array<int, 3> chord_end, open;
+        bool foot = false;
+        // The bay: how deep, how long (along the spine) and how high it is, how the tug lies in it,
+        // and its room there to the back wall, forward, aft, up and down.
+        std::array<int, 3> bay{2000, 912, 800};
+        int yaw = 0;
+        std::array<int, 5> room{480, 241, 241, 213, 213};
     };
     for (const auto& s :
-         {station{"lectern", "lectern_station", 64320, 61, {-1111, 168, 73}, {-809, 168, 217}},
-          station{"anvil", "anvil_station", 90240, 55, {-1469, -103, 368}, {-1031, -103, 427}},
+         {station{"lectern",
+                  "lectern_station",
+                  71000,
+                  163,
+                  {1121, 893, 0},
+                  {1193, 1193, 0},
+                  false,
+                  {2576, 4304, 1856},
+                  0,
+                  {161, 1946, 1318, 1319, 169}},
+          station{"anvil",
+                  "anvil_station",
+                  112690,
+                  59,
+                  {295, -3319, 258},
+                  {0, -3429, -184},
+                  false,
+                  {3984, 8832, 7072},
+                  0,
+                  {161, 4194, 3582, 6519, 169}},
           station{
-              "shepherd", "shepherd_station", 45650, 63, {-1320, 219, 87}, {-1057, 219, 283}}}) {
+              "shepherd", "shepherd_station", 56116, 112, {325, -795, 1125}, {0, 900, 0}, true}}) {
         ASSERT_TRUE(record.contains(s.system)) << s.system;
         const auto& body = record.at(s.system);
         EXPECT_EQ(body.at("model"), s.model);
@@ -2896,7 +2922,7 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
             games::supply::read_hit_box_list(body.at("hull"), "stations.json", "'hull'");
         ASSERT_TRUE(boxes.has_value()) << s.system << ": " << boxes.error().message;
         EXPECT_EQ(boxes->size(), s.boxes) << s.system;
-        EXPECT_LE(boxes->size(), 64u) << s.system;
+        EXPECT_LE(boxes->size(), games::combat::wide::scenery_spec::most_hull_boxes) << s.system;
         const int radius = body.at("body_radius").get<int>() / 16;
         const auto hull = wide::shape_of(std::span<const games::combat::hit_box>(*boxes), radius);
         // (The bound is counted from each box's middle and half diagonal, so it is a little over.)
@@ -2910,12 +2936,15 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
         EXPECT_TRUE(touched(0, 0, 0)) << s.system << ": its spine";
         EXPECT_TRUE(touched(s.chord_end[0], s.chord_end[1], s.chord_end[2])) << s.system;
         EXPECT_FALSE(touched(s.open[0], s.open[1], s.open[2])) << s.system;
-        // The bay is 2,000 deep, 912 wide and 800 high, open to the right (the tug is 1,040 long,
-        // 430 wide and 373 high).
+        // The bay is open to the right (the tug is 1,040 long, 430 wide and 373 high), or at a foot
+        // downward. It is let into the station's side, and the tug lies along its back wall, low
+        // over the floor.
         const auto bay = body.at("bay").get<std::array<std::array<int, 2>, 3>>();
-        EXPECT_EQ(bay[0][1] - bay[0][0], 2000) << s.system;
-        EXPECT_EQ(bay[1][1] - bay[1][0], 912) << s.system;
-        EXPECT_EQ(bay[2][1] - bay[2][0], 800) << s.system;
+        const auto deep = bay[s.foot ? 2 : 0], wide_of = bay[s.foot ? 0 : 1],
+                   high = bay[s.foot ? 1 : 2];
+        EXPECT_EQ(deep[1] - deep[0], s.bay[0]) << s.system;
+        EXPECT_EQ(wide_of[1] - wide_of[0], s.bay[1]) << s.system;
+        EXPECT_EQ(high[1] - high[0], s.bay[2]) << s.system;
         const auto& dock = body.at("dock");
         const auto mark = dock.at("at").get<std::array<int, 3>>();
         for (std::size_t k = 0; k < 3; ++k) {
@@ -2923,11 +2952,18 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
             EXPECT_LT(mark[k], bay[k][1]) << s.system;
             EXPECT_LE(std::abs(mark[k]), 1 << 20) << s.system << ": a dock's mark is within this";
         }
-        EXPECT_EQ(dock.at("turn"), (json{-16384, 0, 0})) << s.system;
-        // The boom that carries the cradle is to the station's right, and nothing is to its left
-        // there.
-        EXPECT_TRUE(touched(mark[0] / 32, mark[1] / 16, 0)) << s.system << ": the boom";
-        EXPECT_FALSE(touched(-mark[0] / 32, mark[1] / 16, 0)) << s.system;
+        EXPECT_EQ(dock.at("turn"), s.foot ? (json{0, 16384, 0}) : (json{s.yaw, 0, 0})) << s.system;
+        // Half way from the middle to the mark Anvil's foundation is solid, and Lectern is open
+        // (between its middle ring and its inner one); the bay at a foot is on the line the station
+        // turns about.
+        if (s.foot) {
+            EXPECT_LE(std::max(std::abs(mark[0]), std::abs(mark[1])), 40) << s.system;
+        } else {
+            for (const int side : {1, -1})
+                EXPECT_EQ(touched(side * mark[0] / 32, mark[1] / 16, 0),
+                          std::string(s.system) == "anvil")
+                    << s.system << " " << side;
+        }
         // The tug as it lies at the mark, as one box of its own size in hit box units (rounded
         // outward: 448 wide, 1,056 long and 384 high), touches none of the station's boxes; moved
         // by more than the room it has it is in a wall; and the way out of the mouth, to the
@@ -2937,8 +2973,11 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
         const auto tug = wide::shape_of(tug_box, 1);
         wide::pose docked;
         docked.at = {mark[0] * 16, mark[1] * 16, mark[2] * 16};
-        docked.facing = wide::from_angles(
-            static_cast<wide::angle>(static_cast<std::uint16_t>(-16384)) << 16, 0, 0);
+        const auto quarter = static_cast<wide::angle>(16384) << 16;
+        docked.facing =
+            s.foot ? wide::from_angles(0, quarter, 0)
+                   : wide::from_angles(
+                         static_cast<wide::angle>(static_cast<std::uint16_t>(s.yaw)) << 16, 0, 0);
         const auto moved = [&](int x, int y, int z) {
             auto at = docked;
             at.at.x += x * 16, at.at.y += y * 16, at.at.z += z * 16;
@@ -2949,17 +2988,25 @@ TEST(long_ebb_cockpit, the_three_stations_are_larger_than_the_ark_and_each_has_b
             const char* what;
             int x, y, z, room;
         };
-        for (const auto& m :
-             {shift{"the back wall", -1, 0, 0, 480}, shift{"the forward end", 0, 1, 0, 241},
-              shift{"the after end", 0, -1, 0, 241}, shift{"the roof", 0, 0, 1, 213},
-              shift{"the floor", 0, 0, -1, 213}}) {
+        const std::array<shift, 5> to_the_right{shift{"the back wall", -1, 0, 0, s.room[0]},
+                                                shift{"the forward end", 0, 1, 0, s.room[1]},
+                                                shift{"the after end", 0, -1, 0, s.room[2]},
+                                                shift{"the roof", 0, 0, 1, s.room[3]},
+                                                shift{"the floor", 0, 0, -1, s.room[4]}};
+        const std::array<shift, 5> at_a_foot{shift{"the back wall", 0, 0, 1, s.room[0]},
+                                             shift{"the right wall", 1, 0, 0, s.room[1]},
+                                             shift{"the left wall", -1, 0, 0, s.room[2]},
+                                             shift{"the wall behind", 0, -1, 0, s.room[3]},
+                                             shift{"the wall before", 0, 1, 0, s.room[4]}};
+        for (const auto& m : s.foot ? at_a_foot : to_the_right) {
             EXPECT_FALSE(moved(m.x * (m.room - 60), m.y * (m.room - 60), m.z * (m.room - 60)))
                 << s.system << " " << m.what;
             EXPECT_TRUE(moved(m.x * (m.room + 40), m.y * (m.room + 40), m.z * (m.room + 40)))
                 << s.system << " " << m.what;
         }
         for (int out = 0; out <= 24000; out += 500)
-            EXPECT_FALSE(moved(out, 0, 0)) << s.system << " " << out << " units out of the mark";
+            EXPECT_FALSE(s.foot ? moved(0, 0, -out) : moved(out, 0, 0))
+                << s.system << " " << out << " units out of the mark";
         EXPECT_FALSE(body.at("lamps").empty()) << s.system;
     }
 }
@@ -3139,8 +3186,7 @@ TEST(long_ebb_cockpit, flown_in_from_her_right_the_tug_docks_alongside_at_the_ar
     EXPECT_GT(real.swayed, 100) << "it came in from her right by its thruster";
     EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
     EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
-    EXPECT_EQ(real.in_a_box, 0)
-        << "it flew up her side and in to the airlock and touched nothing";
+    EXPECT_EQ(real.in_a_box, 0) << "it flew up her side and in to the airlock and touched nothing";
     // It rests alongside her right flank at the airlock. Its left side, 215 units from its
     // middle, is off the face of the airlock's collar (x 2,144) by the 170 units the mark gives
     // it, give or take the tolerance; it lies along her, nose to her bow, and the middle of its
@@ -3819,9 +3865,9 @@ struct station_look {
 };
 
 const station_look stations[] = {
-    {"lectern", "lectern_station", 33500, 100000, -31.4, 3.0, 39080000},
-    {"anvil", "anvil_station", 47000, 100000, 22.8, 0.2, 39080000},
-    {"shepherd", "shepherd_station", 25000, 100000, 29.4, -1.8, 39080000},
+    {"lectern", "lectern_station", 36000, 92000, -20.0, 7.0, 33080000},
+    {"anvil", "anvil_station", 59000, 82337, 32.1, 5.9, 26500000},
+    {"shepherd", "shepherd_station", 30000, 84000, 25.5, -1.5, 27580000},
 };
 
 /// The station among a fight's bodies of scenery (the one of its radius), or null.
@@ -3890,16 +3936,20 @@ TEST(long_ebb_cockpit,
         EXPECT_EQ(place.at("light"), scenery.at("models").at("places").at(s.system).at("light"))
             << "lit from the same side as its world";
         EXPECT_FALSE(place.at("dock").at("docked").get<std::string>().empty());
-        EXPECT_LE(place.at("hull").size(), 64u);
-        // In the fight's space: after the world, solid, still, of its radius and mass, where the
-        // record says (a distance, a yaw to the right of the tug's heading and a pitch above it).
+        EXPECT_LE(place.at("hull").size(), wide::scenery_spec::most_hull_boxes);
+        // In the fight's space: after the world, solid, still (but Shepherd's, which turns), of its
+        // radius and mass, where the record says (a distance, a yaw to the right of the tug's
+        // heading and a pitch above it).
         auto* const cockpit = open_cockpit(game, s.system);
         ASSERT_NE(cockpit, nullptr);
         const auto* const station = station_of(*cockpit, s.radius);
         ASSERT_NE(station, nullptr);
         EXPECT_EQ(station->kind, 1) << "it is solid";
         EXPECT_EQ(station->mass, s.mass);
-        EXPECT_EQ(station->spin.z, 0) << "it lies still";
+        if (std::string(s.system) == "shepherd")
+            EXPECT_GT(station->spin.z, 0) << "it turns, so that each dome has its day";
+        else
+            EXPECT_EQ(station->spin.z, 0) << "it lies still";
         EXPECT_EQ(scenery_of(*cockpit).size(), std::string(s.system) == "shepherd" ? 4u : 3u)
             << "the world, the station and the sun (and Shepherd's tails)";
         EXPECT_NEAR(units_away(station->at), s.distance, 6.0);
@@ -3913,9 +3963,34 @@ TEST(long_ebb_cockpit,
         // Its boxes are far from the tug where it arrives, and within its radius's reach.
         const auto hull = hull_of_the_place(place);
         EXPECT_LT(hull.bound, std::int64_t{s.radius} * 12 / 10 * 256);
-        EXPECT_GT(static_cast<std::int64_t>(units_away(station->at) * 256),
-                  hull.bound + 40000 * 256)
-            << "(at least forty thousand units of room)";
+        if (s.system != std::string("anvil")) {
+            EXPECT_GT(static_cast<std::int64_t>(units_away(station->at) * 256),
+                      hull.bound + 40000 * 256)
+                << "(at least forty thousand units of room)";
+        } else {
+            // Long, and near enough that its dock is under twice as far as the ark's (36,812): the
+            // nearest of its boxes (none is turned) is farther off than the ark's nearest, 25,985.
+            const auto here = wide::unrotate(station->facing, {-std::int64_t{station->at.x},
+                                                               -std::int64_t{station->at.y},
+                                                               -std::int64_t{station->at.z}});
+            const std::array<double, 3> from{here.x / 256.0, here.y / 256.0, here.z / 256.0};
+            double nearest = 1e9;
+            for (const auto& box : place.at("hull")) {
+                double squared = 0;
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const double low = box.at("from").at(k).get<int>() * 16.0;
+                    const double high = low + box.at("size").at(k).get<int>() * 16.0;
+                    const double off = std::max({low - from[k], from[k] - high, 0.0});
+                    squared += off * off;
+                }
+                nearest = std::min(nearest, std::sqrt(squared));
+            }
+            EXPECT_GT(nearest, 28000);
+            const auto& at = place.at("dock").at("at");
+            const auto mark = from_the_arks_frame(*station, at.at(0).get<int>(),
+                                                  at.at(1).get<int>(), at.at(2).get<int>());
+            EXPECT_NEAR(units_away(mark), 68000, 10);
+        }
         game.run.session->screens().pop();
     }
     // Harbour keeps the ark and has no station; the others of the pack have nothing of the kind.
@@ -3942,17 +4017,19 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
     struct probe_places {
         const char* system;
         std::array<int, 3> chord_end, open;
+        int along = 700, up = 600; ///< so far off its mark the tug is in the bay's end, its roof
+        bool foot = false;         ///< its bay is at its foot, open downward
     };
     const auto tug_boxes = games::supply::read_hit_box_list(
         json_of("content/hit_boxes.json").at("player").at(1), "hit_boxes.json", "the tug");
     ASSERT_TRUE(tug_boxes.has_value());
     const auto tug = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
     for (const auto& p :
-         {probe_places{"lectern", {-1111 * 16, 168 * 16, 73 * 16}, {-809 * 16, 168 * 16, 217 * 16}},
+         {probe_places{"lectern", {1121 * 16, 893 * 16, 0}, {1193 * 16, 1193 * 16, 0}, 2400, 1700},
           probe_places{
-              "anvil", {-1469 * 16, -103 * 16, 368 * 16}, {-1031 * 16, -103 * 16, 427 * 16}},
+              "anvil", {295 * 16, -3319 * 16, 258 * 16}, {0, -3429 * 16, -184 * 16}, 4600, 7000},
           probe_places{
-              "shepherd", {-1320 * 16, 219 * 16, 87 * 16}, {-1057 * 16, 219 * 16, 283 * 16}}}) {
+              "shepherd", {325 * 16, -795 * 16, 1125 * 16}, {0, 900 * 16, 0}, 700, 600, true}}) {
         SCOPED_TRACE(p.system);
         const auto place = second_body_of(p.system);
         const auto hull = hull_of_the_place(place);
@@ -3975,12 +4052,14 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
         // Far from every box a probe touches nothing; at the spine's end one sixteen times as far
         // as a box of units would be is touched.
         EXPECT_FALSE(touched(0, 0, place.at("body_radius").get<int>() * 2));
-        // The boom and the cradle on the station's right, the bay open, the tug at the mark clear
-        // and the way out clear for 24,000 units.
+        // Half way to the mark the foundation at Anvil and the open between two rings at Lectern,
+        // the bay open, the tug at the mark clear and the way out clear for 24,000 units.
         const auto& dock = place.at("dock");
         const auto mark = dock.at("at").get<std::array<int, 3>>();
-        EXPECT_TRUE(touched(mark[0] / 2, mark[1], 0)) << "the boom";
-        EXPECT_FALSE(touched(-mark[0] / 2, mark[1], 0));
+        if (!p.foot) {
+            EXPECT_EQ(touched(mark[0] / 2, mark[1], 0), std::string(p.system) == "anvil");
+            EXPECT_EQ(touched(-mark[0] / 2, mark[1], 0), std::string(p.system) == "anvil");
+        }
         wide::pose docked;
         docked.at = {mark[0] * 256, mark[1] * 256, mark[2] * 256};
         const auto turn = [&](std::size_t k) {
@@ -3995,20 +4074,69 @@ TEST(long_ebb_cockpit, a_stations_boxes_in_units_of_sixteen_hold_its_hull_and_le
             at.at.x += x * 256, at.at.y += y * 256, at.at.z += z * 256;
             return wide::touch(tug, at, hull, wide::pose{}).hit;
         };
-        EXPECT_TRUE(moved(-1000, 0, 0)) << "the bay's back wall";
-        EXPECT_TRUE(moved(0, 700, 0)) << "its forward end";
-        EXPECT_TRUE(moved(0, -700, 0)) << "its after end";
-        EXPECT_TRUE(moved(0, 0, 600)) << "its roof";
-        EXPECT_TRUE(moved(0, 0, -600)) << "its floor";
+        EXPECT_TRUE(p.foot ? moved(0, 0, 1000) : moved(-1000, 0, 0)) << "the bay's back wall";
+        EXPECT_TRUE(moved(0, p.along, 0)) << "its forward end";
+        EXPECT_TRUE(moved(0, -p.along, 0)) << "its after end";
+        EXPECT_TRUE(p.foot ? moved(p.up, 0, 0) : moved(0, 0, p.up)) << "its roof";
+        EXPECT_TRUE(p.foot ? moved(-600, 0, 0) : moved(0, 0, -600)) << "its floor";
         for (int out = 0; out <= 24000; out += 500)
-            EXPECT_FALSE(moved(out, 0, 0)) << out << " units out of the mark";
+            EXPECT_FALSE(p.foot ? moved(0, 0, -out) : moved(out, 0, 0))
+                << out << " units out of the mark";
     }
+}
+
+TEST(long_ebb_cockpit, the_tugs_nose_is_stopped_at_the_glass_of_lecterns_dome) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    const auto tug_boxes = games::supply::read_hit_box_list(
+        json_of("content/hit_boxes.json").at("player").at(1), "hit_boxes.json", "the tug");
+    ASSERT_TRUE(tug_boxes.has_value());
+    const auto tug_shape = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
+    const auto hull = hull_of_the_place(second_body_of("lectern"));
+    // tools/lectern_station.py: the dome is 7,416 units in radius, 0.8 of a ball high, its foot
+    // 1,440 over the middle. The tug comes straight at the glass, nose first, level with it and
+    // rolled a quarter turn, from every height and side.
+    constexpr double radius = 7416, high = 0.8 * radius, foot = 1440, nose = 520;
+    double deepest = 0;
+    for (int up = 20; up <= 90; up += 2)
+        for (int side = 0; side < 45; side += 5)
+            for (const int roll : {0, 16384}) {
+                const double e = up * std::numbers::pi / 180, a = side * std::numbers::pi / 180;
+                const std::array<double, 3> at{radius * std::cos(e) * std::cos(a),
+                                               radius * std::cos(e) * std::sin(a),
+                                               foot + high * std::sin(e)};
+                std::array<double, 3> n{at[0] / (radius * radius), at[1] / (radius * radius),
+                                        (at[2] - foot) / (high * high)};
+                const double size = std::hypot(n[0], n[1], n[2]);
+                for (auto& part : n)
+                    part /= size;
+                const auto from = [&](double away) {
+                    return wide::vec{static_cast<std::int32_t>((at[0] + n[0] * away) * 256),
+                                     static_cast<std::int32_t>((at[1] + n[1] * away) * 256),
+                                     static_cast<std::int32_t>((at[2] + n[2] * away) * 256)};
+                };
+                wide::pose tug;
+                tug.facing = wide::wide_world::aimed_eye(0, from(4000), from(0),
+                                                         static_cast<wide::angle>(roll) << 16)
+                                 .facing;
+                double in = -600;
+                for (; in < 1000; in += 20) {
+                    tug.at = from(nose - in);
+                    if (wide::touch(tug_shape, tug, hull, wide::pose{}).hit)
+                        break;
+                }
+                if (in > deepest)
+                    deepest = in;
+                EXPECT_LE(in, 200)
+                    << up << " degrees up the dome, " << side << " round it, rolled " << roll;
+            }
+    EXPECT_GT(deepest, -200) << "the hull is met at the glass and not far off it";
 }
 
 TEST(long_ebb_cockpit, flown_at_a_station_the_tug_rests_on_its_hull_and_is_never_in_a_box) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;
-    const auto& s = stations[2]; // Shepherd's: the nearest
+    const auto& s = stations[2]; // Shepherd's, which turns
     cockpit_game game("starspeed_long_ebb_probe_station", bodies::space);
     ASSERT_TRUE(game.begin());
     auto* const cockpit = open_cockpit(game, s.system);
@@ -4029,13 +4157,15 @@ TEST(long_ebb_cockpit, flown_at_a_station_the_tug_rests_on_its_hull_and_is_never
         static_cast<std::int32_t>(std::lround(station->at.z - station->at.z * away / reach))};
     aim_tug_at(world, station->at);
     ASSERT_TRUE(press(*game.walk, "key:+"));
-    const wide::pose body_pose{station->at, station->facing};
     int in_a_box = 0, frames = 0;
     std::int64_t last = 0;
     int still = 0;
     for (; frames < 12000 && still < 40; ++frames) {
         game.walk->run_ticks(4);
-        in_a_box += wide::touch(world.shape_of_body(0), world.pose_of(0), hull, body_pose).hit;
+        // (The station turns: its boxes are where it is in this frame.)
+        in_a_box += wide::touch(world.shape_of_body(0), world.pose_of(0), hull,
+                                wide::pose{station->at, station->facing})
+                        .hit;
         const std::int64_t gap = fine_between(tug.at, station->at);
         still = last - gap < 8 ? still + 1 : 0;
         last = gap;
@@ -4046,6 +4176,123 @@ TEST(long_ebb_cockpit, flown_at_a_station_the_tug_rests_on_its_hull_and_is_never
     // it 60,000 units off), and not far from where the boxes end.
     EXPECT_LT(fine_between(tug.at, station->at), std::int64_t{s.radius} * 256);
     game.run.session->screens().pop();
+}
+
+TEST(long_ebb_cockpit, flown_up_from_below_the_tug_docks_at_the_foot_of_shepherds_turning_station) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    cockpit_game game("starspeed_long_ebb_shepherd_dock", bodies::live);
+    ASSERT_TRUE(game.begin());
+    auto* const cockpit = open_cockpit(game, "shepherd");
+    ASSERT_NE(cockpit, nullptr);
+    game.walk->run_ticks(700); // (the way in)
+    auto& world = wide_world_of(*cockpit);
+    const auto* const station = station_of(*cockpit, stations[2].radius);
+    ASSERT_NE(station, nullptr);
+    const auto place = second_body_of("shepherd");
+    const auto hull = hull_of_the_place(place);
+    const auto at = place.at("dock").at("at").get<std::array<int, 3>>();
+    const auto mark = [&] { return from_the_arks_frame(*station, at[0], at[1], at[2]); };
+    // The tug is put 3,000 units under the bay on the line the station turns about, still, its nose
+    // to it, and lined up as the bay asks now; then it is flown in by the throttle alone, while the
+    // station goes on turning.
+    const auto quarter = static_cast<wide::angle>(16384) << 16;
+    auto& tug = world.bodies[0];
+    tug.at = tug.previous = from_the_arks_frame(*station, at[0], at[1], at[2] - 3000);
+    tug.set_facing(wide::multiply(station->facing, wide::from_angles(0, quarter, 0)));
+    tug.drift = {}, tug.speed = 0, tug.spin = {};
+    const auto first_mark = mark();
+    const auto first_facing = station->facing;
+    ASSERT_TRUE(press(*game.walk, "key:+"));
+    dock_hand hand;
+    hand.slack = 200;
+    int in_a_box = 0, frames = 0;
+    for (; frames < 2400 && !world.clamped_to(); ++frames) {
+        game.walk->run_ticks(4);
+        in_a_box += wide::touch(world.shape_of_body(0), world.pose_of(0), hull,
+                                wide::pose{station->at, station->facing})
+                        .hit;
+        const auto v = world.velocity_of(tug);
+        hand.step(*game.walk, world, fine_between(tug.at, mark()), wide::length({v.x, v.y, v.z}));
+    }
+    EXPECT_TRUE(world.clamped_to()) << cockpit->banner();
+    EXPECT_EQ(in_a_box, 0) << "it touched nothing on the way in";
+    EXPECT_EQ(cockpit->banner(), "Docked at Shepherd station. U undocks.");
+    EXPECT_NE(station->facing, first_facing) << "the station turned meanwhile";
+    EXPECT_LT(fine_between(first_mark, mark()), std::int64_t{40} * 256)
+        << "the mark stays where it is as the station turns";
+    // Held, it turns with the station.
+    const auto held = tug.facing;
+    game.walk->run_ticks(600);
+    EXPECT_NE(tug.facing, held);
+    EXPECT_LT(fine_between(tug.at, mark()), std::int64_t{2} * 256);
+    // Let go, it is pushed out of the foot, and touches nothing.
+    ASSERT_TRUE(press(*game.walk, "key:u"));
+    for (int f = 0; f < 200; ++f) {
+        game.walk->run_ticks(4);
+        in_a_box += wide::touch(world.shape_of_body(0), world.pose_of(0), hull,
+                                wide::pose{station->at, station->facing})
+                        .hit;
+    }
+    EXPECT_FALSE(world.clamped_to());
+    EXPECT_EQ(in_a_box, 0);
+    const auto own = wide::unrotate(station->facing, {std::int64_t{tug.at.x} - station->at.x,
+                                                      std::int64_t{tug.at.y} - station->at.y,
+                                                      std::int64_t{tug.at.z} - station->at.z});
+    EXPECT_LT(own.z / 256, at[2]) << "out of the bay";
+    game.run.session->screens().pop();
+}
+
+TEST(long_ebb_cockpit, no_way_leads_through_shepherds_domes_or_passageways) {
+    SKIP_WITHOUT_LARGE_FILES();
+    namespace wide = games::combat::wide;
+    const auto hull = hull_of_the_place(second_body_of("shepherd"));
+    const auto solid = [&](double x, double y, double z) {
+        wide::pose at;
+        at.at = {static_cast<std::int32_t>(x * 256), static_cast<std::int32_t>(y * 256),
+                 static_cast<std::int32_t>(z * 256)};
+        return wide::touch(wide::shape_of({}, 2), at, hull, wide::pose{}).hit;
+    };
+    // tools/stations.py: twelve domes of 7,500 units round one middle, their feet 18,900 from it,
+    // each facing straight out: six ways, and the six against them.
+    constexpr double radius = 7500, out = 18900;
+    constexpr std::array<std::array<double, 3>, 6> ways{{{0.2298, -0.5619, 0.7947},
+                                                         {-0.6015, 0.0820, 0.7947},
+                                                         {0.3717, 0.4799, 0.7947},
+                                                         {0.9732, -0.1326, 0.1876},
+                                                         {-0.6015, -0.7765, 0.1876},
+                                                         {-0.3717, 0.9092, 0.1876}}};
+    int inside = 0, tried = 0, beyond = 0, far = 0;
+    for (const double sign : {1.0, -1.0})
+        for (std::size_t n = 0; n < ways.size(); ++n) {
+            const std::array<double, 3> up{sign * ways[n][0], sign * ways[n][1], sign * ways[n][2]};
+            const double level = std::hypot(up[0], up[1]);
+            const std::array<double, 3> side{-up[1] / level, up[0] / level, 0};
+            const std::array<double, 3> other{-up[2] * side[1], up[2] * side[0], level};
+            for (int k = 0; k < 24; ++k)
+                for (int h = 0; h <= 8; ++h) {
+                    const double t = 2 * std::numbers::pi * k / 24,
+                                 rise = std::numbers::pi / 2 * h / 8;
+                    const auto point = [&](double r) {
+                        std::array<double, 3> p{};
+                        for (std::size_t c = 0; c < 3; ++c)
+                            p[c] = up[c] * (out + r * std::sin(rise)) +
+                                   r * std::cos(rise) *
+                                       (std::cos(t) * side[c] + std::sin(t) * other[c]);
+                        return solid(p[0], p[1], p[2]);
+                    };
+                    ++tried, inside += point(radius * 0.85);
+                    ++far, beyond += point(radius * 1.25);
+                }
+            // The passageway, from the stalk to the socket under the dome's foot.
+            for (int k = 1; k <= 9; ++k) {
+                const double r = 16000 * k / 9.0;
+                EXPECT_TRUE(solid(up[0] * r, up[1] * r, up[2] * r))
+                    << "passageway " << n << " (" << sign << ") at " << r;
+            }
+        }
+    EXPECT_EQ(inside, tried) << "the whole of every dome is solid within its glass";
+    EXPECT_EQ(beyond, 0) << "and nothing is a quarter of its radius outside the glass";
 }
 
 TEST(long_ebb_cockpit, the_radar_marks_a_station_as_a_dot_at_the_rim_and_as_a_ship_once_in_range) {
@@ -4118,9 +4365,11 @@ TEST(long_ebb_cockpit, a_station_pulls_the_tug_at_arrival_as_the_ark_does_and_ge
         const auto dock = second_body_of(s.system).at("dock").at("at").get<std::array<int, 3>>();
         const double bay = std::sqrt(double(dock[0]) * dock[0] + double(dock[1]) * dock[1] +
                                      double(dock[2]) * dock[2]);
-        // At its tug bay the pull is no more than the ark's strongest at her hull (0.010), so that
-        // a docked tug stays docked.
-        EXPECT_LT(pull(s.mass, s.radius, bay), 0.010);
+        // At its tug bay the pull is no more than the ark's strongest at her hull (0.010). At
+        // Shepherd's foot, 26,000 units from its middle, and in Lectern's bay, 33,000 from its own,
+        // it is up to half as much again: along the way in, into the bay, and a twentieth of a unit
+        // a frame after a minute of it.
+        EXPECT_LT(pull(s.mass, s.radius, bay), std::string(s.system) == "anvil" ? 0.010 : 0.015);
         EXPECT_LT(s.mass, 2147483647);
     }
 }
@@ -4261,104 +4510,53 @@ TEST(long_ebb_cockpit, a_docked_tug_is_held_until_u_and_stays_held_across_the_pa
     shoot(game.walk->picture(), "docked_line_with_a_pad.png");
 }
 
-TEST(long_ebb_cockpit, flown_in_from_its_right_the_tug_docks_in_the_bay_of_shepherds_station) {
+TEST(long_ebb_cockpit, the_gaps_between_lecterns_rings_are_open_to_the_tug_and_its_parts_are_not) {
     SKIP_WITHOUT_LARGE_FILES();
     namespace wide = games::combat::wide;
-    const auto& s = stations[2];
-    const auto place = second_body_of(s.system);
-    const auto& dock = place.at("dock");
-    const auto bay = json_of("content/stations.json").at(s.system).at("bay");
-    struct flight {
-        bool docked = false;
-        std::int64_t from_mark = 0;
-        std::string banner;
-        int frames = 0, in_a_box = 0;
-        std::array<std::int64_t, 3> rests{};
+    const auto hull = hull_of_the_place(second_body_of("lectern"));
+    const auto tug_boxes = games::supply::read_hit_box_list(
+        json_of("content/hit_boxes.json").at("player").at(1), "hit_boxes.json", "the tug");
+    ASSERT_TRUE(tug_boxes.has_value());
+    const auto tug = wide::shape_of(std::span<const games::combat::hit_box>(*tug_boxes), 1);
+    const auto touches = [&](const wide::shape& what, double out, double degrees, double up,
+                             bool nose_up = false) {
+        const double t = degrees * std::numbers::pi / 180;
+        wide::pose at;
+        at.at = {static_cast<std::int32_t>(out * std::cos(t) * 256),
+                 static_cast<std::int32_t>(out * std::sin(t) * 256),
+                 static_cast<std::int32_t>(up * 256)};
+        at.facing = wide::from_angles(
+            static_cast<wide::angle>(static_cast<std::uint16_t>(std::lround(degrees * 65536 / 360)))
+                << 16,
+            nose_up ? static_cast<wide::angle>(16384) << 16 : 0, 0);
+        return wide::touch(what, at, hull, wide::pose{}).hit;
     };
-    // The tug put 6,000 units to the station's right of the docking place, lying as the place
-    // asks, still; flown by the throttle alone, opened, shut when what is left is what
-    // the engines need to stop in, and a step of the key to creep the last of the way.
-    const auto fly = [&](const char* saves, const std::function<void(json&)>& change) {
-        flight out;
-        cockpit_game game(saves, bodies::live, change);
-        if (!game.begin())
-            return out;
-        auto* const cockpit = open_cockpit(game, s.system);
-        if (!cockpit)
-            return out;
-        game.walk->run_ticks(700);
-        auto& world = wide_world_of(*cockpit);
-        const auto* const station = station_of(*cockpit, s.radius);
-        if (!station)
-            return out;
-        const auto turn = [&](std::size_t k) {
-            return static_cast<wide::angle>(
-                       static_cast<std::uint16_t>(dock.at("turn").at(k).get<int>()))
-                   << 16;
-        };
-        const auto mark =
-            from_the_arks_frame(*station, dock.at("at").at(0).get<int>(),
-                                dock.at("at").at(1).get<int>(), dock.at("at").at(2).get<int>());
-        const auto aim =
-            wide::multiply(station->facing, wide::from_angles(turn(0), turn(1), turn(2)));
-        auto& tug = world.bodies[0];
-        const auto back = wide::rotate(aim, {0, -std::int64_t{6000} * 256, 0});
-        tug.at = tug.previous = {static_cast<std::int32_t>(mark.x + back.x),
-                                 static_cast<std::int32_t>(mark.y + back.y),
-                                 static_cast<std::int32_t>(mark.z + back.z)};
-        tug.set_facing(aim);
-        tug.drift = {}, tug.speed = 0, tug.spin = {};
-        const auto hull = hull_of_the_place(place);
-        const wide::pose body_pose{station->at, station->facing};
-        if (!press(*game.walk, "key:+"))
-            return out;
-        const std::string says = dock.at("docked").get<std::string>() + " U undocks.";
-        dock_hand hand;
-        for (; out.frames < 2400; ++out.frames) {
-            game.walk->run_ticks(4);
-            out.in_a_box +=
-                wide::touch(world.shape_of_body(0), world.pose_of(0), hull, body_pose).hit;
-            out.docked = out.docked || cockpit->banner() == says;
-            const auto v = world.velocity_of(tug);
-            const std::int64_t pace = wide::length({v.x, v.y, v.z});
-            const std::int64_t left = fine_between(tug.at, mark);
-            hand.step(*game.walk, world, left, pace);
-            if (hand.done(pace))
-                break;
+    const auto point = wide::shape_of({}, 2);
+    // tools/lectern_station.py: the corridors go out half way between each two docks, which are
+    // 45 degrees apart; the middles of the three rings and of the three gaps, in units.
+    for (int sector = 0; sector < 8; ++sector) {
+        const double dock = 45.0 * sector, corridor = dock + 22.5;
+        for (const double gap : {27100.0, 18450.0, 11000.0}) {
+            // Level, and nose up as it would be flown through: from far under to far over.
+            for (int up = -9000; up <= 9000; up += 300)
+                for (const bool nose_up : {false, true})
+                    EXPECT_FALSE(touches(tug, gap, dock, up, nose_up))
+                        << "the gap at " << gap << ", " << dock << " degrees, " << up << " up";
+            EXPECT_TRUE(touches(point, gap, corridor, 200)) << "the corridor at " << corridor;
         }
-        for (int rest = 0; rest < 60; ++rest) {
-            game.walk->run_ticks(4);
-            out.docked = out.docked || cockpit->banner() == says;
+        for (const double ring : {30500.0, 22900.0, 14900.0})
+            for (int part = 0; part < 45; ++part)
+                EXPECT_TRUE(touches(point, ring, dock + part, 0))
+                    << "the ring at " << ring << ", " << dock + part << " degrees";
+        // The dome is solid within its glass (7,416 units round, 5,933 high), and open air is
+        // round it.
+        for (int rise = 0; rise <= 80; rise += 10) {
+            const double r = std::cos(rise * std::numbers::pi / 180) * 7416,
+                         z = std::sin(rise * std::numbers::pi / 180) * 5933;
+            EXPECT_TRUE(touches(point, r * 0.8, dock + 11, 1440 + z * 0.8)) << rise;
+            EXPECT_FALSE(touches(point, r * 1.3, dock + 11, 1440 + z * 1.3)) << rise;
         }
-        out.banner = cockpit->banner();
-        out.from_mark = fine_between(tug.at, mark);
-        const auto own = wide::unrotate(station->facing, {std::int64_t{tug.at.x} - station->at.x,
-                                                          std::int64_t{tug.at.y} - station->at.y,
-                                                          std::int64_t{tug.at.z} - station->at.z});
-        out.rests = {own.x / 256, own.y / 256, own.z / 256};
-        game.run.session->screens().pop();
-        return out;
-    };
-    const auto real = fly("starspeed_long_ebb_station_dock_real", {});
-    EXPECT_TRUE(real.docked) << "the console said: " << real.banner;
-    EXPECT_EQ(real.banner, dock.at("docked").get<std::string>() + " U undocks.")
-        << "the station's own words, then how to leave";
-    EXPECT_LE(real.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
-    EXPECT_EQ(real.in_a_box, 0) << "it flew into the bay and touched no wall";
-    // It rests inside the bay, all of its 1,040 by 430 by 373 within the walls (its nose to the
-    // station's left: 534 ahead of its middle, 506 behind).
-    EXPECT_GT(real.rests[0] - 534, bay.at(0).at(0).get<std::int64_t>());
-    EXPECT_LT(real.rests[0] + 506, bay.at(0).at(1).get<std::int64_t>());
-    EXPECT_GT(real.rests[1] - 215, bay.at(1).at(0).get<std::int64_t>());
-    EXPECT_LT(real.rests[1] + 215, bay.at(1).at(1).get<std::int64_t>());
-    EXPECT_GT(real.rests[2] - 159, bay.at(2).at(0).get<std::int64_t>());
-    EXPECT_LT(real.rests[2] + 214, bay.at(2).at(1).get<std::int64_t>());
-    // With no boxes (a sphere of the model's radius) the tug is kept out and is told nothing.
-    const auto sphere = fly("starspeed_long_ebb_station_dock_sphere", [&](json& record) {
-        record.at("scenery").at("second").at("places").at(s.system).erase("hull");
-    });
-    EXPECT_FALSE(sphere.docked);
-    EXPECT_GT(sphere.from_mark, std::int64_t{500} * 256);
+    }
 }
 
 namespace {
@@ -4466,18 +4664,158 @@ TEST(long_ebb_cockpit, flown_in_at_full_speed_from_far_off_the_tug_docks_at_the_
     EXPECT_LT(r.frames, 600) << "in about forty seconds";
 }
 
+// (Shepherd's is the one station whose bay is entered nose first; at the others the tug goes in
+// sideways, below.)
 TEST(long_ebb_cockpit, flown_in_at_full_speed_from_far_off_the_tug_docks_at_a_station) {
     SKIP_WITHOUT_LARGE_FILES();
-    for (const char* const system : {"lectern", "anvil", "shepherd"}) {
-        SCOPED_TRACE(system);
-        const auto r = dock_from_afar(
-            (std::string("starspeed_long_ebb_dock_far_") + system).c_str(), system, 24000);
-        EXPECT_GT(r.fastest, std::int64_t{66000}) << "it flew at its full speed before it braked";
-        EXPECT_TRUE(r.docked) << "the console said: " << r.banner;
-        EXPECT_LE(r.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
-        EXPECT_EQ(r.in_a_box, 0) << "it touched no wall";
-        EXPECT_LT(r.frames, 600) << "in about forty seconds";
+    const auto r = dock_from_afar("starspeed_long_ebb_dock_far_shepherd", "shepherd", 24000);
+    EXPECT_GT(r.fastest, std::int64_t{66000}) << "it flew at its full speed before it braked";
+    EXPECT_TRUE(r.docked) << "the console said: " << r.banner;
+    EXPECT_LE(r.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
+    EXPECT_EQ(r.in_a_box, 0) << "it touched no wall";
+    EXPECT_LT(r.frames, 600) << "in about forty seconds";
+}
+
+namespace {
+
+/// What a flight along a station's side and sideways into its bay came to.
+struct sideways_flight {
+    bool flown = false, docked = false;
+    std::int64_t from_mark = 0; ///< the tug's middle from the mark at the end (fine units)
+    int in_a_box = 0;           ///< frames in which its boxes were in one of the station's
+    int swayed = 0;             ///< frames in which the thruster to its left was held
+    int in_a_box_leaving = 0;   ///< as `in_a_box`, once let go
+    std::int64_t out = 0;       ///< how far to the station's right it went, let go (fine units)
+    std::string banner, says;   ///< what the console said at the end, and what it should say
+};
+
+/// The dock of Lectern's station, as of Anvil's, is at the back wall of a bay let into the
+/// station's side, and the tug lies along that wall: it flies along the station's side to where the
+/// hatch is abeam, 5,000 units off the mark and so clear of the hull, and goes in sideways by the
+/// thruster to its left. (EBB_COCKPIT_SHOTS: pictures.)
+sideways_flight dock_sideways(const char* saves, const station_look& s,
+                              const std::function<void(json&)>& change = {}) {
+    namespace wide = games::combat::wide;
+    sideways_flight r;
+    const auto place = second_body_of(s.system);
+    const auto& dock = place.at("dock");
+    r.says = dock.at("docked").get<std::string>() + " U undocks.";
+    cockpit_game game(saves, bodies::live, change);
+    if (!game.begin())
+        return r;
+    auto* const cockpit = open_cockpit(game, s.system);
+    if (!cockpit)
+        return r;
+    game.walk->run_ticks(700); // (the way in)
+    auto& world = wide_world_of(*cockpit);
+    const auto* const station = station_of(*cockpit, s.radius);
+    if (!station)
+        return r;
+    const auto at = dock.at("at").get<std::array<int, 3>>();
+    constexpr int out = 5000;
+    const auto mark = from_the_arks_frame(*station, at[0], at[1], at[2]);
+    const auto abeam = from_the_arks_frame(*station, at[0] + out, at[1], at[2]);
+    auto& tug = world.bodies[0];
+    tug.at = tug.previous = from_the_arks_frame(*station, at[0] + out, at[1] - 6000, at[2]);
+    tug.set_facing(station->facing); // (as the dock asks: its nose along the station's spine)
+    tug.drift = {}, tug.speed = 0, tug.spin = {};
+    const auto hull = hull_of_the_place(place);
+    const wide::pose body_pose{station->at, station->facing};
+    const auto to_its_right = [&] {
+        const auto own = wide::unrotate(station->facing, {std::int64_t{tug.at.x} - station->at.x,
+                                                          std::int64_t{tug.at.y} - station->at.y,
+                                                          std::int64_t{tug.at.z} - station->at.z});
+        return own.x - std::int64_t{at[0]} * 256;
+    };
+    if (!press(*game.walk, "key:+"))
+        return r;
+    r.flown = true;
+    dock_hand hand;
+    bool swaying = false, held = false;
+    std::int64_t before = 0;
+    for (int frames = 0; frames < 4000; ++frames) {
+        game.walk->run_ticks(4);
+        r.in_a_box += wide::touch(world.shape_of_body(0), world.pose_of(0), hull, body_pose).hit;
+        r.docked = r.docked || cockpit->banner() == r.says;
+        const auto v = world.velocity_of(tug);
+        const std::int64_t pace = wide::length({v.x, v.y, v.z});
+        if (!swaying) {
+            hand.step(*game.walk, world, fine_between(tug.at, abeam), pace);
+            if (hand.done(pace)) {
+                swaying = true;
+                before = to_its_right();
+                shoot(game.walk->picture(), std::string(s.system) + "_dock_abeam.png");
+            }
+            continue;
+        }
+        // (As at the ark's airlock: held until what is left is what the speed given fades in.)
+        const std::int64_t left = to_its_right();
+        const bool want = left > 12 * std::max<std::int64_t>(before - left, 0) + 3 * 256;
+        if (want != held) {
+            game.walk->feed(key("key:a", want));
+            held = want;
+        }
+        r.swayed += held;
+        before = left;
+        if (!held && pace == 0)
+            break;
     }
+    if (held)
+        game.walk->feed(key("key:a", false));
+    for (int rest = 0; rest < 60; ++rest) {
+        game.walk->run_ticks(4);
+        r.docked = r.docked || cockpit->banner() == r.says;
+    }
+    shoot(game.walk->picture(), std::string(s.system) + "_dock_docked.png");
+    r.banner = cockpit->banner();
+    r.from_mark = fine_between(tug.at, mark);
+    if (r.docked && press(*game.walk, "key:u"))
+        for (int frame = 0; frame < 200; ++frame) {
+            game.walk->run_ticks(4);
+            r.in_a_box_leaving +=
+                wide::touch(world.shape_of_body(0), world.pose_of(0), hull, body_pose).hit;
+        }
+    r.out = to_its_right();
+    game.run.session->screens().pop();
+    return r;
+}
+
+void expect_docked_sideways(const sideways_flight& r) {
+    ASSERT_TRUE(r.flown);
+    EXPECT_TRUE(r.docked) << "the console said: " << r.banner;
+    EXPECT_EQ(r.banner, r.says) << "the station's own words, then how to leave";
+    EXPECT_LE(r.from_mark, std::int64_t{40} * 256) << "within the dock's tolerance";
+    EXPECT_EQ(r.in_a_box, 0) << "it touched no wall";
+    EXPECT_LT(r.swayed, 1200) << "the way in sideways takes under eighty seconds";
+}
+
+} // namespace
+
+TEST(long_ebb_cockpit, flown_along_its_side_and_in_sideways_the_tug_docks_at_anvils_back_wall) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto r = dock_sideways("starspeed_long_ebb_anvil_dock", stations[1]);
+    expect_docked_sideways(r);
+    // Let go, it is pushed gently off the wall and out towards the mouth (the dock's `out`).
+    EXPECT_EQ(r.in_a_box_leaving, 0);
+    EXPECT_GT(r.out, std::int64_t{40} * 256);
+}
+
+TEST(long_ebb_cockpit, flown_along_the_outer_ring_and_in_sideways_the_tug_docks_at_lectern) {
+    SKIP_WITHOUT_LARGE_FILES();
+    const auto real = dock_sideways("starspeed_long_ebb_lectern_dock", stations[0]);
+    expect_docked_sideways(real);
+    // Let go, it is pushed gently out towards the mouth (the dock's `out`: some fifty units before
+    // its thrusters hold it) and touches no wall.
+    EXPECT_EQ(real.in_a_box_leaving, 0);
+    EXPECT_GT(real.out, std::int64_t{40} * 256);
+    // With no boxes (a sphere of the model's radius) the tug is kept out and is told nothing.
+    const auto sphere =
+        dock_sideways("starspeed_long_ebb_lectern_dock_sphere", stations[0], [](json& record) {
+            record.at("scenery").at("second").at("places").at("lectern").erase("hull");
+        });
+    ASSERT_TRUE(sphere.flown);
+    EXPECT_FALSE(sphere.docked);
+    EXPECT_GT(sphere.from_mark, std::int64_t{500} * 256);
 }
 
 namespace {
@@ -6293,14 +6631,16 @@ TEST(long_ebb_cockpit, the_view_is_named_at_the_windows_top_left_in_each_window_
     drawn_with_label(game, true);
 }
 
-TEST(long_ebb_cockpit, the_forward_word_fades_after_ten_seconds_and_comes_back_with_the_view_the_others_stay) {
+TEST(long_ebb_cockpit,
+     the_forward_word_fades_after_ten_seconds_and_comes_back_with_the_view_the_others_stay) {
     SKIP_WITHOUT_LARGE_FILES();
     cockpit_game game("starspeed_long_ebb_view_label_fade");
     ASSERT_TRUE(game.begin());
     auto* const fight = game.fight(2, 0, 4);
     ASSERT_NE(fight, nullptr);
     const places p;
-    EXPECT_FALSE(p.layout.contains("view_label") && p.layout.at("view_label").contains("fore_fade_seconds"))
+    EXPECT_FALSE(p.layout.contains("view_label") &&
+                 p.layout.at("view_label").contains("fore_fade_seconds"))
         << "the layout leaves the ten seconds as they are";
     const auto word = [&] {
         return difference_of(drawn_with_label(game, false), drawn_with_label(game, true)).count;
@@ -6311,7 +6651,8 @@ TEST(long_ebb_cockpit, the_forward_word_fades_after_ten_seconds_and_comes_back_w
     EXPECT_GT(word(), 40) << "and at nine seconds";
     game.walk->run_ticks(70 * 2);
     EXPECT_EQ(word(), 0) << "gone after ten";
-    // The key for the next window: the one ahead (the first press), FORE again, which goes after its own ten seconds.
+    // The key for the next window: the one ahead (the first press), FORE again, which goes after
+    // its own ten seconds.
     ASSERT_TRUE(press(*game.walk, "key:v"));
     game.walk->run_ticks(4);
     EXPECT_GT(word(), 40) << "FORE comes back with the view";

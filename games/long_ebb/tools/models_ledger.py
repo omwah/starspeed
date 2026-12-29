@@ -24,7 +24,7 @@ BODIES = [("ark" + loans, "harbour", 211) for loans in ("", "_chart", "_weld", "
          [("margin", "margin", 252), ("lectern", "lectern", 293), ("anvil", "anvil", 334),
           ("slag", "slag", 375), ("shepherd", "shepherd", 416), ("shepherd_tail", "shepherd", 416),
           ("lowwater", "lowwater", 457)] + [(place + "_sun", place, 503 + 29 * at) for at, place in enumerate(PLACES)]
-# The three stations (tools/stations.py: nothing of theirs is random), each made with its place.
+# The three stations (tools/stations.py: the same on every run), each made with its place.
 BODIES += [(place + "_station", place, 0) for place in ("lectern", "anvil", "shepherd")]
 
 
@@ -64,7 +64,7 @@ def main():
                   "path = \"%s\"" % path,
                   "generator = \"tools/bodies3d.py\"",
                   "command = \"%s\"" % command,
-                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/ark_mk2.py\", \"tools/stations.py\", "
+                  "inputs = [\"tools/bodies.py\", \"tools/suns.py\", \"tools/ark.py\", \"tools/ark_mk2.py\", \"tools/stations.py\", \"tools/anvil_station.py\", \"tools/lectern_station.py\", "
                   "\"tools/palette.json\"%s]" % (", \"tools/lamp_glow.json\"" if path == "models/bodies.json" else ""),
                   "seed = %d" % seed,
                   "sha256 = \"%s\"" % digest(path),
@@ -105,7 +105,18 @@ def main():
                   "sha256 = \"%s\"" % digest("models/%s_sun_ball.png" % place),
                   "licence = \"CC0-1.0\"",
                   ""]
-    # and the coarser forms of the models
+    # and the coarser forms of the models: those that are built, and those made from the models
+    for name in detail_levels.BUILT:
+        for level in detail_levels.levels_of(ROOT, name):
+            lines += ["[[file]]",
+                      "path = \"models/%s\"" % level["file"],
+                      "generator = \"tools/bodies3d.py\"",
+                      "command = \"python3 tools/bodies3d.py . %s\"" % name.split("_")[0],
+                      "inputs = [\"tools/stations.py\", %s\"tools/palette.json\"]" % ("\"tools/lectern_station.py\", " if name == "lectern_station" else ""),
+                      "seed = 0",
+                      "sha256 = \"%s\"" % digest("models/" + level["file"]),
+                      "licence = \"CC0-1.0\"",
+                      ""]
     for name, levels in detail_levels.LEVELS.items():
         for level in detail_levels.levels_of(ROOT, name):
             path = "models/" + level["file"]

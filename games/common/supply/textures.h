@@ -47,6 +47,9 @@ inline constexpr int usual_strength = 15, usual_strength_on_run = 50;
 /// where the darkest grey is black.
 inline constexpr int most_strength = 400, most_strength_on_plain = 100;
 
+/// The most of what is behind it a part of glass may cover (`part_look::glass`), in per cent.
+inline constexpr int most_glass = 90;
+
 /// The part's name that stands for every part that can wear a texture and is not named itself.
 inline constexpr const char* all_parts = "all";
 

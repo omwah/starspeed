@@ -110,6 +110,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites 
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
+target_sources(starspeed_wide_tests PRIVATE unit/glass_test.cpp) # see-through glass: the looks, the panes, their drawing by the processor
 target_sources(starspeed_wide_tests PRIVATE unit/room_particles_test.cpp) # the particles of rooms: the set file's emitters, the air, their limits, the depth line, the player's choice
 target_sources(starspeed_unit_tests PRIVATE unit/room_full_colour_test.cpp) # rooms over a backdrop in full colour: its pixels unchanged, what is drawn over it, a game of 256 colours
 target_sources(starspeed_unit_tests PRIVATE unit/room_words_test.cpp) # the size of a room's words: as large as on the game's pages, in the example packs' rooms

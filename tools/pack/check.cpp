@@ -171,6 +171,7 @@ public:
             check_model_looks();
             check_textures();
             check_even_light_format();
+            check_glass_format();
             check_cues();
             check_front_end();
             check_save_dialog();
@@ -1291,6 +1292,32 @@ private:
                  "'");
     }
 
+    /// A pack that has parts of glass says the format that brought them.
+    void check_glass_format() {
+        const std::string file(games::supply::looks_path);
+        if (!manifest_ || manifest_->format >= gp::glass_format || !files_.exists(file))
+            return;
+        const auto bytes = files_.read(file);
+        // (A file of a wrong form is told of where the pack's content is read.)
+        const auto looks = bytes ? games::supply::read_model_looks_json(
+                                       std::string(bytes->begin(), bytes->end()), file)
+                                 : std::unexpected(bytes.error());
+        if (!looks)
+            return;
+        for (const auto& [name, parts] : looks->parts)
+            for (const auto& [part, look] : parts)
+                if (look.glass > 0) {
+                    add(std::string(gp::manifest_file), "format",
+                        "This pack has " + file + " with 'glass' on '" + name +
+                            "', which needs pack format " + std::to_string(gp::glass_format) +
+                            ", but game.toml asks for an earlier format or for none. Set format "
+                            "= " +
+                            std::to_string(gp::glass_format) +
+                            ", so that an earlier starspeed says that it needs a newer one.");
+                    return;
+                }
+    }
+
     /// A pack that has textures says the format that brought them.
     void need_textures_format(const std::string& what) {
         if (manifest_ && manifest_->format < gp::textures_format)
@@ -1606,7 +1633,7 @@ private:
     }
 
     /// The models `content/model_looks.json` names are models of the game's, and the parts it has
-    /// shine are parts of theirs that are lit.
+    /// shine, or be glass, are parts of theirs that are lit.
     void check_model_looks() {
         const std::string file(games::supply::looks_path);
         if (!files_.exists(file))
@@ -1698,7 +1725,7 @@ private:
             return;
         for (const auto& [part, look] : parts) {
             // (What it says of a texture is judged by `check_textures`.)
-            if (lit.contains(part) || (look.texture && look.shine == 0))
+            if (lit.contains(part) || (look.texture && look.shine == 0 && look.glass == 0))
                 continue;
             if (!lamps.contains(part))
                 add(file, "parts",
@@ -1707,6 +1734,10 @@ private:
                 add(file, "parts",
                     "'" + name + "': the part '" + part +
                         "' is a lamp, which gives light itself and cannot shine." + accepted);
+            else if (look.glass > 0)
+                add(file, "parts",
+                    "'" + name + "': the part '" + part +
+                        "' is a lamp, which gives light itself and cannot be glass." + accepted);
         }
     }
 

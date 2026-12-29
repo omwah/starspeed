@@ -2,7 +2,8 @@
 
 The ships, the ark and the stations wear patterns and markings (`textures/`): riveted plate on the tug, hammered iron and
 hammered plate with rivets on the Orrow's hammer, battened cloth on the Sesh's skiff, creased paper on the Vellid's kite,
-large hull plates on the ark and the stations. The colours of the models are as they were; a pattern makes them lighter
+large hull plates on the ark and the stations of Lectern and Shepherd, sooted iron plates and works with slots and lit
+windows on Anvil's station (`forge_iron`, `forge_works`: pictures in place of its colours). The other colours of the models are as they were; a pattern makes them lighter
 here and darker there. The worlds wear `ground` (craters, ridges and stains) and the suns `sun_grain` (cells that boil,
 dark lanes between them). The keys are described in [textures and markings](../../../docs/modding/experimental/textures.md).
 
@@ -10,10 +11,10 @@ dark lanes between them). The keys are described in [textures and markings](../.
 | --- | --- |
 | `tug_number` | the hull number 07 on both bows of the tug |
 | `ark_emblem` | an open hand in a ring, on top of the ark |
-| `orrow_emblem` | a hammer over an anvil's foot in a broken ring, twice on the hammer's head |
+| `orrow_emblem` | a hammer over an anvil's foot in a broken ring, twice on the hammer's head and once on each side of Anvil's station |
 | `sesh_emblem` | three crescents, on the outside of each sail |
 | `vellid_emblem` | a folded sheet with an eye, on two wings |
-| `dock_sign` | an arrow into a ring, on the Anvil's station, ahead of its bay (the other two have no flat side to paint) |
+| `dock_sign` | an arrow into a ring, on Anvil's station, over its bay (the other two have no flat side to paint) |
 
 No ship has its name painted on it.
 
@@ -29,11 +30,13 @@ From the game's directory (some builds of Blender want the script and the folder
     blender --background --factory-startup --python tools/plates.py -- tools/build/plates
     python3 tools/textures.py tools/build/plates .
     python3 tools/round_textures.py .
+    python3 tools/forge_textures.py .
     python3 tools/textures_ledger.py
     python3 tools/assets_ledger.py
 
 `plates.py` models the relief of each surface as a height field (rows of plates and their rivets, hammer blows, woven cloth
 over battens, folded paper) and renders it from above in greys. `textures.py` adds wear, stains and scratches from seeded
 noise, and draws the markings from simple shapes and, for the number, the stroke letters of `font.py`. `round_textures.py` works out the two round ones from
-noise through space, so that they have no seams on a ball. Nothing in them
+noise through space, so that they have no seams on a ball. `forge_textures.py` draws the two of Anvil's station from cut
+rectangles and seeded noise. Nothing in them
 comes from anywhere else.

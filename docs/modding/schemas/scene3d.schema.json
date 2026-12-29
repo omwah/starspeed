@@ -108,7 +108,8 @@
             "sys.sun": {"type": "integer", "minimum": 0, "maximum": 65535}
           }
         },
-        "frozen": {"description": "Bodies that turn do not (default false).", "type": "boolean"}
+        "frozen": {"description": "Bodies that turn do not (default false).", "type": "boolean"},
+        "lamps": {"description": "The lamps that content/model_looks.json puts on the models of its bodies light the scene, as they do in flight (default false).", "type": "boolean"}
       }
     },
     "body": {

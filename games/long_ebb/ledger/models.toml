@@ -108,7 +108,7 @@ generator = "tools/fight_tables.py"
 command = "python3 tools/fight_tables.py"
 inputs = ["tools/ships_colours.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "9f149a632a0412bf5255e8e26154583ef5512afd0fac6903ae134e9e95e45fa5"
+sha256 = "61d924c676a717ff7538729cce2247e876a03a201e556bce2985c74e98cf3e48"
 licence = "CC0-1.0"
 
 [[file]]
@@ -142,7 +142,7 @@ licence = "CC0-1.0"
 path = "models/ark.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "175ac38e56aa74213d3fd15e7a1bf582cdbf3365c0a05f9bf35ed5af9c6b3812"
 licence = "CC0-1.0"
@@ -151,7 +151,7 @@ licence = "CC0-1.0"
 path = "models/ark_chart.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "d7b4dcace65eed9d7e265b1bb566dc1a794e904cd38a572cbbb0e48cecdf9dd8"
 licence = "CC0-1.0"
@@ -160,7 +160,7 @@ licence = "CC0-1.0"
 path = "models/ark_weld.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "0a0421c46621f611e3aa02205b55c01c73b2b9d32d7c4bec6e2e2d535ba3b05e"
 licence = "CC0-1.0"
@@ -169,7 +169,7 @@ licence = "CC0-1.0"
 path = "models/ark_chart_weld.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "e406995c8625570a6152a5ee5586016cf4a0244d6717b1065c16662e780a52aa"
 licence = "CC0-1.0"
@@ -178,7 +178,7 @@ licence = "CC0-1.0"
 path = "models/ark_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "a6cfd76b77c1a1918eba042c3046798f4da437490b0ed9a19ec50256302d27dd"
 licence = "CC0-1.0"
@@ -187,7 +187,7 @@ licence = "CC0-1.0"
 path = "models/ark_chart_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "c2edc06f89a11f88802bf2187765bfea94b8c6b0fd6674bab6c57bb6b457fdeb"
 licence = "CC0-1.0"
@@ -196,7 +196,7 @@ licence = "CC0-1.0"
 path = "models/ark_weld_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "0c4669adf88321dbcfb128c472ab9fbeae794252b94fa1b5aae3e7437dceee99"
 licence = "CC0-1.0"
@@ -205,7 +205,7 @@ licence = "CC0-1.0"
 path = "models/ark_chart_weld_line.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "9d274723321d6b3599340100d0d72cb9aaa4d5262b0b88265799ec505f75b8a3"
 licence = "CC0-1.0"
@@ -214,7 +214,7 @@ licence = "CC0-1.0"
 path = "models/ark_unfurled.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 211
 sha256 = "d5b5edbcf22d1fd76ad7e03a557c0896c9c0f32a860d4cb36004fd83294a29a8"
 licence = "CC0-1.0"
@@ -223,7 +223,7 @@ licence = "CC0-1.0"
 path = "models/margin.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . margin"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 252
 sha256 = "e15783cc537c4cb22da9da750c90ca8bc5bb3f6693e715dc378f5bb17f3e3628"
 licence = "CC0-1.0"
@@ -232,7 +232,7 @@ licence = "CC0-1.0"
 path = "models/lectern.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 293
 sha256 = "10478e3ab6cb78c08483d1da05bd229cb77a2b2d224b0abdc52d4ae5ec368731"
 licence = "CC0-1.0"
@@ -241,7 +241,7 @@ licence = "CC0-1.0"
 path = "models/anvil.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 334
 sha256 = "4cf1a0dca05afa64e4ffa1798b87c36500f2bbe491177bb9fadab0a3cc6cd048"
 licence = "CC0-1.0"
@@ -250,7 +250,7 @@ licence = "CC0-1.0"
 path = "models/slag.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . slag"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 375
 sha256 = "e4559a9d862c3291d732661495c3b526c42be7ceaa7e142cfea1059303d4236c"
 licence = "CC0-1.0"
@@ -259,7 +259,7 @@ licence = "CC0-1.0"
 path = "models/shepherd.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 416
 sha256 = "a0a114eaab246ac7c147dacaaee5a692536312bf93aaf110c4fd5eb82be50e64"
 licence = "CC0-1.0"
@@ -268,7 +268,7 @@ licence = "CC0-1.0"
 path = "models/shepherd_tail.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 416
 sha256 = "6d703712b95ab465b522ce59da9e339c44e2d8b9a9d44e322dff4d028287ebe3"
 licence = "CC0-1.0"
@@ -277,7 +277,7 @@ licence = "CC0-1.0"
 path = "models/lowwater.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 457
 sha256 = "64d71135b61e60a073a88ec1676578725489105bd56cd23df22edec2387cef42"
 licence = "CC0-1.0"
@@ -286,7 +286,7 @@ licence = "CC0-1.0"
 path = "models/harbour_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . harbour"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 503
 sha256 = "3240bb536bf793433aa6a8bacd08892b35cbb15e17711276027a14525b96ae3d"
 licence = "CC0-1.0"
@@ -295,7 +295,7 @@ licence = "CC0-1.0"
 path = "models/margin_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . margin"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 532
 sha256 = "d79d09b22e8cf997301da4210c0a4f62ee81eb24af1a216ddff1c0dfbd2d4701"
 licence = "CC0-1.0"
@@ -304,7 +304,7 @@ licence = "CC0-1.0"
 path = "models/lectern_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 561
 sha256 = "764a473fc0ae0eebbaf7304ac59c1b418eaa61af4de8d04e0ab1f3c01ae37d8c"
 licence = "CC0-1.0"
@@ -313,7 +313,7 @@ licence = "CC0-1.0"
 path = "models/anvil_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 590
 sha256 = "e1a41ca406b4186a70ef3fd022ecb0274a847e4a188b3a260681bdc8c186f86a"
 licence = "CC0-1.0"
@@ -322,7 +322,7 @@ licence = "CC0-1.0"
 path = "models/slag_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . slag"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 619
 sha256 = "7647fc0f02ebf576308d3a29d66d8ab6ccc847a95c736f35c2b6e7b7b8ca75e9"
 licence = "CC0-1.0"
@@ -331,7 +331,7 @@ licence = "CC0-1.0"
 path = "models/shepherd_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 648
 sha256 = "a88dbf8327bf0e930e536dd97a18fb90b8f098ef5f81d3785df7b7b3970994c3"
 licence = "CC0-1.0"
@@ -340,7 +340,7 @@ licence = "CC0-1.0"
 path = "models/lowwater_sun.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lowwater"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 677
 sha256 = "2091e2674292b52b837830a8d24b7cb01b0dd84a9ce374388f3ca54690d59ea3"
 licence = "CC0-1.0"
@@ -349,45 +349,45 @@ licence = "CC0-1.0"
 path = "models/lectern_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . lectern"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "fcb46e79e0958288e404d812da190dee89e825d1296e2087d00ef48594ff2798"
+sha256 = "8b3e84d67adda0ba3b7f29fba9bcd158950f0e4e2c19f91c7344943a55a15607"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/anvil_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . anvil"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "ce971f871569288816a712526a915871f3b24ce6caa3627bb298736b24b369fc"
+sha256 = "b3b1df764e816d0a842215b8f0a579b08ee2828210a27bc8af38ed1a36c259f8"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/shepherd_station.glb"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py . shepherd"
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "899360831d2b7151ae1dd0cddaa582cdc4813ee2abaa6789bf5eda1ab643509f"
+sha256 = "24cd501b751ecf263f453016e10afa5374de876c09177edc6571d8f180bf8d67"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/bodies.json"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json", "tools/lamp_glow.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json", "tools/lamp_glow.json"]
 seed = 0
-sha256 = "255517135d237400a9c2ed7375e762198197f4a522e09aa934fa4a475626fffe"
+sha256 = "9e131183651d55a4d55dccf1497d5482c992a935fb48d7b8b429e627c163cc6c"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/stations.json"
 generator = "tools/bodies3d.py"
 command = "python3 tools/bodies3d.py ."
-inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/palette.json"]
+inputs = ["tools/bodies.py", "tools/suns.py", "tools/ark.py", "tools/ark_mk2.py", "tools/stations.py", "tools/anvil_station.py", "tools/lectern_station.py", "tools/palette.json"]
 seed = 0
-sha256 = "14bb89d89c34f09f4c7ca6c56ca06f3ea73dbde631aef5b3b0056339d055fffe"
+sha256 = "b1db07eefbec4c27940a4864c4cba2c239f0fa960be2fb94ed7453d984aadb79"
 licence = "CC0-1.0"
 
 [[file]]
@@ -496,6 +496,60 @@ command = "python3 tools/bodies3d.py . lowwater"
 inputs = ["tools/bodies.py", "tools/suns.py", "tools/far_world.py", "tools/palette.json"]
 seed = 677
 sha256 = "42b75898d711db62e8aecc03d2d058cc2f64b321dc2bdde18d57e3267613906f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_station_mid.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lectern"
+inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
+seed = 0
+sha256 = "0a49c9937c09faa7050f3813cc5a41e3dd7895da417953cedded4eff6f1bd1f4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_station_far.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lectern"
+inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
+seed = 0
+sha256 = "ab7d131eeddfbd8fdf06c929f888d9c02bbf0c81b1297b7bc60138995bb7e57b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/lectern_station_tiny.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . lectern"
+inputs = ["tools/stations.py", "tools/lectern_station.py", "tools/palette.json"]
+seed = 0
+sha256 = "15cb5ae518d635d12da4fe4857b7d1e550154381ad33dd2ec7acda81120ee262"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_mid.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "28a6c56c9219a193841a1c5232291666dfbecc6210d9526e3cb4ed121f1c25db"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_far.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "40e608ab30a2cd17ef3ec8704fb8035e18941cc4fc5f2d9b927a55471c4e06ed"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/shepherd_station_tiny.glb"
+generator = "tools/bodies3d.py"
+command = "python3 tools/bodies3d.py . shepherd"
+inputs = ["tools/stations.py", "tools/palette.json"]
+seed = 0
+sha256 = "fc5fce3d22e3978e9365e84514ab56ad00c8c98f77ccb5719025c3edd5db1e70"
 licence = "CC0-1.0"
 
 [[file]]
@@ -661,24 +715,6 @@ sha256 = "640c316322910c0590d03c451df438732c8c3ab1bbfe771b91c3dc9d9c6f7a7c"
 licence = "CC0-1.0"
 
 [[file]]
-path = "models/lectern_station_far.glb"
-generator = "tools/detail_levels.py"
-command = "python3 tools/detail_levels.py ."
-inputs = ["models/lectern_station.glb"]
-seed = 0
-sha256 = "35ead77e97030e45cb1135c5a3dab92008001e30c2fb88eff264b997de33ae84"
-licence = "CC0-1.0"
-
-[[file]]
-path = "models/anvil_station_far.glb"
-generator = "tools/detail_levels.py"
-command = "python3 tools/detail_levels.py ."
-inputs = ["models/anvil_station.glb"]
-seed = 0
-sha256 = "7bd9aab13d10086ceeeb89e0fe018b3a4de04498ed8722b70a6bbaebb1ab7a2a"
-licence = "CC0-1.0"
-
-[[file]]
 path = "models/tug_far.glb"
 generator = "tools/detail_levels.py"
 command = "python3 tools/detail_levels.py ."
@@ -721,6 +757,24 @@ command = "python3 tools/detail_levels.py ."
 inputs = ["models/skiff.glb"]
 seed = 0
 sha256 = "d64ebd3aedc0c07bb60f3856e0b7324ae7cc2236faa869b9ae02cc0ba70f31f1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/anvil_station_mid.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/anvil_station.glb"]
+seed = 0
+sha256 = "4e3da4773d19ea361d2d3f64768c047bdace0334ac07b49aa04209b84a5a2cc7"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/anvil_station_far.glb"
+generator = "tools/detail_levels.py"
+command = "python3 tools/detail_levels.py ."
+inputs = ["models/anvil_station.glb"]
+seed = 0
+sha256 = "e4213d1adbc667ead344e055fff366dec96356e8f10db316c55dc0da57370e81"
 licence = "CC0-1.0"
 
 [[file]]

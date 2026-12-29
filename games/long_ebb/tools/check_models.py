@@ -87,14 +87,12 @@ def the_stations():
         # at its arrival, is near it: from 40,000 to 400,000 units)
         if not 40000 <= longest <= 400000:
             bad.append("is %d units at its longest" % longest)
-        if len(boxes) > 64:
+        if len(boxes) > 192:
             bad.append("%d boxes" % len(boxes))
         # (a box's numbers are the game's: a corner from -32,768 to 32,767, a size to 32,767)
         if any(not -32768 <= v <= 32767 for b in boxes for v in b["from"]) or \
                 any(not 1 <= v <= 32767 for b in boxes for v in b["size"]):
             bad.append("a box's numbers are out of range")
-        if any(b.get("turn", [0, 0, 0])[:2] != [0, 0] for b in boxes):
-            bad.append("a box is turned otherwise than rolled")
         covered = stations.coverage(made, boxes)
         if covered < 0.9:
             bad.append("%.3f of its surface is in a box" % covered)
@@ -102,7 +100,8 @@ def the_stations():
             bad.append("a box stands in the tug bay or in the way into it")
         # (the tug, 1,040 long, 430 wide and 373 high, lies in the bay nose inward with room on every side)
         (x0, x1), (y0, y1), (z0, z1) = made.bay
-        if x1 - x0 < 1040 + 600 or y1 - y0 < 430 + 300 or z1 - z0 < 373 + 300:
+        long, wide, high = (z1 - z0, x1 - x0, y1 - y0) if made.nose == (0, 0, 1) else (x1 - x0, y1 - y0, z1 - z0)
+        if long < 1040 + 600 or wide < 430 + 300 or high < 373 + 300:
             bad.append("the bay is %d x %d x %d" % (x1 - x0, y1 - y0, z1 - z0))
         at = stations.dock(made)["at"]
         if not (x0 < at[0] < x1 and y0 < at[1] < y1 and z0 < at[2] < z1) or max(abs(v) for v in at) > 1 << 20:
@@ -350,7 +349,7 @@ def main():
         failures.append("ships.json does not list exactly the ten models in order")
     # (The lists of the sets, models/<set>.json, stand beside the models: tools/fight_tables.py writes the fleets'.)
     found = sorted(n for n in os.listdir(os.path.join(ROOT, "models")) if n.endswith(".glb"))
-    coarser = [level["file"] for n in detail_levels.LEVELS for level in detail_levels.levels_of(ROOT, n)]
+    coarser = [level["file"] for n in list(detail_levels.LEVELS) + list(detail_levels.BUILT) for level in detail_levels.levels_of(ROOT, n)]
     if found != sorted([n + ".glb" for n in NAMES + list(bodies3d.MODELS + bodies3d.BESIDE) + ["far_world", "far_sun"]]
                        + coarser):
         failures.append("models/ holds %s" % found)

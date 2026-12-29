@@ -71,6 +71,9 @@ public:
         /// order, each hidden where this pass drew something nearer: of a layer of several
         /// samples, given with the pass of one of them.
         std::vector<gpu_particle> particles{};
+        /// Its panes of glass, drawn as the particles are, before them: once, and hidden where the
+        /// pass drew something nearer. They hide nothing: neither each other nor a particle.
+        std::vector<gpu_pane> panes{};
         /// Whether it draws no mesh, only its particles: nothing hides them, and `paint` (which
         /// does nothing) need not leave any depths.
         bool particles_alone = false;
@@ -130,8 +133,8 @@ public:
     void paint_into(content::image& out) const;
 
 private:
-    /// The picture particles are drawn on before they are laid over the layer: of its size, and
-    /// clear but in `box`, what of it is drawn on.
+    /// The picture panes and particles are drawn on before they are laid over the layer: of its
+    /// size, and clear but in `box`, what of it is drawn on.
     struct particle_picture {
         std::vector<std::uint8_t> rgba;
         rect box{};
@@ -146,8 +149,8 @@ private:
     /// The mean of the passes' samples, into `rgba`; `drawn` is the room the samples are drawn in.
     void paint_samples(std::uint8_t* rgba, std::vector<sample_picture>& drawn) const;
 
-    /// Draws the particles of `p` on `particles`, just after `p` itself, which left its own depths
-    /// in `depth`: a later pass leaves others there.
+    /// Draws the panes and particles of `p` on `particles`, just after `p` itself, which left its
+    /// own depths in `depth`: a later pass leaves others there.
     void paint_particles_of(const pass& p, const std::vector<float>& depth,
                             particle_picture& particles) const;
     /// Lays them over `rgba`, a picture of the layer's size.

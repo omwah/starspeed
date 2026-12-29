@@ -11,6 +11,7 @@ COMMAND = ("blender --background --factory-startup --python tools/plates.py -- t
            "python3 tools/textures.py tools/build/plates .")
 INPUTS = ["tools/plates.py", "tools/font.py", "tools/strokes/base.json"]
 ROUND = ("ground.png", "sun_grain.png")
+FORGE = ("forge_iron.png", "forge_works.png")
 
 
 def main():
@@ -21,13 +22,14 @@ def main():
              ""]
     names = sorted(os.listdir(os.path.join(ROOT, "textures")))
     for name in names:
+        alone = "round_textures" if name in ROUND else "forge_textures" if name in FORGE else None
         with open(os.path.join(ROOT, "textures", name), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
         lines += ["[[file]]",
                   "path = \"textures/%s\"" % name,
-                  "generator = \"tools/%s.py\"" % ("round_textures" if name in ROUND else "textures"),
-                  "command = \"%s\"" % ("python3 tools/round_textures.py ." if name in ROUND else COMMAND),
-                  "inputs = [%s]" % ("" if name in ROUND else ", ".join("\"%s\"" % i for i in INPUTS)),
+                  "generator = \"tools/%s.py\"" % (alone or "textures"),
+                  "command = \"%s\"" % ("python3 tools/%s.py ." % alone if alone else COMMAND),
+                  "inputs = [%s]" % ("" if alone else ", ".join("\"%s\"" % i for i in INPUTS)),
                   "seed = 0",
                   "sha256 = \"%s\"" % digest,
                   "licence = \"CC0-1.0\"",

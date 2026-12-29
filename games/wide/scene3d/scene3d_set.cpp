@@ -134,7 +134,7 @@ public:
     bool system(const json& one, system_record& out, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, "a star system is an object, with 'at'");
-        if (!in_.keys(one, {"at", "hide", "fleet", "turned", "frozen"}, where))
+        if (!in_.keys(one, {"at", "hide", "fleet", "turned", "frozen", "lamps"}, where))
             return false;
         const auto at = one.find("at");
         if (at == one.end())
@@ -205,7 +205,8 @@ public:
                 out.turned[id] = value.get<int>();
             }
         }
-        return in_.flag(one, "frozen", out.frozen, where);
+        return in_.flag(one, "frozen", out.frozen, where) &&
+               in_.flag(one, "lamps", out.lamps, where);
     }
 
     /// The scene's own lighting.

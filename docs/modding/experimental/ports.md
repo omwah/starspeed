@@ -30,7 +30,7 @@ from](ship-content.md)). It gives one port by `dock`, or one to eight by the lis
 | `turn` | the ship's yaw, pitch and roll at the mark, in the body's frame (65536 to the turn) | three numbers, -32768 to 32767 | zero |
 | `out` | the way a ship that a [clamp](#holding-the-ship) lets go is pushed, in the body's frame | three numbers, -32768 to 32767, not all zero | from the body's middle through the mark |
 
-`dock` is one port with the id `dock`. It has `at` and `turn`, and may give the limits below and `docked`.
+`dock` is one port with the id `dock`. It has `at`, `turn` and `out`, and may give the limits below and `docked`.
 
 A port's full name is `<system>.<id>` (`harbour.airlock`, or `harbour.dock` for a `dock`), at most 64 characters. In
 [3D scenes](scenes-3d.md), `sys.second.dock` is the body's first port, whatever its id.
