@@ -304,6 +304,11 @@ private:
     bool failed(room_script::state s);
     /// The player at a choice: the pointer, the keys and a pad.
     void answer_choice(ui::screen_context& ctx);
+    /// The wheel and a click on the pages of the words up; whether they turned one.
+    bool point_at_pages(ui::screen_context& ctx);
+    /// Turns the words up (only those the speech-skip key ends, if `skippable`) to their next page;
+    /// false where each shows its last.
+    bool next_page(ui::screen_context& ctx, bool skippable);
     /// The answers of the choice up in the strip, put afresh as a new one comes up.
     void show_choice();
     /// Starts the talk a script asked for: in the room, or on its own page (put in `page`).

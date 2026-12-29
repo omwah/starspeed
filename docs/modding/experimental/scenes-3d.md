@@ -740,10 +740,12 @@ the game keeps depends on them, and with the sound off nothing plays.
 
 The words, the answers and the question are text a script builds as it likes: `("Debt stands at %d"):format(n)`.
 
-A key that goes on is any key or button of the player's, or a click, but Escape (the pad's Back): Escape skips the scene
-(where it skips; under `skip = "none"` it does nothing there). While words up have more than one page, Left and Right
-turn their pages: they neither go on nor skip the scene (under `skip = "any"` too). In a scene that any key skips
-(`skip = "any"`), `wait_key` and a `say` with `key` are errors.
+A key that goes on is any key or button of the player's, or a click, but Escape (the pad's Back): Escape skips the
+scene (where it skips; under `skip = "none"` it does nothing there). While words up have more than one page, Left and
+Right, Page Up and Page Down and the wheel turn their pages, and a click in their box shows the next; at a choice the
+wheel over answers that scroll is theirs, and a choice of one answer goes through the pages first. What turns a page
+neither goes on nor skips the scene (under `skip = "any"` too). In a scene that any key skips (`skip = "any"`),
+`wait_key` and a `say` with `key` are errors.
 
 At a choice the keys and the pointer are the default talk page's: Up and Down (passing over nothing: every answer
 shown can be taken), Return, the pointer over an answer, a click, the wheel three answers a notch, a click on the

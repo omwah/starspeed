@@ -1,12 +1,13 @@
 #pragma once
 // The talk page's boxes, standing on their own: the words in a panel (the speaker's name over them,
-// pages of words turned with Left and Right), the answers as a menu of buttons as wide as its words
-// (the chosen one lit, a scroll bar where there are more answers than rows, the keys, the pointer
-// and the wheel), and a menu page's plain list of lines with the chosen line on a bar. None of them
-// needs a conversation, a dialogue file or a speaker's picture: the default talk page and the menu
-// pages are drawn with them, and a 3D scene can put them anywhere over its picture. What a box
-// looks like and where it is comes in a "look", which a game's page makes from its own measures and
-// a pack's `layouts/boxes.json` (see `box_record`) may change key by key.
+// pages of words turned with Left and Right, Page Up and Page Down, the wheel or a click), the
+// answers as a menu of buttons as wide as its words (the chosen one lit, a scroll bar where there
+// are more answers than rows, the keys, the pointer and the wheel), and a menu page's plain list of
+// lines with the chosen line on a bar. None of them needs a conversation, a dialogue file or a
+// speaker's picture: the default talk page and the menu pages are drawn with them, and a 3D scene
+// can put them anywhere over its picture. What a box looks like and where it is comes in a "look",
+// which a game's page makes from its own measures and a pack's `layouts/boxes.json` (see
+// `box_record`) may change key by key.
 
 #include "content/content.h"
 #include "core/layout.h"
@@ -51,12 +52,28 @@ struct words_box_look {
     box_align align = box_align::left;
 };
 
+/// Which way words with more than one page are to be told they turn.
+struct page_hint {
+    std::string on, back; ///< beside the count while there is more, and on the last page
+};
+/// The hint for the controls `in` has: "Right or wheel: more", or the pad's button for one who
+/// plays with a pad.
+page_hint page_hint_for(const input::input_state& in);
+
 /// The words a speaker says, in a box: wrapped to its width, in pages of as many lines as it holds.
 class words_box {
 public:
-    /// Turns the pages with `ui.left` and `ui.right` (the page shown is held to the words' pages
-    /// as they are drawn).
+    /// Turns the pages with `ui.left` and `ui.right`, Page Up and Page Down (the page shown is held
+    /// to the words' pages as they are drawn).
     void handle(const input::input_state& in);
+    /// Turns the `pages` with the mouse: the wheel wherever the pointer is (unless `wheel` is
+    /// false: it is another list's), a click in the box to the next page, or on the left half of
+    /// the page count to the one before. Whether the input was the box's: a click on the last
+    /// page is not.
+    bool point(const input::input_state& in, const render::renderer& r, const content::font& font,
+               const words_box_look& look, int pages, bool wheel = true);
+    /// Goes on to the next of `pages`; false on the last of them.
+    bool go_on(int pages);
     /// Back to the first page (new words).
     void first_page() { page_ = 0; }
     int page() const { return page_; }
@@ -67,12 +84,15 @@ public:
                      std::string_view words);
     /// Draws the panel, the speaker's name (if the look has a line for it) and, if `words` are
     /// given, the page of them shown, with the page count where there is more than one page.
+    /// `hint`, if given, is written beside the count, where there is room.
     void draw(render::renderer& r, const content::font& font, const words_box_look& look,
-              std::string_view speaker, std::optional<std::string_view> words);
+              std::string_view speaker, std::optional<std::string_view> words,
+              const page_hint* hint = nullptr);
     /// The same with the words wrapped already (as `wrap` wraps them; null: no words), for a
     /// caller that keeps them from one picture to the next.
     void draw_lines(render::renderer& r, const content::font& font, const words_box_look& look,
-                    std::string_view speaker, const std::vector<std::string>* lines);
+                    std::string_view speaker, const std::vector<std::string>* lines,
+                    const page_hint* hint = nullptr);
     /// The lines `words` take in the box `look`, as `draw` sets them out.
     static std::vector<std::string> wrap(const render::renderer& r, const content::font& font,
                                          const words_box_look& look, std::string_view words);

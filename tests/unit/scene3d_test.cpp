@@ -2917,7 +2917,8 @@ TEST(scene3d_screen, words_wait_for_a_key_left_and_right_turn_their_pages_and_es
         return std::pair{std::move(c), script};
     };
     auto [f, script] = play(scene_options::skip_by::escape);
-    for (const char* turn : {"key:right", "key:left", "key:right"}) {
+    for (const char* turn : {"key:right", "key:left", "key:right", "key:pagedown", "key:pageup",
+                             "mouse:wheel_down", "mouse:wheel_up"}) {
         f->press(turn, true);
         f->press(turn, false);
         EXPECT_EQ(f->tick(), action::none) << turn;
@@ -3113,7 +3114,7 @@ TEST(scene3d_screen, left_and_right_turn_the_pages_of_words_and_neither_skip_nor
         };
         f.make();
         f.tick();
-        for (const char* turn : {"key:right", "key:left"}) {
+        for (const char* turn : {"key:right", "key:left", "key:pagedown", "mouse:wheel_down"}) {
             f.press(turn, true);
             f.press(turn, false);
             EXPECT_EQ(f.tick(), action::none) << turn << " skips nothing";

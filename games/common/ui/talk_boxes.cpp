@@ -36,11 +36,76 @@ void draw_arrow(render::renderer& r, const render::rect& area, bool up,
 
 // ------------------------------------------------------------------------------------ the words
 
+namespace {
+
+/// The page count at the bottom right of a words box.
+std::string page_count(int page, int pages) {
+    return "<  " + std::to_string(page + 1) + "/" + std::to_string(pages) + "  >";
+}
+
+/// Where the page count `words` is drawn in the box.
+render::rect count_area(const render::renderer& r, const content::font& font,
+                        const words_box_look& look, std::string_view words) {
+    const auto& a = look.area;
+    const int w = r.text_width(font, words);
+    return {a.x + a.w - look.pad - 1 - w, a.y + a.h - look.pad - look.text, w, look.text};
+}
+
+} // namespace
+
+page_hint page_hint_for(const input::input_state& in) {
+    const bool pad = in.pad_last();
+    const auto named = [&](const char* action) {
+        const auto& codes = in.bound().codes(action);
+        const auto at = std::ranges::find_if(
+            codes, [&](const auto& code) { return code.starts_with(pad ? "pad:" : "key:"); });
+        std::string said = at == codes.end() ? std::string() : code_words(*at);
+        if (!pad)
+            said += said.empty() ? "Wheel" : " or wheel";
+        return said;
+    };
+    const auto line = [](const std::string& control, const char* does) {
+        return control.empty() ? std::string() : control + ": " + does;
+    };
+    return {line(named("ui.right"), "more"), line(named("ui.left"), "back")};
+}
+
 void words_box::handle(const input::input_state& in) {
-    if (in.pressed("ui.right"))
+    if (in.pressed("ui.right") || in.code_pressed("key:pagedown"))
         ++page_;
-    if (in.pressed("ui.left"))
+    if (in.pressed("ui.left") || in.code_pressed("key:pageup"))
         --page_;
+}
+
+bool words_box::go_on(int pages) {
+    if (page_ + 1 >= pages)
+        return false;
+    ++page_;
+    return true;
+}
+
+bool words_box::point(const input::input_state& in, const render::renderer& r,
+                      const content::font& font, const words_box_look& look, int pages,
+                      bool wheel) {
+    if (pages <= 1)
+        return false;
+    hold(pages);
+    const int x = in.pointer_x(), y = in.pointer_y();
+    if (in.code_pressed("mouse:left") && inside(look.area, x, y)) {
+        auto back = count_area(r, font, look, page_count(page_, pages));
+        back.w /= 2;
+        // (A little more than the letters: they are a small thing to hit.)
+        back = {back.x - look.pad, back.y - look.pad, back.w + look.pad, back.h + 2 * look.pad};
+        if (inside(back, x, y)) {
+            page_ = std::max(0, page_ - 1);
+            return true;
+        }
+        return go_on(pages);
+    }
+    const int notches = wheel ? list_notches(in) : 0;
+    page_ += notches;
+    hold(pages);
+    return notches != 0;
 }
 
 std::vector<std::string> words_box::wrap(const render::renderer& r, const content::font& font,
@@ -62,18 +127,19 @@ int words_box::pages(const render::renderer& r, const content::font& font,
 }
 
 void words_box::draw(render::renderer& r, const content::font& font, const words_box_look& look,
-                     std::string_view speaker, std::optional<std::string_view> words) {
+                     std::string_view speaker, std::optional<std::string_view> words,
+                     const page_hint* hint) {
     if (!words) {
         draw_lines(r, font, look, speaker, nullptr);
         return;
     }
     const auto lines = wrap(r, font, look, *words);
-    draw_lines(r, font, look, speaker, &lines);
+    draw_lines(r, font, look, speaker, &lines, hint);
 }
 
 void words_box::draw_lines(render::renderer& r, const content::font& font,
                            const words_box_look& look, std::string_view speaker,
-                           const std::vector<std::string>* wrapped) {
+                           const std::vector<std::string>* wrapped, const page_hint* hint) {
     const auto& a = look.area;
     if (look.panel >= 0)
         r.fill_rect({}, pen_of(look.panel), a);
@@ -108,9 +174,18 @@ void words_box::draw_lines(render::renderer& r, const content::font& font,
         put_words(r, font, x_of(lines[at]), a.y + pd + head + i * look.row, lines[at], look.colour);
     }
     if (pages > 1) {
-        const auto where = "<  " + std::to_string(page_ + 1) + "/" + std::to_string(pages) + "  >";
-        put_words(r, font, a.x + a.w - pd - 1 - r.text_width(font, where),
-                  a.y + a.h - pd - look.text, where, look.pages_colour);
+        const auto where = page_count(page_, pages);
+        const auto at = count_area(r, font, look, where);
+        put_words(r, font, at.x, at.y, where, look.pages_colour);
+        if (!hint)
+            return;
+        // (Before the count, where it is clear of the words and inside the box.)
+        const auto& says = page_ + 1 < pages ? hint->on : hint->back;
+        const int x = at.x - 2 * look.text - r.text_width(font, says);
+        const int shown = std::min(per_page, static_cast<int>(lines.size()) - page_ * per_page);
+        const int foot = a.y + pd + head + (shown - 1) * look.row + look.text;
+        if (!says.empty() && x > a.x + pd && foot <= at.y)
+            put_words(r, font, x, at.y, says, look.pages_colour);
     }
 }
 

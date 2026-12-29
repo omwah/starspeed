@@ -434,10 +434,15 @@ void screen::answer_choice(ui::screen_context& ctx) {
         d.answer(up.fallback);
         return;
     }
+    // (The one answer there is, "Go on" say, goes on through the pages of the words first.)
+    const auto take = [&](int shown) {
+        if (up.answers.size() != 1 || !next_page(ctx, false))
+            d.answer(number_of(shown));
+    };
     int chosen = -1;
     if (strip_.point(in, strip_placed(ctx, up), chosen)) {
         if (chosen >= 0)
-            d.answer(number_of(chosen));
+            take(chosen);
         return;
     }
     // (Tab and a pad's shoulders go through the answers too, round from the last to the first.)
@@ -449,7 +454,48 @@ void screen::answer_choice(ui::screen_context& ctx) {
         return;
     }
     if (strip_.handle(in) == ui::menu::result::chosen)
-        d.answer(number_of(strip_.selected()));
+        take(strip_.selected());
+}
+
+bool screen::point_at_pages(ui::screen_context& ctx) {
+    const auto& d = *assets_.room;
+    const auto& in = ctx.input;
+    if (!in.code_pressed("mouse:left") && ui::list_notches(in) == 0)
+        return false;
+    // (Over the answers a click is theirs, and the wheel too where they scroll.)
+    bool wheel = true;
+    if (d.choice()) {
+        show_choice();
+        const auto at = strip_placed(ctx, *d.choice());
+        if (ui::inside(at.area, in.pointer_x(), in.pointer_y())) {
+            if (in.code_pressed("mouse:left"))
+                return false;
+            wheel = !at.bar.needed();
+        }
+    }
+    bool turned = false;
+    for (const auto& said : d.lines()) {
+        const auto& font = font_of(words_font(ctx), said.look.font);
+        const int pages = shape_of(ctx.renderer, font, ctx.colors, said).pages;
+        if (pages > 1 &&
+            pages_[said.id].point(in, ctx.renderer, font,
+                                  speech_look(ctx.renderer, font, ctx.colors, said), pages, wheel))
+            turned = true;
+    }
+    return turned;
+}
+
+bool screen::next_page(ui::screen_context& ctx, bool skippable) {
+    bool turned = false;
+    for (const auto& said : assets_.room->lines()) {
+        if (skippable && !said.skippable)
+            continue;
+        const auto& font = font_of(words_font(ctx), said.look.font);
+        const int pages = shape_of(ctx.renderer, font, ctx.colors, said).pages;
+        if (pages > 1 && pages_[said.id].go_on(pages))
+            turned = true;
+    }
+    return turned;
 }
 
 bool screen::failed(room_script::state s) {
@@ -992,13 +1038,16 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     if (!d.leaving()) {
         if (d.choice() && assets_.answers) {
             answer_alone();
+        } else if (script.blocking() && !assets_.answers && point_at_pages(ctx)) {
+            // (The wheel or a click turned a page of the words.)
         } else if (d.choice()) {
             answer_choice(ctx);
         } else if (script.blocking() && assets_.answers) {
             d.skip_lines();
         } else if (script.blocking()) {
-            // (The speech-skip key ends the words a handler that blocks waits on.)
-            if (ctx.input.pressed("room.act"))
+            // (The speech-skip key ends the words a handler that blocks waits on, once their last
+            // page is up; until then it turns to the next.)
+            if (ctx.input.pressed("room.act") && !next_page(ctx, true))
                 d.skip_lines();
         } else if (!clicks_.empty() && pending_act_ < 0) {
             const auto [x, y] = clicks_.front();
@@ -1007,8 +1056,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         } else {
             point(ctx);
         }
-        // (Left and Right turn the pages of words that have more than one: while a handler
-        // blocks, as they go through the objects otherwise.)
+        // (Left and Right, Page Up and Page Down turn the pages of words that have more than one:
+        // while a handler blocks, as the arrows go through the objects otherwise.)
         if (script.blocking())
             for (const auto& said : d.lines()) {
                 auto& box = pages_[said.id];
@@ -1280,10 +1329,13 @@ void screen::draw(ui::screen_context& ctx) {
         r.draw_text({}, words_font(ctx), style, x, c.y, c.text);
     }
     // The words said, each in its box over who says it, and a choice's answers in the strip.
+    const auto hint = ui::page_hint_for(ctx.input);
     for (const auto& said : d.lines()) {
         const auto& font = font_of(words_font(ctx), said.look.font);
+        // (The hint only while the controls it names turn the pages.)
         pages_[said.id].draw_lines(r, font, speech_look(r, font, ctx.colors, said), said.speaker,
-                                   &shape_of(r, font, ctx.colors, said).lines);
+                                   &shape_of(r, font, ctx.colors, said).lines,
+                                   assets_.script->blocking() ? &hint : nullptr);
     }
     if (const auto& up = d.choice()) {
         show_choice();

@@ -162,6 +162,13 @@ TEST(long_ebb_captions, the_keys_a_gamepad_and_the_pointer_turn_the_pages_and_re
         EXPECT_EQ(talk->runner().current()->id, at_first) << code;
     }
     EXPECT_EQ(talk->caption_page(), 0);
+    // Down goes the way the arrow beside the count points, by the keys and by the pad.
+    for (const char* down : {"key:down", "pad:dpad_down"}) {
+        ASSERT_TRUE(game.key_and_wait(down));
+        EXPECT_EQ(talk->caption_page(), 1) << down;
+        ASSERT_TRUE(game.key_and_wait("key:left"));
+        EXPECT_EQ(talk->caption_page(), 0);
+    }
     while (talk->caption_page() + 1 < talk->caption_pages())
         ASSERT_TRUE(game.key_and_wait("key:return"));
     EXPECT_EQ(talk->runner().current()->id, at_first);

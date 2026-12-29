@@ -467,6 +467,8 @@ public:
     }
     /// The speaker that is a sprite, as it plays (null for none).
     const sprite_speaker_view* speaker_sprite() const { return speaker_view_.get(); }
+    /// The page the plain page's words show, from 0.
+    int words_page() const { return words_.page(); }
     /// The reply the cursor is on, from 0.
     int chosen_reply() const { return answers_.selected(); }
     /// A line of what the talk has said and been answered, for its review.
@@ -589,6 +591,10 @@ private:
     bool translated() const { return tr_ && scene_ && !presenter_; }
     void rebuild_menu();
     void draw_default(screen_context& ctx);
+    /// How many pages the words said take on the plain page.
+    int words_pages(const screen_context& ctx);
+    /// The plain page's words turned by the player; true where the wheel or a click did it.
+    bool turn_words(const screen_context& ctx);
     /// Lets the pointer choose among the plain page's lines: `chosen` is set to the line a click
     /// took. True when the pointer took the input this tick (a click, on a line or not).
     bool point_at_choice(const render::renderer& r, const content::font& font,

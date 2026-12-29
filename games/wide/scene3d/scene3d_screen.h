@@ -271,9 +271,10 @@ private:
     /// choose and take an answer.
     void answer_choice(ui::screen_context& ctx);
     /// The player at a key wait: any key, button or click but Escape (and, for words waiting,
-    /// Left and Right, which turn their pages) goes on.
+    /// those that turn their pages) goes on.
     void press_key(ui::screen_context& ctx);
-    /// The pages of the words up: new words from their first page, Left and Right turning them.
+    /// The pages of the words up: new words from their first page, the keys, the wheel and a
+    /// click turning them.
     void turn_pages(ui::screen_context& ctx);
     /// The choice's answers in its box, put afresh as a new choice comes up.
     void show_choice(const ui::screen_context& ctx);
@@ -301,9 +302,20 @@ private:
     ui::scroll_bar menu_bar(const menu_window& w, int count) const;
     /// How many pages the words take in their box.
     int pages_of(const ui::screen_context& ctx, const saying& said);
-    /// Whether Left or Right was pressed with words up that have more than one page: the keys
-    /// turn the pages, and neither skip the scene nor go on.
-    bool pages_take_keys(const ui::screen_context& ctx);
+    /// Whether a control that turns pages was used with words up that have more than one: Left,
+    /// Right, Page Up, Page Down, the wheel, or a click in their box while there is more. It turns
+    /// the pages, and neither skips the scene nor goes on.
+    bool pages_take_input(const ui::screen_context& ctx);
+    /// Whether the wheel, where the pointer is, scrolls the answers up.
+    bool wheel_is_the_answers(const ui::screen_context& ctx);
+    struct words_state {
+        int serial = 0;
+        ui::words_box box;
+    };
+    /// The state of the box `said` is in, at the first page of new words.
+    words_state& words_shown(const saying& said);
+    /// Turns the words up to their next page; false where each shows its last.
+    bool next_page(const ui::screen_context& ctx);
     /// What photo mode holds.
     struct photo_state {
         screens::free_camera camera;
@@ -406,10 +418,6 @@ private:
     std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
     std::array<bool, 2> ships_asked_{};
     /// The words boxes by name, with the serial of the words they show.
-    struct words_state {
-        int serial = 0;
-        ui::words_box box;
-    };
     std::map<std::string, words_state, std::less<>> words_;
     ui::answer_list answer_list_;
     ui::menu_list menu_list_;
