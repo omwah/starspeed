@@ -132,6 +132,10 @@ std::vector<std::string> wrap_text(const render::renderer& r, const content::fon
 /// drawn reads it. (What a test counts to see that words are not wrapped again at each picture.)
 std::uint64_t texts_wrapped();
 
+/// How many letters wrap_text() has measured on this thread, one measured again counted again: the work of wrapping, for
+/// a test to bound without a clock.
+std::uint64_t letters_measured();
+
 /// A vertical list of choices.
 ///
 /// Actions it reads from the input state: "ui.up", "ui.down", "ui.select", "ui.back".

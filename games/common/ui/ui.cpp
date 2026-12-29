@@ -715,11 +715,15 @@ void install_ui_palette(render::renderer& r) {
 }
 
 namespace {
-thread_local std::uint64_t wrapped_count = 0;
+thread_local std::uint64_t wrapped_count = 0, measured_count = 0;
 }
 
 std::uint64_t texts_wrapped() {
     return wrapped_count;
+}
+
+std::uint64_t letters_measured() {
+    return measured_count;
 }
 
 std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font,
@@ -727,7 +731,10 @@ std::vector<std::string> wrap_text(const render::renderer& r, const content::fon
     ++wrapped_count;
     std::vector<std::string> lines;
     std::string line;
-    auto width_of = [&](const std::string& s) { return r.text_width(font, s); };
+    const auto width_of = [&](std::string_view s) {
+        measured_count += s.size();
+        return r.text_width(font, s);
+    };
     auto flush = [&] {
         lines.push_back(line);
         line.clear();
@@ -760,9 +767,7 @@ std::vector<std::string> wrap_text(const render::renderer& r, const content::fon
         // widths of a word's starts grow with them: the longest that fits is found by doubling
         // and halving, so that a long word costs about as much as its length, not its square.)
         std::string_view rest(word);
-        const auto start_width = [&](std::size_t n) {
-            return r.text_width(font, rest.substr(0, n));
-        };
+        const auto start_width = [&](std::size_t n) { return width_of(rest.substr(0, n)); };
         while (!rest.empty()) {
             std::size_t fits = 0, over = rest.size() + 1;
             for (std::size_t step = 1;; step *= 2) {

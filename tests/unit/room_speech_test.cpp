@@ -17,7 +17,6 @@
 #include "temp_root.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -837,19 +836,23 @@ TEST(room_speech, many_long_words_are_measured_once_and_drawn_in_bounded_time) {
     auto* const room = w.enter();
     ASSERT_NE(room, nullptr) << w.failure;
     ASSERT_EQ(room->room().lines().size(), 1012u) << w.failure;
-    // (Counted, not timed against each other: a loaded machine makes any such ratio fail.)
-    const auto before = ui::texts_wrapped();
-    const auto first = std::chrono::steady_clock::now();
+    // (Counted, not timed: how long it takes, and a ratio of two such times, say how loaded the
+    // machine is and how the program was compiled.)
+    const auto before = ui::texts_wrapped(), letters = ui::letters_measured();
     w.run.session->draw();
-    const double measured =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - first).count();
+    const auto measured = ui::letters_measured() - letters;
     const auto after_first = ui::texts_wrapped();
     EXPECT_GE(after_first - before, 1012u) << "each line of words is wrapped as it comes up";
     for (int i = 0; i < 3; ++i)
         w.run.session->draw();
     EXPECT_EQ(ui::texts_wrapped(), after_first)
         << "the words are not wrapped again at each picture";
-    EXPECT_LT(measured, 60.0);
+    // (A line is measured again with each word added to it, and a word cut into lines by halving:
+    // some times the letters said. The twelve words of 4000 letters alone would come to 96 million,
+    // were what is left of each measured for every line cut from it.)
+    const std::uint64_t said = 1000 * 1000 + 12 * 4000;
+    EXPECT_GE(measured, said);
+    EXPECT_LT(measured, 30 * said) << "wrapping costs about the length of the words";
     // A box's own height or width never takes it out of the room.
     const auto pack_high = script_copy(
         "high", "", "r.say_background({at = {600, 350}, text = 'x', box = {w = 4000, h = 4000}})");
