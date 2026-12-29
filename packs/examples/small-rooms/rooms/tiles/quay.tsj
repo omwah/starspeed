@@ -1,0 +1,15 @@
+{
+ "columns": 20,
+ "image": "quay.png",
+ "imageheight": 912,
+ "imagewidth": 1280,
+ "margin": 0,
+ "name": "quay",
+ "spacing": 0,
+ "tilecount": 380,
+ "tiledversion": "1.12.2",
+ "tileheight": 48,
+ "tilewidth": 64,
+ "type": "tileset",
+ "version": "1.10"
+}

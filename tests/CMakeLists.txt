@@ -363,7 +363,7 @@ if(UNIX)
   add_test(NAME small_trade_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-trade/tools/tiled_rooms.py --check)
 endif()
 
-# small-rooms' Tiled maps of its two rooms and its ledger are what the scripts that write them write (needs python3).
+# small-rooms' Tiled maps of its three rooms and its ledger are what the scripts that write them write (needs python3).
 if(UNIX)
   add_test(NAME small_rooms_tiled_rooms_are_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/tiled_rooms.py --check)
   add_test(NAME small_rooms_ledger_is_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/ledger.py --check)

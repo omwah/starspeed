@@ -452,6 +452,8 @@ TEST(dialog_schema, the_example_packs_rooms_sprites_speakers_and_saving_are_as_t
          }},
         {"saving.schema.json",
          [](const fs::path& rel, const json&) { return rel == "rules/saving.json"; }},
+        {"new_game.schema.json",
+         [](const fs::path& rel, const json&) { return rel == "rules/new_game.json"; }},
         {"star_map.schema.json",
          [](const fs::path& rel, const json&) { return rel == "content/star_map.json"; }},
         {"window_pages.schema.json",

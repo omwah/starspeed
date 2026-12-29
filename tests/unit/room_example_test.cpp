@@ -1,6 +1,6 @@
 // The example pack small-rooms (packs/examples/small-rooms), the sprite and room layer in one place, played by its
-// recordings through the game's real screens: Tamsin's talk on the page of Hollin leading into the chandlery by a
-// script's request, the captain walking to stand behind the crates, Maren's talk shown in the
+// recordings through the game's real screens: a new game starting on the quay with nothing under it, the way through
+// the chandlery's door and out again, the Pause menu on Escape, Maren's talk shown in the
 // room and changing it (room_state:), the trade page over the room and Maren told of the deal, the workshop by an
 // exit (the key taken, the lantern's shutter chosen), the tide clock wound and chiming, the save in a room and the
 // load back into it; and the same pictures and state in every replay.
@@ -80,32 +80,37 @@ struct example_run {
 
 } // namespace
 
-TEST(room_example, the_harbour_masters_talk_leads_into_the_chandlery_and_the_captain_walks_behind_the_crates) {
-    // (harbour.input to the tick the talk is up: Tamsin's speaker, an Aseprite sprite.)
+TEST(room_example, a_new_game_starts_on_the_quay_and_the_chandlerys_door_leads_in_and_out) {
     {
-        example_run w("talk", "harbour.input", 120);
+        // (quay.input to the tick before the first click.)
+        example_run w("start", "quay.input", 55);
         ASSERT_TRUE(w.walk);
-        EXPECT_EQ(w.walk->screen_name(), "talk");
+        ASSERT_EQ(w.walk->screen_name(), "room.quay");
+        EXPECT_EQ(w.room()->room().entry(), "boat");
+        // Nothing of the game lies under it: no chart, no page of a system.
+        for (const auto& name : w.run.session->screens().names())
+            EXPECT_TRUE(name != "chart" && name != "system_view" && name != "system_page") << name;
     }
-    example_run w("harbour", "harbour.input");
+    {
+        // (To the tick before the click on the shop's front door.)
+        example_run w("in", "quay.input", 455);
+        ASSERT_TRUE(w.walk);
+        ASSERT_EQ(w.walk->screen_name(), "room.chandlery");
+        EXPECT_EQ(w.room()->room().entry(), "street");
+        EXPECT_EQ(w.variable("room.chandlery.visits"), 1);
+    }
+    {
+        // (To the tick after Escape: the Pause menu is over the room, which is not left.)
+        example_run w("paused", "quay.input", 670);
+        ASSERT_TRUE(w.walk);
+        const auto names = w.run.session->screens().names();
+        ASSERT_GE(names.size(), 2u);
+        EXPECT_EQ(names[names.size() - 2], "room.quay");
+    }
+    example_run w("quay", "quay.input");
     ASSERT_TRUE(w.walk);
-    ASSERT_EQ(w.walk->screen_name(), "room.chandlery");
-    // The script's request put the room over the page of Hollin, by its entry "street".
-    const auto names = w.run.session->screens().names();
-    ASSERT_GE(names.size(), 2u);
-    EXPECT_EQ(names[names.size() - 2], "system_view");
-    auto* const shop = w.room();
-    ASSERT_NE(shop, nullptr);
-    EXPECT_EQ(shop->room().entry(), "street");
-    EXPECT_EQ(w.variable("mod.small-rooms.go_in"), 0) << "taken as the talk closed";
-    EXPECT_EQ(w.variable("room.chandlery.visits"), 1);
-    // The captain stands behind the crates: above the baseline of their walk-behind (715), within its width, where the
-    // backdrop's crates are drawn over the legs.
-    const auto& captain = shop->room().at(shop->room().player());
-    EXPECT_EQ(captain.record.x, 1180);
-    EXPECT_EQ(captain.record.y, 640);
-    EXPECT_LT(captain.record.y, 715);
-    EXPECT_FALSE(shop->room().moving(shop->room().player()));
+    ASSERT_EQ(w.walk->screen_name(), "room.quay");
+    EXPECT_EQ(w.room()->room().entry(), "shop");
 }
 
 TEST(room_example, marens_talk_in_the_room_opens_the_trade_page_over_it_and_she_is_told_of_the_deal) {
@@ -182,15 +187,13 @@ TEST(room_example, the_game_is_saved_in_the_workshop_and_loads_back_into_it_as_i
     ASSERT_EQ(w.walk->screen_name(), "room.workshop");
     const auto saved = nlohmann::json::parse(text_of(w.saves / "rooms.json"), nullptr, false);
     ASSERT_FALSE(saved.is_discarded());
-    EXPECT_EQ(saved["resume"]["screen"], "system_view");
+    EXPECT_EQ(saved["resume"]["screen"], "room");
     EXPECT_EQ(saved["resume"]["room"]["name"], "workshop");
     const auto& kept = saved["resume"]["room"]["state"];
     EXPECT_EQ(kept["entry"], "shop");
     EXPECT_EQ(kept["objects"]["key"]["shown"], false);
-    // Loaded, the workshop stands as it was saved over the page of Hollin; its function ran again.
-    const auto names = w.run.session->screens().names();
-    ASSERT_EQ(names.size(), 2u);
-    EXPECT_EQ(names[0], "system_view");
+    // Loaded, the workshop stands as it was saved, with nothing under it; its function ran again.
+    EXPECT_EQ(w.run.session->screens().names().size(), 1u);
     auto* const room = w.room();
     ASSERT_NE(room, nullptr);
     EXPECT_TRUE(room->room().restored());

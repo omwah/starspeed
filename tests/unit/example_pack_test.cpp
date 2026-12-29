@@ -883,6 +883,18 @@ TEST(example_flight_pack, the_radars_five_colours_are_entries_the_palette_keeps_
     }
 }
 
+TEST(example_pack, the_first_chart_of_a_new_game_opens_the_save_dialog_where_the_game_says_it_may_be_saved) {
+    // (New game opens the chart; Alt+G there opens the save dialog in a game whose rules/saving.json names the chart,
+    // as every other chart of such a game does, and does nothing in a game without the file.)
+    const std::string save_key = "100 down key:left_alt\n101 down key:g\n102 up key:g\n103 up key:left_alt\n";
+    EXPECT_NE(ending_of(replay_chart(example, save_key, "first_chart_saved")).find(", screen file_dialog,"),
+              std::string::npos);
+    const auto unsaved = copy_of(example, "chart_unsaved");
+    fs::remove(unsaved / "rules/saving.json");
+    EXPECT_NE(ending_of(replay_chart(unsaved, save_key, "first_chart_unsaved")).find(", screen chart,"),
+              std::string::npos);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // small-rooms: the sprite and room layer in one place, files and one script.
 
@@ -894,12 +906,15 @@ TEST(example_rooms_pack, the_pack_passes_the_check_and_every_file_is_in_the_ledg
     EXPECT_TRUE(provenance.empty()) << all_of(provenance);
 }
 
-TEST(example_rooms_pack, the_walk_makes_every_screen_and_both_rooms) {
+TEST(example_rooms_pack, the_walk_makes_the_start_of_a_new_game_and_every_room) {
     std::string said;
     EXPECT_EQ(launch(rooms, "--walk", said), 0) << said;
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
-    EXPECT_NE(said.find("walk: system_view (Hollin): made"), std::string::npos) << said;
-    EXPECT_NE(said.find("walk: talk (species 2"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: new game (room quay, entry boat): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (quay): made"), std::string::npos) << said;
+    // Three rooms and no more: no chart, no page of a system, no talk of the people who keep Hollin.
+    for (const std::string gone : {"walk: chart: made", "walk: system_view (Hollin): made", "walk: talk (species 2"})
+        EXPECT_EQ(said.find(gone), std::string::npos) << gone << "\n" << said;
     EXPECT_NE(said.find("walk: room (chandlery): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: room (workshop): made"), std::string::npos) << said;
 }
@@ -916,7 +931,7 @@ TEST(example_rooms_pack, the_pack_has_a_recording_for_each_room_and_each_ends_on
         EXPECT_NE(said.find(", screen " + want + ","), std::string::npos)
             << recording << " should end on " << want << "\n" << said;
     }
-    for (const std::string want : {"room.chandlery", "room.workshop"})
+    for (const std::string want : {"room.quay", "room.chandlery", "room.workshop"})
         EXPECT_NE(std::ranges::find(screens, want), screens.end()) << "no recording ends on " << want;
     EXPECT_TRUE(fs::is_regular_file(rooms / "recordings/save.input"));
 }
@@ -939,18 +954,6 @@ TEST(example_rooms_pack, a_game_that_says_where_it_may_be_saved_and_cannot_show_
     // Given back, the game is good again.
     fs::copy_file(rooms / "layouts/window_pages.json", pack / "layouts/window_pages.json");
     EXPECT_TRUE(check_pack(pack).empty());
-}
-
-TEST(example_rooms_pack, the_first_chart_of_a_new_game_opens_the_save_dialog_where_the_game_says_it_may_be_saved) {
-    // (New game opens the chart; Alt+G there opens the save dialog in a game whose rules/saving.json names the chart,
-    // as every other chart of such a game does, and does nothing in a game without the file.)
-    const std::string save_key = "100 down key:left_alt\n101 down key:g\n102 up key:g\n103 up key:left_alt\n";
-    EXPECT_NE(ending_of(replay_chart(rooms, save_key, "first_chart_saved")).find(", screen file_dialog,"),
-              std::string::npos);
-    const auto unsaved = copy_of(rooms, "rooms_unsaved");
-    fs::remove(unsaved / "rules/saving.json");
-    EXPECT_NE(ending_of(replay_chart(unsaved, save_key, "first_chart_unsaved")).find(", screen chart,"),
-              std::string::npos);
 }
 
 TEST(example_rooms_pack, the_walk_acts_on_every_object_from_every_entry_however_the_talks_branch) {
@@ -978,7 +981,7 @@ TEST(example_rooms_pack, the_walk_acts_on_every_object_from_every_entry_however_
 
 TEST(example_rooms_pack, each_room_is_entered_alone_by_its_entries_and_drawn) {
     for (const auto& [room, entry] : std::vector<std::pair<std::string, std::string>>{
-             {"chandlery", "street"}, {"chandlery", "workshop"}, {"workshop", "shop"}}) {
+             {"quay", "boat"}, {"quay", "shop"}, {"chandlery", "street"}, {"chandlery", "workshop"}, {"workshop", "shop"}}) {
         const fs::path shot = starspeed::test_files::temp_root() / "example_pack" / (room + "_" + entry + ".png");
         fs::create_directories(shot.parent_path());
         fs::remove(shot);

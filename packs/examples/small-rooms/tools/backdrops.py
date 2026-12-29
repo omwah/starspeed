@@ -1,13 +1,12 @@
-"""Draws the two pictures of Small Rooms that no room shows, on the pack's palette (Python standard library alone).
+"""Draws the picture of Small Rooms that no room shows, its title, on the pack's palette (Python standard library alone).
 
     python3 tools/backdrops.py [<out folder: the pack's directory>]
 
     pictures/title.png             640 x 360: the quay at night from the water, the chandlery's lit window and sign. Its
                                    palette is the game's
-    pictures/systems/hollin.png    320 x 180: Hollin's harbour, for the page of the system
 
-(The rooms' backdrops, pictures/chandlery.png and pictures/workshop.png, are drawn by `starspeed-pack room import`
-from the maps in rooms/.) Every picture uses entries 1 to 239 of the palette (tools/palette.py) and none of 240 to 255,
+(The rooms' backdrops, pictures/quay.png and the others, are drawn by `starspeed-pack room import` from the maps in
+rooms/.) The picture uses entries 1 to 239 of the palette (tools/palette.py) and none of 240 to 255,
 which a room gives the toolkit. Nothing here is random: the same files come out on every run.
 """
 import math
@@ -138,15 +137,6 @@ def title():
     return c
 
 
-def hollin():
-    big = title()
-    out = Canvas(320, 180)
-    for y in range(180):
-        for x in range(320):
-            out.rows[y][x] = big.rows[y * 2 + (x + y) % 2][x * 2]
-    return out
-
-
 def write(out, name, canvas):
     path = os.path.join(out, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -159,7 +149,6 @@ def write(out, name, canvas):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     write(out, "pictures/title.png", title())
-    write(out, "pictures/systems/hollin.png", hollin())
 
 
 if __name__ == "__main__":

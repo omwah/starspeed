@@ -1,4 +1,4 @@
-"""Renders the pieces of the two rooms and the people in them from Kenney's 3D kits, with Blender (5.3).
+"""Renders the pieces of the three rooms and the people in them from Kenney's 3D kits, with Blender (5.3).
 
     blender -b --factory-startup --disable-autoexec -noaudio -P tools/render/render.py -- <bundle> <renders> [piece ...]
 
@@ -24,7 +24,8 @@ FEW = os.environ.get('STILLS') == '1'
 TH = math.atan(KD); COS = math.cos(TH)
 KITS = {'pirate': 'Pirate Kit/Models/GLB format/', 'furn': 'Furniture Kit/Models/GLTF format/',
         'surv': 'Survival Kit/Models/GLB format/', 'food': 'Food Kit/Models/GLB format/',
-        'grave': 'Graveyard Kit/Models/GLB format/',
+        'grave': 'Graveyard Kit/Models/GLB format/', 'fantasy': 'Fantasy Town Kit/Models/GLB format/',
+        'watercraft': 'Watercraft Pack/Models/GLB format/',
         'acc': 'Animated Characters Bundle/Accessories/GLB format/', 'body': 'Animated Characters Bundle/Models/GLB format/',
         'anim': 'Animated Characters Bundle/Animations/GLB format/'}
 used = set()
@@ -479,6 +480,7 @@ def harbour_view():
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'people.py')).read())
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'workshop.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'quay.py')).read())
 names = ONLY or [n for n in P if not (n.startswith('loft') and WR < 8 or n == 'ship_hung' and WR < 9)]
 if {'window_harbour', 'swall_window'} & set(names) and not os.path.exists(OUT+'/harbour_view.png') and 'harbour_view' not in names: names.insert(0, 'harbour_view')
 names.sort(key=lambda n: n != 'harbour_view')

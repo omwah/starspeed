@@ -2,14 +2,14 @@
 
     python3 tools/sheets.py <renders>            (the folder render.py was given)
 
-    rooms/tiles/chandlery.png, .tsj     the tile sheets, 64 by 48 pixels a tile, in full colour with their soft shadows,
-    rooms/tiles/workshop.png, .tsj      and the tilesets by which the Tiled editor and the import know them. Each piece
+    rooms/tiles/quay.png, .tsj          the tile sheets, 64 by 48 pixels a tile, in full colour with their soft shadows,
+    ... chandlery, workshop             and the tilesets by which the Tiled editor and the import know them. Each piece
                                         (a door, a barrel, a counter's end) is whole in the sheet, one stamp in Tiled
     tools/pieces.json                   where each piece is, and what of it a thing covers: tools/tiled_rooms.py's
     sprites/captain, maren, tide_clock, key, fire (.png, .json) and sprites/lantern.ase
 
-The sprites are in full colour, as the rooms are: their edges and their shadows are soft. Then run backdrops.py,
-figures.py and tiled_rooms.py, and import the maps.
+The sprites are in full colour, as the rooms are: their edges and their shadows are soft. Then run backdrops.py and
+tiled_rooms.py, and import the maps.
 """
 import json
 import os
@@ -39,9 +39,10 @@ SHOP = ["floor_by_wall", "floor_pool", "wall_plain", "wall_brace", "door_quay", 
         "bell", "books"] + ["loft_stores", "loft_goods"] * (WALL > 7) + ["ship_hung"] * (WALL > 8)
 WORK = ["sfloor", "sfloor_fire", "swall_plain", "swall_door", "swall_window", "swall_lamp", "pegboard", "wall_shelf",
         "stove", "bench", "anvil", "grindstone", "logs", "shavings"]
+QUAY = ["quay", "cart", "landing"]
 # The things that stand on the floor or the counter: a map's hotspots, holes and walk-behinds follow their shapes.
 STANDING = ["barrels", "barrel", "crates", "table", "chair", "stool", "rope_coil", "bucket", "bell", "bench", "anvil",
-            "grindstone"]
+            "grindstone", "cart", "landing"]
 
 
 def load(name):
@@ -261,7 +262,7 @@ def write_sprites(shots):
 
 def main():
     found = {}
-    tiles = {sheet: write_sheet(sheet, names, found) for sheet, names in (("chandlery", SHOP), ("workshop", WORK))}
+    tiles = {sheet: write_sheet(sheet, names, found) for sheet, names in (("quay", QUAY), ("chandlery", SHOP), ("workshop", WORK))}
     with open(os.path.join(HERE, "pieces.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write('{\n "angle": %s, "floor": %s, "wall": %d, "front_row": %d,\n "columns": %d, "tile": [%d, %d], "tiles": %s,\n'
                 % (json.dumps(ANGLE), json.dumps(round(FLOOR, 4)), WALL, FRONT_ROW, COLUMNS, TW, TH, json.dumps(tiles)))

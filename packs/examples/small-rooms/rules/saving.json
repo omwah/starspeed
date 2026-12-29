@@ -1,4 +1,3 @@
 {
-  "checkpoints": ["chart", "system_view"],
-  "inside": {"room": "system_view"}
+  "checkpoints": ["room"]
 }

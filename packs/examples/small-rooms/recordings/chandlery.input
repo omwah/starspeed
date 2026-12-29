@@ -1,11 +1,11 @@
 starspeed-input 1
 # expect-screen: room.chandlery
-# Small Rooms: into the chandlery as harbour.input goes. A click on Maren walks the captain to the counter and shows her
-# talk in the room (r.talk): her words over her, its lines in the strip at the bottom. Its first node turns the
-# captain toward her (the action room_state:face:captain:e); Return goes on, and Return takes
-# "Show me your stock.", whose action room_state:trade=1 sets the room's variable that the script reads as the talk
-# ends: the trade page opens over the room (r.trade), Maren turned to her shelves. A click on the sealed letters puts
-# them on the table, a click on the sailcloth asks for it, a click on Deal settles it; Escape closes the page, and
+# Small Rooms: New game starts on the quay, and a click on the chandlery's door goes in. A click on Maren walks the
+# captain to the counter and shows her talk in the room (r.talk): her words over her, its lines in the strip at the
+# bottom. Its first node turns the captain toward her (the action room_state:face:captain:e); Return goes on, and Return
+# takes "Show me your stock.", whose action room_state:trade=1 sets the room's variable that the script reads as the
+# talk ends: the trade page opens over the room (r.trade), Maren turned to her shelves. A click on the sealed letters
+# puts them on the table, a click on the sailcloth asks for it, a click on Deal settles it; Escape closes the page, and
 # Maren, told of the deal (on_trade), nods and says so.
 # The pointer is put in two steps, one tick apart, before a click; its places are in the pixels of the picture, 1280 by
 # 720, which in a room are the room's own.
@@ -13,14 +13,10 @@ seed 3
 intro 0
 10 down key:return
 11 up key:return
-40 down key:return
-41 up key:return
-80 down key:return
-81 up key:return
-150 down key:return
-151 up key:return
-200 down key:return
-201 up key:return
+60 pointer 574 340
+61 pointer 576 342
+70 down mouse:left
+71 up mouse:left
 300 pointer 1086 338
 301 pointer 1088 340
 310 down mouse:left
