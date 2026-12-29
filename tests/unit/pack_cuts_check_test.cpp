@@ -39,6 +39,18 @@ fs::path copy_of(const std::string& name, const std::string& example = "small-tr
     return to;
 }
 
+/// A copy of the small-trade example whose speaker of the quay is a flip-book on the game's
+/// palette, in the place of the sprite in full colour it ships: for the checks of a flip-book.
+fs::path copy_with_flip_book(const std::string& name) {
+    const auto pack = copy_of(name);
+    for (const char* file : {"quayfolk.json", "quayfolk.png"}) {
+        fs::copy_file(source / "tests/fixtures/scenes" / file, pack / "scenes/2d" / file,
+                      fs::copy_options::overwrite_existing);
+        fs::remove(pack / "sprites" / file);
+    }
+    return pack;
+}
+
 /// A copy of the small-trade example whose trading page is of two pages (its tables, the resources
 /// page and the other-table button), as the example's was before it became one page: for the checks
 /// of what only that kind of page has.
@@ -456,7 +468,7 @@ TEST(pack_cuts_check, a_label_is_measured_to_the_edge_of_its_buttons_picture) {
 // ---- scenes
 
 TEST(pack_cuts_check, a_frame_outside_its_picture_is_an_error_told_once_with_the_fix) {
-    const auto pack = copy_of("cuts_frame_outside");
+    const auto pack = copy_with_flip_book("cuts_frame_outside");
     edit(pack, "scenes/2d/quayfolk.json", [](json& in) { in["frames"][3] = {288, 0, 120, 150}; });
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
@@ -477,7 +489,7 @@ TEST(pack_cuts_check, a_frame_outside_its_picture_is_an_error_told_once_with_the
 }
 
 TEST(pack_cuts_check, frames_that_cover_a_small_part_of_their_picture_are_a_warning) {
-    const auto pack = copy_of("cuts_frames_small");
+    const auto pack = copy_with_flip_book("cuts_frames_small");
     resize_picture(pack / "scenes/2d/quayfolk.png", 2172, 724);
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
@@ -492,7 +504,7 @@ TEST(pack_cuts_check, frames_that_cover_a_small_part_of_their_picture_are_a_warn
 }
 
 TEST(pack_cuts_check, a_frame_that_is_all_clear_or_one_colour_is_a_warning) {
-    const auto pack = copy_of("cuts_frames_blank");
+    const auto pack = copy_with_flip_book("cuts_frames_blank");
     auto image = read_picture(pack / "scenes/2d/quayfolk.png");
     for (int y = 0; y < image.height; ++y) {
         for (int x = 288; x < 384; ++x)
@@ -577,7 +589,7 @@ size png_size(const fs::path& file) {
 }
 
 TEST(pack_cuts_tool, it_writes_every_cut_scaled_up_with_a_contact_sheet_and_a_line_for_each) {
-    const auto pack = copy_of("cuts_tool");
+    const auto pack = copy_with_flip_book("cuts_tool");
     const auto to = temp_root() / "cuts_tool_out";
     const auto done = run_cuts(pack, to);
     ASSERT_EQ(done.status, 0) << done.err;
@@ -587,7 +599,7 @@ TEST(pack_cuts_tool, it_writes_every_cut_scaled_up_with_a_contact_sheet_and_a_li
     EXPECT_EQ(png_size(to / "talk_button.png"), (size{1120, 56}));
     EXPECT_EQ(png_size(to / "talk_scroll_up.png"), (size{56, 64}));
     EXPECT_EQ(png_size(to / "speaker_quayfolk_0.png"), (size{192, 300}));
-    EXPECT_EQ(png_size(to / "speaker_wickers_3.png"), (size{192, 300}));
+    EXPECT_EQ(png_size(to / "speaker_quayfolk_3.png"), (size{192, 300}));
     EXPECT_EQ(png_size(to / "terrain_quay.png"), (size{640, 360}));
     const auto contact = png_size(to / "contact.png");
     EXPECT_GE(contact.first, 1280);

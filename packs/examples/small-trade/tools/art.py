@@ -1,5 +1,5 @@
 """Draws the pack's drawn pictures with the Python standard library alone: every picture that is not one of
-the eight painted ones (those are made by tools/pictures.py).
+the eight painted ones (those are made by tools/pictures.py), the talks' speakers (tools/speakers.py) and the rooms'.
 
     python3 tools/art.py [<out folder: the pack's directory>]
 
@@ -8,8 +8,6 @@ the eight painted ones (those are made by tools/pictures.py).
     pictures/trade_sheet.png   the trading page's pieces: the six goods' icons, the buttons, the marker, the bar
     pictures/talk_buttons.png  the conversation's buttons (the choices, the two right-hand buttons, the scrolls)
     pictures/ending.png        the planet that rises at the ending (the ending fades its ramp, entries 64 to 95)
-    scenes/2d/quayfolk.png     Pell's four frames: the speaker of the first people's talk
-    scenes/2d/wickers.png      Ila's four frames: the speaker of the second people's talk
 
 All use the pack's one palette (tools/palette.py): the drawn parts take only its fixed entries (216 to 255
 and the planet's 64 to 95), and so every picture of the pack shows the same colours. Nothing here is random:
@@ -246,78 +244,6 @@ def planet():
     c.save(os.path.join(OUT, "pictures/ending.png"))
 
 
-# ---------------------------------------------------------------------------------------------- speakers
-
-FRAME_W, FRAME_H = 96, 150
-
-
-def pell(mouth, blink):
-    c = Canvas(FRAME_W, FRAME_H)
-    c.polygon([(8, 150), (14, 96), (30, 84), (66, 84), (82, 96), (88, 150)], E["cloth"])       # coat
-    c.polygon([(30, 84), (66, 84), (58, 100), (38, 100)], E["navy_4"])                          # collar
-    c.rect(28, 100, 40, 50, E["amber_dark"])                                                    # apron
-    c.rect(30, 102, 36, 3, E["amber"])
-    c.rect(41, 76, 14, 12, E["skin_dark"])                                                      # neck
-    c.ellipse(48, 56, 24, 28, 0, lambda dx, dy: E["skin"] if (dx * 0.7 + dy * 0.5) < 0.55 else E["skin_dark"])
-    c.ellipse(24, 58, 4, 7, E["skin_dark"])                                                     # ears
-    c.ellipse(72, 58, 4, 7, E["skin_dark"])
-    c.polygon([(22, 40), (74, 40), (70, 24), (52, 16), (44, 16), (26, 24)], E["navy_3"])        # cap
-    c.rect(18, 38, 60, 6, E["navy_4"])
-    eye = E["white"]
-    for ex in (38, 58):
-        if blink:
-            c.rect(ex - 5, 54, 10, 2, E["ink"])
-        else:
-            c.ellipse(ex, 54, 6, 4, eye)
-            c.ellipse(ex + 1, 54, 2.5, 3, E["ink"])
-    c.line(32, 47, 44, 49, E["ink"], 2)                                                         # brows
-    c.line(52, 49, 64, 47, E["ink"], 2)
-    c.polygon([(32, 70), (48, 66), (64, 70), (60, 74), (48, 72), (36, 74)], E["cloth_dark"])    # moustache
-    if mouth == 0:
-        c.line(40, 78, 56, 78, E["red_dark"], 2)
-    elif mouth == 1:
-        c.ellipse(48, 79, 7, 3, E["red_dark"])
-    else:
-        c.ellipse(48, 80, 8, 6, E["red_dark"])
-        c.rect(42, 76, 12, 2, E["white"])
-    return c
-
-
-def ila(mouth, blink):
-    c = Canvas(FRAME_W, FRAME_H)
-    c.polygon([(4, 150), (16, 88), (34, 70), (62, 70), (80, 88), (92, 150)], E["violet_dark"])  # cloak
-    c.polygon([(30, 80), (66, 80), (74, 150), (22, 150)], E["violet"])
-    c.line(48, 82, 48, 150, E["violet_dark"], 2)
-    c.ellipse(48, 52, 30, 36, E["violet_dark"])                                                 # hood
-    c.ellipse(48, 56, 20, 26, E["skin_dark"])
-    c.ellipse(46, 54, 18, 24, E["skin"], lambda dx, dy: E["skin"] if dx < 0.3 else E["skin_dark"])
-    for ex in (40, 56):
-        if blink:
-            c.rect(ex - 4, 52, 8, 2, E["ink"])
-        else:
-            c.ellipse(ex, 52, 5, 4, E["amber_light"])
-            c.ellipse(ex, 52, 2, 3, E["ink"])
-    c.line(46, 58, 50, 64, E["skin_dark"], 1)                                                   # nose
-    if mouth == 0:
-        c.line(42, 72, 54, 72, E["red_dark"], 1)
-    elif mouth == 1:
-        c.ellipse(48, 72, 5, 2, E["red_dark"])
-    else:
-        c.ellipse(48, 73, 6, 4, E["red_dark"])
-    c.line(76, 98, 76, 114, E["grey_3"], 2)                                                     # the lamp
-    c.ellipse(76, 124, 11, 13, E["amber_dark"])
-    c.ellipse(76, 124, 8, 10, E["amber"])
-    c.ellipse(76, 123, 4, 5, E["amber_light"])
-    return c
-
-
-def speaker(draw, name):
-    sheet = Canvas(FRAME_W * 4, FRAME_H)
-    for i, (mouth, blink) in enumerate(((0, False), (1, False), (2, False), (0, True))):
-        sheet.paste(draw(mouth, blink), i * FRAME_W, 0)
-    sheet.save(os.path.join(OUT, "scenes/2d/" + name + ".png"))
-
-
 def main(argv):
     global OUT
     OUT = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.abspath(os.path.join(HERE, ".."))
@@ -326,8 +252,6 @@ def main(argv):
     trade_sheet()
     talk_buttons()
     planet()
-    speaker(pell, "quayfolk")
-    speaker(ila, "wickers")
     return 0
 
 

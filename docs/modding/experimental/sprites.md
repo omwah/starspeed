@@ -17,10 +17,11 @@ A [room](rooms.md)'s objects are sprites too, played in named states (small-trad
 `sprites/lamp_wheel.json`).
 
 The example pack `packs/examples/small-flight` has one: the wardens' speaker at Ashgate
-(`scenes/2d/warden.json`). Both its sprites are Aseprite files drawn by `tools/sprites.py`: the
+(`scenes/2d/warden.json`). Both its sprites are Aseprite files in full colour painted by `tools/sprites.py`: the
 mouth, `sprites/warden_mouth.ase`, is read as it is; the body, `sprites/warden.ase`, is brought in
 by `starspeed-pack sprite import` as `sprites/warden.json` and its sheet, to which the mouth layer
-is added by hand.
+is added by hand. The two speakers of `packs/examples/small-trade` (`scenes/2d/quayfolk.json`, `wickers.json`) are
+sprites in full colour too.
 
 A pack with sprites says `format = 3` in its `game.toml` ([pack formats](packs.md#which-starspeed-a-pack-needs)):
 a starspeed from before sprites then refuses it, saying a newer one is needed, where it would
@@ -46,15 +47,15 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
   "format": 1,
   "sheet": "warden.png",
   "frames": [
-    {"cut": [0, 0, 80, 96], "origin": [40, 95], "ticks": 150},
-    {"cut": [80, 0, 80, 96], "origin": [40, 95], "ticks": 60}
+    {"cut": [0, 0, 320, 384], "origin": [160, 383], "ticks": 150},
+    {"cut": [320, 0, 320, 384], "origin": [160, 383], "ticks": 60}
   ],
   "tags": {
     "idle": {"from": 0, "to": 1},
     "talk": {"from": 0, "to": 1, "direction": "pingpong", "repeat": 0}
   },
   "events": {"talk": {"1": "blink"}},
-  "points": {"mouth": {"at": [40, 44]}},
+  "points": {"mouth": {"at": [160, 176]}},
   "layers": {"mouth": {"sprite": "warden_mouth", "at_point": "mouth"}},
   "hit": "pixels"
 }
@@ -200,7 +201,7 @@ A conversation's entry in the list of conversations names its speaker's scene wi
 speaker:
 
 ```json
-{"kind": "sprite", "sprite": "warden", "at": [40, 95], "space": [80, 96],
+{"kind": "sprite", "sprite": "warden", "at": [160, 383], "space": [320, 384],
  "idle": "idle", "talk": "talk", "talk_ticks": {"least": 70, "per_letter": 3, "most": 700}}
 ```
 
@@ -211,7 +212,7 @@ speaker:
 | `at` | where the sprite's origin is put on the scene, from its top left corner (each from -4096 to 4096); needed |
 | `idle`, `talk` | the tags played while the speaker is silent and while it speaks (default `"idle"` and `"talk"`); the sprite must have both |
 | `talk_ticks` | how long the speaker talks for a node's words: `least` ticks, and `per_letter` more for each byte of their UTF-8 that is not a space (a letter of plain ASCII is one, an accented letter two or more), at most `most` (each 0 to 70000; defaults 70, 4 and 1400; `least` may not be above `most`, which is 1400 where only `least` is given). Words that come to 0 ticks (a `least` of 0 and no letters) are not talked: the speaker plays `idle` |
-| `space` | the size of the scene, each 1 to 16384: the plain talk page fits it to its frame. Without it, what the first frame reaches from the scene's corner |
+| `space` | the size of the scene, each 1 to 16384: the plain talk page fits it to its frame, and the translator fits its width to the terrain's. Without it, on the plain page, what the first frame reaches from the scene's corner |
 | `speaker`, `species`, `terrain` | notes, not used (`species` a whole number from 0 to 1000) |
 
 The speaker talks from the moment a node's words come up (the talk's first node, and each node a
@@ -219,9 +220,11 @@ choice leads to) for the ticks `talk_ticks` gives, playing `talk` from its start
 from its start. A tag the speaker ends in by `next` is followed by its layers.
 
 **On the translator** (a pack with `layouts/talk.json`): the terrain is drawn at the layout's
-`scene` corner and the sprite over it, inside the terrain (what lies outside is cut off). The
-sheet's colours take the place of the flip-book's own, as far as the layout's `scene_colours` let
-them.
+`scene` corner and the sprite over it, inside the terrain (what lies outside is cut off). With a
+`space`, the sprite and its `at` are scaled so that the space is as wide as the terrain: a sheet drawn
+twice as large for a terrain 320 wide has a `space` 640 wide. Without one, a pixel of the sheet is a
+unit of the page. The sheet's colours take the place of the flip-book's own, as far as the layout's
+`scene_colours` let them.
 
 **On the plain talk page** (a pack with no talk layout): the scene's frame shows the sprite speaker,
 fitted to the frame in proportion (`space`, scaled nearest), in place of the pack's picture of the

@@ -126,12 +126,14 @@ its palette the colour it is drawn in: `"tint": { "247": "button" }`.
 - `layouts/`: where everything goes on each screen. `layouts/trade.json` has the three lists with one entry for each
   item of `rules/items.json` (`items.pictures`, `words.items`, `words.about`). `layouts/talk.json` is written by
   `tools/talk_layout.py`.
-- `scenes/2d/`: what is behind the talk (a picture of the system, and the speaker's flip-book) and the ending's scene.
+- `scenes/2d/`: what is behind the talk (a picture of the system, and the speaker, a sprite) and the ending's scene.
 - `fonts/`, `pictures/`, `audio/`: the fonts, pictures and sounds.
 - `tools/`: the scripts that made the pictures, fonts, sounds, the talk's layout, the store room's Tiled map and
   `ASSETS.toml`. The scripts use
   only the Python 3 standard library, except `tools/fonts.py`, which needs Pillow and the DejaVu fonts.
-- `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel and the store room (see below).
+- `rooms/`, `sprites/`, `scripts/wheel.lua`: the lamp wheel and the store room (see below). `sprites/quayfolk.*` and
+  `sprites/wickers.*` are Pell and Ila, who speak in the talks: full colour with soft edges, painted by
+  `tools/speakers.py`, four frames each, played by the tags `idle` and `talk`.
 - `layouts/controls/`, `scripts/order_book.lua`: the order book (see below).
 - `rules/saving.json`: where the game may be saved: the chart, a system's page, and a room inside a system's page.
 - `ASSETS.toml`, `LICENSE`: where each file comes from and its licence. The pack is CC0-1.0, except the font atlases,
@@ -236,7 +238,8 @@ The backdrops and the wheel's sprite are drawn by `tools/room_art.py`, and the c
 `tools/actor_art.py` (a figure of filled shapes, lit from the upper left, outlined, six frames to a walk; Dobb the same
 figure in other colours), on the pack's palette, in entries below 240 (in a room the game puts the toolkit's colours in
 240 to 255). Rooms came with pack format 4, walking in them with format 5, and entries, exits, saving in a room and the
-trade page over it with format 6, which `game.toml` says (its 7 is for the order book).
+trade page over it with format 6, the order book with format 7, and the talks' speakers, which are sprites in full colour, with
+format 11, which `game.toml` says.
 
 The store room's set file is made from a map of the [Tiled](https://www.mapeditor.org/) editor:
 `rooms/store_room.tmj`, which `tools/tiled_rooms.py` writes (open it in Tiled to see the room's floor, counter,

@@ -38,7 +38,7 @@ RULES = [
     ("pictures/room_*.png", "tools/room.py", PICTURES, ["tools/palette.json"], "CC0-1.0"),
     ("pictures/berth.png", "tools/berth.py", "python3 tools/berth.py", ["tools/palette.json"], "CC0-1.0"),
     ("layouts/engine_room.json", "tools/room.py", PICTURES, [], "CC0-1.0"),
-    ("sprites/*.ase", "tools/sprites.py", "python3 tools/sprites.py", ["tools/palette.json"], "CC0-1.0"),
+    ("sprites/*.ase", "tools/sprites.py", "python3 tools/sprites.py", ["tools/soft.py", "tools/palette.py"], "CC0-1.0"),
     # (The warden is brought in from her Aseprite file; the JSON keeps the mouth layer and "hit" written by hand.)
     ("sprites/warden.json", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),
     ("sprites/warden.png", IMPORT, IMPORT_COMMAND, ["sprites/warden.ase"], "CC0-1.0"),

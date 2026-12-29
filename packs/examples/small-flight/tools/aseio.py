@@ -30,6 +30,15 @@ def _chunk(kind, body):
 
 
 def write_indexed(path, width, height, frames, palette, tags=(), slices=(), layer="sprite"):
+    _write(path, width, height, 8, frames, palette, tags, slices, layer)
+
+
+def write_rgba(path, width, height, frames, tags=(), slices=(), layer="sprite"):
+    """In full colour: each row of a frame is its pixels' red, green, blue and alpha, one after the other."""
+    _write(path, width, height, 32, frames, [(0, 0, 0)], tags, slices, layer)
+
+
+def _write(path, width, height, depth, frames, palette, tags, slices, layer):
     if len(palette) > 256:
         raise ValueError("an indexed sprite holds 256 colours at most")
     body = b""
@@ -68,7 +77,7 @@ def write_indexed(path, width, height, frames, palette, tags=(), slices=(), laye
                 chunks.append(_chunk(0x2022, s))
         data = b"".join(chunks)
         body += struct.pack("<IHHHHI", 16 + len(data), 0xF1FA, len(chunks), ms, 0, len(chunks)) + data
-    header = struct.pack("<IHHHHHIHIIB3xHBBhhHH", 128 + len(body), 0xA5E0, len(frames), width, height, 8, 1, 100,
+    header = struct.pack("<IHHHHHIHIIB3xHBBhhHH", 128 + len(body), 0xA5E0, len(frames), width, height, depth, 1, 100,
                          0, 0, 0, len(palette) % 256, 1, 1, 0, 0, 16, 16) + bytes(84)
     with open(path, "wb") as out:
         out.write(header + body)

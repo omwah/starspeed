@@ -77,7 +77,7 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
          {std::pair{"format_2", std::string("format = 2\n")}, {"format_none", std::string()}}) {
         SCOPED_TRACE(name);
         const auto pack = copy_of(name);
-        change(pack / "game.toml", "format = 10\n", given);
+        change(pack / "game.toml", "format = 11\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "which pack format 3 brought: say format = 3");
         ASSERT_NE(p, nullptr) << all_of(found);
@@ -89,7 +89,8 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
 TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that_brought_it) {
     const auto pack = copy_of("full_colour");
     std::ostringstream out, err;
-    // (small-flight says format 10, in which such a sprite is not read.)
+    // (Format 10, in which such a sprite is not read.)
+    change(pack / "game.toml", "format = 11\n", "format = 10\n");
     ASSERT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/rgba.ase").string(),
                    "--out", (pack / "sprites").string()},
                   out, err),
@@ -104,18 +105,21 @@ TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that
     change(pack / "game.toml", "format = 10\n", "format = 11\n");
     EXPECT_FALSE(has_errors(check_pack(pack))) << all_of(check_pack(pack));
     // A mask on a sheet of palette colours is refused.
-    change(pack / "sprites/warden.json", "\"format\": 1,",
-           "\"format\": 1, \"dye_mask\": \"warden.png\",");
-    EXPECT_NE(told(check_pack(pack), "sprites/warden.json", "'dye_mask' goes with a sheet in full"),
-              nullptr);
+    for (const char* file : {"speaker.json", "speaker.png"})
+        fs::copy_file(source / "tests/fixtures/sprites" / file, pack / "sprites" / file);
+    change(pack / "sprites/speaker.json", "\"format\": 1,",
+           "\"format\": 1, \"dye_mask\": \"speaker.png\",");
+    EXPECT_NE(
+        told(check_pack(pack), "sprites/speaker.json", "'dye_mask' goes with a sheet in full"),
+        nullptr);
 }
 
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {
     const auto pack = copy_of("outside");
-    change(pack / "sprites/warden.json", "[560, 0, 80, 96]", "[570, 0, 80, 96]");
+    change(pack / "sprites/warden.json", "[2240, 0, 320, 384]", "[2250, 0, 320, 384]");
     const auto found = check_pack(pack);
-    const auto* p =
-        told(found, "sprites/warden.json", "is not wholly inside the sheet warden.png (640 by 96)");
+    const auto* p = told(found, "sprites/warden.json",
+                         "is not wholly inside the sheet warden.png (2560 by 384)");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
     EXPECT_NE(p->what.find("'frames' 7"), std::string::npos) << format(*p);
@@ -177,10 +181,10 @@ TEST(pack_sprite_check, a_key_a_sprite_speaker_does_not_take_is_an_error) {
 
 TEST(pack_sprite_check, frames_whose_cuts_come_to_more_than_64_megapixels_are_an_error) {
     const auto pack = copy_of("too_many_pixels");
-    // (The warden's whole sheet, 640 by 96, cut 1093 times: 67153920 pixels.)
+    // (The warden's whole sheet, 2560 by 384, cut 69 times: 67829760 pixels.)
     std::string frames = "[";
-    for (int k = 0; k < 1093; ++k)
-        frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 640, 96], "ticks": 1})";
+    for (int k = 0; k < 69; ++k)
+        frames += std::string(k ? ", " : "") + R"({"cut": [0, 0, 2560, 384], "ticks": 1})";
     std::ofstream(pack / "sprites/huge.json", std::ios::binary)
         << R"({"format": 1, "sheet": "warden.png", "frames": )" << frames
         << R"(], "tags": {"idle": {"from": 0, "to": 0}}})";
@@ -189,7 +193,7 @@ TEST(pack_sprite_check, frames_whose_cuts_come_to_more_than_64_megapixels_are_an
                          "the frames' cuts come to more than 67108864 pixels (64 MPx) all told");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
-    EXPECT_EQ(p->place, "'frames' 1092") << format(*p);
+    EXPECT_EQ(p->place, "'frames' 68") << format(*p);
 }
 
 TEST(pack_sprite_check, a_next_that_names_a_mirror_passes_and_one_that_names_nothing_is_an_error) {
@@ -243,8 +247,8 @@ TEST(pack_sprite_check, an_aseprite_sprite_cut_short_or_on_another_palette_is_an
 
 TEST(pack_sprite_check, a_json_that_is_not_what_the_aseprite_file_beside_it_imports_to_is_told) {
     const auto pack = copy_of("ase_stale");
-    change(pack / "sprites/warden.json", R"("origin": [40, 95], "ticks": 150},)",
-           R"("origin": [40, 95], "ticks": 151},)");
+    change(pack / "sprites/warden.json", R"("origin": [160, 383], "ticks": 150},)",
+           R"("origin": [160, 383], "ticks": 151},)");
     const auto found = check_pack(pack);
     const auto* p = told(found, "sprites/warden.json",
                          "is not what sprites/warden.ase imports to (frame 0 is shown for 151 "
@@ -268,8 +272,7 @@ TEST(pack_sprite_check, the_import_writes_the_json_and_sheet_the_example_ships_a
     EXPECT_TRUE(check_provenance(pack, pack / "ASSETS.toml").empty())
         << all_of(check_provenance(pack, pack / "ASSETS.toml"));
     EXPECT_NE(out.str().find("wrote sprites/warden.json and sprites/warden.png: 8 frames, 2 "
-                             "tags, 1 point, from sprites/warden.ase (on the game's palette, "
-                             "that of pictures/title.png, behind the menus)"),
+                             "tags, 1 point, from sprites/warden.ase (in full colour)"),
               std::string::npos)
         << out.str();
     EXPECT_NE(out.str().find("path = \"sprites/warden.png\"\ngenerator = \"starspeed-pack sprite "
@@ -334,15 +337,16 @@ TEST(pack_sprite_check,
     title.pixels.assign(64, 200);
     starspeed::test_files::write_png(pack / "pictures/title.png", title);
     std::ostringstream out, err;
-    ASSERT_EQ(run({"sprite", "import", (pack / "sprites/warden_mouth.ase").string(), "--out",
-                   (pack / "out").string()},
-                  out, err),
+    // (A mouth on a palette.)
+    const auto mouth = pack / "sprites/mouth_256.ase";
+    fs::copy_file(source / "tests/fixtures/sprites/mouth_256.ase", mouth);
+    ASSERT_EQ(run({"sprite", "import", mouth.string(), "--out", (pack / "out").string()}, out, err),
               0)
         << err.str();
     EXPECT_EQ(out.str().find("on the game's palette"), std::string::npos) << out.str();
     // The check, as the game, holds it to no palette either.
     const auto found = check_pack(pack);
-    EXPECT_EQ(told(found, "sprites/warden_mouth.ase", "palette"), nullptr) << all_of(found);
+    EXPECT_EQ(told(found, "sprites/mouth_256.ase", "palette"), nullptr) << all_of(found);
     // A .aseprite file is not one the game reads.
     fs::copy_file(pack / "sprites/warden_mouth.ase", pack / "mouth.aseprite");
     std::ostringstream out2, err2;
@@ -362,9 +366,10 @@ TEST(pack_sprite_check, the_ledgers_entries_escape_quotes_and_backslashes) {
     const auto palette = pack / name;
     fs::copy_file(pack / "pictures/title.png", palette);
     std::ostringstream out, err;
-    ASSERT_EQ(run({"sprite", "import", (pack / "sprites/warden_mouth.ase").string(), "--out",
-                   (pack / "out").string(), "--palette", palette.string(), "--ledger", "--licence",
-                   "a\"b\\c"},
+    const auto mouth = pack / "sprites/mouth_256.ase";
+    fs::copy_file(source / "tests/fixtures/sprites/mouth_256.ase", mouth);
+    ASSERT_EQ(run({"sprite", "import", mouth.string(), "--out", (pack / "out").string(),
+                   "--palette", palette.string(), "--ledger", "--licence", "a\"b\\c"},
                   out, err),
               0)
         << err.str();

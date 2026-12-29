@@ -36,7 +36,7 @@ It shows one of each part a pack can give:
 | A 3D scene with a choice | `scripts/ashgate.lua`, `scenes/3d/ashgate_hail.json` |
 | [Lighting](../../../docs/modding/experimental/lighting.md): a sun, shadows, deck lights, hulls that shine, the courier's wake and a valve that blows off in the scene at Ashgate, on a graphics card | `content/lighting.json`, `content/model_looks.json`, `content/particles.json` |
 | [Textures](../../../docs/modding/experimental/textures.md): hull plates on the courier and the depot, and a marking on the courier's sides | `textures/`, `content/model_looks.json`, `tools/textures.py` |
-| A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/aseio.py` |
+| A talk's speaker that is a sprite, drawn in Aseprite files | `scenes/2d/warden.json`, `sprites/`, `tools/sprites.py`, `tools/soft.py`, `tools/aseio.py` |
 | Recordings that prove it | `recordings/` |
 
 ## Try it
@@ -177,8 +177,8 @@ your own:
 - `scenes/2d/warden.json`, `sprites/`: the wardens' speaker, a sprite (see the guide's
   `docs/modding/experimental/sprites.md`). The conversation's entry in `dialog/conversations.json` names it as its
   `pan`; the talk page shows Warden Oss in its scene's frame, idle (a breath, a blink) while she is silent and talking
-  while she says a node's words. Both her sprites are Aseprite files that `tools/sprites.py` draws by hand on the
-  pack's palette. Her mouth, `sprites/warden_mouth.ase`, is read by the game as it is: three frames, the tags `idle`
+  while she says a node's words. Both her sprites are Aseprite files in full colour, with soft edges, that
+  `tools/sprites.py` paints four pixels to a unit of the drawing. Her mouth, `sprites/warden_mouth.ase`, is read by the game as it is: three frames, the tags `idle`
   and `talk`, and a slice `origin`; it is a layer that plays its own `talk` tag while she talks and shows its shut
   frame while she rests. Her body, `sprites/warden.ase` (eight frames, the tags `idle` and `talk`, a slice `origin`
   and a slice `mouth` where her mouth is drawn), is brought in by `starspeed-pack sprite import sprites/warden.ase`

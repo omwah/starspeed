@@ -6,6 +6,8 @@ write_indexed(path, width, height, rows, palette)
                     writes an 8-bit palette picture (colour type 3) from rows of palette indices;
                     palette is a list of up to 256 (r, g, b) tuples. The same input gives the same
                     bytes: the data is compressed at level 9 and no other chunk is written.
+write_rgba(path, width, height, rows)
+                    writes a full-colour picture (colour type 6) from rows of (r, g, b, a) tuples
 """
 import struct
 import sys
@@ -31,6 +33,19 @@ def write_indexed(path, width, height, rows, palette):
     plte = b"".join(bytes(c) for c in palette)
     png = (SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)) +
            _chunk(b"PLTE", plte) + _chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _chunk(b"IEND", b""))
+    with open(path, "wb") as out:
+        out.write(png)
+
+
+def write_rgba(path, width, height, rows):
+    raw, before = bytearray(), bytes(width * 4)
+    for row in rows:                                   # (each row as its difference from the one above, which packs smaller)
+        line = bytes(v for pixel in row for v in pixel)
+        raw.append(2)
+        raw += bytes((a - b) & 255 for a, b in zip(line, before))
+        before = line
+    png = (SIGNATURE + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
+           _chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + _chunk(b"IEND", b""))
     with open(path, "wb") as out:
         out.write(png)
 

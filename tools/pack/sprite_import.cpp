@@ -238,11 +238,14 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const auto told = [](std::size_t n, const std::string& what) {
         return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
     };
-    std::string out =
-        "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
-        told(sprite->frames.size(), "frame") + ", " + told(sprite->tags.size(), "tag") + ", " +
-        told(sprite->points.size(), "point") + ", from " + from +
-        (palette ? " (on the game's palette, " + palette->from + ")" : std::string()) + "\n";
+    std::string out = "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
+                      told(sprite->frames.size(), "frame") + ", " +
+                      told(sprite->tags.size(), "tag") + ", " +
+                      told(sprite->points.size(), "point") + ", from " + from +
+                      (sheet.format == content::pixel_format::rgba8 ? " (in full colour)"
+                       : palette ? " (on the game's palette, " + palette->from + ")"
+                                 : std::string()) +
+                      "\n";
     if (options.ledger) {
         const std::string command =
             "starspeed-pack sprite import " + from +

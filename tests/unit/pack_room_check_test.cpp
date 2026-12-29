@@ -154,14 +154,14 @@ TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_err
     // game without the wheel, saying so only in its log: format 4 makes it refuse the pack.)
     const auto pack = copy_of("format");
     for (const std::string given : {"format = 3\n", "format = 2\n", ""}) {
-        change(pack / "game.toml", "format = 7\n", given);
+        change(pack / "game.toml", "format = 11\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "format",
                              "the game has rooms (rooms/lamp_wheel.json), which pack format 4 "
                              "brought: say format = 4");
         ASSERT_NE(p, nullptr) << given << all_of(found);
         EXPECT_FALSE(p->warning);
-        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 7\n");
+        change(pack / "game.toml", "api = 1\n" + given, "api = 1\nformat = 11\n");
     }
 }
 
@@ -169,7 +169,7 @@ TEST(pack_room_check, a_pack_whose_room_walks_that_does_not_say_format_5_is_an_e
     // (A starspeed from before walking would refuse the set file of format 2 only as the room is
     // entered, in the middle of the game: format 5 makes it refuse the pack at the start.)
     const auto pack = copy_of("walking_format");
-    change(pack / "game.toml", "format = 7\n", "format = 4\n");
+    change(pack / "game.toml", "format = 11\n", "format = 4\n");
     auto found = check_pack(pack);
     const auto* p = told(found, "game.toml", "format",
                          "the room's set file rooms/lamp_wheel.json has walking (its format 2: "
@@ -419,7 +419,7 @@ TEST(pack_room_check, a_pack_whose_rooms_have_entries_exits_or_saves_that_does_n
     // (A starspeed from before refuses a set file of format 3 only as its room is entered, and a
     // room inside a checkpoint of rules/saving.json as the game starts.)
     const auto pack = copy_of("exits_format");
-    change(pack / "game.toml", "format = 7\n", "format = 5\n");
+    change(pack / "game.toml", "format = 11\n", "format = 5\n");
     const auto found = check_pack(pack);
     for (const std::string what :
          {"rooms/lamp_wheel.json has entries or exits (its format 3), which pack format 6 "
@@ -439,10 +439,10 @@ namespace {
 /// mask `width` by `height` (0: none), in a pack of the format given.
 std::vector<problem>
 with_window(const std::string& name, const std::string& more, int width = 0, int height = 0,
-            const std::string& pack_format = "7",
+            const std::string& pack_format = "11",
             const std::string& corners = "[[10, 10], [50, 10], [50, 30], [10, 30]]") {
     const auto pack = copy_of("window_" + name);
-    change(pack / "game.toml", "format = 7\n", "format = " + pack_format + "\n");
+    change(pack / "game.toml", "format = 11\n", "format = " + pack_format + "\n");
     change(pack / "rooms/lamp_wheel.json", R"("format": 3,)",
            R"("format": 4, "windows": [{"id": "ahead", "wide": 60, "corners": )" + corners + more +
                "}],");
@@ -479,7 +479,7 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
     EXPECT_FALSE(has_errors(found)) << all_of(found);
     found = with_window("system", R"(, "on": "sys.second", "system": "Nowhere")");
     EXPECT_NE(told(found, set, "windows[0] (ahead).system", "Nowhere"), nullptr) << all_of(found);
-    found = with_window("off", {}, 0, 0, "7", "[[1000, 10], [1050, 10], [1050, 30], [1000, 30]]");
+    found = with_window("off", {}, 0, 0, "11", "[[1000, 10], [1050, 10], [1050, 30], [1000, 30]]");
     p = told(found, set, "windows[0] (ahead)", "off the room's space");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
@@ -499,9 +499,9 @@ TEST(pack_room_check, a_rooms_windows_are_judged_by_their_mask_their_system_and_
 TEST(pack_room_check, a_rooms_emitters_give_off_kinds_the_pack_has_inside_the_room) {
     const std::string set = "rooms/lamp_wheel.json";
     const auto with = [&](const std::string& name, const std::string& emitter, bool lighting,
-                          const std::string& pack_format = "8") {
+                          const std::string& pack_format = "11") {
         const auto pack = copy_of("emitter_" + name);
-        change(pack / "game.toml", "format = 7\n", "format = " + pack_format + "\n");
+        change(pack / "game.toml", "format = 11\n", "format = " + pack_format + "\n");
         change(pack / "rooms/lamp_wheel.json", R"("format": 3,)",
                R"("format": 5, "emitters": [{"id": "valve", )" + emitter + "}],");
         fs::create_directories(pack / "content");
@@ -563,7 +563,7 @@ TEST(pack_room_check, where_a_new_game_starts_is_judged_against_what_the_pack_ha
     const auto starts = [](const std::string& name, const std::string& text,
                            const std::string& pack_format = "11") {
         const auto pack = copy_of("start_" + name);
-        change(pack / "game.toml", "format = 7\n", "format = " + pack_format + "\n");
+        change(pack / "game.toml", "format = 11\n", "format = " + pack_format + "\n");
         std::ofstream(pack / "rules/new_game.json", std::ios::binary) << text;
         return check_pack(pack);
     };
@@ -603,6 +603,7 @@ TEST(pack_room_check, where_a_new_game_starts_is_judged_against_what_the_pack_ha
     EXPECT_NE(told(old, "game.toml", "format", "Say format = 11"), nullptr) << all_of(old);
     // A room that is a checkpoint itself came with the same format.
     const auto pack = copy_of("start_kept");
+    change(pack / "game.toml", "format = 11\n", "format = 10\n");
     std::ofstream(pack / "rules/saving.json", std::ios::binary) << R"({"checkpoints": ["room"]})";
     const auto kept = check_pack(pack);
     EXPECT_NE(told(kept, "game.toml", "format", "The game is saved in a room by itself"), nullptr)

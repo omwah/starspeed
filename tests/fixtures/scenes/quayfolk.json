@@ -1,0 +1,13 @@
+{
+  "kind": "speaker",
+  "speaker": "Pell",
+  "species": 2,
+  "picture": "quayfolk.png",
+  "terrain": "quay",
+  "space": [640, 360],
+  "at": [190, 30],
+  "frame_size": [96, 150],
+  "frames": [[0, 0, 96, 150], [96, 0, 96, 150], [192, 0, 96, 150], [288, 0, 96, 150]],
+  "loop": [0, 0, 0, 1, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 3, 0, 1, 2, 1, 0],
+  "ticks_a_frame": 12
+}

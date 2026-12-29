@@ -562,8 +562,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
         fs::copy_file(source / "packs/examples/small-flight/sprites" / file,
                       dir / "sprites" / file);
     // (The mouth is brought in from its Aseprite file as its JSON and sheet, as the pack tool's
-    // import writes them: an Aseprite file must be on the pack's palette, and small-trade's is
-    // another.)
+    // import writes them.)
     {
         std::ifstream in(source / "packs/examples/small-flight/sprites/warden_mouth.ase",
                          std::ios::binary);
@@ -580,7 +579,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
                    static_cast<std::streamsize>(png->size()));
     }
     std::ofstream(dir / "scenes/2d/wickers.json")
-        << R"({"kind": "sprite", "sprite": "warden", "at": [230, 150]})";
+        << R"({"kind": "sprite", "sprite": "warden", "space": [1280, 720], "at": [920, 600]})";
     loaded_pack run(dir);
     ASSERT_NE(run.game, nullptr);
     auto page = run.game->meet(3, 1);
@@ -590,6 +589,7 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     ASSERT_NE(talk->speaker_sprite(), nullptr);
     render::indexed_renderer r;
     tick_and_draw(*page, r, run.game->font());
+    // (The sheet is drawn for a scene four times the terrain's 320 across.)
     // The middle of the warden's face: frame 4 (talking, the head at rest, its middle at (40, 34))
     // has its origin (40, 95) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
     EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 95 + 34), 233);
