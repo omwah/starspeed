@@ -329,8 +329,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
         return campaign_ && campaign_->mark_on_chart(mod, system, mark);
     };
     sources.notice = [this](std::string_view line, bool now) {
-        return campaign_ &&
-               (now ? campaign_->say_notice_now(line) : campaign_->leave_notice(line));
+        return campaign_ && (now ? campaign_->say_notice_now(line) : campaign_->leave_notice(line));
     };
     sources.docked_port = [this]() -> std::string {
         return campaign_ && campaign_->mod_variables() ? campaign_->docked_port_name()

@@ -331,8 +331,8 @@ bool campaign::mark_on_chart(std::string_view mod, int system,
             return std::get<1>(s).index == system;
         }))
         return false;
-    const auto name = std::string(screens::script_mark_prefix) + std::string(mod) + "." +
-                      std::to_string(system);
+    const auto name =
+        std::string(screens::script_mark_prefix) + std::string(mod) + "." + std::to_string(system);
     // (The name holds a text alone.)
     if (auto* const numbers = mod_variables())
         numbers->erase(name);
@@ -2250,8 +2250,7 @@ std::unique_ptr<ui::screen> campaign::reach_system(entt::entity to) {
     // The world is marked as its species' again (Hyperspeed leaves a taken one its new
     // mark).
     if (auto& there = world_.get<star_system_info>(to);
-        remarked_on_arrival(there.trailer[3] != 0,
-                            data().rules.taken_worlds_keep_their_mark) &&
+        remarked_on_arrival(there.trailer[3] != 0, data().rules.taken_worlds_keep_their_mark) &&
         there.species < species_symbols_.size())
         there.header_fields[2] = species_symbols_[there.species];
     publish(hooks::system_reached{{target.index}});
@@ -2263,9 +2262,7 @@ std::unique_ptr<ui::screen> campaign::reach_system(entt::entity to) {
     if (target.species != player_species)
         world_.get<star_system_info>(to).trailer[1] = 1; // (visited)
     if (arrival_waits_) {
-        *std::exchange(arrival_waits_, nullptr) = [this, to] {
-            return arrival_screen(to);
-        };
+        *std::exchange(arrival_waits_, nullptr) = [this, to] { return arrival_screen(to); };
         return nullptr;
     }
     return arrival_screen(to);

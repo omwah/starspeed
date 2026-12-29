@@ -3687,9 +3687,8 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
         if (assets_.layout.dial_count > 0) {
             const auto compass = compass_reading_now();
             const auto clock = clock_now();
-            const auto states =
-                dial_states(assets_.layout, &*ship_, 0, 0, compass, clock, thrust_needle(),
-                            assets_.variable);
+            const auto states = dial_states(assets_.layout, &*ship_, 0, 0, compass, clock,
+                                            thrust_needle(), assets_.variable);
             const auto& font =
                 assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
             for (int i = 0; i < assets_.layout.dial_count; ++i) {

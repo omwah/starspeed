@@ -227,6 +227,14 @@ launcher.) The loops of the `table` functions above, what `string.rep` builds, w
 count as instructions. Other time spent inside Lua's own functions, such as matching a pattern or joining long
 strings, is not counted, so a mod that does enough of it can still hold up the game.
 
+The limit of a call is not a mod's to raise. The game stands still while a call runs, a tick is a seventieth of a
+second, and the count is what ends a loop that never would. (It counts instructions and not time, so that a mod is
+switched off at the same place on every machine, and a replay stays the same.) Work that is too long for one call is
+split over many, each with a count of its own: do a share of it in each
+[`flight_frame`](experimental/README.md#after-a-time-and-as-the-ship-flies) or `timer_ended`, or between two waits of a
+room or a 3D scene, and keep how far it has come in `ss.store`. A table worked out before the game (a map, a list of
+prices) is better shipped as data and read with `require`.
+
 ### What `starspeed` holds
 
 | Name | What it does |

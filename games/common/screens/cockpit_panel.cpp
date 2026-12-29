@@ -112,9 +112,9 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
         compositor_.draw_indicators(lit);
     }
     if (assets_.layout.dial_count > 0) {
-        auto states = dial_states(assets_.layout, readings.model, readings.fuel, readings.speed,
-                                  readings.compass, readings.clock, readings.thrust_use,
-                                  readings.variable);
+        auto states =
+            dial_states(assets_.layout, readings.model, readings.fuel, readings.speed,
+                        readings.compass, readings.clock, readings.thrust_use, readings.variable);
         for (std::size_t i = 0; i < states.size(); ++i)
             if (const auto& dial = assets_.layout.dials[i];
                 dial.what != cockpit_dial::kind::compass)

@@ -691,7 +691,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 int whole = 0;
                 const lua_Integer number =
                     lua_type(l, -1) == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
-                const auto within = [&](int most) { return whole && number >= 0 && number <= most; };
+                const auto within = [&](int most) {
+                    return whole && number >= 0 && number <= most;
+                };
                 std::size_t size = 0;
                 const char* const words =
                     lua_type(l, -1) == LUA_TSTRING ? lua_tolstring(l, -1, &size) : nullptr;
@@ -837,17 +839,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushinteger(l, value);
         return 1;
     });
-    // The mod's timers (hooks::timer_prefix): the game's variables, which the cockpit's clock counts
-    // down (`campaign::run_timers`), so that a saved game has them.
+    // The mod's timers (hooks::timer_prefix): the game's variables, which the cockpit's clock
+    // counts down (`campaign::run_timers`), so that a saved game has them.
     const auto timer_name = [id = mod.id()](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         const std::string_view name(text, size);
-        const bool plain = !name.empty() && name.size() <= 64 &&
-                           std::ranges::all_of(name, [](unsigned char c) {
-                               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                                      (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
-                           });
+        const bool plain =
+            !name.empty() && name.size() <= 64 && std::ranges::all_of(name, [](unsigned char c) {
+                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                       c == '_' || c == '-' || c == '.';
+            });
         if (!plain)
             starspeed::script::lua_fail(l, "lua_mod_loader.timer_name");
         return hooks::timer_prefix + id + "." + std::string(name);

@@ -318,20 +318,20 @@ int working_parts_of(const combat::ship_model& ship, std::string_view item) {
     return found;
 }
 
-std::vector<cockpit_compositor::dial_state>
-dial_states(const cockpit_layout& layout, const combat::ship_model* ship, int fuel, int speed,
-            const compass_reading& compass, const clock_reading& clock, int thrust_use,
-            const variable_reading& variable) {
+std::vector<cockpit_compositor::dial_state> dial_states(const cockpit_layout& layout,
+                                                        const combat::ship_model* ship, int fuel,
+                                                        int speed, const compass_reading& compass,
+                                                        const clock_reading& clock, int thrust_use,
+                                                        const variable_reading& variable) {
     std::vector<cockpit_compositor::dial_state> out;
     for (int i = 0; i < layout.dial_count; ++i) {
         const auto& d = layout.dials[static_cast<std::size_t>(i)];
         cockpit_compositor::dial_state s;
         s.fitted = d.item_id().empty() || (ship && working_parts_of(*ship, d.item_id()) > 0);
         if (d.what != cockpit_dial::kind::compass) {
-            s.reading =
-                ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day, thrust_use,
-                                  d.variable_name(), variable)
-                     : 0;
+            s.reading = ship ? reading_of(d.source, d.index, {}, *ship, fuel, speed, clock.day,
+                                          thrust_use, d.variable_name(), variable)
+                             : 0;
             s.in_sight = clock.warning && d.source == bar_source::ebb_days;
         } else {
             s.chosen = compass.chosen;

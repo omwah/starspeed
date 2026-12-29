@@ -741,11 +741,11 @@ using all_events =
                fight_ended, trade_completed, trade_button, deposit_mined, screen_opened,
                screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
                journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
-               docked, undocked, craft_launched, craft_recalled, flight_frame, timer_ended, cockpit_opened, ship_destroyed,
-               ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed,
-               trade_refused, mining_failed, hold_changed, part_fitted, part_removed,
-               standing_changed, base_beaten, system_changed, scene3d_started, scene3d_ended,
-               scene3d_choice, room_entered, room_clicked, room_choice, room_left,
+               docked, undocked, craft_launched, craft_recalled, flight_frame, timer_ended,
+               cockpit_opened, ship_destroyed, ship_lost, ship_hit, enemy_destroyed, talk_left,
+               trade_opened, trade_closed, trade_refused, mining_failed, hold_changed, part_fitted,
+               part_removed, standing_changed, base_beaten, system_changed, scene3d_started,
+               scene3d_ended, scene3d_choice, room_entered, room_clicked, room_choice, room_left,
                encounter_started, encounter_ended, call_hung_up, call_missed>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are

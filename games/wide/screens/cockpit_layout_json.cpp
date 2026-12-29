@@ -254,8 +254,7 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
 /// The names a bar's `source` may take, in the order of `bar_source`.
 constexpr std::array<std::string_view, 14> bar_source_names{
     "gauge", "power", "shield_front", "shield_back", "drive",     "plating", "fuel",
-    "item",  "speed", "integrity",    "ebb_days",    "thrusters", "hull",
-    "variable"};
+    "item",  "speed", "integrity",    "ebb_days",    "thrusters", "hull",    "variable"};
 
 /// Whether `id` is a plain id of an item: letters, digits, '_' and '-', not empty.
 bool plain_id(const std::string& id) {

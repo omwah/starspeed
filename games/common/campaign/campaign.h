@@ -1353,7 +1353,8 @@ private:
     entt::entity cockpit_system_ = entt::null;
     /// Where the save dialog being made saves from (empty: the cockpit); taken by the dialog.
     std::optional<resume_point> save_site_;
-    /// Saves the game to `file` from where `site` says (none: the cockpit), as the save dialog does.
+    /// Saves the game to `file` from where `site` says (none: the cockpit), as the save dialog
+    /// does.
     core::result<void> save_at_site(const std::optional<resume_point>& site,
                                     const std::filesystem::path& file);
     /// The `mod_state` of the game as it is now.
