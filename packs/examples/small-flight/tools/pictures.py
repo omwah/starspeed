@@ -1,4 +1,4 @@
-"""Turns the four painted pictures into the pack's indexed pictures, with the Python standard library alone.
+"""Turns the painted pictures into the pack's indexed pictures, with the Python standard library alone.
 
     python3 tools/pictures.py <folder holding title.png, cockpit.png, depot.png and navmap.png> [<out>]
 
@@ -13,20 +13,20 @@ large, and the pack ships what the game reads). This script is what the pack kee
   3. each picture is written as an 8-bit palette picture whose indices lie only in the scenic slots
      of that palette (index 0 is clear and is never used):
 
-         pictures/title.png          title.png at 640 x 360 (the menu's and the title's background)
          pictures/cockpit.png        cockpit.png at 640 x 360 (the cockpit: tools/cockpit.py then draws the
                                      instruments' wells and pieces on it)
          pictures/systems/haven.png  depot.png at 320 x 180 (the system page of Haven)
 
-     (navmap.png, an earlier painting of the star chart, only lends its colours to the palette.)
+     (title.png and navmap.png, earlier paintings of the title and the star chart, only lend their colours to
+     the palette.)
 
 Then tools/chart_table.py draws the star chart's background on that palette. Last, tools/room.py draws the engine
 room's three pictures (pictures/room_back.png, room_parts.png and room_marks.png) with the same palette: they are
-drawn, not painted.
+drawn, not painted. The title is a render: tools/title.py makes it, with Blender, and puts it on this palette.
 
 No dithering is used: the pictures are flat paint, and plain indices compress best.
 The same originals give the same files. A different set of originals gives a different palette, and then
-the drawn pictures must be made again too: this script does that, the same run.
+the drawn pictures must be made again too: this script does that, the same run (but tools/title.py is run after it).
 """
 import json
 import os
@@ -46,7 +46,7 @@ WIDTH, HEIGHT = 640, 360
 
 # original: [(picture, how many times smaller than 640 x 360 it is written)]
 OUTPUTS = {
-    "title": [("pictures/title.png", 1)],
+    "title": [],
     "cockpit": [("pictures/cockpit.png", 1)],
     "depot": [("pictures/systems/haven.png", 2)],
     "navmap": [],

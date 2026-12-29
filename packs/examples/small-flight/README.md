@@ -19,7 +19,8 @@ It shows one of each part a pack can give:
 
 | Part | Where |
 |---|---|
-| Title and menu | `menus.json`, `sequences/title.json`, `pictures/title.png` |
+| Title and menu | `menus.json`, `sequences/title.json`, `pictures/title.png`, `tools/title.py` |
+| Pause, Settings and the save and load pages, over the title's picture | [`layouts/window_pages.json`](../../../docs/modding/experimental/layouts-window-pages.md) |
 | Star chart and travel | `clusters/1.json`, `layouts/chart.json`, `game.json`, `pictures/chart_table.png` |
 | [How the star map looks](../../../docs/modding/experimental/layouts-chart.md#how-the-star-map-looks): shaded balls, a star, a picture of a sun, lines, a grid, small stars far behind that turn with the map, and heights drawn three times as large | `content/star_map.json`, `pictures/suns/ashgate.png`, `tools/suns.py` |
 | Meetings on a journey | `encounters.json`, `species.json`, `content/fight_words.json` |
@@ -245,15 +246,21 @@ can be lost gives its own rules (`own_rules`, see the guides), which is more tha
 
 ## The pictures
 
-The three painted pictures (the title, the cockpit and the depot at Haven) were generated for
-this pack with an image-generation tool, from the prompts in `tools/prompts.json`. The original images are far larger
-than the pack and are not in it: `tools/pictures.py` reads them from a folder you give it (`title.png`, `cockpit.png`,
-`depot.png`, `navmap.png`), averages them down to 640 by 360, shares one palette between them and writes the pictures the
-pack holds (`navmap.png`, an earlier painting of the chart, only lends its colours to the palette), then calls
-`tools/cockpit.py` (the cockpit's drawn parts), `tools/chart_table.py` (the star chart's sky and its haze) and `tools/room.py` (the engine room). Run again
-with the four originals it gives the same files. The small sun of the star map is rendered with Blender
-by `tools/suns.py`. Everything else drawn (the warden's sprite included, by `tools/sprites.py`), the models and the
-fonts are made by the scripts in `tools/` and make the same files each time.
+The picture behind the title, the menu, Pause, Settings and the save and load pages is a render of the pack's own
+craft (the courier, the raiders, the dart and the missile, with their textures) in a fight over a field of stars.
+`tools/title.py` makes it with Blender (`blender --background --factory-startup --python tools/title.py`): where each
+craft is, how it is turned and who shoots at whom are the lines under "The picture" in it. Run it again when you
+change a model.
+
+The two painted pictures (the cockpit and the depot at Haven) were generated for this pack with an image-generation
+tool, from the prompts in `tools/prompts.json`. The original images are far larger than the pack and are not in it:
+`tools/pictures.py` reads them from a folder you give it (`title.png`, `cockpit.png`, `depot.png`, `navmap.png`),
+averages them down to 640 by 360, shares one palette between them and writes the pictures the pack holds (`title.png`
+and `navmap.png`, earlier paintings of the title and the chart, only lend their colours to the palette), then calls
+`tools/cockpit.py` (the cockpit's drawn parts), `tools/chart_table.py` (the star chart's sky and its haze) and
+`tools/room.py` (the engine room). Run again with the four originals it gives the same files. The small sun of the
+star map is rendered with Blender by `tools/suns.py`. Everything else drawn (the warden's sprite included, by
+`tools/sprites.py`), the models and the fonts are made by the scripts in `tools/` and make the same files each time.
 
 ## Make it your own
 
