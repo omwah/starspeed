@@ -359,6 +359,8 @@ they are skipped without it.
 
 ## Licence
 
+[docs/credits.md](docs/credits.md) names the outside art, sound, fonts and code used, and who made each.
+
 The source of starspeed is under the MIT licence (see [LICENSE](LICENSE)). The OPL2 emulation in
 `third_party/ymfm` is ymfm by Aaron Giles, under the BSD 3-Clause licence (see `third_party/ymfm/LICENSE`).
 Lua, in `third_party/lua`, is by Lua.org, PUC-Rio, under the MIT licence (see `third_party/lua/LICENSE`). The
