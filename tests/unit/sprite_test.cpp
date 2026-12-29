@@ -514,13 +514,13 @@ std::vector<std::uint8_t> tick_and_draw(ui::screen& talk, render::indexed_render
     return r.screen_image().pixels;
 }
 
-/// Gives `r` small-flight's palette, as the pages before a talk leave it: a sprite in full colour is
-/// drawn in the nearest of the renderer's colours.
+/// Gives `r` small-flight's palette, as the pages before a talk leave it: a sprite in full colour
+/// is drawn in the nearest of the renderer's colours.
 void take_flight_palette(render::indexed_renderer& r) {
     std::ifstream in(source / "packs/examples/small-flight/pictures/title.png", std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), {});
-    const auto title = formats::decode_png(
-        {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+    const auto title =
+        formats::decode_png({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     ASSERT_TRUE(title && title->pal);
     r.set_palette(0, title->pal->colors);
 }
