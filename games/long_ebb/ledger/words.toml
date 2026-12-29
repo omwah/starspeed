@@ -19,7 +19,7 @@ generator = "hand-written"
 author = "the Long Ebb writers"
 command = ""
 inputs = ["words/warden.json"]
-sha256 = "b4d16a1218e57895cedf30b17a70cfa4183e9421be191e7802f05c86105d35a9"
+sha256 = "3ed5ba4dd3f2853761ec760b14dd988581a339a43f2db9878d95618fe6d9efa9"
 licence = "CC0-1.0"
 
 [[file]]
