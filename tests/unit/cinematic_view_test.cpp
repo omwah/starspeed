@@ -700,6 +700,29 @@ options with_ships() {
 
 } // namespace
 
+TEST(cinematic_view, the_keys_of_the_weapons_a_game_leaves_out_do_nothing_in_its_cockpit) {
+    // Each of them pressed, one after another: the fight's state after, by what the game has.
+    const auto flown = [](bool keys, bool armed) {
+        auto o = with_ships();
+        o.change_assets = [armed](screens::wide_combat_screen::assets& a) {
+            if (!armed)
+                a.shape.without = {true, true, true, true, true};
+        };
+        fight f({}, o);
+        f.frames(2);
+        for (const char* action : {"flight.fire", "flight.view_next", "flight.kamikaze",
+                                   "flight.guided_missile", "flight.fighter"}) {
+            const auto code = f.bindings.codes(action).front();
+            if (keys)
+                f.tap(code.c_str());
+            f.frames(keys ? 10 : 12);
+        }
+        return f.screen->sim().hash();
+    };
+    EXPECT_NE(flown(true, true), flown(false, true)) << "the keys do something in a game armed";
+    EXPECT_EQ(flown(true, false), flown(false, false));
+}
+
 TEST(cinematic_view, a_look_only_view_does_not_hear_the_steering_the_throttle_or_the_action_keys) {
     // The fight after 400 ticks with a view shown and every flying key held is the fight with no
     // key held at all.

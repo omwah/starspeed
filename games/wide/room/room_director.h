@@ -16,6 +16,7 @@
 #include "games/wide/room/room_set.h"
 #include "render/renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -37,6 +38,7 @@ struct caption {
     std::string text;
     int x = 0, y = 0;
     int colour = 255;
+    std::string font; ///< the font of `fonts/` it is in (empty: the room's words')
     sequence::align align = sequence::align::left;
     std::int64_t until = -1; ///< the tick it goes at (-1: until taken away)
 };
@@ -145,6 +147,12 @@ struct going_on {
     std::string args;  ///< its arguments, as JSON (empty: an empty table)
 };
 
+/// A room a script asked to visit (`r.visit`): it opens over this one, which waits under it.
+struct visit_asked {
+    going_on to;
+    std::uint64_t serial = 0;
+};
+
 /// What a room keeps in a saved game (rooms.md, saving): its tick, where its random numbers stand,
 /// the entry it was entered by and, by id, each object's state, whether it shows, its place, its
 /// name and (an actor's) the way it faces. Read back, each is applied to the object of that id as
@@ -222,6 +230,7 @@ public:
         std::size_t leg = 0;          ///< the point it walks to now
         std::int64_t walk = 0;        ///< the walk it is on (0: none)
         bool walk_reaches = false;    ///< whether the walk ends at the place asked for
+        bool steered = false;         ///< the walk is one the keys steer (`steer`)
         walk_point walk_goal{0, 0};   ///< the place asked for
         /// The ground about its feet that other actors' walks go round, half its size across and
         /// down at a scale of 100 percent (0: none).
@@ -264,6 +273,11 @@ public:
     /// (`take_walk_end`). Why not (the walk it was on going on): not an actor, no walkable areas,
     /// or past the ceilings of ways found in a tick and of their work.
     core::result<std::int64_t> walk(int index, int x, int y, bool waited);
+    /// The keys walk the actor a way: `across` and `down` each -1, 0 or 1. Asked at every tick they
+    /// are held, it goes on that way, along a wall it comes to and no farther where there is no way
+    /// on; it stops as both are 0 (a walk the keys do not steer then goes on). Nothing, in a room
+    /// with no walkable areas, and past the ceiling of the work of the ways found in a tick.
+    void steer(int index, int across, int down);
     /// The actor keeps the ground about its feet, `across` and `down` to each side of them (0 and
     /// 0: none, as it is made): the walks of the others go round it. A saved game does not keep it.
     void keep_ground(int index, int across, int down);
@@ -399,6 +413,16 @@ public:
     /// The deals made on the trade page `serial` (0 where it is not over).
     int deals_of(std::uint64_t serial) const { return serial == trades_ended_ ? last_deals_ : 0; }
 
+    // ---- visits ---------------------------------------------------------------------------------
+    /// A script asks for another room over this one: answers its serial (the screen takes it at
+    /// the tick's end).
+    std::uint64_t ask_visit(going_on to);
+    /// The visit asked for and not yet taken, taken.
+    std::optional<visit_asked> take_visit() { return std::exchange(visit_, std::nullopt); }
+    /// The room visited as `serial` has been left.
+    void visit_ended(std::uint64_t serial) { visits_ended_ = std::max(visits_ended_, serial); }
+    bool visit_over(std::uint64_t serial) const { return visits_ended_ >= serial; }
+
     // ---- sounds ---------------------------------------------------------------------------------
     /// Starts a sound (its number, never given again in the room), stops one, or plays a tune. Why
     /// not, past the ceilings (sounds that loop at once; orders in one tick).
@@ -523,6 +547,8 @@ private:
     std::optional<trade_asked> trade_;
     std::uint64_t trades_asked_ = 0, trades_ended_ = 0;
     int last_deals_ = 0;
+    std::optional<visit_asked> visit_;
+    std::uint64_t visits_asked_ = 0, visits_ended_ = 0;
     std::vector<caption> captions_;
     std::int64_t next_caption_ = 1;
     std::vector<sound_order> sound_orders_;

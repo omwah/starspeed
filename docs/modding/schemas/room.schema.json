@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters').", "type": "integer", "enum": [1, 2, 3, 4, 5]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters'); 6 for one that says what the arrows do ('arrows').", "type": "integer", "enum": [1, 2, 3, 4, 5, 6]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "made_print": {"description": "The generator's fingerprint of what it wrote: the SHA-256, as 64 hex digits, of the file with these digits as zeros and its line ends as LF. A file that no longer fits it was changed by hand: the generator leaves it as it is, and the studio may change it.", "type": "string"},
@@ -16,6 +16,8 @@
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner: a palette picture on the game's palette, or one in full colour (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The palette entry under everything (default 0).", "type": "integer", "minimum": 0, "maximum": 255},
     "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
+    "font": {"description": "(Format 6.) The font of fonts/ (its name, with no .json) the room's words are in: its captions, the names over its things, the line at its foot, and what is said and answered in a box that names none. It is drawn as cut (default: the game's own font).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "arrows": {"description": "(Format 6.) \"walk\": the arrow keys and a pad's directions walk the player's actor while they are held, and Tab and a pad's shoulders go from one thing to the next; \"things\" (the default): the arrows go from one thing to the next.", "enum": ["things", "walk"]},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
       "description": "The objects the room starts with, drawn in the order of their layers, then of their baselines (their places' down where they give none), then as listed. At most 4096, actors counted.",
@@ -113,7 +115,7 @@
       }
     },
     "scale": {
-      "description": "(Format 2.) The actors' scale by where they stand: 'far' [y, percent] at or above its y, 'near' [y, percent] at or below its, in between in a straight line, rounded down; the far y above the near.",
+      "description": "(Format 2.) The scale of the actors, and of the objects that are 'scaled', by where they stand: 'far' [y, percent] at or above its y, 'near' [y, percent] at or below its, in between in a straight line, rounded down; the far y above the near.",
       "type": "object",
       "additionalProperties": false,
       "required": ["far", "near"],
@@ -165,6 +167,7 @@
         "at": {"description": "Where the sprite's origin is put, in the room's units; an area is measured from it (default [0, 0]).", "$ref": "#/$defs/place"},
         "layer": {"description": "Drawn in the order of the layers, then of its baseline (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "baseline": {"description": "(Format 2.) The down it is drawn in the order of among those of its layer (default: 'at''s down).", "type": "integer", "minimum": -65536, "maximum": 65536},
+        "scaled": {"description": "(Format 6.) true: its sprite is drawn at the room's 'scale' for where it stands, about its 'at', as an actor's is (default false: at 100 percent).", "type": "boolean"},
         "walk_to": {"description": "(Format 2.) [x, y] of the room: where the player's actor walks before the object is acted on.", "$ref": "#/$defs/place"},
         "facing": {"description": "(Format 2.) The way the player's actor then faces (default: toward its middle).", "$ref": "#/$defs/facing"},
         "exit": {

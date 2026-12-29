@@ -93,11 +93,11 @@ std::string key_line(const ui::action_registry& known, const settings::settings&
     const auto& codes = bound.codes(action);
     std::string clash;
     if (const auto others = ui::actions_sharing(bound, action, known.table()); !others.empty())
-        clash = " (also: " + ui::binding_label(others.front()) +
-                (others.size() > 1 ? ", ..." : "") + ")";
+        clash =
+            " (also: " + known.label_of(others.front()) + (others.size() > 1 ? ", ..." : "") + ")";
     // (As many of the keys as there is room for.)
     for (std::size_t shown = codes.size(); shown > 0; --shown) {
-        std::string words = ui::binding_label(action) + ": ";
+        std::string words = known.label_of(action) + ": ";
         for (std::size_t i = 0; i < shown; ++i)
             words += (i ? ", " : "") + ui::code_words(codes[i]);
         if (shown < codes.size())
@@ -105,7 +105,7 @@ std::string key_line(const ui::action_registry& known, const settings::settings&
         if (words.size() + clash.size() <= line_room || shown == 1)
             return words + clash;
     }
-    return ui::binding_label(action) + ": none" + clash;
+    return known.label_of(action) + ": none" + clash;
 }
 
 /// Gives `action` these codes: an override only where they are not the usual ones.
@@ -308,7 +308,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title,
             }
             const auto action = actions[i];
             (*self)->capture(
-                ui::binding_label(action), [known, kept, action](const input::input_code& code) {
+                known->label_of(action), [known, kept, action](const input::input_code& code) {
                     kept->change([&](settings::settings& s) {
                         auto bound = known->defaults();
                         bound.apply_overrides(s.binding_overrides);
@@ -333,7 +333,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title,
             const auto words = key_line(*known, kept->values(), actions[i], 30);
             // (Told by the name itself: it may have a colon of its own, as may what is after it,
             // where another action has the same key.)
-            const auto name = ui::binding_label(actions[i]);
+            const auto name = known->label_of(actions[i]);
             page.line(id, {name, words.substr(name.size() + 2)}, {1, 2},
                       {.tip = key_line(*known, kept->values(), actions[i], 200)});
             return true;

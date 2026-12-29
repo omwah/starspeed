@@ -570,7 +570,7 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
             {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, "
              "backdrop, paletted, "
-             "scale_far, scale_near)"});
+             "scale_far, scale_near, arrows, font)"});
     refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
             {"give both (\"y, percent\" each) or neither"});
     bad = map_of(json::array());

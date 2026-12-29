@@ -64,6 +64,12 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
                                              const pack_manifest& manifest);
 
+/// Takes the actions of the weapons the game leaves out (`without` of `rules/fight_shape.json`)
+/// from those that have keys and that the Keys page offers. The guided missile's stays, as it is
+/// the save key too, with Alt held, and is called that alone.
+void leave_out_weapon_actions(ui::action_registry& actions,
+                              const combat::weapons_left_out& without);
+
 /// Makes the game draw as its `[display]` says: with `truecolour`, in the truecolour presentation
 /// whose picture is `width` x `height` pixels, each screen at the whole pixels to a unit that fill
 /// it. Without `truecolour` (or without a `[display]`) the presentation is left as the game's

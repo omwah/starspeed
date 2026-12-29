@@ -382,6 +382,23 @@ TEST(controls, the_keys_page_offers_the_thruster_keys_where_a_craft_has_thruster
     EXPECT_TRUE(has(keys_page_actions(table, b, "flight.", craft), "flight.sway_left"));
 }
 
+TEST(controls, an_action_a_game_leaves_out_has_no_keys_and_is_neither_offered_nor_shared) {
+    action_registry actions;
+    actions.leave_out("flight.fighter");
+    ASSERT_TRUE(actions.set_defaults("a game", "flight.heave_up", {"key:f"}));
+    EXPECT_TRUE(actions.defaults().codes("flight.fighter").empty());
+    keys_offer all;
+    all.thrusters = true;
+    // (A player who chose a key for it in another game still has the choice in the settings.)
+    auto bound = actions.defaults();
+    bound.set("flight.fighter", {"key:f"});
+    const auto offered = keys_page_actions(actions.table(), bound, "flight.", all);
+    EXPECT_EQ(std::ranges::find(offered, "flight.fighter"), offered.end());
+    EXPECT_NE(std::ranges::find(offered, "flight.heave_up"), offered.end());
+    EXPECT_TRUE(binding_conflicts(bound, actions.table()).empty());
+    EXPECT_TRUE(actions_sharing(bound, "flight.heave_up", actions.table()).empty());
+}
+
 TEST(controls, the_controls_page_lists_what_the_program_does) {
     std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/docs/controls.md");
     ASSERT_TRUE(in.good()) << "docs/controls.md is missing";

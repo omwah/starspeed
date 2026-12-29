@@ -46,6 +46,10 @@ struct binding_entry {
     /// The action opens a mod's page: it does nothing with Alt held, and may be used in a fight and
     /// on the chart at once (`where` 5).
     bool opens_page = false;
+    /// The game has no use for the action: it has no keys, and the Keys page has no line for it.
+    bool unused = false;
+    /// What the Keys page calls it in this game (empty: `binding_label`).
+    std::string label = {};
 };
 const std::vector<binding_entry>& binding_table();
 
@@ -82,6 +86,13 @@ public:
     /// or the codes of `add`'s kind.
     core::result<void> set_defaults(std::string_view owner, const std::string& action,
                                     std::vector<input::input_code> codes);
+    /// The game has no use for one of the program's own actions: it has no keys by default, no key
+    /// is told of as shared with it, and the Keys page does not offer it.
+    void leave_out(std::string_view action);
+    /// What the Keys page calls one of the program's own actions in this game.
+    void set_label(std::string_view action, std::string label);
+    /// What the Keys page calls the action.
+    std::string label_of(const std::string& action) const;
     const std::vector<binding_entry>& table() const { return table_; }
     /// The codes every action has until the settings say otherwise.
     input::bindings defaults() const;

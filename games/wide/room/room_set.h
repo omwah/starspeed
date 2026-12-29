@@ -139,6 +139,8 @@ struct object_record {
     /// where the actor stands), and the way the actor then faces (none: toward the object).
     std::optional<std::pair<int, int>> walk_to;
     std::optional<facing> walk_facing;
+    /// Whether it is drawn at the room's scale for where it stands, as an actor is (format 6).
+    bool scaled = false;
     /// Its actor's keys, where it is one (its `sprite` is then its costume).
     std::optional<actor_record> actor;
     /// Where acting on it takes the player (format 3; none: its `on_click` runs).
@@ -207,8 +209,13 @@ struct room_set {
     bool outline = true;   ///< a frame about what the keys or a pad chose
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
+    /// The font of `fonts/` its words are in (format 6; empty: the game's own).
+    std::string font;
+    /// The arrows walk the player's actor (format 6); else they go from one thing to the next.
+    bool arrows_walk = false;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
-    /// exits, 4 where it has windows, 5 where it has emitters.
+    /// exits, 4 where it has windows, 5 where it has emitters, 6 where it says what the arrows do
+    /// or what font its words are in, or has an object that is `scaled`.
     int format = 1;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;

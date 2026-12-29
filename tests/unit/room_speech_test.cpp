@@ -1033,7 +1033,7 @@ TEST(room_speech, nothing_is_saved_while_a_room_is_in_the_stack) {
     EXPECT_TRUE(w.run.game->may_save_on("system_view")) << "the room gone, saves come back";
 }
 
-TEST(room_speech, a_talk_shown_over_a_room_on_its_own_page_enters_no_room) {
+TEST(room_speech, a_talk_a_room_shows_enters_a_room_over_it_and_goes_on_as_that_is_left) {
     const auto pack = talking_copy("nest");
     speech_run w("nest", pack, "talk.input", 140, true);
     auto* const room = w.enter();
@@ -1057,6 +1057,10 @@ TEST(room_speech, a_talk_shown_over_a_room_on_its_own_page_enters_no_room) {
     int rooms = 0;
     for (std::size_t i = 0; i < w.run.session->screens().size(); ++i)
         rooms += dynamic_cast<room::screen*>(w.run.session->screens().at(i)) != nullptr;
-    EXPECT_EQ(rooms, 1);
+    EXPECT_EQ(rooms, 2);
+    ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel");
+    // The room on top is left by its key: the talk is there again, over the first room.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
     EXPECT_EQ(w.walk->screen_name(), "talk");
+    EXPECT_EQ(w.room(), room);
 }

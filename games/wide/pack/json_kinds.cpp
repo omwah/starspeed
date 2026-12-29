@@ -91,7 +91,7 @@ const written_kind written[] = {
      "meeting_warn_frames meeting_engage_frames fighter_launch_in_hail turret_guided_launch "
      "turret_sight_range blaster_life_extra blaster_sight_range"},
     {"fight shape", "json_kinds.what_fight_shape", "fight_shape.schema.json",
-     "rules/fight_shape.json", false, "", "", "objects launch_types probe_item"},
+     "rules/fight_shape.json", false, "", "", "objects launch_types probe_item without"},
     {"fight world", "json_kinds.what_fight_world", "fight_world.schema.json",
      "rules/fight_world.json", false, "world", "",
      "world substeps_most pair_steps_most restitution friction scrape_speed spin_scale spin_cap "
@@ -300,7 +300,7 @@ const written_kind written[] = {
      "space:array shape backdrop:string colour:integer outline seed "
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
-     "windows:objects emitters:objects"},
+     "windows:objects emitters:objects arrows font:string"},
     {"sequence", "json_kinds.what_sequence", "sequence.schema.json", "sequences/*.json", false,
      "steps", "", "space:array shape steps:array"},
     {"meshes", "json_kinds.what_meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",

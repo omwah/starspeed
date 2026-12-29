@@ -525,12 +525,24 @@ void combat_screen::ask_to_save() {
         assets_.on_file_dialog(true, loaded_, *this);
 }
 
+/// What the pilot asks for, but for the weapons the game leaves out.
+controls::flight_orders combat_screen::orders_of(const screen_context& ctx) {
+    auto asked = controls_->orders(ctx.input, situation());
+    const auto& without = assets_.shape.without;
+    const int flown = sim_->viewpoint();
+    asked.fire = asked.fire && !(flown == 0 ? without.gun : flown == 1 && without.turret);
+    asked.kamikaze = asked.kamikaze && !without.kamikaze;
+    asked.guided_missile = asked.guided_missile && !without.guided_missile;
+    asked.fighter = asked.fighter && !without.fighter;
+    return asked;
+}
+
 /// The save key while the ship is in the drive, going into it or coming out of it: no dialog opens,
 /// and the refusal line is put up. @return whether it was the save key.
 bool combat_screen::refuse_save_underway(screen_context& ctx) {
     if (!assets_.on_file_dialog || !assets_.save_at_rest_only || !underway())
         return false;
-    if (!controls_->orders(ctx.input, situation()).save_game)
+    if (!orders_of(ctx).save_game)
         return false;
     banner_ = !assets_.not_saved_here.empty() ? assets_.not_saved_here : assets_.no_save_in_battle;
     banner_clock_ = banner_seconds * 15;
@@ -864,7 +876,7 @@ void combat_screen::watch_meeting(int speed) {
 // A step of a meeting that is flown: the throttle (and the pause) answer the pilot, the frames run,
 // and what the ship did in them leads on: the hail key, an approach, or standing still.
 screen_action combat_screen::meeting_step(screen_context& ctx) {
-    const auto asked = controls_->orders(ctx.input, situation());
+    const auto asked = orders_of(ctx);
     const auto chosen = std::exchange(chosen_, assets::pause_request::choice::none);
     if (chosen == assets::pause_request::choice::leave) {
         palette_.restore(ctx.renderer);
@@ -1106,7 +1118,7 @@ void combat_screen::stop_klaxon(screen_context& ctx) {
 // in the original games, the hail key in a meeting on a journey), the fleet engaging or the
 // warning's end leads on.
 screen_action combat_screen::warning_step(screen_context& ctx) {
-    const auto asked = controls_->orders(ctx.input, situation());
+    const auto asked = orders_of(ctx);
     const auto chosen = std::exchange(chosen_, assets::pause_request::choice::none);
     if (chosen == assets::pause_request::choice::leave) {
         stop_klaxon(ctx);
@@ -2137,7 +2149,7 @@ bool combat_screen::hoist_asked(const screen_context& ctx,
 
 void combat_screen::refuse_hoist_away(screen_context& ctx) {
     if (!assets_.layout.hoist || !(underway() || warning_ || meeting_) ||
-        !hoist_asked(ctx, controls_->orders(ctx.input, situation())))
+        !hoist_asked(ctx, orders_of(ctx)))
         return;
     banner_ = hoist_refusal();
     banner_clock_ = banner_seconds * 15;
@@ -2306,7 +2318,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     if (assets_.cockpit)
         blink_.step();
-    auto asked = controls_->orders(ctx.input, situation());
+    auto asked = orders_of(ctx);
     // A look-only view does not hear the flying and fighting keys; a shot that came by itself ends
     // at the first of them, which acts.
     if (cinematic_looks_only()) {
@@ -3093,13 +3105,17 @@ void combat_screen::leave_turret() {
 
 void combat_screen::next_view() {
     // The blaster turret, then the craft in flight in turn, oldest first, then the ship again.
+    // (With no turret in the game, the craft alone.)
     const auto list = sim_->unguided();
-    if (sim_->viewpoint() == 0) {
+    const bool from_ship = sim_->viewpoint() == 0;
+    if (from_ship && !assets_.shape.without.turret) {
         fly_missile(1);
         return;
     }
+    if (from_ship && list.empty())
+        return;
     std::size_t next = 0;
-    if (sim_->viewpoint() != 1) {
+    if (!from_ship && sim_->viewpoint() != 1) {
         const auto at = std::find(list.begin(), list.end(), sim_->viewpoint());
         next = at == list.end() ? list.size() : static_cast<std::size_t>(at - list.begin()) + 1;
     }
@@ -3758,9 +3774,12 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
              std::to_string(ship_->fitted_count()), assets_.enemy_name, std::to_string(enemies),
              std::to_string(status.score)}),
         palette_.highlight);
-    draw_text(ctx, p.text_x, p.view_h + p.lines[1],
-              core::tr("combat_screen.missiles", {std::to_string(carried_craft()), target_text()}),
-              palette_.text);
+    draw_text(
+        ctx, p.text_x, p.view_h + p.lines[1],
+        assets_.shape.without.every_craft()
+            ? target_text()
+            : core::tr("combat_screen.missiles", {std::to_string(carried_craft()), target_text()}),
+        palette_.text);
     if (won_)
         draw_text(ctx, p.text_x, p.view_h + p.lines[2],
                   status.phase == 3   ? core::tr("combat_screen.enemy_has_retreated_s_spindrive")
@@ -3768,7 +3787,10 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
                                       : core::tr("combat_screen.all_enemy_ships_destroyed_s"),
                   palette_.text);
     else
-        draw_text(ctx, p.text_x, p.view_h + p.lines[2], core::tr("combat_screen.space_gun_k_g_d"),
+        draw_text(ctx, p.text_x, p.view_h + p.lines[2],
+                  assets_.shape.without == combat::weapons_left_out{}
+                      ? core::tr("combat_screen.space_gun_k_g_d")
+                      : core::tr("combat_screen.t_target_j_jettison"),
                   palette_.dim);
 }
 

@@ -757,17 +757,14 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
             entry = room_name.substr(colon + 1);
             room_name.resize(colon);
         }
-        // (A talk a room shows on the talk's own page enters no room over it: rooms do not nest.)
-        if (*rooms_open_ > 0) {
-            std::fputs(
-                core::tr("campaign_talk.conversations_room_not_entered_talk", {room_name}).c_str(),
-                stderr);
-            return nullptr;
+        // (From a talk a room shows, it opens over that room.)
+        std::string why = room_over_refusal();
+        if (why.empty()) {
+            room_entering how{entry, 0, nullptr, talk_between_ships_};
+            how.over_room = *rooms_open_ > 0;
+            if (auto room = make_room(room_name, std::string(), why, how))
+                return room;
         }
-        std::string why;
-        if (auto room =
-                make_room(room_name, std::string(), why, {entry, 0, nullptr, talk_between_ships_}))
-            return room;
         std::fputs(
             core::tr("campaign_talk.conversations_room_not_entered", {room_name, why}).c_str(),
             stderr);

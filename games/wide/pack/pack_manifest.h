@@ -167,6 +167,16 @@ inline constexpr int glass_format = 11;
 /// and refuses it.
 inline constexpr int bindings_format = 11;
 
+/// The pack format that brought the set files of `rooms/` of format 6 (what the arrows do, and
+/// what else came with it): a pack with one needs it, as a starspeed from before refuses the set
+/// file as its room is entered.
+inline constexpr int room_arrows_format = 11;
+
+/// The pack format that brought the weapons a game leaves out (`without` of
+/// `rules/fight_shape.json`): a pack that has it needs it, as a starspeed from before refuses the
+/// file.
+inline constexpr int weapons_left_out_format = 11;
+
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;
 

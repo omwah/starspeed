@@ -5,7 +5,8 @@ Experimental: a later version may change any of this. A mod that uses it says `e
 file of format 2: [walking](#walking)) says `format = 5`, and one with entries and exits (a set file of format 3), a
 menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or saving in rooms
 says `format = 6`, one with [windows](#windows) (a set file of format 4) `format = 7`, and one with
-[particles](#particles) (a set file of format 5) `format = 8` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
+[particles](#particles) (a set file of format 5) `format = 8`, and one with a set file of format 6 (the arrows that
+walk) `format = 11` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
 The words, choices and talks of rooms came later under format 4 too: they are a script's calls, options and an event,
 and the names of two boxes. A starspeed from before them switches the script off as it loads where its main chunk uses
 them (a room's `talks` in `starspeed.room`'s options, `on("room_choice", ...)`), saying so in its log; otherwise it
@@ -211,11 +212,13 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, and one from before emitters a set file of format 5 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
+| `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"things"`: they go from one thing to the next | `"things"` |
+| `font` | (format 6) the font of `fonts/` its words are in (`"talk"` for `fonts/talk.json`): its captions, the names over its things, the line at its foot, and what is said and answered in a box that names no `font`. It is drawn as cut, as a box's is. A font the game has not stops the room from being entered, and the check tells of it | the game's own |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
@@ -238,6 +241,7 @@ An object:
 | `baseline` | (format 2) the down it is drawn in the order of, among those of its layer, in place of its place's: a table whose baseline is its front edge is drawn over an actor whose feet are behind that edge (a walk-behind made of an object) | its place's down |
 | `walk_to` | (format 2) `[x, y]` of the room (not from `at`): where the player's actor walks to before the object is acted on (see [walking](#walking)) | none: acted on where the actor stands |
 | `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
+| `scaled` | (format 6) `true`: drawn at the room's `scale` for where it stands, about its `at`, smaller far off and larger near, as an [actor](#walking) is: a crate carried down a corridor, a drone, a cart. It is pointed at as it is drawn, and it changes as the script moves it; an `area` of its own stays the size it is given. The scale is in whole percents, stretched nearest-neighbour | `false`: at 100 percent |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
 | `exit` | (format 3) where acting on it takes the player, in place of its `on_click`: `"leave"`, or `{"room": name, "entry": name}`: see [entries and exits](#entries-and-exits) | none: its `on_click` runs |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
@@ -293,6 +297,7 @@ else.
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
 | `r.hold(hint)`, `r.skipped()` | holds the player in the room for a time, as for a briefing they are not to miss: the leave key does not leave it. With words (`r.hold("%s to skip.")`) there is something to skip: the leave key and the act key end the words a handler waits on, and `r.skipped()` is true from then until the next `r.hold`; the words are at the foot of the picture, `%s` being the name of the key, as in `skip_hint`. With nothing (`r.hold()`) the leave key opens the Pause menu over the room, and over a talk's own page in it (Settings and Load game work there; Save game only where the room is [at rest](#saving-in-a-room)). `r.hold(false)` lets the player go. An exit, `r.leave` and `r.go_to` still leave the room. It is not kept in a saved game: the room's function holds again as it runs |
+| `r.visit(name, opts)` | opens another room over this one, and waits until it is left: see [a room over a room](#a-room-over-a-room) |
 | `r.go_to(name, opts)` | leaves the room at the end of this tick for another, which takes its place: see [entries and exits](#entries-and-exits) |
 | `r.entry()`, `r.loaded()` | the entry the room was entered by (`nil`: none), and whether it was entered by a saved game's load ([saving](#saving-in-a-room)) |
 | `r.var(name)`, `r.set_var(name, n)` | a variable of the room's own: the game's variable `room.<room>.<name>` (`name` as `id`s are named; 0 where none is set), a whole number from -2147483647 to 2147483647, saved with the game and read by a conversation's conditions as any of its variables; with no game in hand both raise an error. `entered` (how many times the game has entered the room, which seeds its numbers) is the program's: `r.var` reads it, and `r.set_var` (or a talk's `room_state:entered=...`) setting it raises an error |
@@ -307,7 +312,7 @@ is for that, with `seed = "game"` where each game is to have its own.
 
 | Call | What it does |
 |---|---|
-| `r.caption{text, x, y, colour, align, ticks}` | words at (`x`, `y`) of the room's space (the top of their letters), in the game's font; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
+| `r.caption{text, x, y, colour, align, ticks, font}` | words at (`x`, `y`) of the room's space (the top of their letters), in `font`, one of the pack's `fonts/` by its name (`"closing"` for `fonts/closing.json`; the first font its file lists; drawn as cut; one the game has not is an error), or else in the room's `font`, or else the game's; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
 | `r.clear(number)`, `r.clear()` | takes one caption away, or all of them |
 | `r.sound(cue)` | starts a sound of `cues.json`, and answers its number, which no other sound of the room is given (a name the game has no sound of plays nothing, and the log says so once) |
 | `r.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |
@@ -362,7 +367,7 @@ are as large as the words on the game's [default pages](packs.md#the-pages-a-pac
 units are (to the nearest quarter of the font's size): in a 1280 by 720 game a room of 1280 by 720 units has letters as many pixels high as one of 640 by 360. So a room
 finer than the pages has its letters take more of its units: count on that for a caption's place and a box's `w`. A room as coarse as
 the pages, or coarser, has them as the font is cut. So have a game without `truecolour`,
-a game that runs on a module of its own, which has no default pages, and a box that names a `font`: it is drawn as cut, its measures in the room's units.
+a game that runs on a module of its own, which has no default pages, and words in a `font` that the room's set file, a box or a caption names: it is drawn as cut, its measures in the room's units.
 
 **The boxes.** The words are in the default talk page's words box: a panel with a frame, the speaker's name on its
 first line where there is one, as wide as the longest line needs and at most two fifths of the room's width, or 160
@@ -418,8 +423,9 @@ over a room draws no bezel, name or signal light, which are a call's: the talk i
 
 A room opens no talk over another: `r.talk` in a room entered from a talk (as small-trade's lamp wheel is, by Pell's
 action `room:lamp_wheel`) ends the room with an error that says so; enter such a room by `starspeed.room_open` instead.
-Likewise a talk a room shows, in the room or on its own page, enters no room (the error stream says so, and the talk
-goes on): rooms do not nest. Nothing is saved from a talk a room shows or from a page over a room (the trade page): the
+A talk a room shows, in the room or on its own page, may enter a room (its action `room:<name>`): that one opens over
+the first, and the talk goes on as it is left ([a room over a room](#a-room-over-a-room)). Nothing is saved from a talk a
+room shows or from a page over a room (the trade page): the
 save key is answered as on any screen that is no place to save; the room itself may be saved in where the game says
 ([saving in a room](#saving-in-a-room)). `r.talk` raises an error for a talk the room was not registered with or an
 object it has not; a species with no conversation in the cluster ends the room with an error.
@@ -535,13 +541,29 @@ In a room with a player's actor and walkable areas:
   its `on_click` runs. Where it stands there already, the object is acted on at once.
 - **An object without a `walk_to`** is acted on at once, wherever the actor is (small-trade's door and rules).
 - **The keys and a pad** walk the actor only to things: they go through the objects and act on them, walking the
-  actor to each one's `walk_to`. To walk to a place of the floor, point at it. (Walking by the arrows is not offered:
-  the arrows go through the objects.)
+  actor to each one's `walk_to`. To walk to a place of the floor, point at it, or have the room give the arrows to
+  walking (next).
 
 While a handler that blocks runs, no click walks the player's actor; a script may walk it (`r.player():walk_to(...)`).
 A hidden player's actor (`o:hide`) is walked by no click: a click on the floor does nothing, and an object with a
 `walk_to` is acted on at once, where the actor is. Where the walk a click asks for is refused (past a ceiling of the
 walks in a tick, below), the click does nothing at all: the actor does not walk, and the object is not acted on.
+
+#### Walking with the arrow keys
+
+`"arrows": "walk"` in the set file (format 6) gives the arrow keys and a pad's directions (`ui.left`, `ui.right`, `ui.up`
+and `ui.down`) to walking, in a room with a player's actor and walkable areas:
+
+- While one is held the actor walks that way, two together walk it aslant, and it stops as they are let go. It goes its
+  own speed, at its scale. At a wall that is not square to its way it goes along it; where there is no way on it
+  stands, facing the wall. It goes round the ground another actor keeps only as far as it is a small step aside.
+- Tab (with Shift: back) and a pad's shoulders go through the things. The act key with nothing pointed at points at
+  the thing nearest to the actor (by its `walk_to`, else its middle), and pressed again acts on it.
+- An arrow pressed on the way to a thing lets that thing go: it is not acted on.
+- The mouse works as in any room. While a handler that blocks runs or a choice is up, the arrows walk nobody.
+- With the player's actor hidden, or none in the room, the arrows go through the things as in any room.
+
+Without the key, or with `"things"`, a room is played as before.
 
 ### Calls
 
@@ -608,6 +630,32 @@ its set file wrong) is not, and the error stream says why: the first room is lef
 once, each at its first tick (a room whose function calls `r.go_to` before it waits), are held to a [technical
 ceiling](#technical-ceilings): past it the room is left, not gone on from.
 
+## A room over a room
+
+`r.visit(name, {entry = ..., args = {...}})` opens another room **over** this one, and waits until the player has left
+it: a cupboard looked into, a close view of a machine, a shop off a corridor. The room under it is held as it was (its
+objects, its words, its threads, its time), and the thread that asked goes on as it comes back:
+
+```lua
+function panel:on_click()
+  r.visit("panel_close")          -- a room of its own: its set file, its objects, its handlers
+  if starspeed.vars.get("opened") == 1 then panel:state("open") end
+end
+```
+
+- Leaving the room on top (the leave key, `r.leave`, an exit with `leave`) comes back to the one under it. A room it goes
+  on to (`r.go_to`, an exit that names one) takes its place, over the same room.
+- What the visited room has to tell goes by the script's variables (`starspeed.vars`), which both rooms read.
+- The first room's sounds that loop go on under the other. Where a room on top played a tune, the first room's own last
+  tune plays again as it comes back; a room that never asked for one (`music = "keep"`) leaves what is playing.
+- Like `r.talk` it is for a thread that blocks (the room's function or an `on_click`), and not while a choice is up. A
+  choice, a talk (`r.talk`) and the trade page can be asked for in the room on top as in any.
+- A talk a room shows enters a room the same way, by its action `room:<name>`. In that room `r.talk` is an error, as in
+  any room entered from a talk: two talks are never open at once.
+- The game is not saved while a room is over a room: the save key and Save game are refused with the game's own words,
+  and an automatic save waits, as in a page over a room. Loading a game works.
+- A room that cannot be entered ends the first with an error that says why. At most 8 rooms are open one over another.
+
 ## Trade over a room
 
 `r.trade{species = n, by = object}` opens the game's trade page with the species `n` (2 to 255) over the room, at the
@@ -647,7 +695,7 @@ from before format 6 says the action is one nothing knows, and does nothing.
 |---|---|
 | the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it. What is under it is found again at every tick, so an object that moves under a still pointer, shows, hides or changes its frame is pointed at or let go as it does, and as a handler that blocks ends |
 | a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs (where the room has a player's actor and the object a `walk_to`, as the actor arrives there: [walking](#the-players-actor)). A click on nothing walks the player's actor there, in a room with one; otherwise it does nothing |
-| Tab, the arrows, a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
+| Tab, the arrows (but where they [walk the player's actor](#walking-with-the-arrow-keys)), a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
 | Return, Space, a pad's South (`room.act`) | acts on the object pointed at; with none, points at the first |
 | Escape, a pad's East (`room.leave`) | leaves the room, whatever runs (unless it was registered with `leave = "script"`) |
 
@@ -867,7 +915,7 @@ different depth lines at most, besides those in front of everything.
 A room is drawn as every page is, through the renderer's calls: the colour under everything, the backdrop, what its
 [windows](#windows) show, the objects
 and actors in their order with the walk-behinds and the [particles](#particles) that have a depth line among them (their sprites' frames, with their layers; see
-[sprites](sprites.md#drawing); an actor at its scale, stretched nearest-neighbour about its feet from where its frame's
+[sprites](sprites.md#drawing); an actor, or an object that is `scaled`, at its scale, stretched nearest-neighbour about its feet from where its frame's
 top left corner scales to where its bottom right one does, each rounded down, and its hit test and the place of its
 words scaled the same), the particles in front of everything, the captions, the words
 said in their boxes (in the order said), the strip of a choice, and over the object pointed at its name in a panel of
@@ -1029,6 +1077,7 @@ its numbers' range; each is said as such where it is met:
 | a window's `eye` | 1048576 units either way |
 | an actor's speed | 65536 units a second |
 | entries of a room's set file | 256 |
+| rooms open one over another (`r.visit`, a talk's `room:`) | 8: the next is not entered, and the room that asked for it ends with an error |
 | rooms gone through one after another, each left for the next at its first tick (`r.go_to`, an exit) | 16: the room past it is left, not gone on from |
 | what a saved game keeps of a room (its name, arguments and state, as JSON) | 1 MiB: past it the save is refused |
 | a saved room's tick | 9223372036854775807 |

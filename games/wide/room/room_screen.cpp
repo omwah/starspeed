@@ -239,6 +239,27 @@ bool screen::start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& 
     return true;
 }
 
+bool screen::start_visit(const visit_asked& asked, std::unique_ptr<ui::screen>& page) {
+    std::string why = core::tr("room_screen.r_visit_program_opens_no");
+    if (assets_.visit) {
+        why.clear();
+        page = assets_.visit(asked.to, why);
+    }
+    if (!page) {
+        failure_ = core::tr("room_screen.r_visit", {asked.to.room, why});
+        return false;
+    }
+    visit_serial_ = asked.serial;
+    return true;
+}
+
+void screen::play_tune(ui::screen_context& ctx, std::string_view cue) {
+    tune_ = cue == "stop" ? std::string_view(cues::silence) : cue;
+    if (assets_.tunes)
+        ++*assets_.tunes;
+    ctx.play(tune_);
+}
+
 // ---- words and choices --------------------------------------------------------------------------
 
 const content::font& screen::font_of(const content::font& own, const std::string& name) const {
@@ -251,6 +272,10 @@ const content::font& screen::font_of(const content::font& own, const std::string
 }
 
 const content::font& screen::words_font(const ui::screen_context& ctx, bool small) const {
+    return font_of(game_font(ctx, small), assets_.words_in);
+}
+
+const content::font& screen::game_font(const ui::screen_context& ctx, bool small) const {
     const auto& cut = small && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     if (assets_.words.as_cut())
         return cut;
@@ -535,10 +560,10 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
         failure_ = assets_.script->error();
     for (const auto& order : d.take_sounds())
         if (order.what == sound_order::kind::music)
-            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+            play_tune(ctx, order.cue);
     stop_voices(sound_ ? sound_ : ctx.sound);
     if (assets_.script->options().music_stops_after)
-        ctx.play(cues::silence);
+        play_tune(ctx, cues::silence);
     if (found_palette_)
         ctx.renderer.set_palette(0,
                                  std::span<const content::rgb>(found_palette_->colors.data(), 256));
@@ -583,7 +608,7 @@ void screen::play_sounds(ui::screen_context& ctx) {
             }
             break;
         case sound_order::kind::music:
-            ctx.play(order.cue == "stop" ? cues::silence : std::string_view(order.cue));
+            play_tune(ctx, order.cue);
             break;
         }
     }
@@ -614,6 +639,49 @@ void screen::walk_player(int x, int y) {
     // (Past the ceiling of walks in a tick, the click goes nowhere.)
     if (d.walk(player, x, y, false))
         drop_pending();
+}
+
+bool screen::walk_by_arrows(const ui::screen_context& ctx) {
+    auto& d = *assets_.room;
+    const int player = walking_player();
+    if (!assets_.arrows_walk || player < 0)
+        return false;
+    // (Held, or pressed and let go within the tick.)
+    const auto& in = ctx.input;
+    const auto held = [&in](const char* action) {
+        return in.down(action) || in.pressed(action) ? 1 : 0;
+    };
+    const int across = held("ui.right") - held("ui.left");
+    const int down = held("ui.down") - held("ui.up");
+    if (across != 0 || down != 0) {
+        drop_pending();
+        // (What was pointed at is let go: the act key then finds what the actor has come to.)
+        pointed_ = -1;
+        by_keys_ = true;
+    }
+    d.steer(player, across, down);
+    return true;
+}
+
+int screen::nearest_thing() const {
+    const auto& d = *assets_.room;
+    const int player = walking_player();
+    if (player < 0)
+        return -1;
+    const auto& me = d.at(player).record;
+    int nearest = -1;
+    long long least = 0;
+    for (const int index : d.key_order()) {
+        const auto& to = d.at(index).record.walk_to;
+        const auto b = d.bounds(index);
+        if (index == player || (!to && !b))
+            continue;
+        const long long dx = (to ? to->first : b->x + b->w / 2) - static_cast<long long>(me.x);
+        const long long dy = (to ? to->second : b->y + b->h / 2) - static_cast<long long>(me.y);
+        if (const auto far = dx * dx + dy * dy; nearest < 0 || far < least)
+            nearest = index, least = far;
+    }
+    return nearest;
 }
 
 void screen::act(int index) {
@@ -733,13 +801,15 @@ void screen::point(ui::screen_context& ctx) {
         by_keys_ = false;
     if (!by_keys_)
         pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+    const bool arrows_walk = walk_by_arrows(ctx);
     // The keys go from one thing to the next (Shift with Tab: back).
     int way = 0;
     if (in.pressed("room.next"))
         way = in.code_down("key:left_shift") || in.code_down("key:right_shift") ? -1 : 1;
-    else if (in.pressed("room.previous") || in.pressed("ui.left") || in.pressed("ui.up"))
+    else if (in.pressed("room.previous") ||
+             (!arrows_walk && (in.pressed("ui.left") || in.pressed("ui.up"))))
         way = -1;
-    else if (in.pressed("ui.right") || in.pressed("ui.down"))
+    else if (!arrows_walk && (in.pressed("ui.right") || in.pressed("ui.down")))
         way = 1;
     if (way != 0 && !order.empty()) {
         const auto at = std::ranges::find(order, pointed_);
@@ -766,8 +836,9 @@ void screen::point(ui::screen_context& ctx) {
     } else if (pointed_ >= 0 && d.pointable(pointed_)) {
         act(pointed_);
     } else if (!order.empty()) {
-        // (With nothing chosen, the key chooses the first.)
-        pointed_ = order.front();
+        // (With nothing chosen, the key chooses the first, or, where the arrows walk, the nearest.)
+        const int near = arrows_walk ? nearest_thing() : -1;
+        pointed_ = near >= 0 ? near : order.front();
         by_keys_ = true;
     }
 }
@@ -775,8 +846,8 @@ void screen::point(ui::screen_context& ctx) {
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
-           !talk_page_ && !trade_page_ && !looks_page_ && !d.talking() && !d.leaving() &&
-           pending_act_ < 0;
+           !talk_page_ && !trade_page_ && !looks_page_ && visit_serial_ == 0 && !d.talking() &&
+           !d.leaving() && pending_act_ < 0;
 }
 
 bool screen::asks_player() const {
@@ -986,10 +1057,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (assets_.entered)
             assets_.entered();
         const auto& music = script.options().music;
-        if (music == "silence")
-            ctx.play(cues::silence);
-        else if (music != "keep")
-            ctx.play(music);
+        if (music != "keep")
+            play_tune(ctx, music == "silence" ? "stop" : music);
         if (failed(script.begin(d)))
             return finish(ctx);
     } else {
@@ -1017,6 +1086,13 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (ctx.input.pressed("room.act") && d.may_skip() && script.blocking() && !d.choice() &&
             !talk_)
             d.skip_held();
+        // (A room that was over this one has played a tune of its own: this one's comes back.)
+        if (const auto before = std::exchange(tunes_before_, std::nullopt);
+            before && *before != *assets_.tunes && !tune_.empty())
+            play_tune(ctx, std::string(tune_));
+        // (The room visited has been left: the thread that went there goes on.)
+        if (const auto visited = std::exchange(visit_serial_, 0); visited != 0)
+            d.visit_ended(visited);
         // (A talk on its own page has ended as the room comes back.)
         if (std::exchange(talk_page_, false))
             d.talk_ended(talk_serial_);
@@ -1044,6 +1120,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return finish(ctx);
     }
     if (!d.leaving()) {
+        // (The arrows walk nobody while they are another's: a handler's, or a choice's.)
+        if (const int player = d.player(); player >= 0 && (script.blocking() || d.choice()))
+            d.steer(player, 0, 0);
         if (d.choice() && assets_.answers) {
             answer_alone();
         } else if (script.blocking() && !assets_.answers && point_at_pages(ctx)) {
@@ -1091,6 +1170,10 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         if (trader_ >= 0 && failed(script.traded(d, trader_, "open", 0)))
             return finish(ctx);
     }
+    // Another room a script visits: over this one.
+    if (!page && !d.leaving())
+        if (const auto asked = d.take_visit(); asked && !start_visit(*asked, page))
+            return finish(ctx);
     if (talk_) {
         auto next = talk_.update(ctx);
         // (A game loaded or the program left from the talk: the room goes with the rest.)
@@ -1098,12 +1181,9 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             return std::move(next.through);
         if (next.over)
             end_talk();
-        // (A room is not entered from a talk in a room: the talk goes on without it.)
-        if (dynamic_cast<screen*>(next.page.get()))
-            std::fputs(
-                core::tr("room_screen.talk_room_names_room_room", {assets_.script->name()}).c_str(),
-                stderr);
-        else if (next.page)
+        // (A page of the talk's, a room among them, opens over this one: the talk goes on as it
+        // is left.)
+        if (next.page)
             page = std::move(next.page);
     }
     if (!failure_.empty())
@@ -1149,6 +1229,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     if (d.leaving())
         return finish(ctx);
     if (page) {
+        if (assets_.tunes)
+            tunes_before_ = *assets_.tunes;
         // (A page that leaves the room in view draws it behind itself, without its words.)
         page->opens_over({d.setup().space,
                           [this](ui::screen_context& on) {
@@ -1157,7 +1239,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                               picture_only_ = false;
                           },
                           [this](const ui::screen_context& on) -> const content::font& {
-                              return words_font(on);
+                              return game_font(on);
                           }});
         return ui::screen_action::push(std::move(page));
     }
@@ -1345,12 +1427,13 @@ void screen::draw(ui::screen_context& ctx) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(c.colour & 0xFF);
         int x = c.x;
-        const int width = r.text_width(words_font(ctx), c.text);
+        const auto& font = font_of(words_font(ctx), c.font);
+        const int width = r.text_width(font, c.text);
         if (c.align == sequence::align::centre)
             x -= width / 2;
         else if (c.align == sequence::align::right)
             x -= width;
-        r.draw_text({}, words_font(ctx), style, x, c.y, c.text);
+        r.draw_text({}, font, style, x, c.y, c.text);
     }
     // The words said, each in its box over who says it, and a choice's answers in the strip.
     const auto hint = ui::page_hint_for(ctx.input);

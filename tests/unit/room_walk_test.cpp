@@ -702,6 +702,46 @@ TEST(room_actor, a_walk_goes_round_an_actor_that_keeps_its_ground) {
     EXPECT_EQ(d->at(cap).path.size(), 1u);
 }
 
+TEST(room_actor,
+     the_keys_walk_an_actor_its_speed_along_walls_and_never_round_what_stands_before_it) {
+    auto d = walking_room();
+    const int cap = actor_in(*d, R"({"id": "captain", "costume": "captain", "at": [10, 60],
+                                     "speed": 70})");
+    const auto hold = [&](int across, int down, int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            d->steer(cap, across, down);
+            d->step();
+        }
+    };
+    const auto place = [&] { return walk_point{d->at(cap).record.x, d->at(cap).record.y}; };
+    // (A unit a tick, one walk of one tag however long it is held; it stands as it is let go.)
+    hold(1, 0, 1);
+    const auto walk = d->at(cap).walk;
+    const auto begun = d->at(cap).ends;
+    hold(1, 0, 19);
+    EXPECT_EQ(place(), (walk_point{30, 60}));
+    EXPECT_EQ(d->at(cap).walk, walk);
+    EXPECT_EQ(d->at(cap).ends, begun) << "its steps are not begun again at every tick";
+    d->steer(cap, 0, 0);
+    EXPECT_FALSE(d->moving(cap));
+    EXPECT_EQ(tag_of(*d, cap), "stand_e");
+    // At the hole's side it stands, facing it, and is not led round to the other side.
+    hold(1, 0, 60);
+    EXPECT_NEAR(place().first, 60, 1);
+    EXPECT_EQ(place().second, 60);
+    EXPECT_FALSE(d->moving(cap));
+    EXPECT_EQ(d->at(cap).faces, room::facing::e);
+    // Aslant at the hole's side, it goes up along it.
+    hold(1, -1, 10);
+    EXPECT_NEAR(place().first, 60, 1);
+    EXPECT_LT(place().second, 57);
+    EXPECT_EQ(tag_of(*d, cap), "walk_n");
+    // A walk to act on something is not stopped by keys that nobody holds.
+    ASSERT_TRUE(d->walk(cap, 10, 10, true));
+    d->steer(cap, 0, 0);
+    EXPECT_TRUE(d->moving(cap));
+}
+
 TEST(room_actor, a_costume_with_the_ways_between_walks_them_and_one_without_does_not) {
     auto d = walking_room();
     const int mate = actor_in(*d, R"({"id": "mate", "costume": "mate", "at": [10, 10]})");
@@ -952,6 +992,23 @@ TEST(room_actor, an_actor_is_scaled_by_where_it_stands_and_walks_slower_so) {
     EXPECT_EQ(d->bounds(far), (render::rect{9, -2, 2, 2}));
     EXPECT_EQ(d->bounds(near), (render::rect{7, 115, 6, 6}));
     EXPECT_EQ(d->speaker_place(near), (std::pair{10, 120 - 5}));
+    // An object is as large everywhere, unless it says it is scaled: then as an actor is.
+    for (const bool scaled : {false, true}) {
+        const auto crate = room::read_object({{"id", scaled ? "scaled" : "plain"},
+                                              {"sprite", "captain"},
+                                              {"tag", "stand_s"},
+                                              {"name", "a crate"},
+                                              {"at", {60, 0}},
+                                              {"scaled", scaled}},
+                                             "t", "o");
+        ASSERT_TRUE(crate) << crate.error().message;
+        const auto put = d->add(*crate);
+        ASSERT_TRUE(put) << put.error().message;
+        EXPECT_EQ(d->bounds(*put)->w, scaled ? 2 : 4);
+        d->place(*put, 60, 120);
+        EXPECT_EQ(d->bounds(*put)->w, scaled ? 6 : 4);
+        EXPECT_EQ(d->hits(*put, 62, 118), scaled) << "pointed at as it is drawn";
+    }
     // A step a tick: half a unit far off, a unit and a half near.
     ASSERT_TRUE(d->walk(far, 100, 0, false));
     ASSERT_TRUE(d->walk(near, 100, 120, false));
@@ -1382,6 +1439,51 @@ TEST(room_walk_script, a_click_whose_walk_is_refused_does_nothing) {
     EXPECT_EQ(room->pending_act(), -1);
     EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 0) << "not acted on either";
     EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel") << w.failure;
+}
+
+TEST(room_walk_script, the_arrows_walk_the_captain_where_the_set_file_gives_them_to_walking) {
+    const auto pack = script_copy("arrows", "");
+    const auto set = pack / "rooms/lamp_wheel.json";
+    auto text = text_of(set);
+    const std::string format = "\"format\": 3,";
+    ASSERT_NE(text.find(format), std::string::npos);
+    text.replace(text.find(format), format.size(), "\"format\": 6, \"arrows\": \"walk\",");
+    std::ofstream(set, std::ios::binary) << text;
+    walk_run w("arrows", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    const int cap = d.find("captain");
+    const int was = d.at(cap).record.x;
+    const auto press = [&](const char* code, int ticks) {
+        w.walk->feed(long_ebb_tests::key(code, true));
+        w.walk->run_ticks(ticks);
+        w.walk->feed(long_ebb_tests::key(code, false));
+        w.walk->run_ticks(1);
+    };
+    press("key:right", 40);
+    EXPECT_GT(d.at(cap).record.x, was + 40);
+    EXPECT_FALSE(d.moving(cap)) << "let go, it stands";
+    EXPECT_EQ(room->pointed(), -1) << "the arrows go through no things";
+    // An arrow on the way to a thing lets it go.
+    press("key:tab", 1);
+    ASSERT_GE(room->pointed(), 0);
+    ASSERT_TRUE(room->act_on(d.find("wheel")));
+    ASSERT_GE(room->pending_act(), 0);
+    press("key:right", 3);
+    EXPECT_EQ(room->pending_act(), -1);
+    EXPECT_FALSE(d.moving(cap));
+    // The act key finds the wheel, whose lever is the nearest, then pulls it; while its handler
+    // runs, the arrows walk nobody.
+    press("key:return", 1);
+    EXPECT_EQ(room->pointed(), d.find("wheel"));
+    press("key:return", 1);
+    ASSERT_TRUE(w.until_done([&] { return room->blocked(); }, 400));
+    const auto stood = d.at(cap).record.x;
+    press("key:right", 20);
+    EXPECT_EQ(d.at(cap).record.x, stood);
+    EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
 }
 
 TEST(room_walk_script, a_script_makes_an_actor_walks_it_and_turns_it) {

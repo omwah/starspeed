@@ -82,6 +82,7 @@ public:
     void after_modules(game_host& host, const vfs::vfs& files) const override {
         for (const auto& fault : pack::apply_pack_bindings(host.actions_to_set(), manifest_))
             std::fputs(core::tr("pack_run.warning_bindings", {fault}).c_str(), stderr);
+        pack::leave_out_weapon_actions(host.actions_to_set(), host.data().fight_shape.without);
         pack::apply_display(host.services(), manifest_, &files);
     }
     void load_campaign(game_host& host, const vfs::vfs& files,

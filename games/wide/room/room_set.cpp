@@ -50,7 +50,7 @@ int depth_of(std::string_view text, int most) {
 }
 
 /// The latest format of a set file this program reads (a script's objects are read as of it).
-constexpr int latest_format = 5;
+constexpr int latest_format = 6;
 
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
@@ -325,7 +325,7 @@ public:
             return in_.fail(where, core::tr("room_set.object_object_id"));
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing", "exit"},
+                       "area", "baseline", "walk_to", "facing", "exit", "scaled"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -341,6 +341,10 @@ public:
                                 core::tr("room_set.name_must_words_1_what", {text_ceiling()}));
             out.name = named->get<std::string>();
         }
+        if (one.contains("scaled") && format_ < 6)
+            return in_.fail(inside, core::tr("room_set.came_set_files_format_6", {"scaled"}));
+        if (!in_.flag(one, "scaled", out.scaled, inside))
+            return false;
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
             if (!sprite->is_string() || !sequence::plain_name(sprite->get<std::string>()))
                 return in_.fail(inside, core::tr("room_set.sprite_must_name_sprite_sprites"));
@@ -798,9 +802,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
-                 {"format", "space", "shape", "backdrop", "colour", "outline", "seed", "objects",
-                  "walkable", "walk_behinds", "scale", "actors", "entries", "windows", "emitters",
-                  "made_by", "made_print", "improved_from", "base_print"},
+                 {"format",     "space",         "shape",     "backdrop",     "colour", "outline",
+                  "seed",       "objects",       "walkable",  "walk_behinds", "scale",  "actors",
+                  "entries",    "windows",       "emitters",  "arrows",       "font",   "made_by",
+                  "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -818,6 +823,25 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
+    for (const char* key : {"arrows", "font"})
+        if (doc.contains(key) && out.format < 6) {
+            in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
+            return bad();
+        }
+    if (const auto arrows = doc.find("arrows"); arrows != doc.end()) {
+        if (*arrows != "walk" && *arrows != "things") {
+            in.fail("", core::tr("room_set.arrows_must_walk_things"));
+            return bad();
+        }
+        out.arrows_walk = *arrows == "walk";
+    }
+    if (const auto font = doc.find("font"); font != doc.end()) {
+        if (!font->is_string() || !sequence::plain_name(font->get<std::string>())) {
+            in.fail("", core::tr("room_set.font_must_name_font"));
+            return bad();
+        }
+        out.font = font->get<std::string>();
+    }
     // (What made the file and what a person has made of it since, for the studio's and the
     // generator's sake: the game does nothing with these.)
     for (const char* key : {"made_by", "made_print", "improved_from", "base_print"})

@@ -4,6 +4,9 @@
 // the objects' sprites on a tick; it draws the backdrop, the objects in their order, the captions,
 // and over what is pointed at its name (with a frame about it where the keys chose it).
 //
+// (Where the set file gives the arrows to walking, they walk the player's actor while they are
+// held, and Tab and a pad's shoulders alone go through the things.)
+//
 // The pointer points at what is under it, and a click acts on it (its `on_click`); Tab and the
 // arrows (a pad's shoulders and its pad) go from one thing pointed at to the next, and Return (a
 // pad's South) acts on the one chosen. While a handler that blocks runs, nothing is pointed at
@@ -82,6 +85,11 @@ public:
             outside;
         /// Whether what the keys or a pad chose has a frame about it (its name shows either way).
         bool outline = true;
+        /// Whether the arrows walk the player's actor, where the room has one that walks (else they
+        /// go from one thing to the next).
+        bool arrows_walk = false;
+        /// The font of the room's words, one `font` gives (empty: the game's own).
+        std::string words_in;
         /// Told once as the room is entered (before its script first runs), as an object is
         /// clicked or chosen (its id), and once as it is left.
         std::function<void()> entered;
@@ -141,6 +149,12 @@ public:
         std::function<std::unique_ptr<ui::screen>(const going_on& next, int chain,
                                                   std::string& why)>
             go;
+        /// Makes the room a script visits (`r.visit`), to open over this one: its screen, or null
+        /// with `why` (none: no room is visited).
+        std::function<std::unique_ptr<ui::screen>(const going_on& to, std::string& why)> visit;
+        /// How many tunes the game's rooms have asked for all told, each counting its own: a room
+        /// that comes back from under another plays its tune again where that one played its own.
+        std::shared_ptr<std::uint64_t> tunes;
         /// What the room's script was given, as JSON (empty: an empty table), kept for a save.
         std::string arguments;
         /// With no player (`--room --answers`, the walk): the answers its choices (and a talk's
@@ -211,8 +225,8 @@ public:
     const ui::screen* talk() const { return talk_.talk(); }
     bool talk_on_page() const { return talk_page_; }
     /// Whether the room is at a point it may be saved at: entered, no handler blocks, no choice
-    /// is up, no talk or trade page is up, the player's actor is not on its way to something to
-    /// act on, and it is not being left.
+    /// is up, no talk, trade page or other room is up, the player's actor is not on its way to
+    /// something to act on, and it is not being left.
     bool at_rest() const;
     /// A click of the player's at (`x`, `y`) of the room, made as the room next takes the player's
     /// clicks (at rest, the player's actor not on its way to act on something): `--room --clicks`.
@@ -299,6 +313,12 @@ private:
     void act_now(int index);
     /// The player's actor that clicks walk: shown, in a room with walkable areas (-1: none).
     int walking_player() const;
+    /// The arrows held walk the player's actor (`assets::arrows_walk`): whether they are the
+    /// actor's now, and so go through no things.
+    bool walk_by_arrows(const ui::screen_context& ctx);
+    /// The thing pointed at nearest to the player's actor (-1: nothing is pointed at, or no actor
+    /// walks).
+    int nearest_thing() const;
     /// The player's actor is sent to (`x`, `y`) of the room, where the room has one that walks.
     void walk_player(int x, int y);
     /// The walk to an object to act on has ended: it is acted on, unless the walk was stopped.
@@ -324,6 +344,9 @@ private:
     const content::font& font_of(const content::font& own, const std::string& name) const;
     /// The screen's font, or its small one, at the size of this room's words (`assets::words`).
     const content::font& words_font(const ui::screen_context& ctx, bool small = false) const;
+    /// The game's own, as large as on its default pages (what `words_font` is where the room names
+    /// none).
+    const content::font& game_font(const ui::screen_context& ctx, bool small = false) const;
     /// Those two fonts enlarged, made as each is first drawn (none: not enlarged).
     mutable std::array<std::optional<content::font>, 2> enlarged_;
     /// The measures of the boxes for `font`, from the default talk page's.
@@ -432,6 +455,16 @@ private:
     std::uint64_t deals_before_ = 0;
     /// Opens the trade page a script asked for (put in `page`); false where it cannot be.
     bool start_trade(const trade_asked& asked, std::unique_ptr<ui::screen>& page);
+    /// The room a script visits is open over this one: its serial (0: none is).
+    std::uint64_t visit_serial_ = 0;
+    /// Opens it (put in `page`); false where it cannot be.
+    bool start_visit(const visit_asked& asked, std::unique_ptr<ui::screen>& page);
+    /// Plays a tune (or "stop", or silence) for the room.
+    void play_tune(ui::screen_context& ctx, std::string_view cue);
+    /// The last tune the room asked for (empty: it kept what it found), and how many the rooms had
+    /// asked for as a page opened over it (none: none has).
+    std::string tune_;
+    std::optional<std::uint64_t> tunes_before_;
 };
 
 } // namespace starspeed::games::room

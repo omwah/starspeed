@@ -167,6 +167,11 @@ void director::trade_ended(std::uint64_t serial, int deals) {
         last_deals_ = deals;
 }
 
+std::uint64_t director::ask_visit(going_on to) {
+    visit_ = visit_asked{std::move(to), ++visits_asked_};
+    return visits_asked_;
+}
+
 core::result<void> director::enter_by(const room_set& set, std::string_view id) {
     const auto* const entry = set.entry(id);
     if (!entry)
@@ -463,7 +468,8 @@ std::vector<drawn> director::draw_list() const {
 
 int director::scale_of(int index) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
-    if (!o.record.actor || !o.record.actor->scaled || !scale_)
+    const bool scaled = o.record.actor ? o.record.actor->scaled : o.record.scaled;
+    if (!scaled || !scale_)
         return 100;
     return scale_->at(o.record.y);
 }
@@ -484,7 +490,7 @@ bool director::hits(int index, int x, int y) const {
         const int percent = scale_of(index);
         if (percent == 100)
             return o.figure->hits(x - o.record.x, y - o.record.y);
-        // (A scaled actor: inside its frame as drawn, and on the pixel of its frame that place
+        // (What is scaled: inside its frame as drawn, and on the pixel of its frame that place
         // comes from, rounded down.)
         const auto b = bounds(index);
         if (!b || x < b->x || y < b->y || x >= b->x + b->w || y >= b->y + b->h)
@@ -1271,6 +1277,77 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
     return id;
 }
 
+void director::steer(int index, int across, int down) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor || !walks_ || walks_->empty())
+        return;
+    if (across == 0 && down == 0) {
+        if (o.steered)
+            stop(index);
+        return;
+    }
+    count_ways();
+    walk_work work;
+    work.spent = paths_work_;
+    work.most = setup_.walk_work;
+    const auto grounds = grounds_about(index, true);
+    const walk_point from{o.record.x, o.record.y};
+    // (To a place a tenth of a second's walk ahead, found again at each tick: near enough that the
+    // way there is the way asked for, and not one round to the far side of what stands before it.)
+    const std::int64_t speed = static_cast<std::int64_t>(o.record.actor->speed) *
+                               (o.record.actor->scale_speed ? scale_of(index) : 100) / 100;
+    const int reach = static_cast<int>(std::max<std::int64_t>(speed / 10, 4));
+    const int aslant = std::max(reach * 181 / 256, 3);
+    // The way asked for, or, of one aslant, what of it is open.
+    for (const auto& [dx, dy] :
+         {std::pair{across, down}, std::pair{across, 0}, std::pair{0, down}}) {
+        const bool both = across != 0 && down != 0;
+        if ((dx == 0 && dy == 0) || (!both && (dx != across || dy != down)))
+            continue;
+        const int far = dx != 0 && dy != 0 ? aslant : reach;
+        const walk_point goal{from.first + dx * far, from.second + dy * far};
+        auto way = walks_->find(from, goal, work, grounds);
+        paths_work_ = work.spent;
+        if (way.given_up)
+            return;
+        std::int64_t length = 0;
+        walk_point at = from;
+        for (const auto& p : way.points) {
+            length += sixteenths(at, p);
+            at = p;
+        }
+        // (A way along a wall goes less far, never back. An actor outside every area, wherever it
+        // stands, walks into the nearest first.)
+        const std::int64_t gone_x = std::int64_t{at.first} - from.first;
+        const std::int64_t gone_y = std::int64_t{at.second} - from.second;
+        const bool moves = gone_x > 1 || gone_x < -1 || gone_y > 1 || gone_y < -1;
+        if (!moves || (length > 32LL * reach && walks_->area_of(from) >= 0))
+            continue;
+        if (o.walk != 0 && !o.steered)
+            end_walk(index, walk_end::stopped);
+        if (o.walk == 0)
+            o.walk = next_walk_++;
+        o.steered = true;
+        o.walk_reaches = true;
+        o.walk_goal = at;
+        o.path = std::move(way.points);
+        o.leg = 0;
+        // (It faces the way its keys ask, but for a part of it a wall takes.)
+        const bool sideways = dx != 0 && (gone_x > 1 || gone_x < -1);
+        const bool onward = dy != 0 && (gone_y > 1 || gone_y < -1);
+        const facing way_faced =
+            sideways || onward ? facing_toward(sideways ? dx : 0, onward ? dy : 0, o.eight, o.faces)
+                               : facing_toward(dx, dy, o.eight, o.faces);
+        o.faces = way_faced;
+        if (room_for_events())
+            pose(index);
+        return;
+    }
+    // (No way on: it stands, facing it.)
+    stop(index);
+    face(index, facing_toward(across, down, o.eight, o.faces));
+}
+
 void director::stop(int index) {
     if (objects_[static_cast<std::size_t>(index)].walk != 0)
         end_walk(index, walk_end::stopped);
@@ -1279,6 +1356,7 @@ void director::stop(int index) {
 void director::end_walk(int index, walk_end how) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     const std::int64_t id = std::exchange(o.walk, 0);
+    o.steered = false;
     o.path.clear();
     o.leg = 0;
     if (waited_walks_.erase(id) != 0)
@@ -1314,7 +1392,7 @@ void director::walk_on() {
         budget = std::max<std::int64_t>(budget, 1);
         const facing before = o.faces;
         // (It turns where it stands, then walks.)
-        if (!o.turning.empty() || !way_clear(i))
+        if (!o.turning.empty() || (!o.steered && !way_clear(i)))
             continue;
         while (budget > 0 && o.leg < o.path.size()) {
             const std::int64_t tx = static_cast<std::int64_t>(o.path[o.leg].first) * 256;
@@ -1326,7 +1404,7 @@ void director::walk_on() {
                 o.fx = tx, o.fy = ty;
                 budget -= length;
                 ++o.leg;
-                if (o.leg < o.path.size()) {
+                if (o.leg < o.path.size() && !o.steered) {
                     const auto& next = o.path[o.leg];
                     o.faces = facing_toward(static_cast<std::int64_t>(next.first) * 256 - o.fx,
                                             static_cast<std::int64_t>(next.second) * 256 - o.fy,

@@ -78,7 +78,7 @@ reports a part a pack's format is too low for, naming the format to say.
 | 5 | walking: set files of format 2 (walkable areas, walk-behinds, a scale line, actors, an object's `baseline`, `walk_to` and `facing`) and the actors' calls |
 | 6 | entries and exits (set files of format 3), a menu line or a sequence step that enters a room, `room:<name>:<entry>`, `room_state:`, saving in a room, and the calls `r.go_to`, `r.entry`, `r.loaded`, `r.var`, `r.set_var` and `r.trade` |
 | 7 | windows (set files of format 4), a set file's `outline` and an actor's `pilot` |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour), with their `dye_mask`; where a new game starts (`rules/new_game.json`) and `room` as a checkpoint of `rules/saving.json` |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour), with their `dye_mask`; where a new game starts (`rules/new_game.json`) and `room` as a checkpoint of `rules/saving.json`; set files of format 6 (the arrow keys that walk, the `font` of a room's words, objects that are `scaled`), a caption's `font`, and a room over a room (`r.visit`) |
 
 A set file says its own `format` too: 1 for a room, 2 with walking, 3 with entries or exits, 4 with windows. The import writes the
 lowest that holds what the map has.
