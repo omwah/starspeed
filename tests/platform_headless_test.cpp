@@ -69,6 +69,41 @@ TEST_F(platform_headless, opens_presents_and_polls) {
     EXPECT_GT((*p)->now_ns(), 0u);
 }
 
+TEST_F(platform_headless, tells_a_script_that_holds_the_game_up_of_a_quit_and_leaves_the_events) {
+    auto p = platform::sdl_platform::create({});
+    ASSERT_TRUE(p) << p.error().message;
+    std::vector<input::input_event> events;
+    EXPECT_TRUE((*p)->poll(events));
+    events.clear();
+    EXPECT_FALSE((*p)->quit_asked(true));
+    const auto press = [](SDL_Keycode key, SDL_Keymod mod) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.mod = mod;
+        e.key.down = true;
+        SDL_PushEvent(&e);
+    };
+    press(SDLK_A, SDL_KMOD_NONE);
+    press(SDLK_Q, SDL_KMOD_NONE);
+    EXPECT_FALSE((*p)->quit_asked(true));
+    // Alt-Q quits only where it is asked for, and is the game's to answer once it can.
+    press(SDLK_Q, SDL_KMOD_LALT);
+    EXPECT_FALSE((*p)->quit_asked(false));
+    EXPECT_TRUE((*p)->quit_asked(true));
+    EXPECT_TRUE((*p)->poll(events));
+    ASSERT_EQ(events.size(), 3u);
+    EXPECT_EQ(events[0].code, "key:a");
+    EXPECT_EQ(events[2].code, "key:q");
+    EXPECT_FALSE((*p)->quit_asked(true));
+    // The window closed is told at once, and by `poll` after it.
+    SDL_Event close{};
+    close.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&close);
+    EXPECT_TRUE((*p)->quit_asked(false));
+    EXPECT_FALSE((*p)->poll(events));
+}
+
 namespace {
 
 /// The pixel (`x`, `y`) of the whole window as its renderer last drew it (the software renderer

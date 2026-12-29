@@ -386,7 +386,9 @@ Escape, the right mouse button or a gamepad's east button resumes. Nothing in th
 up. Shift with Escape is the escape pod.
 
 Alt-Q on any screen, backing out of the first menu and the "Quit game" lines all ask before the program ends: Y (or
-a gamepad's south button) ends it, anything else goes back. The window's close button ends it at once.
+a gamepad's south button) ends it, anything else goes back. The window's close button ends it at once. While a
+script of a mod or a pack holds the game up there is no asking: the close button stops the script and ends the program,
+and so does Alt-Q once the game has stood still for two seconds; nothing is saved.
 
 ## Graphics detail
 

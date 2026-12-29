@@ -8,7 +8,7 @@ back, copies a 3D scene, checks the pack and draws a moment of a scene or a room
 3D scenes, conversations, rooms, encounters and star systems, described [below](#the-window).
 
 ```
-starspeed-studio [--by NAME] [--game FILE] [--history DIR] <pack dir> <command> [name=value ...]
+starspeed-studio [--by NAME] [--game FILE] [--history DIR] [--script-limit N] <pack dir> <command> [name=value ...]
 starspeed-studio [options] <pack dir> session
 starspeed-studio [options] <pack dir> agent
 ```

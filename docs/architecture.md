@@ -33,7 +33,8 @@ A layer uses only the layers above it in this list.
    SDL, and the rest builds without it.
 9. `engine/script`: the runtime of mods written in Lua (the vendored `third_party/lua`): one sandboxed state for
    each mod, with its limits and errors, kept from files and the machine. It knows nothing of games:
-   `games/common/script` loads the mods and gives them the game.
+   `games/common/script` loads the mods and gives them the game. How the program watches a call that runs long (the
+   limit a tool sets itself, and the window closed meanwhile) is in `core/script_watch.h`.
 10. `games/`: the games themselves.
 11. `app/starspeed`: the launcher. `app/studio`: [starspeed-studio](modding/experimental/studio.md), the editor
     of packs' scenes: a core with no window, which every change goes through, its command line and its window.

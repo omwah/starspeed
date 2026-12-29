@@ -588,9 +588,11 @@ TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
     const auto game =
         nlohmann::json::parse(read_text(root + "/docs/modding/schemas/game.schema.json"));
     const auto game_keys = game.at("properties");
-    for (const char* key :
-         {"id", "name", "api", "module", "display", "script", "mods", "own_rules"})
+    for (const char* key : {"id", "name", "api", "module", "display", "script", "mods", "own_rules",
+                            "script_instructions"})
         EXPECT_TRUE(game_keys.contains(key)) << key;
+    EXPECT_EQ(game_keys.at("script_instructions").at("minimum").get<std::int64_t>(),
+              games::pack::pack_manifest::fewest_script_instructions);
     const auto display = game_keys.at("display");
     EXPECT_FALSE(display.at("additionalProperties").get<bool>());
     for (const char* key : {"width", "height"}) {
@@ -602,6 +604,29 @@ TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
     EXPECT_TRUE(display.at("properties").contains("truecolour"));
     EXPECT_EQ(game_keys.at("mods").at("maxItems").get<std::size_t>(),
               games::pack::most_bundled_mods);
+}
+
+TEST(pack, may_limit_the_instructions_of_a_call_into_its_scripts) {
+    const std::string head = "id = \"x\"\nname = \"X\"\napi = 1\n";
+    const auto none = games::pack::read_pack_manifest(head);
+    ASSERT_TRUE(none) << none.error().message;
+    EXPECT_EQ(none->script_instructions, 0u);
+    const auto some = games::pack::read_pack_manifest(head + "script_instructions = 20_000_000\n");
+    ASSERT_TRUE(some) << some.error().message;
+    EXPECT_EQ(some->script_instructions, 20'000'000u);
+    games::hooks::game_data data;
+    ASSERT_TRUE(games::pack::apply_pack_options(data, *some));
+    EXPECT_EQ(data.program.script_instructions, 20'000'000u);
+    ASSERT_TRUE(games::pack::apply_pack_options(data, *none));
+    EXPECT_EQ(data.program.script_instructions, 0u);
+    for (const char* const wrong : {"0", "9999", "-1", "2.5", "\"many\"", "true"}) {
+        const auto refused =
+            games::pack::read_pack_manifest(head + "script_instructions = " + wrong + "\n");
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("'script_instructions' must be a whole number"),
+                  std::string::npos)
+            << refused.error().message;
+    }
 }
 
 TEST(pack, a_picture_keeps_its_indices_so_that_one_palette_entry_changes_only_its_own_pixels) {

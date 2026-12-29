@@ -11,13 +11,14 @@
 /// are not: the order `pairs` visits keys that are tables or functions, and when a table with weak
 /// keys or values loses entries.
 ///
-/// A mod has 64 MiB and each call into it (and each resume of a thread of
-/// its own) ten million
-/// instructions, at least. The loops of
-/// `table.insert`, `remove`, `concat`, `sort` and `move`, what `string.rep` builds, what is logged
-/// and each file required are charged as instructions (those `table` functions take no table with
-/// `__len`). Other time spent inside Lua's own functions, such as matching a pattern or joining
-/// long strings, is not counted.
+/// A mod has 64 MiB. A call into it (and a resume of a thread of its own) runs as long as it runs,
+/// unless the game sets its scripts a limit, or the tool that runs them does (`sandbox_limits`).
+/// Both count instructions, not time, so that a call ends at the same place on every machine. The
+/// loops of `table.insert`, `remove`, `concat`, `sort` and `move`, what `string.rep` builds, what
+/// is logged and each file required are charged as instructions (those `table` functions take no
+/// table with `__len`). Other time spent inside Lua's own functions, such as matching a pattern or
+/// joining long strings, is not counted. A call that runs long can be stopped from outside, as the
+/// player closes the game (`core::script_stop`): then no mod is called again.
 ///
 /// Nothing of a state is guarded outside `call`: whoever reads a value a mod gave, outside a call,
 /// reads it raw
@@ -25,6 +26,7 @@
 #include "core/error.h"
 #include "core/rng.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -44,15 +46,19 @@ struct lua_Debug;
 namespace starspeed::script {
 
 struct sandbox_limits {
-    std::size_t memory_bytes = 64u * 1024u * 1024u;   ///< for each mod's state
-    std::uint64_t instructions_per_call = 10'000'000; ///< for each call from the program into a mod
-    int hook_step = 1000;                             ///< how often the count is looked at
+    std::size_t memory_bytes = 64u * 1024u * 1024u; ///< for each mod's state
+    /// For each call from the program into a mod, as the game says (0: no limit).
+    std::uint64_t instructions_per_call = 0;
+    /// The same, as the tool that runs the scripts says (0: no limit): `core::tool_script_limit`.
+    std::uint64_t instructions_for_tool = 0;
+    int hook_step = 1000; ///< how often the count is looked at
 };
 
 enum class script_error_kind {
     syntax,            ///< the chunk does not compile
     runtime,           ///< `error()`, or an operation that failed
-    instruction_limit, ///< a call ran too long
+    instruction_limit, ///< a call ran past the game's limit, or the tool's
+    stopped,           ///< the program is closing, and stopped the call or did not make it
     memory_limit,      ///< the state wanted more memory than it may have
     host               ///< a function of the program's refused what it was given
 };
@@ -150,7 +156,7 @@ public:
 
     /// While one lives, the calls and resumes made into the mod from outside count their
     /// instructions together in `spent`, against one call's limit
-    /// (`sandbox_limits::instructions_per_call`), rather than each from nothing: what is run of the
+    /// (`sandbox_limits`, where there is one), rather than each from nothing: what is run of the
     /// mod's for one thing (a room's tick: its threads and its handlers) is bounded as one call is.
     class shared_count {
     public:
@@ -185,7 +191,7 @@ public:
     // Threads: coroutines of the mod's that the program makes and resumes (a scene that waits).
     // A mod cannot make one itself (it has no `coroutine` library); it waits by calling a function
     // of the program's that yields (`yield`). A thread runs in the mod's sandbox as a call does:
-    // each resume is one call under the call's limits (`sandbox_limits::instructions_per_call`,
+    // each resume is one call under the call's limits (`sandbox_limits`; its instructions are
     // counted afresh at each resume made outside a call; the mod's memory, shared with its other
     // calls), and its functions find the mod as from a call. `pcall` and `xpcall` can be yielded
     // across. An error in a thread, or a limit it reaches, ends that thread alone, said in the log
@@ -241,6 +247,11 @@ private:
     void end_thread(thread_id id, thread_record& record, thread_status now, thread_end why);
     /// Ends every thread (`dropped`); one that is running ends as its resume returns.
     void drop_threads();
+    /// Starts the count of a call made from outside.
+    void begin_count();
+    /// The kind and the words of the error of a call that was made to end.
+    script_error_kind ending_kind() const;
+    std::string ending_words() const;
 
     lua_runtime& owner_;
     std::string id_;
@@ -252,7 +263,11 @@ private:
     int depth_ = 0;
     bool active_ = true;
     bool loading_ = false;
-    bool over_instructions_ = false;
+    /// Why the call that runs is to end, whatever the mod catches (none: it is not).
+    enum class ending : std::uint8_t { none, game_limit, tool_limit, stopped };
+    ending ending_ = ending::none;
+    std::uint64_t unlooked_ = 0; ///< the instructions run since `core::script_stop` was last asked
+    std::optional<std::chrono::steady_clock::time_point> began_; ///< (kept once a call runs long)
     bool host_failed_ = false;
     bool program_works_ = false; ///< (see `program_work`)
     std::uint64_t* shared_ = nullptr; ///< (see `shared_count`)

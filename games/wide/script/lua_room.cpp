@@ -605,7 +605,7 @@ private:
     nlohmann::json arguments_;
     std::uint64_t serial_;
     /// The instructions the room's threads and handlers have run in the tick `spent_tick_`: one
-    /// call's worth (the sandbox's limit) for all of them in a tick, so that a tick always ends.
+    /// call's worth for all of them in a tick, where the game or the tool sets a limit.
     std::uint64_t spent_ = 0;
     std::int64_t spent_tick_ = -1;
     std::vector<thread> threads_;

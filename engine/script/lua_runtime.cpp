@@ -1,5 +1,6 @@
 #include "script/lua_runtime.h"
 
+#include "core/script_watch.h"
 #include "core/words.h"
 #include "script/lua_fail.h"
 
@@ -25,6 +26,12 @@ const char numbers_key = 'n'; ///< the numbers given to values, by value
 const char modules_key = 'm'; ///< what `require` has loaded, by name
 const char program_key = 'p'; ///< the `starspeed` table
 constexpr const char* too_long = "lua_runtime.too_long";
+constexpr const char* closing = "lua_runtime.closing";
+/// How many instructions are run between two looks at whether the program is closing (well under a
+/// hundredth of a second's).
+constexpr std::uint64_t look_step = 100'000;
+/// The elements a loop of the library's own goes over between two looks.
+constexpr lua_Integer longest_loop = 65'536;
 
 /// Numbers in ascending order, then strings by their bytes; made before any code of a mod's runs.
 constexpr const char* sorted_pairs_source = R"(
@@ -73,33 +80,71 @@ struct lua_mod::internals {
         return moved;
     }
 
-    static void count(lua_State* l, lua_Debug*) {
+    /// Ends the call: from here every instruction fails, so that nothing the mod catches lets it go
+    /// on.
+    static void end_call(lua_State* l, ending why) {
+        of(l).ending_ = why;
+        lua_sethook(l, &count, LUA_MASKCOUNT, 1);
+    }
+
+    /// Raises the error of a call that is to end.
+    static int fail_ending(lua_State* l) {
+        return lua_fail(l, of(l).ending_ == ending::stopped ? closing : too_long);
+    }
+
+    /// Asks now and then whether the program is closing. It changes nothing unless it is.
+    static void look(lua_State* l, std::uint64_t units) {
+        auto& mod = of(l);
+        mod.unlooked_ = added(mod.unlooked_, units);
+        if (mod.unlooked_ < look_step)
+            return;
+        mod.unlooked_ = 0;
+        if (!mod.began_)
+            mod.began_ = std::chrono::steady_clock::now();
+        if (core::script_stop::look(*mod.began_))
+            end_call(l, ending::stopped);
+    }
+
+    static std::uint64_t added(std::uint64_t a, std::uint64_t b) {
+        return b > UINT64_MAX - a ? UINT64_MAX : a + b;
+    }
+
+    /// Counts `units` instructions, and raises an error where the call may run no more.
+    static void run_on(lua_State* l, std::uint64_t units) {
         auto& mod = of(l);
         const auto& limits = mod.owner_.limits();
-        if (!mod.over_instructions_) {
-            mod.instructions_ += static_cast<std::uint64_t>(limits.hook_step);
-            if (mod.instructions_ < limits.instructions_per_call)
+        if (mod.ending_ == ending::none) {
+            mod.instructions_ = added(mod.instructions_, units);
+            const auto past = [&](std::uint64_t limit) {
+                return limit > 0 && mod.instructions_ >= limit;
+            };
+            const std::uint64_t game = limits.instructions_per_call,
+                                tool = limits.instructions_for_tool;
+            if (past(tool) && (game == 0 || tool < game))
+                core::note_tool_script_limit_reached(), end_call(l, ending::tool_limit);
+            else if (past(game))
+                end_call(l, ending::game_limit);
+            else
+                look(l, units);
+            if (mod.ending_ == ending::none)
                 return;
-            mod.over_instructions_ = true;
-            // (From here every instruction fails, so that nothing the mod catches lets it go on.)
-            lua_sethook(l, &count, LUA_MASKCOUNT, 1);
         }
-        lua_fail(l, too_long);
+        fail_ending(l);
+    }
+
+    static void count(lua_State* l, lua_Debug*) {
+        run_on(l, static_cast<std::uint64_t>(of(l).owner_.limits().hook_step));
     }
 
     /// Counts work a function of Lua's own is about to do, which runs no instruction, as that many
     /// instructions.
-    static void charge(lua_State* l, std::uint64_t units) {
-        auto& mod = of(l);
-        const std::uint64_t limit = mod.owner_.limits().instructions_per_call;
-        if (!mod.over_instructions_) {
-            mod.instructions_ += std::min(units, limit);
-            if (mod.instructions_ < limit)
-                return;
-            mod.over_instructions_ = true;
-            lua_sethook(l, &count, LUA_MASKCOUNT, 1);
-        }
-        lua_fail(l, too_long);
+    static void charge(lua_State* l, std::uint64_t units) { run_on(l, units); }
+
+    /// A look from inside a loop that was charged for whole before it began.
+    static void look_in_loop(lua_State* l) {
+        look(l, look_step);
+        if (of(l).ending_ != ending::none)
+            fail_ending(l);
     }
 
     /// How many a range of whole numbers holds.
@@ -158,8 +203,32 @@ struct lua_mod::internals {
 
     static int concat_values(lua_State* l) {
         const lua_Integer length = plain_length(l);
-        charge(l, range(luaL_optinteger(l, 3, 1), luaL_optinteger(l, 4, length)));
-        return pass_on(l);
+        const lua_Integer first = luaL_optinteger(l, 3, 1), last = luaL_optinteger(l, 4, length);
+        const std::uint64_t count = range(first, last);
+        charge(l, count);
+        if (count <= static_cast<std::uint64_t>(longest_loop))
+            return pass_on(l);
+        // (As the library's own, which cannot be stopped: a range may be far longer than what the
+        // table holds, where its metatable answers for the rest.)
+        std::size_t between_size = 0;
+        const char* const between = luaL_optlstring(l, 2, "", &between_size);
+        lua_settop(l, 2);
+        luaL_Buffer joined;
+        luaL_buffinit(l, &joined);
+        for (lua_Integer i = first;; ++i) {
+            lua_geti(l, 1, i);
+            if (!lua_isstring(l, -1))
+                return luaL_error(l, "invalid value (at index %I) in table for 'concat'",
+                                  static_cast<LUAI_UACINT>(i));
+            luaL_addvalue(&joined);
+            if (i == last)
+                break;
+            luaL_addlstring(&joined, between, between_size);
+            if (i % longest_loop == 0)
+                look_in_loop(l);
+        }
+        luaL_pushresult(&joined);
+        return 1;
     }
 
     static int sort_values(lua_State* l) {
@@ -168,8 +237,37 @@ struct lua_mod::internals {
     }
 
     static int move_values(lua_State* l) {
-        charge(l, range(luaL_checkinteger(l, 2), luaL_checkinteger(l, 3)));
-        return pass_on(l);
+        const lua_Integer first = luaL_checkinteger(l, 2), last = luaL_checkinteger(l, 3);
+        const std::uint64_t count = range(first, last);
+        charge(l, count);
+        // (What the library refuses it refuses itself: a range or a place that wraps round.)
+        const lua_Integer to = luaL_checkinteger(l, 4);
+        if (count <= static_cast<std::uint64_t>(longest_loop) ||
+            (first <= 0 && last >= LUA_MAXINTEGER + first) || to > LUA_MAXINTEGER - (last - first))
+            return pass_on(l);
+        // (As the library's own, which cannot be stopped: the range may be of any length, whatever
+        // the table holds.)
+        const int into = lua_isnoneornil(l, 5) ? 1 : 5;
+        if (!lua_istable(l, into) ||
+            (!lua_istable(l, 1) && luaL_getmetafield(l, 1, "__index") == LUA_TNIL))
+            return pass_on(l);
+        const auto copy = [&](lua_Integer i) {
+            lua_geti(l, 1, first + i);
+            lua_seti(l, into, to + i);
+            if (i % longest_loop == 0)
+                look_in_loop(l);
+        };
+        const lua_Integer most = last - first;
+        // (Backwards where the places overlap and are ahead, so that none is written before it is
+        // read.)
+        if (to > last || to <= first || (into != 1 && !lua_compare(l, 1, into, LUA_OPEQ)))
+            for (lua_Integer i = 0; i <= most; ++i)
+                copy(i);
+        else
+            for (lua_Integer i = most; i >= 0; --i)
+                copy(i);
+        lua_pushvalue(l, into);
+        return 1;
     }
 
     /// A function of the sandbox's that calls the program: no C++ exception goes into Lua.
@@ -334,8 +432,8 @@ struct lua_mod::internals {
     }
 
     static int caught_call_done(lua_State* l, int, lua_KContext) {
-        if (of(l).over_instructions_)
-            return lua_fail(l, too_long);
+        if (of(l).ending_ != ending::none)
+            return fail_ending(l);
         of(l).host_failed_ =
             false; // (an error the mod caught is not why a later one ends the call)
         return lua_gettop(l);
@@ -345,7 +443,7 @@ struct lua_mod::internals {
     /// which ran too long is raised where nothing is counted, so no code of the mod's may run for
     /// it.
     static int handle_error(lua_State* l) {
-        if (of(l).over_instructions_)
+        if (of(l).ending_ != ending::none)
             return 1; // (the error as it is)
         lua_pushvalue(l, lua_upvalueindex(1));
         lua_insert(l, 1);
@@ -414,7 +512,7 @@ struct lua_mod::internals {
 
     /// What goes with an error out of a call: its words, and the calls that led to it.
     static int explain(lua_State* l) {
-        if (!of(l).over_instructions_) // (as above: showing a value can run the mod's code)
+        if (of(l).ending_ == ending::none) // (as above: showing a value can run the mod's code)
             push_shown(l, 1);
         luaL_traceback(l, l, nullptr, 1);
         of(l).traceback_ = lua_tostring(l, -1);
@@ -588,6 +686,30 @@ int lua_mod::make_function(host_function fn) {
     return luaL_ref(state_, LUA_REGISTRYINDEX);
 }
 
+void lua_mod::begin_count() {
+    instructions_ = shared_ ? *shared_ : 0;
+    unlooked_ = 0;
+    began_.reset();
+    ending_ = ending::none;
+    host_failed_ = false;
+    traceback_.clear();
+}
+
+script_error_kind lua_mod::ending_kind() const {
+    return ending_ == ending::stopped ? script_error_kind::stopped
+                                      : script_error_kind::instruction_limit;
+}
+
+std::string lua_mod::ending_words() const {
+    if (ending_ == ending::stopped)
+        return core::tr(closing);
+    const auto& limits = owner_.limits();
+    return ending_ == ending::tool_limit ? core::tr("lua_runtime.too_long_for_tool",
+                                                    {std::to_string(limits.instructions_for_tool)})
+                                         : core::tr("lua_runtime.too_long_for_game",
+                                                    {std::to_string(limits.instructions_per_call)});
+}
+
 std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     const int below = lua_gettop(state_) - arguments - 1;
     if (!active_) {
@@ -595,10 +717,13 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
         return std::unexpected(script_error{
             id_, script_error_kind::runtime, core::tr("lua_runtime.mod_switched_off"), {}});
     }
+    if (core::script_stop::stopped()) {
+        lua_settop(state_, below);
+        return std::unexpected(
+            script_error{id_, script_error_kind::stopped, core::tr(closing), {}});
+    }
     if (depth_ == 0) {
-        instructions_ = shared_ ? *shared_ : 0;
-        over_instructions_ = host_failed_ = false;
-        traceback_.clear();
+        begin_count();
         lua_sethook(state_, &internals::count, LUA_MASKCOUNT, owner_.limits().hook_step);
     }
     lua_pushcfunction(state_, &internals::explain);
@@ -610,17 +735,17 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     --depth_;
     if (depth_ == 0 && shared_)
         *shared_ = instructions_;
-    if (over_instructions_ && running_)
+    if (ending_ != ending::none && running_)
         // (A call made by a thread's function: the thread runs no further instruction either.)
         lua_sethook(running_, &internals::count, LUA_MASKCOUNT, 1);
-    if (status == LUA_OK && !over_instructions_) {
+    if (status == LUA_OK && ending_ == ending::none) {
         lua_remove(state_, below + 1);
         return {};
     }
     script_error error{id_, script_error_kind::runtime, {}, traceback_};
-    if (over_instructions_) {
-        error.kind = script_error_kind::instruction_limit;
-        error.message = core::tr(too_long);
+    if (ending_ != ending::none) {
+        error.kind = ending_kind();
+        error.message = ending_words();
     } else if (status == LUA_ERRMEM) {
         error.kind = script_error_kind::memory_limit;
     } else if (host_failed_) {
@@ -639,6 +764,9 @@ void lua_mod::switch_off(const script_error& why) {
     if (!active_)
         return;
     active_ = false;
+    // (As the program closes, only the mod whose call was stopped is told of.)
+    if (why.kind == script_error_kind::stopped && ending_ != ending::stopped)
+        return;
     owner_.log(id_, core::tr("lua_runtime.switched_off", {why.message}));
 }
 
@@ -687,8 +815,10 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
         end_thread(id, record, thread_status::failed, thread_end::failed);
         return refuse(core::tr("lua_runtime.mod_switched_off"));
     }
-    if (depth_ > 0 && over_instructions_)
-        return refuse(core::tr(too_long));
+    if (depth_ > 0 && ending_ != ending::none)
+        return refuse(ending_words());
+    if (core::script_stop::stopped())
+        return refuse(core::tr(closing));
     lua_State* const thread = record.state;
     {
         const program_work work(*this);
@@ -703,14 +833,12 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     lua_xmove(state_, thread, arguments);
     const int given = record.started ? arguments : lua_gettop(thread) - 1;
     if (depth_ == 0) {
-        instructions_ = shared_ ? *shared_ : 0;
-        over_instructions_ = host_failed_ = false;
-        traceback_.clear();
+        begin_count();
         // (The main state's too, for a call the thread's functions make into the mod.)
         lua_sethook(state_, &internals::count, LUA_MASKCOUNT, owner_.limits().hook_step);
     }
     lua_sethook(thread, &internals::count, LUA_MASKCOUNT,
-                over_instructions_ ? 1 : owner_.limits().hook_step);
+                ending_ != ending::none ? 1 : owner_.limits().hook_step);
     record.status = thread_status::running;
     record.started = true;
     running_ = thread;
@@ -730,8 +858,8 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
         threads_.erase(id);
         return thread_resumed{true, 0};
     }
-    const bool ended_well = status == LUA_OK && !over_instructions_;
-    if ((status == LUA_YIELD && !over_instructions_) || ended_well) {
+    const bool ended_well = status == LUA_OK && ending_ == ending::none;
+    if ((status == LUA_YIELD && ending_ == ending::none) || ended_well) {
         bool room = false;
         {
             const program_work work(*this);
@@ -748,9 +876,9 @@ std::expected<thread_resumed, script_error> lua_mod::resume(thread_id id, int ar
     }
 
     script_error error{id_, script_error_kind::runtime, {}, {}};
-    if (over_instructions_) {
-        error.kind = script_error_kind::instruction_limit;
-        error.message = core::tr(too_long);
+    if (ending_ != ending::none) {
+        error.kind = ending_kind();
+        error.message = ending_words();
     } else if (status == LUA_ERRMEM) {
         error.kind = script_error_kind::memory_limit;
     } else if (host_failed_) {

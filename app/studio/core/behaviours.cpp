@@ -1,5 +1,6 @@
 #include "studio/core/behaviours.h"
 
+#include "core/script_watch.h"
 #include "games/common/script/builtin_scripts.h"
 #include "games/common/script/fleet_ships_told.h"
 #include "games/common/script/lua_store.h"
@@ -166,7 +167,9 @@ core::result<json> read_behaviours(const project& pack, const held_game& game,
             return core::fail(core::errc::not_found, tr("behaviours.no_such_script_programs"));
         return std::string(carried);
     };
-    starspeed::script::lua_runtime runtime(std::move(services));
+    starspeed::script::lua_runtime runtime(
+        std::move(services), {.instructions_per_call = game.data().program.script_instructions,
+                              .instructions_for_tool = core::tool_script_limit()});
     auto& mod = runtime.open("studio");
     mod.define("asked", [&asked](lua_State* l) {
         games::script::push_json(l, asked);

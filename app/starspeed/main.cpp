@@ -18,6 +18,7 @@
 #include "core/fnv.h"
 #include "core/frame_stages.h"
 #include "core/program_folder.h"
+#include "core/script_watch.h"
 #include "core/sim_clock.h"
 #include "core/words.h"
 #include "dos16/audio/opl_synth.h"
@@ -145,6 +146,9 @@ struct options {
                              // each mark
     int mark_every = 0;      // --mark-every N: with --record, a mark every N ticks
     std::optional<std::uint32_t> seed; // --seed N: the random stream's start
+    // --script-limit N: the most instructions a call into a script may run, in a run with no window
+    // (also STARSPEED_SCRIPT_LIMIT; 0: no limit)
+    std::optional<std::uint64_t> script_limit;
     fs::path allow_files;              // --allow-files FILE: the files the run may read
     fs::path trace_files;              // --trace-files FILE: where the files asked for are written
     std::optional<bool> vsync; // --vsync on|low-latency: over the settings (also STARSPEED_VSYNC)
@@ -404,6 +408,12 @@ bool parse_args(int argc, char** argv, options& o) {
             if (*v == '\0' || *end != '\0' || n < 0 || n > 0xffffffffll)
                 return false;
             o.seed = static_cast<std::uint32_t>(n);
+        } else if (a == "--script-limit" && (v = value())) {
+            o.script_limit = core::script_limit_of(v);
+            if (!o.script_limit) {
+                std::fputs(core::tr("run.script_limit", {v}).c_str(), stderr);
+                return false;
+            }
         } else if (a == "--allow-files" && (v = value()))
             o.allow_files = v;
         else if (a == "--trace-files" && (v = value()))
@@ -666,6 +676,17 @@ bool asked_for_refused_file(const vfs::vfs& files) {
     return true;
 }
 
+/// Whether a call of a recording's scripts was ended by this run's own limit (and says so, the
+/// first time): from there on it is not the game that was recorded.
+bool script_limit_told() {
+    static bool told = false;
+    if (!core::tool_script_limit_reached())
+        return false;
+    if (!std::exchange(told, true))
+        std::fputs(core::tr("main.replay_script_limit").c_str(), stderr);
+    return true;
+}
+
 /// Whether the picture `frame` is all one colour, and if it is, the words that say so.
 std::string one_colour_in(const content::image& frame) {
     if (frame.width <= 0 || frame.height <= 0 || !frame.valid())
@@ -840,11 +861,11 @@ int run_replay(games::session& session, const games::headless_run::probe& state,
                const input::recording& recording, const options& o, const vfs::vfs& files,
                int tick_rate) {
     games::headless_run run(session, state);
-    run.stop_when([&files] { return asked_for_refused_file(files); });
+    run.stop_when([&files] { return asked_for_refused_file(files) || script_limit_told(); });
     run.hash_pictures(!o.picture_hashes.empty());
     const bool finished = run.play(recording);
     if (run.stopped())
-        return 3;
+        return files.refused().empty() ? 1 : 3;
     if (run.diverged_at()) {
         std::fprintf(
             stderr, "%s\n",
@@ -967,6 +988,14 @@ int launch(int argc, char** argv) {
     // (A video is made with no window, as a shot is.)
     const bool headless = job || !o.shot.empty() || !o.video.empty() || replaying || o.walk ||
                           ((!o.scene3d.empty() || !o.room.empty()) && o.scene3d_ticks);
+    // (With no player to close a window on a script that never ends, the run ends it itself and
+    // says so. A game played has no limit but its own.)
+    if (o.script_limit && !headless) {
+        std::fputs(core::tr("main.script_limit_window").c_str(), stderr);
+        return 2;
+    }
+    if (headless)
+        core::set_tool_script_limit(core::tool_script_limit_for(o.script_limit));
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
@@ -1263,6 +1292,15 @@ int launch(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", given.error().message.c_str());
         return 1;
     }
+    // (No window is open yet to be closed: a script that holds the start up is told of, for whoever
+    // started the game to stop it.)
+    std::optional<core::script_stop> starting;
+    if (!headless)
+        starting.emplace([told = false](std::chrono::nanoseconds ran) mutable {
+            if (ran >= std::chrono::seconds(5) && !std::exchange(told, true))
+                std::fputs(core::tr("main.script_holds_start_up").c_str(), stderr);
+            return false;
+        });
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
@@ -1611,7 +1649,8 @@ int launch(int argc, char** argv) {
     std::optional<games::headless_run> replay;
     if (replaying) {
         replay.emplace(session, [engine] { return engine ? engine->state_hash() : 0; });
-        replay->stop_when([&files] { return asked_for_refused_file(files); });
+        replay->stop_when(
+            [&files] { return asked_for_refused_file(files) || script_limit_told(); });
         replay->scale_pointer(pointer_times);
     }
     if (!o.scene3d.empty() && headless && o.video.empty())
@@ -1860,11 +1899,22 @@ int launch(int argc, char** argv) {
                            return engine ? engine->state_hash() : 0;
                        }));
     };
+    // (A script that holds the game up, for however long, is stopped as the player closes the
+    // window. Until then nothing of the game is changed by the asking.)
+    starting.reset();
+    const core::script_stop stop([&plat](std::chrono::nanoseconds ran) {
+        return (*plat)->quit_asked(ran >= platform::sdl_platform::keys_quit_after);
+    });
     schedule.add("screens", [&](sim::world&) {
         // (A pass runs more ticks than one: none follows the one the game ended at.)
         if (!running)
             return;
         running = session.tick();
+        // (A tick a script was stopped in is not one of the game's: nothing is recorded of it.)
+        if (core::script_stop::stopped()) {
+            running = false;
+            return;
+        }
         player.tick(); // (the device's driver steps here)
         ++ticks_done;
         if (!o.record.empty() && o.mark_every > 0 &&
@@ -2225,7 +2275,7 @@ int launch(int argc, char** argv) {
             last_drawn_ns));
     }
     if (!o.record.empty()) {
-        if (checked_at != ticks_done || ticks_done == 0)
+        if ((checked_at != ticks_done || ticks_done == 0) && !core::script_stop::stopped())
             check_recorded();
         const auto written =
             record_files.finish(input::recording_text(recorder.finish(ticks_done)));
@@ -2273,5 +2323,6 @@ void take_words(int argc, char** argv) {
 int main(int argc, char** argv) {
     take_words(argc, argv);
     const int status = launch(argc, argv);
-    return files_refused ? 3 : status;
+    // (A run with no window whose own limit ended a script did not do all it was asked.)
+    return files_refused ? 3 : status == 0 && core::tool_script_limit_reached() ? 1 : status;
 }

@@ -1,4 +1,5 @@
 #include "core/fnv.h"
+#include "core/script_watch.h"
 #include "core/words.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/save_description.h"
@@ -362,6 +363,10 @@ constexpr const char* throwaway_words = "campaign_save.throwaway_words";
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     if (throwaway_)
         return fail(errc::unsupported, core::tr(throwaway_words));
+    // (A script was stopped in the middle of what it did, as the player closed the game: the game
+    // as it stands is not one to keep.)
+    if (core::script_stop::stopped())
+        return fail(errc::unsupported, core::tr("lua_runtime.closing"));
     publish(hooks::before_save{});
     nlohmann::json doc;
     try {

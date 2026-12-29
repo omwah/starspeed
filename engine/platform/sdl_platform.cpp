@@ -46,6 +46,9 @@ struct sdl_platform::impl {
     std::atomic<audio::audio_source*> source{nullptr};
     std::atomic<float> volume{1.0f};
     std::map<SDL_JoystickID, SDL_Gamepad*> pads;
+    /// The window was closed, or Alt-Q pressed since the last `poll` (see `quit_asked`). Atomic, as
+    /// an event may come on a thread of SDL's own.
+    std::atomic<bool> close_asked{false}, keys_asked{false};
     int stick_x = 0, stick_y = 0;
     std::map<SDL_JoystickID, axis_pushes> pushes; ///< what each gamepad's sticks and triggers hold
     std::vector<std::int16_t> scratch;
@@ -325,6 +328,17 @@ struct sdl_platform::impl {
 
 namespace {
 
+/// Called by SDL as each event comes, before it is queued (on whichever thread it comes on).
+bool SDLCALL see_quit(void* user, SDL_Event* e) {
+    auto* const p = static_cast<sdl_platform::impl*>(user);
+    if (e->type == SDL_EVENT_QUIT)
+        p->close_asked = true;
+    else if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.key == SDLK_Q &&
+             (e->key.mod & SDL_KMOD_ALT))
+        p->keys_asked = true;
+    return true;
+}
+
 // Called by SDL on its audio thread whenever the device wants more data.
 void SDLCALL audio_callback(void* user, SDL_AudioStream* stream, int additional, int /*total*/) {
     auto* p = static_cast<sdl_platform::impl*>(user);
@@ -373,6 +387,7 @@ bool hardware_vulkan() {
 sdl_platform::sdl_platform() : impl_(std::make_unique<impl>()) {}
 
 sdl_platform::~sdl_platform() {
+    SDL_RemoveEventWatch(&see_quit, impl_.get());
     if (impl_->audio)
         SDL_DestroyAudioStream(impl_->audio); // stops the callback first
     for (auto& [id, pad] : impl_->pads)
@@ -403,6 +418,7 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     }
     std::unique_ptr<sdl_platform> p(new sdl_platform);
     auto& i = *p->impl_;
+    SDL_AddEventWatch(&see_quit, &i);
     i.sample_rate = c.sample_rate;
     i.logical_w = c.logical_width;
     i.logical_h = c.logical_height;
@@ -960,7 +976,14 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             break;
         }
     }
-    return keep_running;
+    i.keys_asked = false; // (the game answers them)
+    // (A queue that was full, as after a long wait, may have dropped the event itself.)
+    return keep_running && !i.close_asked;
+}
+
+bool sdl_platform::quit_asked(bool by_keys) {
+    SDL_PumpEvents();
+    return impl_->close_asked || (by_keys && impl_->keys_asked);
 }
 
 void sdl_platform::set_mouse_captured(bool captured) {

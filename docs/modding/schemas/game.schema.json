@@ -74,6 +74,12 @@
             "pattern": "^[^\\\\:/][^\\\\:]{0,198}\\.lua$",
             "maxLength": 200
         },
+        "script_instructions": {
+            "description":
+                "The most Lua instructions one call into a script may run (pack format 11): a call that runs past it ends in an error. It counts instructions and not time, so that a call ends at the same place on every machine and a recording plays the same. Without the key a call has no limit.",
+            "type": "integer",
+            "minimum": 10000
+        },
         "bindings": {
             "description":
                 "The game's own default keys and buttons (pack format 11), as the settings file's [bindings]: for each action a list of codes, which takes the place of its default ones; an empty list leaves it none. The player's settings go over them.",

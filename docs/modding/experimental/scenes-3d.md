@@ -796,8 +796,9 @@ dropped where it waits, its `on_skip` runs once, its sounds stop, and it ends (`
 by itself, its `on_end` runs once. `on_skip` and `on_end` are run as a handler is: they cannot wait (`s.wait` there is
 an error), and what they draw over the picture is not seen.
 
-An error in the scene's function, or a limit it reaches (ten million instructions from one wait to the next, the
-mod's 64 MiB), ends the scene: the log says why, with the file and the line; neither `on_skip` nor `on_end` runs; the
+An error in the scene's function, or a limit it reaches (the mod's 64 MiB, or the
+[`script_instructions`](packs.md#a-limit-on-the-scripts-script_instructions) of a pack that sets them, from one wait to
+the next), ends the scene: the log says why, with the file and the line; neither `on_skip` nor `on_end` runs; the
 mod stays on. An error in `on_skip` or `on_end` is said in the log and leaves the mod on too. Every call checks what
 it is given and raises an error naming the call where something is wrong (an unknown body, camera or path, a value
 out of range, a key a call does not take).
@@ -972,5 +973,5 @@ or script cannot run the program out of memory or out of its numbers' range; eac
 | the ticks of one wait, one motion, one blend, one shake or one ramp of the drive | 2147483647 |
 | blasts shown at once, shots in flight at once, beams shown at once, blows struck in one tick | 4096 each |
 | flashes and sparks of blows shown at once | 64, the fights' own (the oldest goes first) |
-| the instructions run from one wait to the next | ten million (the sandbox's, for each call) |
+| the instructions run from one wait to the next | no limit, or the one the pack sets on a call ([`script_instructions`](packs.md#a-limit-on-the-scripts-script_instructions)) |
 | the memory of the script | 64 MiB (the sandbox's, shared with its handlers) |

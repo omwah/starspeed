@@ -414,4 +414,45 @@ TEST(pack_check_text, the_option_is_read_from_the_command_line_and_needs_a_trace
         << both_out.str(); // (the new scene is not in the ledger: a fault, which is not a warning)
 }
 
+// ---------------------------------------------------------------- scripts that never end
+
+TEST(pack_check_text, a_script_that_never_ends_is_a_fault_by_the_tools_own_limit_or_the_packs) {
+    const auto pack = copy_of_example("never_ends");
+    const auto check = [&](std::vector<std::string> more, int status) {
+        std::ostringstream out, err;
+        more.insert(more.begin(), {"check", pack.string()});
+        EXPECT_EQ(run(more, out, err), status) << out.str() << err.str();
+        return out.str() + err.str();
+    };
+    // (An ordinary pack keeps far within a small limit.)
+    EXPECT_EQ(check({"--script-limit", "2000000"}, 0), "");
+    const auto script = pack / "scripts/wheel.lua";
+    write(script, text_of(script) + "\nwhile true do end\n");
+    EXPECT_NE(
+        check({"--script-limit", "2000000"}, 1).find("past the 2000000 instructions this run"),
+        std::string::npos);
+    // The pack's own limit, whatever the tool's.
+    const auto toml = text_of(pack / "game.toml");
+    write(pack / "game.toml", "script_instructions = 3000000\n" + toml);
+    EXPECT_NE(check({"--script-limit", "0"}, 1).find("past the 3000000 instructions the game lets"),
+              std::string::npos);
+    for (const char* const wrong : {"-1", "many", "1.5"})
+        EXPECT_NE(check({"--script-limit", wrong}, 2).find("takes a whole number"),
+                  std::string::npos);
+}
+
+TEST(pack_check_text, a_packs_limit_on_its_scripts_is_judged_and_needs_its_format) {
+    const auto pack = copy_of_example("script_instructions");
+    const auto toml = text_of(pack / "game.toml");
+    write(pack / "game.toml", "script_instructions = 50000000\n" + toml);
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    write(pack / "game.toml", "script_instructions = 500\n" + toml);
+    EXPECT_FALSE(told(check_pack(pack), "game.toml", "", "10000 or more").empty())
+        << all_of(check_pack(pack));
+    write(pack / "game.toml", "script_instructions = 50000000\n" + toml);
+    edit(pack / "game.toml", "format = 11", "format = 10");
+    EXPECT_FALSE(told(check_pack(pack), "game.toml", "format", "script_instructions").empty())
+        << all_of(check_pack(pack));
+}
+
 } // namespace

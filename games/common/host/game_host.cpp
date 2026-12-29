@@ -340,6 +340,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     };
     sources.data = &data_;
     sources.game_module = game_module_;
+    sources.script_instructions = data_.program.script_instructions;
     sources.requests = requests_;
     for (const auto& module : table)
         if (module.scripts)

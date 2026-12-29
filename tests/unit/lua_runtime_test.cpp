@@ -1,6 +1,8 @@
 // What a mod written in Lua is given, and what it is kept from: each rule of the sandbox.
+#include "core/script_watch.h"
 #include "script/lua_runtime.h"
 
+#include <chrono>
 #include <gtest/gtest.h>
 #include <lauxlib.h>
 #include <lua.h>
@@ -292,15 +294,124 @@ TEST(lua_runtime, keeps_a_mod_within_its_memory) {
     EXPECT_TRUE(huge) << "a comment takes no memory to keep";
 }
 
-TEST(lua_runtime, has_64_mib_and_ten_million_instructions_for_a_mod) {
+TEST(lua_runtime, has_64_mib_for_a_mod_and_no_limit_on_how_long_a_call_runs) {
     const sandbox_limits limits;
     EXPECT_EQ(limits.memory_bytes, 64u * 1024u * 1024u);
-    EXPECT_EQ(limits.instructions_per_call, 10'000'000u);
+    EXPECT_EQ(limits.instructions_per_call, 0u);
+    EXPECT_EQ(limits.instructions_for_tool, 0u);
     box b;
     EXPECT_EQ(
         b.printed(
-            "local s = string.rep('x', 24 * 1024 * 1024) for i = 1, 4000000 do end print(#s)"),
+            "local s = string.rep('x', 24 * 1024 * 1024) for i = 1, 40000000 do end print(#s)"),
         "25165824");
+}
+
+TEST(lua_runtime, ends_a_call_at_the_lower_of_the_games_limit_and_the_tools_and_says_whose_it_is) {
+    const auto why = [](std::uint64_t game, std::uint64_t tool) {
+        sandbox_limits limits;
+        limits.instructions_per_call = game;
+        limits.instructions_for_tool = tool;
+        box b(limits);
+        const auto ran = b.run("while true do end");
+        EXPECT_FALSE(ran);
+        EXPECT_EQ(ran.error().kind, script_error_kind::instruction_limit);
+        return ran.error().message;
+    };
+    for (const auto& words : {why(50'000, 0), why(50'000, 70'000), why(50'000, 50'000)}) {
+        EXPECT_NE(words.find("ran too long"), std::string::npos) << words;
+        EXPECT_NE(words.find("50000"), std::string::npos) << words;
+        EXPECT_NE(words.find("script_instructions"), std::string::npos) << words;
+    }
+    EXPECT_FALSE(why(0, 60'000).find("--script-limit") == std::string::npos);
+    EXPECT_TRUE(core::tool_script_limit_reached());
+    EXPECT_NE(why(90'000, 60'000).find("60000"), std::string::npos);
+}
+
+TEST(lua_runtime, reads_a_tools_limit) {
+    EXPECT_EQ(core::script_limit_of("50000000"), 50'000'000u);
+    EXPECT_EQ(core::script_limit_of("0"), 0u);
+    for (const char* const wrong : {"", "-1", "1e9", "5 ", "many", "99999999999999999999"})
+        EXPECT_FALSE(core::script_limit_of(wrong)) << wrong;
+    EXPECT_EQ(core::tool_script_limit_for(7), 7u);
+}
+
+// A call with no limit is stopped as the player closes the game, whatever it catches or loops in,
+// and no script is called after it until the stop is gone.
+TEST(lua_runtime, stops_a_call_as_the_program_closes) {
+    for (const char* const endless :
+         {"while true do end", "while true do pcall(function() while true do end end) end",
+          "local n = 0 while true do table.sort({3, 2, 1}) n = n + 1 end",
+          "table.move({}, 1, math.maxinteger - 1, 2)",
+          "table.move({}, 1, math.maxinteger - 1, 2, {})",
+          "table.move('', 1, math.maxinteger - 1, 2, {})",
+          "getmetatable('').__index = string.sub "
+          "table.concat(setmetatable({}, {__index = ''}), '', 1, math.maxinteger)"}) {
+        box b;
+        ASSERT_TRUE(b.run("function add() return 'added' end", "other"));
+        lua_mod& other = *b.runtime.mod("other");
+        int asked = 0;
+        {
+            const core::script_stop stop([&asked](std::chrono::nanoseconds ran) {
+                EXPECT_GE(ran, std::chrono::milliseconds(100));
+                return ++asked == 2;
+            });
+            const auto ran = b.run(endless);
+            ASSERT_FALSE(ran) << endless;
+            EXPECT_EQ(ran.error().kind, script_error_kind::stopped) << ran.error().message;
+            EXPECT_EQ(asked, 2);
+            EXPECT_TRUE(core::script_stop::stopped());
+            b.runtime.mod("m")->switch_off(ran.error());
+            const auto after = b.call(other, "add");
+            ASSERT_FALSE(after);
+            EXPECT_EQ(after.error().kind, script_error_kind::stopped);
+            EXPECT_EQ(lua_gettop(other.state()), 0);
+        }
+        EXPECT_EQ(b.log, (std::vector<std::string>{
+                             "m: switched off: the script was stopped, as the game is closing"}));
+        EXPECT_FALSE(core::script_stop::stopped());
+        EXPECT_EQ(b.call(other, "add").value_or("failed"), "added");
+    }
+}
+
+TEST(lua_runtime, a_call_that_is_asked_after_and_not_stopped_runs_as_ever) {
+    const char* const work = "local n = 0 for i = 1, 60000000 do n = n + i % 7 end print(n)";
+    box alone;
+    const auto plain = alone.printed(work);
+    int asked = 0;
+    const core::script_stop stop([&asked](std::chrono::nanoseconds) { return ++asked < 0; });
+    box b;
+    EXPECT_EQ(b.printed(work), plain);
+    EXPECT_GT(asked, 0);
+}
+
+// (A long loop of the library's is made of the sandbox's own steps: it comes to the same.)
+TEST(lua_runtime, moves_and_joins_long_lists_as_the_library_does) {
+    box b;
+    EXPECT_EQ(b.printed(R"(
+        local n = 200000
+        local function list() local t = {} for i = 1, n do t[i] = i end return t end
+        local function same(t, from, first)
+            for i = 0, n - 1 do if t[from + i] ~= first + i then return "differs at " .. i end end
+            return #t
+        end
+        print(same(table.move(list(), 1, n, 2), 2, 1))
+        print(same(table.move(list(), 1, n, 3, {0, 0}), 3, 1))
+        local back = table.move(list(), 1, n, -4)
+        print(back[-4], back[n - 5], back[n - 4], back[n])
+        local own = list()
+        print(rawequal(table.move(own, 1, n, 5, own), own), own[4], own[5], own[n + 4])
+        local text = table.concat(list(), ",")
+        local wanted = 0
+        for i = 1, n do wanted = wanted + #tostring(i) + 1 end
+        print(#text == wanted - 1, text:sub(1, 8), text:sub(-13))
+        print(#table.concat(list(), "", 2, n - 1), pcall(table.concat, list(), "", 1, n + 1))
+        print(pcall(table.move, {}, 1, math.maxinteger, 2))
+        print(pcall(table.move, {}, 0, math.maxinteger, 1))
+        print((pcall(table.move, nil, 1, n, 2)), (pcall(table.move, {}, 1, n, 2, 7))))"),
+              "200001|200002|1\t200000\t199996\t200000|true\t4\t1\t200000|"
+              "true\t1,2,3,4,\t199999,200000|1088888\tfalse\tinvalid value (at index 200001) in "
+              "table for 'concat'|false\tbad argument #4 to '?' (destination wrap around)|"
+              "false\tbad argument #3 to '?' (too many elements to move)|false\tfalse");
 }
 
 TEST(lua_runtime, keeps_one_mods_globals_from_another) {

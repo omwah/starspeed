@@ -75,6 +75,7 @@ prints (as [the flying example](../../../packs/examples/small-flight/README.md) 
 | `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
 | `--scene3d NAME` | play the [3D scene](scenes-3d.md#trying-a-scene) a script registered as NAME, alone, with no game; `--args JSON`, `--log` (a line for each call of its script), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys` or `--walk` |
 | `--room NAME` | enter the [room](rooms.md#trying-a-room) a script registered as NAME, alone, in a new game; `--entry NAME` (one of its set file's entries), `--args JSON`, `--clicks "x,y;..."` (clicks at places of the room, each as it next takes one), `--answers N,N,...` (no player: its choices answered at once, words skipped, pages over it closed), `--ticks N`, `--shot FILE.png` and `--shot-tick N` go with it. Not with `--replay`, `--keys`, `--record`, `--walk`, `--scene3d`, `--log`, `--ending`, `--import-sav` or `--fight`. Without `--ticks`, a run with no window stops after 360,000 ticks (a technical ceiling) |
+| `--script-limit N` | in a run with no window: the most instructions one call into a script may run (1,000,000,000 unless said, 0 for no limit). See [a script that never ends](#a-script-that-never-ends) |
 | `--walk-ticks N` | with `--walk`: the most ticks a [3D scene](scenes-3d.md#checking-scenes) is played for, and a playing of a [room](rooms.md#checking-rooms) (1 to 2147483647; 360,000 and 36,000 by default, the walk's technical ceilings) |
 
 `tools/picture_hashes.sh` uses `--picture-hashes` to compare how pictures are drawn between two builds: it plays five
@@ -98,6 +99,25 @@ The recording also holds a check of the game's state once a second (`70 check <h
 the same stops and says at which tick. The pointer is put where
 a screen asks for it before each tick, which a window does once a frame; a recording of a game that is played in the
 window can therefore differ at a pointer-placing screen from its replay, if the window runs several ticks a frame.
+
+### A script that never ends
+
+A game that is played does not limit its scripts unless [the pack does](packs.md#a-limit-on-the-scripts-script_instructions):
+the player closes the window on one that never ends. A run with no window has no one to do that, so it ends such a script
+itself and says so in the log: `the call ran too long: past the 1000000000 instructions this run lets one call run`. These
+runs do it: `--walk`, `--shot`, `--replay` (with `--video` and `--film` too), `--video`, `--scene3d` and `--room` with `--ticks`, a
+benchmark, `starspeed-pack check`, and everything the studio runs.
+
+- One call may run 1,000,000,000 Lua instructions, some seconds of a processor's time. `--script-limit N` sets another
+  number (`starspeed`, `starspeed-pack check` and `starspeed-studio` take it), and `--script-limit 0` none. The variable
+  `STARSPEED_SCRIPT_LIMIT` does the same for every run that is not given the option, a benchmark's among them.
+- The pack's own limit holds as well: the lower of the two ends the call.
+- A run of `starspeed` that ended a script so exits with 1, and a replay stops there: from there on it is not the game
+  that was recorded.
+- `--script-limit` is refused with a window: a game that is played has no limit but its own.
+
+A game that is being recorded when its window is closed on such a script keeps the recording, up to the tick before the
+one the script held up.
 
 ### The hash of the state
 

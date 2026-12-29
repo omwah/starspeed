@@ -1,3 +1,4 @@
+#include "core/script_watch.h"
 #include "core/words.h"
 #include "pack/pack_tool.h"
 #include "wide/formats/png_read.h"
@@ -7,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <new>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -296,11 +298,18 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
         return usage(err);
     std::filesystem::path ledger;
     bool with_ledger = false;
+    std::optional<std::uint64_t> script_limit;
     check_options options;
     for (std::size_t i = 2; i < args.size(); ++i) {
         if (args[i] == "--provenance" && i + 1 < args.size() && !with_ledger) {
             ledger = args[++i];
             with_ledger = true;
+        } else if (args[i] == "--script-limit" && i + 1 < args.size() && !script_limit) {
+            script_limit = core::script_limit_of(args[++i]);
+            if (!script_limit) {
+                err << core::tr("run.script_limit", {args[i]});
+                return 2;
+            }
         } else if (args[i] == "--unused" && !options.unused) {
             // (The files of the runs follow, up to the next option.)
             options.unused = true;
@@ -312,6 +321,8 @@ int run(const std::vector<std::string>& args, std::ostream& out, std::ostream& e
             return usage(err);
         }
     }
+    // (The game's scripts are run by the check, and one that never ends is a fault to report.)
+    core::set_tool_script_limit(core::tool_script_limit_for(script_limit));
     auto problems = check_pack(args[1], options);
     if (with_ledger)
         for (auto& p : check_provenance(args[1], ledger))
