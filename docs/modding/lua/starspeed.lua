@@ -527,7 +527,7 @@ function starspeed.main_menu(opts) end
 ---Marks a system on the star chart (a map or a view of space), or with nil takes the mod's mark there away. False with
 ---no game, no such system, or no room left for the game's texts.
 ---@param system integer
----@param mark? {text?: string, colour?: integer, ring?: integer, name_colour?: integer, dim?: boolean}
+---@param mark? {text?: string, colour?: starspeed.colour, ring?: integer, name_colour?: starspeed.colour, dim?: boolean}
 ---@return boolean
 function starspeed.chart_mark(system, mark) end
 

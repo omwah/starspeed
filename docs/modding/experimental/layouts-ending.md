@@ -30,7 +30,7 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | Key | What it says |
 |---|---|
 | `space`, `shape` | the units across and down (16 to 4096 each), and the shape of a unit (`tall`, the default, or `square`) |
-| `text_colour` | the palette entry the words are drawn in; it fades from black to `text_shade` and back |
+| `text_colour` | the colour of the words ([how a colour is given](packs.md#how-a-colour-is-given)). A palette entry fades from black to `text_shade` (three numbers, 0 to 63 each) and back, whatever colour the palette has there; `[red, green, blue]` or a name of `colours.json` is itself the colour the words fade to, and `text_shade` may then be left out |
 | `fonts`, `text_font`, `title_font` | the fonts the words are in (`fonts/<fonts>.json`), and which of them, from 0, the words and the closing title take |
 | `stars` | `centre`, where the middle of the stars is drawn; `field`, the size they wrap in (16 to 512 each way: they are kept in 64ths of a unit in 16 bits); `spread` (1 to 8, default 1), how many times as far from the middle each is drawn, for a space larger than the field |
 | `scene` | where the corner of the scenes' pictures goes (`scenes/2d/ending.json`'s `picture` may be a palette picture or [in full colour](#an-ending-in-full-colour)) |
@@ -38,7 +38,7 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `narration` | the same for the words set over the scene (a game whose page has none ignores it) |
 | `closing_title`, `closing_line` | the top left of the closing words, where a game has them |
 | `page_heading` | optional: the top left of the page's heading, which is the outcome's closing title in the title's font; without it, or for a page with no title, there is no heading |
-| `page_panel` | optional: a ground under the page for its words to be read on. `rect` (x, y, width, height) is filled with the palette entry `colour`, and a frame `edge` units wide (0 to 16, default 0: none) is drawn inside it in the words' colour, so it fades in and out with them. With `foot` (0 to 4096) it ends that many units under the page's last line, where that is above the bottom of `rect`, so a short page has a short ground. It is there only while the page is |
+| `page_panel` | optional: a ground under the page for its words to be read on. `rect` (x, y, width, height) is filled with `colour` ([how a colour is given](packs.md#how-a-colour-is-given)), and a frame `edge` units wide (0 to 16, default 0: none) is drawn inside it in the words' colour, so it fades in and out with them. With `foot` (0 to 4096) it ends that many units under the page's last line, where that is above the bottom of `rect`, so a short page has a short ground. It is there only while the page is |
 | `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture, which is `pictures/ending.png`: a palette picture on [the game's palette](packs.md#the-games-palette), or one [in full colour](#an-ending-in-full-colour)), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
 | `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from (a planet in full colour has [a glow of its own](#an-ending-in-full-colour)) |
 | `fades` | the colour fades (1 to 64): while one runs, the last entry of its `colours` goes from `from` to `to` in 64 steps, and the entries between its first and last are a gradient |
@@ -49,7 +49,7 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 The pictures of the ending may be RGB or RGBA PNGs: the planet's (`pictures/ending.png`) and those of the scenes it
 plays (the `picture` of `scenes/2d/ending.json` and of each scene an outcome names). Each may be of either kind, whatever
 the others are. What is clear in one is what its alpha says, and what is partly clear lets the stars through. Nothing
-is added to the record, whose colour numbers are still entries of a palette: that of `pictures/ending.png` where it is
+is added to the record, whose colour numbers are still entries of a palette (a `text_colour` or a `page_panel` may be given another way, [how a colour is given](packs.md#how-a-colour-is-given)): that of `pictures/ending.png` where it is
 a palette picture, else [the game's palette](packs.md#the-games-palette), which the pack's
 [`colours.json`](packs.md#the-colours-file-coloursjson) can give.
 

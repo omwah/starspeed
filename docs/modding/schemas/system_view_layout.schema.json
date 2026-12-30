@@ -132,16 +132,16 @@
       "properties": {"size": {"enum": ["large", "small"]}}
     },
     "colours": {
-      "description": "Palette entries by what they colour; one left out is the toolkit's own.",
+      "description": "Colours by what they colour; one left out is the toolkit's own.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "background": {"$ref": "sequence.schema.json#/$defs/entry"},
-        "text": {"$ref": "sequence.schema.json#/$defs/entry"},
-        "dim": {"$ref": "sequence.schema.json#/$defs/entry"},
-        "highlight": {"$ref": "sequence.schema.json#/$defs/entry"},
-        "highlight_text": {"$ref": "sequence.schema.json#/$defs/entry"},
-        "frame": {"$ref": "sequence.schema.json#/$defs/entry"}
+        "background": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "text": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "dim": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "highlight": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "highlight_text": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "frame": {"$ref": "sequence.schema.json#/$defs/colour"}
       }
     }
   },

@@ -1489,14 +1489,20 @@ The last two came with format 11: a layout or menu that uses one must say `forma
 - [`layouts/window_pages.json`](layouts-window-pages.md): `clear`, the colours of the words and windows, `menu_controls`;
 - a [room](rooms.md)'s `colour`, and the `colour` of `r.caption` and `r.say`;
 - in a [3D scene](scenes-3d.md), the `colour` of `s.caption` and `s.rect`, and the `to` of `s.fade`;
-- the `theme`, `tint`, `clear` and looks of a [form](controls.md) and its skin.
+- the `theme`, `tint`, `clear` and looks of a [form](controls.md) and its skin;
+- every single colour of the layouts of the [chart](layouts-chart.md), the [system page](layouts-system_view.md), the
+  [trading page](layouts-trade.md), the [talk](layouts-talk.md), the [engine room](layouts-engine_room.md) and the
+  [ending](layouts-ending.md), and the `colour` and `name_colour` of a script's
+  [mark on the chart](README.md#marks-on-the-chart).
 
-Everywhere else a colour is still a palette entry (a `ring` of the chart, the trade and talk pages, the cockpit).
+A key that names a **run** of entries still takes numbers alone, as it says what is in the palette: the chart's
+`star_colours` and the `colours` of its planets, the ending's `glow` and the `colours` of its `fades`, the `first` of a
+terrain's `turns`. So do the cockpit's layout and content.
 
 The game draws these in palette entries all the same. A colour the screen's palette already has is drawn in the entry
 it has there; any other is put, while the screen is up, in an entry below 240 that no picture or number on the screen
 uses. Where none is left it is drawn in the nearest colour there is, and `check` warns of it where it can tell before
-the game is played (menus, sequences, the window's pages, forms, a room's backdrop). A palette picture that leaves some
+the game is played (menus, sequences, the window's pages, forms, a room's backdrop, the layouts of the game's own pages). A palette picture that leaves some
 entries unused has room for them.
 
 ## Formats the game reads
