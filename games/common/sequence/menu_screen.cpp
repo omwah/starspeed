@@ -113,9 +113,19 @@ ui::screen_action menu_screen::back() {
     return ui::screen_action::none();
 }
 
+void menu_screen::place_colours(const render::renderer& r) {
+    if (places_)
+        return;
+    places_.emplace(ui::palette_under(r, background_.get()));
+    if (background_)
+        places_->keep(ui::entries_used(*background_));
+    places_->place(page_.drawn_colours());
+}
+
 void menu_screen::dress(const render::renderer& r, const content::font& font) {
     if (std::exchange(dressed_, true))
         return;
+    place_colours(r);
     // The scheme's own colours go into entries that neither the picture nor the page's words use,
     // and never into those that are the toolkit's.
     auto palette = background_ && background_->pal ? *background_->pal : r.palette();
@@ -128,6 +138,13 @@ void menu_screen::dress(const render::renderer& r, const content::font& font) {
         used[words.colour] = true;
     for (int entry = 240; entry < 256; ++entry)
         used[entry] = true;
+    // (Nor into the entries of the page's own colours, the scheme's single ones among them.)
+    for (const auto& colour : page_.buttons ? scheme_.asked : std::vector<content::rgb>())
+        places_->entry(ui::own_colour(colour));
+    for (const auto& [entry, colour] : places_->placed()) {
+        used[entry] = true;
+        palette.colors[static_cast<std::size_t>(entry)] = colour;
+    }
     for (const int entry : ui::put_scheme_colours(scheme_.name, scheme_.colours, used, palette))
         put_.emplace_back(entry, palette.colors[static_cast<std::size_t>(entry)]);
     skin_ = ui::themed_skin(ui::theme_in(scheme_, palette));
@@ -236,15 +253,18 @@ ui::screen_action menu_screen::update(ui::screen_context& ctx) {
 
 void menu_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
+    place_colours(r);
     r.clear(0, static_cast<render::color_index>(page_.clear));
     if (background_)
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
     screens::draw_full_colour_view(r, page_.space, view_.get());
+    places_->show(r);
     for (const auto& words : page_.words)
         draw_item(ctx, {nullptr, false, words.words, words.x, words.y, words.colour, words.place});
     if (page_.buttons) {
         if (!set_.laid_out())
             lay_out(r, ctx.font);
+        places_->show(r);
         for (const auto& [entry, colour] : put_)
             r.set_palette(entry, std::span(&colour, 1));
         set_.draw(r, ctx.font, skin_);

@@ -4,6 +4,7 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "pack/pack_tool.h"
+#include "pack_picture_files.h"
 #include "temp_root.h"
 
 #include <algorithm>
@@ -179,4 +180,53 @@ TEST(pack_form_check, a_skins_part_in_full_colour_is_read_and_needs_the_pack_for
     EXPECT_NE(told(found, "layouts/control_skins/full.json names pictures/buttons_full.png"),
               nullptr)
         << all_of(found);
+}
+
+TEST(pack_own_colours, check_tells_of_one_that_gets_no_entry_and_of_an_older_format) {
+    const auto pack = copy_of("own_colours");
+    std::ofstream(pack / "colours.json") << R"({"named_colours": {"gold": [240, 201, 61]}})";
+    fs::create_directories(pack / "sequences");
+    const auto text = R"({"steps": [{"clear": 0}, {"picture": "all"},
+                          {"text": "A", "colour": "gold"}, {"input": 0}]})";
+    std::ofstream(pack / "sequences/tinted.json") << text;
+    const auto told = [&](std::string_view file, std::string_view what) {
+        for (const auto& p : check_pack(pack))
+            if (p.file == file && format(p).find(what) != std::string::npos)
+                return true;
+        return false;
+    };
+    const auto picture = [&](int used) {
+        starspeed::test_files::write_palette_picture(
+            pack / "pictures/all.png", 20, 20, starspeed::test_files::spread_palette(),
+            [used](int x, int y) { return (y * 20 + x) % used; });
+    };
+    picture(256);
+    EXPECT_TRUE(told("sequences/tinted.json", "gold"));
+    picture(200);
+    EXPECT_FALSE(told("sequences/tinted.json", "gold"));
+    std::ofstream(pack / "sequences/tinted.json")
+        << R"({"steps": [{"text": "A", "colour": "tin"}, {"input": 0}]})";
+    EXPECT_TRUE(told("sequences/tinted.json", "tin"));
+}
+
+TEST(pack_own_colours, check_tells_of_an_older_format_for_a_forms_look_too) {
+    const auto pack = copy_of("own_look");
+    const auto look = pack / "layouts/controls/order_book.json";
+    change(look, R"("skin")", R"("theme": {"button": [240, 201, 61]}, "skin")");
+    std::string manifest;
+    {
+        std::ifstream in(pack / "game.toml", std::ios::binary);
+        manifest.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const auto at = manifest.find("\nformat = ");
+    ASSERT_NE(at, std::string::npos);
+    const auto with = [&](const char* format) {
+        auto text = manifest;
+        text.replace(at + 1, text.find('\n', at + 1) - at - 1, std::string("format = ") + format);
+        std::ofstream(pack / "game.toml", std::ios::binary) << text;
+        const auto found = check_pack(pack);
+        return told(found, "gives a colour as red, green and blue") != nullptr;
+    };
+    EXPECT_TRUE(with("10"));
+    EXPECT_FALSE(with("11"));
 }

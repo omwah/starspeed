@@ -23,6 +23,16 @@ cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string
     : name_(std::move(name)), assets_(std::move(a)), title_(std::move(title)),
       items_(std::move(items)), on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
+    std::bitset<256> stars;
+    if (const auto& t = assets_.star_tables; t.vga_ramp)
+        for (int bright = 0; bright < 36; ++bright)
+            stars.set(static_cast<std::size_t>(0x24 + bright));
+    else
+        for (const auto colour : t.colours)
+            stars.set(static_cast<std::size_t>(colour & 0xFF));
+    stars |= assets_.drawn_over;
+    placed_ = place_window_colours(assets_.layout, assets_.palette, panel_.get(),
+                                   assets_.instruments, assets_.backdrop, stars);
     stars_->scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
 }
 
@@ -229,9 +239,18 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
-    if (green_level_ >= 0) {
+    // (A colour of the layout's own that shares its entry with the picture stays as it is.)
+    if (green_level_ >= 0 && (!placed_.menu_own || placed_.menu_alone)) {
         const auto level = static_cast<std::uint8_t>(green_level_ > 63 ? 63 : green_level_);
-        const content::rgb colour = content::palette::from_vga6(0, level, 0);
+        auto colour = content::palette::from_vga6(0, level, 0);
+        if (placed_.menu_own) {
+            // (A colour of the layout's own comes up from black to itself.)
+            const auto up = [level](std::uint8_t full) {
+                return static_cast<std::uint8_t>(full * level / 63);
+            };
+            colour = assets_.palette.colors[static_cast<std::size_t>(m.green)];
+            colour = {up(colour.r), up(colour.g), up(colour.b)};
+        }
         r.set_palette(m.green, std::span<const content::rgb>(&colour, 1));
     }
     r.clear(0, 0);
@@ -270,8 +289,10 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         bool used[256] = {};
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
-        for (int i = std::min(m.faint_from, 255); i > m.green; --i)
-            if (!used[i] && i != m.white) {
+        // (Down to the words' colour, unless it stands where there was room for it.)
+        const int least = placed_.menu_own ? 0 : m.green;
+        for (int i = std::min(m.faint_from, 255); i > least; --i)
+            if (!used[i] && !placed_.entries.test(static_cast<std::size_t>(i)) && i != m.white) {
                 faint = i;
                 const content::rgb colour = content::palette::from_vga6(
                     static_cast<std::uint8_t>(m.faint.r), static_cast<std::uint8_t>(m.faint.g),

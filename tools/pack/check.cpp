@@ -36,6 +36,8 @@
 #include "games/common/sequence/sequence.h"
 #include "games/common/supply/picture_words.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/ui/colour_places.h"
+#include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/combat/wide_species.h"
 #include "games/wide/pack/json_kinds.h"
@@ -66,6 +68,7 @@
 #include "games/wide/supply/encounter_base.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/pack_colours.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_ase.h"
@@ -85,6 +88,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -276,6 +280,9 @@ private:
     /// The pack's palette, and the file it is taken from.
     std::optional<std::pair<std::string, games::supply::game_palette>> reference_;
     /// The pack's palette, as the sprites of Aseprite files are held to it.
+    mutable std::optional<games::ui::colour_names> colour_names_;
+    mutable bool colour_names_read_ = false;
+    bool colours_format_told_ = false;
     std::optional<games::supply::game_palette> sprite_palette_;
     /// The game as the launcher loads it, its scripts and bundled mods with it (`loaded_game`),
     /// with the files and the mods it was loaded from.
@@ -2551,12 +2558,98 @@ private:
                           std::to_string(2 * space.width), std::to_string(2 * space.height)}));
     }
 
+    /// The colours the pack gives names to; null where its file of them cannot be read (which has
+    /// been told of), so that nothing is said of the names.
+    const games::ui::colour_names* colour_names() const {
+        if (!colour_names_read_) {
+            colour_names_read_ = true;
+            if (auto names = games::supply::colour_names_in(files_))
+                colour_names_ = std::move(*names);
+        }
+        return colour_names_ ? &*colour_names_ : nullptr;
+    }
+
+    /// How a message tells of the colour `c`: its name in the pack, or red, green and blue.
+    std::string colour_words(const content::rgb& c) {
+        const std::string parts = "[" + std::to_string(c.r) + ", " + std::to_string(c.g) + ", " +
+                                  std::to_string(c.b) + "]";
+        if (const auto* const names = colour_names())
+            for (const auto& [name, colour] : *names)
+                if (colour == c)
+                    return "\"" + name + "\" " + parts;
+        return parts;
+    }
+
+    /// Notes the colours no entry of a page's palette was left for.
+    void warn_left_out(const std::string& file, const std::string& place,
+                       const std::vector<content::rgb>& colours) {
+        for (const auto& c : colours)
+            add_warning(file, place, core::tr("check.colour_gets_no_entry", {colour_words(c)}));
+    }
+
+    /// Notes, once, that `file` gives a colour as no entry where the pack is of a format before.
+    void need_colours_format(const std::string& file) {
+        if (!manifest_ || manifest_->format >= gp::colours_format || colours_format_told_)
+            return;
+        colours_format_told_ = true;
+        add(std::string(gp::manifest_file), "format",
+            core::tr("check.drawn_colours_need_format",
+                     {file, std::to_string(gp::colours_format)}));
+    }
+
+    /// The same of a form's look, with the colours that got no entry.
+    void check_look_colours(const std::string& file, const games::screens::form_look& look) {
+        if (look.placed.any() || !look.left_out.empty())
+            need_colours_format(file);
+        warn_left_out(file, "(file)", look.left_out);
+    }
+
+    /// The `colours` a file gives (as a layout holds them), of which some may be no entries: they
+    /// need the pack format that brought them, and are put in entries that `pictures`, which they
+    /// are drawn over, leave free. (The first of those with a palette gives the page's.)
+    void check_drawn_colours(const std::string& file, const std::string& place,
+                             std::vector<int> colours, const std::vector<std::string>& pictures) {
+        if (std::ranges::none_of(colours, games::ui::is_own_colour))
+            return;
+        need_colours_format(file);
+        std::bitset<256> used;
+        std::optional<content::palette> palette;
+        for (const auto& name : pictures) {
+            const auto picture = name.empty() || !whole_ ? nullptr : content().picture(name);
+            if (!picture)
+                continue;
+            used |= games::ui::entries_used(*picture);
+            if (picture->pal)
+                palette = *picture->pal;
+        }
+        if (!palette)
+            return; // (what it is drawn in is known only as the game is played)
+        std::ranges::copy(games::ui::toolkit_colours(), palette->colors.begin() + 240);
+        games::ui::colour_places places(*palette);
+        places.keep(used);
+        std::vector<int*> each;
+        for (int& colour : colours)
+            each.push_back(&colour);
+        places.place(each);
+        warn_left_out(file, place, places.left_out());
+    }
+
+    /// The same of the colours of a box of words or of choices.
+    void check_box_colours(const std::string& file, const std::string& place,
+                           games::ui::box_record box, const std::vector<std::string>& pictures) {
+        std::vector<int> colours;
+        for (const int* const colour : games::ui::colours_of(box))
+            colours.push_back(*colour);
+        check_drawn_colours(file, place, std::move(colours), pictures);
+    }
+
     /// The menus, the sequences, and what they name.
     void check_front_end() {
         const std::string menus_path(gp::menus_file);
         if (has(menus_path) && !lfs_.contains(menus_path)) {
             if (const auto text = read_text(dir_ / menus_path)) {
-                if (auto menus = games::sequence::read_menus(*text, menus_path); !menus) {
+                if (auto menus = games::sequence::read_menus(*text, menus_path, colour_names());
+                    !menus) {
                     add_error(menus_path, menus.error());
                 } else {
                     check_menus(menus_path, *menus);
@@ -2573,7 +2666,7 @@ private:
             const auto text = read_text(dir_ / path);
             if (!text)
                 continue;
-            auto sequence = games::sequence::read_sequence(*text, path);
+            auto sequence = games::sequence::read_sequence(*text, path, colour_names());
             if (!sequence) {
                 add_error(path, sequence.error());
                 continue;
@@ -2634,6 +2727,11 @@ private:
     void check_menus(const std::string& file, const games::sequence::menus& menus) {
         for (const auto& [name, page] : menus.pages) {
             const std::string at = "page '" + name + "'";
+            std::vector<int> colours;
+            auto drawn = page;
+            for (const int* const colour : drawn.drawn_colours())
+                colours.push_back(*colour);
+            check_drawn_colours(file, at, std::move(colours), {page.background});
             if (!page.background.empty()) {
                 need_picture(file, at, page.background);
                 check_background(file, at, page.background, page.space);
@@ -2667,9 +2765,21 @@ private:
     /// The pictures, sounds and words of a sequence.
     void check_sequence(const std::string& file, const games::sequence::sequence& sequence) {
         using kind = games::sequence::step::kind;
+        // (What is up as a step's words come: all shown since the page was last cleared.)
+        std::vector<std::string> pictures;
+        std::vector<int> colours;
         for (std::size_t i = 0; i < sequence.steps.size(); ++i) {
             const auto& step = sequence.steps[i];
             const std::string at = "step " + std::to_string(i + 1);
+            if (step.what == kind::clear)
+                pictures.clear(), colours.clear();
+            if (step.what == kind::picture)
+                pictures.push_back(step.name);
+            if (step.what == kind::clear || step.what == kind::text)
+                colours.push_back(step.number);
+            // (A picture that comes after the words may leave them no entry.)
+            if (step.what == kind::picture || games::ui::is_own_colour(step.number))
+                check_drawn_colours(file, at, colours, pictures);
             if (step.what == kind::picture) {
                 need_picture(file, at, step.name);
                 check_toolkit_entries(file, at, "pictures/" + step.name + ".png");
@@ -2698,6 +2808,10 @@ private:
 
     /// The pictures and fonts the layouts name are the pack's.
     void check_layout_names() {
+        if (const auto* const boxes = whole_ ? content().boxes() : nullptr)
+            for (const auto& [name, box] : boxes->boxes)
+                check_box_colours(std::string(games::supply::boxes_layout_path), "'" + name + "'",
+                                  box, {});
         const auto read = [&](const std::string& path) -> std::optional<json> {
             if (!has(path) || lfs_.contains(path))
                 return std::nullopt;
@@ -2738,12 +2852,19 @@ private:
                     need_picture("layouts/window_pages.json", "'backdrop'", name);
             }
             if (const auto text = read_text(dir_ / "layouts/window_pages.json"))
-                if (const auto pages =
-                        gp::read_window_pages_layout(*text, "layouts/window_pages.json");
-                    pages && !pages->full_colour.empty())
-                    check_full_colour_view("layouts/window_pages.json", "'full_colour'",
-                                           pages->full_colour, pages->backdrop, "backdrop",
-                                           pages->space);
+                if (auto pages = gp::read_window_pages_layout(*text, "layouts/window_pages.json",
+                                                              colour_names())) {
+                    if (!pages->full_colour.empty())
+                        check_full_colour_view("layouts/window_pages.json", "'full_colour'",
+                                               pages->full_colour, pages->backdrop, "backdrop",
+                                               pages->space);
+                    std::vector<int> colours;
+                    for (const int* const colour : games::screens::window_colours(*pages))
+                        colours.push_back(*colour);
+                    check_drawn_colours(
+                        "layouts/window_pages.json", "(file)", colours,
+                        {pages->over_cockpit() ? content().cockpit().picture : pages->backdrop});
+                }
         }
         if (const auto in = read("layouts/ending.json"))
             if (in->contains("fonts") && in->at("fonts").is_string())
@@ -3249,6 +3370,24 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.colours_file_needs_format",
                          {games::supply::colours_file, std::to_string(gp::colours_format)}));
+        const auto* const names = colour_names();
+        if (!names || names->empty())
+            return;
+        // (With a palette picture behind the menus a colour may have to be put in an entry that the
+        // picture leaves free; with none, those that got one are known.)
+        const auto background = menu_background_of(dir_);
+        const auto f = background ? facts_of(background->path) : std::nullopt;
+        if (f && f->kind == picture_kind::palette) {
+            std::vector<int> colours;
+            for (const auto& [name, colour] : *names)
+                colours.push_back(games::ui::own_colour(colour));
+            const auto name = stem_of(background->path);
+            check_drawn_colours(games::supply::colours_file, "(file)", std::move(colours), {name});
+        } else if (const auto* const ref = reference()) {
+            for (const auto& [name, colour] : *names)
+                if (!ref->second.named.contains(name))
+                    warn_left_out(games::supply::colours_file, "(file)", {colour});
+        }
     }
 
     /// The pictures in full colour of the chart's map, the engine room and the cockpit, each drawn
@@ -4565,11 +4704,13 @@ private:
                 add(path, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
-            auto set = s3::read_set(*text, path);
+            auto set = s3::read_set(*text, path, colour_names());
             if (!set) {
                 add_error(path, set.error());
                 continue;
             }
+            for (const auto& [name, box] : set->boxes.boxes)
+                check_box_colours(path, "boxes." + name, box, {});
             // (The game's numbers as its mods leave them, where it could be loaded.)
             const bool wide =
                 data ? data->fight_world.world == games::combat::fight_world::kind::wide
@@ -4775,7 +4916,8 @@ private:
         const std::string menus_path(gp::menus_file);
         if (has(menus_path) && !lfs_.contains(menus_path))
             if (const auto text = read_text(dir_ / menus_path))
-                if (const auto menus = games::sequence::read_menus(*text, menus_path))
+                if (const auto menus =
+                        games::sequence::read_menus(*text, menus_path, colour_names()))
                     for (const auto& [page_name, page] : menus->pages)
                         for (std::size_t i = 0; i < page.choices.size(); ++i)
                             if (page.choices[i].what ==
@@ -4791,7 +4933,7 @@ private:
             const auto text = read_text(dir_ / path);
             if (!text)
                 continue;
-            if (const auto sequence = games::sequence::read_sequence(*text, path))
+            if (const auto sequence = games::sequence::read_sequence(*text, path, colour_names()))
                 for (std::size_t i = 0; i < sequence->steps.size(); ++i)
                     if (sequence->steps[i].what == games::sequence::step::kind::scene3d)
                         named.emplace_back(path, "step " + std::to_string(i + 1),
@@ -5198,6 +5340,8 @@ private:
         auto any = std::make_shared<content::image>();
         any->pal.emplace();
         sources.palette = std::move(any);
+        if (const auto* const names = colour_names())
+            sources.names = std::make_shared<const games::ui::colour_names>(*names);
         for (const auto& path : files) {
             const auto text = read_text(dir_ / path);
             if (!text)
@@ -5209,7 +5353,8 @@ private:
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
-            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object()) {
+            else if (check_look_colours(path, *read);
+                     asked.keys.contains("skin") && asked.keys.at("skin").is_object()) {
                 check_skin_view(path, asked.keys.at("skin"));
                 check_skin_parts(path, asked.keys.at("skin"));
             }
@@ -5233,6 +5378,8 @@ private:
                 look.what = core::tr("check.look_form").c_str();
                 if (const auto read = sc::read_form_look(look, sources); !read)
                     add(path, "(file)", read.error().message);
+                else
+                    check_look_colours(path, *read);
             }
             if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
                 !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
@@ -5308,7 +5455,8 @@ private:
             const std::string menus_path(gp::menus_file);
             if (has(menus_path) && !lfs_.contains(menus_path))
                 if (const auto text = read_text(dir_ / menus_path))
-                    if (const auto menus = games::sequence::read_menus(*text, menus_path))
+                    if (const auto menus =
+                            games::sequence::read_menus(*text, menus_path, colour_names()))
                         for (const auto& [page_name, page] : menus->pages)
                             for (std::size_t i = 0; i < page.choices.size(); ++i)
                                 if (page.choices[i].what ==
@@ -5328,7 +5476,8 @@ private:
                 const auto text = read_text(dir_ / path);
                 if (!text)
                     continue;
-                if (const auto sequence = games::sequence::read_sequence(*text, path))
+                if (const auto sequence =
+                        games::sequence::read_sequence(*text, path, colour_names()))
                     for (std::size_t i = 0; i < sequence->steps.size(); ++i)
                         if (sequence->steps[i].what == games::sequence::step::kind::room) {
                             const auto& step = sequence->steps[i];
@@ -5365,12 +5514,18 @@ private:
                 add(path, "(file)", core::tr("check.cannot_read"));
                 continue;
             }
-            auto set = rm::read_set(*text, path);
+            auto set = rm::read_set(*text, path, colour_names());
             if (!set) {
                 add_error(path, set.error());
                 continue;
             }
             check_room_set(path, *set);
+            check_drawn_colours(path, "'colour'", {set->colour}, {set->backdrop});
+            if (const auto* const boxes = whole_ ? content().boxes() : nullptr)
+                for (const auto* const name : {"speech", "strip"})
+                    if (const auto* const box = boxes->find(name))
+                        check_box_colours(path, std::string("the box '") + name + "'", *box,
+                                          {set->backdrop});
             if (!set->font.empty())
                 layout_font(path, "'font'", set->font);
             read_sets.emplace(stem_of(path), std::move(*set));

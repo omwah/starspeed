@@ -4,9 +4,11 @@
 /// call where the value is wrong. (Shared by the calls of 3D scenes and of rooms.)
 #include "core/words.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/sequence/front_json.h"
 #include "script/lua_fail.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <lauxlib.h>
@@ -92,6 +94,44 @@ inline nlohmann::json json_at(lua_State* l, int index, const char* call) {
     if (!copied)
         luaL_error(l, "%s: %s", call, copied.error().c_str());
     return std::move(*copied);
+}
+
+/// The colour of the table at `index` at `name`, as a layout holds one (ui/colour_places.h): a
+/// palette entry, {red, green, blue} or one of `names` (see `sequence::colour_of`).
+inline std::optional<int> colour_field(lua_State* l, int index, const char* name,
+                                       const ui::colour_names* names, const char* call) {
+    if (field(l, index, name) == LUA_TNIL) {
+        lua_pop(l, 1);
+        return std::nullopt;
+    }
+    std::optional<int> read;
+    {
+        std::string why;
+        const int type = lua_type(l, -1);
+        int whole = 0;
+        const lua_Integer entry = type == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
+        auto given = type == LUA_TSTRING  ? nlohmann::json(lua_tostring(l, -1))
+                     : whole              ? nlohmann::json(entry)
+                     : type == LUA_TTABLE ? json_at(l, -1, call)
+                                          : nlohmann::json();
+        // (A whole number a script worked out, as 480 / 2, is one however Lua holds it.)
+        if (given.is_array())
+            for (auto& part : given)
+                if (part.is_number_float() && part.get<double>() >= 0 &&
+                    part.get<double>() <= 255 &&
+                    std::floor(part.get<double>()) == part.get<double>())
+                    part = static_cast<int>(part.get<double>());
+        read = sequence::colour_of(given, name, 0, names, why);
+        if (!read) {
+            luaL_where(l, 1);
+            lua_pushfstring(l, "%s: %s", call, why.c_str());
+            lua_concat(l, 2);
+        }
+    }
+    if (!read)
+        lua_error(l);
+    lua_pop(l, 1);
+    return read;
 }
 
 } // namespace starspeed::games::script::args

@@ -111,6 +111,16 @@ void indexed_renderer::set_palette(int first, std::span<const content::rgb> colo
     }
 }
 
+std::bitset<256> indexed_renderer::entries_shown() const {
+    std::array<bool, 256> shown{};
+    for (const auto pixel : page(0).pixels)
+        shown[pixel] = true;
+    std::bitset<256> out;
+    for (std::size_t i = 0; i < shown.size(); ++i)
+        out.set(i, shown[i]);
+    return out;
+}
+
 color_index indexed_renderer::get_pixel(page_id id, int x, int y) const {
     const auto& pg = page(id);
     if (x < 0 || x >= pg.width || y < 0 || y >= pg.height)

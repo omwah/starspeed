@@ -3566,7 +3566,7 @@ TEST_F(lua_mods, use_handles_of_their_own_scene_only_and_refuse_bad_arguments_wi
     ASSERT_GE(log_.size(), 6u);
     EXPECT_NE(log_[0].find("the body is of another 3D scene"), std::string::npos) << log_[0];
     EXPECT_NE(log_[0].find("m/main.lua:"), std::string::npos) << log_[0];
-    EXPECT_NE(log_[1].find("'colour' must be a whole number from 0 to 255"), std::string::npos);
+    EXPECT_NE(log_[1].find("'colour' must be a colour"), std::string::npos);
     EXPECT_NE(log_[2].find("there is nothing called 'words'"), std::string::npos);
     EXPECT_NE(log_[3].find("'model' must be"), std::string::npos) << log_[3];
     EXPECT_NE(log_[4].find("a camera or a cockpit is wanted"), std::string::npos) << log_[4];

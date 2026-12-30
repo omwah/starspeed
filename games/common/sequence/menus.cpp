@@ -37,7 +37,7 @@ bool read_words(json_reader& in, const json& from, const std::string& where, pag
            in.words(from, "text", out.words, where, true) &&
            in.number(from, "x", -4096, 4096, out.x, where) &&
            in.number(from, "y", -4096, 4096, out.y, where) &&
-           in.number(from, "colour", 0, 255, out.colour, where) &&
+           in.colour(from, "colour", out.colour, where) &&
            in.alignment(from, "align", out.place, where);
 }
 
@@ -98,19 +98,12 @@ bool read_choice(json_reader& in, const json& from, const std::string& where, me
     return true;
 }
 
-bool read_colours(json_reader& in, const json& from, const std::string& where, ui::theme& out) {
-    int text = out.text, dim = out.dim, highlight = out.highlight, on = out.highlight_text;
-    if (!in.keys(from, {"text", "dim", "highlight", "highlight_text"}, where) ||
-        !in.number(from, "text", 0, 255, text, where) ||
-        !in.number(from, "dim", 0, 255, dim, where) ||
-        !in.number(from, "highlight", 0, 255, highlight, where) ||
-        !in.number(from, "highlight_text", 0, 255, on, where))
-        return false;
-    out.text = static_cast<render::color_index>(text);
-    out.dim = static_cast<render::color_index>(dim);
-    out.highlight = static_cast<render::color_index>(highlight);
-    out.highlight_text = static_cast<render::color_index>(on);
-    return true;
+bool read_colours(json_reader& in, const json& from, const std::string& where,
+                  menu_page::line_colours& out) {
+    return in.keys(from, {"text", "dim", "highlight", "highlight_text"}, where) &&
+           in.colour(from, "text", out.text, where) && in.colour(from, "dim", out.dim, where) &&
+           in.colour(from, "highlight", out.highlight, where) &&
+           in.colour(from, "highlight_text", out.highlight_text, where);
 }
 
 bool read_page(json_reader& in, const json& from, const std::string& where, bool first,
@@ -119,7 +112,7 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
                  {"space", "shape", "clear", "background", "full_colour", "words", "lines",
                   "colours", "buttons", "choices", "back"},
                  where) ||
-        !in.space(from, out.space, where) || !in.number(from, "clear", 0, 255, out.clear, where) ||
+        !in.space(from, out.space, where) || !in.colour(from, "clear", out.clear, where) ||
         !in.words(from, "background", out.background, where, false, true) ||
         !in.words(from, "full_colour", out.full_colour, where, false, true))
         return false;
@@ -198,6 +191,16 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
 
 } // namespace
 
+std::vector<int*> menu_page::drawn_colours() {
+    std::vector<int*> out{&clear};
+    if (!buttons)
+        out.insert(out.end(),
+                   {&colours.text, &colours.dim, &colours.highlight, &colours.highlight_text});
+    for (auto& one : words)
+        out.push_back(&one.colour);
+    return out;
+}
+
 std::vector<std::string> menus::targets(menu_choice::action what) const {
     std::vector<std::string> names;
     for (const auto& [name, page] : pages)
@@ -215,8 +218,9 @@ std::vector<std::string> menus::pictures() const {
     return names;
 }
 
-core::result<menus> read_menus(std::string_view text, const std::string& file) {
-    json_reader in(file);
+core::result<menus> read_menus(std::string_view text, const std::string& file,
+                               const ui::colour_names* names) {
+    json_reader in(file, names);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
         return core::fail(core::errc::invalid,

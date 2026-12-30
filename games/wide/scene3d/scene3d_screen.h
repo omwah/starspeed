@@ -423,6 +423,13 @@ private:
     ui::answer_list answer_list_;
     ui::menu_list menu_list_;
     ui::scheme_finder scheme_;
+    /// Puts the colours that are no entries, of what is drawn over the picture, in some that
+    /// nothing in the picture as it stands is drawn in (`places_now_`: null where there is none).
+    void place_colours(render::renderer& r);
+    /// The entry `colour` is drawn in.
+    int entry_of(int colour) const { return places_now_ ? places_now_->entry(colour) : colour; }
+    ui::kept_places places_;
+    ui::colour_places* places_now_ = nullptr;
     int menu_widest_ = 0;  ///< the widest of a menu choice's lines, in its font
     int menu_first_ = 0;   ///< the first of a menu choice's lines shown
     int choice_shown_ = 0; ///< the serial of the choice whose answers are in the lists

@@ -8,9 +8,11 @@
 #include "games/common/animation/sprite.h"
 #include "games/common/screens/sprite_colour.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/colour_places.h"
 #include "games/wide/room/full_colour.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
+#include "games/wide/supply/pack_colours.h"
 #include "games/wide/supply/pack_palette.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
@@ -475,7 +477,24 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             tiled_backdrop = !made->drawn_name.empty();
             map_context = std::move(context);
         }
-        const auto set = rm::read_set(set_text, "rooms/" + name + ".json");
+        // (The colours the pack names, for the room's own.)
+        std::optional<games::ui::colour_names> names;
+        if (pack) {
+            names.emplace();
+            if (const auto file = *pack / games::supply::colours_file; fs::exists(file)) {
+                const auto given = read_text(file, 16u << 20);
+                if (!given)
+                    return std::unexpected(given.error());
+                const auto read =
+                    games::supply::read_pack_colours(*given, games::supply::colours_file);
+                if (!read)
+                    return std::unexpected(read.error());
+                for (const auto& one : read->colours)
+                    names->emplace(one.name, one.colour);
+            }
+        }
+        const auto set =
+            rm::read_set(set_text, "rooms/" + name + ".json", names ? &*names : nullptr);
         if (!set)
             return std::unexpected(set.error());
 
@@ -527,8 +546,13 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         const content::palette* pal = backdrop && backdrop->pal ? &*backdrop->pal
                                       : palette                 ? &palette->colours
                                                                 : nullptr;
-        if (pal) {
-            const auto& under = pal->colors[static_cast<std::size_t>(set->colour)];
+        std::optional<content::rgb> room_colour;
+        if (games::ui::is_own_colour(set->colour))
+            room_colour = games::ui::rgb_of_own(set->colour);
+        else if (pal)
+            room_colour = pal->colors[static_cast<std::size_t>(set->colour)];
+        if (room_colour) {
+            const auto& under = *room_colour;
             for (int y = 0; y < h * options.scale; ++y)
                 for (int x = 0; x < w * options.scale; ++x)
                     c.put(x, y, {under.r, under.g, under.b});
@@ -538,10 +562,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         if (full_colour) {
             // (Laid on the room's colour first, as the game does, so that a walk-behind drawn
             // again over it looks the same.)
-            const rgb under = pal ? rgb{pal->colors[static_cast<std::size_t>(set->colour)].r,
-                                        pal->colors[static_cast<std::size_t>(set->colour)].g,
-                                        pal->colors[static_cast<std::size_t>(set->colour)].b}
-                                  : no_backdrop;
+            const rgb under =
+                room_colour ? rgb{room_colour->r, room_colour->g, room_colour->b} : no_backdrop;
             rm::lay_on(*backdrop, {under.r, under.g, under.b});
             c.draw_full(*backdrop);
         } else if (backdrop && pal) {

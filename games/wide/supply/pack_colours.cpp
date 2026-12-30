@@ -122,4 +122,15 @@ core::result<std::optional<pack_colours>> pack_colours_in(const vfs::vfs& files)
     return std::move(*read);
 }
 
+core::result<ui::colour_names> colour_names_in(const vfs::vfs& files) {
+    const auto colours = pack_colours_in(files);
+    if (!colours)
+        return std::unexpected(colours.error());
+    ui::colour_names out;
+    if (*colours)
+        for (const auto& one : (*colours)->colours)
+            out.emplace(one.name, one.colour);
+    return out;
+}
+
 } // namespace starspeed::games::supply

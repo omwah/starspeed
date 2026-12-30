@@ -28,8 +28,8 @@
       "description": "The room between controls."
     },
     "clear": {
-      "description": "An entry of the page's palette, or a colour's name of the theme.",
-      "oneOf": [
+      "description": "A colour, or a colour's name of the theme (which goes before the same name in colours.json).",
+      "anyOf": [
         {
           "$ref": "#/$defs/colour"
         },
@@ -134,14 +134,12 @@
   },
   "$defs": {
     "colour": {
-      "description": "A colour: an entry of the page's palette, 0 to 255, -1 for one that is not drawn.",
-      "type": "integer",
-      "minimum": -1,
-      "maximum": 255
+      "description": "A colour: an entry of the page's palette, 0 to 255, [red, green, blue], a name of colours.json, or -1 for one that is not drawn.",
+      "$ref": "sequence.schema.json#/$defs/colour_or_none"
     },
     "colour_or_name": {
-      "description": "An entry of the page's palette, or a colour's name of the theme.",
-      "oneOf": [
+      "description": "A colour, or a colour's name of the theme (which goes before the same name in colours.json).",
+      "anyOf": [
         {
           "$ref": "#/$defs/colour"
         },
@@ -161,8 +159,8 @@
       "additionalProperties": false
     },
     "shade": {
-      "description": "Of a picture in full colour: the one colour its colours are multiplied by, a colour's name of the theme, an entry of the page's palette, or [red, green, blue].",
-      "oneOf": [
+      "description": "Of a picture in full colour: the one colour its colours are multiplied by, a colour's name of the theme, an entry of the page's palette, [red, green, blue], or a name of colours.json.",
+      "anyOf": [
         {
           "$ref": "#/$defs/colour_or_name"
         },
@@ -213,7 +211,7 @@
           "maximum": 64
         },
         "tint": {
-          "oneOf": [
+          "anyOf": [
             {
               "$ref": "#/$defs/tint"
             },

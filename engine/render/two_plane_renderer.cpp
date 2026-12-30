@@ -214,6 +214,69 @@ void two_plane_renderer::set_palette(int first, std::span<const content::rgb> co
         palette_.colors[(static_cast<std::size_t>(first) + i) & 0xFF] = colors[i];
 }
 
+void two_plane_renderer::set_free_entry(int entry, const content::rgb& colour) {
+    // (No pixel a waiting colour is laid on shows the entry: it blends to the same in either.)
+    palette_.colors[static_cast<std::size_t>(entry) & 0xFF] = colour;
+}
+
+std::bitset<256> two_plane_renderer::entries_shown() const {
+    // (A kept layer of indices says which only once it is drawn.)
+    if (kept_ && layer_.indices_only())
+        const_cast<two_plane_renderer*>(this)->settle();
+    std::array<bool, 256> shown{};
+    // Of the pixels that show their index, those of a stretch like the eight before it are passed
+    // over, as most of a picture is.
+    const auto look = [&shown](const page_data& pg) {
+        constexpr std::size_t run = 8;
+        const auto* const index = pg.index.data();
+        const auto* const marks = pg.indexed.data();
+        const std::size_t count = std::min(pg.index.size(), pg.indexed.size());
+        std::uint64_t index_was = 0, marks_was = 0;
+        std::size_t i = 0;
+        for (; i + run <= count; i += run) {
+            std::uint64_t index_now = 0, marks_now = 0;
+            std::memcpy(&index_now, index + i, run);
+            std::memcpy(&marks_now, marks + i, run);
+            if (marks_now == 0 || (index_now == index_was && marks_now == marks_was))
+                continue;
+            index_was = index_now, marks_was = marks_now;
+            for (std::size_t k = i; k < i + run; ++k)
+                if (marks[k])
+                    shown[index[k]] = true;
+        }
+        for (; i < count; ++i)
+            if (marks[i])
+                shown[index[i]] = true;
+    };
+    look(kept_ ? *under_ : page(0));
+    if (kept_) {
+        // (What the over planes hold where nothing was drawn is a frame's before.)
+        const auto& over = page(0);
+        const auto row = static_cast<std::size_t>(over.width);
+        for (auto i = static_cast<std::size_t>(over.cover_top) * row;
+             i < static_cast<std::size_t>(over.cover_bottom) * row; ++i)
+            if (over.covers[i] != cover::none && over.covers[i] != cover::blends && over.indexed[i])
+                shown[over.index[i]] = true;
+        for (const auto& call : effects_.calls)
+            shown[call.p.color] = true;
+    }
+    if (world_) {
+        // (An open pixel shows the brush's colour there, or its own index.)
+        const auto& pg = kept_ ? *under_ : page(0);
+        for (const auto& stroke : world_brushes_.strokes.strokes)
+            shown[stroke.colour & 0xFF] = true;
+        for (const auto colour : world_brushes_.colours)
+            shown[colour] = true;
+        for (std::size_t i = 0; i < pg.index.size(); ++i)
+            if (open_pixel(pg.indexed[i], &pg.rgba[i * 4]))
+                shown[pg.index[i]] = true;
+    }
+    std::bitset<256> out;
+    for (std::size_t i = 0; i < shown.size(); ++i)
+        out.set(i, shown[i]);
+    return out;
+}
+
 color_index two_plane_renderer::get_pixel(page_id id, int x, int y) const {
     if (holding(id))
         const_cast<two_plane_renderer*>(this)->settle();

@@ -1,6 +1,7 @@
 #include "games/common/screens/cockpit_panel.h"
 
 #include "games/common/screens/cockpit_instruments.h"
+#include "games/common/ui/colour_places.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -158,6 +159,20 @@ void cockpit_panel::show(render::renderer& r, const content::image& picture, int
     shown_ = picture;
     view_.lay_under(r, shown_, x, y);
     r.draw_sprite({}, x, y, shown_);
+}
+
+std::bitset<256> cockpit_panel::entries_drawn() const {
+    std::bitset<256> out;
+    if (assets_.picture)
+        out |= ui::entries_used(*assets_.picture);
+    for (const auto& sheet : assets_.dial_sheets)
+        if (sheet)
+            out |= ui::entries_used(*sheet);
+    for (const auto colour : assets_.light_colours)
+        out.set(colour);
+    for (const auto shade : assets_.glow_shades)
+        out.set(shade & 0xFF);
+    return out;
 }
 
 std::vector<int> cockpit_panel::written_entries() const {

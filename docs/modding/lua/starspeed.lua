@@ -29,6 +29,9 @@
 ---@field distance integer whole units from the origin toward it
 ---@field optional? boolean
 
+---A colour: a palette entry (0 to 255), {red, green, blue} (0 to 255 each) or a name of the pack's colours.json.
+---@alias starspeed.colour integer|integer[]|string
+
 ---@alias starspeed.box string|starspeed.box_keys
 
 ---A box's keys, over the scene's box of its kind (docs/modding/experimental/layouts-boxes.md).
@@ -43,9 +46,9 @@
 ---@field rows? integer
 ---@field padding? integer
 ---@field font? string a font of the game's (fonts/<name>.json)
----@field colour? integer
----@field panel? integer
----@field frame? integer
+---@field colour? starspeed.colour
+---@field panel? starspeed.colour (-1: not drawn)
+---@field frame? starspeed.colour (-1: not drawn)
 ---@field speaker? boolean
 ---@field align? "left"|"centre"|"right"
 
@@ -292,7 +295,7 @@ function s.drive(rush, how) end
 -- Over the picture -------------------------------------------------------------------------------------------------
 
 ---Words over the picture. Gives back their number.
----@param keys {text: string, x?: integer, y?: integer, colour?: integer, align?: "left"|"centre"|"right", font?: "body"|"small", ticks?: integer, layer?: integer}
+---@param keys {text: string, x?: integer, y?: integer, colour?: starspeed.colour, align?: "left"|"centre"|"right", font?: "body"|"small", ticks?: integer, layer?: integer}
 ---@return integer
 function s.caption(keys) end
 
@@ -302,7 +305,7 @@ function s.caption(keys) end
 function s.picture(keys) end
 
 ---A filled rectangle over the picture. Gives back its number.
----@param keys {x: integer, y: integer, w: integer, h: integer, colour?: integer, ticks?: integer, layer?: integer}
+---@param keys {x: integer, y: integer, w: integer, h: integer, colour?: starspeed.colour, ticks?: integer, layer?: integer}
 ---@return integer
 function s.rect(keys) end
 
@@ -310,8 +313,8 @@ function s.rect(keys) end
 ---@param id? integer
 function s.clear(id) end
 
----Fades the picture to (or, with `out = false`, from) black, white or a palette entry.
----@param keys {to?: "black"|"white"|integer, ticks?: integer, out?: boolean}
+---Fades the picture to (or, with `out = false`, from) black, white or another colour.
+---@param keys {to?: "black"|"white"|starspeed.colour, ticks?: integer, out?: boolean}
 function s.fade(keys) end
 
 -- Sounds -----------------------------------------------------------------------------------------------------------
@@ -648,7 +651,7 @@ function starspeed.has_sound(cue) end
 ---@field palette? string the picture of pictures/ whose palette the page is drawn in
 ---@field skin? string|table a file of layouts/control_skins/, or the skin itself; its `full_colour` is an RGB or RGBA picture over its `backdrop`
 ---@field scheme? starspeed.scheme the colour scheme (default "midnight")
----@field theme? table<string, integer> single colours by name, over the scheme's
+---@field theme? table<string, starspeed.colour> single colours by name, over the scheme's
 ---@field toggles? starspeed.toggle_style how on and off are drawn, over the skin's (default "check")
 ---@field space? integer[] the units it is laid out in, {across, down}
 ---@field shape? "square"|"tall"
@@ -899,7 +902,7 @@ function r.pilot_looks() end
 function r.trade(keys) end
 
 ---Words over the room; gives back their number.
----@param keys {text: string, x?: integer, y?: integer, colour?: integer, align?: "left"|"centre"|"right", ticks?: integer}
+---@param keys {text: string, x?: integer, y?: integer, colour?: starspeed.colour, align?: "left"|"centre"|"right", ticks?: integer}
 ---@return integer
 function r.caption(keys) end
 
@@ -937,7 +940,7 @@ function r.music(cue) end
 ---@field speaker? string a name over the words
 ---@field ticks? integer how long they stay (default: 70, and 4 a letter, at most 1400)
 ---@field tag? string|false r.say only: the tag the object plays as it talks (default "talk" where its sprite has one, and an actor's talk_<way> as it faces; false: none)
----@field colour? integer the words' palette entry
+---@field colour? starspeed.colour the words' colour
 ---@field box? starspeed.box_keys|string keys of a words box over the room's (`speech` of layouts/boxes.json), or a words box of that file by name
 
 ---Says words over an object (or a place) and waits for them to go: true where the player skipped them (the act key),

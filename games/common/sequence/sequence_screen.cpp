@@ -2,6 +2,8 @@
 
 #include "games/common/ui/ui.h"
 
+#include <algorithm>
+#include <span>
 #include <utility>
 
 namespace starspeed::games::sequence {
@@ -120,9 +122,48 @@ void sequence_screen::show(page_item item) {
 
 void sequence_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
-    r.clear(0, static_cast<render::color_index>(background_));
-    for (const auto& item : shown_)
+    // The words' colours that are no entries are put in entries of the palette the last picture
+    // leaves, where no picture on display and no other colour is.
+    const auto own = [](const page_item& item) {
+        return !item.picture && ui::is_own_colour(item.colour);
+    };
+    // (Once one has been, the palette is told from what the pictures brought, not from the
+    // renderer's, which has it in an entry a later picture may be drawn in.)
+    if (!found_palette_ && !ui::is_own_colour(background_) && std::ranges::none_of(shown_, own)) {
+        r.clear(0, static_cast<render::color_index>(background_));
+        for (const auto& item : shown_)
+            draw_item(ctx, item);
+        ui::install_ui_palette(r); // (240-255 stay the toolkit's, whatever a picture brings)
+        return;
+    }
+    if (!found_palette_)
+        found_palette_ = r.palette();
+    std::bitset<256> used;
+    std::vector<int> colours{background_};
+    for (const auto& item : shown_) {
+        if (!item.picture) {
+            colours.push_back(item.colour);
+            continue;
+        }
+        if (item.colours && item.picture->pal)
+            for (int i = std::max(0, item.picture->pal_first);
+                 i <= std::min(255, item.picture->pal_last); ++i)
+                found_palette_->colors[static_cast<std::size_t>(i)] =
+                    item.picture->pal->colors[static_cast<std::size_t>(i)];
+        const auto [at, fresh] = used_.try_emplace(item.picture.get());
+        if (fresh)
+            at->second = ui::entries_used(*item.picture);
+        used |= at->second;
+    }
+    r.set_palette(0, found_palette_->colors);
+    auto& places = places_.in(ui::palette_under(r, nullptr), used, std::move(colours));
+    places.show(r);
+    r.clear(0, static_cast<render::color_index>(places.entry(background_)));
+    for (auto item : shown_) {
+        item.colour = places.entry(item.colour);
+        item.colours = false; // (they are up)
         draw_item(ctx, item);
+    }
     ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)
 }
 

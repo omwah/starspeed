@@ -37,8 +37,9 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 | `mod_page` | [mods' pages](README.md#pages): the rows' left, the title and its line, the first row, the grid's cells, the rows shown, the arrow heads and how far beside them a click takes them, and the colours of the words |
 | `quit_prompt` | the frame of the question: the room above and below the letters (`margin`) and beside them (`side`); it is drawn about the middle of the screen it is over |
 
-The schema says each key's kind and range. Colours are palette entries; the fainter lines and the colours of a mod's
-words are put in entries the picture leaves free, looked for downwards from `faint_from` and `shades_from`.
+The schema says each key's kind and range. [Colours](packs.md#how-a-colour-is-given) are palette entries,
+`[red, green, blue]` or names of `colours.json` (but `planet_colour`, `faint_from` and `shades_from`, which are entries);
+the fainter lines and the colours of a mod's words are put in entries the picture leaves free, looked for downwards from `faint_from` and `shades_from`.
 
 ## The colours of the new menus
 
@@ -48,10 +49,10 @@ Settings and Pause made of controls fill the whole of `window`. They are in the 
     "menu_controls": {"scheme": "brass"}
 
 or one of the pack's own, `colours`, with all thirteen of `ground`, `panel`, `raised`, `lit`, `edge`, `text`, `dim`,
-`quiet`, `heading`, `accent`, `on`, `danger` and `risk`, each `[red, green, blue]` from 0 to 255 (the schema says what
-each is for). They are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
+`quiet`, `heading`, `accent`, `on`, `danger` and `risk`, each `[red, green, blue]` from 0 to 255 or a name of `colours.json`
+(the schema says what each is for). They are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
 to read on what is behind it gives way to a nearby one that is not. `theme` then changes single colours by name, to an
-entry of the backdrop's palette, or to -1 for one that is not drawn: `{"panel": -1, "button_edge": -1}` leaves the
+entry of the backdrop's palette, `[red, green, blue]`, a name of `colours.json`, or to -1 for one that is not drawn: `{"panel": -1, "button_edge": -1}` leaves the
 view as it is behind bare words. `toggles` chooses how on and off are drawn: `"check"` (a check box, the default),
 `"switch"` or `"pair"` (see [on and off](controls.md#on-and-off)).
 

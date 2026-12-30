@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/layout.h"
 
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -143,6 +144,14 @@ public:
     // --- palette ---
     virtual void set_palette(int first, std::span<const content::rgb> colors) = 0;
     virtual const content::palette& palette() const = 0;
+    /// The entries the screen as it stands may be showing: every one it shows, and maybe others. A
+    /// frame kept in parts is not made whole for it. (The default knows none to be free.)
+    virtual std::bitset<256> entries_shown() const { return std::bitset<256>().set(); }
+    /// Gives `entry`, which nothing drawn so far shows (`entries_shown`), the colour `colour`: as
+    /// `set_palette`, but colours that wait to be laid on what is under them go on waiting.
+    virtual void set_free_entry(int entry, const content::rgb& colour) {
+        set_palette(entry, std::span<const content::rgb>(&colour, 1));
+    }
 
     // --- pixels and shapes ---
     virtual color_index get_pixel(page_id page, int x, int y) const = 0;

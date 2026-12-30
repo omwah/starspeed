@@ -22,6 +22,7 @@
 
 namespace starspeed::games::script {
 
+using args::colour_field;
 using args::field;
 using args::flag_field;
 using args::json_at;
@@ -1268,7 +1269,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         lua_pop(l, 1);
         c.x = static_cast<int>(whole_field(l, 1, "x", -65536, 65536, call).value_or(0));
         c.y = static_cast<int>(whole_field(l, 1, "y", -65536, 65536, call).value_or(0));
-        c.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(255));
+        c.colour =
+            colour_field(l, 1, "colour", now.room->setup().colour_names.get(), call).value_or(255);
         const auto align = string_field(l, 1, "align", call).value_or("left");
         if (align != "left" && align != "centre" && align != "right")
             return starspeed::script::lua_fail(l, "lua_room.align_must_left_centre_right", {call});
@@ -1373,7 +1375,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             record = *named;
         } else if (lua_istable(l, index)) {
             auto given = json_at(l, index, call);
-            auto read = supply::read_box(given, kind, call, "box");
+            auto read = supply::read_box(given, kind, call, "box", d.setup().colour_names.get());
             if (!read)
                 luaL_error(l, "%s", read.error().message.c_str());
             record = ui::lay_over(record, *read);
@@ -1434,8 +1436,9 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         field(l, index, "box");
         said.look = box_of(l, -1, d, call, ui::box_kind::words, "speech");
         lua_pop(l, 1);
-        if (const auto colour = whole_field(l, index, "colour", 0, 255, call))
-            said.look.colour = static_cast<int>(*colour);
+        if (const auto colour =
+                colour_field(l, index, "colour", d.setup().colour_names.get(), call))
+            said.look.colour = *colour;
         const auto letters = screens::spoken_letters(said.text);
         const auto ticks = whole_field(l, index, "ticks", 1, room::ceilings::ticks, call);
         said.until = d.tick() + (ticks ? *ticks : room::speaking_ticks(letters));

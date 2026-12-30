@@ -21,7 +21,8 @@ constexpr const char* file_name = "layouts/controls_test.json";
 } // namespace
 
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
-                                                     const sequence::picture_source& pictures) {
+                                                     const sequence::picture_source& pictures,
+                                                     const ui::colour_names* names) {
     const auto from = once_each(pictures);
     const auto bytes = files(file_name);
     if (!bytes)
@@ -33,7 +34,7 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
         return core::fail(core::errc::bad_format,
                           core::tr("controls_test.not_json",
                                    {std::string(file_name), core::json_fault_note(text)}));
-    sequence::json_reader in(file_name);
+    sequence::json_reader in(file_name, names);
     controls_test_setup out;
     render::rect area{};
     const auto read = [&] {
@@ -91,17 +92,39 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
             }
             return true;
         };
-        if (!read_all(out.skins))
-            return false;
-        out.scheme = std::max(0, ui::scheme_index(colours.scheme));
-        if (!colours.palette)
-            return true;
-        for (const auto& scheme : ui::control_schemes()) {
-            colours.scheme = scheme.name;
-            out.schemes.emplace_back();
-            if (!read_all(out.schemes.back()))
+        // (Every skin and scheme shares the one palette: the colours that are no entries are found
+        // in all of them first.)
+        look_places places;
+        if (colours.palette)
+            colours.places = &places;
+        const std::string scheme_asked = colours.scheme;
+        const auto read_each = [&] {
+            colours.scheme = scheme_asked;
+            out.skins.clear(), out.schemes.clear();
+            if (!read_all(out.skins))
                 return false;
+            if (colours.palette)
+                for (const auto& scheme : ui::control_schemes()) {
+                    colours.scheme = scheme.name;
+                    out.schemes.emplace_back();
+                    if (!read_all(out.schemes.back()))
+                        return false;
+                }
+            return true;
+        };
+        if (!read_each())
+            return false;
+        if (places.any()) {
+            if (out.icon)
+                places.used |= ui::entries_used(*out.icon);
+            places.put(*out.palette);
+            if (!read_each())
+                return false;
+            auto palette = std::make_shared<content::image>(*out.palette);
+            palette->pal = places.found->palette();
+            out.palette = std::move(palette);
         }
+        out.scheme = std::max(0, ui::scheme_index(scheme_asked));
         return true;
     };
     if (!read())

@@ -822,6 +822,46 @@ TEST(room_speech, a_long_text_is_refused_naming_its_ceiling_before_it_is_copied)
     }
 }
 
+TEST(room_speech, a_script_gives_the_colour_of_words_as_an_entry_as_numbers_or_by_its_name) {
+    const auto pack = script_copy(
+        "colours", "",
+        "r.caption({text = 'a', colour = 'gold'})\n"
+        "r.caption({text = 'b', colour = {151, 71, 82 / 2}})\n"
+        "r.caption({text = 'c', colour = 480 / 2})\n"
+        "for _, wrong in ipairs({'tin', 256, 1.5, {1, 2}, {1, 2, 300}, true}) do\n"
+        "  local ok, why = pcall(r.caption, {text = 'x', colour = wrong})\n"
+        "  r.caption({text = tostring(ok) .. ' ' .. tostring(why)})\n"
+        "end\n"
+        "r.say_background({at = {1, 1}, text = 'x', colour = 'gold', box = {panel = 'gold'}})");
+    std::ofstream(pack / "colours.json") << R"({"named_colours": {"gold": [240, 201, 61]}})";
+    speech_run w("colours", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr) << w.failure;
+    const auto gold = ui::own_colour({240, 201, 61});
+    const auto& said = room->room().captions();
+    ASSERT_GE(said.size(), 9u);
+    EXPECT_EQ(said[0].colour, gold);
+    EXPECT_EQ(said[1].colour, ui::own_colour({151, 71, 41}));
+    EXPECT_EQ(said[2].colour, 240);
+    for (std::size_t i = 3; i < 9; ++i) {
+        EXPECT_TRUE(said[i].text.starts_with("false ")) << said[i].text;
+        EXPECT_NE(said[i].text.find("r.caption: 'colour'"), std::string::npos) << said[i].text;
+    }
+    ASSERT_FALSE(room->room().lines().empty());
+    EXPECT_EQ(room->room().lines().front().look.colour, gold);
+    EXPECT_EQ(room->room().lines().front().look.panel, gold);
+    const auto& shown = w.run.session->draw();
+    const auto is_gold = [&shown](std::size_t at) {
+        return shown.pixels[at] == 240 && shown.pixels[at + 1] == 201 && shown.pixels[at + 2] == 61;
+    };
+    ASSERT_EQ(shown.format, content::pixel_format::rgba8);
+    bool found = false;
+    for (std::size_t at = 0; at < shown.pixels.size() && !found; at += 4)
+        found = is_gold(at);
+    EXPECT_TRUE(found);
+}
+
 TEST(room_speech, many_long_words_are_measured_once_and_drawn_in_bounded_time) {
     // (Nearly a mebibyte of words: 1000 lines of 1000 letters, and a dozen of 4000 letters with
     // no space in a box one unit wide.)

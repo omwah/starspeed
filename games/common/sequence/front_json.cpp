@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <string>
 
 namespace starspeed::games::sequence {
@@ -26,6 +27,28 @@ bool whole_between(const nlohmann::json& value, long long low, long long high) {
                          value.get<unsigned long long>() <= static_cast<unsigned long long>(high);
     return value.is_number_integer() && value.get<long long>() >= low &&
            value.get<long long>() <= high;
+}
+
+std::optional<int> colour_of(const nlohmann::json& value, std::string_view key, int low,
+                             const ui::colour_names* names, std::string& why) {
+    if (whole_between(value, low, 255))
+        return value.get<int>();
+    if (value.is_array() && value.size() == 3 &&
+        std::ranges::all_of(value, [](const auto& part) { return whole_between(part, 0, 255); }))
+        return ui::own_colour({value[0].get<std::uint8_t>(), value[1].get<std::uint8_t>(),
+                               value[2].get<std::uint8_t>()});
+    if (value.is_string()) {
+        const auto name = value.get<std::string>();
+        if (!names)
+            return ui::own_colour({});
+        if (const auto at = names->find(name); at != names->end())
+            return ui::own_colour(at->second);
+        why = core::tr("front_json.no_colour_named", {in_quotes(key), name});
+        return std::nullopt;
+    }
+    why = core::tr(low < 0 ? "front_json.must_colour_or_none" : "front_json.must_colour",
+                   {in_quotes(key)});
+    return std::nullopt;
 }
 
 bool plain_name(std::string_view name) {
@@ -72,6 +95,19 @@ bool json_reader::number(const nlohmann::json& in, std::string_view key, int low
         return fail(where, core::tr("front_json.must_whole_number_from",
                                     {in_quotes(key), std::to_string(low), std::to_string(high)}));
     out = at->get<int>();
+    return true;
+}
+
+bool json_reader::colour(const nlohmann::json& in, std::string_view key, int& out,
+                         std::string_view where, int low) {
+    const auto at = in.find(key);
+    if (at == in.end())
+        return true;
+    std::string why;
+    const auto read = colour_of(*at, key, low, names_, why);
+    if (!read)
+        return fail(where, why);
+    out = *read;
     return true;
 }
 

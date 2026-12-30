@@ -115,6 +115,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/journey_picture_test.cpp) # the
 target_sources(starspeed_unit_tests PRIVATE unit/room_example_test.cpp) # the example pack small-rooms played by its recordings through its real screens: every part of the sprite and room layer, a save and a load
 target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech in rooms: words over who says them, the choice strip, a talk shown in a room or as a menu
 target_sources(starspeed_wide_tests PRIVATE unit/pack_colours_test.cpp) # a pack's colours by name: the file, its refusals, the game's palette made of it, the menus' picture and the built-in set
+target_sources(starspeed_wide_tests PRIVATE unit/colour_places_test.cpp) # colours given as red, green and blue or by name: read, put in entries, and drawn on each kind of screen
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place

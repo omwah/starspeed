@@ -22,7 +22,7 @@ namespace starspeed::games::sequence {
 struct page_words {
     std::string words;
     int x = 0, y = 0;
-    int colour = 250;
+    int colour = 250; ///< (this and the others of a page as a layout holds them: colour_places.h)
     align place = align::left;
 };
 
@@ -69,7 +69,10 @@ struct menu_page {
     /// The chosen line's bar: `bar_height` rows high (0: `step`, so that the bars of the lines
     /// meet), from `bar_top` rows below the line's top (the words are drawn from there).
     int bar_top = -1, bar_height = 0;
-    ui::theme colours;
+    struct line_colours {
+        int text = 250, dim = 247, highlight = 252, highlight_text = 240;
+    };
+    line_colours colours;
     align lines_place = align::left; ///< the words in the bar: at its left, or in its middle
     /// The lines are buttons on a panel, as those of Settings and Pause are, in the colours of
     /// those menus: a page that says neither where its lines go nor their colours. The panel is
@@ -90,13 +93,18 @@ struct menu_page {
     }
     /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
     ui::menu_list_look lines_look() const {
+        const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
+        ui::theme drawn;
+        drawn.text = entry(colours.text), drawn.dim = entry(colours.dim);
+        drawn.highlight = entry(colours.highlight);
+        drawn.highlight_text = entry(colours.highlight_text);
         return {x,
                 y,
                 width,
                 step,
                 bar_top,
                 bar_height,
-                colours,
+                drawn,
                 lines_room(),
                 lines_place == align::centre};
     }
@@ -110,6 +118,8 @@ struct menu_page {
     /// The bar of line `line`, in the page's units; the pointer is over the line where it is.
     render::rect bar_of(int line) const { return lines_look().bar_of(line); }
     std::vector<menu_choice> choices;
+    /// Every colour the page is drawn in, to be put in entries of its palette before it is.
+    std::vector<int*> drawn_colours();
     /// What backing out (Escape) does: ask whether to quit, go back to the page under, or nothing.
     enum class backing { quit, back, none };
     backing back = backing::back;
@@ -133,6 +143,8 @@ struct menus {
 /// Reads the menus from their JSON. `file` names it in errors, with the page and the line: a key
 /// that is not known, a value of the wrong kind or out of range, a first page or a line's page that
 /// is not there is refused.
-core::result<menus> read_menus(std::string_view text, const std::string& file);
+/// `names` are the colours the pack names (see `json_reader`).
+core::result<menus> read_menus(std::string_view text, const std::string& file,
+                               const ui::colour_names* names = nullptr);
 
 } // namespace starspeed::games::sequence

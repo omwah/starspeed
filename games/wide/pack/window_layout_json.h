@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 #include "games/common/screens/window_layout.h"
+#include "games/common/ui/colour_places.h"
 
 #include <string>
 #include <string_view>
@@ -18,8 +19,10 @@ inline constexpr std::string_view window_pages_file = "layouts/window_pages.json
 /// Reads `text`, the JSON form of a layout of the window pages: what it leaves out keeps the
 /// original games' values. A key that is not known, a value of the wrong kind or out of its range
 /// is refused, naming `file` and the place in it.
-core::result<screens::window_pages_layout> read_window_pages_layout(std::string_view text,
-                                                                    const std::string& file);
+/// `names` are the colours the pack names (see `json_reader`).
+core::result<screens::window_pages_layout>
+read_window_pages_layout(std::string_view text, const std::string& file,
+                         const ui::colour_names* names = nullptr);
 
 /// The parts of the JSON form that hold values of their own ("menu", "file_dialog", ...), each with
 /// the keys it knows.

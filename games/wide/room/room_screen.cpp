@@ -357,6 +357,9 @@ ui::words_box_look screen::speech_look(const render::renderer& r, const content:
     x = std::clamp(x, 0, std::max(0, space.width - made.w));
     y = std::clamp(y, 0, std::max(0, space.height - made.h));
     look.area = {x, y, made.w, made.h};
+    for (int* const colour :
+         {&look.colour, &look.speaker_colour, &look.pages_colour, &look.panel, &look.frame})
+        *colour = entry_of(*colour);
     return look;
 }
 
@@ -1303,6 +1306,69 @@ void screen::look_out() {
     }
 }
 
+namespace {
+/// The entries the palette pictures of `sheet` and its layers are drawn in.
+std::bitset<256> entries_drawn(const animation::sprite_sheet& sheet) {
+    std::bitset<256> used;
+    for (const auto& frame : sheet.frames)
+        used |= ui::entries_used(frame.picture);
+    for (const auto& layer : sheet.layers)
+        if (layer.sheet)
+            used |= entries_drawn(*layer.sheet);
+    return used;
+}
+} // namespace
+
+void screen::place_colours(render::renderer& r) {
+    places_now_ = nullptr;
+    const auto& d = *assets_.room;
+    std::vector<int> colours{assets_.colour};
+    // (Photo mode's picture has no words.)
+    if (!picture_only_) {
+        for (const auto& c : d.captions())
+            colours.push_back(c.colour);
+        const auto take = [&](ui::box_record look) {
+            for (const int* const colour : ui::colours_of(look))
+                colours.push_back(*colour);
+        };
+        for (const auto& said : d.lines())
+            take(said.look);
+        if (d.choice())
+            take(d.choice()->look);
+    }
+    if (std::ranges::none_of(colours, ui::is_own_colour))
+        return;
+    if (!backdrop_entries_) {
+        backdrop_entries_ =
+            assets_.backdrop ? ui::entries_used(*assets_.backdrop) : std::bitset<256>();
+        for (const auto& pane : *panes_) // (made once, as the backdrop is)
+            *backdrop_entries_ |= ui::entries_used(pane.picture);
+    }
+    auto used = *backdrop_entries_;
+    for (int i = 0; i < d.count(); ++i) {
+        const auto& o = d.at(i);
+        if (!o.sheet)
+            continue;
+        const auto [at, fresh] = sheet_entries_.try_emplace(o.sheet);
+        if (fresh)
+            at->second = entries_drawn(*o.sheet);
+        used |= at->second;
+        const auto dyed = d.setup().dyes.find(o.record.sprite);
+        if (dyed == d.setup().dyes.end())
+            continue;
+        const auto& [table, runs] = dyed->second;
+        for (std::size_t entry = 1; entry < table.size(); ++entry)
+            if (at->second.test(entry))
+                used.set(table[entry]);
+        // (A sprite in full colour takes the dye's own colours from the palette.)
+        for (const auto& [first, count] : runs)
+            for (int entry = std::max(0, first); entry < std::min(256, first + count); ++entry)
+                used.set(table[static_cast<std::size_t>(entry)]);
+    }
+    places_now_ = &places_.in(r.palette(), used, std::move(colours));
+    places_now_->show(r);
+}
+
 const screen::made_ready* screen::ready_for(const render::renderer& r) {
     if (!assets_.backdrop || assets_.backdrop->format != content::pixel_format::rgba8 ||
         !assets_.backdrop->valid())
@@ -1322,7 +1388,8 @@ const screen::made_ready* screen::ready_for(const render::renderer& r) {
     };
     if (r.draws_full_colour()) {
         make([&](content::image picture) {
-            lay_on(picture, colours.colors[static_cast<std::size_t>(assets_.colour & 0xFF)]);
+            lay_on(picture,
+                   colours.colors[static_cast<std::size_t>(entry_of(assets_.colour) & 0xFF)]);
             return picture;
         });
     } else {
@@ -1453,7 +1520,8 @@ void screen::draw(ui::screen_context& ctx) {
     const auto& d = *assets_.room;
     if (!found_palette_)
         found_palette_ = r.palette();
-    r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
+    if (!ui::is_own_colour(assets_.colour))
+        r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
     // The colours: the backdrop's (of one in full colour, which has none, the game's), or else
     // those of the first sprite that has them, as are the entries the game states nothing of; the
     // toolkit's over 240 to 255 (the names and the frame are drawn in them).
@@ -1484,6 +1552,9 @@ void screen::draw(ui::screen_context& ctx) {
     // (The windows first: they are cut out of the walk-behinds.)
     if (!panes_)
         look_out();
+    place_colours(r);
+    if (ui::is_own_colour(assets_.colour))
+        r.clear(0, static_cast<render::color_index>(entry_of(assets_.colour)));
     const auto* const ready = ready_for(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, ready ? ready->backdrop : *assets_.backdrop);
@@ -1542,7 +1613,7 @@ void screen::draw(ui::screen_context& ctx) {
         return;
     for (const auto& c : d.captions()) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(c.colour & 0xFF);
+        style.fg = static_cast<render::color_index>(entry_of(c.colour) & 0xFF);
         int x = c.x;
         const auto& font = font_of(words_font(ctx), c.font);
         const int width = r.text_width(font, c.text);
@@ -1567,8 +1638,10 @@ void screen::draw(ui::screen_context& ctx) {
         // (As the interface's controls are drawn, in the game's scheme; the box's own colours over
         // it.)
         auto at = strip_placed(ctx, *up);
-        at.look =
-            ui::recoloured(ui::dressed(at.look, scheme_.in(r.palette())), up->look, r.palette());
+        auto own = up->look;
+        for (int* const colour : ui::colours_of(own))
+            *colour = entry_of(*colour);
+        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(r.palette())), own, r.palette());
         strip_.draw(r, font, at);
     }
     draw_foot_hint(ctx);

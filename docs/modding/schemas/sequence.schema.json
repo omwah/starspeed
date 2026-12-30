@@ -38,7 +38,22 @@
     "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
     "name": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
     "place": {"type": "integer", "minimum": -4096, "maximum": 4096},
-    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "entry": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "own_colour": {
+      "description": "A colour that is no palette entry: [red, green, blue], or a name of colours.json. (Pack format 11.)",
+      "anyOf": [
+        {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 3, "maxItems": 3},
+        {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"}
+      ]
+    },
+    "colour": {
+      "description": "A colour: a palette entry, [red, green, blue] or a name of colours.json.",
+      "anyOf": [{"$ref": "#/$defs/entry"}, {"$ref": "#/$defs/own_colour"}]
+    },
+    "colour_or_none": {
+      "description": "A colour, or -1: not drawn.",
+      "anyOf": [{"const": -1}, {"$ref": "#/$defs/colour"}]
+    },
     "ticks": {"type": "integer", "minimum": 0, "maximum": 100000},
     "label": {
       "description": "A place a jump goes to.",

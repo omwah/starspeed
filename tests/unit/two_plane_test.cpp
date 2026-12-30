@@ -750,6 +750,43 @@ TEST(two_plane, a_palette_changed_after_the_frame_was_told_does_not_draw_the_lay
     EXPECT_EQ(again.screen_image().pixels, want);
 }
 
+TEST(two_plane, the_entries_it_may_be_showing_are_told_with_the_layer_still_to_draw) {
+    int painted = 0;
+    two_plane_renderer r(2, {8, 8, core::layout_space::pixel_shape::square});
+    r.set_layers_kept(true);
+    r.set_palette(0, ramp());
+    r.clear(0, 40);
+    r.plot({}, {41, color_op::replace}, 7, 7);
+    render::mesh_layer layer;
+    layer.start(16, 16);
+    render::mesh_layer::pass pass;
+    pass.scissor = {0, 0, 2, 4};
+    pass.paint = [&painted](const render::mesh_layer::pass&, std::uint8_t*, int, int,
+                            std::vector<float>&) { ++painted; };
+    layer.add(std::move(pass));
+    r.place_layer({}, 0, 0, 8, 8, layer);
+    r.plot({}, {42, color_op::replace}, 3, 3);
+    r.draw_sprite({}, 0, 0, rgba_picture(6, 3, {10, 220, 30, 100})); // (colours that wait)
+    const auto shown = r.entries_shown();
+    for (const std::size_t entry : {40u, 41u, 42u})
+        EXPECT_TRUE(shown.test(entry)) << entry;
+    EXPECT_FALSE(shown.test(43));
+    r.set_free_entry(43, {1, 2, 3});
+    EXPECT_EQ(r.palette().colors[43], (content::rgb{1, 2, 3}));
+    EXPECT_EQ(painted, 0);
+    // The frame made whole shows none that was not told.
+    static_cast<void>(r.screen_image());
+    EXPECT_EQ(painted, 1);
+    const auto indices = r.indices(0), marks = r.marks(0);
+    for (std::size_t i = 0; i < indices.size(); ++i)
+        EXPECT_TRUE(!marks[i] || shown.test(indices[i])) << i;
+    // What was drawn over the layer of a frame before is not of this one.
+    r.clear(0, 50);
+    layer.start(16, 16);
+    r.place_layer({}, 0, 0, 8, 8, layer);
+    EXPECT_FALSE(r.entries_shown().test(42));
+}
+
 TEST(two_plane,
      a_rule_for_the_pixels_to_a_unit_follows_each_space_and_makes_the_pages_again_when_it_changes) {
     two_plane_renderer r(1);

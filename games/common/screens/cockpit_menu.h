@@ -3,12 +3,14 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/window_backdrop.h"
 #include "games/common/screens/window_layout.h"
 #include "games/common/ui/control_skin.h"
 #include "games/common/ui/controls.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/scroll_bar.h"
 
+#include <bitset>
 #include <functional>
 #include <memory>
 #include <string>
@@ -44,6 +46,7 @@ public:
         std::shared_ptr<const content::image>
             backdrop; ///< the layout's backdrop, when not the cockpit
         std::shared_ptr<const content::image> view; ///< the layout's picture in full colour, if any
+        std::bitset<256> drawn_over{}; ///< entries of what is drawn over the view, such as doors
     };
     using chosen = std::function<screen_action(std::size_t index)>;
     cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items, chosen on_choose,
@@ -163,6 +166,7 @@ private:
     std::vector<item> items_;
     chosen on_choose_;
     std::unique_ptr<cockpit_panel> panel_;
+    window_places placed_; ///< where the layout's colours are that were given as no entries
     std::shared_ptr<flight::starfield> stars_ = std::make_shared<flight::starfield>();
     std::size_t selected_ = 0;
     screen_action back_;

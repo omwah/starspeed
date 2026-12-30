@@ -526,7 +526,7 @@ TEST(pack_front_end, a_bad_layout_of_the_window_pages_stops_the_game_naming_the_
               "'window' must be inside"},
              {R"({"space": [640, 400]})", "the cockpit is 320 by 200"},
              {R"({"status_page": {"icons": [[1, 2]]}})", "'icons' must be a list of 4 places"},
-             {R"({"clear": "black"})", "'clear' must be a whole number"},
+             {R"({"clear": "black"})", "'clear' names the colour"},
              {R"({"colour": 1})", "there is nothing called 'colour'"},
              {R"([1)", "is not JSON"}}) {
         auto more = std::make_unique<vfs::memory_source>();

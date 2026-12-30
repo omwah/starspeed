@@ -6,9 +6,11 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/sequence/sequence_screen.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_skin.h"
 #include "render/renderer.h"
 
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -39,6 +41,20 @@ struct controls_look {
     ui::control_skin looks;
 };
 
+/// Where the colours of a look are put that are no entries of the page's palette. The look is read
+/// once to find out what it is drawn in; where that has such colours (`any`), `put` gives each an
+/// entry nothing else is drawn in, and the look is read again, in the palette of `found`.
+struct look_places {
+    std::vector<int> wanted;                ///< the colours, as a layout holds them
+    std::bitset<256> used;                  ///< the entries that are drawn in
+    std::optional<ui::colour_places> found; ///< (none while it is read the first time)
+
+    bool any() const { return !wanted.empty(); }
+    void put(const content::image& palette);
+    /// The entry of `colour` (0 while it is read the first time); a number is its own.
+    int entry(int colour);
+};
+
 /// What a skin's colours are taken from, beside its own.
 struct look_colours {
     /// The palette the page is drawn in, in whose entries a scheme is found (null: no scheme but
@@ -51,6 +67,8 @@ struct look_colours {
     /// The file whose `theme` goes over the skin's and the scheme's (null: none), and its name.
     const nlohmann::json* over = nullptr;
     std::string over_name = "the file";
+    /// Where the colours go that are no entries (null: they cannot be asked for).
+    look_places* places = nullptr;
 };
 
 /// Where a skin of its own file is: `layouts/control_skins/<name>.json`.

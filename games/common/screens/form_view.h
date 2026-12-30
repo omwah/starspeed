@@ -66,6 +66,7 @@ private:
     form_sources from_;
     std::string look_of_; ///< the keys `look_` was read from
     form_look look_;
+    std::bitset<256> item_entries_; ///< what the items' palette pictures were drawn in so far
     form_item items_;
     /// What the player gave the items whose value the script does not say, by their ids.
     struct kept {
