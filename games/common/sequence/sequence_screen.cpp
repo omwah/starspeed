@@ -127,7 +127,9 @@ void sequence_screen::draw(ui::screen_context& ctx) {
     const auto own = [](const page_item& item) {
         return !item.picture && ui::is_own_colour(item.colour);
     };
-    if (!ui::is_own_colour(background_) && std::ranges::none_of(shown_, own)) {
+    // (Once one has been, the palette is told from what the pictures brought, not from the
+    // renderer's, which has it in an entry a later picture may be drawn in.)
+    if (!found_palette_ && !ui::is_own_colour(background_) && std::ranges::none_of(shown_, own)) {
         r.clear(0, static_cast<render::color_index>(background_));
         for (const auto& item : shown_)
             draw_item(ctx, item);
@@ -136,7 +138,6 @@ void sequence_screen::draw(ui::screen_context& ctx) {
     }
     if (!found_palette_)
         found_palette_ = r.palette();
-    r.set_palette(0, found_palette_->colors);
     std::bitset<256> used;
     std::vector<int> colours{background_};
     for (const auto& item : shown_) {
@@ -144,13 +145,17 @@ void sequence_screen::draw(ui::screen_context& ctx) {
             colours.push_back(item.colour);
             continue;
         }
-        if (item.colours)
-            ui::install_image_palette(r, *item.picture);
+        if (item.colours && item.picture->pal)
+            for (int i = std::max(0, item.picture->pal_first);
+                 i <= std::min(255, item.picture->pal_last); ++i)
+                found_palette_->colors[static_cast<std::size_t>(i)] =
+                    item.picture->pal->colors[static_cast<std::size_t>(i)];
         const auto [at, fresh] = used_.try_emplace(item.picture.get());
         if (fresh)
             at->second = ui::entries_used(*item.picture);
         used |= at->second;
     }
+    r.set_palette(0, found_palette_->colors);
     auto& places = places_.in(ui::palette_under(r, nullptr), used, std::move(colours));
     places.show(r);
     r.clear(0, static_cast<render::color_index>(places.entry(background_)));

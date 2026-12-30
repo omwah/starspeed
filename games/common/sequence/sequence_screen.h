@@ -86,7 +86,9 @@ private:
     int background_ = 0;
     std::map<const content::image*, std::bitset<256>> used_; ///< the entries each picture names
     ui::kept_places places_;
-    std::optional<content::palette> found_palette_; ///< what the screen came up on
+    /// The palette without the words' own colours, once there were any: what the screen came up
+    /// on, and what each picture shown since has put in it.
+    std::optional<content::palette> found_palette_;
 };
 
 } // namespace starspeed::games::sequence
