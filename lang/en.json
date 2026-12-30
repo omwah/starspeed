@@ -3190,7 +3190,7 @@
 
   "picture_words.full_colour_picture": "a full-colour picture",
   "picture_words.grey_picture_no_palette": "a grey picture with no palette",
-  "picture_words.make_palette": "an 8-bit palette PNG on the pack's palette, which starspeed-pack picture makes",
+  "picture_words.make_palette": "an 8-bit palette PNG on the pack's palette, which starspeed-pack picture --palette makes",
 
   "pilot_json.select_your_character": "Select your character",
   "pilot_json.change_your_suit": "Change your suit",
@@ -3531,9 +3531,9 @@
   "room_import.has_name_game_does_not": "has a name the game does not take (letters, digits, '.', '-' and '_', at most 64)",
   "room_import.cannot_read": "cannot be read",
   "room_import.not_picture_game_reads": "is not a picture the game reads ({0})",
-  "room_import.map_imported_palette_picture_backdrop": "is {0}, and this map is imported with a palette picture as its backdrop: bring it to the game's palette with starspeed-pack picture, or, to have it in full colour, {1}",
+  "room_import.map_imported_palette_picture_backdrop": "is {0}, and this map is imported with a palette picture as its backdrop: bring it to the game's palette with starspeed-pack picture --palette, or, to have it in full colour, {1}",
   "room_import.picture_full_colour_save_rgb": ", or a picture in full colour (save it as RGB, for example)",
-  "room_import.backdrop_palette_picture_on_games": "is {0}: a backdrop is a palette picture on the game's palette (bring it there with starspeed-pack picture){1}",
+  "room_import.backdrop_palette_picture_on_games": "is {0}: a backdrop is a palette picture on the game's palette (bring it there with starspeed-pack picture --palette){1}",
   "room_import.save_full_colour_rgb": ", or save it in full colour, as RGB)",
   "room_import.palette_picture_whose_palette_differs": "is a palette picture whose palette differs from the game's ({0}) in entries {1} (bring it there with starspeed-pack picture --palette{2}",
   "room_import.note_backdrop_rooms_space_maps": "note: the backdrop {0} is {1} by {2}, and the room's space {3} by {4} (the map's size in pixels): it is drawn from the top left corner",

@@ -648,7 +648,7 @@ flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();
 
-/// /// The entries of the cockpit's palette a picture is not drawn in, as their colours are not the
+/// The entries of the cockpit's palette a picture is not drawn in, as their colours are not the
 /// palette's: the glow's, the blinking lights' and those of the pack's own colours.
 std::bitset<256> changing_entries(const cockpit_layout& layout);
 

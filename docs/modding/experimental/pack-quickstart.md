@@ -62,18 +62,20 @@ lists every file.
 
 ## 5. Pictures and the palette
 
-Every picture may be an RGB or RGBA PNG in full colour, and that is the plain way: the menu's `background`,
-`pictures/systems/*`, the chart's map, the engine room, the trade page, a room's backdrop. The colours of words and
-lines are given as `[red, green, blue]` or by a name of [`colours.json`](packs.md#the-colours-file-coloursjson).
+Every picture may be an RGB or RGBA PNG in full colour, and that is the plain way: the menu's
+`background`, `pictures/systems/*`, the chart's map, the engine room, the trade page, a room's
+backdrop. The colours of words and lines are given as `[red, green, blue]` or by a name of
+[`colours.json`](packs.md#the-colours-file-coloursjson).
 
-An image generator gives pictures far larger than the screen. Scale each to its place, or to twice its place for a
-window that large (1280 by 720 for a background of 640 by 360):
+An image generator gives pictures far larger than the screen. Scale each to its place, or to twice
+its place for a window that large (1280 by 720 for a background of 640 by 360):
 
     starspeed-pack picture art/title.png mygame/pictures/title.png --size 1280x720
 
 A pack may also keep its art on one palette of 256 colours, as `small-trade` does ([the game's
-palette](packs.md#the-games-palette)): each picture is then an 8-bit palette PNG with the same 256 entries, and a colour
-may be the number of an entry. The example's scenic colours are entries 1-63 and 96-215; 216-255 are its drawn parts:
+palette](packs.md#the-games-palette)): each picture is then an 8-bit palette PNG with the same 256
+entries, and a colour may be the number of an entry. The example's scenic colours are entries 1-63
+and 96-215; 216-255 are its drawn parts:
 
     starspeed-pack picture art/title.png mygame/pictures/title.png \
         --palette mygame/pictures/chart_table.png --size 640x360 --entries 1-63,96-215
@@ -147,8 +149,7 @@ do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 | `a species needs a "number" from 2 and a "name"` | number from 2 |
 | `the system page looks for the picture pictures/systems/` | add that picture (`--walk` too) |
 | `this game cannot show the settings` after another line | fix the other line first |
-| `is a full-colour picture` | convert it on the pack's palette (section 5) |
-| `palette differs`, `toolkit's own colours` | `starspeed-pack picture` again (section 5) |
+| `palette differs`, `toolkit's own colours` | `picture --palette` again (section 5) |
 
 ## 11. Draw a font so that no letter is cut
 

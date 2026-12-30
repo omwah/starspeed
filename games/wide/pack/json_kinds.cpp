@@ -151,7 +151,7 @@ const written_kind written[] = {
      "indicators sky dust star_spread focal field_of_view_setting square_models radar_ranges "
      "blink_entries missiles_per_row radar:object display:object hull_bar message:object "
      "view_label dock_readout hoist:object meter crosses slider fuel:object lights:object bars "
-     "dials glow_first "
+     "dials glow_first glows "
      "sight_colour "
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "json_kinds.what_ending_layout", "ending_layout.schema.json",

@@ -6986,9 +6986,9 @@ private:
                 : std::string();
         // Why the map cannot draw, or nothing.
         const std::string no_map =
-            !gives_map       ? core::tr("check.layout_has_no_map")
-            : !map_exists    ? core::tr("check.there_no_picture_pictures_png", {map_picture})
-                             : std::string();
+            !gives_map    ? core::tr("check.layout_has_no_map")
+            : !map_exists ? core::tr("check.there_no_picture_pictures_png", {map_picture})
+                          : std::string();
         if (map_facts && is_8_bit(map_facts->kind))
             check_picture_size(file, "map", map_path, content().chart_layout().space.width,
                                content().chart_layout().space.height);

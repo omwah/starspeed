@@ -1389,7 +1389,7 @@ has one), where that is a palette picture.
 - **Pictures are in full colour, or on the palette.** An RGB or RGBA PNG is **full colour**: it is drawn in its own
   colours, and brings none for a screen's words, which then have the game's palette. A **palette picture** is a PNG of
   colour type 3 (an indexed picture) with 8 bits to a pixel, which carries its table of 256 colours (`file picture.png`
-  says `8-bit colormap`); its pixels are entry numbers. Every screen takes either, and none needs a palette picture.
+  says `8-bit colormap`); its pixels are entry numbers. Every screen takes either.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
 - **The main picture of a screen in full colour.** The `background` of a page of `menus.json`, the `backdrop` of
