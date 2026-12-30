@@ -1192,6 +1192,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
         tell_words();
     make_captions(ctx.renderer);
     step_speaker();
+    for (auto& figure : terrain_figures_)
+        figure.step();
     if (scene_ && (!presenter_ || scene_runs_)) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the
         // terrain's colours turn one place on the tick before it.

@@ -164,7 +164,8 @@ inline constexpr int full_colour_sprites_format = 11;
 inline constexpr int new_game_format = 11;
 
 /// The pack format that brought a menu page's and the window pages' picture in full colour
-/// (`full_colour` of menus.json and layouts/window_pages.json).
+/// (`full_colour` of menus.json and layouts/window_pages.json), a talk's terrain in full colour and
+/// the sprites of a terrain.
 inline constexpr int full_colour_views_format = 11;
 
 /// The pack format that brought parts of glass (`glass` in `content/model_looks.json`): a pack that

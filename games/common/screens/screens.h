@@ -455,6 +455,8 @@ public:
         /// The speaker, where it is a sprite (the scene's animation then has no actors of its own,
         /// only the sprite's colours): drawn over the scene, talking while a node's words are said.
         std::shared_ptr<const animation::sprite_speaker> sprite;
+        /// What moves in the terrain (a fire, water): sprites over it, under the speaker.
+        std::vector<animation::placed_sprite> terrain_sprites{};
     };
     /// `terrain` is the system's record byte that chose the picture.
     void set_translator(translator t, int terrain);
@@ -740,8 +742,9 @@ private:
     int paged_node_ = -2; ///< the node whose words are shown (a new one starts at their first page)
     std::unique_ptr<animated_scene> scene_;
     /// Whether `scene_` holds the actors alone, on a clear picture, and the terrain is drawn by
-    /// itself under them (one in full colour).
+    /// itself under them (one in full colour, or with sprites between the two).
     bool terrain_apart_ = false;
+    std::vector<sprite_figure> terrain_figures_; ///< the translator's `terrain_sprites`, playing
     sprite_pictures drawn_{16}; ///< the talk's pictures in full colour, in 256 colours
     /// The speaker that is a sprite, and whether the words shown are still to be said by it.
     std::unique_ptr<sprite_speaker_view> speaker_view_;
@@ -754,8 +757,9 @@ private:
     /// The picture `p` of the talk as `r` draws it: a renderer of 256 colours is given one in full
     /// colour in the nearest of them. (`p` is one the talk keeps.)
     const content::image& as_drawn(const render::renderer& r, const content::image& p);
-    /// Draws the terrain with the scene's actors over it, its corner at (`x`, `y`) of `v`,
-    /// stretched to `w` by `h` where `stretched`. (The speaker that is a sprite is drawn after it.)
+    /// Draws the terrain with its sprites and the scene's actors over it, its corner at (`x`, `y`)
+    /// of `v`, stretched to `w` by `h` where `stretched`. (The speaker that is a sprite is drawn
+    /// after it.)
     void draw_scene(render::renderer& r, const render::view& v, int x, int y, int w, int h,
                     bool stretched);
     /// Draws the sprite speaker fitted to the plain page's scene frame `area`.

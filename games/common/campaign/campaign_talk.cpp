@@ -196,10 +196,11 @@ campaign::make_translator(int key, int kind, bool between_ships) {
         t.label_font = t.layout.label_font == 1 ? font_ : message_font_;
         talks_part().talk_view = std::move(t);
     }
-    auto pic =
-        ship    ? content_->terrain(ship_terrain->second)
-        : named ? content_->terrain(stood_in(content_->stood_in().terrains, named_terrain->second))
-                : content_->picture(*terrain);
+    const std::string shown = ship ? ship_terrain->second
+                              : named
+                                  ? stood_in(content_->stood_in().terrains, named_terrain->second)
+                                  : std::string();
+    auto pic = named ? content_->terrain(shown) : content_->picture(*terrain);
     // (A speaker that is a sprite has a scene of no actors, which carries the sprite's colours.)
     auto loaded = content_->animation(scene->second);
     const auto sprite = loaded ? nullptr : content_->sprite_speaker(scene->second);
@@ -224,6 +225,8 @@ campaign::make_translator(int key, int kind, bool between_ships) {
     t.terrain = kind;
     t.ship_talk = ship;
     t.sprite = sprite;
+    if (named)
+        t.terrain_sprites = content_->terrain_sprites(shown);
     if (const auto number = talks_part().talk_terrain_numbers.find(key);
         number != talks_part().talk_terrain_numbers.end())
         t.terrain = number->second;

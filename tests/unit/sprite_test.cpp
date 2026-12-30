@@ -13,6 +13,7 @@
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
@@ -501,7 +502,7 @@ struct loaded_pack {
 };
 
 /// Runs `talk` a tick, then draws it on `r` and gives the picture's indices.
-std::vector<std::uint8_t> tick_and_draw(ui::screen& talk, render::indexed_renderer& r,
+std::vector<std::uint8_t> tick_and_draw(ui::screen& talk, render::renderer& r,
                                         const content::font& font) {
     input::bindings b = ui::default_bindings();
     input::input_state in(b);
@@ -607,6 +608,57 @@ TEST(sprite_talk, a_translators_speaker_that_is_a_sprite_is_drawn_over_its_terra
     // has its origin (40, 95) at (230, 150) of the terrain, which is at the layout's corner (0, 0).
     EXPECT_EQ(r.get_pixel(0, 230 - 1, 150 - 95 + 34), 233);
     EXPECT_EQ(talk->speaker_sprite()->body().frame(), 4);
+}
+
+TEST(sprite_talk, a_terrains_sprites_play_over_it_and_one_that_cannot_be_read_stops_the_game) {
+    const auto dir = test_files::temp_root() / "sprite_moving_terrain";
+    fs::remove_all(dir);
+    fs::copy(source / "packs/examples/small-trade", dir, fs::copy_options::recursive);
+    // (A sheet of two frames of one colour each, three ticks to a frame.)
+    content::image sheet;
+    sheet.width = 8, sheet.height = 4, sheet.format = content::pixel_format::rgba8;
+    for (int i = 0; i < 32; ++i) {
+        const bool first = i % 8 < 4;
+        sheet.pixels.insert(sheet.pixels.end(), {static_cast<std::uint8_t>(first ? 255 : 1), 2,
+                                                 static_cast<std::uint8_t>(first ? 3 : 254), 255});
+    }
+    const auto png = formats::encode_png(sheet);
+    ASSERT_TRUE(png);
+    std::ofstream(dir / "sprites/fire.png", std::ios::binary)
+        .write(reinterpret_cast<const char*>(png->data()),
+               static_cast<std::streamsize>(png->size()));
+    std::ofstream(dir / "sprites/fire.json")
+        << R"({"format": 1, "sheet": "fire.png", "frames": [{"cut": [0, 0, 4, 4], "ticks": 3},
+               {"cut": [4, 0, 4, 4], "ticks": 3}], "tags": {"burn": {"from": 0, "to": 1}}})";
+    const auto terrain = [&](const std::string& tag) {
+        std::ofstream(dir / "scenes/2d/wick.json")
+            << R"({"kind": "terrain", "picture": "wick.png", "sprites": [{"sprite": "fire", )"
+            << R"("at": [2, 3], "tag": ")" << tag << "\"}]}";
+    };
+    terrain("burn");
+    {
+        loaded_pack run(dir);
+        ASSERT_NE(run.game, nullptr);
+        auto page = run.game->meet(3, 1);
+        auto* talk = dynamic_cast<games::screens::conversation_screen*>(page.get());
+        ASSERT_NE(talk, nullptr);
+        ASSERT_TRUE(talk->has_translator());
+        const auto at = talk->shown_translator()->layout.scene;
+        render::two_plane_renderer r(1);
+        std::vector<int> reds;
+        for (int t = 0; t < 12; ++t) {
+            tick_and_draw(*page, r, run.game->font());
+            const auto& shown = r.screen_image();
+            const auto i = static_cast<std::size_t>((at.y + 4) * shown.width + at.x + 3) * 4;
+            ASSERT_EQ(shown.format, content::pixel_format::rgba8);
+            reds.push_back(shown.pixels[i]);
+        }
+        EXPECT_EQ(reds, (std::vector<int>{255, 255, 1, 1, 1, 255, 255, 255, 1, 1, 1, 255}));
+    }
+    terrain("no_such_tag");
+    long_ebb_tests::long_ebb_run refused(test_files::temp_root() / "sprite_saves_refused",
+                                         dir.string());
+    EXPECT_FALSE(refused.start());
 }
 
 TEST(sprite_talk, a_speaker_drawn_in_an_aseprite_file_is_read_as_it_is_and_drawn) {

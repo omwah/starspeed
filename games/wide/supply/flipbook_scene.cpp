@@ -217,6 +217,8 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
                     !whole(run.at("first"), 0, 255) || !whole(run.at("count"), 1, 256) ||
                     !(run.at("way") == 1 || run.at("way") == -1))
                     return must(core::tr("flipbook_scene.runs_first_0_255_count"));
+        } else if (key == "sprites") {
+            // (Read by `read_terrain_sprites`.)
         } else {
             return std::unexpected(bad(where, core::tr("flipbook_scene.not_key_terrain", {key})));
         }

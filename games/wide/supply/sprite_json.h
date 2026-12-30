@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::supply {
 
@@ -97,6 +98,18 @@ read_sprite_late(std::string_view text, const std::string& where, std::string_vi
 /// notes (`space` the size of the scene, which the plain talk page fits to its frame).
 core::result<animation::sprite_speaker>
 read_sprite_speaker(std::string_view text, const std::string& where, const sprite_loader& load);
+
+/// Reads the sprites that play over a terrain from the terrain's scene `text` (the file named
+/// `where`; see `read_terrain_scene`, which reads the rest of it):
+///
+///     {"kind": "terrain", "picture": "camp.png",
+///      "sprites": [{"sprite": "fire", "at": [412, 300], "tag": "idle"}]}
+///
+/// `sprite` names `sprites/<name>.json`, given by `load`; `at` is where its origin is put on the
+/// terrain's picture; `tag` (by default "idle") the tag it plays, which the sprite must have. None
+/// where the scene names none.
+core::result<std::vector<animation::placed_sprite>>
+read_terrain_sprites(std::string_view text, const std::string& where, const sprite_loader& load);
 
 /// Whether `text` is a 2D scene of kind "sprite" (it is JSON, an object, and says so).
 bool is_sprite_scene(std::string_view text);

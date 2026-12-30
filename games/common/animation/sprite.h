@@ -266,6 +266,15 @@ private:
     std::vector<std::string> events_;
 };
 
+/// A sprite that plays one tag at a place of a picture (a fire or water in a talk's terrain): its
+/// origin at (`at_x`, `at_y`) of the picture.
+struct placed_sprite {
+    std::shared_ptr<const sprite_sheet> sheet;
+    std::string sprite;
+    std::string tag = "idle";
+    int at_x = 0, at_y = 0;
+};
+
 /// A talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite"): the sprite, where
 /// its origin is put on the scene, the tags it plays while it speaks and while it does not, and how
 /// long it speaks for a node's words: `least` ticks and `per_letter` for each letter, at most

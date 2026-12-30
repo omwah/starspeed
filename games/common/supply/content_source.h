@@ -144,6 +144,11 @@ public:
         (void)name;
         return nullptr;
     }
+    /// The sprites that play over that terrain, under the speaker, in the order they are drawn in.
+    virtual std::vector<animation::placed_sprite> terrain_sprites(std::string_view name) const {
+        (void)name;
+        return {};
+    }
     /// Why `terrain(name)` is null, as `animation_fault` says it of a scene.
     virtual std::string terrain_fault(std::string_view name) const {
         (void)name;

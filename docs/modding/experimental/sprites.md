@@ -13,6 +13,7 @@ The picture is a palette picture, whose pixels are there or not, or one
 [in full colour](#a-sprite-in-full-colour), whose pixels may be half clear: a figure then has smooth
 shading, soft edges and a soft shadow on the floor.
 
+What moves in the picture behind a talk (a fire, water) is a sprite [placed on the terrain](layouts-talk.md#what-moves-in-a-terrain).
 A [room](rooms.md)'s objects are sprites too, played in named states (small-trade's lamp wheel,
 `sprites/lamp_wheel.json`, in full colour).
 
@@ -268,7 +269,7 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later, or with a sprite in full colour
   whose `game.toml` does not say `format = 11` or later.
 
-*Warnings*: a sprite that no speaker, no layer, no room's set file and no suit of [pilot.json](pilot.md) names (the game never shows it; a room's
+*Warnings*: a sprite that no speaker, no terrain, no layer, no room's set file and no suit of [pilot.json](pilot.md) names (the game never shows it; a room's
 script may still make an object of it), a sheet on
 another palette than the pack's (as for every picture), and a `sprites/<name>.json` that is not what
 the `sprites/<name>.ase` beside it imports to (`is not what sprites/warden.ase imports to (frame 0

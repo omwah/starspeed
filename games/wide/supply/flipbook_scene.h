@@ -46,9 +46,10 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
 /// `picture` is a palette picture or one in full colour (RGB or RGBA, which has no palette), a
 /// plain name of the scene's folder; `kind` (only "terrain") and `picture` are needed. `system`,
 /// `space`, `at`, `size` and `turns` (runs of `first`, `count` and `way`, which the translator's
-/// layout carries too) are notes the reader checks for their kind and does not use. A key not
-/// named, a value of the wrong kind or out of range, or a picture that has no colours (a grey one)
-/// is refused, naming `where` and the place.
+/// layout carries too) are notes the reader checks for their kind and does not use, and
+/// `sprites` is read by `read_terrain_sprites` (sprite_json.h). A key not named, a value of the
+/// wrong kind or out of range, or a picture that has no colours (a grey one) is refused, naming
+/// `where` and the place.
 core::result<content::image> read_terrain_scene(std::string_view text, const std::string& where,
                                                 const sheet_loader& load);
 

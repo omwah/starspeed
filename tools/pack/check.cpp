@@ -3837,7 +3837,8 @@ private:
 
     /// The sprites of `sprites/`: each read as the game reads it (what is wrong is told in the
     /// reader's words, which name the file and the place), and a sprite that no speaker (a 2D scene
-    /// of kind "sprite") or layer names is a warning: the game never shows it. An Aseprite file
+    /// of kind "sprite"), terrain or layer names is a warning: the game never shows it. An Aseprite
+    /// file
     /// (`sprites/<name>.ase`) is read too; where a JSON of the same name is there, the game reads
     /// the JSON, and one that is not what the .ase imports to is a warning. A pack with sprites or
     /// a sprite speaker that does not say it needs the pack format that brought them is a fault.
@@ -3851,13 +3852,25 @@ private:
         }
         std::set<std::string> named;
         std::string first_sprite; // (the first file that needs the format of sprites)
+        std::string first_moving; // (the first terrain with sprites, which need a later one)
         for (const auto& path : in_folder("scenes/2d", ".json")) {
             const auto text = read_text(dir_ / path);
-            if (!text || !games::supply::is_sprite_scene(*text))
+            if (!text)
+                continue;
+            const auto in = json::parse(*text, nullptr, false);
+            // (A terrain's sprites play over it.)
+            if (in.is_object() && in.contains("sprites") && in.at("sprites").is_array())
+                for (const auto& given : in.at("sprites"))
+                    if (given.is_object() && given.contains("sprite") &&
+                        given.at("sprite").is_string()) {
+                        named.insert(given.at("sprite").get<std::string>());
+                        if (first_moving.empty())
+                            first_moving = path;
+                    }
+            if (!games::supply::is_sprite_scene(*text))
                 continue;
             if (first_sprite.empty())
                 first_sprite = path;
-            const auto in = json::parse(*text, nullptr, false);
             if (in.contains("sprite") && in.at("sprite").is_string())
                 named.insert(in.at("sprite").get<std::string>());
         }
@@ -3977,6 +3990,10 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.game_has_sprites_which_pack",
                          {first_sprite, std::to_string(gp::sprites_format)}));
+        if (manifest_ && !first_moving.empty() && manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.terrain_sprites_need_format",
+                         {first_moving, std::to_string(gp::full_colour_views_format)}));
         if (manifest_ && !first_full.empty() && manifest_->format < gp::full_colour_sprites_format)
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.sprite_full_colour_which_pack",

@@ -40,8 +40,11 @@ void conversation_screen::set_translator(translator t, int terrain) {
         return;
     }
     drawn_ = sprite_pictures(16);
+    terrain_figures_.clear();
+    for (const auto& s : tr_->terrain_sprites)
+        terrain_figures_.emplace_back(s.sheet).show(s.tag);
     // (The actors are drawn in palette entries, which a terrain in full colour cannot hold.)
-    terrain_apart_ = full_colour_terrain();
+    terrain_apart_ = full_colour_terrain() || !terrain_figures_.empty();
     scene_ = std::make_unique<animated_scene>(terrain_apart_ ? clear_over(*tr_->backdrop)
                                                              : *tr_->backdrop,
                                               tr_->pan, static_cast<std::int16_t>(runner_.music()));
@@ -229,6 +232,16 @@ void conversation_screen::draw_scene(render::renderer& r, const render::view& v,
     };
     if (terrain_apart_) {
         put(as_drawn(r, *tr_->backdrop));
+        // (The sprites are cut to the terrain, and to the view.)
+        const int left = std::max(0, x), top = std::max(0, y);
+        render::view inside = v;
+        inside.origin_x += left, inside.origin_y += top;
+        inside.max_x = std::min(v.max_x, x + w - 1) - left;
+        inside.max_y = std::min(v.max_y, y + h - 1) - top;
+        const auto scale = stretched ? sprite_scale{w, tr_->backdrop->width} : sprite_scale{};
+        for (std::size_t i = 0; i < terrain_figures_.size(); ++i)
+            terrain_figures_[i].draw(r, inside, x - left, y - top, tr_->terrain_sprites[i].at_x,
+                                     tr_->terrain_sprites[i].at_y, scale);
         if (tr_->pan->sprites.empty())
             return;
     }
