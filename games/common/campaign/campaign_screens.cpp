@@ -1704,6 +1704,8 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
         a.instruments = instruments();
     // (A form is read from the game's files and pictures.)
     screens::form_sources forms;
+    if (const auto* names = content_->colour_names())
+        forms.names = std::make_shared<const ui::colour_names>(*names);
     forms.files = [this](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
         auto bytes = files().read(path);
         if (!bytes)

@@ -178,7 +178,7 @@ core::result<void> form_view::show(const nlohmann::json& form) {
     auto written = asked->keys.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     std::optional<form_look> look;
     if (written != look_of_) {
-        auto read = read_form_look(*asked, from_);
+        auto read = read_form_look(*asked, from_, item_entries_);
         if (!read)
             return std::unexpected(read.error());
         look = std::move(*read);
@@ -186,6 +186,19 @@ core::result<void> form_view::show(const nlohmann::json& form) {
     auto items = read_form_items(form, (look ? *look : look_).space, from_.pictures);
     if (!items)
         return std::unexpected(items.error());
+    // (The entries of the items' pictures stay theirs: where the look has put a colour of its own
+    // in one, it is read again.)
+    auto entries = item_entries_;
+    for_items(*items, [&entries](const form_item& c) {
+        if (c.image)
+            entries |= ui::entries_used(*c.image);
+    });
+    if (((look ? *look : look_).placed & entries & ~item_entries_).any()) {
+        auto read = read_form_look(*asked, from_, entries);
+        if (!read)
+            return std::unexpected(read.error());
+        look = std::move(*read);
+    }
     // (What is kept is known by its picture: none is kept of a picture that is let go. The others'
     // stay, as making them anew takes a while.)
     auto shown = full_colour_of(*items);
@@ -197,6 +210,7 @@ core::result<void> form_view::show(const nlohmann::json& form) {
         look_of_ = std::move(written);
     }
     items_ = std::move(*items);
+    item_entries_ = entries;
     for_items(items_, [this](form_item& c) {
         if (c.value_given || c.options.id.empty())
             return;
