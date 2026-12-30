@@ -136,12 +136,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "background": {"$ref": "sequence.schema.json#/$defs/colour"},
-        "text": {"$ref": "sequence.schema.json#/$defs/colour"},
-        "dim": {"$ref": "sequence.schema.json#/$defs/colour"},
-        "highlight": {"$ref": "sequence.schema.json#/$defs/colour"},
-        "highlight_text": {"$ref": "sequence.schema.json#/$defs/colour"},
-        "frame": {"$ref": "sequence.schema.json#/$defs/colour"}
+        "background": {"$ref": "sequence.schema.json#/$defs/entry"},
+        "text": {"$ref": "sequence.schema.json#/$defs/entry"},
+        "dim": {"$ref": "sequence.schema.json#/$defs/entry"},
+        "highlight": {"$ref": "sequence.schema.json#/$defs/entry"},
+        "highlight_text": {"$ref": "sequence.schema.json#/$defs/entry"},
+        "frame": {"$ref": "sequence.schema.json#/$defs/entry"}
       }
     }
   },

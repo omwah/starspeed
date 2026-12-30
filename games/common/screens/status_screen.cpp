@@ -1,6 +1,7 @@
 #include "games/common/screens/status_screen.h"
 
 #include "games/common/screens/window_backdrop.h"
+#include "games/common/ui/colour_places.h"
 #include "render/indexed_renderer.h"
 
 #include <algorithm>
@@ -68,6 +69,11 @@ void outline_circle(render::renderer& r, int radius, int cx, int cy, int colour)
 status_screen::status_screen(assets a, data d, const instrument_readings& instruments)
     : assets_(std::move(a)), data_(std::move(d)), instruments_(instruments) {
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, instruments_);
+    std::bitset<256> icons;
+    for (const auto& icon : assets_.icons)
+        icons |= ui::entries_used(icon);
+    place_window_colours(assets_.layout, assets_.palette, panel_.get(), instruments_,
+                         assets_.backdrop, icons, true);
 }
 
 void status_screen::draw_from(core::shared_rng chance) {

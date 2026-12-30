@@ -16,6 +16,7 @@
 #include "render/indexed_renderer.h"
 #include "temp_root.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -664,4 +665,49 @@ TEST(controls, a_text_field_greyed_while_typed_in_is_typed_in_no_longer) {
     c.greyed = true;
     c.lay_out();
     EXPECT_FALSE(c.set.typing());
+}
+
+TEST(lua_colours, a_3d_scenes_script_gives_them_as_numbers_or_by_name) {
+    const auto dir = test_files::temp_root() / "lua_colours";
+    fs::remove_all(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+             fs::copy_options::recursive);
+    std::ofstream(dir / "colours.json")
+        << R"({"named_colours": {"gold": [240, 201, 61], "rust": [151, 71, 41]}})";
+    std::ofstream(dir / "scripts/raiders.lua", std::ios::app) << R"(
+        starspeed.scene3d("tints", { set = false }, function(s)
+            s.rect{x = 0, y = 0, w = 20, h = 20, colour = "gold"}
+            s.rect{x = 40, y = 0, w = 20, h = 20, colour = {151, 71, 41}}
+            s.wait(4)
+            s.fade{to = "rust", ticks = 1}
+            s.wait(50)
+        end)
+    )";
+    long_ebb_tests::long_ebb_run run(test_files::temp_root() / "lua_colours_saves", dir.string());
+    ASSERT_TRUE(run.start());
+    std::string why;
+    auto scene = run.game->make_scene3d("tints", "{}", why);
+    ASSERT_NE(scene, nullptr) << why;
+    auto& stack = run.session->screens();
+    while (!stack.empty())
+        stack.pop();
+    stack.push(std::move(scene));
+    const auto shown = [&run](int x, int y) {
+        const auto& p = run.session->draw();
+        const auto at = static_cast<std::size_t>(y * p.width + x);
+        if (p.format == content::pixel_format::indexed8)
+            return p.pal->colors[p.pixels[at]];
+        return content::rgb{p.pixels[at * 4], p.pixels[at * 4 + 1], p.pixels[at * 4 + 2]};
+    };
+    ASSERT_TRUE(run.session->tick());
+    ASSERT_TRUE(run.session->tick());
+    const int unit = run.session->draw().width / 640;
+    EXPECT_EQ(shown(5, 5), (content::rgb{240, 201, 61}));
+    EXPECT_EQ(shown(50 * std::max(1, unit), 5), (content::rgb{151, 71, 41}));
+    for (int i = 0; i < 20; ++i)
+        ASSERT_TRUE(run.session->tick());
+    const auto faded = shown(5, 300 * std::max(1, unit));
+    EXPECT_NEAR(faded.r, 151, 2);
+    EXPECT_NEAR(faded.g, 71, 2);
+    EXPECT_NEAR(faded.b, 41, 2);
 }

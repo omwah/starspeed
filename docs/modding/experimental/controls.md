@@ -115,7 +115,7 @@ keys of its table change that:
 | `palette` | the picture of `pictures/` whose palette the page is drawn in |
 | `skin` | the name of a file of `layouts/control_skins/`, or the skin itself |
 | `scheme` | the [colour scheme](#colour-schemes) |
-| `theme` | single [colours](../../../packs/examples/small-trade/README.md#changing-the-colours) by name, over the scheme's |
+| `theme` | single [colours](../../../packs/examples/small-trade/README.md#changing-the-colours) by name, over the scheme's: an entry of the page's palette, `{red, green, blue}`, a name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)), or -1 for one that is not drawn |
 | `toggles` | [how on and off are drawn](#on-and-off), over the skin's |
 | `space`, `shape` | the units it is laid out in, `{across, down}`, and `"square"` or `"tall"` |
 | `area` | `{x, y, width, height}` of the part the items fill (all but a margin if left out) |
@@ -151,7 +151,7 @@ colour too, soft edges and all: what is behind the control is seen through what 
 
 - `cut` and `border` count the picture's pixels, one to a unit of the page, as with a palette picture.
 - `tint` is one colour here, not a table of palette entries: a name of the theme (so that the part follows a scheme),
-  an entry of the page's palette, or `[red, green, blue]` from 0 to 255 each. The picture's colours are multiplied by
+  an entry of the page's palette, a name of `colours.json`, or `[red, green, blue]` from 0 to 255 each. The picture's colours are multiplied by
   it, so paint what is to be tinted in greys, white where the colour is to be seen whole. Without `tint` the picture is
   drawn in its own colours. The skin's own `tint`, beside `backdrop`, is still a table: the backdrop has a palette.
 - A display of 256 colours shows the same picture in the nearest colours of the page's palette, made by the game: what
@@ -212,7 +212,7 @@ files of `layouts/control_skins/`.
 
 `layouts/control_skins/<name>.json` ([schema](../schemas/control_skin.schema.json)) is a look several pages may share:
 `row`, `pad` and `gap` (measures), `theme`, `scheme`, `toggles` ([how on and off are drawn](#on-and-off)), `backdrop` (a picture behind the page), `full_colour` ([one in full colour over it](#pictures-in-full-colour)), `looks` (what each part is
-drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme; [a part's picture in full colour](#pictures-in-full-colour) takes one colour). See
+drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme; [a part's picture in full colour](#pictures-in-full-colour) takes one colour); a colour of any of these is a name of the theme, or else [a colour as elsewhere](packs.md#how-a-colour-is-given). See
 [changing the colours](../../../packs/examples/small-trade/README.md#changing-the-colours).
 
 ## Checking

@@ -56,6 +56,18 @@ bool number(sequence::json_reader& in, const json& from, std::string_view key, i
     return true;
 }
 
+/// Reads a colour at `key` into `out`, if the key is there (`low` is -1 where it may be none).
+bool colour(sequence::json_reader& in, const json& from, std::string_view key, int low,
+            std::optional<int>& out, std::string_view where) {
+    if (!from.contains(key))
+        return true;
+    int value = 0;
+    if (!in.colour(from, key, value, where, low))
+        return false;
+    out = value;
+    return true;
+}
+
 /// Reads one box of kind `kind` from `from` into `out`.
 bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
               std::string_view where, ui::box_record& out) {
@@ -87,8 +99,8 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
     if (const auto said = from.find("kind"); said != from.end())
         if (!said->is_string() || said->get<std::string>() != name_of(kind))
             return in.fail(where, core::tr("boxes_layout_json.kind_must_here", {name_of(kind)}));
-    // (Places from the space's corner; sizes of at least one unit; colours of the palette, and -1
-    // for a part that is not drawn.)
+    // (Places from the space's corner; sizes of at least one unit; colours as they are read
+    // everywhere, and -1 for a part that is not drawn.)
     if (!number(in, from, "x", 0, most, out.x, where) ||
         !number(in, from, "y", 0, most, out.y, where) ||
         !number(in, from, "w", 1, most, out.w, where) ||
@@ -100,15 +112,15 @@ bool read_one(sequence::json_reader& in, const json& from, ui::box_kind kind,
         !number(in, from, "bar_top", -most, most, out.bar_top, where) ||
         !number(in, from, "bar_height", 0, most, out.bar_height, where) ||
         !number(in, from, "padding", 0, most, out.padding, where) ||
-        !number(in, from, "colour", 0, 255, out.colour, where) ||
-        !number(in, from, "dim", 0, 255, out.dim, where) ||
-        !number(in, from, "highlight", 0, 255, out.highlight, where) ||
-        !number(in, from, "highlight_text", 0, 255, out.highlight_text, where) ||
-        !number(in, from, "speaker_colour", 0, 255, out.speaker_colour, where) ||
-        !number(in, from, "pages_colour", 0, 255, out.pages_colour, where) ||
-        !number(in, from, "panel", -1, 255, out.panel, where) ||
-        !number(in, from, "button", -1, 255, out.button, where) ||
-        !number(in, from, "frame", -1, 255, out.frame, where))
+        !colour(in, from, "colour", 0, out.colour, where) ||
+        !colour(in, from, "dim", 0, out.dim, where) ||
+        !colour(in, from, "highlight", 0, out.highlight, where) ||
+        !colour(in, from, "highlight_text", 0, out.highlight_text, where) ||
+        !colour(in, from, "speaker_colour", 0, out.speaker_colour, where) ||
+        !colour(in, from, "pages_colour", 0, out.pages_colour, where) ||
+        !colour(in, from, "panel", -1, out.panel, where) ||
+        !colour(in, from, "button", -1, out.button, where) ||
+        !colour(in, from, "frame", -1, out.frame, where))
         return false;
     if (from.contains("font") && !in.words(from, "font", out.font, where, false, true))
         return false;
@@ -158,8 +170,8 @@ bool box_name(std::string_view name) {
 }
 
 core::result<ui::boxes_layout> read_boxes(const json& from, const std::string& file,
-                                          std::string_view where) {
-    sequence::json_reader in(file);
+                                          std::string_view where, const ui::colour_names* names) {
+    sequence::json_reader in(file, names);
     const auto bad = [&]() -> core::result<ui::boxes_layout> {
         return std::unexpected(in.error());
     };
@@ -195,7 +207,8 @@ core::result<ui::boxes_layout> read_boxes(const json& from, const std::string& f
     return out;
 }
 
-core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const std::string& file) {
+core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const std::string& file,
+                                                 const ui::colour_names* names) {
     json doc;
     try {
         doc = json::parse(text.begin(), text.end());
@@ -203,12 +216,12 @@ core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const st
         return core::fail(core::errc::invalid, core::tr("boxes_layout_json.not_json",
                                                         {file, core::json_fault_note(text)}));
     }
-    return read_boxes(doc, file, "");
+    return read_boxes(doc, file, "", names);
 }
 
 core::result<ui::box_record> read_box(const json& from, ui::box_kind kind, const std::string& file,
-                                      std::string_view where) {
-    sequence::json_reader in(file);
+                                      std::string_view where, const ui::colour_names* names) {
+    sequence::json_reader in(file, names);
     ui::box_record out;
     if (!read_one(in, from, kind, where, out))
         return std::unexpected(in.error());

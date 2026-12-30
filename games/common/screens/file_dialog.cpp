@@ -19,6 +19,8 @@ file_dialog_screen::file_dialog_screen(assets a, std::string title, std::string 
         for (const auto& file : files_)
             notes_.push_back(assets_.note(file));
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
+    place_window_colours(assets_.layout, assets_.palette, panel_.get(), assets_.instruments,
+                         assets_.backdrop);
     // (Where a scroll bar would stand over names of the last column, the columns move left, as far
     // as the window leaves room.)
     const auto& d = assets_.layout.dialog;

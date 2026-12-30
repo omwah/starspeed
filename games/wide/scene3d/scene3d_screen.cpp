@@ -373,7 +373,45 @@ screen::box_base screen::base_of(const content::font& font, const ui::theme&) co
     return b;
 }
 
+void screen::place_colours(render::renderer& r, const cockpit_panel_of* panel) {
+    places_now_ = nullptr;
+    const auto& scene = *assets_.scene;
+    std::vector<int> colours;
+    const auto take = [&](ui::box_record look) {
+        for (const int* const colour : ui::colours_of(look))
+            colours.push_back(*colour);
+    };
+    std::bitset<256> used;
+    for (const auto* o : scene.overlays(scene.shown_tick())) {
+        if (o->what != overlay::kind::picture)
+            colours.push_back(o->colour);
+        else if (const auto picture = assets_.picture ? assets_.picture(o->text) : nullptr)
+            used |= ui::entries_used(*picture);
+    }
+    for (const auto* said : scene.sayings(scene.shown_tick()))
+        take(said->look);
+    if (scene.choice())
+        take(scene.choice()->look);
+    if (std::ranges::none_of(colours, ui::is_own_colour))
+        return;
+    const auto& space = assets_.layout.space;
+    for (int y = 0; y < space.height; ++y)
+        for (int x = 0; x < space.width; ++x)
+            used.set(r.get_pixel(0, x, y));
+    // (The stars' and the panel's by name: a pixel of theirs may be smaller than a unit.)
+    for (int i = 0; i < sky_entry_count_; ++i)
+        used.set(sky_entries_[static_cast<std::size_t>(i)]);
+    for (int i = 0; i < dust_entry_count_; ++i)
+        used.set(dust_entries_[static_cast<std::size_t>(i)]);
+    if (panel)
+        used |= panel->panel->entries_drawn();
+    places_now_ = &places_.in(r.palette(), used, std::move(colours));
+    places_now_->show(r);
+}
+
 ui::box_record screen::in_picture(ui::box_record r) const {
+    for (int* const colour : ui::colours_of(r))
+        *colour = entry_of(*colour);
     // (Places and sizes are the scene's space's; a length as long in the picture.)
     const auto put = [](std::optional<int>& v, auto&& f) {
         if (v)
@@ -719,7 +757,8 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         // it.)
         auto at = answers_placed(ctx.renderer, *up, font, ctx.colors);
         const auto& palette = ctx.renderer.palette();
-        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(palette)), up->look, palette);
+        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(palette)), in_picture(up->look),
+                                 palette);
         answer_list_.draw(ctx.renderer, font, at);
     }
 }
@@ -1641,7 +1680,9 @@ void screen::draw(ui::screen_context& ctx) {
     if (faded && faded->colour == fade::to::white)
         toward = {255, 255, 255};
     else if (faded && faded->colour == fade::to::entry)
-        toward = r.palette().colors[static_cast<std::size_t>(faded->entry & 0xFF)];
+        toward = ui::is_own_colour(faded->entry)
+                     ? ui::rgb_of_own(faded->entry)
+                     : r.palette().colors[static_cast<std::size_t>(faded->entry & 0xFF)];
     const bool layered = assets_.presentation && assets_.presentation->draws_meshes();
 
     // Where the world is seen from, and through what part of the picture: a camera's view fills
@@ -1889,13 +1930,14 @@ void screen::draw(ui::screen_context& ctx) {
             screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
         return;
     }
+    place_colours(r, panel);
     for (const auto* o : scene.overlays(scene.shown_tick())) {
         switch (o->what) {
         case overlay::kind::caption: {
             const auto& font =
                 o->font == "small" && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
             render::text_style style;
-            style.fg = static_cast<render::color_index>(o->colour & 0xFF);
+            style.fg = static_cast<render::color_index>(entry_of(o->colour) & 0xFF);
             int x = sx(o->x);
             const int width = r.text_width(font, o->text);
             if (o->align == 1)
@@ -1911,7 +1953,7 @@ void screen::draw(ui::screen_context& ctx) {
             break;
         case overlay::kind::rect:
             r.fill_rect(
-                {}, {static_cast<render::color_index>(o->colour & 0xFF)},
+                {}, {static_cast<render::color_index>(entry_of(o->colour) & 0xFF)},
                 {sx(o->x), sy(o->y), sx(o->x + o->w) - sx(o->x), sy(o->y + o->h) - sy(o->y)});
             break;
         }

@@ -7,6 +7,7 @@
 #include "games/common/screens/pilot_screen.h"
 #include "games/common/screens/star_map_dots.h"
 #include "games/common/supply/picture_words.h"
+#include "games/common/ui/colour_places.h"
 
 #include <algorithm>
 #include <array>
@@ -622,9 +623,12 @@ ui::page_scheme campaign::menu_scheme() const {
                               : content_->picture(pages.backdrop);
     const auto toolkit = ui::toolkit_colours();
     for (const auto& [name, entry] : asked.theme) {
-        if (entry < 0)
+        if (entry < 0) {
             out.own.emplace(name, std::nullopt);
-        else if (entry >= 240 && entry < 256)
+        } else if (ui::is_own_colour(entry)) {
+            out.own.emplace(name, ui::rgb_of_own(entry));
+            out.asked.push_back(ui::rgb_of_own(entry));
+        } else if (entry >= 240 && entry < 256)
             out.own.emplace(name, toolkit[static_cast<std::size_t>(entry - 240)]);
         else if (entry < 240 && backdrop && backdrop->pal)
             out.own.emplace(name, backdrop->pal->colors[static_cast<std::size_t>(entry)]);

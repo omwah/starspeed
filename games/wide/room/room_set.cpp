@@ -857,7 +857,8 @@ core::result<object_record> read_actor(const json& in, const std::string& file,
     return out;
 }
 
-core::result<room_set> read_set(std::string_view text, const std::string& file) {
+core::result<room_set> read_set(std::string_view text, const std::string& file,
+                                const ui::colour_names* names) {
     if (text.size() > ceilings::file_bytes)
         return core::fail(core::errc::invalid,
                           core::tr("room_set.file_larger_than_mib_technical",
@@ -872,7 +873,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
         return core::fail(core::errc::invalid,
                           core::tr("room_set.not_json", {file, core::json_fault_note(text)}));
     }
-    sequence::json_reader in(file);
+    sequence::json_reader in(file, names);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc, {"format",  "space",   "shape",      "backdrop",      "colour",    "outline",
                        "seed",    "objects", "walkable",   "walk_behinds",  "scale",     "actors",
@@ -936,8 +937,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     if (!in.space(doc, out.space, ""))
         return bad();
     if (!in.words(doc, "backdrop", out.backdrop, "", false, true) ||
-        !in.number(doc, "colour", 0, 255, out.colour, "") ||
-        !in.flag(doc, "outline", out.outline, ""))
+        !in.colour(doc, "colour", out.colour, "") || !in.flag(doc, "outline", out.outline, ""))
         return bad();
     if (const auto seed = doc.find("seed"); seed != doc.end()) {
         if (!sequence::whole_between(*seed, 0, 2147483647)) {

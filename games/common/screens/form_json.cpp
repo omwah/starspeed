@@ -559,7 +559,7 @@ private:
 
 /// Reads the palette and the look.
 bool read_colours(sequence::json_reader& in, const json& keys, const form_sources& from,
-                  form_look& out) {
+                  const std::bitset<256>& kept, form_look& out) {
     if (!read_control_picture(in, from.pictures, keys, "palette", out.palette, ""))
         return false;
     if (!out.palette)
@@ -592,7 +592,26 @@ bool read_colours(sequence::json_reader& in, const json& keys, const form_source
             return in.fail("skin", core::tr("form_json.must_name_file_layouts_control"));
         }
     }
-    return read_controls_look(in, once_each(from.pictures), skin, colours, out.look, where, false);
+    look_places places;
+    colours.places = &places;
+    const auto pictures = once_each(from.pictures);
+    if (!read_controls_look(in, pictures, skin, colours, out.look, where, false))
+        return false;
+    if (!places.any())
+        return true;
+    // (Again, with its colours in entries of a palette of its own.)
+    places.used |= kept;
+    places.put(*out.palette);
+    out.look = {};
+    if (!read_controls_look(in, pictures, skin, colours, out.look, where, false))
+        return false;
+    auto palette = std::make_shared<content::image>(*out.palette);
+    palette->pal = places.found->palette();
+    out.palette = std::move(palette);
+    for (const auto& [entry, colour] : places.found->placed())
+        out.placed.set(static_cast<std::size_t>(entry));
+    out.left_out = places.found->left_out();
+    return true;
 }
 
 /// The file of a form's look.
@@ -673,8 +692,9 @@ core::result<form_look_asked> form_look_of(const json& form, const form_sources&
     return out;
 }
 
-core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from) {
-    sequence::json_reader in(asked.what);
+core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from,
+                                       const std::bitset<256>& kept) {
+    sequence::json_reader in(asked.what, from.names.get());
     form_look out;
     out.space = from.space;
     const auto read = [&] {
@@ -694,7 +714,7 @@ core::result<form_look> read_form_look(const form_look_asked& asked, const form_
                 out.area.y + out.area.h > out.space.height)
                 return in.fail("", core::tr("form_json.area_must_x_y_width"));
         }
-        return read_colours(in, asked.keys, from, out);
+        return read_colours(in, asked.keys, from, kept, out);
     };
     if (!read())
         return std::unexpected(in.error());

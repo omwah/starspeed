@@ -36,7 +36,8 @@ of the picture (as tall as a speaker's name and three lines), the answers (four 
 than two thirds of the picture) or a menu's lines (as wide as they need) over them, as many as there is room for (the
 others scroll). A named box starts from that layout of its kind (not from the keys the file gives `words`, `answers`
 or `menu`). Places and sizes are in the units of the scene's space;
-colours are palette entries (240 to 255 the toolkit's), and -1 where a part may be left undrawn (`panel: -1` puts the
+colours are palette entries (240 to 255 the toolkit's), `[red, green, blue]` or names of `colours.json` ([how a colour
+is given](packs.md#how-a-colour-is-given)), and -1 where a part may be left undrawn (`panel: -1` puts the
 words straight over the picture). Boxes laid over others (as a scene's own will lie over the pack's) lie over them key
 by key where the two are of the same name and kind.
 

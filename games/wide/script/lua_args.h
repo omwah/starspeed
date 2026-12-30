@@ -4,6 +4,7 @@
 /// call where the value is wrong. (Shared by the calls of 3D scenes and of rooms.)
 #include "core/words.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/sequence/front_json.h"
 #include "script/lua_fail.h"
 
 #include <algorithm>
@@ -92,6 +93,32 @@ inline nlohmann::json json_at(lua_State* l, int index, const char* call) {
     if (!copied)
         luaL_error(l, "%s: %s", call, copied.error().c_str());
     return std::move(*copied);
+}
+
+/// The colour of the table at `index` at `name`, as a layout holds one (ui/colour_places.h): a
+/// palette entry, {red, green, blue} or one of `names` (see `sequence::colour_of`).
+inline std::optional<int> colour_field(lua_State* l, int index, const char* name,
+                                       const ui::colour_names* names, const char* call) {
+    if (field(l, index, name) == LUA_TNIL) {
+        lua_pop(l, 1);
+        return std::nullopt;
+    }
+    std::optional<int> read;
+    {
+        std::string why;
+        const int type = lua_type(l, -1);
+        const auto given = type == LUA_TSTRING    ? nlohmann::json(lua_tostring(l, -1))
+                           : lua_isinteger(l, -1) ? nlohmann::json(lua_tointeger(l, -1))
+                           : type == LUA_TTABLE   ? json_at(l, -1, call)
+                                                  : nlohmann::json();
+        read = sequence::colour_of(given, name, 0, names, why);
+        if (!read)
+            lua_pushfstring(l, "%s: %s", call, why.c_str());
+    }
+    if (!read)
+        lua_error(l);
+    lua_pop(l, 1);
+    return read;
 }
 
 } // namespace starspeed::games::script::args

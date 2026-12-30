@@ -11,6 +11,7 @@
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/world/components.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/supply/pack_colours.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -356,13 +357,16 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
                                            const std::vector<std::string>& screens,
                                            bool settings_drawn) {
     front_files out;
+    const auto names = supply::colour_names_in(files);
+    if (!names)
+        return std::unexpected(names.error());
     std::vector<std::string> wanted;
     const std::string menus_path(menus_file);
     if (files.exists(menus_path)) {
         const auto text = files.read(menus_path);
         if (!text)
             return core::fail(text.error().code, menus_path + ": " + text.error().message);
-        auto menus = sequence::read_menus(text_of(*text), menus_path);
+        auto menus = sequence::read_menus(text_of(*text), menus_path, &*names);
         if (!menus)
             return std::unexpected(menus.error());
         for (const auto& name : menus->pictures())
@@ -437,7 +441,7 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
         const auto text = files.read(path);
         if (!text)
             return core::fail(text.error().code, path + ": " + text.error().message);
-        auto steps = sequence::read_sequence(text_of(*text), path);
+        auto steps = sequence::read_sequence(text_of(*text), path, &*names);
         if (!steps)
             return std::unexpected(steps.error());
         for (const auto& picture : steps->pictures())

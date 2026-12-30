@@ -11,6 +11,7 @@
 
 #include "content/content.h"
 #include "core/layout.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/scroll_bar.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
@@ -273,8 +274,9 @@ enum class box_kind { words, answers, menu };
 
 /// What a file says of a box (a pack's `layouts/boxes.json`, a 3D scene's `boxes`): every key
 /// may be left out, and what is left out is what is under it (the page's own look, or an earlier
-/// record). Places are in the units of the space the box is drawn in; colours are palette entries,
-/// -1 for none where a part may be left undrawn.
+/// record). Places are in the units of the space the box is drawn in; colours are as a layout
+/// holds them (colour_places.h), -1 for none where a part may be left undrawn: a screen puts each
+/// that is no entry in one (`colours_of`) before it makes a look of the record.
 struct box_record {
     box_kind kind = box_kind::words;
     std::optional<int> x, y;
@@ -294,6 +296,9 @@ struct box_record {
     std::string font; ///< a font of the pack by name (empty: the page's)
     friend bool operator==(const box_record&, const box_record&) = default;
 };
+
+/// The colours `record` gives.
+std::vector<int*> colours_of(box_record& record);
 
 /// `over` laid on `under`, key by key (both of one kind).
 box_record lay_over(box_record under, const box_record& over);

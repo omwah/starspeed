@@ -5,6 +5,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "games/common/ui/colour_places.h"
 #include "vfs/vfs.h"
 
 #include <optional>
@@ -33,5 +34,9 @@ core::result<pack_colours> read_pack_colours(std::string_view text, const std::s
 
 /// The colours of the pack in `files`; none where it has no such file.
 core::result<std::optional<pack_colours>> pack_colours_in(const vfs::vfs& files);
+
+/// The same by name alone, for what reads a colour (sequence/front_json.h): empty where the pack
+/// has no such file, so that every name is refused.
+core::result<ui::colour_names> colour_names_in(const vfs::vfs& files);
 
 } // namespace starspeed::games::supply

@@ -37,7 +37,7 @@ struct caption {
     std::int64_t id = 0;
     std::string text;
     int x = 0, y = 0;
-    int colour = 255;
+    int colour = 255; ///< as a layout holds one (ui/colour_places.h)
     std::string font; ///< the font of `fonts/` it is in (empty: the room's words')
     sequence::align align = sequence::align::left;
     std::int64_t until = -1; ///< the tick it goes at (-1: until taken away)
@@ -190,6 +190,8 @@ struct room_setup {
     ui::boxes_layout boxes;
     /// Whether the game has a font of that name, for a box that names one (none: it has none).
     std::function<bool(std::string_view)> has_font;
+    /// The colours the pack gives names to (null: not known, and any name is taken unseen).
+    std::shared_ptr<const ui::colour_names> colour_names;
     /// The edge tests the ways found in one tick may take all together (the ceiling; a test may
     /// ask for less).
     std::uint64_t walk_work = walk_ceilings::tick_work;

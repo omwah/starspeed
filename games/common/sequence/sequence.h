@@ -17,7 +17,8 @@ namespace starspeed::games::sequence {
 struct step {
     enum class kind {
         label,   ///< a place a jump goes to (`name`)
-        clear,   ///< everything shown goes, and the page is of colour `number`
+        clear,   ///< everything shown goes, and the page is of colour `number` (as a layout holds
+                 ///< one: ui/colour_places.h)
         picture, ///< the picture `name` is shown at (`x`, `y`), its colours put up if `colours`
         text,    ///< the words `name` are shown at (`x`, `y`) in colour `number`, as `place` says
         sound,   ///< the sound `name` starts
@@ -55,6 +56,8 @@ struct sequence {
 /// is not known, a value of the wrong kind or out of range, a label given twice, a jump to none,
 /// or a loop that shows pictures or words again and again with nothing to clear them and no wait or
 /// key in it, is refused.
-core::result<sequence> read_sequence(std::string_view text, const std::string& file);
+/// `names` are the colours the pack names (see `json_reader`).
+core::result<sequence> read_sequence(std::string_view text, const std::string& file,
+                                     const ui::colour_names* names = nullptr);
 
 } // namespace starspeed::games::sequence

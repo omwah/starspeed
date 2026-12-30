@@ -682,11 +682,11 @@ tug:move({ to = { 0, -30000, 0 }, ticks = 210, ease = "out" })
 
 | Call | What it does |
 |---|---|
-| `s.caption{text, x, y, colour, align, font, ticks, layer}` | words at (`x`, `y`) of the scene's space; `colour` a palette entry (240 to 255 are the toolkit's colours; 255 the default); `align` `"left"`, `"centre"` or `"right"` of `x`; `font` `"body"` or `"small"` (the cockpit's lettering); `ticks` how long it stays (0, the default: until cleared) |
+| `s.caption{text, x, y, colour, align, font, ticks, layer}` | words at (`x`, `y`) of the scene's space; `colour` [a colour](packs.md#how-a-colour-is-given) (entries 240 to 255 are the toolkit's colours; 255 the default); `align` `"left"`, `"centre"` or `"right"` of `x`; `font` `"body"` or `"small"` (the cockpit's lettering); `ticks` how long it stays (0, the default: until cleared) |
 | `s.picture{name, x, y, ticks, layer}` | a picture of the game's `pictures/` at (`x`, `y`) |
-| `s.rect{x, y, w, h, colour, ticks, layer}` | a filled rectangle |
+| `s.rect{x, y, w, h, colour, ticks, layer}` | a filled rectangle in `colour`, [a colour](packs.md#how-a-colour-is-given) (entry 0 by default) |
 | `s.clear(id)` | takes one away (each of the three answers its number); `s.clear()` takes them all |
-| `s.fade{to, ticks, out}` | fades the whole picture to `to` (`"black"`, the default, `"white"` or a palette entry) over `ticks`; `out = false` fades in from it. A fade out stays until another fade. In a game drawn in a palette the fade is the palette's, and the toolkit's colours (240 to 255) are not faded |
+| `s.fade{to, ticks, out}` | fades the whole picture to `to` (`"black"`, the default, `"white"` or [a colour](packs.md#how-a-colour-is-given)) over `ticks`; `out = false` fades in from it. A fade out stays until another fade. In a game drawn in a palette the fade is the palette's, and the toolkit's colours (240 to 255) are not faded |
 | `s.sky{stars = true or false, dust = true or false}` | the starfield and the dust |
 
 What is over the picture is drawn in the order of `layer` (0 by default), then in the order made, and what has had

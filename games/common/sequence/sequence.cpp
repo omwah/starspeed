@@ -53,8 +53,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
         return in.keys(from, {"label"}, where) &&
                in.words(from, "label", out.name, where, true, true);
     case step::kind::clear:
-        return in.keys(from, {"clear"}, where) &&
-               in.number(from, "clear", 0, 255, out.number, where, true);
+        return in.keys(from, {"clear"}, where) && in.colour(from, "clear", out.number, where);
     case step::kind::picture:
         return in.keys(from, {"picture", "x", "y", "colours"}, where) &&
                in.words(from, "picture", out.name, where, true, true) &&
@@ -67,7 +66,7 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
                in.words(from, "text", out.name, where, true) &&
                in.number(from, "x", -4096, 4096, out.x, where) &&
                in.number(from, "y", -4096, 4096, out.y, where) &&
-               in.number(from, "colour", 0, 255, out.number, where) &&
+               in.colour(from, "colour", out.number, where) &&
                in.alignment(from, "align", out.place, where);
     case step::kind::sound:
         return in.keys(from, {"sound"}, where) &&
@@ -150,8 +149,9 @@ std::vector<std::string> sequence::pictures() const {
     return names;
 }
 
-core::result<sequence> read_sequence(std::string_view text, const std::string& file) {
-    json_reader in(file);
+core::result<sequence> read_sequence(std::string_view text, const std::string& file,
+                                     const ui::colour_names* names) {
+    json_reader in(file, names);
     const auto parsed = json::parse(text.begin(), text.end(), nullptr, false);
     if (parsed.is_discarded())
         return core::fail(core::errc::invalid,

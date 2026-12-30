@@ -32,6 +32,8 @@ constexpr std::array<int, 2> place{-far, far}; ///< a place in the pages' space
 constexpr std::array<int, 2> size{1, far};     ///< a width or a height
 constexpr std::array<int, 2> colour{0, 255};   ///< a palette entry
 constexpr std::array<int, 2> level{0, 63};     ///< a VGA level
+/// The range of a colour that is drawn in: an entry, or red, green and blue, or a name.
+constexpr std::array<int, 2> drawn_colour{0, 1 << 24};
 
 /// A value of a part of the record, and the range of its numbers.
 struct field {
@@ -73,6 +75,14 @@ bool read_value(sequence::json_reader& read, const nlohmann::json& value, const 
         return true;
     };
     if (auto* const* n = std::get_if<int*>(&f.to)) {
+        if (f.range == drawn_colour) {
+            std::string why;
+            const auto read_as = sequence::colour_of(value, key, 0, read.colour_names(), why);
+            if (!read_as)
+                return read.fail(where, why);
+            **n = *read_as;
+            return true;
+        }
         if (!sequence::whole_between(value, f.range[0], f.range[1]))
             return read.fail(
                 where, core::tr("window_layout_json.must_whole_number_from",
@@ -149,8 +159,8 @@ std::vector<field> menu_fields(screens::menu_layout& m) {
             {"capture_line", &m.capture_line, {-64, 64}},
             {"capture_escape_line", &m.capture_escape_line, {-64, 64}},
             {"line_room", &m.line_room, {8, 512}},
-            {"green", &m.green, colour},
-            {"white", &m.white, colour},
+            {"green", &m.green, drawn_colour},
+            {"white", &m.white, drawn_colour},
             {"faint", &m.faint, level},
             {"faint_from", &m.faint_from, colour}};
 }
@@ -168,16 +178,16 @@ std::vector<field> dialog_fields(screens::dialog_layout& d) {
             {"error", &d.error},
             {"longest_name", &d.longest_name, {1, 255}},
             {"case_names", &d.case_names, {0, 1}},
-            {"fill", &d.fill, colour},
-            {"green", &d.green, colour},
-            {"white", &d.white, colour},
-            {"red", &d.red, colour}};
+            {"fill", &d.fill, drawn_colour},
+            {"green", &d.green, drawn_colour},
+            {"white", &d.white, drawn_colour},
+            {"red", &d.red, drawn_colour}};
 }
 
 std::vector<field> status_fields(screens::status_layout& s) {
-    return {{"fill", &s.fill, colour},
-            {"shadow", &s.shadow, colour},
-            {"fore", &s.fore, colour},
+    return {{"fill", &s.fill, drawn_colour},
+            {"shadow", &s.shadow, drawn_colour},
+            {"fore", &s.fore, drawn_colour},
             {"shadow_offset", &s.shadow_offset, {-64, 64}},
             {"planet", &s.planet},
             {"planet_radius", &s.planet_radius, {1, 2048}},
@@ -231,8 +241,8 @@ std::vector<field> page_fields(screens::page_layout& p) {
             {"rows", &p.rows, {2, 256}},
             {"arrow_gap", &p.arrow_gap, {-256, 256}},
             {"arrow_reach", &p.arrow_reach, {0, 64}},
-            {"green", &p.green, colour},
-            {"white", &p.white, colour},
+            {"green", &p.green, drawn_colour},
+            {"white", &p.white, drawn_colour},
             {"shades", std::span<layout_level>(p.shades), level},
             {"shades_from", &p.shades_from, colour}};
 }
@@ -282,6 +292,13 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
                                  core::tr("window_layout_json.missing_scheme_has_all_colours",
                                           {std::string(c.name), all}));
             const auto& given = own->at(std::string(c.name));
+            if (given.is_string()) {
+                int named = 0;
+                if (!read.colour(*own, c.name, named, inside))
+                    return false;
+                colours.*c.colour = ui::rgb_of_own(named);
+                continue;
+            }
             if (!given.is_array() || given.size() != 3 ||
                 !std::ranges::all_of(given, [](const nlohmann::json& n) {
                     return sequence::whole_between(n, colour[0], colour[1]);
@@ -313,7 +330,7 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
             return read.fail(inside,
                              core::tr("window_layout_json.there_no_colour_called_name", {name}));
         const int least = ui::always_drawn(name) ? 0 : -1;
-        if (!read.number(*theme, name, least, 255, out.theme[name], inside))
+        if (!read.colour(*theme, name, out.theme[name], inside, least))
             return false;
     }
     return true;
@@ -339,8 +356,9 @@ std::vector<std::pair<std::string, std::vector<std::string>>> window_pages_keys(
 }
 
 core::result<screens::window_pages_layout> read_window_pages_layout(std::string_view text,
-                                                                    const std::string& file) {
-    sequence::json_reader read(file);
+                                                                    const std::string& file,
+                                                                    const ui::colour_names* names) {
+    sequence::json_reader read(file, names);
     const auto in = nlohmann::json::parse(text, nullptr, false);
     if (in.is_discarded())
         return core::fail(core::errc::invalid, core::tr("window_layout_json.not_json",
@@ -386,7 +404,7 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
         read.fail("", core::tr("window_layout_json.cockpit_320_200_layout_over"));
         return std::unexpected(read.error());
     }
-    if (!read.number(in, "clear", colour[0], colour[1], out.clear, ""))
+    if (!read.colour(in, "clear", out.clear, ""))
         return std::unexpected(read.error());
     if (!read_part(read, in, "menu", menu_fields(out.menu)) ||
         !read_menu_controls(read, in, out.menu_controls) ||

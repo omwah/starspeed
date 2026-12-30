@@ -142,13 +142,14 @@ struct menu_controls_layout {
     std::string scheme{ui::default_scheme};    ///< a ready-made scheme
     std::optional<ui::scheme_colours> colours; ///< or the pack's own, in its place
     /// Single colours by name, over the scheme's: entries of the backdrop's palette, or -1 for
-    /// what is not drawn.
+    /// what is not drawn (or as a layout holds others: ui/colour_places.h).
     std::map<std::string, int, std::less<>> theme;
     ui::toggle_style toggles = ui::toggle_style::check; ///< how on and off are drawn
     friend bool operator==(const menu_controls_layout&, const menu_controls_layout&) = default;
 };
 
-/// The layout of all the pages drawn in the cockpit's window.
+/// The layout of all the pages drawn in the cockpit's window. Its colours (`window_colours`) are as
+/// a layout holds them (ui/colour_places.h): the screens put those that are no entries in some.
 struct window_pages_layout {
     /// What is behind the pages: the cockpit (as the original games have it).
     static constexpr std::string_view cockpit = "cockpit";
@@ -171,5 +172,18 @@ struct window_pages_layout {
     bool over_cockpit() const { return backdrop == cockpit; }
     friend bool operator==(const window_pages_layout&, const window_pages_layout&) = default;
 };
+
+/// Every colour of `layout` that something is drawn in.
+inline std::vector<int*> window_colours(window_pages_layout& layout) {
+    auto& m = layout.menu;
+    auto& d = layout.dialog;
+    auto& s = layout.status;
+    auto& p = layout.page;
+    std::vector<int*> out{&layout.clear, &m.green, &m.white,  &d.fill, &d.green, &d.white,
+                          &d.red,        &s.fill,  &s.shadow, &s.fore, &p.green, &p.white};
+    for (auto& [name, colour] : layout.menu_controls.theme)
+        out.push_back(&colour);
+    return out;
+}
 
 } // namespace starspeed::games::screens

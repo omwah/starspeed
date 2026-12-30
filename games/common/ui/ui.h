@@ -142,6 +142,9 @@ std::string controls_markdown();
 /// Installs the colours an image defines (its palette range) into the renderer's palette.
 void install_image_palette(render::renderer& r, const content::image& img);
 
+/// The palette `r` has once `img` (null: none) and then the toolkit's own colours are installed.
+content::palette palette_under(const render::renderer& r, const content::image* img);
+
 /// The toolkit's colours for palette entries 240..255 (index 0 is entry 240).
 std::array<content::rgb, 16> toolkit_colours();
 

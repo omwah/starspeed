@@ -235,7 +235,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return nullptr;
         }
         auto read = room::read_set(
-            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path,
+            self->content_->colour_names());
         if (!read) {
             why = read.error().message;
             return nullptr;
@@ -348,6 +349,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         return nullptr;
     }
     a.words_in = set.font;
+    if (const auto* names = self->content_->colour_names())
+        setup.colour_names = std::make_shared<const ui::colour_names>(*names);
     setup.has_font = [font_of](std::string_view font) { return font_of(font) != nullptr; };
     auto director = std::make_unique<room::director>(std::move(setup));
     if (auto taken = director->take_set(set); !taken) {

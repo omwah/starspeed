@@ -11,6 +11,7 @@
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/ui/controls.h"
 
+#include <bitset>
 #include <cstddef>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -85,6 +86,10 @@ struct form_look {
     render::rect area{};
     std::shared_ptr<const content::image> palette;
     controls_look look;
+    /// The entries of `palette` that hold colours the look was given as none of its entries, which
+    /// nothing else on the page may be drawn in, and those of the colours no entry was left for.
+    std::bitset<256> placed;
+    std::vector<content::rgb> left_out;
 };
 
 /// What a form is read from.
@@ -94,6 +99,8 @@ struct form_sources {
     /// The palette and the space of a form that names none: those of the game's own pages.
     std::shared_ptr<const content::image> palette;
     core::layout_space space{640, 360, core::layout_space::pixel_shape::square};
+    /// The colours the pack gives names to (null: none).
+    std::shared_ptr<const ui::colour_names> names;
 };
 
 /// Where the look `name` of a form has its file: `layouts/controls/<name>.json`.
@@ -114,8 +121,10 @@ struct form_look_asked {
 };
 core::result<form_look_asked> form_look_of(const nlohmann::json& form, const form_sources& from);
 /// Reads that look. (Where the look or an item names a picture that cannot be shown, the error is a
-/// `picture_fault`; so it is of the items below.)
-core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from);
+/// `picture_fault`; so it is of the items below.) `kept` are the entries the pictures of the page's
+/// items are drawn in.
+core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from,
+                                       const std::bitset<256>& kept = {});
 /// Reads what is on a form laid out in `space`: a column of all of it.
 core::result<form_item> read_form_items(const nlohmann::json& form, const core::layout_space& space,
                                         const sequence::picture_source& pictures);

@@ -615,6 +615,15 @@ std::array<content::rgb, 16> toolkit_colours() {
     return pal;
 }
 
+content::palette palette_under(const render::renderer& r, const content::image* img) {
+    auto out = r.palette();
+    if (img && img->pal)
+        for (int i = std::max(0, img->pal_first); i <= std::min(255, img->pal_last); ++i)
+            out.colors[static_cast<std::size_t>(i)] = img->pal->colors[static_cast<std::size_t>(i)];
+    std::ranges::copy(toolkit_colours(), out.colors.begin() + 240);
+    return out;
+}
+
 void install_ui_palette(render::renderer& r) {
     const auto pal = toolkit_colours();
     r.set_palette(240, pal);
