@@ -1,5 +1,8 @@
 {
- "format": 2,
+ "format": 6,
+ "people": {
+  "shadow": 0
+ },
  "space": [
   640,
   360

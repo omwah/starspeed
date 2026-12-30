@@ -930,6 +930,8 @@ behind. One who rides a lift (`a:raise`) has it on the lift's floor.
 - **A costume with a shadow of its own** painted in it ([sprites in full colour](sprites.md#a-sprite-in-full-colour) often
   have one) is given no second one. The game sees it by the dark, half-clear pixels at the feet. A palette costume whose
   shadow is a blot of solid pixels cannot be told so: give its actor `"shadow": 0`.
+- **An actor that hangs over the floor**, its picture ending well above its origin (a part someone carries, a lamp), is given
+  none, unless it asks with a `shadow` of its own.
 - **How strong** it is, 0 (none) to 200 percent, is said by the first of these that says anything: the actor's own `shadow`
   (which draws one even where the costume has one painted), the room's `"people": {"shadow": 60}`, and `people_shadow` in
   [`content/lighting.json`](lighting.md) for the whole game. Else it is 100.

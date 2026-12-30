@@ -25,6 +25,7 @@ struct people_strengths {
 struct figure_shape {
     int half = 0;          ///< half of how wide it is at its feet
     int tall = 0;          ///< how high it reaches over its origin
+    bool hangs = false;    ///< its picture ends clear of the floor its origin is on
     bool shadowed = false; ///< its picture has a soft shadow painted at its feet
 };
 
@@ -32,7 +33,7 @@ struct figure_shape {
 figure_shape figure_shape_of(const animation::sprite_sheet& sheet);
 
 /// How strong the shadow of a person is: what it says itself (`own`), else none where one is
-/// painted in its picture, else the room's.
+/// painted in its picture or it hangs over the floor (a thing carried, a lamp), else the room's.
 int shadow_strength(std::optional<int> own, const figure_shape& shape, int rooms);
 
 /// Half the width and half the height of the shadow of a figure drawn at `percent`, in units.
@@ -42,8 +43,11 @@ struct shadow_size {
 };
 shadow_size shadow_of(const figure_shape& shape, int percent);
 
+/// The most pixels a shadow's picture has either way: as it is soft all over, a larger one shows
+/// nothing more, and is this one drawn larger.
+constexpr int shadow_side = 1024;
 /// The shadow's picture, `per_unit` pixels to a unit: `2 * across + 1` units by `2 * down + 1`,
-/// darkest in the middle and clear at its edge.
+/// darkest in the middle and clear at its edge (of fewer pixels where that is over `shadow_side`).
 content::image shadow_picture(const shadow_size& size, int strength, int per_unit);
 
 /// A thing of a room in the order it is drawn, as a shadow on the floor meets it.

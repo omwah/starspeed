@@ -126,11 +126,48 @@ TEST(room_people, a_figures_painted_shadow_is_told_from_the_smoothed_edge_of_its
 }
 
 TEST(room_people, what_a_person_says_of_its_shadow_is_before_a_painted_one_and_the_rooms) {
-    room::figure_shape plain{4, 16, false}, painted{4, 16, true};
+    room::figure_shape plain{4, 16, false, false}, painted{4, 16, false, true};
     EXPECT_EQ(room::shadow_strength(std::nullopt, plain, 70), 70);
     EXPECT_EQ(room::shadow_strength(std::nullopt, painted, 70), 0);
     EXPECT_EQ(room::shadow_strength(40, painted, 70), 40);
     EXPECT_EQ(room::shadow_strength(0, plain, 70), 0);
+}
+
+TEST(room_people, what_hangs_over_the_floor_has_no_shadow_unless_it_asks) {
+    auto carried = *costume(false);
+    auto& f = carried.frames[0];
+    f.origin_y = 60; // (a part held up by someone else, its origin on the floor at their feet)
+    const auto shape = room::figure_shape_of(carried);
+    EXPECT_TRUE(shape.hangs);
+    EXPECT_EQ(shape.half, 2);
+    EXPECT_EQ(shape.tall, 58);
+    EXPECT_EQ(room::shadow_strength(std::nullopt, shape, 100), 0);
+    EXPECT_EQ(room::shadow_strength(60, shape, 100), 60);
+    f.origin_y = 20; // (feet drawn a little over it stand)
+    EXPECT_FALSE(room::figure_shape_of(carried).hangs);
+}
+
+TEST(room_people, a_shadow_of_any_size_is_a_picture_of_a_bounded_size) {
+    const auto size = room::shadow_of({2048, 100, false, false}, room::ceilings::percent);
+    const auto made = room::shadow_picture(size, 200, 8);
+    EXPECT_TRUE(made.valid());
+    EXPECT_LE(made.width, room::shadow_side);
+    EXPECT_LE(made.height, room::shadow_side);
+}
+
+TEST(room_people, the_lit_pictures_of_a_figure_with_many_layers_are_all_kept) {
+    constexpr std::size_t parts = 9; // (a body and the most layers)
+    std::vector<content::image> pictures(parts);
+    for (auto& p : pictures)
+        p.width = p.height = 1, p.pixels = {1};
+    screens::sprite_light light;
+    light.keep = {256, 128, 256};
+    screens::sprite_pictures kept(parts);
+    std::vector<const content::image*> first;
+    for (const auto& p : pictures)
+        first.push_back(&kept.lit_of(p, light, {}));
+    for (std::size_t i = 0; i < parts; ++i)
+        EXPECT_EQ(first[i], &kept.lit_of(pictures[i], light, {})) << i;
 }
 
 TEST(room_people, a_shadow_is_drawn_before_those_who_stand_where_it_falls) {

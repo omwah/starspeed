@@ -27,13 +27,15 @@ figure_shape figure_shape_of(const animation::sprite_sheet& sheet) {
     const auto solid = [&](int x, int y) {
         return full ? pixel(x, y)[3] >= 200 : *pixel(x, y) != 0;
     };
-    const int foot = std::clamp(f.origin_y - f.part_y, 0, p.height - 1);
+    // (The origin's row, which may lie below the picture, and the last row of it above that.)
+    const int floor = f.origin_y - f.part_y;
+    const int foot = std::clamp(floor, 0, p.height - 1);
     int top = foot;
     for (int y = 0; y < foot && top == foot; ++y)
         for (int x = 0; x < p.width && top == foot; ++x)
             if (solid(x, y))
                 top = y;
-    out.tall = foot - top;
+    out.tall = std::max(floor, foot) - top;
     // How wide what is solid is, in the rows from `from` to the feet.
     const auto width_from = [&](int from) {
         int left = p.width, right = -1;
@@ -43,8 +45,9 @@ figure_shape figure_shape_of(const animation::sprite_sheet& sheet) {
                     left = std::min(left, x), right = std::max(right, x);
         return std::max(0, right - left + 1);
     };
-    int wide = width_from(foot - std::max(2, out.tall / 8));
-    if (wide == 0) // (it hangs over its origin)
+    int wide = width_from(std::max(floor, foot) - std::max(2, out.tall / 8));
+    out.hangs = wide == 0;
+    if (out.hangs)
         wide = width_from(0) / 2;
     out.half = std::max(1, (wide + 1) / 2);
     if (!full)
@@ -65,7 +68,7 @@ figure_shape figure_shape_of(const animation::sprite_sheet& sheet) {
 }
 
 int shadow_strength(std::optional<int> own, const figure_shape& shape, int rooms) {
-    return own ? *own : shape.shadowed ? 0 : rooms;
+    return own ? *own : shape.shadowed || shape.hangs ? 0 : rooms;
 }
 
 shadow_size shadow_of(const figure_shape& shape, int percent) {
@@ -80,8 +83,8 @@ shadow_size shadow_of(const figure_shape& shape, int percent) {
 content::image shadow_picture(const shadow_size& size, int strength, int per_unit) {
     content::image out;
     out.format = content::pixel_format::rgba8;
-    out.width = (2 * size.across + 1) * per_unit;
-    out.height = (2 * size.down + 1) * per_unit;
+    out.width = std::min((2 * size.across + 1) * per_unit, shadow_side);
+    out.height = std::min((2 * size.down + 1) * per_unit, shadow_side);
     out.pixels.assign(
         static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * 4, 0);
     const float dark = std::min(0.9f, 0.5f * static_cast<float>(strength) / 100) * 255;
