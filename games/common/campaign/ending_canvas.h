@@ -9,7 +9,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <unordered_map>
+#include <vector>
 
 namespace starspeed::games::common {
 
@@ -42,7 +42,8 @@ private:
     content::image picture_;
     colours colours_{};
     std::bitset<256> moving_;
-    std::unordered_map<std::uint32_t, std::uint8_t> nearest_; ///< those looked for so far
+    /// The entries looked for so far, by the six upper bits of each part (empty: none yet).
+    std::vector<std::int16_t> nearest_;
 };
 
 } // namespace starspeed::games::common
