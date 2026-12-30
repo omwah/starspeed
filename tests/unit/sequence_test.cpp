@@ -107,7 +107,7 @@ TEST(sequence, refuses_what_it_does_not_know_naming_the_file_and_the_step) {
              {R"({"steps": [{"input": 0, "then": "x"}]})", "there is no label 'x'"},
              {R"({"steps": [{"label": "a"}, {"label": "a"}]})", "there is already a label 'a'"},
              {R"({"steps": [{"wait": -1}]})", "'wait' must be a whole number"},
-             {R"({"steps": [{"clear": 256}]})", "'clear' must be a whole number from 0 to 255"},
+             {R"({"steps": [{"clear": 256}]})", "'clear' must be a colour"},
              {R"({"steps": [{"text": "x", "x": 18446744073709551615}]})",
               "'x' must be a whole number from -4096 to 4096"},
              {R"({"steps": [{"picture": "../x"}]})", "'picture' must be a plain name"},
