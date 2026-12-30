@@ -80,6 +80,8 @@ struct lua_rooms {
     /// What `room_add` adds to a room's playing, by the room's name, in the order added.
     std::map<std::string, std::vector<std::pair<lua_mod*, int>>, std::less<>> added;
     std::map<lua_mod*, mod_calls> calls;
+    /// The actions each mod registered for its rooms (their whole names).
+    std::map<const lua_mod*, std::set<std::string, std::less<>>> actions;
     /// The game's variables (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
     /// The place of the system the ship is at (none: no game is being played).
@@ -174,6 +176,8 @@ public:
         lua_State* const l = room_.mod->state();
         for (const int ref : {r_, args_, handles_})
             luaL_unref(l, LUA_REGISTRYINDEX, ref);
+        for (const auto& [action, function] : keys_)
+            luaL_unref(l, LUA_REGISTRYINDEX, function);
     }
     lua_playing(const lua_playing&) = delete;
     lua_playing& operator=(const lua_playing&) = delete;
@@ -249,6 +253,27 @@ public:
         t.arguments = {luaL_ref(l, LUA_REGISTRYINDEX)};
         threads_.push_back(std::move(t));
         taken = true;
+        return run(d);
+    }
+
+    std::vector<std::string> keys() const override {
+        std::vector<std::string> out;
+        for (const auto& [action, function] : keys_)
+            out.push_back(action);
+        return out;
+    }
+
+    state key(room::director& d, std::string_view name) override {
+        if (!usable())
+            return state::failed;
+        const auto at = std::ranges::find(keys_, name, &std::pair<std::string, int>::first);
+        if (blocking() || at == keys_.end())
+            return state::running;
+        thread t;
+        t.blocking = true;
+        t.function = copy_ref(room_.mod->state(), at->second);
+        t.arguments = {copy_ref(room_.mod->state(), r_)};
+        threads_.push_back(std::move(t));
         return run(d);
     }
 
@@ -399,6 +424,25 @@ public:
         t.function = luaL_ref(l, LUA_REGISTRYINDEX);
         t.arguments = {copy_ref(l, r_)};
         threads_.push_back(std::move(t));
+    }
+    /// The function at `index` of `l` is what the key of `action` runs from now on, in place of the
+    /// one before (nil: nothing).
+    void on_key(lua_State* l, int index, const std::string& action) {
+        const auto at = std::ranges::find(keys_, action, &std::pair<std::string, int>::first);
+        const bool there = at != keys_.end();
+        if (there)
+            luaL_unref(l, LUA_REGISTRYINDEX, at->second);
+        if (lua_isnoneornil(l, index)) {
+            if (there)
+                keys_.erase(at);
+            return;
+        }
+        lua_pushvalue(l, index);
+        const int function = luaL_ref(l, LUA_REGISTRYINDEX);
+        if (there)
+            at->second = function;
+        else
+            keys_.emplace_back(action, function);
     }
     std::size_t thread_count() const { return threads_.size(); }
 
@@ -617,6 +661,8 @@ private:
     /// call's worth for all of them in a tick, where the game or the tool sets a limit.
     std::uint64_t spent_ = 0;
     std::int64_t spent_tick_ = -1;
+    /// What the script's keys run (`r.on_key`), each in the registry, in the order asked for.
+    std::vector<std::pair<std::string, int>> keys_;
     std::vector<thread> threads_;
     std::set<std::string, std::less<>> handled_;
     int r_ = LUA_NOREF, args_ = LUA_NOREF, handles_ = LUA_NOREF;
@@ -1054,6 +1100,24 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             return starspeed::script::lua_fail(l, "lua_room.room_runs_threads_once_most",
                                                {call, static_cast<int>(most_threads)});
         now.playing->start_background(l, 1);
+        return 0;
+    });
+    fn("on_key", [st, room_now](lua_State* l) {
+        constexpr const char* call = "r.on_key";
+        auto& now = room_now(l, call);
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        if (!lua_isnoneornil(l, 2))
+            luaL_checktype(l, 2, LUA_TFUNCTION);
+        const std::string own = "mod." + now.mod->id() + ".";
+        std::string name(text, size);
+        if (!name.starts_with(own))
+            name = own + name;
+        const auto known = st->actions.find(now.mod);
+        if (known == st->actions.end() || !known->second.contains(name))
+            return starspeed::script::lua_fail(l, "lua_room.on_key_no_action",
+                                               {call, text, name.c_str()});
+        now.playing->on_key(l, 2, name);
         return 0;
     });
     fn("leave", [room_now](lua_State* l) {
@@ -1583,6 +1647,7 @@ void forget_rooms(lua_rooms& state, const lua_mod& mod) {
             for (const int ref : {room.function, room.on_leave, room.skip})
                 luaL_unref(room.mod->state(), LUA_REGISTRYINDEX, ref);
     std::erase_if(state.rooms, [&](const auto& entry) { return entry.second.mod == &mod; });
+    state.actions.erase(&mod);
     for (auto& [name, list] : state.added)
         std::erase_if(list, [&](const auto& one) {
             if (one.first != &mod)
@@ -1782,6 +1847,9 @@ public:
                                  sources.variables, sources.ship_system, sources.there)) {}
     void give(lua_mod& mod, const std::function<void(std::string_view)>& unsettled) override {
         give_rooms(state_, mod, unsettled);
+    }
+    void room_action(const lua_mod& mod, const std::string& name) override {
+        state_->actions[&mod].insert(name);
     }
     void forget(const lua_mod& mod) override { forget_rooms(*state_, mod); }
     std::unique_ptr<hooks::room_scripts> rooms() const override { return room_service(state_); }

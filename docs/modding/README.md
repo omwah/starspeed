@@ -274,8 +274,10 @@ mod whose store cannot be saved is switched off. Original saved games (`.SAV`) c
 `store` or in variables, not in locals: those are not saved.
 
 `register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
-settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot
-yet read whether it is pressed; a key can open a [page](experimental/README.md#pages).
+settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"`, `"chart"` or `"room"`, and
+says which other actions its keys may clash with. A key can open a [page](experimental/README.md#pages) over the star
+chart or a cockpit, and one for `"room"` can [run a function of a room](experimental/rooms.md#keys-of-the-scripts-own).
+Elsewhere a mod cannot yet read whether it is pressed.
 
 ### Overriding rules
 

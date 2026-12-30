@@ -32,8 +32,8 @@
 ///   `"pause_menu"` or by the action's key (lua_pages.h; not settled yet);
 /// - `ss.register_action(name, codes, group, opens)`: adds `mod.<id>.<name>` to the actions the
 /// player's keys can be bound to,
-///   with codes such as `"key:z"`, used in a `"fight"`, in `"menus"`, in `"both"` or on the
-///   `"chart"`;
+///   with codes such as `"key:z"`, used in a `"fight"`, in `"menus"`, in `"both"`, on the
+///   `"chart"` or in a `"room"` (whose script hears it by `r.on_key`, lua_room.h);
 /// - `ss.game`: `module`, `api`, `clusters` (their numbers), `species_list` (`number` and `name`
 /// of each) and `items` (`number`, from 0 as the events give an item, `id` and `name` of each);
 /// - `ss.system(name)`: the number of the system the game's files call `name` (experimental);

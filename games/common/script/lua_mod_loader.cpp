@@ -904,9 +904,14 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             action.codes.emplace_back(lua_tostring(l, -1));
             lua_pop(l, 1);
         }
-        static constexpr const char* groups[] = {"fight", "menus", "both", "chart", nullptr};
-        action.where = luaL_checkoption(l, 3, nullptr, groups) + 1;
+        static constexpr const char* groups[] = {"fight", "menus", "both", "chart", "room", nullptr};
+        static constexpr int places[] = {1, 2, 3, 4, ui::used_in_rooms};
+        action.where = places[luaL_checkoption(l, 3, nullptr, groups)];
+        const bool in_rooms = action.where == ui::used_in_rooms;
         const std::string opens = lua_isnoneornil(l, 4) ? std::string() : own_page(l, mod.id(), 4);
+        if (in_rooms && !opens.empty())
+            return starspeed::script::lua_fail(l, "lua_mod_loader.room_key_opens_no_page",
+                                               {text, opens.c_str()});
         if (!opens.empty()) {
             // (A page opens over a cockpit and over the chart, whatever else the action is for.)
             action.opens_page = true;
@@ -930,6 +935,9 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             pages->opened.push_back(opens);
             lay_page_key(*registering_, pages, name, opens);
         }
+        if (in_rooms)
+            for (const auto& part : parts_)
+                part->room_action(mod, name);
         ++actions;
         return 0;
     });

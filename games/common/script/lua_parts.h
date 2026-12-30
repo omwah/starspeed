@@ -14,6 +14,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace starspeed::script {
@@ -42,6 +43,10 @@ public:
     /// mod uses it.
     virtual void give(starspeed::script::lua_mod& mod,
                       const std::function<void(std::string_view)>& unsettled) = 0;
+    /// `mod` has registered the action `name` (its whole name), a key of the mod's in the rooms.
+    virtual void room_action(const starspeed::script::lua_mod& mod, const std::string& name) {
+        static_cast<void>(mod), static_cast<void>(name);
+    }
     /// Forgets what `mod` registered (its loading failed, and nothing it registered is to run).
     virtual void forget(const starspeed::script::lua_mod& mod) = 0;
     /// The 3D scenes registered through the part, as the game finds them (null: it has none).

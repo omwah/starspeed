@@ -304,6 +304,8 @@ private:
     void stop_voices(audio::cue_player* sound);
     /// The player's pointer and keys, with no handler blocking.
     void point(ui::screen_context& ctx);
+    /// Tells the script of the keys it listens for (`room_script::keys`), after the room's own.
+    void hear_keys(const ui::screen_context& ctx);
     /// The line naming the control that skips the room, where it gives one.
     void draw_foot_hint(ui::screen_context& ctx) const;
     /// Acts on the object `index`: where the player's actor walks to it first, it is sent there

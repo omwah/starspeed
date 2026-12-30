@@ -839,6 +839,13 @@ function r.random(n) end
 ---@param fn fun(r: starspeed.room)
 function r.thread(fn) end
 
+---Has `fn` run, as an on_click does (a thread that blocks; it may wait), as the player presses the key of an action
+---this script registered with `starspeed.register_action(name, codes, "room")`, while the room takes clicks. Given
+---again, `fn` takes the place of the one before; nil: the key does nothing any more. It holds until the room is left.
+---@param action string the action's name, whole (`mod.<id>.inventory`) or without its `mod.<id>.`
+---@param fn fun(r: starspeed.room)|nil
+function r.on_key(action, fn) end
+
 ---Leaves the room at the end of this tick (its on_leave runs); the thread that asks goes no further.
 function r.leave() end
 

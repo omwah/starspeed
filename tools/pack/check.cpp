@@ -401,12 +401,14 @@ private:
     }
 
     /// The game's own default keys (`[bindings]`): each is for an action of the program's, and no
-    /// two actions used on one screen have a key in common because of them (warnings).
+    /// two actions used on one screen have a key in common because of them, or because of a key the
+    /// game's scripts register (warnings).
     void check_bindings() {
-        if (manifest_->bindings.all().empty())
+        if (manifest_->bindings.all().empty() && manifest_->script.empty() &&
+            manifest_->bundled_mods.empty())
             return;
         const std::string file(gp::manifest_file);
-        if (manifest_->format < gp::bindings_format)
+        if (!manifest_->bindings.all().empty() && manifest_->format < gp::bindings_format)
             add(file, "format",
                 core::tr("check.bindings_need_format", {std::to_string(gp::bindings_format)}));
         // (A game that does not load has told why.)
@@ -421,10 +423,22 @@ private:
                     add_warning(file, "[bindings]",
                                 core::tr("check.bindings_code", {code, action}));
         const auto& table = game->actions()->table();
-        const auto before = games::ui::binding_conflicts(module_keys_, table);
-        for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table))
-            if (std::ranges::find(before, clash) == before.end())
-                add_warning(file, "[bindings]", core::tr("check.bindings_clash", {clash}));
+        // (What the module's own keys share is no fault of the pack's. The rest is told where it
+        // comes from: a script's `register_action`, or the table.)
+        auto modules_own = module_keys_;
+        for (const auto& known : table)
+            if (known.action.starts_with("mod."))
+                modules_own.erase(known.action);
+        const auto before = games::ui::binding_conflicts(modules_own, table);
+        const auto scripts = games::ui::binding_conflicts(module_keys_, table);
+        for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table)) {
+            if (std::ranges::find(before, clash) != before.end())
+                continue;
+            const bool registered = std::ranges::find(scripts, clash) != scripts.end();
+            add_warning(registered && !manifest_->script.empty() ? manifest_->script : file,
+                        registered ? "register_action" : "[bindings]",
+                        core::tr("check.bindings_clash", {clash}));
+        }
     }
 
     /// The game's own script and bundled mods.

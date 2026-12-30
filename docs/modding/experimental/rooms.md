@@ -295,6 +295,7 @@ else.
 | `r.wait(ticks)` | waits `ticks` ticks of the game's clock (70 a second; 1 or more): the thread goes on at exactly the tick it was called in plus `ticks` |
 | `r.tick()` | the room's tick, from 0 as it is entered |
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
+| `r.on_key(action, fn)` | has `fn(r)` run as the player presses a key of the script's own: see [keys of the script's own](#keys-of-the-scripts-own) |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
 | `r.hold(hint)`, `r.skipped()` | holds the player in the room for a time, as for a briefing they are not to miss: the leave key does not leave it. With words (`r.hold("%s to skip.")`) there is something to skip: the leave key and the act key end the words a handler waits on, and `r.skipped()` is true from then until the next `r.hold`; the words are at the foot of the picture, `%s` being the name of the key, as in `skip_hint`. With nothing (`r.hold()`) the leave key opens the Pause menu over the room, and over a talk's own page in it (Settings and Load game work there; Save game only where the room is [at rest](#saving-in-a-room)). `r.hold(false)` lets the player go. An exit, `r.leave` and `r.go_to` still leave the room. It is not kept in a saved game: the room's function holds again as it runs |
 | `r.visit(name, opts)` | opens another room over this one, and waits until it is left: see [a room over a room](#a-room-over-a-room) |
@@ -704,6 +705,36 @@ no click, key or button but the leave key, the speech-skip key and a choice's ke
 anything. The actions can be changed in the settings file
 ([controls](../../controls.md#actions)), and on the Settings' Keys page **Rooms**, which a game that registers rooms
 offers (a game without rooms does not, as it does not offer Talks as menus).
+
+### Keys of the script's own
+
+A script can have keys of its own in its rooms: an inventory on I, say. It registers an action for rooms as it loads,
+and gives it a function in each room that hears it:
+
+```lua
+local ss = starspeed
+ss.register_action("mod.my-pack.inventory", { "key:i", "pad:north" }, "room")
+
+ss.room("cabin", function(r)
+  r.on_key("inventory", function(r) r.visit("inventory") end)   -- opens another room over this one
+end)
+```
+
+- `r.on_key(action, fn)` takes the action's name, whole or without its `mod.<id>.`. It must be one the same script
+  registered with `"room"`; any other raises an error. Given again, the new function takes the place of the old one, and
+  `r.on_key(action, nil)` stops listening. It holds until the room is left: call it in the room's function.
+- `fn(r)` runs as an `on_click` does, as a thread that blocks: it may wait, say words, put up a choice, visit another
+  room or leave.
+- It runs only while the room would take a click. A key pressed while a handler that blocks runs, at a choice, in a talk
+  or while a page is over the room is not kept for later. Where the player's actor is on its way to act on something,
+  it walks on and does not act.
+- The room's own keys go first. Where one of them shares a key with the script's, both are heard, unless what the
+  room's key did started a handler or left the room. The key does nothing with Alt held.
+- The game warns as it starts of a key that two actions of a room share, and so does `starspeed-pack check`. Free in every
+  room are the letters and the digits; Tab, Return, Space, Escape, the arrows and F2 are taken.
+- The action is on the Settings' Keys page **Mods**, where the player may give it other keys.
+- An action opens a page over the chart and a cockpit, or is heard in rooms, not both. For one key that does both,
+  register two actions with the same key: they are used on different screens and do not clash.
 
 ## Leaving and errors
 
