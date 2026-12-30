@@ -222,7 +222,8 @@ const written_kind written[] = {
     {"lighting", "json_kinds.what_lighting", "lighting.schema.json", "content/lighting.json", false,
      "", "",
      "sun:integer shade:integer lamps:integer shine:integer particles:integer "
-     "shadow_edge:integer flight_shade:integer own_light:array sun_from:array"},
+     "shadow_edge:integer flight_shade:integer people_shadow:integer people_light:integer "
+     "own_light:array sun_from:array"},
     {"model looks", "json_kinds.what_model_looks", "model_looks.schema.json",
      "content/model_looks.json", false, "", "",
      "lamps:object parts:object emitters:object marks:object areas:object same_as:object"},
