@@ -106,7 +106,7 @@ core::result<content::palette> read_palette(const fs::path& path) {
         if (!bytes)
             return std::unexpected(bytes.error());
         const auto list = json::parse(bytes->begin(), bytes->end(), nullptr, false);
-        if (list.is_object() && path.filename() == games::supply::colours_file) {
+        if (!list.is_array() && path.filename() == games::supply::colours_file) {
             const auto pal =
                 palette_of_pack(path.has_parent_path() ? path.parent_path() : fs::path("."));
             if (!pal)
