@@ -99,14 +99,15 @@ struct system_view_layout {
     /// left), each `width` across and `step` high (0: the font's line height), the lines one under
     /// another. Moving the pointer over a line chooses it, and a click on it takes it.
     using pointer_lines = menu_lines;
-    /// Palette entries by what they colour; one not given is the toolkit's own.
+    /// The colours (palette entries, or others: ui/colour_places.h) by what they colour; one not
+    /// given is the toolkit's own.
     struct colour_roles {
-        std::optional<render::color_index> background; ///< the page behind everything
-        std::optional<render::color_index> text;       ///< owner, status, deposits, menu lines
-        std::optional<render::color_index> dim;        ///< position, "nothing", lines not open
-        std::optional<render::color_index> highlight;  ///< the name, the message, the menu's bar
-        std::optional<render::color_index> highlight_text; ///< the chosen menu line's words
-        std::optional<render::color_index> frame;          ///< the frame round the system's facts
+        std::optional<int> background;     ///< the page behind everything
+        std::optional<int> text;           ///< owner, status, deposits, menu lines
+        std::optional<int> dim;            ///< position, "nothing", lines not open
+        std::optional<int> highlight;      ///< the name, the message, the menu's bar
+        std::optional<int> highlight_text; ///< the chosen menu line's words
+        std::optional<int> frame;          ///< the frame round the system's facts
         friend constexpr bool operator==(const colour_roles&, const colour_roles&) = default;
     };
 
@@ -210,6 +211,17 @@ constexpr system_view_layout original_system_view_layout() {
     l.message = {20, 132};
     l.menu = {{30, 150}, 120, 0};
     return l;
+}
+
+/// The colours `layout` gives.
+inline std::vector<int*> system_view_colours(system_view_layout& layout) {
+    auto& c = layout.colours;
+    std::vector<int*> out;
+    for (auto* const colour :
+         {&c.background, &c.text, &c.dim, &c.highlight, &c.highlight_text, &c.frame})
+        if (*colour)
+            out.push_back(&**colour);
+    return out;
 }
 
 } // namespace starspeed::games::screens

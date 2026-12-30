@@ -100,6 +100,9 @@ private:
     void gradient(int first, int last);
     void apply_group(int index);
     void upload_text_colour(int level);
+    /// Puts the words' colour and their ground's, where they are no entries, in entries that
+    /// nothing else of the ending is drawn in.
+    void place_colours();
 
     assets assets_;
     core::shared_rng rng_;
@@ -114,7 +117,10 @@ private:
     int scene_steps_ = 0;
     bool drifting_ = true;
     int level_ = 0; ///< the text colour's green
-    /// (Hyperspeed's words under the scene fade in once they are set, and out before the page; the scene waits.)
+    std::optional<content::rgb> words_;  ///< the words' colour, where the layout's is no entry
+    std::optional<content::rgb> ground_; ///< the same of the ground under them
+    /// (Hyperspeed's words under the scene fade in once they are set, and out before the page; the
+    /// scene waits.)
     enum class narration_fade { none, in, out };
     narration_fade narrating_ = narration_fade::none;
     std::vector<std::string> lines_;

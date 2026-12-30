@@ -451,7 +451,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto layout = supply::read_chart_layout(**text, path);
+        auto layout = supply::read_chart_layout(**text, path, &colour_names_);
         if (!layout)
             return std::unexpected(layout.error());
         chart_layout_ = std::move(*layout);
@@ -514,7 +514,8 @@ public:
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
         // (A game with a ship of its own shape has a room laid out for it.)
-        auto layout = screens::read_engine_room_layout(**text, path, ship_ != nullptr);
+        auto layout =
+            screens::read_engine_room_layout(**text, path, ship_ != nullptr, &colour_names_);
         if (!layout)
             return std::unexpected(layout.error());
         if (ship_)
@@ -553,7 +554,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto layout = common::read_ending_layout(**text, path);
+        auto layout = common::read_ending_layout(**text, path, &colour_names_);
         if (!layout)
             return std::unexpected(layout.error());
         ending_.layout = std::move(*layout);
@@ -631,7 +632,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto read = supply::read_system_view_layout(**text, path);
+        auto read = supply::read_system_view_layout(**text, path, &colour_names_);
         if (!read)
             return std::unexpected(read.error());
         system_view_ = std::move(*read);
@@ -740,7 +741,7 @@ public:
     }
     /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
     core::result<void> read_talk_layout() {
-        auto talk = supply::read_talk_layout(files_);
+        auto talk = supply::read_talk_layout(files_, &colour_names_);
         if (!talk)
             return std::unexpected(talk.error());
         translator_.layout = std::move(*talk);
@@ -755,7 +756,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto page = screens::read_trade_page_record(**text, path, items_);
+        auto page = screens::read_trade_page_record(**text, path, items_, &colour_names_);
         if (!page)
             return std::unexpected(page.error());
         if (table_)

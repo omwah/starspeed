@@ -328,6 +328,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                                 const std::optional<screens::chart_mark>& mark) {
         return campaign_ && campaign_->mark_on_chart(mod, system, mark);
     };
+    sources.colour_names = [this]() -> const ui::colour_names* {
+        return campaign_ ? campaign_->content_of_game().colour_names() : nullptr;
+    };
     sources.notice = [this](std::string_view line, bool now) {
         return campaign_ && (now ? campaign_->say_notice_now(line) : campaign_->leave_notice(line));
     };

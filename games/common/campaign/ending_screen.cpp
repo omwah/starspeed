@@ -2,6 +2,8 @@
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/screens/drawn_entries.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -22,6 +24,8 @@ constexpr std::array<int, cues::ending_scene.size()> scene_sound_steps{0x142, 0x
 // seconds. (Measured against the original's recording.)
 constexpr long long clock_scale = 182065, clock_div = 700000;
 constexpr int hold_ticks = 738;
+// The entries of the grey ramp the stars are drawn in, where they are.
+constexpr int first_star_shade = 0x24, star_shades = 36;
 
 std::uint8_t u8_of(int v) { return static_cast<std::uint8_t>(v); }
 
@@ -68,11 +72,53 @@ ending_screen::ending_screen(assets a, core::shared_rng chance)
     const auto& colours = scene_->image().pal->colors;
     for (std::size_t i = 0; i < 256; ++i)
         dac_[i] = {u8_of(colours[i].r >> 2), u8_of(colours[i].g >> 2), u8_of(colours[i].b >> 2)};
+    place_colours();
     dac_[static_cast<std::size_t>(l.text_colour)] = {0, 0, 0};
     stars_.scatter(rng_, assets_.star_tables, l.stars.width, l.stars.height);
     planet_y_ = l.planet.start_y;
     layout_page();
     compose();
+}
+
+void ending_screen::place_colours() {
+    auto& l = assets_.layout;
+    const auto colours = ending_colours(l);
+    if (std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
+        return;
+    ui::colour_places places(*scene_->image().pal);
+    for (const auto& scene : {assets_.scene, assets_.closing_scene})
+        if (scene)
+            places.keep(screens::entries_drawn(*scene));
+    places.keep(ui::entries_used(assets_.planet));
+    // (The stars' colours, and those the fades run on, which change.)
+    if (assets_.star_tables.vga_ramp)
+        for (int i = 0; i < star_shades; ++i)
+            places.keep(first_star_shade + i);
+    else
+        for (const int star : assets_.star_tables.colours)
+            places.keep(star);
+    for (int i = l.glow_first; i <= l.glow_last; ++i)
+        places.leave(i);
+    for (const auto& fade : l.fades)
+        for (int i = fade.first; i <= fade.last; ++i)
+            places.leave(i);
+    for (const int* const colour : colours)
+        places.keep(*colour);
+    if (ui::is_own_colour(l.text_colour)) {
+        const auto wanted = ui::rgb_of_own(l.text_colour);
+        // (In an entry of its own, whose colour fades. With none left the words take the nearest
+        // there is, and fade as far as that.)
+        const auto alone = places.entry_alone(l.text_colour);
+        l.text_colour = alone ? *alone : places.entry(l.text_colour);
+        const auto shown =
+            alone ? wanted : places.palette().colors[static_cast<std::size_t>(l.text_colour)];
+        words_ = shown;
+        l.text_shade = {shown.r >> 2, shown.g >> 2, shown.b >> 2};
+    }
+    if (l.page_panel && ui::is_own_colour(l.page_panel->colour)) {
+        l.page_panel->colour = places.entry(l.page_panel->colour);
+        ground_ = places.palette().colors[static_cast<std::size_t>(l.page_panel->colour)];
+    }
 }
 
 std::array<int, 3> ending_screen::colour(int entry) const {
@@ -555,11 +601,21 @@ void ending_screen::draw(ui::screen_context& ctx) {
         colours[i] = content::palette::from_vga6(static_cast<std::uint8_t>(c[0]), static_cast<std::uint8_t>(c[1]),
                                                  static_cast<std::uint8_t>(c[2]));
     }
+    // (The colours that are no entries are these to the last bit. The closing scene has its own.)
+    if (phase_ != phase::closing_scene) {
+        if (ground_)
+            colours[static_cast<std::size_t>(l.page_panel->colour)] = *ground_;
+        if (words_)
+            colours[static_cast<std::size_t>(l.text_colour)] = {u8_of(words_->r * level_ / 63),
+                                                                u8_of(words_->g * level_ / 63),
+                                                                u8_of(words_->b * level_ / 63)};
+    }
     // (Over a picture in full colour the words fade in themselves, not their colour from black.)
     const bool veiled = full_ && r.draws_full_colour();
     if (veiled)
-        colours[static_cast<std::size_t>(l.text_colour)] = content::palette::from_vga6(
-            u8_of(l.text_shade[0]), u8_of(l.text_shade[1]), u8_of(l.text_shade[2]));
+        colours[static_cast<std::size_t>(l.text_colour)] =
+            words_.value_or(content::palette::from_vga6(
+                u8_of(l.text_shade[0]), u8_of(l.text_shade[1]), u8_of(l.text_shade[2])));
     r.set_palette(0, colours);
     r.clear(0, 0);
     if (full_) {

@@ -2,6 +2,7 @@
 // which draws the panel too), the lines the alien says in the window, and the choices on buttons
 // under it. Every place, size and colour is the layout's (the original games' own are their
 // content's default).
+#include "games/common/screens/drawn_entries.h"
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
@@ -50,8 +51,30 @@ void conversation_screen::set_translator(translator t, int terrain) {
                                               tr_->pan, static_cast<std::int16_t>(runner_.music()));
     if (tr_->sprite)
         speaker_view_ = std::make_unique<sprite_speaker_view>(tr_->sprite);
-    const auto& l = tr_->layout;
+    auto& l = tr_->layout;
     const auto& b = *tr_->buttons;
+    given_.take(talk_colours(l));
+    if (given_.any_own()) {
+        const auto of_buttons = ui::entries_used(b);
+        // (What flashes is found in the buttons' picture by its entry.)
+        if (const auto& colours = scene_->image().pal) {
+            for (int* const colour :
+                 {&l.choice_colour, &l.arrow_colour, &l.more_above.from, &l.more_below.from})
+                *colour = ui::entry_among(*colour, *colours, of_buttons);
+            given_.take(talk_colours(l));
+        }
+        scene_entries_ = of_buttons | ui::entries_used(*tr_->backdrop) | entries_drawn(*tr_->pan);
+        if (tr_->sprite && tr_->sprite->sheet)
+            scene_entries_ |= entries_drawn(*tr_->sprite->sheet);
+        for (const auto& s : tr_->terrain_sprites)
+            if (s.sheet)
+                scene_entries_ |= entries_drawn(*s.sheet);
+        turning_entries_.reset();
+        if (const auto* const turning = terrain_colours(); turning && !full_colour_terrain())
+            for (const auto& turn : turning->turns)
+                for (int i = 0; i < turn.count; ++i)
+                    turning_entries_.set(static_cast<std::size_t>((turn.first + i) & 0xFF));
+    }
     sprites_ = {crop(b, l.scroll_up_cut),
                 crop(b, l.scroll_down_cut),
                 crop(b, l.button_cut),
@@ -65,6 +88,18 @@ void conversation_screen::set_translator(translator t, int terrain) {
         runner_.hide_actions({"trade"});
         rebuild_menu();
     }
+}
+
+void conversation_screen::place_colours(render::renderer& r, bool over) {
+    if (!given_.any_own())
+        return;
+    const auto used = over ? scene_entries_ | r.entries_shown() : scene_entries_;
+    auto& places = places_.in(r.palette(), used, given_.all(), turning_entries_);
+    given_.put(talk_colours(tr_->layout), places);
+    if (over)
+        places.show_over(r);
+    else
+        places.show(r);
 }
 
 const talk_layout::terrain_colours* conversation_screen::terrain_colours() const {
@@ -261,6 +296,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                     scene.pal->colors[(run.from + i) % colours.size()];
         r.set_palette(0, cycled_colours(colours));
     }
+    place_colours(r, false);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     draw_scene(r, {}, l.scene.x, l.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {

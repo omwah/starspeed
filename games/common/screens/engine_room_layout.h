@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "games/common/combat/ship_shape.h"
+#include "games/common/ui/colour_places.h"
 
 #include <array>
 #include <optional>
@@ -359,7 +360,27 @@ struct engine_room_layout {
 /// (up to `most_groups`), of slots and of columns of spares (the numbers are then checked against
 /// the ship by `engine_room_layout::fits`); the original games' record has their five groups of
 /// 10, 12, 13, 13 and 7 slots, eleven columns of three rows and the picks' columns of 0 to 10.
-core::result<engine_room_layout>
-read_engine_room_layout(std::string_view text, const std::string& file, bool own_ship = false);
+/// `names` are the colours the pack names (null: any name is taken for one, unseen).
+core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
+                                                         const std::string& file,
+                                                         bool own_ship = false,
+                                                         const ui::colour_names* names = nullptr);
+
+/// Every colour of `layout`.
+inline std::vector<int*> engine_room_colours(engine_room_layout& layout) {
+    auto& l = layout;
+    std::vector<int*> out{
+        &l.clear,           &l.zone_name.colour, &l.listing.colour,     &l.listing.shown_colour,
+        &l.tip.name_colour, &l.tip.colour,       &l.keepsakes.frame,    &l.keepsakes.fill,
+        &l.keepsakes.glyph, &l.keepsakes.text,   &l.spare_count.colour, &l.spare_count.fill,
+        &l.rack.arrow,      &l.rack.dim,         &l.rack.choose,        &l.refit.colour,
+        &l.refit.fill,      &l.refit.frame,      &l.hull.number.colour, &l.hull.fill,
+        &l.hull.warn,       &l.hull.dim,         &l.hull.frame,         &l.hull.point,
+        &l.hull.armed};
+    for (auto& place : l.board)
+        if (place.rule)
+            out.push_back(&place.rule->colour);
+    return out;
+}
 
 } // namespace starspeed::games::screens

@@ -11,9 +11,11 @@
 #include "games/common/screens/star_map_dots.h"
 #include "games/common/screens/star_map_view.h"
 #include "games/common/supply/star_map_look.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <array>
+#include <bitset>
 #include <entt/entt.hpp>
 #include <functional>
 #include <map>
@@ -256,6 +258,16 @@ private:
     /// The view's marks and lines, and the systems as points if `points`.
     void draw_view(screen_context& ctx, const flight::flight_math& math, bool points);
     void draw_map(screen_context& ctx);
+    /// Puts the layout's colours, and those of the marks in `overlay`, in entries of the palette as
+    /// it stands that nothing else is drawn in: not `used`, nor `left`, which change as the chart
+    /// is shown. (All are entries already: nothing is done.)
+    void place_colours(const screen_context& ctx, std::bitset<256> used,
+                       const std::bitset<256>& left, chart_overlay* overlay);
+    bool own_colours(const chart_overlay* overlay) const;
+    /// The entries the chart in the cockpit draws in besides the panel's and its layout's, and
+    /// those that change.
+    std::pair<std::bitset<256>, std::bitset<256>>
+    cockpit_entries(const content::image& panel_picture) const;
     /// The star map in three dimensions (chart_space.cpp): a tick of it, and its drawing over the
     /// page's picture.
     screen_action update_space(screen_context& ctx);
@@ -332,7 +344,10 @@ private:
     std::optional<screen_action> drive(bool emergency);
 
     environment env_;
-    chart_layout layout_;
+    chart_layout layout_; ///< (its colours: the entries they were last drawn in)
+    ui::given_colours given_;
+    ui::kept_places places_;
+    std::bitset<256> map_entries_; ///< those the map's pictures are drawn in
     std::vector<entt::entity> systems_;
     open_system open_;
     travel_fn travel_, emergency_;

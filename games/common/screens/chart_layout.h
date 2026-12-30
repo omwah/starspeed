@@ -12,7 +12,7 @@
 
 namespace starspeed::games::screens {
 
-/// The star chart's layout: every place, size, colour (a palette entry) and step the chart draws
+/// The star chart's layout: every place, size, colour and step the chart draws
 /// and reads by, in the units of its space.
 struct chart_layout {
     struct point {
@@ -226,5 +226,40 @@ struct chart_layout {
 
 /// The chart as the original games lay it out, in the cockpit's window at 320 by 200.
 const chart_layout& original_chart_layout();
+
+/// Every colour of `layout` but the runs of 32 shades its star and planets are drawn in.
+inline std::vector<int*> chart_colours(chart_layout& layout) {
+    auto& i = layout.information;
+    std::vector<int*> out{&layout.bar_colour,
+                          &layout.fuel_required.colour,
+                          &layout.fuel_onboard.colour,
+                          &layout.clear_colour,
+                          &layout.course_colour,
+                          &layout.track_colour,
+                          &layout.ship_box,
+                          &layout.start_box,
+                          &layout.chosen_box,
+                          &i.clear_colour,
+                          &i.colour,
+                          &i.shadow_colour};
+    const auto add = [&out](std::optional<int>& colour) {
+        if (colour)
+            out.push_back(&*colour);
+    };
+    add(layout.adrift_mark), add(layout.plain.warning_colour);
+    if (!layout.map)
+        return out;
+    auto& m = *layout.map;
+    add(m.title_colour), add(m.help_colour);
+    if (m.names)
+        out.insert(out.end(), {&m.names->colour, &m.names->chosen_colour});
+    if (m.pointer)
+        add(m.pointer->colour);
+    if (m.dots)
+        add(m.dots->colour);
+    if (m.tide)
+        out.push_back(&m.tide->colour);
+    return out;
+}
 
 } // namespace starspeed::games::screens

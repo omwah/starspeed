@@ -48,11 +48,13 @@
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <array>
+#include <bitset>
 #include <entt/entt.hpp>
 #include <functional>
 #include <map>
@@ -244,6 +246,7 @@ public:
 private:
     bool mining_offered_ = true;
     system_view_layout layout_ = original_system_view_layout();
+    ui::kept_places places_; ///< of the layout's colours that are no entries
     // The default page (default_system_page.cpp).
     struct pack_page;
     std::shared_ptr<pack_page> page_; ///< (none on another page)
@@ -662,7 +665,7 @@ private:
     /// A line of the list as it is drawn.
     struct review_line {
         std::string text;
-        int colour = 0;
+        bool name = false;                  ///< who speaks
         bool reply = false, marked = false; ///< a choice of the player's; its first line
     };
     std::vector<heard> transcript_;
@@ -735,7 +738,14 @@ private:
     bool flickers() const;
     /// The place numbered `id` (1 to 10).
     const talk_layout::place& place_numbered(int id) const;
-    std::optional<translator> tr_;
+    std::optional<translator> tr_; ///< (its layout's colours: the entries they were last drawn in)
+    ui::given_colours given_;      ///< those colours as the layout gives them
+    std::bitset<256> scene_entries_,
+        turning_entries_; ///< what its pictures are drawn in; what turns
+    ui::kept_places places_;
+    /// Puts the layout's colours in entries that the talk's pictures leave free, of the palette as
+    /// it stands; `over` what is drawn already.
+    void place_colours(render::renderer& r, bool over);
     std::optional<default_metrics> metrics_;
     std::shared_ptr<const content::image> scene_picture_;
     ui::words_box words_; ///< the plain page's words

@@ -28,7 +28,7 @@ constexpr int most = 4096; ///< the largest number of units a space has either w
 /// Reads the parts of a chart's layout from its JSON, over what is there already.
 class chart_reader {
 public:
-    explicit chart_reader(const std::string& file) : r_(file) {}
+    chart_reader(const std::string& file, const ui::colour_names* names) : r_(file, names) {}
 
     sequence::json_reader& reader() { return r_; }
 
@@ -79,9 +79,10 @@ public:
         return r_.keys(*at, {"label", "value"}, here) && point(*at, "label", out.label, here) &&
                point(*at, "value", out.value, here);
     }
-    /// A palette entry at `key`.
-    bool colour(const json& in, std::string_view key, int& out, std::string_view where) {
-        return r_.number(in, key, 0, 255, out, where);
+    /// A colour at `key`.
+    bool colour(const json& in, std::string_view key, int& out, std::string_view where,
+                bool needed = false) {
+        return r_.colour(in, key, out, where, 0, needed);
     }
     /// The first of 32 palette entries at `key`.
     bool range(const json& in, std::string_view key, int& out, std::string_view where) {
@@ -211,10 +212,10 @@ bool check_places(const chart_layout& l, sequence::json_reader& r) {
 
 } // namespace
 
-core::result<screens::chart_layout> read_chart_layout(std::string_view text,
-                                                      const std::string& file) {
+core::result<screens::chart_layout>
+read_chart_layout(std::string_view text, const std::string& file, const ui::colour_names* names) {
     const auto in = json::parse(text, nullptr, false);
-    chart_reader c(file);
+    chart_reader c(file, names);
     auto& r = c.reader();
     chart_layout l = screens::original_chart_layout();
     auto failed = [&]() -> core::result<chart_layout> { return std::unexpected(r.error()); };
@@ -445,8 +446,8 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             if (!r.keys(*names, {"dx", "dy", "colour", "chosen_colour"}, here) ||
                 !r.number(*names, "dx", -most, most, n.offset.x, here) ||
                 !r.number(*names, "dy", -most, most, n.offset.y, here) ||
-                !r.number(*names, "colour", 0, 255, n.colour, here, true) ||
-                !r.number(*names, "chosen_colour", 0, 255, n.chosen_colour, here, true))
+                !c.colour(*names, "colour", n.colour, here, true) ||
+                !c.colour(*names, "chosen_colour", n.chosen_colour, here, true))
                 return failed();
         }
         if (const auto pointer = map->find("pointer"); pointer != map->end()) {
@@ -483,7 +484,7 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             m.tide = chart_layout::map_look::tide_look{};
             auto& t = *m.tide;
             if (!r.keys(*tide, {"colour", "spacing", "picture"}, here) ||
-                !r.number(*tide, "colour", 0, 255, t.colour, here, true) ||
+                !c.colour(*tide, "colour", t.colour, here, true) ||
                 !r.number(*tide, "spacing", 2, 256, t.spacing, here) ||
                 (tide->contains("picture") &&
                  !r.words(*tide, "picture", t.picture, here, true, true)))

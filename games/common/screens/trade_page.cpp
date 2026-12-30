@@ -4,6 +4,7 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/scroll_arrow.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <algorithm>
@@ -55,6 +56,26 @@ int dim_entry(const content::palette& palette, int of) {
     return best;
 }
 
+/// Puts the page's colours that are no entries in entries its pictures leave free.
+void place_colours(trade_page::assets& a) {
+    auto& c = a.layout.colours;
+    const auto colours = trade_colours(a.layout);
+    if (std::ranges::none_of(colours, [](const int* colour) { return ui::is_own_colour(*colour); }))
+        return;
+    ui::colour_places places(a.palette);
+    if (a.sheet) {
+        const auto of_sheet = ui::entries_used(*a.sheet);
+        places.keep(of_sheet);
+        // (The mark blinks where the button's picture has its colours, found by their entries.)
+        for (int* const mark : {&c.mark, &c.mark_alternate})
+            *mark = ui::entry_among(*mark, a.palette, of_sheet);
+    }
+    if (a.backdrop)
+        places.keep(ui::entries_used(*a.backdrop));
+    places.place(colours);
+    a.palette = places.palette();
+}
+
 /// A picture greyed: its entries go by their lightness to the entries of `ramp` (the clear entry
 /// stays clear), or with no ramp each to the palette's nearest to a grey half as light; a picture
 /// of RGBA art loses its colour and half of its lightness.
@@ -83,6 +104,7 @@ content::image greyed(content::image picture, const content::palette& palette,
 } // namespace
 
 trade_page::trade_page(assets a) : assets_(std::move(a)) {
+    place_colours(assets_);
     const auto& l = assets_.layout;
     const auto& sheet = *assets_.sheet;
     for (const auto& c : l.item_cuts)
