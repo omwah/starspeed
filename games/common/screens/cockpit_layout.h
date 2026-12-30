@@ -500,6 +500,14 @@ struct cockpit_layout {
     /// Dials on the panel, the first `dial_count` of them; none in the original games' cockpit.
     std::array<cockpit_dial, cockpit_dial::most> dials{};
     int dial_count = 0;
+    /// The entries that a pack's own colours (red, green and blue, or by name) are drawn in, each
+    /// with its colour: put up while the cockpit is shown.
+    struct own_entry {
+        int entry = 0;
+        std::array<std::uint8_t, 3> rgb{};
+        friend constexpr bool operator==(const own_entry&, const own_entry&) = default;
+    };
+    std::vector<own_entry> own;
     /// The lights in full colour that glow and blink, drawn in their order (none in the original
     /// games' cockpit, which changes colours of its palette instead).
     std::vector<cockpit_glow> glows;
@@ -640,8 +648,8 @@ flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();
 
-/// The entries of the cockpit's palette whose colours change as the game goes on: the glow's and
-/// the blinking lights'.
+/// /// The entries of the cockpit's palette a picture is not drawn in, as their colours are not the
+/// palette's: the glow's, the blinking lights' and those of the pack's own colours.
 std::bitset<256> changing_entries(const cockpit_layout& layout);
 
 /// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`

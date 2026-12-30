@@ -185,8 +185,8 @@ TEST(cockpit_layout,
               "layouts/cockpit.json: missile: there is nothing called 'flash'");
     EXPECT_EQ(refused(R"({"window": {"x": "left"}})"),
               "layouts/cockpit.json: window: 'x' must be a whole number from 0 to 4096");
-    EXPECT_EQ(refused(R"({"sight_colour": 256})"),
-              "layouts/cockpit.json: 'sight_colour' must be a whole number from 0 to 255");
+    EXPECT_TRUE(refused(R"({"sight_colour": 256})")
+                    .starts_with("layouts/cockpit.json: 'sight_colour' must be a colour"));
     EXPECT_EQ(refused(R"({"star_field": [512, 100]})"),
               "layouts/cockpit.json: 'star_field' must be two whole numbers, each from 1 to 511");
     EXPECT_EQ(refused(R"({"window": {"x": 100}})"),

@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "core/words.h"
+#include "games/common/sequence/front_json.h"
 
 #include <algorithm>
 #include <array>
@@ -40,7 +41,7 @@ constexpr int starfield_capacity = 64, most_missiles_per_row = 16, most_radar_ra
 /// Reads one file's values, keeping the first thing that is wrong.
 class reader {
 public:
-    explicit reader(std::string_view file) : file_(file) {}
+    reader(std::string_view file, const ui::own_colours& own) : file_(file), own_(own) {}
 
     /// Notes what is wrong at `where` (the first only); returns false.
     bool fail(const std::string& where, const std::string& why) {
@@ -82,12 +83,31 @@ public:
         out = at->get<int>();
         return true;
     }
-    /// A palette entry at `key`.
+    /// A colour at `key`: a palette entry, or one that is put in one.
     bool colour(const json& in, std::string_view key, std::uint8_t& out, const std::string& where) {
-        int value = out;
-        if (!number(in, key, 0, 255, value, where))
+        const auto at = in.find(key);
+        return at == in.end() || colour_of(*at, key, out, where);
+    }
+    /// The same into a colour that may be left out (-1).
+    bool colour(const json& in, std::string_view key, int& out, const std::string& where) {
+        std::uint8_t entry = 0;
+        if (!in.contains(key))
+            return true;
+        if (!colour(in, key, entry, where))
             return false;
-        out = static_cast<std::uint8_t>(value);
+        out = entry;
+        return true;
+    }
+    /// The same of the value `given`, for the key `key`.
+    bool colour_of(const json& given, std::string_view key, std::uint8_t& out,
+                   const std::string& where) {
+        std::string why;
+        const auto read = sequence::colour_of(given, key, 0, own_.names, why);
+        if (!read)
+            return fail(where, why);
+        // (Where nothing says what entries are free, the record is only read over: any will do.)
+        const int entry = !ui::is_own_colour(*read) ? *read : (own_.entry ? own_.entry(*read) : 0);
+        out = static_cast<std::uint8_t>(entry);
         return true;
     }
     /// Two whole numbers at `key`, each from `low` to `high`.
@@ -141,6 +161,7 @@ private:
     }
 
     std::string file_;
+    const ui::own_colours& own_;
     std::optional<std::string> error_;
 };
 
@@ -180,11 +201,13 @@ bool read_missile(reader& in, const json& at, cockpit_layout::missile_place& m) 
             m.dark_bar[i] = {static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to)};
         }
     }
-    int name = m.name_colour, shadow = m.name_shadow;
-    if (!in.pair(at, "name_colours", 0, 255, name, shadow, w))
-        return false;
-    m.name_colour = static_cast<std::uint8_t>(name),
-    m.name_shadow = static_cast<std::uint8_t>(shadow);
+    if (const auto both = at.find("name_colours"); both != at.end()) {
+        if (!both->is_array() || both->size() != 2)
+            return in.fail(w, core::tr("cockpit_layout_json.name_colours_two"));
+        if (!in.colour_of((*both)[0], "name_colours", m.name_colour, w) ||
+            !in.colour_of((*both)[1], "name_colours", m.name_shadow, w))
+            return false;
+    }
     if (!in.pair(at, "radar_size", 0, most_units, m.radar_w, m.radar_h, w))
         return false;
     if (!in.number(at, "piece_rise", 1, most_units, m.piece_rise, w) ||
@@ -337,11 +360,9 @@ bool read_lights(reader& in, const json& at, cockpit_layout::light_paint& out) {
             return in.fail(w, core::tr("cockpit_layout_json.colours_must_four_palette_entries"));
         std::array<std::uint8_t, 4> entries{};
         for (std::size_t i = 0; i < 4; ++i) {
-            int value = 0;
-            if (!in.number(json::object({{"c", (*colours)[i]}}), "c", 0, 255, value,
-                           w + ".colours[" + std::to_string(i) + "]"))
+            if (!in.colour_of((*colours)[i], "colours", entries[i],
+                              w + ".colours[" + std::to_string(i) + "]"))
                 return false;
-            entries[i] = static_cast<std::uint8_t>(value);
         }
         out.colours = entries;
     }
@@ -664,11 +685,10 @@ bool read_layer_colours(reader& in, const json& at, layer_colours& out, const st
                                            {std::to_string(layer_colours::most)}));
         out.count = 0;
         for (const auto& entry : *c) {
-            if (!entry.is_number_integer() || entry.get<long long>() < 0 ||
-                entry.get<long long>() > 255)
-                return in.fail(where,
-                               core::tr("cockpit_layout_json.colours_must_palette_entries_from"));
-            out.entries[static_cast<std::size_t>(out.count++)] = entry.get<std::uint8_t>();
+            if (!in.colour_of(entry, "colours", out.entries[static_cast<std::size_t>(out.count)],
+                              where))
+                return false;
+            ++out.count;
         }
     }
     if (const auto c = at.find("rgb"); c != at.end()) {
@@ -951,8 +971,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
                      "view_label") ||
             !in.number(*v, "x", 0, most_units, b.x, "view_label") ||
             !in.number(*v, "y", 0, most_units, b.y, "view_label") ||
-            !in.number(*v, "colour", 0, 255, b.colour, "view_label") ||
-            !in.number(*v, "dim_colour", 0, 255, b.dim_colour, "view_label") ||
+            !in.colour(*v, "colour", b.colour, "view_label") ||
+            !in.colour(*v, "dim_colour", b.dim_colour, "view_label") ||
             !in.number(*v, "font", 0, 1, b.font, "view_label") ||
             !in.number(*v, "fore_fade_seconds", 0, 3600, b.fore_fade_seconds, "view_label"))
             return false;
@@ -1228,8 +1248,9 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
     return {};
 }
 
-core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::string_view file) {
-    reader in(file);
+core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::string_view file,
+                                                 const ui::own_colours& own) {
+    reader in(file, own);
     const auto parsed = json::parse(text, nullptr, false);
     if (parsed.is_discarded())
         return core::fail(core::errc::bad_format,

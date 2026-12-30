@@ -735,7 +735,7 @@ TEST(cockpit_content, refuses_what_is_not_the_form_and_names_the_place) {
     fails(R"({"picture": 4})", "'picture': must be a plain name");
     fails(R"({"stars": {"colours": [1, 2]}})", "'stars' 'colours': must be a list of 5");
     fails(R"({"stars": {"colours": [1, 2, 3, 4, 300]}})",
-          "'stars' 'colours' 4: must be a whole number from 0 to 255");
+          "'stars' 'colours' 4: 'colours' must be a colour");
     fails(R"({"stars": {"vga_ramp": 1}})", "'stars' 'vga_ramp': must be true or false");
     fails(R"({"stars": {"more": 1}})", "'stars': 'more' is not a key here");
     fails(R"({"radar": {"range": [300, 200, 100]}})", "'radar' 'range': must each be further");

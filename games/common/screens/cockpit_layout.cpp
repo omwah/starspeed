@@ -67,6 +67,8 @@ std::bitset<256> changing_entries(const cockpit_layout& layout) {
         out.set(static_cast<std::size_t>(layout.glow_first + i));
     for (const int entry : layout.blink)
         out.set(static_cast<std::size_t>(entry));
+    for (const auto& own : layout.own)
+        out.set(static_cast<std::size_t>(own.entry));
     return out;
 }
 

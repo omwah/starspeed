@@ -129,6 +129,14 @@ public:
     virtual core::result<std::optional<content::palette>> game_colours() const {
         return std::optional<content::palette>{};
     }
+    /// The palette entry the colour `own` (`ui::own_colour`) is drawn in wherever the cockpit or a
+    /// fight is: the same one each time it is asked for. What is an entry
+    /// already is itself.
+    virtual int fight_entry(int own) const { return own; }
+    /// The entries those colours have taken (`cockpit_layout::own`).
+    virtual std::vector<screens::cockpit_layout::own_entry> fight_colours() const { return {}; }
+    /// The colours no entry was left for, which are drawn in the nearest there is.
+    virtual std::vector<content::rgb> fight_colours_left_out() const { return {}; }
     /// A talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite", with the
     /// sprites of `sprites/` it names); null if the game has none of that name (a flip-book of
     /// that name is not one) or it cannot be read. The original games have none.

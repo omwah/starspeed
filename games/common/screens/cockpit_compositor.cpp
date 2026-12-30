@@ -15,6 +15,13 @@ cockpit_compositor::cockpit_compositor(const cockpit_layout& layout, bool cockpi
       picture_(static_cast<std::size_t>(std::max(layout_.space.width, 0)) *
                static_cast<std::size_t>(std::max(height_, 0))) {}
 
+void show_own_colours(render::renderer& r, const cockpit_layout& layout) {
+    for (const auto& own : layout.own) {
+        const content::rgb colour{own.rgb[0], own.rgb[1], own.rgb[2]};
+        r.set_palette(own.entry, std::span<const content::rgb>(&colour, 1));
+    }
+}
+
 // A piece of `from` put in at (x, y), colour 0 clear, nothing below `max_y`.
 void cockpit_compositor::put(const content::image& from, int cut_x, int cut_y, int w, int h, int x,
                              int y, int max_y) {

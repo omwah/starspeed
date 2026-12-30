@@ -23,6 +23,9 @@
 
 namespace starspeed::games::screens {
 
+/// Puts the pack's own colours of `layout` in their entries.
+void show_own_colours(render::renderer& r, const cockpit_layout& layout);
+
 /// The cockpit's picture: palette indices over the whole of the layout's space (over the plain
 /// view only, for a fight without a cockpit picture), with what each part of the cockpit puts in
 /// it. Shown on any renderer by `show`, a block of pixels to a unit where the renderer has more.

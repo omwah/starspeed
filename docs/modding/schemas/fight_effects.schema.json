@@ -19,10 +19,10 @@
         "most_marks": {"description": "How many marks the window holds at most. Needs \"life_frames\"; with neither the window only flashes.", "type": "integer", "minimum": 1, "maximum": 64},
         "life_frames": {"description": "How long a mark stays in full. Needs \"most_marks\".", "type": "integer", "minimum": 1, "maximum": 100000},
         "fade_frames": {"description": "How long it then takes to go (0: it goes at once).", "type": "integer", "minimum": 0, "maximum": 100000, "default": 0},
-        "flash_colour": {"description": "Palette entry of the flash the window gives when it is struck.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+        "flash_colour": {"description": "Colour of the flash the window gives when it is struck.", "$ref": "sequence.schema.json#/$defs/colour", "default": 0},
         "flash_frames": {"description": "How long the flash lasts for a blow of twice `damage_per_mark` or more (a lighter one flashes for a share of it, one frame at least; 0: no flash).", "type": "integer", "minimum": 0, "maximum": 600, "default": 0},
-        "scorch_colour": {"description": "Palette entry of the soot.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
-        "crack_colour": {"description": "Palette entry of the cracks.", "type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+        "scorch_colour": {"description": "Colour of the soot.", "$ref": "sequence.schema.json#/$defs/colour", "default": 0},
+        "crack_colour": {"description": "Colour of the cracks.", "$ref": "sequence.schema.json#/$defs/colour", "default": 0},
         "picture": {"description": "Non-empty (any name; \"marks\" by custom): each mark also lays a soot sprite and a crack sprite, cut as the cuts file's \"marks\" says from the file's \"sheet\", over the window and the drawn soot and cracks, scaled to the mark's size and fading with it. Needs \"sheet\". Empty or left out: the drawn marks only.", "type": "string"}
       },
       "additionalProperties": false
@@ -36,7 +36,7 @@
   },
   "additionalProperties": false,
   "$defs": {
-    "colours": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 1, "maxItems": 8},
+    "colours": {"type": "array", "items": {"$ref": "sequence.schema.json#/$defs/colour"}, "minItems": 1, "maxItems": 8},
     "particles": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "maxItems": 4},
     "burst": {
       "description": "Lengths and speeds are thousandths of the destroyed body's radius; times are frames of the fight; colours are palette entries. A part left out is not drawn. Every piece keeps the velocity it left with, added to the blast's own.",
@@ -80,7 +80,7 @@
             "count": {"type": "integer", "minimum": 0, "maximum": 64},
             "speed": {"description": "About what a piece flies in a frame (0.4 to 1.6 of it).", "type": "integer", "minimum": 0, "maximum": 5000},
             "size": {"description": "About how far across a piece is (half to one and a half of it).", "type": "integer", "minimum": 1, "maximum": 20000},
-            "colour": {"description": "The dot a piece under four pixels is drawn as.", "type": "integer", "minimum": 0, "maximum": 255}
+            "colour": {"description": "The dot a piece under four pixels is drawn as.", "$ref": "sequence.schema.json#/$defs/colour"}
           },
           "additionalProperties": false
         },
@@ -150,7 +150,7 @@
       "type": "object",
       "required": ["colours", "life"],
       "properties": {
-        "colours": {"description": "Palette entries from the brightest (the flash's core, the sparks as they leave) to the dimmest.", "type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 255}, "minItems": 1, "maxItems": 8},
+        "colours": {"description": "Colours from the brightest (the flash's core, the sparks as they leave) to the dimmest.", "type": "array", "items": {"$ref": "sequence.schema.json#/$defs/colour"}, "minItems": 1, "maxItems": 8},
         "life": {"description": "Frames the effect lasts.", "type": "integer", "minimum": 1, "maximum": 600},
         "size": {"description": "The flash's radius at its start, in the fight's units (it shrinks over the life).", "type": "integer", "minimum": 0, "maximum": 4000, "default": 0},
         "sparks": {"description": "Pieces thrown off.", "type": "integer", "minimum": 0, "maximum": 32, "default": 0},

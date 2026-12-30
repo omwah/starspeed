@@ -169,7 +169,8 @@ inline constexpr int new_game_format = 11;
 inline constexpr int full_colour_views_format = 11;
 
 /// The pack format that brought pictures in full colour with no palette picture beside them: the
-/// cockpit's, its dials', a craft's panel and the target's bracket, and the cockpit's `glows`. A
+/// cockpit's, its dials', a craft's panel and the target's bracket, and the cockpit's `glows`; and
+/// colours of the cockpit, its radar and the effects of blows that are no palette entries. A
 /// pack that has one needs it, as a starspeed from before refuses the pack.
 inline constexpr int full_colour_alone_format = 12;
 

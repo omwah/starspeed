@@ -154,6 +154,7 @@ void cockpit_panel::apply_colours(render::renderer& r) const {
         const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
         r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
     }
+    show_own_colours(r, assets_.layout);
 }
 
 void cockpit_panel::show(render::renderer& r, const content::image& picture, int x, int y) {

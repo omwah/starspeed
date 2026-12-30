@@ -93,7 +93,7 @@ target_sources(starspeed_core_tests PRIVATE unit/display_clock_test.cpp) # the m
 target_sources(starspeed_wide_tests PRIVATE unit/between_ticks_test.cpp) # what a picture between the ticks keeps: the parts of a unit of a wide fight's places, a mesh placed by them, the dust seen from the eye as drawn; nothing changed at a tick
 target_sources(starspeed_wide_tests PRIVATE unit/render_clock_test.cpp) # the steady clock the views from outside the ship are drawn by: an even speed at any display rate and order of frames, never back, never past the newest frame, after a pause and a stall
 target_sources(starspeed_wide_tests PRIVATE unit/view_banner_test.cpp) # the name banner flashed when a view comes up: its time, its corner, its shadow and outline, its fade
-target_sources(starspeed_unit_tests PRIVATE unit/cockpit_view_test.cpp unit/full_colour_cockpit_test.cpp) # the cockpit's picture in full colour under its live parts
+target_sources(starspeed_unit_tests PRIVATE unit/cockpit_view_test.cpp unit/full_colour_cockpit_test.cpp unit/cockpit_colours_test.cpp) # the cockpit's picture in full colour under its live parts
 target_sources(starspeed_unit_tests PRIVATE unit/page_draw_test.cpp) # what those pages are drawn with, and the pictures built into the program
 target_sources(starspeed_unit_tests PRIVATE unit/default_pages_test.cpp) # the pages a pack gets for the screens it gives no layout for
 target_sources(starspeed_wide_tests PRIVATE unit/talk_boxes_test.cpp) # the talk page's boxes on their own, and the boxes of a pack's 3D scenes (layouts/boxes.json)

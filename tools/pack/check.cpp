@@ -3647,6 +3647,22 @@ private:
                                 cockpit.bracket_picture, &space);
         if (layout)
             check_cockpit_pictures(*layout, "layouts/cockpit.json");
+        // (The effects take their entries after the cockpit's files, as in the game.)
+        if (const auto text = read_text(dir_ / "rules/fight_effects.json")) {
+            games::hooks::game_data made;
+            if (games::common::add_game_data(made, "rules/fight_effects.json", *text,
+                                             colour_names()))
+                games::combat::replace_colours(
+                    made.fight_effects, [&](int colour) { return content().fight_entry(colour); });
+        }
+        if (content().fight_colours().empty() && content().fight_colours_left_out().empty())
+            return;
+        if (manifest_ && manifest_->format < gp::full_colour_alone_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.cockpit_colours_format",
+                         {std::to_string(gp::full_colour_alone_format)}));
+        warn_left_out("layouts/cockpit.json", "(cockpit and fights)",
+                      content().fight_colours_left_out());
     }
 
     /// The pictures the cockpit layout `layout`, read from `file`, names.

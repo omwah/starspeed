@@ -11,8 +11,6 @@ namespace starspeed::games::flight {
 namespace {
 using i16 = std::int16_t;
 using i32 = std::int32_t;
-constexpr int ring_colour = 2, near_colour = 2, far_colour = 10, friend_colour = 9,
-              shot_colour = 0xD, bright = 0xF;
 // The radar is looked at from above, tipped by this much.
 constexpr std::uint16_t tilt = 0x1000;
 
@@ -54,13 +52,13 @@ void radar::ellipse(radar_canvas& out, int a, int b, int cx, int cy) const {
     // The midpoint ellipse, in two stretches (where the curve is flatter than 45 degrees, then
     // steeper), four pixels at a time, with the game's integer steps.
     const auto four = [&](int x, int y) {
-        out.plot(cx + x, cy + y, ring_colour);
+        out.plot(cx + x, cy + y, tables_.colours.rings);
         if (x != 0)
-            out.plot(cx - x, cy + y, ring_colour);
+            out.plot(cx - x, cy + y, tables_.colours.rings);
         if (y != 0)
-            out.plot(cx + x, cy - y, ring_colour);
+            out.plot(cx + x, cy - y, tables_.colours.rings);
         if (x != 0 && y != 0)
-            out.plot(cx - x, cy - y, ring_colour);
+            out.plot(cx - x, cy - y, tables_.colours.rings);
     };
     const i32 a2 = a * a, b2 = b * b;
     const i32 root = isqrt(a2 + b2);
@@ -112,7 +110,7 @@ void radar::draw_rings(radar_canvas& out) const {
         ellipse(out, 0x30, 0xC, cx, cy + 4);
         ellipse(out, 0x18, 6, cx, cy + 2);
     }
-    out.plot(cx, cy, ring_colour);
+    out.plot(cx, cy, tables_.colours.rings);
 }
 
 bool radar::sees(const contact_wide& c) const {
@@ -208,11 +206,12 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
         const int shifted = (-v32hi) >> (((0 < v32hi) + level_) & 0x1F);
         return static_cast<int>(static_cast<i16>(shifted - ((shifted >> 2) - middle)));
     };
-    int colour = (-tipped) >> (((0 < tipped) + level_) & 0x1F) < 1 ? far_colour : near_colour;
+    int colour = (-tipped) >> (((0 < tipped) + level_) & 0x1F) < 1 ? tables_.colours.far_mark
+                                                                   : tables_.colours.near_mark;
     const int y1 = lower(tipped), y2 = lower(elevation);
     if (c.dot) {
         // (A body is a dot of two by two, in its own colour, with no line below it.)
-        const int own = c.colour >= 0 ? c.colour : bright;
+        const int own = c.colour >= 0 ? c.colour : tables_.colours.ship;
         for (int dy = 0; dy < 2; ++dy)
             for (int dx = 0; dx < 2; ++dx)
                 out.plot(x + dx, y1 + dy, own);
@@ -220,14 +219,14 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
     }
     bool mark = true;
     if (c.category == 1) {
-        colour = friend_colour;
+        colour = tables_.colours.friendly;
     } else {
         out.line(x, y1, x, y2, colour);
         if (c.category == 2) {
-            colour = shot_colour;
+            colour = tables_.colours.missile;
         } else if (c.category >= 3 && c.category <= 6) {
             // (A thing of its own colour has the blip of its kind in it.)
-            const int blip = c.colour >= 0 ? c.colour : bright;
+            const int blip = c.colour >= 0 ? c.colour : tables_.colours.ship;
             if (c.category == 6)
                 out.plot(x + 1, y1 - 1, blip);
             if (c.category >= 5)
@@ -245,7 +244,7 @@ void radar::place(radar_canvas& out, const flight_math& math, const matrix& came
         const auto cat = static_cast<std::size_t>(c.category);
         const int left = x - 2, right = tables_.box_width[cat % 7] + x + 2;
         const int bottom = y1 + 2, top = (y1 - tables_.box_height[cat % 7]) - 2;
-        const int box = c.box_colour >= 0 ? c.box_colour : bright;
+        const int box = c.box_colour >= 0 ? c.box_colour : tables_.colours.ship;
         out.line(left, top, right, top, box);
         out.line(right, top, right, bottom, box);
         out.line(right, bottom, left, bottom, box);

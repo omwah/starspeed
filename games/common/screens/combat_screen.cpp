@@ -3583,6 +3583,7 @@ void combat_screen::apply_palettes(screen_context& ctx) {
             const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
             r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
         }
+        show_own_colours(r, assets_.layout);
         apply_sky_colours(r);
         if (const auto& f = assets_.layout.flight_path; f.shown && f.has_rgb) {
             const content::rgb colour{f.rgb[0], f.rgb[1], f.rgb[2]};

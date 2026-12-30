@@ -45,6 +45,14 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
         if (auto view = content_->picture(fights_part().cockpit_view_name))
             fights_part().cockpit_view =
                 std::make_shared<screens::cockpit_picture>(std::move(view));
+    // (The pages in the cockpit take their colours from its palette, the pack's own among them.)
+    if (picture && picture->pal && !layout.own.empty()) {
+        auto shown = std::make_shared<content::image>(*picture);
+        for (const auto& own : layout.own)
+            shown->pal->colors[static_cast<std::size_t>(own.entry)] = {own.rgb[0], own.rgb[1],
+                                                                       own.rgb[2]};
+        picture = std::move(shown);
+    }
     if (full && !fights_part().cockpit_view)
         fights_part().cockpit_view =
             std::make_shared<screens::cockpit_picture>(std::move(full), true);

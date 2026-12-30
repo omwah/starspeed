@@ -244,9 +244,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
             return core::fail(core::errc::not_found,
                               core::tr("campaign_scene3d.game_has_no", {path}));
         auto layout = screens::read_cockpit_layout(
-            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path);
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), path,
+            {self->content_->colour_names(),
+             [self](int own) { return self->content_->fight_entry(own); }});
         if (!layout)
             return std::unexpected(layout.error());
+        layout->own = self->content_->fight_colours();
         if (layout->space.width != game_layout.space.width ||
             layout->space.height != game_layout.space.height)
             return core::fail(core::errc::invalid,

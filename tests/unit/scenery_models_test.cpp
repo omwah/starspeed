@@ -382,9 +382,9 @@ TEST(scenery_models, the_pack_file_reads_the_models_and_refuses_what_does_not_fi
     fails(R"({"set": "b", "places": {"a": {"model": "m", "turned": 65536}}})",
           "'turned': must be a whole number from 0 to 65535");
     fails(R"({"set": "b", "places": {"a": {"model": "m", "world_radar_colour": 256}}})",
-          "'world_radar_colour': must be a whole number from 0 to 255");
+          "'world_radar_colour' must be a colour");
     fails(R"({"set": "b", "places": {"a": {"model": "m", "sun_radar_colour": -1}}})",
-          "'sun_radar_colour': must be a whole number from 0 to 255");
+          "'sun_radar_colour' must be a colour");
 }
 
 TEST(scenery_models, the_pack_file_reads_the_bodies_in_space_and_refuses_what_does_not_fit) {

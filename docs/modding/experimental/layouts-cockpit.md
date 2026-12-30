@@ -7,8 +7,9 @@ default: every key a file leaves out keeps the original's value. The keys, their
 [schema](../schemas/cockpit_layout.schema.json).
 
 Places and sizes are in units of the cockpit's space (`space`, default `[320, 200]`), whatever the size of the window
-the game is shown in. Colours are palette entries, so the cockpit's glow, blinking lights and fades work on them as
-in the original games.
+the game is shown in. A colour is a palette entry, `[red, green, blue]` or a name of the pack's
+[`colours.json`](packs.md#how-a-colour-is-given); the last two need `format = 12` here. The cockpit's glow and blinking
+lights change the colours of their entries, so give one of those by its number.
 
 ```json
 {
@@ -150,11 +151,10 @@ picture, so the picture must be drawn for those that are shown:
 - the message bar is cleared to black (colour 0) over `message.clear` and the line is written in
   `message.colour`: draw a dark strip there, or put it inside the window's opening, where the picture is
   black and the frame is not covered (a pack's strip should be as wide as its longest line needs, no more);
-- the radar draws its rings, its marks and the box round the chosen target in the palette's entries
-  2 (rings, and the stem of a near mark), 9 (a friend), 10 (the stem of a far mark), 13 (a missile)
-  and 15 (a ship's mark, and the box round the target), whatever the pack's palette holds there. The
-  cockpit is shown in the palette of its picture, so a pack keeps those five entries for the radar:
-  a painted picture's colours there make the radar a smudge.
+- the radar draws its rings and marks in entries 2, 9, 10, 13 and 15 of the palette, unless `radar.colours` of
+  [`content/cockpit.json`](ship-content.md) gives it others: `{"rings": [60, 90, 120], "friend": "leaf", "ship": 15}`
+  (also `near` and `far`, the lines under the marks, and `missile`). A pack that gives none and has a painted palette
+  picture keeps those five entries for the radar, or the picture's colours there make it a smudge
   (`packs/examples/small-flight/tools/palette.py` does.)
 
 ## Larger screens
