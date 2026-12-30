@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters'); 6 for one that says what the arrows do ('arrows'), what font its words are in or how its people are drawn ('people', 'shadow').", "type": "integer", "enum": [1, 2, 3, 4, 5, 6]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters'); 6 for one that says what the arrows do ('arrows'), what font its words are in or how its people are drawn ('people', 'shadow', 'light') or that has lamps ('lamps').", "type": "integer", "enum": [1, 2, 3, 4, 5, 6]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "made_print": {"description": "The generator's fingerprint of what it wrote: the SHA-256, as 64 hex digits, of the file with these digits as zeros and its line ends as LF. A file that no longer fits it was changed by hand: the generator leaves it as it is, and the studio may change it.", "type": "string"},
@@ -18,8 +18,18 @@
     "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
     "font": {"description": "(Format 6.) The font of fonts/ (its name, with no .json) the room's words are in: its captions, the names over its things, the line at its foot, and what is said and answered in a box that names none. It is drawn as cut (default: the game's own font).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "people": {"description": "(Format 6.) How the room's people are drawn, in place of what content/lighting.json says.", "type": "object", "additionalProperties": false, "properties": {
-        "shadow": {"description": "How strong the soft shadows under their feet are, per cent (default: people_shadow of content/lighting.json, else 100). A costume with a soft shadow painted in it is given none.", "type": "integer", "minimum": 0, "maximum": 200}
+        "shadow": {"description": "How strong the soft shadows under their feet are, per cent (default: people_shadow of content/lighting.json, else 100). A costume with a soft shadow painted in it is given none.", "type": "integer", "minimum": 0, "maximum": 200},
+        "light": {"description": "How strongly the light of the room's 'lamps' falls on them, per cent (default: people_light of content/lighting.json, else 100).", "type": "integer", "minimum": 0, "maximum": 200}
     }},
+    "lamps": {"description": "(Format 6.) The room's lamps, whose light falls on the people near them. The lamps themselves, and their light on the walls and the floor, are painted in the backdrop. No two of one id.", "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "at", "colour", "reach"], "properties": {
+        "id": {"description": "Its name, by which a script turns it up and down (r.lamp): 1 to 24 lower case letters, digits and '_', starting with a letter.", "$ref": "#/$defs/name"},
+        "at": {"description": "Where it is in the room's picture, in the room's units.", "$ref": "#/$defs/place"},
+        "colour": {"description": "The colour of its light: red, green and blue. A dark colour is a weak light.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+        "reach": {"description": "How far its light goes, in the room's units: strongest at the lamp, and nothing there.", "type": "integer", "minimum": 1, "maximum": 65536},
+        "strength": {"description": "How strong its light is, per cent (default 100).", "type": "integer", "minimum": 0, "maximum": 200},
+        "flicker": {"description": "How much of its light comes and goes as a flame's does, per cent (default 0: it burns evenly).", "type": "integer", "minimum": 0, "maximum": 100}
+    }}},
     "arrows": {"description": "(Format 6.) \"walk\": the arrow keys and a pad's directions walk the player's actor while they are held, and Tab and a pad's shoulders go from one thing to the next; \"things\" (the default): the arrows go from one thing to the next.", "enum": ["things", "walk"]},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
@@ -157,7 +167,8 @@
         "shown": {"type": "boolean"},
         "scaled": {"description": "false: always drawn at 100 percent (default true).", "type": "boolean"},
         "scale_speed": {"description": "false: as fast at any scale (default true: as much slower or faster as it is drawn).", "type": "boolean"},
-        "shadow": {"description": "(Format 6.) How strong the soft shadow under its feet is, per cent; 0: none (default: as the room has it, and none where its costume has one painted in it).", "type": "integer", "minimum": 0, "maximum": 200}
+        "shadow": {"description": "(Format 6.) How strong the soft shadow under its feet is, per cent; 0: none (default: as the room has it, and none where its costume has one painted in it).", "type": "integer", "minimum": 0, "maximum": 200},
+        "light": {"description": "(Format 6.) How strongly the light of the room's lamps falls on it, per cent; 0: not at all (default: as the room has it).", "type": "integer", "minimum": 0, "maximum": 200}
       }
     },
     "object": {
@@ -172,6 +183,7 @@
         "layer": {"description": "Drawn in the order of the layers, then of its baseline (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "baseline": {"description": "(Format 2.) The down it is drawn in the order of among those of its layer (default: 'at''s down).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "shadow": {"description": "(Format 6.) How strong the soft shadow drawn on the floor at its 'at' is, per cent (default 0: none).", "type": "integer", "minimum": 0, "maximum": 200},
+        "light": {"description": "(Format 6.) How strongly the light of the room's lamps falls on it, per cent (default 0: not at all).", "type": "integer", "minimum": 0, "maximum": 200},
         "scaled": {"description": "(Format 6.) true: its sprite is drawn at the room's 'scale' for where it stands, about its 'at', as an actor's is (default false: at 100 percent).", "type": "boolean"},
         "walk_to": {"description": "(Format 2.) [x, y] of the room: where the player's actor walks before the object is acted on.", "$ref": "#/$defs/place"},
         "facing": {"description": "(Format 2.) The way the player's actor then faces (default: toward its middle).", "$ref": "#/$defs/facing"},

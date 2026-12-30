@@ -171,6 +171,9 @@ actor's place:
   map's other fields are the editor's, and are not read (but for the layers [tiles](#tiles) are drawn from). A layer with properties (in either of Tiled's forms of
   them) is refused: put them on its objects, or on the map. A layer moved by an offset is refused (its objects would
   not be where they are drawn).
+- A map has no lamps, and says nothing of [the light on people](rooms.md#the-light-on-people): the import never writes a
+  set file's `lamps` or `people`, nor the `shadow` and `light` of an object or an actor, and those written into it by hand are lost as
+  a map is imported over it. `content/lighting.json` says it for all rooms, imported ones too.
 - A map has no windows: the import never writes a set file's [`windows`](rooms.md#windows), and a set file that a map is
   imported over loses those written into it by hand. A room with windows is one whose set file is written by hand, by a
   script or in the studio.
@@ -261,6 +264,7 @@ actor's `stand_<facing>` at the scale for where it stands, walk-behinds over the
 | pink | entries: a diamond, the way faced, `ENTRY hall` |
 | violet | actors: a cross at their feet, the way they face, their frame dashed, `captain (PLAYER)` |
 | pale cyan | the panes of the [windows](rooms.md#windows), `WINDOW ahead` (what is seen in them only the game shows) |
+| the colour of its light | each [lamp](rooms.md#the-light-of-lamps): a cross, `LAMP red`, and a ring as far as its light goes |
 | white, dashed | the scale line's far and near rows, `FAR 90%`, `NEAR 108%` |
 
 It is a picture for the room's author, not the game's: it is full colour (an RGBA PNG, every pixel opaque) with

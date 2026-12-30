@@ -127,9 +127,9 @@ public:
         return true;
     }
 
-    /// How a person or a thing is drawn among the room's: its `shadow`.
+    /// How a person or a thing is drawn among the room's: its `shadow` and `light`.
     bool looks(const json& one, object_record& out, const std::string& inside) {
-        return look(one, "shadow", out.shadow, inside);
+        return look(one, "shadow", out.shadow, inside) && look(one, "light", out.light, inside);
     }
 
     bool actor(const json& one, object_record& out, const std::string& where) {
@@ -137,7 +137,7 @@ public:
             return in_.fail(where, core::tr("room_set.actor_object_id_costume"));
         if (!in_.keys(one,
                       {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
-                       "shown", "scaled", "scale_speed", "shadow"},
+                       "shown", "scaled", "scale_speed", "shadow", "light"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -345,7 +345,8 @@ public:
             return in_.fail(where, core::tr("room_set.object_object_id"));
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing", "exit", "scaled", "shadow"},
+                       "area", "baseline", "walk_to", "facing", "exit", "scaled", "shadow",
+                       "light"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -792,6 +793,58 @@ bool read_emitters(const json& doc, sequence::json_reader& in, room_set& out) {
     return true;
 }
 
+/// The lamps (format 6).
+bool read_lamps(const json& doc, sequence::json_reader& in, room_set& out) {
+    const auto lamps = doc.find("lamps");
+    if (lamps == doc.end())
+        return true;
+    if (!lamps->is_array())
+        return in.fail("", core::tr("room_set.lamps_must_be_list"));
+    object_reader r(in, out.format);
+    std::set<std::string, std::less<>> ids;
+    for (std::size_t i = 0; i < lamps->size(); ++i) {
+        const auto& one = (*lamps)[i];
+        const std::string where = "lamps[" + std::to_string(i) + "]";
+        if (!one.is_object())
+            return in.fail(where, core::tr("room_set.lamp_must_be_object"));
+        if (!in.keys(one, {"id", "at", "colour", "reach", "strength", "flicker"}, where))
+            return false;
+        lamp_record made;
+        const auto id = one.find("id");
+        if (id == one.end())
+            return in.fail(where, core::tr("room_set.lamp_needs_id"));
+        if (!r.name(*id, made.id, where, "'id'"))
+            return false;
+        const std::string inside = where + " (" + made.id + ")";
+        if (!ids.insert(made.id).second)
+            return in.fail(inside, core::tr("room_set.lamp_id_twice"));
+        const auto at = one.find("at");
+        if (at == one.end())
+            return in.fail(inside, core::tr("room_set.lamp_needs_at"));
+        if (!r.pair(*at, made.x, made.y, inside, "'at'"))
+            return false;
+        const auto colour = one.find("colour");
+        bool three = colour != one.end() && colour->is_array() && colour->size() == 3;
+        for (std::size_t c = 0; three && c < 3; ++c) {
+            three = sequence::whole_between((*colour)[c], 0, 255);
+            if (three)
+                made.colour[c] = static_cast<std::uint8_t>((*colour)[c].get<int>());
+        }
+        if (!three)
+            return in.fail(inside, core::tr("room_set.lamp_needs_colour"));
+        const auto reach = one.find("reach");
+        if (reach == one.end() || !sequence::whole_between(*reach, 1, ceilings::place))
+            return in.fail(
+                inside, core::tr("room_set.lamp_needs_reach", {std::to_string(ceilings::place)}));
+        made.reach = reach->get<int>();
+        if (!in.number(one, "strength", 0, ceilings::look_strength, made.strength, inside) ||
+            !in.number(one, "flicker", 0, 100, made.flicker, inside))
+            return false;
+        out.lamps.push_back(std::move(made));
+    }
+    return true;
+}
+
 } // namespace
 
 core::result<object_record> read_actor(const json& in, const std::string& file,
@@ -821,11 +874,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     }
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
-    if (!in.keys(doc,
-                 {"format",  "space",      "shape",         "backdrop",     "colour", "outline",
-                  "seed",    "objects",    "walkable",      "walk_behinds", "scale",  "actors",
-                  "entries", "windows",    "emitters",      "arrows",       "font",   "made_by",
-                  "people",  "made_print", "improved_from", "base_print"},
+    if (!in.keys(doc, {"format",  "space",   "shape",      "backdrop",      "colour",    "outline",
+                       "seed",    "objects", "walkable",   "walk_behinds",  "scale",     "actors",
+                       "entries", "windows", "emitters",   "arrows",        "font",      "made_by",
+                       "people",  "lamps",   "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -843,7 +895,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
-    for (const char* key : {"arrows", "font", "people"})
+    for (const char* key : {"arrows", "font", "people", "lamps"})
         if (doc.contains(key) && out.format < 6) {
             in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
             return bad();
@@ -854,8 +906,9 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.people_must_be_object"));
             return bad();
         }
-        if (!in.keys(*people, {"shadow"}, "people") ||
-            !r.look(*people, "shadow", out.people_shadow, "people"))
+        if (!in.keys(*people, {"shadow", "light"}, "people") ||
+            !r.look(*people, "shadow", out.people_shadow, "people") ||
+            !r.look(*people, "light", out.people_light, "people"))
             return bad();
     }
     if (const auto arrows = doc.find("arrows"); arrows != doc.end()) {
@@ -943,7 +996,7 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             out.entries.push_back(std::move(one));
         }
     }
-    if (!read_windows(doc, in, out) || !read_emitters(doc, in, out))
+    if (!read_windows(doc, in, out) || !read_emitters(doc, in, out) || !read_lamps(doc, in, out))
         return bad();
     return out;
 }

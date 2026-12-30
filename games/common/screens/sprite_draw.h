@@ -54,9 +54,11 @@ public:
     bool ended() const { return ended_; }
 
     /// Draws the figure with its origin at (`origin_x`, `origin_y`) of a scene whose top left
-    /// corner is at (`x`, `y`) of `v`, all of it at `scale`: the body, its layers over it.
+    /// corner is at (`x`, `y`) of `v`, all of it at `scale` and in `light` (none: in its own
+    /// colours): the body, its layers over it.
     void draw(render::renderer& r, const render::view& v, int x, int y, int origin_x, int origin_y,
-              sprite_scale scale = {}, const sprite_dye* dye = nullptr) const;
+              sprite_scale scale = {}, const sprite_dye* dye = nullptr,
+              const sprite_light* light = nullptr) const;
     /// The rectangle of the body's frame shown, its origin at (`origin_x`, `origin_y`) (none:
     /// no frame).
     std::optional<render::rect> bounds(int origin_x, int origin_y) const;

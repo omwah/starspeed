@@ -1,18 +1,24 @@
 #pragma once
 // How the people of a room are drawn among its things: the soft shadow on the floor under their
-// feet. Only the picture is made of this: nothing of the room reads it, and nothing of it is saved.
+// feet, and the light of the room's lamps on them. Only the picture is made of this: nothing of the
+// room reads it, and nothing of it is saved.
 
 #include "content/content.h"
 #include "games/common/animation/sprite.h"
+#include "games/common/screens/sprite_colour.h"
+#include "games/wide/room/room_set.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace starspeed::games::room {
 
 /// How strongly a room's people have it, in per cent of the usual look (0: not at all).
 struct people_strengths {
-    int shadow = 0;
+    int shadow = 0, light = 0;
 };
 
 /// What a sprite's figure measures, in units at a scale of 100 percent.
@@ -52,5 +58,17 @@ struct floor_thing {
 /// For each of `things` (in the order they are drawn), the one its shadow is drawn before: itself,
 /// or the first of those that stand so near behind it that the shadow would lie over their feet.
 std::vector<std::size_t> shadow_places(const std::vector<floor_thing>& things);
+
+/// How brightly `lamp` burns at the room's tick `tick`, 0 to 256: by the level it is at, less what
+/// it flickers.
+int brightness(const lamp& lamp, std::int64_t tick);
+
+/// The light of `lamps` on a figure whose feet are at (`x`, `foot`) and whose head is `tall` units
+/// above them, `strength` per cent of the usual. Each lamp gives the more the nearer the nearest
+/// point of the figure is to it, down to nothing at its reach. However many and strong they are,
+/// the figure keeps some of each of its colours, and what is dark on it stays darker than what is
+/// light.
+screens::sprite_light light_on(std::span<const lamp> lamps, std::int64_t tick, int x, int foot,
+                               int tall, int strength);
 
 } // namespace starspeed::games::room

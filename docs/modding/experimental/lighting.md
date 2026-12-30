@@ -37,8 +37,9 @@ nothing in a pack without `content/lighting.json`.
 ## People in rooms
 
 `people_shadow` in `content/lighting.json`, 0 to 200 per cent, is how strong the soft shadows under the feet of the
-people of [rooms](rooms.md#the-light-on-people) are. A pack without the file has them at 100, and a room or a person
-may say otherwise.
+people of [rooms](rooms.md#the-light-on-people) are, and `people_light` how strongly the light of a room's
+[lamps](rooms.md#the-light-of-lamps) falls on them. A pack without the file has both at 100, and a room or a person may
+say otherwise.
 
 ## Shade
 

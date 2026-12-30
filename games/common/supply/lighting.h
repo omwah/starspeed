@@ -127,6 +127,7 @@ struct pack_lighting {
     /// scene has none of it.
     int flight_shade = 100;
     int people_shadow = 100; ///< the shadows under the feet of the people of rooms
+    int people_light = 100;  ///< the light of the rooms' lamps on them
     /// Models (`<set>:<mesh>`) that keep their own light: the sun neither lights them nor has them
     /// throw shadows (a world or a sun that stands in a scene as a body).
     std::vector<std::string> own_light;

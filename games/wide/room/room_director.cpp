@@ -52,6 +52,9 @@ core::result<void> director::take_set(const room_set& set) {
     walks_ = set.walks;
     walk_behinds_ = set.walk_behinds;
     scale_ = set.scale;
+    lamps_.clear();
+    for (const auto& one : set.lamps)
+        lamps_.push_back({one});
     for (const auto& list : {&set.objects, &set.actors})
         for (const auto& one : *list)
             if (auto made = add(one); !made)
@@ -464,6 +467,14 @@ std::vector<drawn> director::draw_list() const {
     for (const auto& k : all)
         out.push_back(k.what);
     return out;
+}
+
+bool director::turn_lamp(std::string_view id, int level) {
+    const auto at = std::ranges::find_if(lamps_, [&](const lamp& l) { return l.record.id == id; });
+    if (at == lamps_.end())
+        return false;
+    at->level = level;
+    return true;
 }
 
 int director::scale_of(int index) const {

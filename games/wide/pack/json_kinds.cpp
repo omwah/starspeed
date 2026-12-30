@@ -300,7 +300,8 @@ const written_kind written[] = {
      "space:array shape backdrop:string colour:integer outline seed "
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
-     "windows:objects emitters:objects arrows font:string people:object"},
+     "windows:objects emitters:objects arrows font:string people:object "
+     "lamps:objects"},
     {"sequence", "json_kinds.what_sequence", "sequence.schema.json", "sequences/*.json", false,
      "steps", "", "space:array shape steps:array"},
     {"meshes", "json_kinds.what_meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",

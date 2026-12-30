@@ -212,14 +212,15 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font`, `people`, a `shadow` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font`, `people`, `lamps`, a `shadow` or `light` of one person, or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"things"`: they go from one thing to the next | `"things"` |
 | `font` | (format 6) the font of `fonts/` its words are in (`"talk"` for `fonts/talk.json`): its captions, the names over its things, the line at its foot, and what is said and answered in a box that names no `font`. It is drawn as cut, as a box's is. A font the game has not stops the room from being entered, and the check tells of it | the game's own |
-| `people` | (format 6) how the room's people are drawn: `{"shadow": 60}`. See [the light on people](#the-light-on-people) | as `content/lighting.json` says, else 100 |
+| `people` | (format 6) how the room's people are drawn: `{"shadow": 60, "light": 80}`. See [the light on people](#the-light-on-people) | each as `content/lighting.json` says, else 100 |
+| `lamps` | (format 6) the lamps whose light falls on the people near them: see [the light of lamps](#the-light-of-lamps) | none |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
@@ -244,6 +245,7 @@ An object:
 | `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
 | `scaled` | (format 6) `true`: drawn at the room's `scale` for where it stands, about its `at`, smaller far off and larger near, as an [actor](#walking) is: a crate carried down a corridor, a drone, a cart. It is pointed at as it is drawn, and it changes as the script moves it; an `area` of its own stays the size it is given. The scale is in whole percents, stretched nearest-neighbour | `false`: at 100 percent |
 | `shadow` | (format 6) how strong the soft shadow drawn on the floor at its `at` is, 0 to 200 percent: for a person who is an object and not an actor. See [the light on people](#the-light-on-people) | 0: none |
+| `light` | (format 6) how strongly the light of the room's [lamps](#the-light-of-lamps) falls on it, 0 to 200 percent | 0: not at all |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
 | `exit` | (format 3) where acting on it takes the player, in place of its `on_click`: `"leave"`, or `{"room": name, "entry": name}`: see [entries and exits](#entries-and-exits) | none: its `on_click` runs |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
@@ -316,6 +318,7 @@ is for that, with `seed = "game"` where each game is to have its own.
 |---|---|
 | `r.caption{text, x, y, colour, align, ticks, font}` | words at (`x`, `y`) of the room's space (the top of their letters), in `font`, one of the pack's `fonts/` by its name (`"closing"` for `fonts/closing.json`; the first font its file lists; drawn as cut; one the game has not is an error), or else in the room's `font`, or else the game's; `colour` a palette entry (255 by default; 240 to 255 are the toolkit's colours); `align` `"left"`, `"centre"` or `"right"` of `x`; `ticks` how long they stay (0, the default: until cleared). It answers its number, which no other caption of the room is given |
 | `r.clear(number)`, `r.clear()` | takes one caption away, or all of them |
+| `r.lamp(id, level)` | turns a [lamp](#the-light-of-lamps) of the set file to `level` percent of its light, 0 (off) to 100: how strongly it lights the people near it |
 | `r.sound(cue)` | starts a sound of `cues.json`, and answers its number, which no other sound of the room is given (a name the game has no sound of plays nothing, and the log says so once) |
 | `r.stop_sound(number, ticks)` | stops it, fading over `ticks` (0: at once) |
 | `r.music(cue)` | plays a tune; `"stop"` ends the tune playing |
@@ -490,6 +493,7 @@ An actor:
 | `pilot` | `true`: it wears the chosen pilot's costume and colours in place of `costume` ([the pilot of a new game](pilot.md#the-pilot-in-a-room)); a game without a pilot wears `costume` | `false` |
 | `scaled` | `false`: always drawn at 100 percent, whatever the room's `scale` | `true` |
 | `shadow` | (format 6) how strong the soft shadow under its feet is, 0 to 200 percent; 0: none. See [the light on people](#the-light-on-people) | as the room has it |
+| `light` | (format 6) how strongly the light of the room's [lamps](#the-light-of-lamps) falls on it, 0 to 200 percent; 0: not at all | as the room has it |
 | `scale_speed` | `false`: walks as fast at any scale | `true`: as much slower or faster as it is drawn smaller or bigger |
 
 The file is refused, naming the place, for an outline or a hole with fewer than 3 corners, a corner given twice in a
@@ -935,6 +939,45 @@ behind. One who rides a lift (`a:raise`) has it on the lift's floor.
 The player's choice **Off** under [lights and particles](lighting.md#the-players-choice) leaves them out. They cost a slow
 machine next to nothing, so every other choice has them, with a graphics card and without one. A picture made of 256 colours alone
 (a test's) has none.
+
+### The light of lamps
+
+A room says where its lamps are and what colour they shine (format 6), and the actors near them take on that colour:
+
+```json
+"lamps": [
+  {"id": "red", "at": [300, 180], "colour": [255, 60, 40], "reach": 260},
+  {"id": "blue", "at": [900, 180], "colour": [60, 110, 255], "reach": 320, "strength": 80},
+  {"id": "fire", "at": [620, 520], "colour": [255, 150, 60], "reach": 240, "flicker": 40}
+]
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `id` | its name, as an object's `id` is; no two lamps share one | needed |
+| `at` | where it is in the picture, in the room's units | needed |
+| `colour` | the colour of its light: red, green and blue, 0 to 255 each. A dark colour is a weak light | needed |
+| `reach` | how far its light goes, in the room's units, 1 to 65536: it is strongest at the lamp and thins out to nothing there | needed |
+| `strength` | how strong its light is, 0 to 200 percent | 100 |
+| `flicker` | how much of its light comes and goes as a flame's does, 0 to 100 percent | 0: it burns evenly |
+
+- **Only people are lit.** The lamp itself, and its light on the walls and the floor, are painted in the backdrop: a room says
+  here where they are. There may be as many lamps as the room needs.
+- **Walking from one lamp to another** goes smoothly from the one's colour to the other's, and between two lamps they mix. The distance is
+  counted from the lamp to the nearest point of the person, from the feet to the head, so a lamp that hangs overhead
+  lights whoever walks under it.
+- **It is a tint.** A person keeps some of each of their own colours however many lamps shine, what is dark on them stays darker
+  than what is light, and out of every lamp's reach they are as they were drawn. A white lamp makes them a little lighter.
+- **How strongly** it falls on them, 0 (not at all) to 200 percent, is said by the first of these that says anything: the
+  actor's own `light`, the room's `"people": {"light": 80}`, and `people_light` in [`content/lighting.json`](lighting.md).
+  Else it is 100. An object is lit only where it has a `light` of its own.
+- **A script** turns a lamp up and down: `r.lamp("red", 50)` sets it to half of its light and `r.lamp("red", 0)` puts it out, at once.
+  A save does not keep it: the room's function sets it again. The lamp in the picture is an object of the room's or the backdrop's, and
+  the script changes that itself (`o:set_state`).
+
+Costumes on a palette are lit as those in full colour are, with a graphics card and without one. The player's choice **Off** under
+[lights and particles](lighting.md#the-players-choice) leaves the light out. A person is drawn anew only as the light on them
+changes, so one who stands by a lamp that burns evenly costs nothing more; `flicker` has those near the lamp drawn anew most ticks.
 
 ## Drawing
 

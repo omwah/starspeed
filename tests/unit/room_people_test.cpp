@@ -1,13 +1,15 @@
 // How the people of a room are drawn: the shadows under their feet, what is over and under them,
-// who has none, and what the set file and the lighting refuse.
+// who has none, the light of the lamps on them, and what the set file and the lighting refuse.
 #include "full_colour_room.h"
 #include "games/wide/room/people_look.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <functional>
 #include <gtest/gtest.h>
-#include <map>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -84,7 +86,7 @@ struct people_room {
             grey->pixels.insert(grey->pixels.end(), {floor_level, floor_level, floor_level, 255});
         a.backdrop = grey;
         a.colours = room_palette();
-        a.people.shadow = set->people_shadow.value_or(100);
+        a.people = {set->people_shadow.value_or(100), set->people_light.value_or(100)};
         a.lights = choice;
         a.presentation = &presentation;
         screen = std::make_unique<room::screen>(std::move(a));
@@ -223,4 +225,141 @@ TEST(room_people, the_set_file_holds_the_looks_to_their_format_and_range) {
     const auto lighting = supply::read_lighting_json(R"({"people_shadow": 30})", "l.json");
     ASSERT_TRUE(lighting);
     EXPECT_EQ(lighting->people_shadow, 30);
+}
+
+TEST(room_people, the_light_of_lamps_thins_out_to_nothing_at_their_reach_and_mixes_between_them) {
+    const std::vector<room::lamp> lamps{{{"red", 0, 0, {255, 0, 0}, 100}},
+                                        {{"blue", 150, 0, {0, 0, 255}, 100}}};
+    const auto at = [&](int x, int strength = 100) {
+        return room::light_on(lamps, 0, x, 40, 40, strength);
+    };
+    EXPECT_TRUE(at(-100).none());
+    EXPECT_TRUE(at(400).none());
+    EXPECT_TRUE(at(0, 0).none());
+    EXPECT_EQ(at(0).keep[0], 256);
+    EXPECT_LT(at(0).keep[2], 256);
+    EXPECT_GT(at(150).keep[2], at(150).keep[0]);
+    // (Between them both colours come and go by small steps.)
+    for (int x = -120; x < 280; ++x)
+        for (std::size_t c = 0; c < 3; ++c) {
+            EXPECT_LE(std::abs(at(x).keep[c] - at(x + 1).keep[c]), 12) << x;
+            EXPECT_LE(std::abs(at(x).lift[c] - at(x + 1).lift[c]), 12) << x;
+        }
+    // A lamp overhead lights the one under it by the height of the head.
+    const std::vector<room::lamp> high{{{"high", 0, -50, {255, 0, 0}, 100}}};
+    EXPECT_TRUE(room::light_on(high, 0, 0, 60, 0, 100).none());
+    EXPECT_FALSE(room::light_on(high, 0, 0, 60, 50, 100).none());
+}
+
+TEST(room_people, however_many_lamps_shine_a_person_is_neither_black_nor_white) {
+    std::vector<room::lamp> lamps;
+    for (int i = 0; i < 500; ++i)
+        lamps.push_back({{"l" + std::to_string(i), 0, 0, {255, 0, 0}, 100, 200}});
+    const auto light = room::light_on(lamps, 0, 0, 0, 0, 200);
+    content::image picture;
+    picture.format = content::pixel_format::rgba8;
+    picture.width = 4, picture.height = 1;
+    picture.pixels = {0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255, 9, 9, 9, 0};
+    const auto made = screens::lit(picture, light, {});
+    const auto* const p = made.pixels.data();
+    EXPECT_LT(p[0], 64);
+    EXPECT_GE(p[4 + 1], 32);
+    EXPECT_LT(p[4], 224);
+    EXPECT_GT(p[8], p[4]);
+    EXPECT_GT(p[8 + 1], p[4 + 1]);
+    EXPECT_EQ(p[12 + 3], 0);
+}
+
+TEST(room_people, a_lamp_flickers_within_its_light_and_a_script_turns_it_off) {
+    room::lamp lamp{{"fire", 0, 0, {255, 255, 255}, 100, 100, 40}};
+    int least = 256, most = 0;
+    for (int tick = 0; tick < 2000; ++tick) {
+        const int now = room::brightness(lamp, tick);
+        least = std::min(least, now), most = std::max(most, now);
+        EXPECT_LE(std::abs(now - room::brightness(lamp, tick + 1)), 24);
+    }
+    EXPECT_GE(least, 256 * 60 / 100);
+    EXPECT_LT(least, 200);
+    EXPECT_GT(most, 230);
+    EXPECT_LE(most, 256);
+    EXPECT_GE(room::brightness(lamp, std::numeric_limits<std::int64_t>::max() - 5), 150);
+    lamp.level = 0;
+    EXPECT_EQ(room::brightness(lamp, 7), 0);
+    lamp.level = 50, lamp.record.flicker = 0;
+    EXPECT_EQ(room::brightness(lamp, 7), 128);
+}
+
+TEST(room_people, those_near_a_lamp_are_drawn_in_its_light_and_as_they_were_when_it_is_out) {
+    const std::string lamps =
+        R"(, "lamps": [{"id": "red", "at": [20, 50], "colour": [255, 0, 0], "reach": 40}])";
+    people_room room(R"("actors": [{"id": "near", "costume": "a", "at": [20, 60]},
+                                   {"id": "far", "costume": "a", "at": [80, 60]},
+                                   {"id": "never", "costume": "a", "at": [36, 60], "light": 0}])" +
+                     lamps);
+    for (const int k : {1, 2}) {
+        const auto at = room.drawn(k);
+        EXPECT_EQ(at(20, 55)[0], 255);
+        EXPECT_LT(at(20, 55)[2], 200);
+        EXPECT_EQ(at(80, 55), white);
+        EXPECT_EQ(at(36, 55), white);
+        EXPECT_EQ(at(20, 40), bare); // (the room is not lit, its people are)
+    }
+    auto& d = room.screen->room();
+    EXPECT_FALSE(d.turn_lamp("blue", 0));
+    EXPECT_TRUE(d.turn_lamp("red", 0));
+    EXPECT_EQ(room.drawn()(20, 55), white);
+    EXPECT_TRUE(d.turn_lamp("red", 100));
+    *room.choice = settings::lights_choice::off;
+    EXPECT_EQ(room.drawn()(20, 55), white);
+}
+
+TEST(room_people, a_palette_costume_is_dyed_and_then_lit) {
+    content::image picture;
+    picture.width = 3, picture.height = 1;
+    picture.pixels = {0, 1, 2};
+    content::palette colours{};
+    colours.colors[1] = {200, 200, 200}, colours.colors[2] = {10, 200, 10};
+    auto dye = screens::sprite_dye::none();
+    dye.table[1] = 2;
+    screens::sprite_light light;
+    light.keep = {256, 128, 256};
+    const auto made = screens::lit(picture, light, colours, &dye);
+    EXPECT_EQ(made.pixels[3], 0);
+    EXPECT_EQ((std::vector<std::uint8_t>(made.pixels.begin() + 4, made.pixels.end())),
+              (std::vector<std::uint8_t>{10, 100, 10, 255, 10, 100, 10, 255}));
+    // (Kept from one drawing to the next, and made again in other light.)
+    screens::sprite_pictures kept;
+    const auto* const first = &kept.lit_of(picture, light, colours, &dye);
+    EXPECT_EQ(first, &kept.lit_of(picture, light, colours, &dye));
+    EXPECT_NE(first->pixels, kept.lit_of(picture, light, colours).pixels);
+    light.keep[1] = 64;
+    EXPECT_EQ(kept.lit_of(picture, light, colours, &dye).pixels[5], 50);
+}
+
+TEST(room_people, the_set_file_reads_lamps_and_refuses_what_is_wrong_with_them) {
+    const auto read = [](const std::string& lamps, int format = 6) {
+        return room::read_set(R"({"format": )" + std::to_string(format) + R"(, "lamps": )" + lamps +
+                                  "}",
+                              "rooms/test.json");
+    };
+    const auto good = read(R"([{"id": "red", "at": [3, 4], "colour": [255, 60, 40], "reach": 90,
+                               "strength": 80, "flicker": 20}])");
+    ASSERT_TRUE(good) << good.error().message;
+    const auto& lamp = good->lamps.at(0);
+    EXPECT_EQ(lamp.colour, (std::array<std::uint8_t, 3>{255, 60, 40}));
+    EXPECT_EQ((std::array{lamp.x, lamp.y, lamp.reach, lamp.strength, lamp.flicker}),
+              (std::array{3, 4, 90, 80, 20}));
+    const std::string whole = R"({"id": "a", "at": [0, 0], "colour": [1, 2, 3], "reach": 9)";
+    EXPECT_TRUE(read("[" + whole + "}]"));
+    EXPECT_FALSE(read("[" + whole + "}]", 5));
+    for (const std::string& wrong :
+         {std::string("{}"), std::string("[3]"), "[" + whole + "}, " + whole + "}]",
+          "[" + whole + R"(, "strength": 201}])", "[" + whole + R"(, "flicker": 101}])",
+          "[" + whole + R"(, "glow": 1}])",
+          std::string(R"([{"at": [0, 0], "colour": [1, 2, 3], "reach": 9}])"),
+          std::string(R"([{"id": "a", "colour": [1, 2, 3], "reach": 9}])"),
+          std::string(R"([{"id": "a", "at": [0, 0], "colour": [1, 2, 256], "reach": 9}])"),
+          std::string(R"([{"id": "a", "at": [0, 0], "colour": "red", "reach": 9}])"),
+          std::string(R"([{"id": "a", "at": [0, 0], "colour": [1, 2, 3], "reach": 0}])")})
+        EXPECT_FALSE(read(wrong)) << wrong;
 }

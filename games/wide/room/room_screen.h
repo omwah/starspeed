@@ -306,6 +306,10 @@ private:
     /// How strong the shadow drawn at the feet of the object `index` is (0: it has none).
     int shadow_at(int index);
     void draw_shadow(render::renderer& r, int index, int strength);
+    /// The light of the room's lamps on the object `index`, as they burn now.
+    screens::sprite_light light_at(int index);
+    /// Whether the player has chosen no lights and particles.
+    bool lights_off() const;
     /// Of the things drawn, in their order: the objects whose shadows are drawn before each.
     std::vector<std::vector<int>> shadows_among(const render::renderer& r,
                                                 const std::vector<drawn>& things);

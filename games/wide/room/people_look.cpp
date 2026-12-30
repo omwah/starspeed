@@ -1,6 +1,7 @@
 #include "games/wide/room/people_look.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -109,6 +110,66 @@ std::vector<std::size_t> shadow_places(const std::vector<floor_thing>& things) {
             if (other.stands)
                 out[i] = j;
         }
+    }
+    return out;
+}
+
+int brightness(const lamp& lamp, std::int64_t tick) {
+    const int burning = lamp.level * 256 / 100;
+    const int flicker = lamp.record.flicker;
+    if (flicker <= 0 || burning <= 0)
+        return burning;
+    // (A new depth, 0 to 255, every few ticks, the way between them gone evenly: made from the
+    // lamp's name, so that two lamps do not flicker as one.)
+    constexpr std::int64_t every = 5;
+    const auto depth_at = [&lamp](std::int64_t step) {
+        std::uint64_t mixed = static_cast<std::uint64_t>(step) * 0x9E3779B97F4A7C15ULL;
+        for (const char c : lamp.record.id)
+            mixed = (mixed ^ static_cast<unsigned char>(c)) * 0x100000001B3ULL;
+        mixed ^= mixed >> 29;
+        mixed *= 0xBF58476D1CE4E5B9ULL;
+        return static_cast<int>(mixed >> 56);
+    };
+    const std::int64_t step = tick / every;
+    const int along = static_cast<int>(tick % every);
+    const int depth =
+        (depth_at(step) * (static_cast<int>(every) - along) + depth_at(step + 1) * along) /
+        static_cast<int>(every);
+    return burning - burning * flicker * depth / (100 * 256);
+}
+
+screens::sprite_light light_on(std::span<const lamp> lamps, std::int64_t tick, int x, int foot,
+                               int tall, int strength) {
+    screens::sprite_light out;
+    if (strength <= 0)
+        return out;
+    // The lamps' colours by how much each gives, and what is left that none of them reaches.
+    std::array<double, 3> colour{};
+    double unlit = 1;
+    for (const auto& one : lamps) {
+        const auto& r = one.record;
+        const double across = x - r.x;
+        const double down = std::clamp(r.y, foot - std::max(tall, 0), foot) - r.y;
+        const double part = (across * across + down * down) / (double{1} * r.reach * r.reach);
+        if (part >= 1)
+            continue;
+        const double gives =
+            (1 - part) * (1 - part) * r.strength / 100 * brightness(one, tick) / 256;
+        for (std::size_t c = 0; c < 3; ++c)
+            colour[c] += gives * r.colour[c] / 255;
+        const int most = std::max({r.colour[0], r.colour[1], r.colour[2]});
+        unlit *= 1 - std::min(1.0, gives * most / 255);
+    }
+    const double most = std::max({colour[0], colour[1], colour[2]});
+    if (most <= 0)
+        return out;
+    const double lit = (1 - unlit) * strength / 100;
+    // (In steps, so that a figure hardly moved is not drawn anew.)
+    const auto in_steps = [](double part) { return static_cast<int>(part * 64 + 0.5) * 4; };
+    for (std::size_t c = 0; c < 3; ++c) {
+        const double hue = colour[c] / most;
+        out.keep[c] = 256 - in_steps(std::min(0.75, 0.55 * lit * (1 - hue)));
+        out.lift[c] = in_steps(std::min(0.35, 0.2 * lit * hue));
     }
     return out;
 }

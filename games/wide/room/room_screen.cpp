@@ -1353,6 +1353,20 @@ const figure_shape& screen::figure_of(const director::object& o) {
                : figures_.emplace(o.sheet, figure_shape_of(*o.sheet)).first->second;
 }
 
+bool screen::lights_off() const {
+    return assets_.lights && *assets_.lights == settings::lights_choice::off;
+}
+
+screens::sprite_light screen::light_at(int index) {
+    const auto& d = *assets_.room;
+    const auto& o = d.at(index);
+    const int strength = o.record.light.value_or(o.record.actor ? assets_.people.light : 0);
+    if (strength <= 0 || d.lamps().empty() || lights_off())
+        return {};
+    return light_on(d.lamps(), d.tick(), o.record.x, o.record.y - o.raised,
+                    figure_of(o).tall * d.scale_of(index) / 100, strength);
+}
+
 int screen::shadow_at(int index) {
     const auto& o = assets_.room->at(index);
     if (!o.record.shown || !o.figure)
@@ -1380,8 +1394,7 @@ std::vector<std::vector<int>> screen::shadows_among(const render::renderer& r,
                                                     const std::vector<drawn>& things) {
     std::vector<std::vector<int>> out(things.size());
     // (A picture of the palette's colours alone has no place for what is half clear.)
-    if (!r.draws_full_colour() ||
-        (assets_.lights && *assets_.lights == settings::lights_choice::off))
+    if (!r.draws_full_colour() || lights_off())
         return out;
     const auto& d = *assets_.room;
     std::vector<floor_thing> floor;
@@ -1481,11 +1494,13 @@ void screen::draw(ui::screen_context& ctx) {
             continue;
         const auto dyed = d.setup().dyes.find(o.record.sprite);
         const auto* const dye = dyed != d.setup().dyes.end() ? &dyed->second : nullptr;
+        const auto light = light_at(item.object);
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
-            o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye);
+            o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye,
+                           &light);
         else
-            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye);
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye, &light);
     }
     for (; particles && group != emitters_.end(); ++group)
         draw_particles(r, *group, *particles);

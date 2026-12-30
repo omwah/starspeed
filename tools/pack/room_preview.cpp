@@ -32,6 +32,7 @@
 #include <memory>
 #include <new>
 #include <nlohmann/json.hpp>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -770,6 +771,20 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                                                                {std::to_string(*one.baseline)})
                                                     : "")}),
                     emitter_colour);
+        }
+        // The lamps: where each is, in the colour of its light, and how far that goes.
+        for (const auto& one : set->lamps) {
+            const rgb colour{one.colour[0], one.colour[1], one.colour[2]};
+            std::vector<std::pair<int, int>> ring;
+            for (int i = 0; i < 48; ++i) {
+                const double turn = i * std::numbers::pi / 24;
+                ring.emplace_back(one.x + static_cast<int>(std::lround(one.reach * std::cos(turn))),
+                                  one.y +
+                                      static_cast<int>(std::lround(one.reach * std::sin(turn))));
+            }
+            c.polygon(ring, colour, 4 * s);
+            c.cross(one.x, one.y, 4, colour);
+            c.label(one.x + 6, one.y + 4, core::tr("room_preview.lamp", {one.id}), colour);
         }
         // The scale line.
         if (set->scale) {
