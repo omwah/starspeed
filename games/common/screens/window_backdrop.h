@@ -7,6 +7,7 @@
 #include "games/common/ui/scroll_bar.h"
 #include "games/common/ui/ui.h"
 
+#include <bitset>
 #include <memory>
 
 namespace starspeed::games::screens {
@@ -17,6 +18,15 @@ namespace starspeed::games::screens {
 content::image window_backdrop(const window_pages_layout& layout, cockpit_panel* panel,
                                const instrument_readings& readings,
                                const std::shared_ptr<const content::image>& backdrop);
+
+/// Puts the colours of `layout` that are no entries in entries of `palette` that nothing on the
+/// page uses, and the entries in the layout. `also` are entries the page draws in beside the
+/// cockpit or the backdrop; `planet`: it shows the status page's planet, whose colours are written
+/// over the palette. Gives the entries they are in.
+std::bitset<256> place_window_colours(window_pages_layout& layout, content::palette& palette,
+                                      cockpit_panel* panel, const instrument_readings& readings,
+                                      const std::shared_ptr<const content::image>& backdrop,
+                                      const std::bitset<256>& also = {}, bool planet = false);
 
 /// Draws `picture`, as `window_backdrop` made it: over the cockpit's picture in full colour where
 /// the page is in the cockpit `panel` has, and that has one.

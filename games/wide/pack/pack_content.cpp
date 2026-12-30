@@ -336,11 +336,14 @@ public:
             strings_.set("species.name." + std::to_string(i), screens_.species_names[i]);
         return {};
     }
-    /// Reads the colours the pack names, so that a bad file stops it. (What needs them reads them
-    /// with the game's palette, `game_palette_in`.)
+    /// Reads the colours the pack names, before the layouts that name them. (What needs them in the
+    /// game's palette reads them with it, `game_palette_in`.)
     core::result<void> read_colours() {
-        const auto colours = supply::pack_colours_in(files_);
-        return colours ? core::result<void>{} : std::unexpected(colours.error());
+        auto colours = supply::colour_names_in(files_);
+        if (!colours)
+            return std::unexpected(colours.error());
+        colour_names_ = std::move(*colours);
+        return {};
     }
     /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
     /// `content/hit_boxes.json`, as lists.
@@ -600,7 +603,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto read = supply::read_boxes_layout(**text, path);
+        auto read = supply::read_boxes_layout(**text, path, &colour_names_);
         if (!read)
             return std::unexpected(read.error());
         // (A font a box names is one of the pack's, and it loads.)
@@ -784,7 +787,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto layout = pack::read_window_pages_layout(**text, path);
+        auto layout = pack::read_window_pages_layout(**text, path, &colour_names_);
         if (!layout)
             return std::unexpected(layout.error());
         window_pages_ = std::move(*layout);
@@ -843,6 +846,7 @@ public:
     const std::vector<supply::place_encounter>& place_encounters() const override {
         return encounters_;
     }
+    const ui::colour_names* colour_names() const override { return &colour_names_; }
     const ui::boxes_layout* boxes() const override { return boxes_ ? &*boxes_ : nullptr; }
     const screens::system_view_layout& system_view() const override {
         return system_view_ ? *system_view_ : content_source::system_view();
@@ -1299,6 +1303,7 @@ private:
     std::optional<screens::chart_layout> chart_layout_;
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
+    ui::colour_names colour_names_;
     std::optional<ui::boxes_layout> boxes_;
     std::vector<supply::place_encounter> encounters_;
     std::vector<supply::system_body_layout> body_layouts_;

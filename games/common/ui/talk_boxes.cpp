@@ -546,6 +546,16 @@ void menu_list::draw(render::renderer& r, const content::font& font, const menu_
 
 // ---------------------------------------------------------------------------- the boxes' records
 
+std::vector<int*> colours_of(box_record& record) {
+    std::vector<int*> out;
+    for (auto* const colour : {&record.colour, &record.dim, &record.highlight,
+                               &record.highlight_text, &record.speaker_colour, &record.pages_colour,
+                               &record.panel, &record.button, &record.frame})
+        if (*colour)
+            out.push_back(&**colour);
+    return out;
+}
+
 box_record lay_over(box_record under, const box_record& over) {
     const auto put = [](auto& to, const auto& from) {
         if (from)

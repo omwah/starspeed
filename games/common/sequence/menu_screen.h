@@ -4,6 +4,7 @@
 
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence_screen.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/controls.h"
 #include "games/common/ui/screen.h"
@@ -52,6 +53,8 @@ private:
     void refresh();
     ui::screen_action choose(std::size_t line);
     ui::screen_action back();
+    /// Puts the page's colours in entries of its palette, once.
+    void place_colours(const render::renderer& r);
     /// The lines as buttons: their colours, found once, and where they are.
     void dress(const render::renderer& r, const content::font& font);
     void lay_out(const render::renderer& r, const content::font& font);
@@ -67,6 +70,7 @@ private:
     ui::control_set set_;
     ui::control_skin skin_;
     std::vector<std::pair<int, content::rgb>> put_; ///< the entries that hold the scheme's colours
+    std::optional<ui::colour_places> places_;       ///< and the page's own
     bool dressed_ = false, ticked_ = false;
     bool stale_ = false; ///< something was opened over the page: its lines are asked for again
 };

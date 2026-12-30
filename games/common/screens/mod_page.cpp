@@ -66,6 +66,8 @@ mod_page_screen::mod_page_screen(cockpit_menu_screen::assets a, page_source sour
                                  form_sources forms)
     : assets_(std::move(a)), source_(std::move(source)) {
     panel_ = window_panel(assets_.layout, assets_.cockpit, assets_.palette, assets_.instruments);
+    placed_ = place_window_colours(assets_.layout, assets_.palette, panel_.get(),
+                                   assets_.instruments, assets_.backdrop);
     auto colours = std::make_shared<content::image>();
     colours->pal = assets_.palette;
     forms.palette = std::move(colours);
@@ -323,8 +325,9 @@ void mod_page_screen::draw(screen_context& ctx) {
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
         std::size_t next = 0;
-        for (int i = std::min(pl.shades_from, 255); i > pl.green && next < pl.shades.size(); --i)
-            if (!used[i]) {
+        const int least = placed_.test(static_cast<std::size_t>(pl.green)) ? 0 : pl.green;
+        for (int i = std::min(pl.shades_from, 255); i > least && next < pl.shades.size(); --i)
+            if (!used[i] && !placed_.test(static_cast<std::size_t>(i))) {
                 const auto& shade = pl.shades[next];
                 const content::rgb colour = content::palette::from_vga6(
                     static_cast<std::uint8_t>(shade.r), static_cast<std::uint8_t>(shade.g),

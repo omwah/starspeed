@@ -31,6 +31,7 @@
 #include "games/common/supply/star_map_look.h"
 #include "games/common/supply/trade_content.h"
 #include "games/common/supply/world_names.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/talk_boxes.h"
 
 #include <memory>
@@ -210,6 +211,9 @@ public:
     /// The words and choice boxes a pack lays out for its 3D scenes (`layouts/boxes.json`); null
     /// where the game gives none (the original games', and every pack's without the file).
     virtual const ui::boxes_layout* boxes() const { return nullptr; }
+    /// The colours the game gives names to (`colours.json`; none: empty), for what a script writes
+    /// a colour in; null where it has no such names (the original games).
+    virtual const ui::colour_names* colour_names() const { return nullptr; }
     /// What a new game asks of its pilot (`pilot.json`); null where the game asks nothing (the
     /// original games', and every pack's without the file).
     virtual std::shared_ptr<const screens::pilot_page> pilot() const { return nullptr; }

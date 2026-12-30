@@ -1,5 +1,7 @@
 #include "games/common/screens/window_backdrop.h"
 
+#include "games/common/ui/colour_places.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +30,34 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
         std::copy_n(backdrop->pixels.begin() + static_cast<std::ptrdiff_t>(y) * backdrop->width, w,
                     picture.pixels.begin() + static_cast<std::ptrdiff_t>(y) * picture.width);
     return picture;
+}
+
+std::bitset<256> place_window_colours(window_pages_layout& layout, content::palette& palette,
+                                      cockpit_panel* panel, const instrument_readings& readings,
+                                      const std::shared_ptr<const content::image>& backdrop,
+                                      const std::bitset<256>& also, bool planet) {
+    std::bitset<256> placed;
+    const auto colours = window_colours(layout);
+    if (std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
+        return placed;
+    ui::colour_places places(palette);
+    places.keep(also);
+    if (panel && layout.over_cockpit()) {
+        // (Its picture, the frames of its dials, and it as it now reads.)
+        places.keep(ui::entries_used(window_backdrop(layout, panel, readings, backdrop)));
+        places.keep(panel->entries_drawn());
+        for (const int entry : panel->written_entries())
+            places.leave(entry);
+    } else if (backdrop) {
+        places.keep(ui::entries_used(*backdrop));
+    }
+    for (int i = 0; planet && i < 32; ++i)
+        places.leave(layout.status.planet_colour + i);
+    places.place(colours);
+    palette = places.palette();
+    for (const auto& [entry, colour] : places.placed())
+        placed.set(static_cast<std::size_t>(entry));
+    return placed;
 }
 
 void draw_window_backdrop(render::renderer& r, const content::image& picture,

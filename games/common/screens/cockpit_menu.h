@@ -9,6 +9,7 @@
 #include "games/common/ui/screen.h"
 #include "games/common/ui/scroll_bar.h"
 
+#include <bitset>
 #include <functional>
 #include <memory>
 #include <string>
@@ -163,6 +164,7 @@ private:
     std::vector<item> items_;
     chosen on_choose_;
     std::unique_ptr<cockpit_panel> panel_;
+    std::bitset<256> placed_; ///< the entries of the layout's colours that were given as none
     std::shared_ptr<flight::starfield> stars_ = std::make_shared<flight::starfield>();
     std::size_t selected_ = 0;
     screen_action back_;

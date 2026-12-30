@@ -86,6 +86,9 @@ struct page_scheme {
     std::optional<scheme_colours> colours{}; ///< or the game's own, in its place
     /// Single colours over the scheme's, by the names of a theme: none, for one not drawn.
     std::map<std::string, std::optional<content::rgb>, std::less<>> own{};
+    /// Those of `own` that were given as colours and not by entries: a page that has entries free
+    /// puts them there, so that it is drawn in them and not in the nearest it has.
+    std::vector<content::rgb> asked{};
 };
 /// Every colour of a theme in `scheme`, as entries of `palette`. (A menu over a picture always has
 /// its panel; one of the scheme's own single colours that could not be read there is left out.)

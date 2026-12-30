@@ -3,12 +3,15 @@
 
 #include "content/content.h"
 #include "games/common/sequence/sequence.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/screen.h"
 
+#include <bitset>
 #include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,7 +34,7 @@ struct page_item {
     bool colours = true;                           ///< whether a picture's colours are put up
     std::string words;
     int x = 0, y = 0;
-    int colour = 250;
+    int colour = 250; ///< as a layout holds one (ui/colour_places.h)
     align place = align::left;
 };
 
@@ -81,6 +84,9 @@ private:
     int held_ = -1;      ///< ticks left of the wait running (-1: none has started)
     std::vector<page_item> shown_;
     int background_ = 0;
+    std::map<const content::image*, std::bitset<256>> used_; ///< the entries each picture names
+    ui::kept_places places_;
+    std::optional<content::palette> found_palette_; ///< what the screen came up on
 };
 
 } // namespace starspeed::games::sequence

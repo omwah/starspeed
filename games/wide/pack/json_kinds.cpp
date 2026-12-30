@@ -206,7 +206,7 @@ const written_kind written[] = {
      "background words:object name_length:integer names:array suits:objects"},
     {"window pages layout", "json_kinds.what_window_pages_layout", "window_pages.schema.json",
      "layouts/window_pages.json", false, "", "",
-     "space shape window:array backdrop clear:integer menu:object menu_controls:object "
+     "space shape window:array backdrop clear menu:object menu_controls:object "
      "file_dialog:object status_page mod_page quit_prompt full_colour:string"},
     {"controls page", "json_kinds.what_controls_page", "", "layouts/controls_test.json", false, "",
      "", "space shape area:object palette icon:object theme:object scheme:string skins:array"},
@@ -302,7 +302,7 @@ const written_kind written[] = {
     {"room", "json_kinds.what_room", "room.schema.json", "rooms/*.json", false, "format",
      "objects backdrop walkable actors entries",
      "format:integer made_by:string made_print:string improved_from:string base_print:string "
-     "space:array shape backdrop:string colour:integer outline seed "
+     "space:array shape backdrop:string colour outline seed "
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
      "windows:objects emitters:objects arrows font:string people:object "

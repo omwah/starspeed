@@ -11,6 +11,7 @@
 #include "games/common/screens/instruments.h"
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -99,6 +100,8 @@ public:
 
     /// The palette entries `apply_colours` may write: the glow and the blinking lamps.
     std::vector<int> written_entries() const;
+    /// The entries its picture, its dials' sheets and its lights are drawn in, however it reads.
+    std::bitset<256> entries_drawn() const;
 
 private:
     assets assets_;

@@ -23,16 +23,20 @@ bool box_name(std::string_view name);
 /// Refused: text that is not JSON, a box name that is not a name, a box called `words`, `answers`
 /// or `menu` whose `kind` is another, any other box without a `kind`, keys its kind does not take,
 /// values of the wrong kind or out of range, buttons closer than their height and a menu's bar
-/// taller than its step.
-core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const std::string& file);
+/// taller than its step. `names` are the colours the pack names (see `json_reader`), here and
+/// below.
+core::result<ui::boxes_layout> read_boxes_layout(std::string_view text, const std::string& file,
+                                                 const ui::colour_names* names = nullptr);
 
 /// The same from JSON already read (a 3D scene's `boxes`): `where` names the place in `file`.
 core::result<ui::boxes_layout> read_boxes(const nlohmann::json& from, const std::string& file,
-                                          std::string_view where);
+                                          std::string_view where,
+                                          const ui::colour_names* names = nullptr);
 
 /// One box's record of kind `kind` (a script's own box, whose kind the call says): `kind`, if
 /// given, must be that kind.
 core::result<ui::box_record> read_box(const nlohmann::json& from, ui::box_kind kind,
-                                      const std::string& file, std::string_view where);
+                                      const std::string& file, std::string_view where,
+                                      const ui::colour_names* names = nullptr);
 
 } // namespace starspeed::games::supply

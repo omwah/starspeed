@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 #include "core/layout.h"
+#include "games/common/ui/colour_places.h"
 
 #include <initializer_list>
 #include <nlohmann/json.hpp>
@@ -21,7 +22,10 @@ enum class align { left, centre, right };
 /// names the file and the place in it.
 class json_reader {
 public:
-    explicit json_reader(std::string file) : file_(std::move(file)) {}
+    /// `names` are the colours the pack names. (Null where they are not at hand: a name is then
+    /// taken for one of them, unseen.)
+    explicit json_reader(std::string file, const ui::colour_names* names = nullptr)
+        : file_(std::move(file)), names_(names) {}
 
     /// Notes what is wrong at `where` (the first one only is kept); returns false.
     bool fail(std::string_view where, std::string_view why, core::errc code = core::errc::invalid);
@@ -39,6 +43,12 @@ public:
     /// digits, '.', '-' and '_').
     bool words(const nlohmann::json& in, std::string_view key, std::string& out,
                std::string_view where, bool needed = false, bool plain = false);
+    /// Reads a colour at `key` into `out`, as a layout holds one (ui/colour_places.h): an entry of
+    /// the palette (from `low`, which is -1 where the colour may be none), `[red, green, blue]` or
+    /// a name of the pack's.
+    bool colour(const nlohmann::json& in, std::string_view key, int& out, std::string_view where,
+                int low = 0);
+    const ui::colour_names* colour_names() const { return names_; }
     /// Reads `true` or `false` at `key`.
     bool flag(const nlohmann::json& in, std::string_view key, bool& out, std::string_view where);
     /// Reads "left", "centre" or "right" at `key`.
@@ -50,12 +60,19 @@ public:
 
 private:
     std::string file_;
+    const ui::colour_names* names_ = nullptr;
     std::optional<core::error> error_;
 };
 
 /// Whether `value` is a whole number from `low` to `high` (one too large for any integer type
 /// is not).
 bool whole_between(const nlohmann::json& value, long long low, long long high);
+
+/// The colour `value` is, as a layout holds one: an entry from `low` to 255, `[red, green, blue]`,
+/// or one of `names` (null: any name is taken, unseen). None if it is not a colour: `why` says, for
+/// the key `key`, what is.
+std::optional<int> colour_of(const nlohmann::json& value, std::string_view key, int low,
+                             const ui::colour_names* names, std::string& why);
 
 /// Whether `name` is a plain name: 1 to 64 letters, digits, '.', '-' and '_', not starting with
 /// '.'.
