@@ -904,7 +904,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             action.codes.emplace_back(lua_tostring(l, -1));
             lua_pop(l, 1);
         }
-        static constexpr const char* groups[] = {"fight", "menus", "both", "chart", "room", nullptr};
+        static constexpr const char* groups[] = {"fight", "menus", "both",
+                                                 "chart", "room",  nullptr};
         static constexpr int places[] = {1, 2, 3, 4, ui::used_in_rooms};
         action.where = places[luaL_checkoption(l, 3, nullptr, groups)];
         const bool in_rooms = action.where == ui::used_in_rooms;

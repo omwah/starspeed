@@ -264,8 +264,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
             name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
             name == "subsystems" || name == "format" || name == "bindings" ||
-            name == "shared_keys" ||
-            name == "script_instructions")
+            name == "shared_keys" || name == "script_instructions")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

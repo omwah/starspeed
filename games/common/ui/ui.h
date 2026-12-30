@@ -39,8 +39,8 @@ inline constexpr int used_in_rooms = 16;
 
 /// One of the actions the game asks the player's input for: its name, the codes it has by default
 /// and what it does. `where` says which screens use it (1 a fight, 2 the menus and trading, 3
-/// both, 4 the chart, 8 the trading page's own reading of the menu keys, 16 a room, 128 the star map
-/// in three dimensions, which has its own keys and not the chart's), which is what makes two
+/// both, 4 the chart, 8 the trading page's own reading of the menu keys, 16 a room, 128 the star
+/// map in three dimensions, which has its own keys and not the chart's), which is what makes two
 /// actions on one code a clash.
 struct binding_entry {
     std::string action;

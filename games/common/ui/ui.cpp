@@ -375,8 +375,7 @@ std::vector<std::string> binding_conflicts(const input::bindings& b,
     const auto meant = [&shared](const input::input_code& code, const std::string& one,
                                  const std::string& other) {
         const auto at = shared.find(code);
-        return at != shared.end() &&
-               std::ranges::find(at->second, one) != at->second.end() &&
+        return at != shared.end() && std::ranges::find(at->second, one) != at->second.end() &&
                std::ranges::find(at->second, other) != at->second.end();
     };
     std::vector<std::string> out;
