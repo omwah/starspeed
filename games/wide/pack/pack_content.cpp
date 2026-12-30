@@ -906,11 +906,18 @@ public:
         return speaker || speaker.error().code == core::errc::not_found ? std::string()
                                                                         : speaker.error().message;
     }
-    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the palette picture
-    /// it names beside it (see `read_terrain_scene`); null if there is none or it is bad.
+    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the picture it
+    /// names beside it (see `read_terrain_scene`); null if there is none or it is bad. One in full
+    /// colour carries the game's palette, which the talk's words and buttons are drawn in.
     std::shared_ptr<const content::image> terrain(std::string_view name) const override {
         auto scene = read_terrain(name);
         return scene ? std::make_shared<const content::image>(std::move(*scene)) : nullptr;
+    }
+    std::vector<animation::placed_sprite> terrain_sprites(std::string_view name) const override {
+        const auto text = terrain_text(name);
+        auto sprites = text ? read_terrain_sprites(*text, terrain_path(name))
+                            : core::result<std::vector<animation::placed_sprite>>{};
+        return sprites ? std::move(*sprites) : std::vector<animation::placed_sprite>{};
     }
     std::string terrain_fault(std::string_view name) const override {
         const auto scene = read_terrain(name);
@@ -1242,24 +1249,48 @@ private:
         return supply::read_sprite_speaker(
             **text, path, [this](const std::string& sprite) { return read_sprite(sprite, true); });
     }
-    /// The terrain scene `scenes/2d/<name>.json`, as `read_animation` tells of a flip-book.
-    core::result<content::image> read_terrain(std::string_view name) const {
+    static std::string terrain_path(std::string_view name) {
+        return std::string(scenes_2d) + std::string(name) + ".json";
+    }
+    /// The text of the terrain scene `scenes/2d/<name>.json`, as `read_animation` tells of a
+    /// flip-book.
+    core::result<std::string> terrain_text(std::string_view name) const {
         if (!safe(name))
             return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
-        const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
-        const auto text = text_at(path);
+        const auto path = terrain_path(name);
+        auto text = text_at(path);
         if (!text)
             return std::unexpected(text.error());
         if (!*text)
             return core::fail(core::errc::not_found,
                               core::tr("pack_content.there_no_such_file", {path}));
-        return supply::read_terrain_scene(
-            **text, path, [this](const std::string& file) -> core::result<content::image> {
+        return std::move(**text);
+    }
+    core::result<std::vector<animation::placed_sprite>>
+    read_terrain_sprites(const std::string& text, const std::string& path) const {
+        return supply::read_terrain_sprites(
+            text, path, [this](const std::string& name) { return sprite(name); });
+    }
+    /// The picture of the terrain scene `scenes/2d/<name>.json`, whose sprites can be read too.
+    core::result<content::image> read_terrain(std::string_view name) const {
+        const auto text = terrain_text(name);
+        if (!text)
+            return std::unexpected(text.error());
+        const auto path = terrain_path(name);
+        if (const auto sprites = read_terrain_sprites(*text, path); !sprites)
+            return std::unexpected(sprites.error());
+        auto terrain = supply::read_terrain_scene(
+            *text, path, [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
             });
+        if (terrain && terrain->format == content::pixel_format::rgba8)
+            // (A colours file that cannot be read has stopped the game already.)
+            if (const auto palette = supply::game_palette_in(files_); palette && *palette)
+                terrain->pal = (*palette)->colours;
+        return terrain;
     }
     /// The list of meshes of the set `name` (`models/<name>.json`): a null pointer if the pack
     /// has none, an error naming the file if it is bad.

@@ -284,8 +284,9 @@ const written_kind written[] = {
      "scenes/2d/*.json", false, "picture at frames loop ticks_a_frame", "",
      "kind:=speaker speaker:string species:integer terrain space:array frame_size picture:string "
      "at frames loop:array ticks_a_frame"},
-    {"2d scene (terrain)", "json_kinds.what_2d_scene_terrain", "", "scenes/2d/*.json", false,
-     "kind picture", "", "kind:=terrain picture:string system:string space:array size at turns"},
+    {"2d scene (terrain)", "json_kinds.what_2d_scene_terrain", "terrain_scene.schema.json",
+     "scenes/2d/*.json", false, "kind picture", "",
+     "kind:=terrain picture:string system:string space:array size at turns sprites:objects"},
     {"2d scene (sprite speaker)", "json_kinds.what_2d_scene_sprite_speaker",
      "sprite_speaker.schema.json", "scenes/2d/*.json", false, "kind sprite at", "",
      "kind:=sprite sprite:string at:array idle:string talk:string talk_ticks:object "

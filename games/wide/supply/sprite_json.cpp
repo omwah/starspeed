@@ -763,6 +763,53 @@ read_sprite_speaker(std::string_view text, const std::string& where, const sprit
     return out;
 }
 
+core::result<std::vector<anim::placed_sprite>>
+read_terrain_sprites(std::string_view text, const std::string& where, const sprite_loader& load) {
+    std::vector<anim::placed_sprite> out;
+    const auto in = json::parse(text, nullptr, false);
+    if (!in.is_object() || !in.contains("sprites"))
+        return out;
+    const auto& list = in.at("sprites");
+    if (!list.is_array())
+        return std::unexpected(bad(where, core::tr("sprite_json.terrain_sprites_list")));
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const auto wrong = [&](const std::string& why) {
+            return std::unexpected(
+                bad(where, core::tr("sprite_json.terrain_sprite", {std::to_string(i), why})));
+        };
+        const auto& given = list[i];
+        if (!given.is_object() || !given.contains("sprite") || !given.contains("at"))
+            return wrong(core::tr("sprite_json.terrain_sprite_needs"));
+        anim::placed_sprite made;
+        for (const auto& [key, value] : given.items()) {
+            if (key == "sprite") {
+                if (!value.is_string() || !plain(value.get<std::string>(), 64))
+                    return wrong(core::tr("sprite_json.terrain_sprite_name"));
+                made.sprite = value;
+            } else if (key == "at") {
+                if (!numbers(value, 2, -4096, 4096))
+                    return wrong(core::tr("sprite_json.terrain_sprite_at"));
+                made.at_x = value[0], made.at_y = value[1];
+            } else if (key == "tag") {
+                if (!name_like(value))
+                    return wrong(core::tr("sprite_json.terrain_sprite_tag"));
+                made.tag = value;
+            } else {
+                return wrong(core::tr("sprite_json.terrain_sprite_key", {key}));
+            }
+        }
+        auto sheet = load(made.sprite);
+        if (!sheet)
+            return wrong(core::tr("sprite_json.terrain_sprite_unread",
+                                  {made.sprite, sheet.error().message}));
+        if ((*sheet)->tag_index(made.tag) < 0)
+            return wrong(core::tr("sprite_json.terrain_sprite_no_tag", {made.sprite, made.tag}));
+        made.sheet = *sheet;
+        out.push_back(std::move(made));
+    }
+    return out;
+}
+
 bool is_sprite_scene(std::string_view text) {
     const auto in = json::parse(text, nullptr, false);
     return in.is_object() && in.contains("kind") && in.at("kind") == "sprite";

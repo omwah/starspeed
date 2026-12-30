@@ -136,12 +136,18 @@ public:
         return {};
     }
     /// The terrain picture a conversation names in its entry of the game's list of conversations
-    /// (a picture with its own colours, which the species' scene is drawn over); null if the game
-    /// has none of that name or it cannot be read. The original games name theirs by a table of
+    /// (a palette picture, or one in full colour whose `pal` is what the words and the buttons are
+    /// drawn in, which the species' scene is drawn over); null if the game has none of that name or
+    /// it cannot be read. The original games name theirs by a table of
     /// strings instead and give none here.
     virtual std::shared_ptr<const content::image> terrain(std::string_view name) const {
         (void)name;
         return nullptr;
+    }
+    /// The sprites that play over that terrain, under the speaker, in the order they are drawn in.
+    virtual std::vector<animation::placed_sprite> terrain_sprites(std::string_view name) const {
+        (void)name;
+        return {};
     }
     /// Why `terrain(name)` is null, as `animation_fault` says it of a scene.
     virtual std::string terrain_fault(std::string_view name) const {

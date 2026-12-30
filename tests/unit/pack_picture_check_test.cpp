@@ -261,7 +261,7 @@ TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not
     EXPECT_FALSE(says(lines, {"has no colours of its own"})) << joined(lines);
 }
 
-TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_readers_words) {
+TEST(pack_picture_check, a_full_colour_speaker_sheet_is_told_and_a_terrain_is_not) {
     const auto pack = copy_of("small-trade", "pcheck_sheets");
     // (A flip-book, which is a palette picture, in the place of the sprite the example ships.)
     for (const char* file : {"quayfolk.json", "quayfolk.png"})
@@ -273,10 +273,37 @@ TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_r
     EXPECT_TRUE(says(lines, {"scenes/2d/quayfolk.json", "'picture' must be a palette picture",
                              "'quayfolk.png' is a full-colour picture"}))
         << joined(lines);
-    EXPECT_TRUE(
-        says(lines, {"scenes/2d/quay.json", "'picture' must be a palette picture with its colours",
-                     "'quay.png' is a full-colour picture"}))
-        << joined(lines);
+    EXPECT_FALSE(says(lines, {"scenes/2d/quay.json"})) << joined(lines);
+}
+
+TEST(pack_picture_check, a_lit_button_in_full_colour_without_the_colour_that_flashes_is_told) {
+    const auto pack = copy_of("small-trade", "pcheck_flash");
+    make_full_colour(pack / "pictures/talk_buttons.png");
+    EXPECT_FALSE(says(lines_of(pack), {"choice_colour"})) << joined(lines_of(pack));
+    // (The same buttons in one colour that is far from it.)
+    auto buttons = read_picture(pack / "pictures/talk_buttons.png");
+    ASSERT_EQ(buttons.format, content::pixel_format::rgba8);
+    for (std::size_t i = 0; i < buttons.pixels.size(); i += 4)
+        buttons.pixels[i] = 10, buttons.pixels[i + 1] = 200, buttons.pixels[i + 2] = 10;
+    write_png(pack / "pictures/talk_buttons.png", buttons);
+    EXPECT_TRUE(says(lines_of(pack), {"choice_colour", "'button_lit'"})) << joined(lines_of(pack));
+}
+
+TEST(pack_picture_check, a_terrains_sprite_is_one_the_game_shows_and_needs_the_pack_format) {
+    const auto pack = copy_of("small-trade", "pcheck_moving");
+    for (const char* end : {".json", ".png"})
+        fs::copy_file(pack / "sprites" / (std::string("quayfolk") + end),
+                      pack / "sprites" / (std::string("fire") + end));
+    EXPECT_TRUE(says(lines_of(pack), {"sprites/fire.json"})) << "(no scene names it)";
+    std::ofstream(pack / "scenes/2d/quay.json")
+        << R"({"kind": "terrain", "picture": "quay.png",)"
+        << R"( "sprites": [{"sprite": "fire", "at": [9, 9]}]})";
+    EXPECT_FALSE(says(lines_of(pack), {"sprites/fire.json"})) << joined(lines_of(pack));
+    std::ofstream(pack / "scenes/2d/quay.json")
+        << R"({"kind": "terrain", "picture": "quay.png",)"
+        << R"( "sprites": [{"sprite": "smoke", "at": [9, 9]}]})";
+    EXPECT_TRUE(says(lines_of(pack), {"scenes/2d/quay.json", "'smoke' cannot be read"}))
+        << joined(lines_of(pack));
 }
 
 TEST(pack_picture_check, a_scene_the_conversations_name_that_is_not_there_is_told) {

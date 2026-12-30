@@ -104,8 +104,11 @@ is clean has none. It reads and judges:
   (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
   the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
   `backdrop`, `pictures/ending.png` and the `picture` of `scenes/2d/ending.json`, and of
-  every `scenes/2d/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
-  that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
+  every flip-book of `scenes/2d/` a conversation of `dialog/` names (`pan`; one that names a scene
+  that is not there, as `pan`, `terrain` or `ship_terrain`, is a problem too). A terrain may be in full colour, in a
+  pack that says `format = 11` or later; a *warning* is given where such a pack has no palette for the talk's words, or
+  the terrain gives `turns`, as its colours do not turn. A scene that cannot be read is told in its reader's words,
+  naming its file.
   So is a picture in full colour that would stop the game: the cockpit's `picture` and `bracket_picture`, a dial's
   `picture`, a craft's `panel`, and the trading page's backdrop and sheet where neither is a palette picture.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
@@ -152,7 +155,7 @@ is clean has none. It reads and judges:
     `button` where they are not given, against both the choices' and the buttons' places, the unlit scroll cuts against the
     `scroll_up_at` and `scroll_down_at` places they are drawn at, the lit ones against the scroll places). A choice's label is
     also measured to the right edge of its button's picture when that is nearer than the place's edge (the talk-text
-    check below).
+    check below). A lit button in full colour with nothing near the colour that flashes (`choice_colour`) is a warning.
   - **A speaker scene** (`scenes/2d/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (the check's
     message, which replaces the scene reader's, and the fix; the game stops on it, and another fault of the same scene
     is still told). *Warnings*: frames that cover less than half of the
@@ -164,7 +167,7 @@ is clean has none. It reads and judges:
     naming the file and the place (a cut outside the sheet, a frame without ticks, a tag's frames out of the sprite, an
     event outside its tag, a layer's sprite missing, a speaker's sprite without its `idle` or `talk` tag; an Aseprite file
     that is in grey, is cut short or spoilt, or whose palette is not the game's; the list is in
-    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no layer, no suit of `pilot.json` and no room's set file names (as an object's `sprite` or an actor's
+    [sprites](sprites.md#what-starspeed-pack-check-says)). *Warnings*: a sprite that no speaker, no terrain, no layer, no suit of `pilot.json` and no room's set file names (as an object's `sprite` or an actor's
     `costume`), a
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
     be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault, as is one with a

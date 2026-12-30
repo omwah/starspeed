@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "terrain scene",
+  "description": "The picture behind a talk, in scenes/2d/<name>.json of a pack: a conversation's 'terrain' or 'ship_terrain' names it. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "picture"],
+  "properties": {
+    "kind": {"description": "\"terrain\".", "const": "terrain"},
+    "picture": {"description": "The plain name of a picture in scenes/2d/, in full colour (RGB or RGBA) or a palette picture.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "sprites": {"description": "What moves in the picture (a fire, water): sprites that play over it, under the speaker, in the order given.", "type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["sprite", "at"], "properties": {"sprite": {"description": "The sprite (sprites/<name>.json, or sprites/<name>.ase).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64}, "at": {"description": "Where the sprite's origin is put on the picture, from its top left corner.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}}, "tag": {"description": "The tag it plays (default \"idle\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32}}}},
+    "system": {"description": "A note; not used.", "type": "string"},
+    "space": {"description": "A note; not used.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}},
+    "size": {"description": "The size the picture is meant to be: a note, which starspeed-pack check holds the picture to.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}},
+    "at": {"description": "A note; not used.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+    "turns": {"description": "A note; not used: the layout's 'terrains' say which colours of a palette picture turn.", "type": "array", "maxItems": 16, "items": {"type": "object", "additionalProperties": false, "required": ["first", "count", "way"], "properties": {"first": {"type": "integer", "minimum": 0, "maximum": 255}, "count": {"type": "integer", "minimum": 1, "maximum": 256}, "way": {"enum": [1, -1]}}}}
+  }
+}

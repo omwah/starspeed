@@ -51,6 +51,12 @@ content::image lit(const content::image& picture, const sprite_light& light,
 content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
                     const content::palette& colours);
 
+/// What of `picture`, one in full colour, is drawn as another colour, to be laid over it: its
+/// pixels inside `area` near `from`, moved as far toward `to` as they are near, so that a smooth
+/// edge stays smooth. All else is clear. (A renderer's `replace_color` does this for entries.)
+content::image recoloured_part(const content::image& picture, const render::rect& area,
+                               const content::rgb& from, const content::rgb& to);
+
 /// A full-colour picture at another size, and where its corner lies, in units.
 struct sized_picture {
     content::image picture;

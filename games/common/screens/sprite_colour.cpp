@@ -1,6 +1,8 @@
 #include "games/common/screens/sprite_colour.h"
 
 #include <algorithm>
+#include <cmath>
+#include <unordered_map>
 
 namespace starspeed::games::screens {
 
@@ -363,6 +365,36 @@ const sized_picture& sprite_pictures::sized_of(const content::image& picture, in
     sized_.push_front({&picture, left, top, num, den, per_unit, flipped,
                        resized(picture, left, top, num, den, flipped, per_unit)});
     return sized_.front().made;
+}
+
+content::image recoloured_part(const content::image& picture, const render::rect& area,
+                               const content::rgb& from, const content::rgb& to) {
+    // How far off `from`, over red, green and blue, a pixel is left as it is.
+    constexpr float reach = 96;
+    content::image out;
+    out.width = picture.width, out.height = picture.height;
+    out.format = content::pixel_format::rgba8;
+    out.pixels.assign(
+        static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * 4, 0);
+    if (picture.format != content::pixel_format::rgba8 || !picture.valid())
+        return out;
+    const auto was = of(from), now = of(to);
+    for (int y = std::max(0, area.y); y < std::min(out.height, area.y + area.h); ++y)
+        for (int x = std::max(0, area.x); x < std::min(out.width, area.x + area.w); ++x) {
+            const auto i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) +
+                            static_cast<std::size_t>(x)) *
+                           4;
+            const auto* const p = &picture.pixels[i];
+            const float off = std::sqrt(apart(of({p[0], p[1], p[2]}), was));
+            if (p[3] == 0 || off >= reach)
+                continue;
+            const float near = 1 - off / reach;
+            for (std::size_t c = 0; c < 3; ++c)
+                out.pixels[i + c] = static_cast<std::uint8_t>(std::clamp(
+                    std::lround(static_cast<float>(p[c]) + (now[c] - was[c]) * near), 0L, 255L));
+            out.pixels[i + 3] = p[3];
+        }
+    return out;
 }
 
 const content::image& sprite_pictures::entries_of(const content::image& picture,
