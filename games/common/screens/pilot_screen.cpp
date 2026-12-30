@@ -402,9 +402,13 @@ void pilot_screen::draw(ui::screen_context& ctx) {
         for (const auto& [ramp, to] : suit.schemes[i].colours)
             if (colours && !to.empty() && n < 2)
                 swatches[i * 2 + n++] = colours->colors[to[to.size() / 2]];
-        for (const auto& [ramp, to] : suit.schemes[i].cloths)
-            if (!to.empty() && n < 2)
+        // (A cloth the scheme says nothing of keeps the colours it is drawn in.)
+        for (const auto& ramp : suit.ramps) {
+            const auto dyed = suit.schemes[i].cloths.find(ramp.id);
+            const auto& to = dyed != suit.schemes[i].cloths.end() ? dyed->second : ramp.drawn;
+            if (ramp.mask && !to.empty() && n < 2)
                 swatches[i * 2 + n++] = to[to.size() / 2];
+        }
         if (n == 1)
             swatches[i * 2 + 1] = swatches[i * 2];
     }

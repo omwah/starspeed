@@ -69,7 +69,7 @@ const content::palette& mask_colours(const animation::sprite_sheet& sheet);
 
 /// The place in `cloths` of the cloth that the pixel `i` of `mask` is of: the one whose mask colour
 /// is nearest to the pixel's; -1 where black is nearer to it than any, or it is less than half
-/// opaque. A mask of one byte a pixel is of the entries of `colours`.
+/// opaque. A mask of one byte a pixel is of the entries of `colours`, its entry 0 of no cloth.
 int cloth_at(const content::image& mask, std::size_t i, const std::vector<dyed_cloth>& cloths,
              const content::palette& colours);
 

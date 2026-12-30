@@ -419,9 +419,12 @@ std::uint64_t shape_of(const mesh_model& model) {
         mix_float(*model.ball);
         mix_float(model.ball_night);
         // (A ball's picture may be all that another has changed.)
-        const auto& pixels = model.textures.front().pixels;
-        for (std::size_t at = 0; at < pixels.size(); at += 997)
-            mix(pixels[at]);
+        // (One in full colour has four bytes to a pixel: as many of its pixels are looked at, in
+        // every channel by turns, as this is done for each picture drawn.)
+        const auto& front = model.textures.front();
+        const std::size_t apart = ball_in_colour(front) ? 3989 : 997;
+        for (std::size_t at = 0; at < front.pixels.size(); at += apart)
+            mix(front.pixels[at]);
     }
     for (const auto& t : model.textures) {
         mix(static_cast<std::uint64_t>(t.width));

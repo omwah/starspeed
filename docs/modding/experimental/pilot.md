@@ -50,7 +50,8 @@ a scheme gives as many colours to put in their place. A colour is `[red, green, 
 ]
 ```
 
-A ramp the scheme leaves out keeps the colours of the sheet. `starspeed-pack check` warns of a cloth whose colour the mask
+A ramp the scheme leaves out keeps the colours of the sheet. With a palette mask, its entry 0 is of no cloth, whatever colour
+the palette has there. `starspeed-pack check` warns of a cloth whose colour the mask
 shows nowhere. A display of 256 colours shows the suit in the nearest colours of the palette in use, found by the game.
 
 **A costume that is a palette picture** is dyed by its entries. Keep the parts a scheme may repaint on runs of palette entries that nothing else of the costume uses, each run one

@@ -290,6 +290,17 @@ TEST(sprite_full_colour, cloths_are_dyed_by_a_mask_in_plain_colours_or_greys_wit
     }
 }
 
+TEST(sprite_full_colour, a_palette_masks_clear_entry_is_of_no_cloth_whatever_its_colour) {
+    content::image mask;
+    mask.width = 2, mask.height = 1;
+    mask.pixels = {0, 1};
+    content::palette colours;
+    colours.colors[0] = colours.colors[1] = {255, 0, 0};
+    const std::vector<screens::dyed_cloth> cloths{{{255, 0, 0}, {{1, 2, 3}}, {{4, 5, 6}}}};
+    EXPECT_EQ(screens::cloth_at(mask, 0, cloths, colours), -1);
+    EXPECT_EQ(screens::cloth_at(mask, 1, cloths, colours), 0);
+}
+
 TEST(sprite_full_colour, a_suits_cloths_are_read_with_their_colours_or_refused) {
     const auto page = [](const std::string& ramps, const std::string& to, bool plain = true) {
         const std::string words = R"({"words": {"title": "T", "suit": "S", "colours": "C",

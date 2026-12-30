@@ -202,6 +202,9 @@ int cloth_at(const content::image& mask, std::size_t i, const std::vector<dyed_c
             return -1;
         here = {p[0], p[1], p[2]};
     } else {
+        // (The entry 0 is clear, whatever colour the palette has there.)
+        if (mask.pixels[i] == 0)
+            return -1;
         here = colours.colors[mask.pixels[i]];
     }
     int which = -1;

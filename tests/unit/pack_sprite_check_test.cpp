@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -144,6 +145,22 @@ TEST(pack_sprite_check, a_suits_cloth_that_its_costumes_mask_shows_nowhere_is_a_
     const auto* p = told(found, "pilot.json", "a cloth 'jacket' that no pixel of the costume");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_TRUE(p->warning);
+    // What the costume wears over it is dyed too: the cloth may be there alone.
+    std::filesystem::copy_file(pack / "sprites/suit.png", pack / "sprites/hat.png");
+    for (std::size_t i = 0; i < mask.pixels.size(); i += 4)
+        std::swap(mask.pixels[i], mask.pixels[i + 2]);
+    write_png(pack / "sprites/hat_dyes.png", mask);
+    std::ofstream(pack / "sprites/hat.json")
+        << R"({"format": 1, "sheet": "hat.png", "dye_mask": "hat_dyes.png",
+               "frames": [{"cut": [0, 0, 4, 1], "ticks": 1}],
+               "tags": {"hat": {"from": 0, "to": 0}}})";
+    change(pack / "sprites/suit.json", R"("tags")",
+           R"("points": {"head": {"at": [1, 0]}},
+              "layers": {"hat": {"sprite": "hat", "at_point": "head", "tags": {"stand_s": "hat"}}},
+              "tags")");
+    found = check_pack(pack);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_EQ(told(found, "pilot.json", "that no pixel of the costume"), nullptr) << all_of(found);
 }
 
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {

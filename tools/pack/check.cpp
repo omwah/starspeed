@@ -1423,6 +1423,9 @@ private:
                 }
                 if (const auto fits = games::present::ball_picture_fits(*about); !fits)
                     refused(fits.error().message);
+                // (Its pixels too: the game cannot use a picture that is damaged further in.)
+                else if (const auto whole = formats::decode_png(*file); !whole)
+                    refused(whole.error().message);
                 else if (!about->pal && newer.empty())
                     newer = core::tr("check.ball_in_full_colour", {path, entry.name});
                 else if (about->pal && entry.ball_night)
@@ -4349,14 +4352,23 @@ private:
             return;
         for (const auto& suit : page->suits) {
             const auto cloths = games::screens::pilot_dye(suit, 0).cloths;
-            const auto& colours = games::screens::mask_colours(*suit.sheet);
             std::set<int> seen;
-            for (const auto& frame : suit.sheet->frames)
-                for (std::size_t i = 0; i * 4 < frame.picture.pixels.size() && !cloths.empty() &&
-                                        seen.size() <= cloths.size();
-                     ++i)
-                    if (frame.picture.pixels[i * 4 + 3] != 0)
-                        seen.insert(games::screens::cloth_at(frame.dye_mask, i, cloths, colours));
+            const auto look = [&](const games::animation::sprite_sheet& sheet) {
+                if (!sheet.masked || cloths.empty())
+                    return;
+                const auto& colours = games::screens::mask_colours(sheet);
+                for (const auto& frame : sheet.frames)
+                    for (std::size_t i = 0;
+                         i * 4 < frame.picture.pixels.size() && seen.size() <= cloths.size(); ++i)
+                        if (frame.picture.pixels[i * 4 + 3] != 0)
+                            seen.insert(
+                                games::screens::cloth_at(frame.dye_mask, i, cloths, colours));
+            };
+            look(*suit.sheet);
+            // (What the costume wears over it is dyed with it.)
+            for (const auto& layer : suit.sheet->layers)
+                if (layer.sheet)
+                    look(*layer.sheet);
             for (std::size_t n = 0; n < cloths.size(); ++n)
                 if (!seen.contains(static_cast<int>(n)))
                     add_warning(file, "'" + suit.ramps[n].id + "'",

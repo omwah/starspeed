@@ -218,6 +218,13 @@ TEST(balls_check, a_ball_in_full_colour_needs_a_cubes_six_sides_and_the_format_t
     EXPECT_TRUE(told_by(32, 192, 11, R"(, "ball_night": 101)", "'ball_night' cannot be used"));
     EXPECT_TRUE(told_by(32, 192, 10, R"(, "ball_night": 8)", "'ball_night' on the mesh 'moon'"));
     EXPECT_FALSE(told_by(32, 192, 11, "", "models/world.png"));
+    // (Damaged among its pixels, its head and its end being whole.)
+    const auto picture = pack.dir / "models/world.png";
+    std::fstream file(picture, std::ios::in | std::ios::out | std::ios::binary);
+    file.seekp(static_cast<std::streamoff>(fs::file_size(picture) / 2));
+    file.write("\xff\xff\xff\xff\xff\xff\xff\xff", 8);
+    file.close();
+    EXPECT_TRUE(told(check_pack(pack.dir), "models/world.png cannot be used"));
     fs::remove(pack.dir / "models/world.png");
     EXPECT_TRUE(told(check_pack(pack.dir), "models/world.png cannot be used"));
 }
