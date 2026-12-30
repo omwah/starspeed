@@ -24,7 +24,7 @@ public:
     explicit json_reader(std::string file) : file_(std::move(file)) {}
 
     /// Notes what is wrong at `where` (the first one only is kept); returns false.
-    bool fail(std::string_view where, std::string_view why);
+    bool fail(std::string_view where, std::string_view why, core::errc code = core::errc::invalid);
     /// The first thing that was wrong (`ok` must be false).
     core::error error() const { return *error_; }
 

@@ -174,20 +174,22 @@ kept_pictures::one& kept_pictures::at(const key& k, const std::function<content:
     return made_.emplace(k, one{make(), std::nullopt, {}}).first->second;
 }
 
-void kept_pictures::put(render::renderer& r, one& picture, const render::rect& area) {
+void kept_pictures::put(render::renderer& r, one& picture, const render::rect& area,
+                        const render::view& v) {
     if (r.draws_full_colour()) {
-        r.draw_sprite_scaled({}, area.x, area.y, area.w, area.h, picture.full);
+        r.draw_sprite_scaled(v, area.x, area.y, area.w, area.h, picture.full);
         return;
     }
     if (!picture.entries || picture.of.colors != r.palette().colors) {
         picture.of = r.palette();
         picture.entries = in_entries_of(picture.full, picture.of);
     }
-    r.draw_sprite_scaled({}, area.x, area.y, area.w, area.h, *picture.entries);
+    r.draw_sprite_scaled(v, area.x, area.y, area.w, area.h, *picture.entries);
 }
 
 void kept_pictures::draw(render::renderer& r, const content::image& picture,
-                         const render::rect& area, const picture_look& look) {
+                         const render::rect& area, const picture_look& look,
+                         const render::view& v) {
     if (area.w <= 0 || area.h <= 0 || !picture.valid() || picture.width <= 0 || picture.height <= 0)
         return;
     const int per_unit = std::max(1, r.pixels_per_unit());
@@ -202,6 +204,7 @@ void kept_pictures::draw(render::renderer& r, const content::image& picture,
                 per_unit,
                 tint,
                 static_cast<std::uint32_t>(part.x) << 16 | static_cast<std::uint32_t>(part.y),
+                static_cast<std::uint32_t>(part.w) << 16 | static_cast<std::uint32_t>(part.h),
                 (look.strength * 1000 + tall) * 16 + static_cast<int>(look.how) +
                     (look.mirrored ? 4 : 0) + (look.clear_first ? 8 : 0)};
     auto& made = at(k, [&] {
@@ -228,7 +231,13 @@ void kept_pictures::draw(render::renderer& r, const content::image& picture,
         }
         return out;
     });
-    put(r, made, area);
+    put(r, made, area, v);
+}
+
+void draw_view_over(render::renderer& r, kept_pictures& kept, const content::image* view,
+                    const render::rect& area, const render::view& v) {
+    if (view && view->format == content::pixel_format::rgba8 && r.draws_full_colour())
+        kept.draw(r, *view, area, {.how = picture_look::fit::stretch}, v);
 }
 
 void kept_pictures::draw_sky(render::renderer& r, const content::image* planet,
@@ -242,6 +251,7 @@ void kept_pictures::draw_sky(render::renderer& r, const content::image* planet,
                 area.h,
                 per_unit,
                 2u << 24 | seed % 0xFFFFu,
+                0,
                 0,
                 tall};
     auto& made = at(k, [&] {

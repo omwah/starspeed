@@ -73,6 +73,8 @@ struct page_source {
     std::function<page_answer(int function, const form_value& value)> act;
     /// A form cannot be shown, and why: the page closes.
     std::function<void(const std::string& why)> refuse;
+    /// A form names a picture that cannot be shown, and why: the page says so in the form's place.
+    std::function<void(const std::string& why)> tell;
     /// The action whose key opened the page, if one did: pressing it again (with no Alt held, as it
     /// opens the page) closes the page, as Escape does.
     std::string close_action;
@@ -126,6 +128,8 @@ public:
     const std::string& title() const { return content_.title; }
     /// The form on show, or null.
     const form_view* form() const { return shows_form() ? form_.get() : nullptr; }
+    /// Why the page's form is not shown and the page says so in its place (empty: it is shown).
+    const std::string& not_shown() const { return not_shown_; }
 
 private:
     void lay_out(render::renderer& r);
@@ -157,6 +161,7 @@ private:
     std::optional<row> heading_; ///< a table's column titles, which do not scroll
     std::size_t first_ = 0, selected_ = 0;
     std::unique_ptr<form_view> form_;
+    std::string not_shown_;
     bool shown_ = false;
     bool covered_ = false; ///< a page opened from this one is over it
 };

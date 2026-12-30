@@ -1704,9 +1704,12 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
             return std::nullopt;
         return std::move(*bytes);
     };
-    forms.pictures = [this](std::string_view name) {
+    // (Each picture is read once while the page is up, which asks for all of them at every change.)
+    forms.pictures = [this, read = screens::once_each([this](std::string_view name) {
+                                return content_->picture(name);
+                            })](std::string_view name) {
         // (Another picture may stand in for it: content/stand_ins.json.)
-        return content_->picture(stood_in(content_->stood_in().pictures, std::string(name)));
+        return read(stood_in(content_->stood_in().pictures, std::string(name)));
     };
     return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source),
                                                       std::move(forms));

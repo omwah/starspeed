@@ -39,10 +39,11 @@ void describe_list(const form_item& c, ui::control_page& page) {
         page.end();
 }
 
-void describe_control(const form_item& c, ui::control_page& page) {
+/// (`kept` draws the pictures in full colour: null where the page is only measured.)
+void describe_control(const form_item& c, ui::control_page& page, kept_pictures* kept) {
     const auto children = [&] {
         for (const auto& child : c.children)
-            describe_control(child, page);
+            describe_control(child, page, kept);
         page.end();
     };
     switch (c.part) {
@@ -68,7 +69,11 @@ void describe_control(const form_item& c, ui::control_page& page) {
         auto options = c.options;
         if (options.width == ui::fill_width)
             options.width = ui::fit_width; // (a picture is as wide as it is)
-        page.picture(c.image, c.image->width, c.image->height, std::move(options));
+        if (kept && c.image->format == content::pixel_format::rgba8)
+            options.paint = [kept, image = c.image, part = c.cut](const ui::control_paint& p) {
+                kept->draw(p.r, *image, p.area, {.how = picture_look::fit::stretch, .part = part});
+            };
+        page.picture(c.image, c.cut.w, c.cut.h, std::move(options));
         break;
     }
     case form_part::tabs: {
@@ -77,7 +82,7 @@ void describe_control(const form_item& c, ui::control_page& page) {
         options.width = ui::fill_width;
         options.at.reset();
         page.tabs(c.options.id, c.names, c.value, std::move(options));
-        describe_control(c.children[static_cast<std::size_t>(c.value)], page);
+        describe_control(c.children[static_cast<std::size_t>(c.value)], page, kept);
         page.end();
         break;
     }
@@ -103,10 +108,10 @@ void describe_control(const form_item& c, ui::control_page& page) {
     }
 }
 
-ui::control_page describe(const form_item& root) {
+ui::control_page describe(const form_item& root, kept_pictures* kept = nullptr) {
     ui::control_page page;
     for (const auto& c : root.children)
-        describe_control(c, page);
+        describe_control(c, page, kept);
     return page;
 }
 
@@ -116,6 +121,16 @@ template <class Item, class Each> void for_items(Item& in, const Each& each) {
         each(child);
         for_items(child, each);
     }
+}
+
+/// The pictures in full colour on a page, in its order.
+std::vector<const content::image*> full_colour_of(const form_item& root) {
+    std::vector<const content::image*> out;
+    for_items(root, [&out](const form_item& c) {
+        if (c.image && c.image->format == content::pixel_format::rgba8)
+            out.push_back(c.image.get());
+    });
+    return out;
 }
 
 /// Whether the player has the item `id` before them, to work it: in the tab on show, as is all it
@@ -171,6 +186,9 @@ core::result<void> form_view::show(const nlohmann::json& form) {
     auto items = read_form_items(form, (look ? *look : look_).space, from_.pictures);
     if (!items)
         return std::unexpected(items.error());
+    // (What is kept is known by its picture: none is kept of a picture that is let go.)
+    if (look || full_colour_of(*items) != full_colour_of(items_))
+        pictures_.clear();
     if (look) {
         look_ = std::move(*look);
         look_of_ = std::move(written);
@@ -269,7 +287,7 @@ std::vector<std::string> form_view::beyond(const render::renderer& r,
 }
 
 void form_view::lay_out(ui::screen_context& ctx) {
-    set_.set(describe(items_), ctx.renderer, ctx.font, look_.look.looks, look_.area);
+    set_.set(describe(items_, &pictures_), ctx.renderer, ctx.font, look_.look.looks, look_.area);
     changed_ = false;
 }
 
@@ -358,6 +376,8 @@ void form_view::draw(ui::screen_context& ctx) {
     r.clear(0, static_cast<render::color_index>(look_.look.clear));
     if (look_.look.backdrop)
         r.draw_sprite({}, 0, 0, *look_.look.backdrop);
+    draw_view_over(r, pictures_, look_.look.view.get(),
+                   {0, 0, look_.space.width, look_.space.height});
     set_.draw(r, ctx.font, look_.look.looks);
 }
 

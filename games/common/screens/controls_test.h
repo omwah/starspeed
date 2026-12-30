@@ -8,6 +8,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "games/common/screens/control_skin_json.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/ui/control_skin.h"
 #include "games/common/ui/controls.h"
@@ -76,6 +77,7 @@ private:
 
     controls_test_setup setup_;
     controls_test_values values_;
+    kept_pictures kept_; ///< the skins' pictures in full colour, at the size they are drawn
     ui::control_set set_;
 };
 

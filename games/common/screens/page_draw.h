@@ -41,8 +41,9 @@ struct picture_look {
 class kept_pictures {
 public:
     /// Draws `picture` (in full colour, or of a palette of its own) in `area`.
+    /// (`v` cuts what is drawn, as it cuts any picture; `area` is from its origin.)
     void draw(render::renderer& r, const content::image& picture, const render::rect& area,
-              const picture_look& look = {});
+              const picture_look& look = {}, const render::view& v = {});
     /// Draws a night sky in `area`, with `planet` in its middle (null: none), in the colours given.
     /// `seed` says how its stars lie, `tall` what `picture_look::tall` does.
     void draw_sky(render::renderer& r, const content::image* planet, const render::rect& area,
@@ -58,11 +59,19 @@ private:
         std::optional<content::image> entries; ///< and in the entries of `of`
         content::palette of;
     };
-    using key = std::tuple<const void*, int, int, int, std::uint32_t, std::uint32_t, int>;
+    using key =
+        std::tuple<const void*, int, int, int, std::uint32_t, std::uint32_t, std::uint32_t, int>;
     one& at(const key& k, const std::function<content::image()>& make);
-    static void put(render::renderer& r, one& picture, const render::rect& area);
+    static void put(render::renderer& r, one& picture, const render::rect& area,
+                    const render::view& v = {});
     std::map<key, one> made_;
 };
+
+/// Draws `view`, a picture in full colour, over the palette picture that is in `area`: nothing
+/// where there is none, or where the renderer draws 256 colours (the palette picture is seen
+/// there).
+void draw_view_over(render::renderer& r, kept_pictures& kept, const content::image* view,
+                    const render::rect& area, const render::view& v = {});
 
 /// `picture` in full colour, made from its palette's colours where it has one; entry 0 is as the
 /// palette has it, or (`clear_first`) clear.

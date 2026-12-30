@@ -1142,6 +1142,9 @@
   "control_skin_json.must_object_which_may_have": "this must be an object, which may have {0}.",
   "control_skin_json.what_there_may": "{0}. What there may be is {1}, for example {{2} = ...}.",
   "control_skin_json.names_pictures_png_which_not": "'{0}' names pictures/{1}.png, which is not there or is not a picture with a palette. Give the name of an indexed PNG file of pictures/ without its ending, for example \"frame\".",
+  "control_skin_json.names_picture_not_full_colour": "'{0}' names pictures/{1}.png, which is not there or is not in full colour. Give the name of an RGB or RGBA PNG file of pictures/ without its ending, for example \"frame_full\".",
+  "control_skin_json.names_picture_cannot_shown": "'{0}' names pictures/{1}.png, which is not there, cannot be read, or is a grey picture with no palette. Give the name of a PNG file of pictures/ that has a palette or is in full colour (RGB or RGBA), without its ending, for example \"frame\".",
+  "control_skin_json.full_colour_needs_backdrop": "'full_colour' is drawn over a 'backdrop', a picture with a palette, which is shown where 256 colours are drawn, and there is none. Name one beside it, for example \"backdrop\": \"frame\".",
   "control_skin_json.cut_must_list_four_numbers": "'cut' must be a list of four numbers, the x, y, width and height of a part of the picture, for example [0, 0, 16, 16].",
   "control_skin_json.each_four_numbers_cut_must": "each of the four numbers of 'cut' must be a whole number from 0 to 4096, for example [0, 0, 16, 16].",
   "control_skin_json.skin_files_name_has_1": "a skin file's name has 1 to 64 letters, digits, '-' and '_', for example \"pictures\" for the file layouts/control_skins/pictures.json.",
@@ -2327,6 +2330,7 @@
   "lua_mod_loader.own_script_switched_off": "the game's own script failed and was switched off: the lines above say why",
 
   "lua_pages.not_string": "'{0}' is not a string",
+  "lua_pages.page_not_shown": "The page '{0}' is not shown, and the script goes on. {1}",
   "lua_pages.not_small_whole_number": "'{0}' is not a small whole number",
   "lua_pages.words_string_whole_number_table": "words are a string, a whole number or a table",
   "lua_pages.there_no_colour": "there is no colour '{0}'",
@@ -2831,6 +2835,8 @@
   "mod_discovery.mod_has_been_renamed": "mod '{0}': {1} has been renamed to {2}",
 
   "mod_host.host_has_no_actions_give": "this host has no actions to give keys to",
+  "mod_page.page_cannot_shown": "This page cannot be shown",
+  "mod_page.back_leaves_page": "Escape goes back.",
 
   "mod_loader.mod_needs_which_not_loaded": "mod '{0}' needs '{1}', which is not loaded",
   "mod_loader.mod_conflicts": "mod '{0}' conflicts with '{1}'",

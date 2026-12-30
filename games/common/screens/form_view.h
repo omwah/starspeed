@@ -7,6 +7,7 @@
 #include "core/error.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/ui/controls.h"
 #include "games/common/ui/screen.h"
 
@@ -72,6 +73,7 @@ private:
         std::string typed;
     };
     std::map<std::string, kept, std::less<>> kept_;
+    kept_pictures pictures_; ///< those in full colour, at the size they are drawn
     ui::control_set set_;
     bool changed_ = true; ///< it is to be laid out again
     bool stir_ = false;   ///< the tick has input, which may move what is shown

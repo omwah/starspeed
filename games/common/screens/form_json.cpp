@@ -454,17 +454,24 @@ private:
             return function(at, "change", out, where);
         case form_part::picture: {
             if (!only(at, part, {"cut"}, where) ||
-                !read_control_picture(in_, pictures_, at, "picture", out.image, where))
+                !read_control_picture(in_, pictures_, at, "picture", out.image, where,
+                                      picture_wanted::any))
                 return false;
             if (!out.image)
                 return in_.fail(where, core::tr("form_json.picture_must_name_picture_pictures"));
+            out.cut = {0, 0, out.image->width, out.image->height};
             if (!at.contains("cut"))
                 return true;
             render::rect cut{};
             if (!read_control_cut(in_, at, cut, where))
                 return false;
-            out.image = cut_out(*out.image, cut);
-            return out.image || in_.fail(where, core::tr("form_json.cut_does_not_fit_must"));
+            if (!inside(*out.image, cut))
+                return in_.fail(where, core::tr("form_json.cut_does_not_fit_must"));
+            // (One in full colour is not cut out: the page keeps the part at the size it draws.)
+            out.cut = cut;
+            if (out.image->format == content::pixel_format::indexed8)
+                out.image = cut_out(*out.image, cut);
+            return true;
         }
         case form_part::tabs: {
             const auto& list = at.at("tabs");

@@ -2,6 +2,8 @@
 // after each change, what the player worked told to the script, the focus kept, pages opened from
 // one another; what is refused, in words; the order book played, kept in the saved game and
 // replayed the same.
+#include "content/content.h"
+#include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/form_view.h"
@@ -104,6 +106,28 @@ played run_form(const std::string& name, const std::string& script,
     std::vector<std::string> all{"key:u"};
     all.insert(all.end(), codes.begin(), codes.end());
     return played(pack_with(name, script), name, keys(all));
+}
+
+/// Writes a picture in full colour: opaque and red, but for its left column, which is clear.
+void write_full_colour(const fs::path& file, int width, int height) {
+    content::image image;
+    image.width = width, image.height = height;
+    image.format = content::pixel_format::rgba8;
+    for (int i = 0; i < width * height; ++i)
+        for (const int byte : {200, 40, 30, i % width == 0 ? 0 : 255})
+            image.pixels.push_back(static_cast<std::uint8_t>(byte));
+    const auto png = formats::encode_png(image);
+    ASSERT_TRUE(png);
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png->data()),
+               static_cast<std::streamsize>(png->size()));
+}
+
+/// The form of `script`, with pictures/full.png (12 by 8, in full colour) in the pack.
+played run_with_full(const std::string& name, const std::string& script) {
+    const auto dir = pack_with(name, script);
+    write_full_colour(dir / "pictures/full.png", 12, 8);
+    return played(dir, name, keys({"key:u"}));
 }
 
 screens::form_item item(played& p, std::string_view id) {
@@ -310,6 +334,42 @@ TEST(lua_form, a_mistake_names_the_page_and_the_item_and_switches_the_script_off
     EXPECT_NE(refusal(form_of("{button = 'Go', choose = function() return 7 end}"), {"key:return"})
                   .find("returns nothing, \"close\" or"),
               std::string::npos);
+}
+
+TEST(lua_form, a_picture_in_full_colour_is_shown_whole_or_by_its_cut) {
+    auto p = run_with_full("full", form_of(R"({picture = "full", id = "all"},
+  {picture = "full", cut = {2, 1, 6, 4}, id = "part"})"));
+    ASSERT_TRUE(p.form());
+    const auto all = item(p, "all"), part = item(p, "part");
+    ASSERT_TRUE(all.image && part.image);
+    EXPECT_EQ(part.image->format, content::pixel_format::rgba8);
+    EXPECT_EQ(std::pair(all.cut.w, all.cut.h), (std::pair{12, 8}));
+    EXPECT_EQ(std::pair(part.cut.w, part.cut.h), (std::pair{6, 4}));
+    p.walk->picture(); // (drawn)
+}
+
+TEST(lua_form, a_picture_that_cannot_be_shown_ends_the_page_and_not_the_script) {
+    const std::vector<std::string> forms{
+        form_of(R"({picture = "nowhere"})"),
+        form_of(R"({words = "x"})", "", "skin = {backdrop = 'full'},"),
+        form_of(R"({words = "x"})", "", "skin = {backdrop = 'frame', full_colour = 'frame'},"),
+        form_of(R"({words = "x"})", "", "skin = {backdrop = 'frame', full_colour = 'nowhere'},"),
+    };
+    for (const auto& script : forms) {
+        testing::internal::CaptureStderr();
+        testing::internal::CaptureStdout();
+        auto p = run_with_full("ended", script);
+        const auto said =
+            testing::internal::GetCapturedStderr() + testing::internal::GetCapturedStdout();
+        EXPECT_EQ(p.form(), nullptr) << script;
+        EXPECT_EQ(p.walk->screen_name(), "mod.small-trade.t") << said;
+        const auto* const page =
+            dynamic_cast<screens::mod_page_screen*>(p.run.session->screens().top());
+        ASSERT_TRUE(page);
+        EXPECT_FALSE(page->not_shown().empty()) << script;
+        EXPECT_NE(said.find(page->not_shown()), std::string::npos) << said;
+        EXPECT_EQ(said.find("switched off"), std::string::npos) << said;
+    }
 }
 
 TEST(lua_form, its_function_draws_no_random_number_and_its_items_functions_may) {

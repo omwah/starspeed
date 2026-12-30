@@ -52,17 +52,27 @@ bool known_keys(sequence::json_reader& reader, const json& in,
 
 bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,
                           const json& at, std::string_view key,
-                          std::shared_ptr<const content::image>& out, const std::string& where) {
+                          std::shared_ptr<const content::image>& out, const std::string& where,
+                          picture_wanted wanted) {
     std::string name;
     if (!in.words(at, key, name, where, false, true))
         return false;
     if (name.empty())
         return true;
     out = from(name);
-    if (!out || out->format != content::pixel_format::indexed8 || !out->pal)
-        return in.fail(where, core::tr("control_skin_json.names_pictures_png_which_not",
-                                       {std::string(key), name}));
-    return true;
+    const bool full = out && out->format == content::pixel_format::rgba8;
+    const bool palette = out && !full && out->pal;
+    if ((palette && wanted != picture_wanted::full_colour) ||
+        (full && wanted != picture_wanted::palette))
+        return true;
+    const std::string said(key);
+    return in.fail(where,
+                   wanted == picture_wanted::palette
+                       ? core::tr("control_skin_json.names_pictures_png_which_not", {said, name})
+                   : wanted == picture_wanted::full_colour
+                       ? core::tr("control_skin_json.names_picture_not_full_colour", {said, name})
+                       : core::tr("control_skin_json.names_picture_cannot_shown", {said, name}),
+                   picture_fault);
 }
 
 bool read_control_cut(sequence::json_reader& in, const json& at, render::rect& out,
@@ -78,10 +88,14 @@ bool read_control_cut(sequence::json_reader& in, const json& at, render::rect& o
     return true;
 }
 
+bool inside(const content::image& sheet, const render::rect& cut) {
+    return cut.w >= 1 && cut.h >= 1 && cut.x >= 0 && cut.y >= 0 && cut.x <= sheet.width - cut.w &&
+           cut.y <= sheet.height - cut.h;
+}
+
 std::shared_ptr<const content::image> cut_out(const content::image& sheet,
                                               const render::rect& cut) {
-    if (cut.w < 1 || cut.h < 1 || cut.x < 0 || cut.y < 0 || cut.x > sheet.width - cut.w ||
-        cut.y > sheet.height - cut.h)
+    if (!inside(sheet, cut) || sheet.format != content::pixel_format::indexed8)
         return nullptr;
     auto part = std::make_shared<content::image>();
     part->width = cut.w, part->height = cut.h;
@@ -243,8 +257,8 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
                         const json& at, const look_colours& colours, controls_look& out,
                         const std::string& where, bool named) {
     if (!known_keys(in, at,
-                    {"name", "row", "pad", "gap", "clear", "backdrop", "tint", "theme", "scheme",
-                     "toggles", "looks"},
+                    {"name", "row", "pad", "gap", "clear", "backdrop", "full_colour", "tint",
+                     "theme", "scheme", "toggles", "looks"},
                     where))
         return false;
     std::string scheme;
@@ -295,8 +309,12 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         !in.number(at, "gap", 0, 32, out.looks.gap, where) ||
         (at.contains("clear") && !read_colour(in, at, "clear", theme, out.clear, where)) ||
         !read_tint(in, at, theme, tint, where) ||
-        !read_control_picture(in, from, at, "backdrop", out.backdrop, where))
+        !read_control_picture(in, from, at, "backdrop", out.backdrop, where) ||
+        !read_control_picture(in, from, at, "full_colour", out.view, where,
+                              picture_wanted::full_colour))
         return false;
+    if (out.view && !out.backdrop)
+        return in.fail(where, core::tr("control_skin_json.full_colour_needs_backdrop"));
     if (out.clear < 0)
         return in.fail(where, core::tr("control_skin_json.clear_cannot_1_page_always"));
     if (out.backdrop) {

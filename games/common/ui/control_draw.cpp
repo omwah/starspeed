@@ -217,7 +217,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             break;
         }
         case control_kind::picture: {
-            if (!n.image)
+            if (!n.image || painted({}))
                 break;
             // (At its own size it is drawn as it is: see `draw_stretched`.)
             if (a.w == n.image->width && a.h == n.image->height)

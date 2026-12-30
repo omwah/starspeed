@@ -213,7 +213,8 @@ const written_kind written[] = {
      "space:array shape area:array palette:string skin scheme:string theme:object toggles:string"},
     {"control skin", "json_kinds.what_control_skin", "control_skin.schema.json",
      "layouts/control_skins/*.json", false, "", "",
-     "name:string row:integer pad:integer gap:integer clear backdrop:string tint:object "
+     "name:string row:integer pad:integer gap:integer clear backdrop:string full_colour:string "
+     "tint:object "
      "theme:object scheme:string toggles:string looks:object"},
     {"cockpit content", "json_kinds.what_cockpit_content", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
