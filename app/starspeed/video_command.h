@@ -57,6 +57,11 @@ struct video_size {
 /// where it is no picture: no size, or pixels that are not of it.
 std::optional<content::image> fitted_picture(const content::image& picture, video_size to);
 
+/// The size the pictures of a video are given to FFmpeg in: `said`, the game's own (0: none), or
+/// that of the `first` picture where the game's own would make it smaller (a game of 256 colours
+/// draws its screens in their own spaces, whatever size it names).
+video_size video_pictures_size(video_size said, video_size first);
+
 /// The size a name means (none: it names none).
 std::optional<video_size> video_size_named(std::string_view name);
 

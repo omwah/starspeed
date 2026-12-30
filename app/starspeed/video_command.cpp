@@ -95,8 +95,10 @@ std::optional<content::image> fitted_picture(const content::image& picture, vide
     // (The side that fills it first decides.)
     const auto w = static_cast<std::int64_t>(picture.width), h = std::int64_t{picture.height};
     const bool across = w * to.height >= h * to.width;
-    const auto wide = across ? std::int64_t{to.width} : std::max<std::int64_t>(1, w * to.height / h);
-    const auto high = across ? std::max<std::int64_t>(1, h * to.width / w) : std::int64_t{to.height};
+    const auto wide =
+        across ? std::int64_t{to.width} : std::max<std::int64_t>(1, w * to.height / h);
+    const auto high =
+        across ? std::max<std::int64_t>(1, h * to.width / w) : std::int64_t{to.height};
     const auto left = (to.width - wide) / 2, top = (to.height - high) / 2;
     // Where the middle of the pixel `i` of `n` falls among `of` pixels: the two it lies between,
     // and how far it is to the second, in 256ths.
@@ -129,6 +131,10 @@ std::optional<content::image> fitted_picture(const content::image& picture, vide
         }
     }
     return out;
+}
+
+video_size video_pictures_size(video_size said, video_size first) {
+    return said.width >= first.width && said.height >= first.height ? said : first;
 }
 
 std::string video_refusal(const video_request& request) {
@@ -611,9 +617,8 @@ int make_video(const video_stage& stage, const video_request& request) {
         if (stage.replay)
             stage.replay->after_picture();
         if (!encoder) {
-            const bool said = stage.picture.width > 0 && stage.picture.height > 0;
-            width = said ? stage.picture.width : picture.width;
-            height = said ? stage.picture.height : picture.height;
+            const auto given = video_pictures_size(stage.picture, {picture.width, picture.height});
+            width = given.width, height = given.height;
             const auto probed = platform::run_child(
                 {ffmpeg, "-hide_banner", "-loglevel", "quiet", "-f", "lavfi", "-i",
                  "color=size=64x64:duration=0.04", "-c:v", "libx264", "-f", "null", "-"},
@@ -653,7 +658,8 @@ int make_video(const video_stage& stage, const video_request& request) {
                     core::tr("video_command.ffmpeg_could_not_started", {started.error().message}));
             encoder = std::move(*started);
         }
-        // (FFmpeg takes pictures of one size: that of a screen laid out in another space is fitted.)
+        // (FFmpeg takes pictures of one size: that of a screen laid out in another space is
+        // fitted.)
         std::optional<content::image> brought;
         if (picture.width != width || picture.height != height) {
             brought = fitted_picture(picture, {width, height});
