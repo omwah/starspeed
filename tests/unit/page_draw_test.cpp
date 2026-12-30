@@ -83,6 +83,10 @@ TEST(page_draw, a_picture_is_made_once_for_each_place_and_look) {
     kept.draw(r, picture, {50, 10, 32, 32}, mirrored);
     kept.draw(r, picture, {10, 10, 20, 20});
     EXPECT_EQ(kept.count(), 3u);
+    const auto other = halves(8, 8);
+    kept.draw(r, other, {10, 10, 32, 32});
+    kept.keep_only(std::vector<const content::image*>{&other});
+    EXPECT_EQ(kept.count(), 1u) << "only what was made of the picture that is still there stays";
     kept.clear();
     EXPECT_EQ(kept.count(), 0u);
 }

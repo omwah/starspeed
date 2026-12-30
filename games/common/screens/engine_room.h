@@ -7,6 +7,7 @@
 #include "games/common/combat/ship_systems.h"
 #include "games/common/screens/engine_room_layout.h"
 #include "games/common/screens/file_keys.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/ui/screen.h"
 #include "render/renderer.h"
 
@@ -28,6 +29,7 @@ public:
     /// The layout record with what it names loaded: the pictures, the palette and the font.
     struct assets : engine_room_layout {
         std::shared_ptr<const content::image> backdrop, sheet_a, sheet_b;
+        std::shared_ptr<const content::image> view; ///< in full colour, over the backdrop, or none
         std::shared_ptr<const content::image> fan_sheet; ///< none in a record without fans
         content::palette palette;
         content::font font; ///< the words are set in this
@@ -205,6 +207,7 @@ private:
     void draw_view(render::renderer& r, const ship_view& ship, animation& a, int pointer_x,
                    int pointer_y) const;
     assets assets_;
+    mutable kept_pictures kept_; ///< the view, at the size it is drawn
     std::vector<content::image> a_, b_;
     std::vector<std::vector<content::image>> fans_; ///< each fan's frames
     render::view whole_screen() const;

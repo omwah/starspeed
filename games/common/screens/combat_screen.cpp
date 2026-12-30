@@ -225,6 +225,13 @@ void combat_screen::start() {
         glow_ = flight::palette_cycle(start, shades);
         blink_ = flight::palette_blink(assets_.blink_tables);
         blink_.set_entries(assets_.layout.blink);
+        if (assets_.cockpit_view) {
+            std::vector<int> changing(blink_.entries().begin(), blink_.entries().end());
+            for (int i = 0; i < flight::palette_cycle::length; ++i)
+                changing.push_back(assets_.layout.glow_first + i);
+            cockpit_full_ = cockpit_view(assets_.cockpit_view, assets_.cockpit,
+                                         assets_.layout.window, changing);
+        }
         // (A layout may name the colours of its lights.)
         if (assets_.layout.lights.colours)
             assets_.light_colours = *assets_.layout.lights.colours;
@@ -3637,7 +3644,7 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
         draw_target_model();
     draw_doors();
     split_after_models();
-    compositor_.show(r);
+    compositor_.show(r, &cockpit_full_);
     world.end();
     // The meshes of the view go over the picture, under the sight and the displays.
     if (std::exchange(mesh_layer_ready_, false)) {

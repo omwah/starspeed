@@ -6,6 +6,7 @@
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/file_keys.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/star_map_dots.h"
 #include "games/common/screens/star_map_view.h"
@@ -83,6 +84,8 @@ public:
         std::shared_ptr<const content::image> tide_picture;
         /// The picture of the dimmed stars, where the layout's `map.dim` names one.
         std::shared_ptr<const content::image> dim_picture;
+        /// The pictures in full colour over `picture` and `dim_picture` (null: none).
+        std::shared_ptr<const content::image> view, dim_view;
         /// The sheet of needle frames of the layout's `map.dial` (null: no needle is drawn).
         std::shared_ptr<const content::image> dial_sheet;
         /// How the star map in three dimensions looks (null: plain dots, as the layout says), and
@@ -344,6 +347,7 @@ private:
     std::function<std::string(entt::entity)> journey_note_;
     std::optional<assets> assets_;
     std::optional<map_assets> map_;
+    kept_pictures kept_; ///< the map's pictures in full colour, at the size they are drawn
     /// What the star map in three dimensions keeps: how it is seen, and what the pointer holds.
     struct space_state {
         star_map::motion motion;

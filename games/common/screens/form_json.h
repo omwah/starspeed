@@ -72,7 +72,10 @@ struct form_item {
     std::vector<std::string> titles; ///< a table's
     std::vector<int> shares;         ///< and how its columns share its width
     std::vector<form_row> rows;
+    /// A picture's: with a palette, the part of it that is shown; in full colour, all of it, of
+    /// which `cut` is shown.
     std::shared_ptr<const content::image> image;
+    render::rect cut{};
     std::vector<form_item> children; ///< of the tabs: a column for each
 };
 
@@ -110,7 +113,8 @@ struct form_look_asked {
     std::string what = "its look";
 };
 core::result<form_look_asked> form_look_of(const nlohmann::json& form, const form_sources& from);
-/// Reads that look.
+/// Reads that look. (Where the look or an item names a picture that cannot be shown, the error is a
+/// `picture_fault`; so it is of the items below.)
 core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from);
 /// Reads what is on a form laid out in `space`: a column of all of it.
 core::result<form_item> read_form_items(const nlohmann::json& form, const core::layout_space& space,

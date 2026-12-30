@@ -143,6 +143,8 @@ struct chart_layout {
     /// `title_colour` and `help_colour` (the screen's own colours where they are left out).
     struct map_look {
         std::string picture;
+        /// A picture in full colour drawn over `picture`, as large and in its place (empty: none).
+        std::string full_colour;
         point at;
         /// The systems' names: each centred `offset.x` across from its place, `offset.y` down,
         /// in `colour`, the chosen one's in `chosen_colour`.
@@ -188,6 +190,7 @@ struct chart_layout {
         struct dim_look {
             std::string picture;
             int reach = 64;
+            std::string full_colour{}; ///< the same of the map's `full_colour` (empty: none)
             friend bool operator==(const dim_look&, const dim_look&) = default;
         };
         std::optional<dim_look> dim;

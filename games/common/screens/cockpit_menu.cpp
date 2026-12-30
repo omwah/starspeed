@@ -262,7 +262,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     }
     if (doors_ && panel_)
         draw_bay_doors(picture.pixels, *doors_, door_tick_);
-    r.draw_sprite({}, 0, 0, picture);
+    draw_window_backdrop(r, picture, panel_.get());
     draw_full_colour_view(r, l.space, assets_.view.get());
     // A faint green for lines not to be had: in a colour the picture does not use.
     int faint = m.green;

@@ -13,7 +13,8 @@ namespace starspeed::games::supply {
 /// Reads the cockpit's content from `text` (the file named `where`). Every key may be left out;
 /// what is left out is empty, and the cockpit's screens need what they ask for:
 ///
-///  - `picture`, `bracket_picture`: the names of the pictures (plain names; `pictures/<name>.png`);
+///  - `picture`, `full_colour`, `bracket_picture`: the names of the pictures (plain names;
+///  `pictures/<name>.png`);
 ///  - `stars`: `{"colours": [5 palette entries, by how bright a star is], "speeds": [25 numbers:
 ///    how hard the ship's speed, in tens, pushes the stars out], "vga_ramp": true or false}`;
 ///  - `radar`: `{"range": [3 distances, nearest first], "box_width": [7], "box_height": [7]}`, the

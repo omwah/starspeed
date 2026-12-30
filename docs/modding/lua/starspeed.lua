@@ -614,7 +614,7 @@ function starspeed.has_sound(cue) end
 ---@field text_field? string its label; `value` and `change` have the text
 ---@field list? starspeed.form_row[] `choose` has the row taken, from 1; `value` is the row marked as chosen (0: none)
 ---@field tabs? {text: string, items: (starspeed.form_item|false)[]}[] `value` and `change` have which is on show, from 1
----@field picture? string a picture of pictures/, or its `cut`
+---@field picture? string a picture of pictures/ (with a palette, or in full colour), or its `cut`
 ---@field row? (starspeed.form_item|false)[] side by side
 ---@field column? (starspeed.form_item|false)[] one under another
 ---@field grid? (starspeed.form_item|false)[] in `columns` columns, items of one line each
@@ -646,7 +646,7 @@ function starspeed.has_sound(cue) end
 ---@field items (starspeed.form_item|false)[] from the top; false is no item
 ---@field layout? string a file of layouts/controls/ with any of the keys below, which go over the file's
 ---@field palette? string the picture of pictures/ whose palette the page is drawn in
----@field skin? string|table a file of layouts/control_skins/, or the skin itself
+---@field skin? string|table a file of layouts/control_skins/, or the skin itself; its `full_colour` is an RGB or RGBA picture over its `backdrop`
 ---@field scheme? starspeed.scheme the colour scheme (default "midnight")
 ---@field theme? table<string, integer> single colours by name, over the scheme's
 ---@field toggles? starspeed.toggle_style how on and off are drawn, over the skin's (default "check")

@@ -15,6 +15,7 @@
       "required": ["backdrop", "sheet_a", "sheet_b"],
       "properties": {
         "backdrop": {"$ref": "#/$defs/name"},
+        "full_colour": {"description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the backdrop and as large as it, in a game drawn in full colour. Pack format 11 brought it.", "$ref": "#/$defs/name"},
         "sheet_a": {"$ref": "#/$defs/name"},
         "sheet_b": {"$ref": "#/$defs/name"},
         "fans": {"description": "The picture the frames of 'fans' are cut from; given exactly when 'fans' is.", "$ref": "#/$defs/name"}

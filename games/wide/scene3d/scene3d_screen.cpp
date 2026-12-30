@@ -1740,7 +1740,7 @@ void screen::draw(ui::screen_context& ctx) {
     view3d.window = window;
     if (record && eye < 0) {
         // (The body looked out of has been taken out: nothing is seen but the sky.)
-        compositor_.show(r);
+        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
         world.end();
     } else {
         const int from = eye >= 0 ? eye : 0;
@@ -1845,7 +1845,7 @@ void screen::draw(ui::screen_context& ctx) {
             pieces.charge_rise = std::clamp(readings->charge, 0, 100) * rise / 100;
             compositor_.missile_gauges(*craft_panel, dark, pieces, &place);
         }
-        compositor_.show(r);
+        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
         world.end();
         if (layered) {
             const core::stage_scope blending(core::stage::layer_blend);
@@ -1921,12 +1921,13 @@ void screen::draw(ui::screen_context& ctx) {
     draw_boxes(ctx);
 
     // The fade: a cover of the colour as clear as the fade is far from it; on a picture of the
-    // palette's colours alone (no meshes, nothing clear), the palette itself, toward the colour.
+    // palette's colours alone (no meshes, nothing clear, no cockpit in full colour), the palette
+    // itself, toward the colour.
     if (amount <= 0)
         return;
-    if (layered) {
+    if (layered || (panel && panel->panel->view().seen_on(r))) {
         // (A layer of its own, laid over the whole frame as it stands: the meshes' too.)
-        const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
+        const int per_unit = std::max(1, r.pixels_per_unit());
         fade_layer_.start(across * per_unit, down * per_unit);
         // (Laid on with `fill`, so that a GPU drawing the frame takes these pixels as they are:
         // the layer has no passes for it to draw.)

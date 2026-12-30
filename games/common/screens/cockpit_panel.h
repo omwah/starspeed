@@ -7,6 +7,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_parts.h"
+#include "games/common/screens/cockpit_view.h"
 #include "games/common/screens/instruments.h"
 
 #include <array>
@@ -33,6 +34,8 @@ public:
 
     struct assets {
         std::shared_ptr<const content::image> picture;
+        /// The same in full colour, seen where nothing live is drawn (null: none).
+        std::shared_ptr<cockpit_picture> view;
         std::vector<light_rect> lights;
         std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
@@ -88,6 +91,12 @@ public:
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 
+    /// Draws `picture`, the panel as composed (and what a page has drawn on it), at (`x`, `y`),
+    /// over the panel's picture in full colour where there is one.
+    void show(render::renderer& r, const content::image& picture, int x = 0, int y = 0);
+    /// The panel's picture in full colour.
+    cockpit_view& view() { return view_; }
+
     /// The palette entries `apply_colours` may write: the glow and the blinking lamps.
     std::vector<int> written_entries() const;
 
@@ -95,6 +104,8 @@ private:
     assets assets_;
     std::vector<std::uint8_t> panel_, light_now_;
     cockpit_compositor compositor_;
+    cockpit_view view_;
+    content::image shown_; ///< what `show` draws over the view (kept from frame to frame)
     flight::palette_cycle glow_;
     flight::palette_blink blink_;
 };

@@ -55,7 +55,7 @@ list on the page needs an `id`.)
 A page's variables outlive the page, but not the program: what is to be in the saved game goes in the
 [store](../README.md#what-starspeed-holds) (`ss.store`). A replay plays a form as it was played.
 
-A mistake is said in the terminal with the page's name and the item's, and switches the mod off, as in every page.
+A mistake is said in the terminal with the page's name and the item's, and switches the mod off, as in every page ([a picture that cannot be shown](#checking) ends only the page).
 
 ## What is on a form
 
@@ -72,7 +72,7 @@ a table with one of these keys, which says what it is:
 | `text_field = "Note"` | `letters` (the most it takes, 24), `value`, `change` | the text, at each letter |
 | `list = { rows }` | `lines` (how many rows show at once, 6), `columns` (a table: `{text = "Goods", share = 3}` each), `value` (the row marked as chosen, from 1; 0 for none), `choose` | the row, from 1 |
 | `tabs = { {text = "Cargo", items = {...}}, ... }` | `value` (which is on show, from 1), `change` | which, from 1 |
-| `picture = "frame"` | `cut` (`{x, y, width, height}`) | |
+| `picture = "frame"` | `cut` (`{x, y, width, height}`); [a palette picture or one in full colour](#pictures-in-full-colour) | |
 | `row = { items }`, `column = { items }` | side by side, or one under another | |
 | `grid = { items }` | `columns` (2); items of one line each | |
 | `panel = "Title"` | `items` | |
@@ -119,6 +119,25 @@ keys of its table change that:
 | `toggles` | [how on and off are drawn](#on-and-off), over the skin's |
 | `space`, `shape` | the units it is laid out in, `{across, down}`, and `"square"` or `"tall"` |
 | `area` | `{x, y, width, height}` of the part the items fill (all but a margin if left out) |
+
+## Pictures in full colour
+
+A `picture` item may name a palette picture or one in full colour (an RGB or RGBA PNG). One in full colour is laid at
+one unit to a pixel, as any other, or at the size `at` gives it: `{picture = "map_full", at = {20, 20, 320, 180}}` of a
+picture of 640 by 360 shows its finer detail in a window with that many pixels. Where it is clear, the page is seen
+through it.
+
+The page's own backdrop may have one drawn over it, as [the menus may](packs.md#the-games-palette): `full_colour` beside
+`backdrop` in the skin.
+
+```lua
+skin = {backdrop = "frame", full_colour = "frame_full"}
+```
+
+It is drawn as large as the page, so one of twice the page's size (1280 by 720 for a page of 640 by 360) shows every
+pixel in a window that large. The page's colours are still those of its palette, the skin's `tint` recolours the
+palette picture only, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]`,
+and both need `format = 11`.
 
 ## On and off
 
@@ -173,12 +192,18 @@ files of `layouts/control_skins/`.
 ## Skins
 
 `layouts/control_skins/<name>.json` ([schema](../schemas/control_skin.schema.json)) is a look several pages may share:
-`row`, `pad` and `gap` (measures), `theme`, `scheme`, `toggles` ([how on and off are drawn](#on-and-off)), `backdrop` (a picture behind the page), `looks` (what each part is
+`row`, `pad` and `gap` (measures), `theme`, `scheme`, `toggles` ([how on and off are drawn](#on-and-off)), `backdrop` (a picture behind the page), `full_colour` ([one in full colour over it](#pictures-in-full-colour)), `looks` (what each part is
 drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme). See
 [changing the colours](../../../packs/examples/small-trade/README.md#changing-the-colours).
 
 ## Checking
 
 `starspeed-pack check` reads the files of `layouts/controls/` and `layouts/control_skins/`, and reports one no script
-names and a `format` that is too low. What is on a form only its function says: `starspeed --walk` opens each page a key
+names and a `format` that is too low. It warns of a picture that a script writes out by name for a form
+(`picture = "frame"`, `palette`, or a skin's `backdrop` and `full_colour`) and that is not there or cannot be shown; a
+name the script puts together (`"face_" .. who`) it cannot see. What is on a form only its function says: `starspeed --walk` opens each page a key
 or a menu's line opens, in a new game, and reports one that fails and whatever does not fit on it.
+
+In the game, a form that names a picture that cannot be shown is not opened: the page says which picture it is and
+what it must be, and so does stderr. The script goes on. Any other mistake in a form
+[switches the script off](#how-a-form-works).

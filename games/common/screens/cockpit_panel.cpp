@@ -54,6 +54,9 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
         assets_.light_colours = *assets_.layout.lights.colours;
     // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
     light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
+    if (assets_.view)
+        view_ =
+            cockpit_view(assets_.view, assets_.picture, assets_.layout.window, written_entries());
 }
 
 void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
@@ -145,6 +148,16 @@ void cockpit_panel::apply_colours(render::renderer& r) const {
         const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
         r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
     }
+}
+
+void cockpit_panel::show(render::renderer& r, const content::image& picture, int x, int y) {
+    if (!view_.seen_on(r)) {
+        r.draw_sprite({}, x, y, picture);
+        return;
+    }
+    shown_ = picture;
+    view_.lay_under(r, shown_, x, y);
+    r.draw_sprite({}, x, y, shown_);
 }
 
 std::vector<int> cockpit_panel::written_entries() const {

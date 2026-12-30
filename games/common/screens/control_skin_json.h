@@ -34,6 +34,8 @@ struct controls_look {
     std::string scheme;                             ///< the colour scheme it is in
     int clear = 0;                                  ///< the page's ground
     std::shared_ptr<const content::image> backdrop; ///< over it, if any
+    /// A picture in full colour over the backdrop, as large as the page (null: none).
+    std::shared_ptr<const content::image> view;
     ui::control_skin looks;
 };
 
@@ -75,14 +77,27 @@ std::string_view entry_number(std::string_view key);
 bool known_keys(sequence::json_reader& reader, const nlohmann::json& in,
                 std::initializer_list<std::string_view> known, const std::string& where);
 
-/// Reads the palette picture `key` names, if it is there.
+/// Which pictures a key can name.
+enum class picture_wanted {
+    palette,     ///< one with a palette
+    full_colour, ///< an RGB or RGBA one
+    any          ///< either
+};
+/// The error of a key that names a picture which is not there or is not of the kind wanted, so that
+/// a page can tell it from what a script got wrong.
+inline constexpr core::errc picture_fault = core::errc::unsupported;
+/// Reads the picture `key` names, if it is there.
 bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,
                           const nlohmann::json& at, std::string_view key,
-                          std::shared_ptr<const content::image>& out, const std::string& where);
+                          std::shared_ptr<const content::image>& out, const std::string& where,
+                          picture_wanted wanted = picture_wanted::palette);
 /// Reads the four numbers of `cut`.
 bool read_control_cut(sequence::json_reader& in, const nlohmann::json& at, render::rect& out,
                       const std::string& where);
-/// The part `cut` of `sheet` by itself, or null where it is not wholly inside it.
+/// Whether `cut` is wholly inside `sheet`, and has something in it.
+bool inside(const content::image& sheet, const render::rect& cut);
+/// The part `cut` of `sheet` (a palette picture) by itself, or null where it is not wholly inside
+/// it.
 std::shared_ptr<const content::image> cut_out(const content::image& sheet, const render::rect& cut);
 
 } // namespace starspeed::games::screens

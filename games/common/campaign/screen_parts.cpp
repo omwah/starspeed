@@ -33,6 +33,7 @@ engine_room_parts(const supply::content_source& content) {
         return core::fail(
             core::errc::invalid,
             core::tr("screen_parts.picture_not_there_cannot_read", {a.pictures.fans}));
+    a.view = load(a.pictures.full_colour); // (without it the backdrop is seen)
     if (!a.backdrop->pal)
         return core::fail(core::errc::invalid,
                           core::tr("screen_parts.backdrop_pictures_png_room_takes",

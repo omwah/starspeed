@@ -18,6 +18,10 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
                                const instrument_readings& readings,
                                const std::shared_ptr<const content::image>& backdrop);
 
+/// Draws `picture`, as `window_backdrop` made it: over the cockpit's picture in full colour where
+/// the page is in the cockpit `panel` has, and that has one.
+void draw_window_backdrop(render::renderer& r, const content::image& picture, cockpit_panel* panel);
+
 /// Draws `view`, a picture in full colour, over the whole of `space`: nothing where there is none,
 /// or where the renderer draws 256 colours (what is under it is seen there).
 void draw_full_colour_view(render::renderer& r, const core::layout_space& space,

@@ -865,7 +865,9 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     // (A form is also looked at for what does not fit on it.)
     if (const auto* const page =
             open ? dynamic_cast<const games::screens::mod_page_screen*>(stack.top()) : nullptr;
-        wrong.empty() && page && page->form())
+        page && !page->not_shown().empty())
+        wrong = page->not_shown();
+    else if (wrong.empty() && page && page->form())
         for (const auto& beyond : page->form()->beyond(session.renderer(), session.font()))
             wrong += (wrong.empty() ? "" : " ") + beyond;
     while (!stack.empty())

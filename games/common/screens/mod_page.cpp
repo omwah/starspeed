@@ -1,5 +1,6 @@
 #include "games/common/screens/mod_page.h"
 
+#include "core/words.h"
 #include "games/common/screens/form_view.h"
 #include "games/common/screens/window_backdrop.h"
 
@@ -130,17 +131,28 @@ void mod_page_screen::lay_out(render::renderer& r) {
 
 bool mod_page_screen::refresh(render::renderer& r) {
     auto now = source_.show ? source_.show() : std::nullopt;
+    not_shown_.clear();
     if (!now)
         return false;
     if (now->what == page_content::kind::form) {
         const auto read = form_->show(*now->form);
-        if (!read) {
+        if (!read && read.error().code == picture_fault) {
+            // (A picture that is missing is no fault of what the script does: the page alone ends.)
+            not_shown_ = read.error().message;
+            if (source_.tell)
+                source_.tell(not_shown_);
+            now->what = page_content::kind::text;
+            now->form.reset();
+            now->title = core::tr("mod_page.page_cannot_shown");
+            now->lines = {{not_shown_}, {}, {core::tr("mod_page.back_leaves_page")}};
+        } else if (!read) {
             if (source_.refuse)
                 source_.refuse(read.error().message);
             return false;
+        } else {
+            content_ = std::move(*now);
+            return true;
         }
-        content_ = std::move(*now);
-        return true;
     }
     content_ = std::move(*now);
     lay_out(r);
@@ -302,7 +314,7 @@ void mod_page_screen::draw(screen_context& ctx) {
     r.clear(0, 0);
     const auto picture =
         window_backdrop(assets_.layout, panel_.get(), assets_.instruments, assets_.backdrop);
-    r.draw_sprite({}, 0, 0, picture);
+    draw_window_backdrop(r, picture, panel_.get());
     draw_full_colour_view(r, assets_.layout.space, assets_.view.get());
     // Colours the picture does not use, for the words.
     std::array<int, 6> pen{pl.green, pl.white, pl.green, pl.green, pl.green, pl.green};

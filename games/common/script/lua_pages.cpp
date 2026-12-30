@@ -190,6 +190,11 @@ public:
                                  "page '" + name_ + "': " + why,
                                  {}});
     }
+    void tell(const std::string& why) const {
+        if (pages_->runtime)
+            pages_->runtime->log(pages_->mod->id(),
+                                 core::tr("lua_pages.page_not_shown", {name_, why}));
+    }
     const std::string& name() const { return name_; }
     std::shared_ptr<const bool> closed_by_choice() const { return closed_; }
 
@@ -227,6 +232,7 @@ screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string nam
         return page->act(function, value);
     };
     source.refuse = [page](const std::string& why) { page->refuse(why); };
+    source.tell = [page](const std::string& why) { page->tell(why); };
     return source;
 }
 

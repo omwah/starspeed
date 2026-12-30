@@ -40,6 +40,10 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
     // (A picture of another size than the cockpit's layout cannot be drawn in it: none.)
     if (picture && !screens::cockpit_panel::fits(*picture, cockpit_layout_in_use()))
         return nullptr;
+    if (picture && !fights_part().cockpit_view && !fights_part().cockpit_view_name.empty())
+        if (auto view = content_->picture(fights_part().cockpit_view_name))
+            fights_part().cockpit_view =
+                std::make_shared<screens::cockpit_picture>(std::move(view));
     return picture;
 }
 
@@ -426,6 +430,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
     a.cockpit = fights_part().cockpit;
+    a.cockpit_view = fights_part().cockpit_view;
     if (auto layout = content_->cockpit_layout())
         a.layout = std::move(*layout);
     if (leaving_bay_) {
@@ -1547,6 +1552,7 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!fights_part().cockpit || !ship_part().ship_assets)
         return false;
     a.cockpit.picture = fights_part().cockpit;
+    a.cockpit.view = fights_part().cockpit_view;
     a.cockpit.layout = cockpit_layout_in_use();
     a.cockpit.dial_sheets = dial_sheets_in_use();
     a.cockpit.lights = fights_part().lights;
@@ -1704,9 +1710,12 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
             return std::nullopt;
         return std::move(*bytes);
     };
-    forms.pictures = [this](std::string_view name) {
+    // (Each picture is read once while the page is up, which asks for all of them at every change.)
+    forms.pictures = [this, read = screens::once_each([this](std::string_view name) {
+                                return content_->picture(name);
+                            })](std::string_view name) {
         // (Another picture may stand in for it: content/stand_ins.json.)
-        return content_->picture(stood_in(content_->stood_in().pictures, std::string(name)));
+        return read(stood_in(content_->stood_in().pictures, std::string(name)));
     };
     return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source),
                                                       std::move(forms));

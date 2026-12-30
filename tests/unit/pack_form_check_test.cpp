@@ -1,6 +1,8 @@
 // What `starspeed-pack check` says of the looks of a pack's forms (layouts/controls/ and
 // layouts/control_skins/, which the scripts' pages of the kind "form" name): each made by changing
 // one file of the example pack small-trade, whose order book is such a page.
+#include "content/content.h"
+#include "formats/modern/png.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
 
@@ -34,6 +36,21 @@ void change(const fs::path& file, const std::string& from, const std::string& to
     ASSERT_NE(at, std::string::npos) << from;
     text.replace(at, from.size(), to);
     std::ofstream(file, std::ios::binary) << text;
+}
+
+/// Writes a picture in full colour, all of one colour.
+void write_full_colour(const fs::path& file, int width, int height) {
+    starspeed::content::image image;
+    image.width = width, image.height = height;
+    image.format = starspeed::content::pixel_format::rgba8;
+    for (int i = 0; i < width * height; ++i)
+        for (const int byte : {200, 40, 30, 255})
+            image.pixels.push_back(static_cast<std::uint8_t>(byte));
+    const auto png = starspeed::formats::encode_png(image);
+    ASSERT_TRUE(png);
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png->data()),
+               static_cast<std::streamsize>(png->size()));
 }
 
 std::string all_of(const std::vector<problem>& found) {
@@ -100,4 +117,41 @@ TEST(pack_form_check, a_skin_only_a_script_names_is_read_and_so_is_one_nothing_n
         ASSERT_NE(p, nullptr) << name << "\n" << all_of(found);
         EXPECT_FALSE(p->warning);
     }
+}
+
+TEST(pack_form_check, a_picture_a_form_cannot_show_is_a_warning_with_its_line) {
+    const auto pack = copy_of("pictures");
+    std::ofstream(pack / "scripts/pages.lua") << R"(-- {picture = "commented"}
+--[[ {picture = "in_a_block"} ]]
+local note = "-- not a comment"
+ss.page("p", function() return {kind = "form", palette = "frame", items = {
+  {picture = "frame"}, {picture = "nowhere"}, {picture = "face_" .. note},
+}} end)
+)";
+    const auto found = check_pack(pack);
+    const auto* const p = told(found, "pictures/nowhere.png");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+    EXPECT_EQ(p->file, "scripts/pages.lua");
+    EXPECT_EQ(p->place, "line 5");
+    for (const auto* const other : {"commented", "in_a_block", "face_", "names pictures/frame.png"})
+        EXPECT_EQ(told(found, other), nullptr) << other << "\n" << all_of(found);
+}
+
+TEST(pack_form_check, a_skins_picture_in_full_colour_needs_a_game_that_draws_it) {
+    const auto pack = copy_of("view");
+    std::ofstream(pack / "layouts/control_skins/full.json")
+        << R"({"backdrop": "frame", "full_colour": "frame_full"})";
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::app) << "\n-- skin = 'full'\n";
+    auto found = check_pack(pack);
+    const auto* p = told(found, "pictures/frame_full.png");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    write_full_colour(pack / "pictures/frame_full.png", 640, 360);
+    found = check_pack(pack);
+    for (const auto& one : found)
+        EXPECT_NE(one.file, "layouts/control_skins/full.json") << format(one);
+    change(pack / "game.toml", "format = 11", "format = 10");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "names a picture in full colour ('full_colour')"), nullptr)
+        << all_of(found);
 }

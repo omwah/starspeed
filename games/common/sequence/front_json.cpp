@@ -36,12 +36,12 @@ bool plain_name(std::string_view name) {
            });
 }
 
-bool json_reader::fail(std::string_view where, std::string_view why) {
+bool json_reader::fail(std::string_view where, std::string_view why, core::errc code) {
     if (!error_) {
         std::string message = file_ + ": ";
         if (!where.empty())
             message += std::string(where) + ": ";
-        error_ = core::error{core::errc::invalid, message + std::string(why)};
+        error_ = core::error{code, message + std::string(why)};
     }
     return false;
 }
