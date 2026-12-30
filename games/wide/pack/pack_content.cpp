@@ -800,9 +800,12 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto page = read_pilot_page(**text, path, files_, [this](const std::string& name) {
-            return read_sprite(name, true, screens::pilot_standing_tag);
-        });
+        auto page = read_pilot_page(
+            **text, path, files_,
+            [this](const std::string& name) {
+                return read_sprite(name, true, screens::pilot_standing_tag);
+            },
+            &colour_names_);
         if (!page)
             return std::unexpected(page.error());
         for (auto& suit : page->suits)

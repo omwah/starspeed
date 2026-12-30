@@ -35,7 +35,7 @@ using sprite_loader =
 ///      "hit": "pixels"}
 ///
 /// `sheet` is a picture beside the file, given by `load`: a palette picture (its colour 0 is
-/// clear), or one in full colour with its own transparency, which may have a `dye_mask`, a palette
+/// clear), or one in full colour with its own transparency, which may have a `dye_mask`, a
 /// picture of its size whose entries (0: none) say which palette entry each pixel is dyed as. A
 /// layer's sprite is given by `layers` (none: a sprite with layers is refused). A key not named, a
 /// value of the wrong kind or out of range, a cut not wholly inside the sheet, a tag's frames out

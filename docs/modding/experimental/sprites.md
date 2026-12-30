@@ -66,7 +66,7 @@ their one (those ticks are taken from the frames after them): 100, 14, 250, 50 a
 |---|---|
 | `format` | 1 |
 | `sheet` | a PNG beside the file, in `sprites/`: a palette picture on [the game's palette](packs.md#the-games-palette), its colour 0 clear, or one [in full colour](#a-sprite-in-full-colour). At most 4096 by 4096; its name at most 64 letters, as names are below |
-| `dye_mask` | for a sheet in full colour, a palette PNG beside it that says which of its pixels a costume's colours change (see [below](#dyes)); without it none do |
+| `dye_mask` | for a sheet in full colour, a PNG beside it that says which of its pixels a costume's colours change (see [below](#dyes)); without it none do |
 | `frames` | 1 to 4096 frames, numbered from 0 in the order given, whose cuts come to at most 67108864 pixels (64 MPx) all told (the game cuts each frame out of the sheet once, so this bounds what a sprite holds). `cut` is the rectangle of the sheet, `[x, y, width, height]`; `origin` the point of the frame that is put where the sprite is placed (its feet, say), from the cut's top left corner (default `[0, 0]`; each from -4096 to 4096); `ticks` how long it is shown |
 | `tags` | 1 to 256 named runs of frames, the tags their `mirror_as` make counted (see below) |
 | `events` | for a tag of `tags` (not one a `mirror_as` makes, which takes its tag's), names fired as its frames come up: the frame's number (as text, 1 to 4 digits) and a name; at most 256 a tag |
@@ -124,15 +124,29 @@ as clear as its alpha says: what is behind shows through. A pack may have sprite
 ### Dyes
 
 The suits of [`pilot.json`](pilot.md) are drawn in the player's colours. A palette sprite is dyed by its own entries. A
-sprite in full colour has no entries, so it brings a mask: `dye_mask` names a palette PNG of the sheet's size, on [the game's
-palette](packs.md#the-games-palette). Where the mask is 0 the pixel keeps its colour. Elsewhere the mask gives the entry of
-the suit's ramp that the pixel is nearest to.
+sprite in full colour has no entries, so it brings a mask: `dye_mask` names a PNG of the sheet's size.
 
 ```json
 {"format": 1, "sheet": "pilot_1.png", "dye_mask": "pilot_1_dyes.png", "frames": [...], "tags": {...}}
 ```
 
-Draw the cloth on the sheet in the colours of its ramp, or in any colour between two neighbours of it: a pixel a third of the
+**A mask in plain colours.** An RGB, RGBA or grey PNG. Paint each cloth of the suit in one flat colour of its own, whatever
+it looks like on the sheet: the jacket red, the trousers green; in a grey mask, two greys. All else is black or clear, and
+keeps its colour. The suit's `ramps` say [which colour is which cloth](pilot.md#a-suits-colours), and what the cloth is drawn
+in. A pixel is of the cloth whose colour it is nearest to, or of none where black is nearer; hard edges in the mask are the
+safest. No palette is needed
+anywhere: a display of 256 colours shows the dyed sprite in the nearest colours of the palette in use, found by the game.
+
+A cloth's pixel lies on the sheet between two of the colours its ramp gives, and comes out as far between the two that
+the scheme gives in their place, so smooth shading stays smooth; one a little off them stays as much off. Two colours, the
+darkest and the lightest, are enough for a cloth of one hue.
+
+**A palette mask.** A palette PNG on [the game's palette](packs.md#the-games-palette), for a suit whose ramps are runs of
+its entries. Where the mask is 0 the pixel keeps its colour. Elsewhere the mask gives the entry of the suit's ramp that the
+pixel is nearest to. Save a mask in plain colours as RGB or grey, not with a palette: a palette PNG's colours are taken for
+the game's.
+
+With a palette mask, draw the cloth on the sheet in the colours of its ramp, or in any colour between two neighbours of it: a pixel a third of the
 way from entry 150 to entry 151 comes out a third of the way between the two entries the scheme puts there, so smooth
 shading stays smooth in every colour. A scheme that gives a ramp two materials by turns (17, 33, 18, 34, ...) gives their
 mixture. A pixel that is a little off its ramp stays as much off it. Without a mask a sprite in full colour cannot be
@@ -254,7 +268,7 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
   (`'frames' 7 is not wholly inside the sheet warden.png (640 by 96)`);
 - frames whose cuts come to more than 64 MPx all told, named at the frame that passes it;
 - a sheet that cannot be read as a picture;
-- a `dye_mask` beside a palette sheet, one that is not a palette picture, or one that is not of the sheet's size;
+- a `dye_mask` beside a palette sheet, or one that is not of the sheet's size;
 - a tag whose `from` or `to` is not a frame of the sprite, or whose `from` is after its `to`;
 - a `mirror_as` that names a tag there is already, a `next` that names no tag (neither one of
   `tags` nor one a `mirror_as` makes);

@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "core/words.h"
+#include "games/common/sequence/front_json.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
@@ -88,7 +89,35 @@ std::shared_ptr<const content::image> picture(const std::string& name, const vfs
     return std::make_shared<const content::image>(std::move(*image));
 }
 
-screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
+/// The colour `value` of a cloth: red, green and blue, or a name (a number is no colour here, as a
+/// cloth has no palette).
+content::rgb cloth_colour(const json& value, const std::string& where, const std::string& ramp,
+                          const ui::colour_names* names) {
+    need(value.is_array() || value.is_string(),
+         core::tr("pilot_json.cloth_colour_must", {where, ramp}));
+    std::string why;
+    const auto read = sequence::colour_of(value, ramp, 0, names, why);
+    need(read.has_value(),
+         value.is_array() ? core::tr("pilot_json.cloth_colour_must", {where, ramp}) : where + why);
+    return ui::rgb_of_own(*read);
+}
+
+/// The ramp `id` of a suit that is a cloth its costume's mask shows in a colour.
+screens::pilot_ramp read_cloth(const json& given, const std::string& where, const std::string& id,
+                               const ui::colour_names* names) {
+    need(given.size() == 2 && given.contains("mask") && given.contains("colours") &&
+             given.at("colours").is_array() && !given.at("colours").empty(),
+         core::tr("pilot_json.cloth_must_mask_colours", {where, id}));
+    screens::pilot_ramp ramp{id};
+    ramp.mask = cloth_colour(given.at("mask"), where, id, names);
+    need(*ramp.mask != content::rgb{}, core::tr("pilot_json.cloth_mask_black", {where, id}));
+    for (const auto& one : given.at("colours"))
+        ramp.drawn.push_back(cloth_colour(one, where, id, names));
+    return ramp;
+}
+
+screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites,
+                              const ui::colour_names* names) {
     only(given, {"id", "name", "costume", "ramps", "schemes"}, "a suit: ");
     screens::pilot_suit suit;
     suit.id = words(given, "id", "a suit: ");
@@ -103,16 +132,30 @@ screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
     need(suit.sheet->tag_index(screens::pilot_standing_tag) >= 0,
          core::tr("pilot_json.costume_has_no_tag_which",
                   {where, suit.costume, std::string(screens::pilot_standing_tag)}));
-    need(suit.sheet->palette.has_value(),
+    need(suit.sheet->palette || suit.sheet->masked,
          core::tr("pilot_json.costume_has_no_palette_schemes", {where, suit.costume}));
     need(given.contains("ramps") && given.at("ramps").is_object() && !given.at("ramps").empty(),
          core::tr("pilot_json.ramps_must_object_names_least", {where}));
     for (const auto& [id, run] : given.at("ramps").items()) {
+        need(suit.ramps.empty() || suit.ramps.front().mask.has_value() == run.is_object(),
+             core::tr("pilot_json.ramps_of_two_kinds", {where}));
+        if (run.is_object()) {
+            need(suit.sheet->masked,
+                 core::tr("pilot_json.cloth_needs_full_colour", {where, id, suit.costume}));
+            auto cloth = read_cloth(run, where, id, names);
+            for (const auto& other : suit.ramps)
+                need(other.mask != cloth.mask,
+                     core::tr("pilot_json.cloth_mask_used_twice", {where, other.id, id}));
+            suit.ramps.push_back(std::move(cloth));
+            continue;
+        }
         need(run.is_array() && run.size() == 2 && run[0].is_number_integer() &&
                  run[1].is_number_integer() && run[0].get<long long>() >= 1 &&
                  run[0].get<long long>() <= 255 && run[1].get<long long>() >= 1 &&
                  run[1].get<long long>() <= 256 - run[0].get<long long>(),
              core::tr("pilot_json.ramp_must_first_count_two", {where, id}));
+        need(suit.sheet->palette.has_value(),
+             core::tr("pilot_json.run_needs_palette", {where, id, suit.costume}));
         suit.ramps.push_back({id, run[0].get<int>(), run[1].get<int>()});
     }
     std::set<std::string> ids;
@@ -130,6 +173,14 @@ screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
                 std::ranges::find_if(suit.ramps, [&](const auto& r) { return r.id == ramp; });
             need(run != suit.ramps.end(),
                  core::tr("pilot_json.suit_has_no_ramp_schemes", {where, ramp}));
+            if (run->mask) {
+                need(value.is_array() && value.size() == run->drawn.size(),
+                     core::tr("pilot_json.cloth_needs_as_many",
+                              {where, ramp, std::to_string(run->drawn.size())}));
+                for (const auto& one : value)
+                    scheme.cloths[ramp].push_back(cloth_colour(one, where, ramp, names));
+                continue;
+            }
             need(value.is_array() && value.size() == static_cast<std::size_t>(run->count) &&
                      std::ranges::all_of(value,
                                          [](const json& n) {
@@ -150,7 +201,8 @@ screens::pilot_suit read_suit(const json& given, const pilot_sprites& sprites) {
 
 core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::string_view path,
                                                   const vfs::vfs& files,
-                                                  const pilot_sprites& sprites) {
+                                                  const pilot_sprites& sprites,
+                                                  const ui::colour_names* names) {
     screens::pilot_page page;
     try {
         const auto file = json::parse(text, nullptr, false);
@@ -200,7 +252,7 @@ core::result<screens::pilot_page> read_pilot_page(const std::string& text, std::
         }
         std::set<std::string> ids;
         for (const auto& given : list(file, "suits", most_suits, "")) {
-            auto suit = read_suit(given, sprites);
+            auto suit = read_suit(given, sprites, names);
             need(ids.insert(suit.id).second,
                  core::tr("pilot_json.suit_id_used_twice_give", {suit.id}));
             page.suits.push_back(std::move(suit));

@@ -51,8 +51,19 @@ std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::si
 sprite_dye pilot_dye(const pilot_suit& suit, std::size_t scheme) {
     sprite_dye out;
     out.table = pilot_table(suit, scheme);
-    for (const auto& ramp : suit.ramps)
-        out.runs.emplace_back(ramp.first, ramp.count);
+    for (const auto& ramp : suit.ramps) {
+        if (!ramp.mask) {
+            out.runs.emplace_back(ramp.first, ramp.count);
+            continue;
+        }
+        // (One the scheme says nothing of keeps its colours.)
+        dyed_cloth cloth{*ramp.mask, ramp.drawn, ramp.drawn};
+        if (scheme < suit.schemes.size())
+            if (const auto to = suit.schemes[scheme].cloths.find(ramp.id);
+                to != suit.schemes[scheme].cloths.end())
+                cloth.to = to->second;
+        out.cloths.push_back(std::move(cloth));
+    }
     return out;
 }
 
@@ -61,6 +72,7 @@ std::shared_ptr<const animation::sprite_sheet> standing_only(const animation::sp
     out->tags = sheet.tags;
     out->hit = sheet.hit;
     out->palette = sheet.palette;
+    out->masked = sheet.masked;
     out->pal_first = sheet.pal_first, out->pal_last = sheet.pal_last;
     out->late = sheet.late;
     const int tag = sheet.tag_index(pilot_standing_tag);
@@ -99,7 +111,7 @@ std::optional<render::rect> solid_part(const content::image& picture) {
 }
 
 content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
-    if (!suit.sheet || !suit.sheet->palette)
+    if (!suit.sheet || (!suit.sheet->palette && !suit.sheet->masked))
         return {};
     const int tag = suit.sheet->tag_index(pilot_standing_tag);
     if (tag < 0)
@@ -107,7 +119,7 @@ content::image pilot_picture(const pilot_suit& suit, std::size_t scheme) {
     const auto& frame = suit.sheet->drawn(suit.sheet->tags[static_cast<std::size_t>(tag)].from);
     const auto& art = frame.picture;
     if (art.format == content::pixel_format::rgba8)
-        return dyed(frame, pilot_dye(suit, scheme), *suit.sheet->palette);
+        return dyed(frame, pilot_dye(suit, scheme), mask_colours(*suit.sheet));
     if (art.format != content::pixel_format::indexed8 || !art.valid())
         return {};
     // (Cut to what is drawn, so that the figure fills its place whatever room the frame leaves.)
@@ -390,6 +402,9 @@ void pilot_screen::draw(ui::screen_context& ctx) {
         for (const auto& [ramp, to] : suit.schemes[i].colours)
             if (colours && !to.empty() && n < 2)
                 swatches[i * 2 + n++] = colours->colors[to[to.size() / 2]];
+        for (const auto& [ramp, to] : suit.schemes[i].cloths)
+            if (!to.empty() && n < 2)
+                swatches[i * 2 + n++] = to[to.size() / 2];
         if (n == 1)
             swatches[i * 2 + 1] = swatches[i * 2];
     }

@@ -75,12 +75,12 @@ cloths cloths_of(const sprite_dye& dye, const content::palette& colours) {
     return out;
 }
 
-/// `own` of the cloth, near its step `step`, in the colours it becomes.
-colour dyed_in(const cloth& c, int step, const colour& own) {
+/// `own` of the cloth, near one of its steps from `low` to `high`, in the colours it becomes.
+colour dyed_in(const cloth& c, int low, int high, const colour& own) {
     const int last = static_cast<int>(c.from.size()) - 1;
     float best = -1;
-    colour from = c.from[static_cast<std::size_t>(step)], to = c.to[static_cast<std::size_t>(step)];
-    for (int k = std::max(0, step - 1); k <= step && k < last; ++k) {
+    colour from = c.from[static_cast<std::size_t>(high)], to = c.to[static_cast<std::size_t>(high)];
+    for (int k = std::max(0, low - 1); k <= high && k < last; ++k) {
         const auto& a = c.from[static_cast<std::size_t>(k)];
         const auto& b = c.from[static_cast<std::size_t>(k) + 1];
         const float length = apart(a, b);
@@ -97,6 +97,34 @@ colour dyed_in(const cloth& c, int step, const colour& own) {
         }
     }
     return {to[0] + own[0] - from[0], to[1] + own[1] - from[1], to[2] + own[2] - from[2]};
+}
+
+void put(std::uint8_t* p, const colour& made) {
+    for (std::size_t k = 0; k < 3; ++k)
+        p[k] = static_cast<std::uint8_t>(std::clamp(made[k], 0.0f, 255.0f) + 0.5f);
+}
+
+/// Dyes `out` by a mask in plain colours.
+void dye_cloths(content::image& out, const content::image& mask,
+                const std::vector<dyed_cloth>& given, const content::palette& colours) {
+    std::vector<cloth> all;
+    for (const auto& one : given) {
+        cloth made;
+        // (One that keeps its colours has none to become.)
+        if (one.from.size() == one.to.size() && one.from != one.to)
+            for (std::size_t i = 0; i < one.from.size(); ++i)
+                made.from.push_back(of(one.from[i])), made.to.push_back(of(one.to[i]));
+        all.push_back(std::move(made));
+    }
+    for (std::size_t i = 0; i * 4 < out.pixels.size(); ++i) {
+        auto* const p = &out.pixels[i * 4];
+        const int which = p[3] == 0 ? -1 : cloth_at(mask, i, given, colours);
+        if (which < 0)
+            continue;
+        const auto& c = all[static_cast<std::size_t>(which)];
+        if (!c.from.empty())
+            put(p, dyed_in(c, 0, static_cast<int>(c.from.size()) - 1, of({p[0], p[1], p[2]})));
+    }
 }
 
 /// Of each pixel drawn along one way, the picture's pixels it covers and how much of it each is, in
@@ -153,6 +181,37 @@ sprite_dye sprite_dye::none() {
     return out;
 }
 
+const content::palette& mask_colours(const animation::sprite_sheet& sheet) {
+    static const auto greys = [] {
+        content::palette out;
+        for (std::size_t i = 0; i < 256; ++i) {
+            const auto grey = static_cast<std::uint8_t>(i);
+            out.colors[i] = {grey, grey, grey};
+        }
+        return out;
+    }();
+    return sheet.palette ? *sheet.palette : greys;
+}
+
+int cloth_at(const content::image& mask, std::size_t i, const std::vector<dyed_cloth>& cloths,
+             const content::palette& colours) {
+    content::rgb here;
+    if (mask.format == content::pixel_format::rgba8) {
+        const auto* const p = &mask.pixels[i * 4];
+        if (p[3] < 128)
+            return -1;
+        here = {p[0], p[1], p[2]};
+    } else {
+        here = colours.colors[mask.pixels[i]];
+    }
+    int which = -1;
+    float nearest = apart(of(here), {});
+    for (std::size_t n = 0; n < cloths.size() && nearest > 0; ++n)
+        if (const float off = apart(of(here), of(cloths[n].mask)); off < nearest)
+            nearest = off, which = static_cast<int>(n);
+    return which;
+}
+
 content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
                     const content::palette& colours) {
     content::image out = frame.picture;
@@ -160,6 +219,12 @@ content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
     if (out.format != content::pixel_format::rgba8 || mask.width != out.width ||
         mask.height != out.height || !mask.valid() || !out.valid())
         return out;
+    if (!dye.cloths.empty()) {
+        dye_cloths(out, mask, dye.cloths, colours);
+        return out;
+    }
+    if (mask.format != content::pixel_format::indexed8)
+        return out; // (its colours are no entries)
     const auto changed = cloths_of(dye, colours);
     if (changed.all.empty())
         return out;
@@ -170,9 +235,8 @@ content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
         if (entry == 0 || which < 0 || p[3] == 0)
             continue;
         const auto& c = changed.all[static_cast<std::size_t>(which)];
-        const auto made = dyed_in(c, entry - c.first, of({p[0], p[1], p[2]}));
-        for (std::size_t k = 0; k < 3; ++k)
-            p[k] = static_cast<std::uint8_t>(std::clamp(made[k], 0.0f, 255.0f) + 0.5f);
+        const int step = entry - c.first;
+        put(p, dyed_in(c, step, step, of({p[0], p[1], p[2]})));
     }
     return out;
 }

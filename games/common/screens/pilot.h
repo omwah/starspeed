@@ -31,16 +31,22 @@ inline constexpr std::string_view pilot_placeholder = "{pilot}";
 inline constexpr int longest_pilot_name = 24;
 inline constexpr int shortest_pilot_name_limit = 16;
 
-/// A run of a costume's palette entries that a colour scheme repaints.
+/// What a colour scheme repaints of a costume: a run of its palette entries, or the cloth its dye
+/// mask shows in the colour `mask`, with the colours it is drawn in, from its darkest. The ramps of
+/// a suit are all of one kind.
 struct pilot_ramp {
     std::string id;
     int first = 0, count = 0;
+    std::optional<content::rgb> mask{};
+    std::vector<content::rgb> drawn{};
 };
 
 struct pilot_scheme {
     std::string id, name;
     /// By ramp: the palette entry each entry of the run becomes, as many as the run is long.
     std::map<std::string, std::vector<std::uint8_t>> colours;
+    /// By ramp that is a cloth: what each of the colours it is drawn in becomes.
+    std::map<std::string, std::vector<content::rgb>> cloths{};
 };
 
 struct pilot_suit {
@@ -142,7 +148,7 @@ inline constexpr std::string_view pilot_standing_tag = "stand_s";
 /// The table of 256 that puts a costume's entries in the colours of `scheme`: every entry is
 /// itself but those of the ramps the scheme names.
 std::array<render::color_index, 256> pilot_table(const pilot_suit& suit, std::size_t scheme);
-/// That table with the suit's ramps, as sprites are drawn with it.
+/// That table with the suit's ramps, or its cloths, as sprites are drawn with it.
 sprite_dye pilot_dye(const pilot_suit& suit, std::size_t scheme);
 
 /// The suit's figure standing, in the colours of `scheme`, in true colour with coverage, cut to

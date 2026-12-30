@@ -26,7 +26,9 @@
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
 #include "games/common/screens/form_json.h"
+#include "games/common/screens/pilot.h"
 #include "games/common/screens/scenery_bodies.h"
+#include "games/common/screens/sprite_colour.h"
 #include "games/common/screens/star_map_view.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
@@ -46,6 +48,7 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/pack/palette_pictures.h"
+#include "games/wide/pack/pilot_json.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
 #include "games/wide/present/ball_picture.h"
@@ -4263,6 +4266,49 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.sprite_full_colour_which_pack",
                          {first_full, std::to_string(gp::full_colour_sprites_format)}));
+        check_pilot_cloths();
+    }
+
+    /// The cloths of the pilot page's suits: one whose colour a costume's dye mask shows nowhere is
+    /// a warning, as its schemes then change nothing.
+    void check_pilot_cloths() {
+        const std::string file(gp::pilot_file);
+        const auto text = read_text(dir_ / file);
+        const auto names = games::supply::colour_names_in(files_);
+        if (!text || !names)
+            return;
+        // (Only a suit with such cloths is worth reading the whole of a costume for.)
+        const auto in = json::parse(*text, nullptr, false);
+        const auto has_cloths = [](const json& suit) {
+            return suit.is_object() && suit.contains("ramps") && suit.at("ramps").is_object() &&
+                   std::ranges::any_of(suit.at("ramps"),
+                                       [](const json& ramp) { return ramp.is_object(); });
+        };
+        if (!in.is_object() || !in.contains("suits") || !in.at("suits").is_array() ||
+            std::ranges::none_of(in.at("suits"), has_cloths))
+            return;
+        // (What is wrong with the file is told of where the pack's content is read.)
+        const auto page = gp::read_pilot_page(
+            *text, file, files_,
+            [this](const std::string& name) { return read_sprite_file(name, true); }, &*names);
+        if (!page)
+            return;
+        for (const auto& suit : page->suits) {
+            const auto cloths = games::screens::pilot_dye(suit, 0).cloths;
+            const auto& colours = games::screens::mask_colours(*suit.sheet);
+            std::set<int> seen;
+            for (const auto& frame : suit.sheet->frames)
+                for (std::size_t i = 0; i * 4 < frame.picture.pixels.size() && !cloths.empty() &&
+                                        seen.size() <= cloths.size();
+                     ++i)
+                    if (frame.picture.pixels[i * 4 + 3] != 0)
+                        seen.insert(games::screens::cloth_at(frame.dye_mask, i, cloths, colours));
+            for (std::size_t n = 0; n < cloths.size(); ++n)
+                if (!seen.contains(static_cast<int>(n)))
+                    add_warning(file, "'" + suit.ramps[n].id + "'",
+                                core::tr("check.cloth_not_in_mask",
+                                         {suit.id, suit.ramps[n].id, suit.costume}));
+        }
     }
 
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the

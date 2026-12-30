@@ -172,6 +172,8 @@ is clean has none. It reads and judges:
     `sprites/<name>.json` that is not what the `sprites/<name>.ase` beside it imports to, and such an `.ase` that cannot
     be read (the game reads the JSON). A pack with sprites that does not say `format = 3` or later is a fault, as is one with a
     sprite in full colour that does not say `format = 11` or later.
+  - **A suit's cloths** ([`pilot.json`](pilot.md#a-suits-colours)). *Warning*: a cloth whose `mask` colour the costume's dye mask
+    shows nowhere, as its schemes then change nothing.
   - **The lists of meshes** (`models/*.json`): one that cannot be read is an *error*, in the reader's words.
   - **A ball's picture** (`ball` in a list of `models/`, see [the lists](ship-content.md)). *Errors*: one that is not there, is
     no PNG or is not the six sides of a cube, and one in full colour, or a `ball_night`, in a pack that does not say
