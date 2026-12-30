@@ -596,12 +596,16 @@ TEST(pack_picture_notes,
 
 TEST(pack_picture_notes, an_ending_that_cannot_be_made_is_said_once_with_the_readers_words) {
     const auto pack = copy_of("small-trade", "pnote_ending");
-    make_full_colour(pack / "pictures/ending.png");
+    fs::copy_file(pack / "pictures/ending.png", pack / "pictures/ending_glow.png");
+    make_full_colour(pack / "pictures/ending_glow.png", 8, 8);
     const auto said = walk_output(pack);
-    EXPECT_EQ(
-        times(said, "the ending's picture 'ending' (pictures/ending.png) is a full-colour picture"),
-        1)
-        << said;
+    EXPECT_EQ(times(said, "the planet's glow (pictures/ending_glow.png) is 8 by 8"), 1) << said;
+    // (One that is right is made, its pictures in full colour.)
+    make_full_colour(pack / "pictures/ending.png");
+    make_full_colour(pack / "scenes/2d/ending_picture.png");
+    fs::remove(pack / "pictures/ending_glow.png");
+    const auto made = walk_output(pack);
+    EXPECT_EQ(times(made, "the ending cannot be made"), 0) << made;
 }
 
 } // namespace
